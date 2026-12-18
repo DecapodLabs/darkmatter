@@ -1324,3 +1324,129 @@ test('a desktop update survives view acknowledgement and never posts from a host
     }
   });
 });
+
+
+test('bottom Orgs hover-focuses orgs, click toggles org filter on Repos count/list, and Workspace dropdown supports Add repo, Edit sort/remove, and access tier pills', async () => {
+  await withMockBrowser({ webgl2Factory: () => createFakeWebGL2Context() }, async ({ doc }) => {
+    const rootEl = doc.createElement('div');
+    doc.body.appendChild(rootEl);
+    let addRepoClicks = 0;
+    const reordered = [];
+    const removed = [];
+    const baseAdapter = createPreviewAdapter();
+    const multiOrgAdapter = {
+      ...baseAdapter,
+      async fetchRepositories() {
+        return {
+          repositories: [
+            { id: 'decapodlabs/dactyl', repo_key: 'decapodlabs/dactyl', repository: 'DecapodLabs/dactyl', organization_slug: 'decapodlabs', organization_name: 'DecapodLabs', head_short: 'aaa1111', access_tier: 'admin', available: true },
+            { id: 'decapodlabs/darkmatter', repo_key: 'decapodlabs/darkmatter', repository: 'DecapodLabs/darkmatter', organization_slug: 'decapodlabs', organization_name: 'DecapodLabs', head_short: 'bbb2222', access_tier: 'contributor', available: true },
+            { id: 'uber-go/ratelimit', repo_key: 'uber-go/ratelimit', repository: 'uber-go/ratelimit', organization_slug: 'uber-go', organization_name: 'uber-go', head_short: 'ccc3333', access_tier: 'free', available: true },
+          ],
+          organizations: [
+            { id: 'decapodlabs', slug: 'decapodlabs', label: 'DecapodLabs', repo_count: 2 },
+            { id: 'uber-go', slug: 'uber-go', label: 'uber-go', repo_count: 1 },
+          ],
+        };
+      },
+      async fetchFleetConstellation() {
+        return this.fetchRepositories();
+      },
+      async fetchEcosystem() {
+        return this.fetchRepositories();
+      },
+    };
+    const app = mountWorkspace({
+      rootEl,
+      adapter: multiOrgAdapter,
+      onAddRepositories: () => { addRepoClicks++; },
+      onReorderRepositories: (order) => reordered.push(order),
+      onRemoveRepository: (repo) => removed.push(repo.repo_key),
+    });
+    try {
+      await app.booted;
+      app.enterGalaxyView();
+      const getBtn = (key) => [...rootEl.querySelectorAll('button')].find((b) => b.dataset && b.dataset.lensStat === key);
+      const reposBtnBefore = getBtn('galaxy_repos');
+      assert.ok(reposBtnBefore, 'galaxy_repos button present');
+      assert.equal(reposBtnBefore.textContent, '3 repos', 'initial REPOS count shows all 3 repos');
+
+      // Open Organizations explorer, hover and click DecapodLabs (2 repos)
+      getBtn('galaxy_orgs').click();
+      const orgRows = [...rootEl.querySelectorAll('.le-row')];
+      assert.equal(orgRows.length, 2, 'both organizations listed');
+      orgRows[0].dispatchEvent({ type: 'pointerenter' });
+      orgRows[0].click();
+
+      const reposBtnFiltered = getBtn('galaxy_repos');
+      assert.equal(reposBtnFiltered.textContent, '2 repos', 'clicking org filters REPOS count down to 2 repos');
+
+      // Open Repositories explorer and verify scoped list matches filtered count
+      reposBtnFiltered.click();
+      const repoRowsFiltered = [...rootEl.querySelectorAll('.le-row')];
+      assert.equal(repoRowsFiltered.length, 2, 'REPOS explorer lists only selected org repositories');
+
+      // Unclick the same org to restore all 3 repositories
+      getBtn('galaxy_orgs').click();
+      const orgRowsAgain = [...rootEl.querySelectorAll('.le-row')];
+      orgRowsAgain[0].click();
+      const reposBtnRestored = getBtn('galaxy_repos');
+      assert.equal(reposBtnRestored.textContent, '3 repos', 'unclicking org restores full REPOS count');
+
+      // Workspace dropdown: + Add repo, access tier pills, and Edit sort/remove
+      rootEl.querySelector('#btn-estate').click();
+      const addBtn = rootEl.querySelector('[data-workspace-action="add_repositories"]');
+      assert.ok(addBtn, '+ Add repo button lives in Workspace dropdown');
+      const tierPills = [...rootEl.querySelectorAll('[data-access-tier]')];
+      assert.equal(tierPills.length, 3, 'Workspace dropdown displays access tier pills for each repo');
+
+      rootEl.querySelector('[data-workspace-action="toggle_estate_edit"]').click();
+      const moveDownBtns = [...rootEl.querySelectorAll('button')].filter((b) => b.textContent === '↓');
+      assert.ok(moveDownBtns.length > 0, 'Edit mode renders sort buttons');
+      moveDownBtns[0].click();
+      assert.equal(reordered.length, 1, 'reordering invokes onReorderRepositories');
+
+      const removeBtns = [...rootEl.querySelectorAll('button')].filter((b) => b.textContent === '×' && b.className.includes('le-filter-btn'));
+      assert.ok(removeBtns.length > 0, 'Edit mode renders remove buttons');
+      removeBtns[0].click();
+      assert.equal(removed.length, 1, 'removing invokes onRemoveRepository');
+
+      rootEl.querySelector('[data-workspace-action="add_repositories"]').click();
+      assert.equal(addRepoClicks, 1, '+ Add repo triggers onAddRepositories callback');
+    } finally {
+      app.destroy();
+    }
+  });
+});
+
+
+test('hands-free Amnion voice button executes spoken intent and speaks reply without opening chat popup', async () => {
+  await withMockBrowser({ webgl2Factory: () => createFakeWebGL2Context() }, async ({ doc, win }) => {
+    const spoken = [];
+    win.SpeechSynthesisUtterance = class { constructor(text) { this.text = text; } };
+    win.speechSynthesis = { getVoices: () => [], speak: (u) => spoken.push(u.text), cancel: () => {} };
+    let activeRec = null;
+    win.SpeechRecognition = class {
+      start() { activeRec = this; }
+      stop() {}
+      abort() {}
+    };
+    const rootEl = doc.createElement('div');
+    doc.body.appendChild(rootEl);
+    const app = mountWorkspace({ rootEl, adapter: createPreviewAdapter(), initialRepoId: 'ref-observatory-core' });
+    try {
+      await app.booted;
+      const micBtn = rootEl.querySelector('#btn-amnion-mic');
+      assert.ok(micBtn, 'hands-free Amnion Speak button renders beside Ask Amnion');
+      micBtn.click();
+      assert.ok(activeRec, 'clicking Speak starts SpeechRecognition without opening popup');
+      assert.ok(rootEl.querySelector('#amnion-backdrop').classList.contains('hidden'), 'Amnion popup stays closed during hands-free speech');
+      activeRec.onresult({ results: [[{ transcript: 'metrics' }]] });
+      await new Promise((r) => setTimeout(r, 15));
+      assert.ok(spoken.length >= 1, 'Amnion speaks the response back');
+      assert.ok(rootEl.querySelector('#amnion-backdrop').classList.contains('hidden'), 'Amnion popup remains closed after hands-free reply');
+    } finally {
+      app.destroy();
+    }
+  });
+});

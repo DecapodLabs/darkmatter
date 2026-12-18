@@ -94,11 +94,18 @@ Inspection frames in `web/morphogenesis/workspace_substrate.js` belong to a repo
 
 ## Codebase Attestation
 
-- Repository signal fingerprint: `753b17ec93c2699310afb81cf959f569c383c78eb31b9575be30f660b48b23d5`
-- Significant implementation surfaces: `.github/` (1 files), `README.md/` (1 files), `cmd/` (3 files), `desktop/` (1 files), `go.mod/` (1 files), `go.sum/` (1 files), `internal/` (266 files), `tests/` (2 files), `web/` (61 files)
+- Repository signal fingerprint: `a4e3446dd2ab2042fbaf831d94fd6930409cf28edd3e43ec456b2a3d367247ac`
+- Significant implementation surfaces: `.github/` (1 files), `README.md/` (1 files), `cmd/` (3 files), `desktop/` (1 files), `go.mod/` (1 files), `go.sum/` (1 files), `internal/` (266 files), `tests/` (2 files), `web/` (62 files)
 - Refreshed from the current codebase by `decapod rpc --op specs.refresh`
 <!-- decapod:codebase-attestation:end -->
 
 ## Voice and account controls
 
 The desktop Settings panel groups local folder and appearance actions, session flight and reading speeds, and a link to the web workspace. Account administration remains subject to the host’s available controls. No purchase starts here. In Amnion, review a dictated draft before Run. Read draft uses current input. Play both uses the question and reply title and summary from one history entry. Stop or Escape interrupts playback before closing the panel.
+
+
+## Workspace Shell Host Callbacks & Hands-Free Voice DOM Contracts
+
+- **`mountWorkspace` options (`web/morphogenesis/workspace_shell.js`):** Accepts optional `onAddRepositories`, `onReorderRepositories(orderedKeys)`, and `onRemoveRepository(repo)` callbacks alongside `hostMenuActions.onAddRepositories`.
+- **DOM contracts:** `[data-workspace-action="add_repositories"]`, `[data-workspace-action="toggle_estate_edit"]`, `[data-access-tier="admin|contributor|observer|free"]`, `#btn-amnion-mic`, and `#amnion-voice-whisper`.
+- **Regression tests:** `web/morphogenesis/workspace_webgl_fallback.test.mjs` covers multi-org hover-focus, click-filter & unclick restore, Workspace dropdown Edit/Add/Tier pills, and hands-free spoken Amnion execution with popup closed.

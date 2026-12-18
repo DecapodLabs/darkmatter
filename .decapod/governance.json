@@ -1,7 +1,7 @@
 {
   "schema_version": "1.0.0",
   "baseline": {
-    "accepted_commit": "bfc2dbc03074454674a2d8a77f3d4d8e201575f6",
+    "accepted_commit": "b97fce3704c8435baf0de29949b00069ee57d235",
     "unresolved": {
       "claim:client-readiness": {
         "falsifier": "Any failed command, missing required coverage, private payload or misrepresented preview",
@@ -17,62 +17,46 @@
     }
   },
   "change": {
-    "id": "pr_darkmatter_pro_enrollment",
-    "base_commit": "bfc2dbc03074454674a2d8a77f3d4d8e201575f6",
+    "id": "change_01MA5D124TD27WXY59NTFD8M21",
+    "base_commit": "b97fce3704c8435baf0de29949b00069ee57d235",
     "target_base": "origin/main"
   },
   "claims": {
-    "claim_entitlement_gate": {
-      "statement": "POST /api/v1/cloud/init-backend refuses (403 entitlement_unverified) unless decapod cloud status and decapod cloud projects confirm authenticated server-verified entitlement for the exact requested owner/repo, and blocks fail-closed in AirGapMode.",
-      "falsifier": "Any unauthenticated, mismatched-repo, unenrolled-repo, or air-gapped call to POST /api/v1/cloud/init-backend writes .decapod/config.toml or returns 200.",
+    "darkmatter-orgs-workspace-voice-ux": {
+      "statement": "Bottom Organizations explorer hover-focuses orgs and toggles org filtering on Repos count/list; Workspace dropdown exposes + Add repo, Edit sort/remove, and access tier pills; hands-free Speak button executes spoken Amnion directives without opening the popup.",
+      "falsifier": "Hovering/clicking an org fails to filter/unclick Repos count, Workspace dropdown lacks Edit/Add/tier pills, or Speak opens the chat popup.",
       "status": "supported",
       "proof_refs": [
-        "internal/server/cloud_connect_test.go"
-      ]
-    },
-    "claim_seat_planner_and_backend": {
-      "statement": "The per-repo seat planner rejects contributors < 1 fail-closed, preserves selection across cancel/error, clears pending state on account switch/sign-out, states Pro vs model/provider spend separation, hides local upgrade prompts for verified Pro repos without imposing repo count limits, and backend detection treats darkmatter and cloud identically.",
-      "falsifier": "Checkout activates with contributors < 1, pending state leaks across account switch/sign-out, upgrade prompts show for verified Pro repos, or backend=darkmatter is not recognized as hosted cloud backend.",
-      "status": "supported",
-      "proof_refs": [
-        "web/darkmatter-ui.test.mjs"
-      ]
-    },
-    "claim_settings_no_auto_net": {
-      "statement": "Opening Settings -> Darkmatter Pro and contextual Pro discovery surfaces perform zero external network calls and transmit zero repo/account identifiers; all sign-in, status refresh, checkout, billing portal, and backend activation actions require explicit user clicks and work in both WKWebView and browser mode.",
-      "falsifier": "Opening the Settings popover or rendering contextual Pro discovery triggers /api/v1/cloud/status, /api/v1/cloud/login, /api/v1/cloud/init-backend, /api/v1/cloud/billing, or window.open/postMessage without an explicit user click.",
-      "status": "supported",
-      "proof_refs": [
-        "web/darkmatter-ui.test.mjs"
+        "web/morphogenesis/workspace_webgl_fallback.test.mjs"
       ]
     }
   },
   "checkpoints": [
     {
-      "id": "chk_darkmatter_pro_v1",
-      "summary": "Implemented local Darkmatter Pro purchase, repository enrollment, contextual Pro discovery, and server-verified [repo].backend = darkmatter activation flow with adversarial Go and Node UI tests (Refs #52, #29)",
-      "input_digest": "sha256:008239a5992a39164d9190278a1d5269a0221327186cae4be916e0ba77711bd8"
+      "id": "dm-orgs-workspace-voice-checkpoint",
+      "summary": "Implemented bottom Orgs hover-focus + toggleable filter, Workspace dropdown Edit/Add/Tier pills, hands-free Amnion voice button, living specs, and 22/22 Node tests.",
+      "input_digest": "sha256:475ae03121c34ef7881625055737ea2e30eea526c6d54fcd3a702f54a45b000d"
     }
   ],
   "intents": {
-    "intent:run_darkmatter_pro_flow": {
+    "intent:change_01MA5D124TD27WXY59NTFD8M21": {
       "acceptance_criteria": [],
       "assumptions": [],
       "boundaries": [
-        "Public DecapodLabs/darkmatter only; zero auto network calls on Settings open; fail-closed in AirGapMode and without server-verified entitlement"
+        "Current claimed task and isolated work branch"
       ],
       "constraints": [
-        "internal/server/cloud_connect.go,internal/server/server.go,internal/server/cloud_connect_test.go,internal/localgit/metadata.go,internal/amnionbridge/todos.go,internal/controlplane/controlplane.go,web/morphogenesis/local_http_adapter.js,web/morphogenesis/workspace_shell.js,web/morphogenesis/workspace.css,web/darkmatter-ui.test.mjs,.decapod/managed/specs/"
+        "root"
       ],
       "created_sequence": 1,
-      "id": "intent:run_darkmatter_pro_flow",
+      "id": "intent:change_01MA5D124TD27WXY59NTFD8M21",
       "instruction_origin": {
         "source_ref": "caller:unverified"
       },
       "out_of_scope": [],
       "proof_requirements": [],
-      "raw_intent": "Implement local Darkmatter Pro purchase, repository enrollment, contextual Pro discovery, and [repo].backend = darkmatter activation flow",
-      "refined_intent": "Add server-verified /api/v1/cloud/init-backend, enrich /api/v1/cloud/status, unify darkmatter/cloud backend parsing, build click-gated Settings -> Darkmatter Pro UI and local contextual discovery, and add adversarial Go and Node tests",
+      "raw_intent": "Darkmatter UX overhaul: bottom Orgs hover-focus and toggleable click-filter, Workspace dropdown Edit (sort/remove) + Add repo + access tier pills",
+      "refined_intent": "Darkmatter UX overhaul: bottom Orgs hover-focus and toggleable click-filter, Workspace dropdown Edit (sort/remove) + Add repo + access tier pills",
       "status": "refined",
       "updated_sequence": 3
     }
@@ -85,161 +69,99 @@
       },
       "deferred_questions": [],
       "human_questions": [],
-      "intent": "Implement local Darkmatter Pro purchase, repository enrollment, contextual Pro discovery, and [repo].backend = darkmatter activation flow",
+      "intent": "Darkmatter UX overhaul: bottom Orgs hover-focus and toggleable click-filter, Workspace dropdown Edit (sort/remove) + Add repo + access tier pills",
       "phases": [],
-      "proof_hooks": [],
+      "proof_hooks": [
+        "decapod validate"
+      ],
       "schema_version": "1.1.0",
       "spec_reviews": [
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/ARCHITECTURE.md",
-          "reason": "Documented server-verified /api/v1/cloud/init-backend, read-only local git remote slug parsing, unified backend detection, and click-gated UI architecture (#52, #29)",
-          "reviewed_code_fingerprint": "753b17ec93c2699310afb81cf959f569c383c78eb31b9575be30f660b48b23d5",
-          "reviewed_diff_fingerprint": "9c970b0cbf88eba1230a49a39f0bb803b351142e65f6114b714cb8a8b6d35d71",
-          "spec_material_hash": "1db7051c9f151b1c9bacbe04b1be3b38d9dd10cf4c93ff498bc8d5152054aac5"
+          "reason": "Documented Orgs hover-focus/toggleable filter, Workspace dropdown Edit/Add/Tier pills, and hands-free Amnion voice button.",
+          "reviewed_code_fingerprint": "a4e3446dd2ab2042fbaf831d94fd6930409cf28edd3e43ec456b2a3d367247ac",
+          "reviewed_diff_fingerprint": "668aa68ea990de7c683340f35076fae51a3fa07c97cac4af84ae45a0a9dd462f",
+          "spec_material_hash": "b99ec657a9d4ec5a07802025a44472e2d269314d52eec812e1c704028866f4ed"
         },
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/INTERFACES.md",
-          "reason": "Documented /api/v1/cloud/status, /api/v1/cloud/init-backend, local_http_adapter.js methods, and workspace_shell.js Darkmatter Pro helpers (#52, #29)",
-          "reviewed_code_fingerprint": "753b17ec93c2699310afb81cf959f569c383c78eb31b9575be30f660b48b23d5",
-          "reviewed_diff_fingerprint": "9c970b0cbf88eba1230a49a39f0bb803b351142e65f6114b714cb8a8b6d35d71",
-          "spec_material_hash": "b3931d05250f8282b440ba9b7c1eff3377f9aee5a74d5161812c093306a669c2"
+          "reason": "Documented new mountWorkspace host callbacks and DOM contracts for Workspace Edit, access tier pills, and hands-free Amnion mic.",
+          "reviewed_code_fingerprint": "a4e3446dd2ab2042fbaf831d94fd6930409cf28edd3e43ec456b2a3d367247ac",
+          "reviewed_diff_fingerprint": "668aa68ea990de7c683340f35076fae51a3fa07c97cac4af84ae45a0a9dd462f",
+          "spec_material_hash": "ee4a17347aef80aae74ab3bb54b93cf489358436802d6e179f1bb5353c6d47fa"
         },
         {
           "disposition": "unchanged_with_reason",
           "path": ".decapod/managed/specs/OPERATIONS.md",
-          "reason": "No deployment, packaging, or runtime operational procedure changes; backend activation uses existing decapod init --backend darkmatter CLI contract",
-          "reviewed_code_fingerprint": "753b17ec93c2699310afb81cf959f569c383c78eb31b9575be30f660b48b23d5",
-          "reviewed_diff_fingerprint": "9c970b0cbf88eba1230a49a39f0bb803b351142e65f6114b714cb8a8b6d35d71",
+          "reason": "No runtime or deployment operational changes.",
+          "reviewed_code_fingerprint": "a4e3446dd2ab2042fbaf831d94fd6930409cf28edd3e43ec456b2a3d367247ac",
+          "reviewed_diff_fingerprint": "668aa68ea990de7c683340f35076fae51a3fa07c97cac4af84ae45a0a9dd462f",
           "spec_material_hash": "7e323c18717ca73ac31abb269d31dde138c465c64308ee2523120db8dd9c5e4c"
         },
         {
           "disposition": "unchanged_with_reason",
           "path": ".decapod/managed/specs/SECURITY.md",
-          "reason": "All new /api/v1/cloud/* endpoints preserve existing loopback, AirGapMode fail-closed, strict URL allowlist, and server-verified entitlement security invariants without altering trust boundaries",
-          "reviewed_code_fingerprint": "753b17ec93c2699310afb81cf959f569c383c78eb31b9575be30f660b48b23d5",
-          "reviewed_diff_fingerprint": "9c970b0cbf88eba1230a49a39f0bb803b351142e65f6114b714cb8a8b6d35d71",
+          "reason": "UI-only navigation, display, and browser SpeechRecognition wiring; zero privilege or confidentiality boundary changes.",
+          "reviewed_code_fingerprint": "a4e3446dd2ab2042fbaf831d94fd6930409cf28edd3e43ec456b2a3d367247ac",
+          "reviewed_diff_fingerprint": "668aa68ea990de7c683340f35076fae51a3fa07c97cac4af84ae45a0a9dd462f",
           "spec_material_hash": "7dc61dc96a51fb40960b17c8494ae4f9f085d62865d7c8d8f19d3f7c7d3e5ce4"
         }
       ],
       "state": "APPROVED",
       "stop_conditions": [],
-      "title": "Local Darkmatter Pro purchase, repository enrollment, and backend=darkmatter activation flow",
+      "title": "Darkmatter UX overhaul: bottom Orgs hover-focus and toggleable click-filter, Workspace dropdown Edit (sort/remove) + Add repo + access tier pills",
       "todo_ids": [
-        "feat_01ma53zj3q1bdewx"
+        "feat_01ma5d0cd7rfnqpf"
       ],
       "unknowns": [],
       "unresolved_contradictions": [],
-      "updated_at": "1797617860Z"
+      "updated_at": "1797625762Z"
     },
     "trajectory": {
       "active_boundaries": [
-        "Public DecapodLabs/darkmatter only; zero auto network calls on Settings open; fail-closed in AirGapMode and without server-verified entitlement"
+        "Current claimed task and isolated work branch"
       ],
-      "artifact_hash": "sha256:dedf93bb3a9f4b7d609271b0838407677343f390a8d3f0c5bfc2f7fcdd713866",
-      "checks": [
-        {
-          "name": "go_cloud_connect_tests",
-          "status": "passed"
-        },
-        {
-          "name": "node_ui_tests",
-          "status": "passed"
-        }
-      ],
+      "artifact_hash": "sha256:3ad8002eab11dd6953fe0a445a11b3c60fa48dee3999e7fdf16a7b78af768e5e",
+      "checks": [],
+      "current_phase": "intent",
       "custody": {
         "events": [
           {
             "event_id": "event:2",
-            "intent_id": "intent:run_darkmatter_pro_flow",
+            "intent_id": "intent:change_01MA5D124TD27WXY59NTFD8M21",
             "kind": "created",
             "sequence": 2
           },
           {
             "event_id": "event:3",
-            "intent_id": "intent:run_darkmatter_pro_flow",
+            "intent_id": "intent:change_01MA5D124TD27WXY59NTFD8M21",
             "kind": "refined",
             "sequence": 3
-          },
-          {
-            "detail": "trajectory:run_darkmatter_pro_flow",
-            "event_id": "event:4",
-            "intent_id": "intent:run_darkmatter_pro_flow",
-            "kind": "trajectory_step_recorded",
-            "sequence": 4
           }
         ],
         "knowledge_candidates": [],
-        "next_sequence": 4,
+        "next_sequence": 3,
         "schema_version": "1.1.0",
-        "trajectories": {
-          "run_darkmatter_pro_flow": {
-            "evidence_only": true,
-            "id": "run_darkmatter_pro_flow",
-            "intent_id": "intent:run_darkmatter_pro_flow",
-            "steps": [
-              {
-                "action": "trajectory.record",
-                "custody_event_id": "event:4",
-                "observations": [
-                  "internal/server/cloud_connect.go",
-                  "internal/server/server.go",
-                  "internal/localgit/metadata.go",
-                  "web/morphogenesis/workspace_shell.js",
-                  "internal/server/cloud_connect.go",
-                  "internal/server/cloud_connect_test.go",
-                  "internal/server/server.go",
-                  "internal/localgit/metadata.go",
-                  "internal/amnionbridge/todos.go",
-                  "internal/controlplane/controlplane.go",
-                  "web/morphogenesis/local_http_adapter.js",
-                  "web/morphogenesis/workspace_shell.js",
-                  "web/morphogenesis/workspace.css",
-                  "web/darkmatter-ui.test.mjs"
-                ],
-                "proof_refs": [
-                  "go_cloud_connect_tests",
-                  "node_ui_tests"
-                ],
-                "scope": [
-                  "internal/server/cloud_connect.go,internal/server/server.go,internal/server/cloud_connect_test.go,internal/localgit/metadata.go,internal/amnionbridge/todos.go,internal/controlplane/controlplane.go,web/morphogenesis/local_http_adapter.js,web/morphogenesis/workspace_shell.js,web/morphogenesis/workspace.css,web/darkmatter-ui.test.mjs,.decapod/managed/specs/"
-                ],
-                "sequence": 4,
-                "validation_findings": []
-              }
-            ]
-          }
-        }
+        "trajectories": {}
       },
       "declared_commands": [],
+      "destination": "pull request",
       "evidence": [],
-      "inspected_files": [
-        "internal/localgit/metadata.go",
-        "internal/server/cloud_connect.go",
-        "internal/server/server.go",
-        "web/morphogenesis/workspace_shell.js"
-      ],
-      "intent_id": "intent:run_darkmatter_pro_flow",
-      "modified_files": [
-        "internal/amnionbridge/todos.go",
-        "internal/controlplane/controlplane.go",
-        "internal/localgit/metadata.go",
-        "internal/server/cloud_connect.go",
-        "internal/server/cloud_connect_test.go",
-        "internal/server/server.go",
-        "web/darkmatter-ui.test.mjs",
-        "web/morphogenesis/local_http_adapter.js",
-        "web/morphogenesis/workspace.css",
-        "web/morphogenesis/workspace_shell.js"
+      "inspected_files": [],
+      "intent_id": "intent:change_01MA5D124TD27WXY59NTFD8M21",
+      "modified_files": [],
+      "next_transitions": [
+        "Refine plan and declare falsifiable checks"
       ],
       "repo_scope": [
-        "internal/server/cloud_connect.go,internal/server/server.go,internal/server/cloud_connect_test.go,internal/localgit/metadata.go,internal/amnionbridge/todos.go,internal/controlplane/controlplane.go,web/morphogenesis/local_http_adapter.js,web/morphogenesis/workspace_shell.js,web/morphogenesis/workspace.css,web/darkmatter-ui.test.mjs,.decapod/managed/specs/"
+        "root"
       ],
-      "run_id": "run_darkmatter_pro_flow",
+      "run_id": "branch_01MA5D128ZSSG7F5V34GR0Y94J",
       "schema_version": "1.1.0",
       "shortcut_risk_signals": [],
-      "task_id": "feat_01ma53zj3q1bdewx",
+      "task_id": "feat_01ma5d0cd7rfnqpf",
       "tool_calls": [],
       "unresolved_assumptions": []
     }
