@@ -1,7 +1,7 @@
 {
   "schema_version": "1.0.0",
   "baseline": {
-    "accepted_commit": "b622dc2f7f49d7cff5054342c380d6f43ef859d7",
+    "accepted_commit": "39db203266bd14fdc5dd567069d45ed6bd57b44c",
     "unresolved": {
       "claim:client-readiness": {
         "falsifier": "Any failed command, missing required coverage, private payload or misrepresented preview",
@@ -16,35 +16,30 @@
     }
   },
   "change": {
-    "id": "change_01MA4JDHZYFJ8SSR0Q6YA062MR",
-    "base_commit": "b622dc2f7f49d7cff5054342c380d6f43ef859d7",
+    "id": "change_01MA4N7H5G2TXRW3M4Y4X01WSG",
+    "base_commit": "39db203266bd14fdc5dd567069d45ed6bd57b44c",
     "target_base": "origin/main"
   },
   "claims": {
-    "brew-start": {
-      "statement": "The first command installs the published Darkmatter Homebrew formula and every example invokes the installed binary.",
-      "falsifier": "The first command needs a checkout, the tap is missing, or an example invokes a repository-relative executable.",
+    "terminal": {
+      "statement": "The interactive renderer navigates and inspects a fixture and restores terminal modes after resizing, quit and interruption.",
+      "falsifier": "Failure to update on key or window changes, or altered terminal state after exit.",
       "status": "supported",
       "proof_refs": [
-        "README.md",
-        "https://github.com/DecapodLabs/homebrew-tap/blob/9cca72653e45693741d15e5105efc9da63d03f07/Formula/darkmatter.rb"
+        "internal/tui/screen_test.go",
+        "internal/tui/terminal_unix_test.go"
       ]
     }
   },
   "checkpoints": [
     {
-      "id": "brew-quick-start",
-      "summary": "Lead with the Homebrew install and show a circular dependency in Matrix and Spacetime.",
-      "input_digest": "sha256:8a7da862b537d8b9baa2c65e2a18d2887bd67e6e186642a2560cd94702c61c56"
-    },
-    {
-      "id": "motion-walkthrough",
-      "summary": "Introduce the project with original cover art and show all five preview revisions in the Spacetime walkthrough.",
-      "input_digest": "sha256:e6b97856fb3a3c4419118d90e01c9a142523b0da1c067a52d1fef6cbebbdfc75"
+      "id": "interactive-screen",
+      "summary": "Build a full-screen read-only terminal workspace with search and evidence inspection",
+      "input_digest": "sha256:95a401447787aab25ab8f35fcc57175c86ef636d2c2295a0d3b466f31f69bcef"
     }
   ],
   "intents": {
-    "intent:change_01MA4JDHZYFJ8SSR0Q6YA062MR": {
+    "intent:change_01MA4N7H5G2TXRW3M4Y4X01WSG": {
       "acceptance_criteria": [],
       "assumptions": [],
       "boundaries": [
@@ -54,14 +49,14 @@
         "root"
       ],
       "created_sequence": 1,
-      "id": "intent:change_01MA4JDHZYFJ8SSR0Q6YA062MR",
+      "id": "intent:change_01MA4N7H5G2TXRW3M4Y4X01WSG",
       "instruction_origin": {
         "source_ref": "caller:unverified"
       },
       "out_of_scope": [],
       "proof_requirements": [],
-      "raw_intent": "Lead the Darkmatter README with Homebrew installation\n\nUse the published tap for first launch and upgrade, verify supported platform and commands, and retain source build instructions for contributors.",
-      "refined_intent": "Lead the Darkmatter README with Homebrew installation\n\nUse the published tap for first launch and upgrade, verify supported platform and commands, and retain source build instructions for contributors.",
+      "raw_intent": "Build an interactive full-screen terminal workspace for issue 28\n\nScope internal/tui, Go module dependencies and terminal specs. Preserve deterministic output and read-only boundaries. Prove real keyboard, resize, search, detail and exit behavior.",
+      "refined_intent": "Build an interactive full-screen terminal workspace for issue 28\n\nScope internal/tui, Go module dependencies and terminal specs. Preserve deterministic output and read-only boundaries. Prove real keyboard, resize, search, detail and exit behavior.",
       "status": "refined",
       "updated_sequence": 3
     }
@@ -74,68 +69,66 @@
       },
       "deferred_questions": [],
       "human_questions": [],
-      "intent": "Give macOS readers the published install and launch commands immediately. Use real synthetic workspace views to show how to investigate code and evidence. Remove source installation from the user path.",
+      "intent": "Use an alternate screen, responsive two-pane layout, live filtering and direct keyboard inspection while retaining deterministic read-only pipelines.",
       "phases": [],
-      "proof_hooks": [
-        "Verify the published Homebrew formula, local executable, README anchors, image assets and all example options."
-      ],
+      "proof_hooks": [],
       "schema_version": "1.1.0",
       "spec_reviews": [
         {
           "disposition": "unchanged_with_reason",
           "path": ".decapod/managed/specs/ARCHITECTURE.md",
-          "reason": "The walkthrough follows the existing local launcher and embedded renderer without changing module boundaries.",
-          "reviewed_code_fingerprint": "57e1207f7d568a89a5261f1963635de977bdf86b3e3d68f1ed955523a7cf8603",
-          "reviewed_diff_fingerprint": "0d728da33ed0b29938b02e439561c4d110a5e9413cdcf5e8827aceb40afde600",
+          "reason": "The terminal renderer uses the existing read-only Model and projection. No new source or authority boundary.",
+          "reviewed_code_fingerprint": "0dc791c22b9b23cccd6286316bebdac48ff538feb986444a4d86b44110300d47",
+          "reviewed_diff_fingerprint": "5792f655e997ee291b57f680b244726e122e69a09b39e8c2388eead660173f6b",
           "spec_material_hash": "e66ab5868158a1a0a33f43044901b4e6b8fc59227954bca550b58c987b41a184"
         },
         {
-          "disposition": "unchanged_with_reason",
+          "disposition": "updated",
           "path": ".decapod/managed/specs/INTERFACES.md",
-          "reason": "Checked CLI flags and TUI view names against cmd/darkmatter/main.go. The documented examples use existing commands.",
-          "reviewed_code_fingerprint": "57e1207f7d568a89a5261f1963635de977bdf86b3e3d68f1ed955523a7cf8603",
-          "reviewed_diff_fingerprint": "0d728da33ed0b29938b02e439561c4d110a5e9413cdcf5e8827aceb40afde600",
-          "spec_material_hash": "08be60e2c5dbc0bba7e1fc8c14bfe029240e9d8ae169157345a18b7e77bd34ed"
+          "reason": "Described keyboard controls, interactive terminal detection, narrow layout and the deterministic output boundary.",
+          "reviewed_code_fingerprint": "0dc791c22b9b23cccd6286316bebdac48ff538feb986444a4d86b44110300d47",
+          "reviewed_diff_fingerprint": "5792f655e997ee291b57f680b244726e122e69a09b39e8c2388eead660173f6b",
+          "spec_material_hash": "28de245aeceedc4481ee319839feca7f172149727980d9932bd323568754f313"
         },
         {
-          "disposition": "updated",
+          "disposition": "unchanged_with_reason",
           "path": ".decapod/managed/specs/OPERATIONS.md",
-          "reason": "Recorded the released Homebrew tap, supported platform, default scan root and bundle verification steps.",
-          "reviewed_code_fingerprint": "57e1207f7d568a89a5261f1963635de977bdf86b3e3d68f1ed955523a7cf8603",
-          "reviewed_diff_fingerprint": "0d728da33ed0b29938b02e439561c4d110a5e9413cdcf5e8827aceb40afde600",
+          "reason": "Go module dependencies and licenses are pinned with existing build and launch procedures. No new service or environment is required.",
+          "reviewed_code_fingerprint": "0dc791c22b9b23cccd6286316bebdac48ff538feb986444a4d86b44110300d47",
+          "reviewed_diff_fingerprint": "5792f655e997ee291b57f680b244726e122e69a09b39e8c2388eead660173f6b",
           "spec_material_hash": "e48de13494766b0cd8959514dc4dc7f44043803473f766e3f79887f38d55e056"
         },
         {
           "disposition": "unchanged_with_reason",
           "path": ".decapod/managed/specs/SECURITY.md",
-          "reason": "All product captures use synthetic data. Local read-only invocation and bundle verification preserve existing trust boundaries.",
-          "reviewed_code_fingerprint": "57e1207f7d568a89a5261f1963635de977bdf86b3e3d68f1ed955523a7cf8603",
-          "reviewed_diff_fingerprint": "0d728da33ed0b29938b02e439561c4d110a5e9413cdcf5e8827aceb40afde600",
+          "reason": "Sanitize repository text before styling and constrain displayed widths. Terminal actions remain read-only. Tests include terminal escape input.",
+          "reviewed_code_fingerprint": "0dc791c22b9b23cccd6286316bebdac48ff538feb986444a4d86b44110300d47",
+          "reviewed_diff_fingerprint": "5792f655e997ee291b57f680b244726e122e69a09b39e8c2388eead660173f6b",
           "spec_material_hash": "c07ba6bb45b32e2647ecb3fc173c756a484cdaa6056dd4eded2e8fb181b8c9a2"
         }
       ],
       "state": "APPROVED",
       "stop_conditions": [],
-      "title": "Homebrew-first Darkmatter walkthrough",
+      "title": "Interactive terminal investigation",
       "todo_ids": [
-        "docs_01ma4jd0rba5sx19"
+        "bugs_01ma4n6y3m9270yt"
       ],
       "unknowns": [],
       "unresolved_contradictions": [],
-      "updated_at": "1797598437Z"
+      "updated_at": "1797600556Z"
     },
     "trajectory": {
       "active_boundaries": [
         "Current claimed task and isolated work branch"
       ],
-      "artifact_hash": "sha256:3ed09799aa19f0b0bbca497da2fe7c4ab095e21b8fd6c7c34e4d4abaf644f314",
+      "artifact_hash": "sha256:574bdfced7bf3e103aad3a5a0284a0e26c95ec9a99eaf48be1a2a7ab489f3d6b",
       "checks": [
         {
-          "name": "homebrew-walkthrough",
+          "name": "interactive-pty",
           "status": "passed"
         },
         {
-          "name": "preview-revision-playback",
+          "name": "read-only-tui-package",
           "status": "passed"
         }
       ],
@@ -144,68 +137,49 @@
         "events": [
           {
             "event_id": "event:2",
-            "intent_id": "intent:change_01MA4JDHZYFJ8SSR0Q6YA062MR",
+            "intent_id": "intent:change_01MA4N7H5G2TXRW3M4Y4X01WSG",
             "kind": "created",
             "sequence": 2
           },
           {
             "event_id": "event:3",
-            "intent_id": "intent:change_01MA4JDHZYFJ8SSR0Q6YA062MR",
+            "intent_id": "intent:change_01MA4N7H5G2TXRW3M4Y4X01WSG",
             "kind": "refined",
             "sequence": 3
           },
           {
-            "detail": "trajectory:branch_01MA4JDJ3KWF6MWMB8FW8BV0AX",
+            "detail": "trajectory:branch_01MA4N7H94PRANM1V5B9AP0WN4",
             "event_id": "event:4",
-            "intent_id": "intent:change_01MA4JDHZYFJ8SSR0Q6YA062MR",
+            "intent_id": "intent:change_01MA4N7H5G2TXRW3M4Y4X01WSG",
             "kind": "trajectory_step_recorded",
             "sequence": 4
-          },
-          {
-            "detail": "trajectory:branch_01MA4JDJ3KWF6MWMB8FW8BV0AX",
-            "event_id": "event:5",
-            "intent_id": "intent:change_01MA4JDHZYFJ8SSR0Q6YA062MR",
-            "kind": "trajectory_step_recorded",
-            "sequence": 5
           }
         ],
         "knowledge_candidates": [],
-        "next_sequence": 5,
+        "next_sequence": 4,
         "schema_version": "1.1.0",
         "trajectories": {
-          "branch_01MA4JDJ3KWF6MWMB8FW8BV0AX": {
+          "branch_01MA4N7H94PRANM1V5B9AP0WN4": {
             "evidence_only": true,
-            "id": "branch_01MA4JDJ3KWF6MWMB8FW8BV0AX",
-            "intent_id": "intent:change_01MA4JDHZYFJ8SSR0Q6YA062MR",
+            "id": "branch_01MA4N7H94PRANM1V5B9AP0WN4",
+            "intent_id": "intent:change_01MA4N7H5G2TXRW3M4Y4X01WSG",
             "steps": [
               {
                 "action": "trajectory.record",
                 "custody_event_id": "event:4",
                 "observations": [
-                  "Read back the published Homebrew formula and verified its release archive and executable. Checked the first install block, options, links, sample TUI and synthetic Matrix and Spacetime captures."
+                  "internal/tui/tui.go",
+                  "internal/tui/projection.go",
+                  "CGO_ENABLED=0 go test ./internal/tui -count=1 passed including two pseudo-terminal exits, SIGWINCH, search, inspect, fixture, interrupted and ordinary mode restoration, Unicode, SQLite invariance and deterministic output."
                 ],
                 "proof_refs": [
-                  "homebrew-walkthrough"
+                  "interactive-pty",
+                  "read-only-tui-package"
                 ],
                 "scope": [
                   "root"
                 ],
                 "sequence": 4,
-                "validation_findings": []
-              },
-              {
-                "action": "trajectory.record",
-                "custody_event_id": "event:5",
-                "observations": [
-                  "Captured the synthetic Observatory Core renderer at E01, E02, E03, E04 and HEAD and checked each active timeline selection. Reviewed the original banner at reading width."
-                ],
-                "proof_refs": [
-                  "preview-revision-playback"
-                ],
-                "scope": [
-                  "root"
-                ],
-                "sequence": 5,
                 "validation_findings": []
               }
             ]
@@ -215,11 +189,13 @@
       "declared_commands": [],
       "destination": "pull request",
       "evidence": [
-        "Captured the synthetic Observatory Core renderer at E01, E02, E03, E04 and HEAD and checked each active timeline selection. Reviewed the original banner at reading width.",
-        "Read back the published Homebrew formula and verified its release archive and executable. Checked the first install block, options, links, sample TUI and synthetic Matrix and Spacetime captures."
+        "CGO_ENABLED=0 go test ./internal/tui -count=1 passed including two pseudo-terminal exits, SIGWINCH, search, inspect, fixture, interrupted and ordinary mode restoration, Unicode, SQLite invariance and deterministic output."
       ],
-      "inspected_files": [],
-      "intent_id": "intent:change_01MA4JDHZYFJ8SSR0Q6YA062MR",
+      "inspected_files": [
+        "internal/tui/projection.go",
+        "internal/tui/tui.go"
+      ],
+      "intent_id": "intent:change_01MA4N7H5G2TXRW3M4Y4X01WSG",
       "modified_files": [],
       "next_transitions": [
         "Refine plan and declare falsifiable checks"
@@ -227,10 +203,10 @@
       "repo_scope": [
         "root"
       ],
-      "run_id": "branch_01MA4JDJ3KWF6MWMB8FW8BV0AX",
+      "run_id": "branch_01MA4N7H94PRANM1V5B9AP0WN4",
       "schema_version": "1.1.0",
       "shortcut_risk_signals": [],
-      "task_id": "docs_01ma4jd0rba5sx19",
+      "task_id": "bugs_01ma4n6y3m9270yt",
       "tool_calls": [],
       "unresolved_assumptions": []
     }

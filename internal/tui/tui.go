@@ -551,20 +551,13 @@ func Run(ctx context.Context, opts RunOptions) error {
 		opts.In = os.Stdin
 	}
 
-	ttyFile, isTTY := asTTYFile(opts.In)
-	if isTTY {
-		restore, rawErr := enterCbreakMode(ttyFile)
-		if rawErr == nil {
-			defer restore()
-		}
+	if interactive(opts) {
+		return runScreen(ctx, model, opts)
 	}
 
 	renderFrame := func() error {
 		cw, ch := resolveDimensions(opts.In, opts.Width, opts.Height)
 		frame := model.Render(cw, ch)
-		if isTTY {
-			frame = "\x1b[2J\x1b[H" + frame
-		}
 		_, wErr := io.WriteString(opts.Out, frame)
 		return wErr
 	}
@@ -617,29 +610,6 @@ func asTTYFile(r io.Reader) (*os.File, bool) {
 		return nil, false
 	}
 	return f, (info.Mode() & os.ModeCharDevice) != 0
-}
-
-func enterCbreakMode(f *os.File) (func(), error) {
-	saveCmd := exec.Command("stty", "-g")
-	saveCmd.Stdin = f
-	savedBytes, err := saveCmd.Output()
-	if err != nil {
-		return func() {}, err
-	}
-	saved := strings.TrimSpace(string(savedBytes))
-	if saved == "" {
-		return func() {}, fmt.Errorf("empty stty state")
-	}
-	rawCmd := exec.Command("stty", "-icanon", "-echo", "min", "1", "time", "0")
-	rawCmd.Stdin = f
-	if err := rawCmd.Run(); err != nil {
-		return func() {}, err
-	}
-	return func() {
-		restoreCmd := exec.Command("stty", saved)
-		restoreCmd.Stdin = f
-		_ = restoreCmd.Run()
-	}, nil
 }
 
 func resolveDimensions(in io.Reader, explicitW, explicitH int) (int, int) {
