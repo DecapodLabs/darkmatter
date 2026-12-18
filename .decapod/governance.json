@@ -20,6 +20,11 @@
       "id": "reconcile-client",
       "summary": "Reconcile dependency coverage, client walkthrough and local build evidence",
       "input_digest": "sha256:1af7a6015d5916b4227e920bcafa49b614e843a40b3888071c80b1e86c7d11d7"
+    },
+    {
+      "id": "client-projections",
+      "summary": "Include the remaining generated specifications and refreshed manifest for exact validation.",
+      "input_digest": "sha256:4eb7e3aede56d44c12ba6801ea485ce5eb27b81b263e514e0c2bf63d036b80cb"
     }
   ],
   "intents": {
@@ -73,8 +78,12 @@
       "active_boundaries": [
         "Current claimed task and isolated work branch"
       ],
-      "artifact_hash": "sha256:2bfeae1810867b6fe1c52ef26dad1fbc72d9ab9d2aed8f797c7ab4c0d4e65a88",
+      "artifact_hash": "sha256:dd3176bdb59a35e531be67999e3c72c8e5528c5cd9e338d6f182bf37ce4476ac",
       "checks": [
+        {
+          "name": "browser-tests",
+          "status": "passed"
+        },
         {
           "name": "command-contract",
           "status": "passed"
@@ -105,10 +114,17 @@
             "intent_id": "intent:change_01MA4E79XEQEQGRP0BB1FAZEQ3",
             "kind": "trajectory_step_recorded",
             "sequence": 4
+          },
+          {
+            "detail": "trajectory:branch_01MA4E7AD4P7H8DTM43DKF0F7T",
+            "event_id": "event:5",
+            "intent_id": "intent:change_01MA4E79XEQEQGRP0BB1FAZEQ3",
+            "kind": "trajectory_step_recorded",
+            "sequence": 5
           }
         ],
         "knowledge_candidates": [],
-        "next_sequence": 4,
+        "next_sequence": 5,
         "schema_version": "1.1.0",
         "trajectories": {
           "branch_01MA4E7AD4P7H8DTM43DKF0F7T": {
@@ -133,6 +149,21 @@
                 ],
                 "sequence": 4,
                 "validation_findings": []
+              },
+              {
+                "action": "trajectory.record",
+                "custody_event_id": "event:5",
+                "observations": [
+                  "All 212 morphogenesis tests passed. Initial validation generated additional managed specs and requested container custody. Workspace preparation reported snapshot policy opt-in disabled."
+                ],
+                "proof_refs": [
+                  "browser-tests"
+                ],
+                "scope": [
+                  "root"
+                ],
+                "sequence": 5,
+                "validation_findings": []
               }
             ]
           }
@@ -141,6 +172,7 @@
       "declared_commands": [],
       "destination": "pull request",
       "evidence": [
+        "All 212 morphogenesis tests passed. Initial validation generated additional managed specs and requested container custody. Workspace preparation reported snapshot policy opt-in disabled.",
         "The fixture-based projection tests passed for tree identity, bounded extraction, output trimming and incomplete records. Verified the synthetic preview with a headless browser. Reviewed build, Go tests and Node tests against the validation workflow."
       ],
       "inspected_files": [
