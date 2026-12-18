@@ -5013,6 +5013,9 @@ export class WorkspaceStore {
     this.loadingRepoKey = null;
     this.error = null;
     this.theme = options.theme === 'light' ? 'light' : 'dark';
+    this.themePreference = options.themePreference === 'system'
+      ? 'system'
+      : (options.themePreference === 'light' || options.themePreference === 'dark' ? options.themePreference : this.theme);
     this.slices = [];
     this._custodyVisits = new Map();
     this._custodyVisitSeq = 0;
@@ -6623,9 +6626,28 @@ export class WorkspaceStore {
 
   setTheme(theme) {
     const next = theme === 'light' ? 'light' : 'dark';
+    const prefChanged = this.themePreference !== next;
+    this.themePreference = next;
+    if (next === this.theme && !prefChanged) return;
+    this.theme = next;
+    this._emit('theme_changed', { theme: next, themePreference: this.themePreference });
+  }
+
+  setThemePreference(preference, systemTheme = 'dark') {
+    const norm = preference === 'light' || preference === 'dark' || preference === 'system' ? preference : 'dark';
+    const next = norm === 'system' ? (systemTheme === 'light' ? 'light' : 'dark') : norm;
+    if (norm === this.themePreference && next === this.theme) return;
+    this.themePreference = norm;
+    this.theme = next;
+    this._emit('theme_changed', { theme: next, themePreference: norm });
+  }
+
+  applySystemTheme(systemTheme) {
+    if (this.themePreference !== 'system') return;
+    const next = systemTheme === 'light' ? 'light' : 'dark';
     if (next === this.theme) return;
     this.theme = next;
-    this._emit('theme_changed', { theme: next });
+    this._emit('theme_changed', { theme: next, themePreference: 'system' });
   }
 
   toggleTheme() {

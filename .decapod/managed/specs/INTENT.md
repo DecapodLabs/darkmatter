@@ -64,7 +64,7 @@ When an Observer or a user lacking a required capability activates a restricted 
 
 ## Codebase Attestation
 
-- Repository signal fingerprint: `89703250d68a791c60fa51434b581372894a2123ef59c9c21775b96ae701fc96`
+- Repository signal fingerprint: `9350a3a2cc19f80bdd217530e8b0bd317b8d1783e7ebb8b945c0632512faf88a`
 - Significant implementation surfaces: `.github/` (1 files), `README.md/` (1 files), `cmd/` (3 files), `desktop/` (1 files), `go.mod/` (1 files), `go.sum/` (1 files), `internal/` (268 files), `tests/` (2 files), `web/` (63 files)
 - Refreshed from the current codebase by `decapod rpc --op specs.refresh`
 <!-- decapod:codebase-attestation:end -->
@@ -86,3 +86,9 @@ When an Observer or a user lacking a required capability activates a restricted 
 
 - **Drop standalone `?` from top-right bar:** Removes `#btn-shortcuts` from the top-right utility bar in `web/morphogenesis/workspace_shell.js` and exposes `Keybindings & Shortcuts (?)` inside Settings (`popoverHostMenu`) while preserving the `?` keyboard shortcut.
 - **Accurate `"Loading <project>…"` veil label:** `WorkspaceStore` (`web/morphogenesis/workspace_substrate.js`) tracks `loadingRepoKey` when `loadRepo(key)` begins, and `workspace_shell.js` resolves the target repository display name from `meta.repoKey || snap.loadingRepoKey` across both `store.getConstellationRepos()` and `store.estate` so zooming into and clicking a project always displays the exact clicked project name instead of the previously active repository.
+
+## Top-Right Bar UX & Overhauled Settings Workspace
+
+- **Clean top-right bar (`.pill-top-right`):** Removes the standalone gear/cog icon and the standalone moon/sun theme toggle (`#btn-theme`) from `.pill-top-right` while keeping the `T` keyboard shortcut active and synced. Moves the View Guide info button (`#btn-view-guide`) out of the bottom-right corner into `.pill-top-right` immediately to the left of the rightmost circular user avatar button (`#btn-host-menu`), with `#popover-view-guide` anchored cleanly below the top-right bar.
+- **User & Settings popup (`#popover-host-menu`):** Clicking the user avatar opens a compact account popup displaying identity (GitHub handle or local user + access tier pill), a `Light` / `Dark` / `System` appearance segmented control backed by a live `prefers-color-scheme` listener, a one-click `Settings` action, `Keyboard shortcuts`, and `Sign out` when signed in. Hosts can optionally set `openSettingsOnAvatarClick: true` to jump straight to Settings on avatar click.
+- **Structured 4-section Settings workspace (`#settings-backdrop` / `#settings-modal`):** Organizes Settings into `Account & Profile`, `Appearance & Theme`, `Workspace & Controls` (project folder, navigation/Amnion voice speeds, extensions, keyboard shortcuts reference), and `Darkmatter Pro & Billing` (per-repository enrollment, Contributor/Observer seat selection, explicit separation from model/provider spend, billing portal, and verified Observer role status / Contributor access requests) with Escape focus restoration and zero unsolicited billing or cloud network calls on open.
