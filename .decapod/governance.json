@@ -40,6 +40,11 @@
       "id": "flight-reconcile",
       "summary": "merge: reconcile origin/main (a8fca10bf2c8) managed spec projections and governance journal",
       "input_digest": "sha256:e8f7ccd4bac4addce91821ec4294648c4bb0ac177560096f2da148b6e52773f0"
+    },
+    {
+      "id": "flight-current",
+      "summary": "Recheck study isolation against desktop Settings and folder selection",
+      "input_digest": "sha256:b7feacf4017d7603063ce20aaf0b3e4f916d5a6772ce7d31496ce6966b999011"
     }
   ],
   "intents": {
@@ -82,33 +87,33 @@
           "disposition": "unchanged_with_reason",
           "path": ".decapod/managed/specs/ARCHITECTURE.md",
           "reason": "The study adapts an in-memory renderer copy. The shipped embed, server and desktop application remain unchanged.",
-          "reviewed_code_fingerprint": "3708e1bea994bedc903b66c6e8d7c1284986f7ba44cc4e7c6d3ce221445be4d4",
-          "reviewed_diff_fingerprint": "b8f8e4e46157589f14501d8fb798ab2119669ca07105cbaf809a2e62463c21ad",
+          "reviewed_code_fingerprint": "7075826839eabc7383b743195c2a6957bcda215eb3ae83563862a0faf557eafd",
+          "reviewed_diff_fingerprint": "1657bafa31188ef3d63cbaa725f5f7fbd75c246233b6b652231eeeea71888a43",
           "spec_material_hash": "e66ab5868158a1a0a33f43044901b4e6b8fc59227954bca550b58c987b41a184"
         },
         {
           "disposition": "unchanged_with_reason",
           "path": ".decapod/managed/specs/INTERFACES.md",
           "reason": "Controls are scoped to a standalone example with no changes to shipped shortcuts or APIs.",
-          "reviewed_code_fingerprint": "3708e1bea994bedc903b66c6e8d7c1284986f7ba44cc4e7c6d3ce221445be4d4",
-          "reviewed_diff_fingerprint": "b8f8e4e46157589f14501d8fb798ab2119669ca07105cbaf809a2e62463c21ad",
-          "spec_material_hash": "4920651462aae08789106c63a2b201656cc8119599d3316909487a287e9b8111"
+          "reviewed_code_fingerprint": "7075826839eabc7383b743195c2a6957bcda215eb3ae83563862a0faf557eafd",
+          "reviewed_diff_fingerprint": "1657bafa31188ef3d63cbaa725f5f7fbd75c246233b6b652231eeeea71888a43",
+          "spec_material_hash": "4bd66d5cd8d4ff1ef63cd7484345f38ba504827d8d92a6beec62e7875c83dacb"
         },
         {
           "disposition": "unchanged_with_reason",
           "path": ".decapod/managed/specs/OPERATIONS.md",
           "reason": "The optional example has independent build instructions and creates no release input.",
-          "reviewed_code_fingerprint": "3708e1bea994bedc903b66c6e8d7c1284986f7ba44cc4e7c6d3ce221445be4d4",
-          "reviewed_diff_fingerprint": "b8f8e4e46157589f14501d8fb798ab2119669ca07105cbaf809a2e62463c21ad",
-          "spec_material_hash": "fcdc40e7c40f6dbb42b385f4f2ca013d2d9271744802791eaccc6e6e7153c4c3"
+          "reviewed_code_fingerprint": "7075826839eabc7383b743195c2a6957bcda215eb3ae83563862a0faf557eafd",
+          "reviewed_diff_fingerprint": "1657bafa31188ef3d63cbaa725f5f7fbd75c246233b6b652231eeeea71888a43",
+          "spec_material_hash": "d1dac66c5672abcd276e0cbf71f000ab0b4a2e39968d3d94076c216768bd8713"
         },
         {
           "disposition": "unchanged_with_reason",
           "path": ".decapod/managed/specs/SECURITY.md",
           "reason": "Fixture data stays in memory with no provider or account connection. Browser speech is opt-in with a warning and mocked in regression.",
-          "reviewed_code_fingerprint": "3708e1bea994bedc903b66c6e8d7c1284986f7ba44cc4e7c6d3ce221445be4d4",
-          "reviewed_diff_fingerprint": "b8f8e4e46157589f14501d8fb798ab2119669ca07105cbaf809a2e62463c21ad",
-          "spec_material_hash": "c07ba6bb45b32e2647ecb3fc173c756a484cdaa6056dd4eded2e8fb181b8c9a2"
+          "reviewed_code_fingerprint": "7075826839eabc7383b743195c2a6957bcda215eb3ae83563862a0faf557eafd",
+          "reviewed_diff_fingerprint": "1657bafa31188ef3d63cbaa725f5f7fbd75c246233b6b652231eeeea71888a43",
+          "spec_material_hash": "b6e817a36c922d3236c296cff210c606173b6a166f5439dbeb136fd9545fbd29"
         }
       ],
       "state": "APPROVED",
@@ -119,7 +124,7 @@
       ],
       "unknowns": [],
       "unresolved_contradictions": [],
-      "updated_at": "1797604705Z"
+      "updated_at": "1797605893Z"
     },
     "trajectory": {
       "active_boundaries": [
