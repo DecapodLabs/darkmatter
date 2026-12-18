@@ -1,7 +1,7 @@
 {
   "schema_version": "1.0.0",
   "baseline": {
-    "accepted_commit": "39db203266bd14fdc5dd567069d45ed6bd57b44c",
+    "accepted_commit": "4986792f0904e290e18aad8ee305552828e1124d",
     "unresolved": {
       "claim:client-readiness": {
         "falsifier": "Any failed command, missing required coverage, private payload or misrepresented preview",
@@ -16,50 +16,29 @@
     }
   },
   "change": {
-    "id": "change_01MA4N7H5G2TXRW3M4Y4X01WSG",
-    "base_commit": "39db203266bd14fdc5dd567069d45ed6bd57b44c",
+    "id": "change_01MA4PVJT9E6BQHK52FRNGCN84",
+    "base_commit": "4986792f0904e290e18aad8ee305552828e1124d",
     "target_base": "origin/main"
   },
   "claims": {
-    "terminal": {
-      "statement": "The interactive renderer navigates and inspects a fixture and restores terminal modes after resizing, quit and interruption.",
-      "falsifier": "Failure to update on key or window changes, or altered terminal state after exit.",
+    "galaxy-launch": {
+      "statement": "Ordinary desktop and hosted surfaces open on the constellation. Project destinations still open the requested mesh.",
+      "falsifier": "An implicit mesh read on launch, failure to return with one project, or selection of the wrong explicit repository.",
       "status": "supported",
       "proof_refs": [
-        "internal/tui/screen_test.go",
-        "internal/tui/terminal_unix_test.go"
+        "web/morphogenesis/workspace_webgl_fallback.test.mjs"
       ]
     }
   },
   "checkpoints": [
     {
-      "id": "interactive-screen",
-      "summary": "Build a full-screen read-only terminal workspace with search and evidence inspection",
-      "input_digest": "sha256:95a401447787aab25ab8f35fcc57175c86ef636d2c2295a0d3b466f31f69bcef"
-    },
-    {
-      "id": "native-desktop-docs",
-      "summary": "merge: reconcile origin/main (3cdbf7bd657c) managed spec projections and governance journal",
-      "input_digest": "sha256:69bcccc48833d4b37916487e0df68892b9ba8672f91c2eb432476dfd8d641282"
-    },
-    {
-      "id": "terminal-guide",
-      "summary": "Document keyboard investigation in the terminal workspace",
-      "input_digest": "sha256:8bcb1dc374ef3678ae7ddb06b7f29ebb0a36882842ad7ad67b7953bdd98211f7"
-    },
-    {
-      "id": "terminal-modules",
-      "summary": "Record reviewed terminal dependencies in the build inventory",
-      "input_digest": "sha256:e5959d0eb4d4ccbdb8cca96bd64a9a9b354cd5d88d879310ee2bacc20d21a6fb"
-    },
-    {
-      "id": "terminal-proof",
-      "summary": "Explain offline dependency preparation and required terminal checks",
-      "input_digest": "sha256:1d744e446be162e394faea138459bf5d14bcbe8969ad7d8b318758c056f0c00a"
+      "id": "galaxy-first",
+      "summary": "Open All Workspaces on desktop and web, including a single repository",
+      "input_digest": "sha256:70bae4003d9b61c2d943171506ca3731fb2cbb4c56a2d3987f09f59080ba8dd9"
     }
   ],
   "intents": {
-    "intent:change_01MA4N7H5G2TXRW3M4Y4X01WSG": {
+    "intent:change_01MA4PVJT9E6BQHK52FRNGCN84": {
       "acceptance_criteria": [],
       "assumptions": [],
       "boundaries": [
@@ -69,14 +48,14 @@
         "root"
       ],
       "created_sequence": 1,
-      "id": "intent:change_01MA4N7H5G2TXRW3M4Y4X01WSG",
+      "id": "intent:change_01MA4PVJT9E6BQHK52FRNGCN84",
       "instruction_origin": {
         "source_ref": "caller:unverified"
       },
       "out_of_scope": [],
       "proof_requirements": [],
-      "raw_intent": "Build an interactive full-screen terminal workspace for issue 28\n\nScope internal/tui, Go module dependencies and terminal specs. Preserve deterministic output and read-only boundaries. Prove real keyboard, resize, search, detail and exit behavior.",
-      "refined_intent": "Build an interactive full-screen terminal workspace for issue 28\n\nScope internal/tui, Go module dependencies and terminal specs. Preserve deterministic output and read-only boundaries. Prove real keyboard, resize, search, detail and exit behavior.",
+      "raw_intent": "Open desktop and web in All Workspaces with the galaxy rendered\n\nShared startup behavior and tests. Keep explicit destinations, identity and access boundaries intact. Coordinate with active desktop and hosted owners.",
+      "refined_intent": "Open desktop and web in All Workspaces with the galaxy rendered\n\nShared startup behavior and tests. Keep explicit destinations, identity and access boundaries intact. Coordinate with active desktop and hosted owners.",
       "status": "refined",
       "updated_sequence": 3
     }
@@ -89,7 +68,7 @@
       },
       "deferred_questions": [],
       "human_questions": [],
-      "intent": "Use an alternate screen, responsive two-pane layout, live filtering and direct keyboard inspection while retaining deterministic read-only pipelines.",
+      "intent": "Show the galaxy without opening a default repository on ordinary launches. Support one or more workspaces, empty views and explicit destinations.",
       "phases": [],
       "proof_hooks": [],
       "schema_version": "1.1.0",
@@ -97,62 +76,58 @@
         {
           "disposition": "unchanged_with_reason",
           "path": ".decapod/managed/specs/ARCHITECTURE.md",
-          "reason": "The terminal renderer uses the existing read-only Model and projection. No new source or authority boundary.",
-          "reviewed_code_fingerprint": "57fd8f82adce9f6608c62c4e471f113265288ad630319c2fce06fc2e05f11585",
-          "reviewed_diff_fingerprint": "f848668347eac59153c485913addd60a217bc44166c91c2ba8a82253bda47c7e",
+          "reason": "The existing workspace shell still mounts the constellation from the existing store and adapters.",
+          "reviewed_code_fingerprint": "9ec05f75225f91e2507619c0e48f9365f1788d8a63b5dae7052312da8378d8d2",
+          "reviewed_diff_fingerprint": "becfc5424be6e8289465e64ac47acfdc2d328465a416eed9aff574a9a218cf21",
           "spec_material_hash": "e66ab5868158a1a0a33f43044901b4e6b8fc59227954bca550b58c987b41a184"
         },
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/INTERFACES.md",
-          "reason": "Described keyboard controls, interactive terminal detection, narrow layout and the deterministic output boundary.",
-          "reviewed_code_fingerprint": "57fd8f82adce9f6608c62c4e471f113265288ad630319c2fce06fc2e05f11585",
-          "reviewed_diff_fingerprint": "f848668347eac59153c485913addd60a217bc44166c91c2ba8a82253bda47c7e",
-          "spec_material_hash": "28de245aeceedc4481ee319839feca7f172149727980d9932bd323568754f313"
+          "reason": "Specified ordinary All Workspaces launch, explicit project and perspective handling, one-project return, empty state and mounted readiness.",
+          "reviewed_code_fingerprint": "9ec05f75225f91e2507619c0e48f9365f1788d8a63b5dae7052312da8378d8d2",
+          "reviewed_diff_fingerprint": "becfc5424be6e8289465e64ac47acfdc2d328465a416eed9aff574a9a218cf21",
+          "spec_material_hash": "4920651462aae08789106c63a2b201656cc8119599d3316909487a287e9b8111"
         },
         {
-          "disposition": "updated",
+          "disposition": "unchanged_with_reason",
           "path": ".decapod/managed/specs/OPERATIONS.md",
-          "reason": "Documented the reviewed inventory, offline module cache and terminal release checks.",
-          "reviewed_code_fingerprint": "57fd8f82adce9f6608c62c4e471f113265288ad630319c2fce06fc2e05f11585",
-          "reviewed_diff_fingerprint": "f848668347eac59153c485913addd60a217bc44166c91c2ba8a82253bda47c7e",
+          "reason": "The entry points and launcher commands remain unchanged. This changes the initial view inside the workspace.",
+          "reviewed_code_fingerprint": "9ec05f75225f91e2507619c0e48f9365f1788d8a63b5dae7052312da8378d8d2",
+          "reviewed_diff_fingerprint": "becfc5424be6e8289465e64ac47acfdc2d328465a416eed9aff574a9a218cf21",
           "spec_material_hash": "fcdc40e7c40f6dbb42b385f4f2ca013d2d9271744802791eaccc6e6e7153c4c3"
         },
         {
           "disposition": "unchanged_with_reason",
           "path": ".decapod/managed/specs/SECURITY.md",
-          "reason": "Sanitize repository text before styling and constrain displayed widths. Terminal actions remain read-only. Tests include terminal escape input.",
-          "reviewed_code_fingerprint": "57fd8f82adce9f6608c62c4e471f113265288ad630319c2fce06fc2e05f11585",
-          "reviewed_diff_fingerprint": "f848668347eac59153c485913addd60a217bc44166c91c2ba8a82253bda47c7e",
+          "reason": "Startup uses the available estate without an implicit mesh read or changes to identity and repository authorization.",
+          "reviewed_code_fingerprint": "9ec05f75225f91e2507619c0e48f9365f1788d8a63b5dae7052312da8378d8d2",
+          "reviewed_diff_fingerprint": "becfc5424be6e8289465e64ac47acfdc2d328465a416eed9aff574a9a218cf21",
           "spec_material_hash": "c07ba6bb45b32e2647ecb3fc173c756a484cdaa6056dd4eded2e8fb181b8c9a2"
         }
       ],
       "state": "APPROVED",
       "stop_conditions": [],
-      "title": "Interactive terminal investigation",
+      "title": "Launch into All Workspaces",
       "todo_ids": [
-        "bugs_01ma4n6y3m9270yt"
+        "fend_01ma4ptp6cjg983p"
       ],
       "unknowns": [],
       "unresolved_contradictions": [],
-      "updated_at": "1797601167Z"
+      "updated_at": "1797602275Z"
     },
     "trajectory": {
       "active_boundaries": [
         "Current claimed task and isolated work branch"
       ],
-      "artifact_hash": "sha256:da0590289c6b50465de7f1a336ac51058d8e800efdd3d28c386f74642dd551e1",
+      "artifact_hash": "sha256:72e9d887a27c2ad6ee6b409ab91f788f382550a7d7b6d4c8dfac7e4f2aa1255d",
       "checks": [
         {
-          "name": "interactive-pty",
+          "name": "browser-viewports",
           "status": "passed"
         },
         {
-          "name": "module-verification",
-          "status": "passed"
-        },
-        {
-          "name": "read-only-tui-package",
+          "name": "galaxy-mount",
           "status": "passed"
         }
       ],
@@ -161,91 +136,49 @@
         "events": [
           {
             "event_id": "event:2",
-            "intent_id": "intent:change_01MA4N7H5G2TXRW3M4Y4X01WSG",
+            "intent_id": "intent:change_01MA4PVJT9E6BQHK52FRNGCN84",
             "kind": "created",
             "sequence": 2
           },
           {
             "event_id": "event:3",
-            "intent_id": "intent:change_01MA4N7H5G2TXRW3M4Y4X01WSG",
+            "intent_id": "intent:change_01MA4PVJT9E6BQHK52FRNGCN84",
             "kind": "refined",
             "sequence": 3
           },
           {
-            "detail": "trajectory:branch_01MA4N7H94PRANM1V5B9AP0WN4",
+            "detail": "trajectory:branch_01MA4PVKCN0NF1CPZE39RG6DE4",
             "event_id": "event:4",
-            "intent_id": "intent:change_01MA4N7H5G2TXRW3M4Y4X01WSG",
+            "intent_id": "intent:change_01MA4PVJT9E6BQHK52FRNGCN84",
             "kind": "trajectory_step_recorded",
             "sequence": 4
-          },
-          {
-            "detail": "trajectory:branch_01MA4N7H94PRANM1V5B9AP0WN4",
-            "event_id": "event:5",
-            "intent_id": "intent:change_01MA4N7H5G2TXRW3M4Y4X01WSG",
-            "kind": "trajectory_step_recorded",
-            "sequence": 5
-          },
-          {
-            "detail": "trajectory:branch_01MA4N7H94PRANM1V5B9AP0WN4",
-            "event_id": "event:6",
-            "intent_id": "intent:change_01MA4N7H5G2TXRW3M4Y4X01WSG",
-            "kind": "trajectory_step_recorded",
-            "sequence": 6
           }
         ],
         "knowledge_candidates": [],
-        "next_sequence": 6,
+        "next_sequence": 4,
         "schema_version": "1.1.0",
         "trajectories": {
-          "branch_01MA4N7H94PRANM1V5B9AP0WN4": {
+          "branch_01MA4PVKCN0NF1CPZE39RG6DE4": {
             "evidence_only": true,
-            "id": "branch_01MA4N7H94PRANM1V5B9AP0WN4",
-            "intent_id": "intent:change_01MA4N7H5G2TXRW3M4Y4X01WSG",
+            "id": "branch_01MA4PVKCN0NF1CPZE39RG6DE4",
+            "intent_id": "intent:change_01MA4PVJT9E6BQHK52FRNGCN84",
             "steps": [
               {
                 "action": "trajectory.record",
                 "custody_event_id": "event:4",
                 "observations": [
-                  "internal/tui/tui.go",
-                  "internal/tui/projection.go",
-                  "CGO_ENABLED=0 go test ./internal/tui -count=1 passed including two pseudo-terminal exits, SIGWINCH, search, inspect, fixture, interrupted and ordinary mode restoration, Unicode, SQLite invariance and deterministic output."
+                  "web/morphogenesis/superstructure_controller.js",
+                  "web/morphogenesis/workspace_shell.js",
+                  "The old desktop startup read one implicit mesh. All 16 mounted tests passed after the change. Real Chromium with synthetic adapter responses at 1440 and 390 pixels rendered a single visible galaxy canvas with three and one projects, no mesh fetch, no errors or overflow."
                 ],
                 "proof_refs": [
-                  "interactive-pty",
-                  "read-only-tui-package"
+                  "galaxy-mount",
+                  "browser-viewports"
                 ],
                 "scope": [
                   "root"
                 ],
                 "sequence": 4,
-                "validation_findings": []
-              },
-              {
-                "action": "trajectory.record",
-                "custody_event_id": "event:5",
-                "observations": [
-                  "Decapod required source inventory reconciliation after adding terminal dependencies. Reviewed workflow, packaging script and both module files. go mod verify passed. Only the source digest changed. Command contract and proof obligations remain identical."
-                ],
-                "proof_refs": [
-                  "module-verification"
-                ],
-                "scope": [
-                  "root"
-                ],
-                "sequence": 5,
-                "validation_findings": []
-              },
-              {
-                "action": "trajectory.record",
-                "custody_event_id": "event:6",
-                "observations": [
-                  "The inventory update requires operational guidance. Documented offline cache preparation, the four reviewed inputs and the real terminal test requirements."
-                ],
-                "proof_refs": [],
-                "scope": [
-                  "root"
-                ],
-                "sequence": 6,
                 "validation_findings": []
               }
             ]
@@ -255,15 +188,13 @@
       "declared_commands": [],
       "destination": "pull request",
       "evidence": [
-        "CGO_ENABLED=0 go test ./internal/tui -count=1 passed including two pseudo-terminal exits, SIGWINCH, search, inspect, fixture, interrupted and ordinary mode restoration, Unicode, SQLite invariance and deterministic output.",
-        "Decapod required source inventory reconciliation after adding terminal dependencies. Reviewed workflow, packaging script and both module files. go mod verify passed. Only the source digest changed. Command contract and proof obligations remain identical.",
-        "The inventory update requires operational guidance. Documented offline cache preparation, the four reviewed inputs and the real terminal test requirements."
+        "The old desktop startup read one implicit mesh. All 16 mounted tests passed after the change. Real Chromium with synthetic adapter responses at 1440 and 390 pixels rendered a single visible galaxy canvas with three and one projects, no mesh fetch, no errors or overflow."
       ],
       "inspected_files": [
-        "internal/tui/projection.go",
-        "internal/tui/tui.go"
+        "web/morphogenesis/superstructure_controller.js",
+        "web/morphogenesis/workspace_shell.js"
       ],
-      "intent_id": "intent:change_01MA4N7H5G2TXRW3M4Y4X01WSG",
+      "intent_id": "intent:change_01MA4PVJT9E6BQHK52FRNGCN84",
       "modified_files": [],
       "next_transitions": [
         "Refine plan and declare falsifiable checks"
@@ -271,10 +202,10 @@
       "repo_scope": [
         "root"
       ],
-      "run_id": "branch_01MA4N7H94PRANM1V5B9AP0WN4",
+      "run_id": "branch_01MA4PVKCN0NF1CPZE39RG6DE4",
       "schema_version": "1.1.0",
       "shortcut_risk_signals": [],
-      "task_id": "bugs_01ma4n6y3m9270yt",
+      "task_id": "fend_01ma4ptp6cjg983p",
       "tool_calls": [],
       "unresolved_assumptions": []
     }
