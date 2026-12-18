@@ -35,7 +35,7 @@ In web/morphogenesis/workspace_shell.js, a transientRepository flag on the adapt
 
 ## Team sharing information link
 
-The local dialog opens from an explicit workspace action and restores focus when dismissed. The optional external action uses the local HTTP adapter's fixed public product URL with no repository, revision, or account context. Its new window uses noopener and noreferrer. The local Settings menu retains its built-in actions when the host supplies additional controls. A supplied action with the same identifier replaces the built-in action once.
+The local dialog opens from an explicit workspace action and restores focus when dismissed. The synthetic example remains available during and after a local network policy check. The external action appears when loopback health confirms that the local workspace permits online navigation. Its fixed public URL carries no repository, revision, or account context, and its new window uses noopener and noreferrer. The local Settings menu retains its built-in actions when the host supplies additional controls. A supplied action with the same identifier replaces the built-in action once.
 
 ## Data Ownership
 The user retains the repository and local database. The client owns display state. Server-side grants remain with the issuing service. Shared URLs must not embed credentials or grant authority.
@@ -65,7 +65,7 @@ Inspection frames in `web/morphogenesis/workspace_substrate.js` belong to a repo
 
 ## Codebase Attestation
 
-- Repository signal fingerprint: `bdb73e76b010841b5ee35e83667366e7e6b1b7068f99d0d54142788fd20bd209`
+- Repository signal fingerprint: `44dad2c870ce5b7c98de05260daa75929d7b00323a177ea4c5067bcae8f4b5ae`
 - Significant implementation surfaces: `.github/` (1 files), `README.md/` (1 files), `cmd/` (2 files), `desktop/` (1 files), `go.mod/` (1 files), `go.sum/` (1 files), `internal/` (262 files), `tests/` (2 files), `web/` (61 files)
 - Refreshed from the current codebase by `decapod rpc --op specs.refresh`
 <!-- decapod:codebase-attestation:end -->

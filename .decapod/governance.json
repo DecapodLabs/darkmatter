@@ -122,6 +122,14 @@
       "id": "local-team-sharing-flight-reviews",
       "summary": "Bind the local disclosure reviews to the accepted Flight workspace update.",
       "input_digest": "sha256:50d3798cb6b4c5d2c286c01f304bc96a5505df2d76998933e5661e64d716665b"
+    },
+    {
+      "id": "local-team-sharing-network-policy",
+      "summary": "Honor local network policy before offering the team-sharing web handoff",
+      "input_digest": "sha256:3434799f4f187ad3479c7b41fd49e0059741bfd22a171ab9d0474212d40cae62",
+      "proof_refs": [
+        "web/morphogenesis/local_team_sharing.test.mjs"
+      ]
     }
   ],
   "intents": {
@@ -158,7 +166,7 @@
       },
       "deferred_questions": [],
       "human_questions": [],
-      "intent": "Keep local inspection available without an account. Explain the hosted team workspace in the local client. Keep local Settings actions available alongside the optional disclosure and preserve the hosted dispatch contract.",
+      "intent": "Keep personal work free and explain paid access to the team hosted workspace from the optional local disclosure. Preserve accepted local Settings, navigation, and voice behavior. Before offering the fixed public action, check the local network policy and keep the offline sample available in restricted or unavailable states. Keep the existing draft under its destination qualification hold.",
       "phases": [],
       "proof_hooks": [
         "decapod validate",
@@ -199,14 +207,23 @@
       ],
       "unknowns": [],
       "unresolved_contradictions": [],
-      "updated_at": "1797609627Z"
+      "updated_at": "1797614086Z"
     },
     "trajectory": {
       "active_boundaries": [
         "Current claimed task and isolated work branch"
       ],
-      "artifact_hash": "sha256:ba890ba9ab67c544f50bf0bc89091f70b05ffbe99c53653ec270e8a57e23c1cd",
-      "checks": [],
+      "artifact_hash": "sha256:36bd7b7976cdf30d5b58d4889ad1be5e3978969888df1cfb7dc01796813581b3",
+      "checks": [
+        {
+          "name": "public-feature-receiver",
+          "status": "failed"
+        },
+        {
+          "name": "sharing-network-policy-focused",
+          "status": "passed"
+        }
+      ],
       "current_phase": "intent",
       "custody": {
         "events": [
@@ -221,20 +238,94 @@
             "intent_id": "intent:change_01MA4GD421PAAATFYQTAKSNDA7",
             "kind": "refined",
             "sequence": 3
+          },
+          {
+            "detail": "trajectory:branch_01MA4GD45P6WC2CB20SPZCJ9WQ",
+            "event_id": "event:4",
+            "intent_id": "intent:change_01MA4GD421PAAATFYQTAKSNDA7",
+            "kind": "trajectory_step_recorded",
+            "sequence": 4
+          },
+          {
+            "detail": "trajectory:branch_01MA4GD45P6WC2CB20SPZCJ9WQ",
+            "event_id": "event:5",
+            "intent_id": "intent:change_01MA4GD421PAAATFYQTAKSNDA7",
+            "kind": "trajectory_step_recorded",
+            "sequence": 5
           }
         ],
         "knowledge_candidates": [],
-        "next_sequence": 3,
+        "next_sequence": 5,
         "schema_version": "1.1.0",
-        "trajectories": {}
+        "trajectories": {
+          "branch_01MA4GD45P6WC2CB20SPZCJ9WQ": {
+            "evidence_only": true,
+            "id": "branch_01MA4GD45P6WC2CB20SPZCJ9WQ",
+            "intent_id": "intent:change_01MA4GD421PAAATFYQTAKSNDA7",
+            "steps": [
+              {
+                "action": "trajectory.record",
+                "custody_event_id": "event:4",
+                "observations": [
+                  "web/morphogenesis/workspace.css",
+                  "web/morphogenesis/workspace_shell.js",
+                  "sha256:a17f2c695f40d2c42afffb6d0d585ce2ba77e223441901c7a67c8a73a5ab7ae0"
+                ],
+                "proof_refs": [
+                  "public-feature-receiver"
+                ],
+                "scope": [
+                  "web/morphogenesis/local_team_sharing.test.mjs",
+                  "web/morphogenesis/renderer.js",
+                  "web/morphogenesis/superstructure_controller.js",
+                  "web/morphogenesis/workspace.css"
+                ],
+                "sequence": 4,
+                "validation_findings": []
+              },
+              {
+                "action": "trajectory.record",
+                "custody_event_id": "event:5",
+                "observations": [
+                  "web/morphogenesis/workspace.css",
+                  "web/morphogenesis/renderer.js",
+                  "web/morphogenesis/local_team_sharing.test.mjs",
+                  ".decapod/managed/specs/INTERFACES.md"
+                ],
+                "proof_refs": [
+                  "sharing-network-policy-focused"
+                ],
+                "scope": [
+                  "web/morphogenesis/local_team_sharing.test.mjs",
+                  "web/morphogenesis/renderer.js",
+                  "web/morphogenesis/superstructure_controller.js",
+                  "web/morphogenesis/workspace.css"
+                ],
+                "sequence": 5,
+                "validation_findings": []
+              }
+            ]
+          }
+        }
       },
       "declared_commands": [],
       "destination": "pull request",
-      "evidence": [],
-      "inspected_files": [],
+      "evidence": [
+        "sha256:a17f2c695f40d2c42afffb6d0d585ce2ba77e223441901c7a67c8a73a5ab7ae0"
+      ],
+      "inspected_files": [
+        "web/morphogenesis/workspace.css",
+        "web/morphogenesis/workspace_shell.js"
+      ],
       "intent_id": "intent:change_01MA4GD421PAAATFYQTAKSNDA7",
-      "modified_files": [],
+      "modified_files": [
+        ".decapod/managed/specs/INTERFACES.md",
+        "web/morphogenesis/local_team_sharing.test.mjs",
+        "web/morphogenesis/renderer.js",
+        "web/morphogenesis/workspace.css"
+      ],
       "next_transitions": [
+        "Reconcile accepted Settings and navigation, then validate the updated draft candidate",
         "Refine plan and declare falsifiable checks"
       ],
       "repo_scope": [

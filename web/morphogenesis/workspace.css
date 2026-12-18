@@ -901,6 +901,99 @@
   color: var(--text-faint);
 }
 
+.dm-team-sharing-trigger,
+.dm-team-sharing-actions a,
+.dm-team-sharing-actions button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  min-block-size: 44px;
+  padding: 0.4rem 0.75rem;
+  border: 1px solid var(--border-strong, #495a74);
+  border-radius: 0.7rem;
+  color: var(--text, #e8eff9);
+  background: var(--surface-solid, #0d1423);
+  font: inherit;
+  font-weight: 600;
+  text-decoration: none;
+  cursor: pointer;
+}
+.dm-team-sharing-trigger[data-local-team-sharing="workspace"] {
+  position: absolute;
+  z-index: 29;
+  inset-block-start: 62px;
+  inset-inline-end: 16px;
+  white-space: nowrap;
+}
+.workspace-app:has(#loading-veil:not(.hidden)) > .dm-team-sharing-trigger,
+.dm-team-sharing-trigger:disabled {
+  visibility: hidden;
+}
+#dm-local-team-sharing {
+  color-scheme: dark;
+  color: var(--text);
+  background: var(--surface-solid);
+  width: min(29rem, calc(100vw - 2rem));
+  max-height: calc(100dvh - 2rem);
+  box-sizing: border-box;
+  padding: clamp(1rem, 4vw, 1.5rem);
+  border: 1px solid var(--border-strong);
+  border-radius: 1rem;
+  box-shadow: var(--shadow-modal);
+  font: 0.9375rem/1.5 -apple-system, BlinkMacSystemFont, "SF Pro Display", "Inter", system-ui, sans-serif;
+}
+#dm-local-team-sharing[data-theme="light"] {
+  color-scheme: light;
+}
+#dm-local-team-sharing::backdrop {
+  background: rgb(5 10 18 / 72%);
+}
+#dm-local-team-sharing h2 {
+  margin: 0;
+  font-size: 1.4rem;
+  line-height: 1.25;
+}
+#dm-local-team-sharing details {
+  padding: 0 0.75rem;
+  border: 1px solid var(--border);
+  border-radius: 0.7rem;
+  background: var(--surface-2);
+}
+#dm-local-team-sharing summary {
+  box-sizing: border-box;
+  min-block-size: 44px;
+  padding-block: 0.65rem;
+  color: var(--text);
+  font-weight: 600;
+  cursor: pointer;
+}
+.dm-team-sharing-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-block-start: 1rem;
+}
+.dm-team-sharing-actions a[hidden] {
+  display: none;
+}
+.dm-team-sharing-actions a {
+  border-color: var(--accent);
+  color: var(--surface-solid);
+  background: var(--accent);
+}
+.dm-team-sharing-trigger:focus-visible,
+#dm-local-team-sharing :focus-visible {
+  outline: 2px solid var(--accent, #45d3c5);
+  outline-offset: 2px;
+}
+@media (max-width: 680px) {
+  .dm-team-sharing-trigger[data-local-team-sharing="workspace"] {
+    inset-block-start: 54px;
+    inset-inline-end: 10px;
+  }
+}
+
 .estate-item,
 .slice-item,
 .inv-item {
@@ -5814,95 +5907,5 @@
 @media (max-width: 680px) {
   .workspace-app .cp-domain-grid {
     grid-template-columns: 1fr;
-  }
-}
-
-.dm-team-sharing-trigger,
-.dm-team-sharing-actions a,
-.dm-team-sharing-actions button {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  box-sizing: border-box;
-  min-block-size: 44px;
-  padding: 0.4rem 0.75rem;
-  border: 1px solid var(--border-strong, #495a74);
-  border-radius: 0.7rem;
-  color: var(--text, #e8eff9);
-  background: var(--surface-solid, #0d1423);
-  font: inherit;
-  font-weight: 600;
-  text-decoration: none;
-  cursor: pointer;
-}
-.dm-team-sharing-trigger[data-local-team-sharing="workspace"] {
-  position: absolute;
-  z-index: 29;
-  inset-block-start: 62px;
-  inset-inline-end: 16px;
-  white-space: nowrap;
-}
-.workspace-app:has(#loading-veil:not(.hidden)) > .dm-team-sharing-trigger,
-.dm-team-sharing-trigger:disabled {
-  visibility: hidden;
-}
-#dm-local-team-sharing {
-  color-scheme: dark;
-  color: var(--text);
-  background: var(--surface-solid);
-  width: min(29rem, calc(100vw - 2rem));
-  max-height: calc(100dvh - 2rem);
-  box-sizing: border-box;
-  padding: clamp(1rem, 4vw, 1.5rem);
-  border: 1px solid var(--border-strong);
-  border-radius: 1rem;
-  box-shadow: var(--shadow-modal);
-  font: 0.9375rem/1.5 -apple-system, BlinkMacSystemFont, "SF Pro Display", "Inter", system-ui, sans-serif;
-}
-#dm-local-team-sharing[data-theme="light"] {
-  color-scheme: light;
-}
-#dm-local-team-sharing::backdrop {
-  background: rgb(5 10 18 / 72%);
-}
-#dm-local-team-sharing h2 {
-  margin: 0;
-  font-size: 1.4rem;
-  line-height: 1.25;
-}
-#dm-local-team-sharing details {
-  padding: 0 0.75rem;
-  border: 1px solid var(--border);
-  border-radius: 0.7rem;
-  background: var(--surface-2);
-}
-#dm-local-team-sharing summary {
-  box-sizing: border-box;
-  min-block-size: 44px;
-  padding-block: 0.65rem;
-  color: var(--text);
-  font-weight: 600;
-  cursor: pointer;
-}
-.dm-team-sharing-actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.5rem;
-  margin-block-start: 1rem;
-}
-.dm-team-sharing-actions a {
-  border-color: var(--accent);
-  color: var(--surface-solid);
-  background: var(--accent);
-}
-.dm-team-sharing-trigger:focus-visible,
-#dm-local-team-sharing :focus-visible {
-  outline: 2px solid var(--accent, #45d3c5);
-  outline-offset: 2px;
-}
-@media (max-width: 680px) {
-  .dm-team-sharing-trigger[data-local-team-sharing="workspace"] {
-    inset-block-start: 54px;
-    inset-inline-end: 10px;
   }
 }

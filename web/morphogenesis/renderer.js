@@ -31,14 +31,17 @@ export function createLocalTeamSharing(doc, hostAdapter) {
   actions.className = 'dm-team-sharing-actions';
   let opener = null;
   let handedOff = false;
+  let policyCheck = null;
   const informationURL = hostAdapter?.getTeamSharingInformationURL?.();
-  if (informationURL) {
-    const online = make('a', 'dm-team-sharing-online', 'View team options');
-    online.href = informationURL;
+  const online = informationURL && typeof hostAdapter?.fetchHealth === 'function'
+    ? make('a', 'dm-team-sharing-online', 'View team options')
+    : null;
+  if (online) {
+    online.hidden = true;
     online.target = '_blank';
     online.rel = 'noopener noreferrer';
     online.addEventListener('click', event => {
-      if (handedOff || !dialog.open) {
+      if (online.hidden || handedOff || !dialog.open) {
         event.preventDefault();
         return;
       }
@@ -46,6 +49,26 @@ export function createLocalTeamSharing(doc, hostAdapter) {
       dialog.close();
     });
     actions.append(online);
+  }
+  function resetOnlineAction() {
+    policyCheck?.abort();
+    policyCheck = null;
+    if (online) {
+      online.hidden = true;
+      online.removeAttribute('href');
+    }
+  }
+  async function checkOnlineAvailability(signal) {
+    let health;
+    try {
+      health = await hostAdapter.fetchHealth({ signal });
+    } catch {
+      return;
+    }
+    if (signal.aborted || !dialog.open || health?.status !== 'ok' ||
+        health.air_gap_enforced !== false || health.remote_view_enabled) return;
+    online.href = informationURL;
+    online.hidden = false;
   }
   const dismiss = make('button', 'dm-team-sharing-dismiss', 'Keep working locally');
   dismiss.type = 'button';
@@ -56,6 +79,7 @@ export function createLocalTeamSharing(doc, hostAdapter) {
   dialog.addEventListener('keydown', event => event.stopPropagation());
   dialog.addEventListener('close', () => {
     if (dialog.open) return;
+    resetOnlineAction();
     opener?.focus({ preventScroll: true });
     opener = null;
   });
@@ -68,13 +92,19 @@ export function createLocalTeamSharing(doc, hostAdapter) {
       if (surface?.querySelector('#loading-veil:not(.hidden)')) return;
       const theme = surface?.getAttribute('data-theme') || doc.documentElement?.getAttribute('data-theme');
       dialog.setAttribute('data-theme', theme === 'light' ? 'light' : 'dark');
+      resetOnlineAction();
       opener = trigger;
       handedOff = false;
       details.open = false;
       dialog.showModal();
       title.focus({ preventScroll: true });
+      if (online) {
+        policyCheck = new AbortController();
+        void checkOnlineAvailability(policyCheck.signal);
+      }
     },
     destroy() {
+      resetOnlineAction();
       dialog.remove();
     },
   };
