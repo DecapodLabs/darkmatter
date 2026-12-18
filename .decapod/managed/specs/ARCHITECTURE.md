@@ -81,7 +81,7 @@ History uses the same file-to-component classifier as the selected tree. A strea
 
 ## Codebase Attestation
 
-- Repository signal fingerprint: `57e1207f7d568a89a5261f1963635de977bdf86b3e3d68f1ed955523a7cf8603`
+- Repository signal fingerprint: `7bed65fcb61b654d35a72c650144bf0be37d77771001a6ead8574a952026e1dd`
 - Significant implementation surfaces: `.github/` (1 files), `README.md/` (1 files), `cmd/` (2 files), `desktop/` (1 files), `go.mod/` (1 files), `go.sum/` (1 files), `internal/` (259 files), `tests/` (2 files), `web/` (59 files)
 - Refreshed from the current codebase by `decapod rpc --op specs.refresh`
 <!-- decapod:codebase-attestation:end -->
