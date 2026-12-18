@@ -1,69 +1,50 @@
 {
   "schema_version": "1.0.0",
   "baseline": {
-    "accepted_commit": "ed9f18f5d1e239f29c9735245113a9a4d8d5f8a1"
+    "accepted_commit": "b622dc2f7f49d7cff5054342c380d6f43ef859d7",
+    "unresolved": {
+      "claim:client-readiness": {
+        "falsifier": "Any failed command, missing required coverage, private payload or misrepresented preview",
+        "statement": "Preserve required client commands and verify revision-specific inspection, MIT notices, and local-only documentation using a reference preview.",
+        "status": "open"
+      },
+      "claim:transient-links": {
+        "falsifier": "A temporary view copies, saves or returns a perspective link.",
+        "statement": "Temporary repository workspaces suppress perspective links and bookmarks.",
+        "status": "open"
+      }
+    }
   },
   "change": {
-    "id": "change_01MA4E79XEQEQGRP0BB1FAZEQ3",
-    "base_commit": "ed9f18f5d1e239f29c9735245113a9a4d8d5f8a1",
+    "id": "change_01MA4JDHZYFJ8SSR0Q6YA062MR",
+    "base_commit": "b622dc2f7f49d7cff5054342c380d6f43ef859d7",
     "target_base": "origin/main"
   },
   "claims": {
-    "client-readiness": {
-      "statement": "Preserve required client commands and verify revision-specific inspection, MIT notices, and local-only documentation using a reference preview.",
-      "falsifier": "Any failed command, missing required coverage, private payload or misrepresented preview",
-      "status": "open"
-    },
-    "transient-links": {
-      "statement": "Temporary repository workspaces suppress perspective links and bookmarks.",
-      "falsifier": "A temporary view copies, saves or returns a perspective link.",
-      "status": "open"
+    "brew-start": {
+      "statement": "The first command installs the published Darkmatter Homebrew formula and every example invokes the installed binary.",
+      "falsifier": "The first command needs a checkout, the tap is missing, or an example invokes a repository-relative executable.",
+      "status": "supported",
+      "proof_refs": [
+        "README.md",
+        "https://github.com/DecapodLabs/homebrew-tap/blob/9cca72653e45693741d15e5105efc9da63d03f07/Formula/darkmatter.rb"
+      ]
     }
   },
   "checkpoints": [
     {
-      "id": "reconcile-client",
-      "summary": "Reconcile dependency coverage, client walkthrough and local build evidence",
-      "input_digest": "sha256:1af7a6015d5916b4227e920bcafa49b614e843a40b3888071c80b1e86c7d11d7"
+      "id": "brew-quick-start",
+      "summary": "Lead with the Homebrew install and show a circular dependency in Matrix and Spacetime.",
+      "input_digest": "sha256:8a7da862b537d8b9baa2c65e2a18d2887bd67e6e186642a2560cd94702c61c56"
     },
     {
-      "id": "client-projections",
-      "summary": "Include the remaining generated specifications and refreshed manifest for exact validation.",
-      "input_digest": "sha256:4eb7e3aede56d44c12ba6801ea485ce5eb27b81b263e514e0c2bf63d036b80cb"
-    },
-    {
-      "id": "client-reviewed",
-      "summary": "Review client specifications against the public source and test coverage.",
-      "input_digest": "sha256:b5f9b500ec2185ed397f18fbbd369bb0b09b1503d4bee352f242b82bd1ea9021"
-    },
-    {
-      "id": "path-review",
-      "summary": "Restrict Go test lookup to a dedicated directory of verified standalone tools.",
-      "input_digest": "sha256:ebf398ca919c3a694f1254f0fe24e71f3367c4c26fce5f759326d0d8d3419468"
-    },
-    {
-      "id": "refresh-v5",
-      "summary": "Refresh the generated manifest after toolchain review.",
-      "input_digest": "sha256:a4c310a578abe5f1653d9d7ddcc404ed24df87756e988633e4a8712870e78696"
-    },
-    {
-      "id": "temporary-workspaces",
-      "summary": "Protect temporary repository perspectives across role controls, bookmarks and clipboard actions.",
-      "input_digest": "sha256:b4d04e47a0233345f9d4fd63d7c02094b5e205f948fca80e26551d1af0988551"
-    },
-    {
-      "id": "reviewed-client-contract",
-      "summary": "Bind the approved public client plan to the restored operational, semantic, security and release contracts.",
-      "input_digest": "sha256:001b7fc65ef81bb5265124281326a4af6b48969e365706bf53aab5cccdafb9e4"
-    },
-    {
-      "id": "client-monitoring",
-      "summary": "Document loopback monitoring, watermark checks and diagnostic privacy.",
-      "input_digest": "sha256:d1f31527b9ba453cc06926176d094f3db883b3d83c5715f138d9f3f6e8ae6daf"
+      "id": "motion-walkthrough",
+      "summary": "Introduce the project with original cover art and show all five preview revisions in the Spacetime walkthrough.",
+      "input_digest": "sha256:e6b97856fb3a3c4419118d90e01c9a142523b0da1c067a52d1fef6cbebbdfc75"
     }
   ],
   "intents": {
-    "intent:change_01MA4E79XEQEQGRP0BB1FAZEQ3": {
+    "intent:change_01MA4JDHZYFJ8SSR0Q6YA062MR": {
       "acceptance_criteria": [],
       "assumptions": [],
       "boundaries": [
@@ -73,14 +54,14 @@
         "root"
       ],
       "created_sequence": 1,
-      "id": "intent:change_01MA4E79XEQEQGRP0BB1FAZEQ3",
+      "id": "intent:change_01MA4JDHZYFJ8SSR0Q6YA062MR",
       "instruction_origin": {
         "source_ref": "caller:unverified"
       },
       "out_of_scope": [],
       "proof_requirements": [],
-      "raw_intent": "Reconcile Darkmatter client source and establish repeatable local PR proof",
-      "refined_intent": "Reconcile Darkmatter client source and establish repeatable local PR proof",
+      "raw_intent": "Lead the Darkmatter README with Homebrew installation\n\nUse the published tap for first launch and upgrade, verify supported platform and commands, and retain source build instructions for contributors.",
+      "refined_intent": "Lead the Darkmatter README with Homebrew installation\n\nUse the published tap for first launch and upgrade, verify supported platform and commands, and retain source build instructions for contributors.",
       "status": "refined",
       "updated_sequence": 3
     }
@@ -93,76 +74,68 @@
       },
       "deferred_questions": [],
       "human_questions": [],
-      "intent": "Restore applicable client specifications and deliver the public Darkmatter client with a visual walkthrough, dependency coverage and private temporary views. Qualify the release, bundled runtimes and shared browser renderer.",
+      "intent": "Give macOS readers the published install and launch commands immediately. Use real synthetic workspace views to show how to investigate code and evidence. Remove source installation from the user path.",
       "phases": [],
       "proof_hooks": [
-        "Temporary views never copy a repository permalink. Persistent workspace links still work."
+        "Verify the published Homebrew formula, local executable, README anchors, image assets and all example options."
       ],
       "schema_version": "1.1.0",
       "spec_reviews": [
         {
-          "disposition": "updated",
+          "disposition": "unchanged_with_reason",
           "path": ".decapod/managed/specs/ARCHITECTURE.md",
-          "reason": "Checked that the engine reports incomplete dependency extraction to both the overview and the exported projection.",
-          "reviewed_code_fingerprint": "eed10aa3bfc3c59fdf0bfbb4c5687181ab4399f88bf7b8ab6d6ceb680f68666d",
-          "reviewed_diff_fingerprint": "42196fd114d55eb2e2b6c7fafb7031114f62dd071d6103b23d871cf7a0c4da1f",
+          "reason": "The walkthrough follows the existing local launcher and embedded renderer without changing module boundaries.",
+          "reviewed_code_fingerprint": "57e1207f7d568a89a5261f1963635de977bdf86b3e3d68f1ed955523a7cf8603",
+          "reviewed_diff_fingerprint": "0d728da33ed0b29938b02e439561c4d110a5e9413cdcf5e8827aceb40afde600",
           "spec_material_hash": "e66ab5868158a1a0a33f43044901b4e6b8fc59227954bca550b58c987b41a184"
         },
         {
-          "disposition": "updated",
+          "disposition": "unchanged_with_reason",
           "path": ".decapod/managed/specs/INTERFACES.md",
-          "reason": "Checked temporary link suppression, cmd/darkmatter flags, the public snapshot reader and partial coverage fields in internal/manifold/types.go.",
-          "reviewed_code_fingerprint": "eed10aa3bfc3c59fdf0bfbb4c5687181ab4399f88bf7b8ab6d6ceb680f68666d",
-          "reviewed_diff_fingerprint": "42196fd114d55eb2e2b6c7fafb7031114f62dd071d6103b23d871cf7a0c4da1f",
+          "reason": "Checked CLI flags and TUI view names against cmd/darkmatter/main.go. The documented examples use existing commands.",
+          "reviewed_code_fingerprint": "57e1207f7d568a89a5261f1963635de977bdf86b3e3d68f1ed955523a7cf8603",
+          "reviewed_diff_fingerprint": "0d728da33ed0b29938b02e439561c4d110a5e9413cdcf5e8827aceb40afde600",
           "spec_material_hash": "08be60e2c5dbc0bba7e1fc8c14bfe029240e9d8ae169157345a18b7e77bd34ed"
         },
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/OPERATIONS.md",
-          "reason": "Checked loopback startup and fixture instructions against cmd/darkmatter. Distribution packaging is independent of serving a checkout.",
-          "reviewed_code_fingerprint": "eed10aa3bfc3c59fdf0bfbb4c5687181ab4399f88bf7b8ab6d6ceb680f68666d",
-          "reviewed_diff_fingerprint": "42196fd114d55eb2e2b6c7fafb7031114f62dd071d6103b23d871cf7a0c4da1f",
-          "spec_material_hash": "5fc23e8e77aaca212bac64b1e5dd1af9cec9de3892fd4e6b2cef1410c233ddf6"
+          "reason": "Recorded the released Homebrew tap, supported platform, default scan root and bundle verification steps.",
+          "reviewed_code_fingerprint": "57e1207f7d568a89a5261f1963635de977bdf86b3e3d68f1ed955523a7cf8603",
+          "reviewed_diff_fingerprint": "0d728da33ed0b29938b02e439561c4d110a5e9413cdcf5e8827aceb40afde600",
+          "spec_material_hash": "e48de13494766b0cd8959514dc4dc7f44043803473f766e3f79887f38d55e056"
         },
         {
-          "disposition": "updated",
+          "disposition": "unchanged_with_reason",
           "path": ".decapod/managed/specs/SECURITY.md",
-          "reason": "Verified temporary clipboard controls, local read-only usage and synthetic preview data. The dependency count changes do not introduce network calls.",
-          "reviewed_code_fingerprint": "eed10aa3bfc3c59fdf0bfbb4c5687181ab4399f88bf7b8ab6d6ceb680f68666d",
-          "reviewed_diff_fingerprint": "42196fd114d55eb2e2b6c7fafb7031114f62dd071d6103b23d871cf7a0c4da1f",
+          "reason": "All product captures use synthetic data. Local read-only invocation and bundle verification preserve existing trust boundaries.",
+          "reviewed_code_fingerprint": "57e1207f7d568a89a5261f1963635de977bdf86b3e3d68f1ed955523a7cf8603",
+          "reviewed_diff_fingerprint": "0d728da33ed0b29938b02e439561c4d110a5e9413cdcf5e8827aceb40afde600",
           "spec_material_hash": "c07ba6bb45b32e2647ecb3fc173c756a484cdaa6056dd4eded2e8fb181b8c9a2"
         }
       ],
       "state": "APPROVED",
       "stop_conditions": [],
-      "title": "Darkmatter client reconciliation",
+      "title": "Homebrew-first Darkmatter walkthrough",
       "todo_ids": [
-        "cicd_01ma4e3ef03hzq7r"
+        "docs_01ma4jd0rba5sx19"
       ],
       "unknowns": [],
       "unresolved_contradictions": [],
-      "updated_at": "1797594613Z"
+      "updated_at": "1797598437Z"
     },
     "trajectory": {
       "active_boundaries": [
         "Current claimed task and isolated work branch"
       ],
-      "artifact_hash": "sha256:b57fec2587f8526162c5a527c9d049546b90bc05c9e9e29be3e76b1dc297a559",
+      "artifact_hash": "sha256:3ed09799aa19f0b0bbca497da2fe7c4ab095e21b8fd6c7c34e4d4abaf644f314",
       "checks": [
         {
-          "name": "browser-tests",
+          "name": "homebrew-walkthrough",
           "status": "passed"
         },
         {
-          "name": "command-contract",
-          "status": "passed"
-        },
-        {
-          "name": "projection-coverage",
-          "status": "passed"
-        },
-        {
-          "name": "temporary-workspace-tests",
+          "name": "preview-revision-playback",
           "status": "passed"
         }
       ],
@@ -171,58 +144,48 @@
         "events": [
           {
             "event_id": "event:2",
-            "intent_id": "intent:change_01MA4E79XEQEQGRP0BB1FAZEQ3",
+            "intent_id": "intent:change_01MA4JDHZYFJ8SSR0Q6YA062MR",
             "kind": "created",
             "sequence": 2
           },
           {
             "event_id": "event:3",
-            "intent_id": "intent:change_01MA4E79XEQEQGRP0BB1FAZEQ3",
+            "intent_id": "intent:change_01MA4JDHZYFJ8SSR0Q6YA062MR",
             "kind": "refined",
             "sequence": 3
           },
           {
-            "detail": "trajectory:branch_01MA4E7AD4P7H8DTM43DKF0F7T",
+            "detail": "trajectory:branch_01MA4JDJ3KWF6MWMB8FW8BV0AX",
             "event_id": "event:4",
-            "intent_id": "intent:change_01MA4E79XEQEQGRP0BB1FAZEQ3",
+            "intent_id": "intent:change_01MA4JDHZYFJ8SSR0Q6YA062MR",
             "kind": "trajectory_step_recorded",
             "sequence": 4
           },
           {
-            "detail": "trajectory:branch_01MA4E7AD4P7H8DTM43DKF0F7T",
+            "detail": "trajectory:branch_01MA4JDJ3KWF6MWMB8FW8BV0AX",
             "event_id": "event:5",
-            "intent_id": "intent:change_01MA4E79XEQEQGRP0BB1FAZEQ3",
+            "intent_id": "intent:change_01MA4JDHZYFJ8SSR0Q6YA062MR",
             "kind": "trajectory_step_recorded",
             "sequence": 5
-          },
-          {
-            "detail": "trajectory:branch_01MA4E7AD4P7H8DTM43DKF0F7T",
-            "event_id": "event:6",
-            "intent_id": "intent:change_01MA4E79XEQEQGRP0BB1FAZEQ3",
-            "kind": "trajectory_step_recorded",
-            "sequence": 6
           }
         ],
         "knowledge_candidates": [],
-        "next_sequence": 6,
+        "next_sequence": 5,
         "schema_version": "1.1.0",
         "trajectories": {
-          "branch_01MA4E7AD4P7H8DTM43DKF0F7T": {
+          "branch_01MA4JDJ3KWF6MWMB8FW8BV0AX": {
             "evidence_only": true,
-            "id": "branch_01MA4E7AD4P7H8DTM43DKF0F7T",
-            "intent_id": "intent:change_01MA4E79XEQEQGRP0BB1FAZEQ3",
+            "id": "branch_01MA4JDJ3KWF6MWMB8FW8BV0AX",
+            "intent_id": "intent:change_01MA4JDHZYFJ8SSR0Q6YA062MR",
             "steps": [
               {
                 "action": "trajectory.record",
                 "custody_event_id": "event:4",
                 "observations": [
-                  "internal/manifold/engine.go",
-                  "README.md",
-                  "The fixture-based projection tests passed for tree identity, bounded extraction, output trimming and incomplete records. Verified the synthetic preview with a headless browser. Reviewed build, Go tests and Node tests against the validation workflow."
+                  "Read back the published Homebrew formula and verified its release archive and executable. Checked the first install block, options, links, sample TUI and synthetic Matrix and Spacetime captures."
                 ],
                 "proof_refs": [
-                  "projection-coverage",
-                  "command-contract"
+                  "homebrew-walkthrough"
                 ],
                 "scope": [
                   "root"
@@ -234,30 +197,15 @@
                 "action": "trajectory.record",
                 "custody_event_id": "event:5",
                 "observations": [
-                  "All 212 morphogenesis tests passed. Initial validation generated additional managed specs and requested container custody. Workspace preparation reported snapshot policy opt-in disabled."
+                  "Captured the synthetic Observatory Core renderer at E01, E02, E03, E04 and HEAD and checked each active timeline selection. Reviewed the original banner at reading width."
                 ],
                 "proof_refs": [
-                  "browser-tests"
+                  "preview-revision-playback"
                 ],
                 "scope": [
                   "root"
                 ],
                 "sequence": 5,
-                "validation_findings": []
-              },
-              {
-                "action": "trajectory.record",
-                "custody_event_id": "event:6",
-                "observations": [
-                  "Restored public investigation contracts and reviewed local proof requirements. Serialize package scheduling without changing assertions or budgets. Verified the two source files from codex-client-link-custody byte for byte and ran the shared renderer tests. Recheck release behavior after rebuilding."
-                ],
-                "proof_refs": [
-                  "temporary-workspace-tests"
-                ],
-                "scope": [
-                  "root"
-                ],
-                "sequence": 6,
                 "validation_findings": []
               }
             ]
@@ -267,15 +215,11 @@
       "declared_commands": [],
       "destination": "pull request",
       "evidence": [
-        "All 212 morphogenesis tests passed. Initial validation generated additional managed specs and requested container custody. Workspace preparation reported snapshot policy opt-in disabled.",
-        "Restored public investigation contracts and reviewed local proof requirements. Serialize package scheduling without changing assertions or budgets. Verified the two source files from codex-client-link-custody byte for byte and ran the shared renderer tests. Recheck release behavior after rebuilding.",
-        "The fixture-based projection tests passed for tree identity, bounded extraction, output trimming and incomplete records. Verified the synthetic preview with a headless browser. Reviewed build, Go tests and Node tests against the validation workflow."
+        "Captured the synthetic Observatory Core renderer at E01, E02, E03, E04 and HEAD and checked each active timeline selection. Reviewed the original banner at reading width.",
+        "Read back the published Homebrew formula and verified its release archive and executable. Checked the first install block, options, links, sample TUI and synthetic Matrix and Spacetime captures."
       ],
-      "inspected_files": [
-        "README.md",
-        "internal/manifold/engine.go"
-      ],
-      "intent_id": "intent:change_01MA4E79XEQEQGRP0BB1FAZEQ3",
+      "inspected_files": [],
+      "intent_id": "intent:change_01MA4JDHZYFJ8SSR0Q6YA062MR",
       "modified_files": [],
       "next_transitions": [
         "Refine plan and declare falsifiable checks"
@@ -283,10 +227,10 @@
       "repo_scope": [
         "root"
       ],
-      "run_id": "branch_01MA4E7AD4P7H8DTM43DKF0F7T",
+      "run_id": "branch_01MA4JDJ3KWF6MWMB8FW8BV0AX",
       "schema_version": "1.1.0",
       "shortcut_risk_signals": [],
-      "task_id": "cicd_01ma4e3ef03hzq7r",
+      "task_id": "docs_01ma4jd0rba5sx19",
       "tool_calls": [],
       "unresolved_assumptions": []
     }
