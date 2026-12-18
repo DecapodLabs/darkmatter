@@ -86,6 +86,12 @@ On the main branch, the terminal shows a record list and an evidence inspector s
 <details>
 <summary><strong>Update and verify your installation</strong></summary>
 
+Starting with 5.2.6, the Apple silicon Homebrew app checks at launch and hourly. When a compatible release is ready, open **ⓘ** for a short changelog and choose **⌘+R**, or press **Command-R** to install it and restart. Finish any unsaved drafts first. The new window starts a fresh session with your supported launch options. With no update ready, **⌘R** reloads the current window.
+
+Use **Darkmatter → Check for Updates** for a manual check or turn off **Fetch Updates Automatically**. Automatic checks contact the official Homebrew tap, fast-forward compatible release metadata and cache the archive. Air-gapped, custom and fixed-port launches skip these checks.
+
+To update manually or upgrade from an older version:
+
 ```sh
 brew upgrade decapodlabs/tap/darkmatter
 darkmatter --version

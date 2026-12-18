@@ -5887,3 +5887,22 @@
   .workspace-app .amnion-input-row { flex-wrap: wrap; }
   .workspace-app .amnion-input { flex: 1 1 78%; min-width: 0; }
 }
+
+.workspace-app .vg-release {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  background: var(--accent-soft);
+  border: 1px solid var(--accent-border);
+  border-radius: 12px;
+  padding: 12px;
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+.workspace-app .vg-release-summary {
+  color: var(--text-muted);
+  margin-top: 4px;
+  line-height: 1.45;
+}
+.workspace-app .vg-release button { flex: none; white-space: nowrap; }
