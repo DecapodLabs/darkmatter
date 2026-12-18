@@ -52,6 +52,11 @@
       "id": "cp-issues-14-15-16",
       "summary": "Implemented order-independent duplicate evidence resolution (#15), rule-change decision reassessment (#16), and action_witness/request_dedupe separation plus exact custody hunk return (#14) with adversarial tests and living spec updates",
       "input_digest": "sha256:a7258c16a5a0b55f482bb7fda654e7fbd067b84a32b54f4df7a3d693f41d9af2"
+    },
+    {
+      "id": "cp-bind-task",
+      "summary": "Bind trajectory to claimed task bugs_01ma52kv6tzkw1r6",
+      "input_digest": "sha256:14a6191bcec82f44122a5b64964205e3d4d8048707cbf8da5be558dd58a3ff2a"
     }
   ],
   "intents": {
@@ -137,7 +142,7 @@
       "active_boundaries": [
         "Isolated worktree on origin/main; public-only terminology and synthetic fixtures"
       ],
-      "artifact_hash": "sha256:cb75787d038900fa9470512c1c41c8235ae05284801ef342328f8839da42a49c",
+      "artifact_hash": "sha256:647b20b605355905c6da7656ab4aa3ff8d38d2c62832b1ab6b5c579f6c5ee5ee",
       "checks": [
         {
           "name": "go-scene-test",
@@ -235,6 +240,7 @@
       "run_id": "run-issues-14-15-16",
       "schema_version": "1.1.0",
       "shortcut_risk_signals": [],
+      "task_id": "bugs_01ma52kv6tzkw1r6",
       "tool_calls": [],
       "unresolved_assumptions": []
     }
