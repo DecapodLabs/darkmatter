@@ -4,6 +4,10 @@
 
 Use the repository build, full Go suite and JavaScript checks declared in the Decapod project configuration. Run the shared browser regressions under `web/morphogenesis` when renderer behavior changes. Check actual desktop and mobile presentation separately. Synthetic data exercises the interface without proving hosted access.
 
+## Flight example
+
+After building the isolated example, run `examples/flight/smoke.py` with Playwright. The browser must preserve the active investigation across navigation, keep drafts separate when switching reports and retain confirmed steps exactly once when replacing a simulated producer. The test blocks remote requests and uses synthetic speech. Production microphone handling, native performance and live provider cancellation remain outside this proof.
+
 ## Regression Guardrails
 
 TestHistoricalPinCannotFallThroughToCurrentHead warms the current cache, then tries missing objects, a noncommit tree, a hex tag and an invalid cursor. TestHistoricalComponentMembershipSurvivesDeletion separates neighboring modules from deleted groups. The All Workspaces renderer test checks both single and split panes and changed observation scope.
@@ -30,7 +34,7 @@ Keep the approved plan, claims and spec reviews in the current governance record
 
 ## Codebase Attestation
 
-- Repository signal fingerprint: `744f5e3a3c7b3e953d7e732b4dfd2e5c8a38c585cdfb70390de6089853d3f746`
-- Significant implementation surfaces: `.github/` (1 files), `README.md/` (1 files), `cmd/` (2 files), `desktop/` (1 files), `go.mod/` (1 files), `go.sum/` (1 files), `internal/` (262 files), `tests/` (2 files), `web/` (60 files)
+- Repository signal fingerprint: `be161e224e9fad863c7e58613f96c8f7c39387e5fd1c6765c50f38828cc1757f`
+- Significant implementation surfaces: `.github/` (1 files), `README.md/` (1 files), `cmd/` (2 files), `desktop/` (1 files), `examples/` (5 files), `go.mod/` (1 files), `go.sum/` (1 files), `internal/` (262 files), `tests/` (2 files), `web/` (60 files)
 - Refreshed from the current codebase by `decapod rpc --op specs.refresh`
 <!-- decapod:codebase-attestation:end -->

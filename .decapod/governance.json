@@ -1,7 +1,7 @@
 {
   "schema_version": "1.0.0",
   "baseline": {
-    "accepted_commit": "5424a635a6a34efc40a1b7da3fb69b28f334e8cb",
+    "accepted_commit": "c44f092728b2ef3f1d5d2af019a41bea6ccc6405",
     "unresolved": {
       "claim:client-readiness": {
         "falsifier": "Any failed command, missing required coverage, private payload or misrepresented preview",
@@ -16,29 +16,59 @@
     }
   },
   "change": {
-    "id": "change_01MA4X824DZH1F2SY20Y9NXHKC",
-    "base_commit": "5424a635a6a34efc40a1b7da3fb69b28f334e8cb",
+    "id": "change_01MA4S95M5YK8YNSNQ5B6026SX",
+    "base_commit": "c44f092728b2ef3f1d5d2af019a41bea6ccc6405",
     "target_base": "origin/main"
   },
   "claims": {
-    "keys": {
-      "statement": "WASD pans the active workspace and Command-A opens Amnion on the canvas",
-      "falsifier": "Unmodified A opens a panel, editor Select All is intercepted or movement leaks to another pane",
+    "flight": {
+      "statement": "Isolated example supports fixture navigation, separate drafts and simulated handoff",
+      "falsifier": "A network request, repeated confirmed step or cross-report draft contradicts isolation",
       "status": "supported",
       "proof_refs": [
-        "web/morphogenesis/workspace_webgl_fallback.test.mjs"
+        "examples/flight/smoke.py"
       ]
     }
   },
   "checkpoints": [
     {
-      "id": "workspace-flight",
-      "summary": "Fly the active camera and keep workspace controls anchored",
-      "input_digest": "sha256:214d4f9d34ef55a7e5315f0c02cf96e409d7b9e4c721809c9da90a8594ab02b0"
+      "id": "flight-study",
+      "summary": "Add a standalone keyboard flight study with synthetic handoffs",
+      "input_digest": "sha256:c81d7ae78b0f68b103897ac1b89b536ae460d9011d4e4cae026d9b901b2c1d97"
+    },
+    {
+      "id": "flight-reconcile",
+      "summary": "merge: reconcile origin/main (a8fca10bf2c8) managed spec projections and governance journal",
+      "input_digest": "sha256:e8f7ccd4bac4addce91821ec4294648c4bb0ac177560096f2da148b6e52773f0"
+    },
+    {
+      "id": "flight-current",
+      "summary": "Recheck study isolation against desktop Settings and folder selection",
+      "input_digest": "sha256:b7feacf4017d7603063ce20aaf0b3e4f916d5a6772ce7d31496ce6966b999011"
+    },
+    {
+      "id": "flight-run-evidence",
+      "summary": "merge: reconcile origin/main (5424a635a6a3) managed spec projections and governance journal",
+      "input_digest": "sha256:b402dac64ca6496bd6fe390939ab6eee855b24482a514f1bfd0ec1ba1de643bb"
+    },
+    {
+      "id": "flight-run-review",
+      "summary": "Review study isolation alongside recorded evidence",
+      "input_digest": "sha256:6155fdd16b858010b5bb987e9b538abf05e4a5ab0edcc7df8e2c8629f387c4fb"
+    },
+    {
+      "id": "flight-controls",
+      "summary": "merge: reconcile origin/main (8f64d04063f7) managed spec projections and governance journal",
+      "input_digest": "sha256:f7d6f4ef4fe539d8dcb0611ab12b47b9a3881e6a970171cb6ad83485ffdcc7bd"
+    },
+    {
+      "id": "flight-shortcut",
+      "summary": "Align the standalone flight study with the canvas Command-A shortcut",
+      "input_digest": "sha256:1686f7690d90f2d06abe544410abc4a85d7ced8eff36853cd5358d51f3998aec"
     }
   ],
   "intents": {
-    "intent:change_01MA4X824DZH1F2SY20Y9NXHKC": {
+    "intent:change_01MA4S95M5YK8YNSNQ5B6026SX": {
       "acceptance_criteria": [],
       "assumptions": [],
       "boundaries": [
@@ -48,14 +78,14 @@
         "root"
       ],
       "created_sequence": 1,
-      "id": "intent:change_01MA4X824DZH1F2SY20Y9NXHKC",
+      "id": "intent:change_01MA4S95M5YK8YNSNQ5B6026SX",
       "instruction_origin": {
         "source_ref": "caller:unverified"
       },
       "out_of_scope": [],
       "proof_requirements": [],
-      "raw_intent": "Pan the active mesh with WASD and open Amnion with Command-A\n\nRelease plain A for camera movement, support Command-A on the visualization and keep Select All in editors. Exercise native and browser inputs without changing account or network controls.",
-      "refined_intent": "Pan the active mesh with WASD and open Amnion with Command-A\n\nRelease plain A for camera movement, support Command-A on the visualization and keep Select All in editors. Exercise native and browser inputs without changing account or network controls.",
+      "raw_intent": "Qualify isolated keyboard flight study\n\nAdapt supplied example to the current renderer. Require offline browser navigation, isolated synthetic drafts, simulated model replacement, native compatibility and no production changes.",
+      "refined_intent": "Qualify isolated keyboard flight study\n\nAdapt supplied example to the current renderer. Require offline browser navigation, isolated synthetic drafts, simulated model replacement, native compatibility and no production changes.",
       "status": "refined",
       "updated_sequence": 3
     }
@@ -68,7 +98,7 @@
       },
       "deferred_questions": [],
       "human_questions": [],
-      "intent": "Move the active camera with WASD and open Amnion with Command-A while protecting editing shortcuts",
+      "intent": "Demonstrate keyboard exploration and simulated model switching in a standalone fixture with no production changes",
       "phases": [],
       "proof_hooks": [],
       "schema_version": "1.1.0",
@@ -76,58 +106,58 @@
         {
           "disposition": "unchanged_with_reason",
           "path": ".decapod/managed/specs/ARCHITECTURE.md",
-          "reason": "The existing active pane controller and spring camera handle keyboard input. No changes to the rendering topology.",
-          "reviewed_code_fingerprint": "744f5e3a3c7b3e953d7e732b4dfd2e5c8a38c585cdfb70390de6089853d3f746",
-          "reviewed_diff_fingerprint": "26c94854fec9d54574808633c4e1c7eba923f28111a351e3aadf30fc91311051",
+          "reason": "The study adapts an in-memory renderer copy. The shipped embed, server and desktop application remain unchanged.",
+          "reviewed_code_fingerprint": "be161e224e9fad863c7e58613f96c8f7c39387e5fd1c6765c50f38828cc1757f",
+          "reviewed_diff_fingerprint": "0cd8edd1e3c5aa5d1ac1245ad922e415f5c5b03ad7da5e010a079c751f988830",
           "spec_material_hash": "e66ab5868158a1a0a33f43044901b4e6b8fc59227954bca550b58c987b41a184"
         },
         {
-          "disposition": "updated",
+          "disposition": "unchanged_with_reason",
           "path": ".decapod/managed/specs/INTERFACES.md",
-          "reason": "Specified keyboard flight, return pose, text selection, stable overlay positioning and build discovery.",
-          "reviewed_code_fingerprint": "744f5e3a3c7b3e953d7e732b4dfd2e5c8a38c585cdfb70390de6089853d3f746",
-          "reviewed_diff_fingerprint": "26c94854fec9d54574808633c4e1c7eba923f28111a351e3aadf30fc91311051",
+          "reason": "Controls are scoped to a standalone example with no changes to shipped shortcuts or APIs.",
+          "reviewed_code_fingerprint": "be161e224e9fad863c7e58613f96c8f7c39387e5fd1c6765c50f38828cc1757f",
+          "reviewed_diff_fingerprint": "0cd8edd1e3c5aa5d1ac1245ad922e415f5c5b03ad7da5e010a079c751f988830",
           "spec_material_hash": "9b27d5cc7729382e1e68feeda4b5d229339915d37602805ecb9cb6e9d2df108e"
         },
         {
           "disposition": "unchanged_with_reason",
           "path": ".decapod/managed/specs/OPERATIONS.md",
-          "reason": "Mac packaging already sets CFBundleVersion and hosted releases already supply release metadata.",
-          "reviewed_code_fingerprint": "744f5e3a3c7b3e953d7e732b4dfd2e5c8a38c585cdfb70390de6089853d3f746",
-          "reviewed_diff_fingerprint": "26c94854fec9d54574808633c4e1c7eba923f28111a351e3aadf30fc91311051",
+          "reason": "The optional example has independent build instructions and creates no release input.",
+          "reviewed_code_fingerprint": "be161e224e9fad863c7e58613f96c8f7c39387e5fd1c6765c50f38828cc1757f",
+          "reviewed_diff_fingerprint": "0cd8edd1e3c5aa5d1ac1245ad922e415f5c5b03ad7da5e010a079c751f988830",
           "spec_material_hash": "d1dac66c5672abcd276e0cbf71f000ab0b4a2e39968d3d94076c216768bd8713"
         },
         {
           "disposition": "unchanged_with_reason",
           "path": ".decapod/managed/specs/SECURITY.md",
-          "reason": "Native menu forwards a cancelable event with no payload. Build display uses only the bundle number or release label and requires no network access.",
-          "reviewed_code_fingerprint": "744f5e3a3c7b3e953d7e732b4dfd2e5c8a38c585cdfb70390de6089853d3f746",
-          "reviewed_diff_fingerprint": "26c94854fec9d54574808633c4e1c7eba923f28111a351e3aadf30fc91311051",
+          "reason": "Fixture data stays in memory with no provider or account connection. Browser speech is opt-in with a warning and mocked in regression.",
+          "reviewed_code_fingerprint": "be161e224e9fad863c7e58613f96c8f7c39387e5fd1c6765c50f38828cc1757f",
+          "reviewed_diff_fingerprint": "0cd8edd1e3c5aa5d1ac1245ad922e415f5c5b03ad7da5e010a079c751f988830",
           "spec_material_hash": "b6e817a36c922d3236c296cff210c606173b6a166f5439dbeb136fd9545fbd29"
         }
       ],
       "state": "APPROVED",
       "stop_conditions": [],
-      "title": "Workspace keyboard navigation",
+      "title": "Keyboard flight study",
       "todo_ids": [
-        "fend_01ma4x7bhv5sx68t"
+        "fend_01ma4s8jtt9wmzbc"
       ],
       "unknowns": [],
       "unresolved_contradictions": [],
-      "updated_at": "1797609134Z"
+      "updated_at": "1797609424Z"
     },
     "trajectory": {
       "active_boundaries": [
         "Current claimed task and isolated work branch"
       ],
-      "artifact_hash": "sha256:39f7168f1233daeb7910026da9260d391b61e63122f92f63c0c5b8c95a7d2d3b",
+      "artifact_hash": "sha256:1849a23c1bf20c5a7f14b6123bcac0a5a5a71c98d443050b76c16a270c9b0480",
       "checks": [
         {
           "name": "browser",
           "status": "passed"
         },
         {
-          "name": "renderer",
+          "name": "swift-typecheck",
           "status": "passed"
         }
       ],
@@ -136,20 +166,20 @@
         "events": [
           {
             "event_id": "event:2",
-            "intent_id": "intent:change_01MA4X824DZH1F2SY20Y9NXHKC",
+            "intent_id": "intent:change_01MA4S95M5YK8YNSNQ5B6026SX",
             "kind": "created",
             "sequence": 2
           },
           {
             "event_id": "event:3",
-            "intent_id": "intent:change_01MA4X824DZH1F2SY20Y9NXHKC",
+            "intent_id": "intent:change_01MA4S95M5YK8YNSNQ5B6026SX",
             "kind": "refined",
             "sequence": 3
           },
           {
-            "detail": "trajectory:branch_01MA4X828SXY09KQT1AWYGFQ12",
+            "detail": "trajectory:branch_01MA4S95RBCM3PD0VF91JKX735",
             "event_id": "event:4",
-            "intent_id": "intent:change_01MA4X824DZH1F2SY20Y9NXHKC",
+            "intent_id": "intent:change_01MA4S95M5YK8YNSNQ5B6026SX",
             "kind": "trajectory_step_recorded",
             "sequence": 4
           }
@@ -158,23 +188,23 @@
         "next_sequence": 4,
         "schema_version": "1.1.0",
         "trajectories": {
-          "branch_01MA4X828SXY09KQT1AWYGFQ12": {
+          "branch_01MA4S95RBCM3PD0VF91JKX735": {
             "evidence_only": true,
-            "id": "branch_01MA4X828SXY09KQT1AWYGFQ12",
-            "intent_id": "intent:change_01MA4X824DZH1F2SY20Y9NXHKC",
+            "id": "branch_01MA4S95RBCM3PD0VF91JKX735",
+            "intent_id": "intent:change_01MA4S95M5YK8YNSNQ5B6026SX",
             "steps": [
               {
                 "action": "trajectory.record",
                 "custody_event_id": "event:4",
                 "observations": [
-                  "web/morphogenesis/workspace_shell.js",
-                  "web/morphogenesis/workspace_mesh3d.js",
-                  "desktop/macos/DarkmatterApp.swift",
-                  "220 renderer tests passed including the unchanged 550-project budget after an initial 155.5 ms miss. Chrome and WebKit on four synthetic local and hosted sizes verified held movement, blur, zoom, orbit, return, Command-A, text protection, stable inspector anchors, build labels and centered lenses. Swift typechecked for Mac arm64."
+                  "web/embed.go",
+                  "examples/flight/build.mjs",
+                  "examples/flight/smoke.py",
+                  "Standalone fixture passed Chrome and WebKit with synthetic speech and HTTP blocked, including cancellation and reload. Swift arm64 macOS 14 typecheck passed."
                 ],
                 "proof_refs": [
-                  "renderer",
-                  "browser"
+                  "browser",
+                  "swift-typecheck"
                 ],
                 "scope": [
                   "root"
@@ -189,14 +219,14 @@
       "declared_commands": [],
       "destination": "pull request",
       "evidence": [
-        "220 renderer tests passed including the unchanged 550-project budget after an initial 155.5 ms miss. Chrome and WebKit on four synthetic local and hosted sizes verified held movement, blur, zoom, orbit, return, Command-A, text protection, stable inspector anchors, build labels and centered lenses. Swift typechecked for Mac arm64."
+        "Standalone fixture passed Chrome and WebKit with synthetic speech and HTTP blocked, including cancellation and reload. Swift arm64 macOS 14 typecheck passed."
       ],
       "inspected_files": [
-        "desktop/macos/DarkmatterApp.swift",
-        "web/morphogenesis/workspace_mesh3d.js",
-        "web/morphogenesis/workspace_shell.js"
+        "examples/flight/build.mjs",
+        "examples/flight/smoke.py",
+        "web/embed.go"
       ],
-      "intent_id": "intent:change_01MA4X824DZH1F2SY20Y9NXHKC",
+      "intent_id": "intent:change_01MA4S95M5YK8YNSNQ5B6026SX",
       "modified_files": [],
       "next_transitions": [
         "Refine plan and declare falsifiable checks"
@@ -204,10 +234,10 @@
       "repo_scope": [
         "root"
       ],
-      "run_id": "branch_01MA4X828SXY09KQT1AWYGFQ12",
+      "run_id": "branch_01MA4S95RBCM3PD0VF91JKX735",
       "schema_version": "1.1.0",
       "shortcut_risk_signals": [],
-      "task_id": "fend_01ma4x7bhv5sx68t",
+      "task_id": "fend_01ma4s8jtt9wmzbc",
       "tool_calls": [],
       "unresolved_assumptions": []
     }
