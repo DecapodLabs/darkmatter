@@ -701,7 +701,7 @@ export function mountWorkspace({
         });
         return;
       }
-      if (systemDictation || !Recognition) {
+      if (surface === 'local_desktop' || !Recognition) {
         idle('Use your keyboard’s Dictation shortcut here. Review the text before Run.');
         return;
       }
@@ -4075,10 +4075,21 @@ export function mountWorkspace({
       team.appendChild(el('p', '', 'Sign in on the web and open Settings to see the repositories and billing controls available to your account.'));
       const account = win.webkit?.messageHandlers?.openDarkmatterAccount;
       if (typeof account?.postMessage === 'function') {
-        team.appendChild(makeActionBtn({
-          id: 'local_account', label: 'Open Darkmatter on the web ↗',
-          onSelect: () => account.postMessage(null),
-        }, 'is-primary'));
+        const availability = el('div', 'host-menu-detail', 'Checking local network policy…');
+        team.appendChild(availability);
+        Promise.resolve().then(() => adapter.fetchHealth({ signal: lifecycle.signal })).catch(() => null)
+          .then(health => {
+            if (!team.isConnected || !uiState.hostMenuOpen || lifecycle.signal.aborted) return;
+            if (health?.status !== 'ok' || health.air_gap_enforced !== false || health.remote_view_enabled) {
+              availability.textContent = 'Web access unavailable in this workspace.';
+              return;
+            }
+            availability.textContent = '';
+            team.appendChild(makeActionBtn({
+              id: 'local_account', label: 'Open Darkmatter on the web ↗',
+              onSelect: () => account.postMessage(null),
+            }, 'is-primary'));
+          });
       }
       popoverHostMenu.appendChild(team);
     }

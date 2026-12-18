@@ -43,6 +43,11 @@
       "id": "workspace-voice",
       "summary": "Navigate targets, customize Flight and review spoken Amnion exchanges",
       "input_digest": "sha256:825331a100237029799776f940e953828cfd56f4690ec5a3ebe1271df9eb3cf7"
+    },
+    {
+      "id": "workspace-policy",
+      "summary": "Require explicit local network policy before offering the desktop web handoff",
+      "input_digest": "sha256:2b43a8215f92c29f43e34f14a5ae30e5cb52a23794ca8b56526604bdacc3b48e"
     }
   ],
   "intents": {
@@ -85,33 +90,33 @@
           "disposition": "updated",
           "path": ".decapod/managed/specs/ARCHITECTURE.md",
           "reason": "Active pane targeting reuses existing selections and keeps reversible preview separate. Speech callbacks have limited lifetimes.",
-          "reviewed_code_fingerprint": "7841ab729241ebbc264869c7c1388198b2d02b91451d63f5e625a31b9f113c16",
-          "reviewed_diff_fingerprint": "8527711ec0ccac04ea74959fb5177d33fd6deb93b0fdb9de26928a80a0f73a26",
+          "reviewed_code_fingerprint": "6452d0741abfc8e1c40c12056ffbf2368c4de776a15096a253dedb630456084a",
+          "reviewed_diff_fingerprint": "e07cef7d6b19126aacf4277990767326b3db68a296c5b86c7603554b69aac462",
           "spec_material_hash": "b340a58751aacd95724fd6d46bd5cdb9f8e59cfef87ac86f98631cbb1d4e4765"
         },
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/INTERFACES.md",
           "reason": "Specify brackets and Enter, horizontal orbit, Escape, session settings and spoken questions and answers.",
-          "reviewed_code_fingerprint": "7841ab729241ebbc264869c7c1388198b2d02b91451d63f5e625a31b9f113c16",
-          "reviewed_diff_fingerprint": "8527711ec0ccac04ea74959fb5177d33fd6deb93b0fdb9de26928a80a0f73a26",
+          "reviewed_code_fingerprint": "6452d0741abfc8e1c40c12056ffbf2368c4de776a15096a253dedb630456084a",
+          "reviewed_diff_fingerprint": "e07cef7d6b19126aacf4277990767326b3db68a296c5b86c7603554b69aac462",
           "spec_material_hash": "5bb5ff05f64c9eae5f5f2dc312755444de691c378e21d8e6c5e05ce0634eceae"
         },
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/OPERATIONS.md",
           "reason": "Document native bundle purpose strings and the distinction between simulated callbacks and physical audio.",
-          "reviewed_code_fingerprint": "7841ab729241ebbc264869c7c1388198b2d02b91451d63f5e625a31b9f113c16",
-          "reviewed_diff_fingerprint": "8527711ec0ccac04ea74959fb5177d33fd6deb93b0fdb9de26928a80a0f73a26",
+          "reviewed_code_fingerprint": "6452d0741abfc8e1c40c12056ffbf2368c4de776a15096a253dedb630456084a",
+          "reviewed_diff_fingerprint": "e07cef7d6b19126aacf4277990767326b3db68a296c5b86c7603554b69aac462",
           "spec_material_hash": "fdc974930d4c81dbfac751201d37c607020e63a9c0b2f091983e01f8bc3a1ccf"
         },
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/SECURITY.md",
           "reason": "Require exact frame checks, an explicit native prompt and on-device dictation. Keep the account destination fixed and playback local.",
-          "reviewed_code_fingerprint": "7841ab729241ebbc264869c7c1388198b2d02b91451d63f5e625a31b9f113c16",
-          "reviewed_diff_fingerprint": "8527711ec0ccac04ea74959fb5177d33fd6deb93b0fdb9de26928a80a0f73a26",
-          "spec_material_hash": "69405a3104fa7695662336f7ae6347e867476a8824872af6d08f37bc7f22e8f8"
+          "reviewed_code_fingerprint": "6452d0741abfc8e1c40c12056ffbf2368c4de776a15096a253dedb630456084a",
+          "reviewed_diff_fingerprint": "e07cef7d6b19126aacf4277990767326b3db68a296c5b86c7603554b69aac462",
+          "spec_material_hash": "f9d64a593e0bf956da5c7795740d524a0209f5d28a4b09b635f40e6839016cb8"
         }
       ],
       "state": "APPROVED",
@@ -122,17 +127,21 @@
       ],
       "unknowns": [],
       "unresolved_contradictions": [],
-      "updated_at": "1797611048Z"
+      "updated_at": "1797611788Z"
     },
     "trajectory": {
       "active_boundaries": [
         "Current claimed task and isolated work branch",
         "No network or permission changes. Preserve F isolate, modifier keys, text editing and native sheet behavior."
       ],
-      "artifact_hash": "sha256:9bd0765dcebbf9b3f35d41b7c90dd04cb2d0ee81f48470e716e9892f721fa97a",
+      "artifact_hash": "sha256:cff9bf8414b18c80457b0e06e53fc45798c2caeb057d4555bd7e79fb393b6086",
       "checks": [
         {
           "name": "browser",
+          "status": "passed"
+        },
+        {
+          "name": "policy",
           "status": "passed"
         },
         {
@@ -172,10 +181,17 @@
             "intent_id": "intent:change_01MA4YTG0CDHJ8YXQ4ZZ55GYF0",
             "kind": "trajectory_step_recorded",
             "sequence": 5
+          },
+          {
+            "detail": "trajectory:branch_01MA4YTG4AQ0YZXBQF62SFRH5B",
+            "event_id": "event:6",
+            "intent_id": "intent:change_01MA4YTG0CDHJ8YXQ4ZZ55GYF0",
+            "kind": "trajectory_step_recorded",
+            "sequence": 6
           }
         ],
         "knowledge_candidates": [],
-        "next_sequence": 5,
+        "next_sequence": 6,
         "schema_version": "1.1.0",
         "trajectories": {
           "branch_01MA4YTG4AQ0YZXBQF62SFRH5B": {
@@ -224,6 +240,22 @@
                 "validation_findings": [
                   "Physical input, system permissions and user-specific voice availability require separate qualification."
                 ]
+              },
+              {
+                "action": "trajectory.record",
+                "custody_event_id": "event:6",
+                "observations": [
+                  "Prior full proof stopped at scene p95 183.37 ms against unchanged 120 ms limit. No Go changes. Retain the original budget and remeasure in isolation. Chromium and WebKit confirmed no web link when local policy was unknown or air-gapped in four cases. Explicit web action, playback, review and stop passed twelve cases and all 221 renderer checks passed."
+                ],
+                "proof_refs": [
+                  "policy"
+                ],
+                "scope": [
+                  "Shared canvas keyboard targeting, horizontal trackpad orbit, full screen Mac Escape dismissal, help and tests",
+                  "root"
+                ],
+                "sequence": 6,
+                "validation_findings": []
               }
             ]
           }
@@ -232,7 +264,8 @@
       "declared_commands": [],
       "destination": "pull request",
       "evidence": [
-        "221 renderer tests passed. Initial renderer audit blocked the account URL. The fixed web destination now belongs to the desktop host. WebKit and Chromium fixture checks exercised eight target flows, eight Settings and synthetic voice flows and four native bridge simulations. Swift type checking and bundle property list lint passed. No real microphone, provider, payment or signed-in session exercised."
+        "221 renderer tests passed. Initial renderer audit blocked the account URL. The fixed web destination now belongs to the desktop host. WebKit and Chromium fixture checks exercised eight target flows, eight Settings and synthetic voice flows and four native bridge simulations. Swift type checking and bundle property list lint passed. No real microphone, provider, payment or signed-in session exercised.",
+        "Prior full proof stopped at scene p95 183.37 ms against unchanged 120 ms limit. No Go changes. Retain the original budget and remeasure in isolation. Chromium and WebKit confirmed no web link when local policy was unknown or air-gapped in four cases. Explicit web action, playback, review and stop passed twelve cases and all 221 renderer checks passed."
       ],
       "inspected_files": [
         "desktop/macos/DarkmatterApp.swift",
