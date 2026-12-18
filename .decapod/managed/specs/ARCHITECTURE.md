@@ -105,11 +105,19 @@ History uses the same file-to-component classifier as the selected tree. A strea
 
 ## Codebase Attestation
 
-- Repository signal fingerprint: `753b17ec93c2699310afb81cf959f569c383c78eb31b9575be30f660b48b23d5`
-- Significant implementation surfaces: `.github/` (1 files), `README.md/` (1 files), `cmd/` (3 files), `desktop/` (1 files), `go.mod/` (1 files), `go.sum/` (1 files), `internal/` (266 files), `tests/` (2 files), `web/` (61 files)
+- Repository signal fingerprint: `a4e3446dd2ab2042fbaf831d94fd6930409cf28edd3e43ec456b2a3d367247ac`
+- Significant implementation surfaces: `.github/` (1 files), `README.md/` (1 files), `cmd/` (3 files), `desktop/` (1 files), `go.mod/` (1 files), `go.sum/` (1 files), `internal/` (266 files), `tests/` (2 files), `web/` (62 files)
 - Refreshed from the current codebase by `decapod rpc --op specs.refresh`
 <!-- decapod:codebase-attestation:end -->
 
 ## Active pane interaction
 
 The shell delegates target cycling to the active mesh controller. It ranks projected centers of rendered stars or component geometry by distance from the center, without a depth occlusion test. Preview remains separate from committed selection. Activation rechecks scope and reuses the existing repository or record handler. WorkspaceDictation owns one native speech request and rejects callbacks from cancelled generations. The shell pairs voice playback with a single recorded Amnion exchange.
+
+
+## Orgs Filter, Workspace Edit Controls, and Hands-Free Voice Architecture (`web/morphogenesis/workspace_shell.js`)
+
+- **`uiState` additions:** `galaxyOrgFilter` (active org slug/id or `null`), `estateEditMode`, `customRepoOrder`, and `hiddenRepoKeys`.
+- **`renderPaneLensBar` (`scaleMode === 'galaxy'`):** Builds `buildOrgsSpec()` with `onHover` -> `controller.focusGalaxyOrg` and toggleable `onSelect` (`keepOpen: true`) that updates `uiState.galaxyOrgFilter`, refreshes `galaxy_repos` and `galaxy_live` counts/lists to `scopedRepos`, and resets view when unclicked.
+- **`renderEstatePopover`:** Wires optional host callbacks (`onAddRepositories`, `onReorderRepositories`, `onRemoveRepository`) on `mountWorkspace`, renders `resolveRepoTier(r)` badges (`data-access-tier`), and toggles inline reorder/remove controls in `Edit` mode.
+- **Hands-free voice (`#btn-amnion-mic`, `#amnion-voice-whisper`):** Dispatches spoken transcripts straight to `executeAmnionDirective(store, clean)` and speaks concise output without toggling `uiState.amnionOpen`.
