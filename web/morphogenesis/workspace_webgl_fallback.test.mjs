@@ -88,6 +88,7 @@ function createMockElement(tagName, ownerDoc) {
     removeAttribute(k) {
       attrs.delete(k);
     },
+    append(...nodes) { for (const child of nodes) el.appendChild(child); },
     appendChild(child) {
       if (!child) return child;
       if (child.parentNode && child.parentNode !== el) {
@@ -1231,6 +1232,13 @@ test('flight pans instead of opening Amnion and restores the starting camera', a
       };
       const initial = pose();
       const panel = rootEl.querySelector('#amnion-backdrop');
+      const canvas = rootEl.querySelector('.mesh-gl-canvas');
+      canvas.dispatchEvent({ type: 'wheel', deltaX: -36, deltaY: 2 });
+      assert.ok(pose().yaw < initial.yaw);
+      assert.equal(pose().dist, initial.dist);
+      canvas.dispatchEvent({ type: 'wheel', deltaX: 36, deltaY: -2 });
+      assert.ok(Math.abs(pose().yaw - initial.yaw) < 1e-12);
+      key('R', { shiftKey: true });
       key('a');
       assert.ok(panel.classList.contains('hidden'));
       assert.notDeepEqual(pose().target, initial.target);
@@ -1243,6 +1251,8 @@ test('flight pans instead of opening Amnion and restores the starting camera', a
       doc.activeElement = doc.createElement('textarea');
       key('a', { metaKey: true, preventDefault: () => assert.fail('Select All belongs to the editor') });
       key('w');
+      key(']', { preventDefault: () => assert.fail('Editor owns brackets') });
+      key('Enter', { preventDefault: () => assert.fail('Editor owns Enter') });
       assert.deepEqual(pose(), initial);
       doc.activeElement = doc.body;
       key('?');
@@ -1250,6 +1260,38 @@ test('flight pans instead of opening Amnion and restores the starting camera', a
       key('Escape');
       key('a', { metaKey: true });
       assert.ok(!panel.classList.contains('hidden'));
+    } finally { app.destroy(); }
+  });
+});
+
+test('speech previews the actual exchange and cancels obsolete playback', async () => {
+  await withMockBrowser({ webgl2Factory: () => createFakeWebGL2Context() }, async ({ doc, win }) => {
+    const lines = [];
+    win.SpeechSynthesisUtterance = class { constructor(text) { this.text = text; } };
+    win.speechSynthesis = {
+      getVoices: () => [{ localService: false }, { localService: true }],
+      speak: line => lines.push(line),
+      cancel: () => {},
+    };
+    const rootEl = doc.createElement('div');
+    doc.body.appendChild(rootEl);
+    const app = mountWorkspace({ rootEl, adapter: createPreviewAdapter(), initialRepoId: 'ref-observatory-core' });
+    try {
+      await app.booted;
+      app.openAmnion(true);
+      const reply = await app.executeAmnion('metrics');
+      const press = label => [...rootEl.querySelector('.dm-voice').querySelectorAll('button')]
+        .find(button => button.textContent === label).click();
+      assert.equal(lines.length, 0);
+      press('Play both');
+      assert.equal(lines[0].text, 'metrics');
+      assert.equal(lines[0].voice.localService, true);
+      lines[0].onend();
+      assert.equal(lines[1].text, [reply.title, reply.summary].filter(Boolean).join('. '));
+      press('Play both');
+      press('Stop');
+      lines[2].onend();
+      assert.equal(lines.length, 3);
     } finally { app.destroy(); }
   });
 });

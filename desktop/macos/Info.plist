@@ -22,6 +22,10 @@
   <string>14.0</string>
   <key>NSHighResolutionCapable</key>
   <true/>
+  <key>NSMicrophoneUsageDescription</key>
+  <string>Dictate a question for review in Amnion.</string>
+  <key>NSSpeechRecognitionUsageDescription</key>
+  <string>Transcribe your Amnion question on this Mac before you choose Run.</string>
   <key>NSAppTransportSecurity</key>
   <dict>
     <key>NSAllowsLocalNetworking</key>

@@ -13,6 +13,8 @@ The card requires a current local repository observation with matching scope and
 
 The shared shell routes WASD, Q/E and arrow or plus/minus zoom controls to the active 3D pane. Holding Shift accelerates movement and Z reduces it. Shift+R restores the starting pose for the same repository, revision, slice, epoch and camera mode. R resets framing. Blur, editing and pointer interaction release held movement. Plain A pans left. Command-A on the canvas opens Amnion while text controls retain Select All.
 
+Press **]** or **[** to highlight a target near the center, then cycle forward or back through projected stars or components. **Enter** opens the highlighted repository or inspects the component. **Esc** dismisses the current overlay or target. In the full-screen Mac app, use **Control + Command + F** to leave full screen. Scroll sideways with two fingers to orbit and vertically to zoom.
+
 The inspector leaves the lower toolbar and guide anchored. Opening a lens keeps its horizontal center throughout the animation. Keyboard help displays the local package build or the hosted release metadata when available. Desktop Settings also shows the native bundle build. These labels require no extra request and convey no account state.
 
 ## Desktop settings
@@ -61,7 +63,11 @@ Inspection frames in `web/morphogenesis/workspace_substrate.js` belong to a repo
 
 ## Codebase Attestation
 
-- Repository signal fingerprint: `744f5e3a3c7b3e953d7e732b4dfd2e5c8a38c585cdfb70390de6089853d3f746`
+- Repository signal fingerprint: `7841ab729241ebbc264869c7c1388198b2d02b91451d63f5e625a31b9f113c16`
 - Significant implementation surfaces: `.github/` (1 files), `README.md/` (1 files), `cmd/` (2 files), `desktop/` (1 files), `go.mod/` (1 files), `go.sum/` (1 files), `internal/` (262 files), `tests/` (2 files), `web/` (60 files)
 - Refreshed from the current codebase by `decapod rpc --op specs.refresh`
 <!-- decapod:codebase-attestation:end -->
+
+## Voice and account controls
+
+The desktop Settings panel groups local folder and appearance actions, session flight and reading speeds, and a link to the web workspace. Account administration remains subject to the host’s available controls. No purchase starts here. In Amnion, review a dictated draft before Run. Read draft uses current input. Play both uses the question and reply title and summary from one history entry. Stop or Escape interrupts playback before closing the panel.

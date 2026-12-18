@@ -4,8 +4,159 @@
 import AppKit
 import Foundation
 import WebKit
+import AVFoundation
+import Speech
+
+// One reviewed, on-device dictation per foreground workspace. A page message
+// alone cannot start the microphone, even if macOS permission already exists.
+final class WorkspaceDictation: NSObject, WKScriptMessageHandlerWithReply {
+    private var generation = UUID()
+    private var reply: ((Any?, String?) -> Void)?
+    private var engine: AVAudioEngine?
+    private var request: SFSpeechAudioBufferRecognitionRequest?
+    private var task: SFSpeechRecognitionTask?
+    private var recognizer: SFSpeechRecognizer?
+    private var transcript = ""
+    private var sheet: NSAlert?
+    var accepts: ((WKScriptMessage) -> Bool)?
+
+    func userContentController(_ controller: WKUserContentController, didReceive message: WKScriptMessage,
+                               replyHandler: @escaping (Any?, String?) -> Void) {
+        guard accepts?(message) == true, let window = message.webView?.window,
+              let action = message.body as? String else { replyHandler(nil, "Unavailable"); return }
+        if action == "cancel" || action == "finish" {
+            if action == "finish", engine != nil {
+                // Drain the last syllables before returning the draft.
+                stopAudio()
+                let token = generation
+                DispatchQueue.main.asyncAfter(deadline: .now() + 2) { [weak self] in
+                    guard let self, self.generation == token else { return }
+                    self.end(self.transcript)
+                }
+            } else { end("") }
+            replyHandler(nil, nil)
+            return
+        }
+        guard action == "start", reply == nil, window.isKeyWindow, window.attachedSheet == nil,
+              let speech = SFSpeechRecognizer(), speech.supportsOnDeviceRecognition else {
+            replyHandler(nil, "Use system Dictation")
+            return
+        }
+        let token = generation
+        reply = replyHandler
+        recognizer = speech
+        let alert = NSAlert()
+        sheet = alert
+        alert.messageText = "Dictate a question to Amnion?"
+        alert.informativeText = "Use this Mac’s microphone for up to 45 seconds. Speech is recognized on this device. Review the draft before running it."
+        alert.addButton(withTitle: "Start dictation")
+        alert.addButton(withTitle: "Cancel")
+        alert.beginSheetModal(for: window) { [weak self] result in
+            guard let self, token == self.generation else { return }
+            self.sheet = nil
+            guard result == .alertFirstButtonReturn else { self.end(""); return }
+            SFSpeechRecognizer.requestAuthorization { state in
+                DispatchQueue.main.async {
+                    guard token == self.generation else { return }
+                    guard state == .authorized else { self.end(nil); return }
+                    AVCaptureDevice.requestAccess(for: .audio) { granted in
+                        DispatchQueue.main.async {
+                            guard token == self.generation else { return }
+                            guard granted, window.isKeyWindow, NSApp.isActive else { self.end(nil); return }
+                            self.listen(token)
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    private func listen(_ token: UUID) {
+        guard let speech = recognizer, speech.isAvailable, speech.supportsOnDeviceRecognition else {
+            end(nil); return
+        }
+        let audio = AVAudioEngine()
+        let node = audio.inputNode
+        let format = node.outputFormat(forBus: 0)
+        guard format.channelCount > 0, format.sampleRate > 0 else { end(nil); return }
+        let buffer = SFSpeechAudioBufferRecognitionRequest()
+        buffer.requiresOnDeviceRecognition = true
+        buffer.shouldReportPartialResults = true
+        engine = audio
+        request = buffer
+        node.installTap(onBus: 0, bufferSize: 1024, format: format) { samples, _ in buffer.append(samples) }
+        task = speech.recognitionTask(with: buffer) { [weak self] result, error in
+            DispatchQueue.main.async {
+                guard let self, self.generation == token else { return }
+                if let result { self.transcript = result.bestTranscription.formattedString }
+                if result?.isFinal == true { self.end(self.transcript) }
+                else if error != nil { self.end(nil) }
+            }
+        }
+        do { try audio.start() } catch { end(nil); return }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 45) { [weak self] in
+            guard let self, self.generation == token else { return }
+            self.end(self.transcript)
+        }
+    }
+
+    private func stopAudio() {
+        engine?.stop()
+        engine?.inputNode.removeTap(onBus: 0)
+        engine = nil
+        request?.endAudio()
+        request = nil
+    }
+
+    func cancelRecording() {
+        if task != nil { end("") }
+    }
+
+    func end(_ text: String?) {
+        guard let callback = reply else { return }
+        generation = UUID()
+        reply = nil
+        if let panel = sheet?.window, let parent = panel.sheetParent { parent.endSheet(panel) }
+        sheet = nil
+        stopAudio()
+        task?.cancel()
+        task = nil
+        recognizer = nil
+        transcript = ""
+        callback(text, text == nil ? "Dictation unavailable" : nil)
+    }
+}
+
+
+
+// AppKit normally uses bare Escape to leave full screen. Keep it inside
+// the workspace, without taking keys from a sheet or an input method.
+final class WorkspaceWindow: NSWindow {
+    override func sendEvent(_ event: NSEvent) {
+        if event.type == .keyDown, event.keyCode == 53, styleMask.contains(.fullScreen),
+           event.modifierFlags.intersection([.command, .option, .control, .shift]).isEmpty,
+           attachedSheet == nil, let web = contentView as? WKWebView,
+           let view = firstResponder as? NSView, view === web || view.isDescendant(of: web),
+           (view as? NSTextInputClient)?.hasMarkedText() != true {
+            if !event.isARepeat {
+                web.evaluateJavaScript("""
+                    (document.activeElement || document).dispatchEvent(
+                      new KeyboardEvent('keydown', {key:'Escape', code:'Escape', bubbles:true, cancelable:true}))
+                    """, completionHandler: nil)
+            }
+            return
+        }
+        super.sendEvent(event)
+    }
+}
 
 final class DarkmatterAppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKUIDelegate, WKScriptMessageHandler {
+    private let dictation = WorkspaceDictation()
+
+    func applicationWillResignActive(_ notification: Notification) {
+        dictation.cancelRecording()
+    }
+
     private var window: NSWindow!
     private var webView: WKWebView!
     private var serverProcess: Process?
@@ -32,6 +183,7 @@ final class DarkmatterAppDelegate: NSObject, NSApplicationDelegate, WKNavigation
     }
 
     func applicationWillTerminate(_ notification: Notification) {
+        dictation.end("")
         parentWatchTimer?.invalidate()
         parentWatchTimer = nil
         stdinEOFSource?.cancel()
@@ -124,10 +276,20 @@ final class DarkmatterAppDelegate: NSObject, NSApplicationDelegate, WKNavigation
 
     // Web content can request a picker, never supply or retrieve a filesystem path.
     func userContentController(_ controller: WKUserContentController, didReceive message: WKScriptMessage) {
-        guard message.name == "chooseProjectFolder", message.frameInfo.isMainFrame,
+        guard message.frameInfo.isMainFrame,
               message.webView === webView, let url = message.frameInfo.request.url,
               isSameExactOrigin(url) else { return }
-        chooseProjectFolder()
+        switch message.name {
+        case "chooseProjectFolder":
+            chooseProjectFolder()
+        case "openDarkmatterAccount":
+            // Never accept a destination, account or workspace from the page.
+            if let destination = URL(string: "https://decapodlabs.ai/darkmatter/") {
+                NSWorkspace.shared.open(destination)
+            }
+        default:
+            return
+        }
     }
 
     static func saveProjectFolder(_ folder: URL, preference: URL) throws {
@@ -207,6 +369,8 @@ final class DarkmatterAppDelegate: NSObject, NSApplicationDelegate, WKNavigation
         let viewItem = NSMenuItem()
         let viewMenu = NSMenu(title: "View")
         viewMenu.addItem(withTitle: "Reload", action: #selector(reloadWebView), keyEquivalent: "r")
+        viewMenu.addItem(withTitle: "Toggle Full Screen", action: #selector(NSWindow.toggleFullScreen(_:)), keyEquivalent: "f")
+            .keyEquivalentModifierMask = [.control, .command]
         viewItem.submenu = viewMenu
         mainMenu.addItem(viewItem)
 
@@ -215,7 +379,7 @@ final class DarkmatterAppDelegate: NSObject, NSApplicationDelegate, WKNavigation
 
     private func setupWindow() {
         let rect = NSRect(x: 0, y: 0, width: 1440, height: 920)
-        window = NSWindow(
+        window = WorkspaceWindow(
             contentRect: rect,
             styleMask: [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView],
             backing: .buffered,
@@ -230,7 +394,14 @@ final class DarkmatterAppDelegate: NSObject, NSApplicationDelegate, WKNavigation
         let cfg = WKWebViewConfiguration()
 
         cfg.websiteDataStore = .nonPersistent()
+        dictation.accepts = { [weak self] message in
+            guard let self, message.frameInfo.isMainFrame, message.webView === self.webView,
+                  let url = message.frameInfo.request.url else { return false }
+            return self.isSameExactOrigin(url)
+        }
+        cfg.userContentController.addScriptMessageHandler(dictation, contentWorld: .page, name: "workspaceDictation")
         cfg.userContentController.add(self, name: "chooseProjectFolder")
+        cfg.userContentController.add(self, name: "openDarkmatterAccount")
         if let build = Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String,
            build.range(of: #"^[0-9]+(\.[0-9]+)*$"#, options: .regularExpression) != nil {
             let script = WKUserScript(source: "window.darkmatterDesktopBuild = '\(build)'",
@@ -375,6 +546,7 @@ final class DarkmatterAppDelegate: NSObject, NSApplicationDelegate, WKNavigation
             decisionHandler(.cancel)
             return
         }
+        if navigationAction.targetFrame?.isMainFrame == true { dictation.end("") }
         if url.absoluteString == "about:blank" {
             decisionHandler(.allow)
             return
