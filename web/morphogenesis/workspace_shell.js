@@ -218,7 +218,7 @@ function buildWorkspaceSkeleton(doc, rootEl) {
     mk('button', { id: 'btn-amnion', className: 'amnion-trigger', type: 'button', 'aria-label': 'Ask Amnion' }, [
       mk('span', { className: 'amnion-orb', 'aria-hidden': 'true' }),
       mk('span', { text: 'Ask Amnion' }),
-      mk('kbd', { className: 'kbd-hint', text: '\u2318K' }),
+      mk('kbd', { className: 'kbd-hint', text: '⌘A' }),
     ]),
   ]));
 
@@ -733,8 +733,7 @@ export function mountWorkspace({
     if (popoverCockpits) popoverCockpits.classList.toggle('hidden', !uiState.cockpitsMenuOpen);
     if (popoverLensExplorer) {
       popoverLensExplorer.classList.toggle('hidden', !uiState.lensExplorerOpen);
-      const inspOpen = Boolean(store.selectedRecord && store.model && store.scaleMode !== 'galaxy');
-      popoverLensExplorer.classList.toggle('inspector-shifted', inspOpen);
+
     }
 
     btnEstate.classList.toggle('is-open', uiState.estateOpen);
@@ -1055,6 +1054,14 @@ export function mountWorkspace({
     syncOverlayVisibility();
   }
 
+  function appendBuild(container) {
+    const build = surface === 'local_desktop' ? win.darkmatterDesktopBuild :
+      doc.querySelector?.('meta[name="decapod-asset-release"]')?.content;
+    if (typeof build === 'string' && /^[a-zA-Z0-9._-]{1,80}$/.test(build)) {
+      container.appendChild(el('small', 'dm-build-label', 'Build ' + build));
+    }
+  }
+
   function renderShortcutsModal() {
     if (!shortcutsCard) return;
     shortcutsCard.replaceChildren();
@@ -1069,7 +1076,12 @@ export function mountWorkspace({
 
     const rows = [
       ['/', 'Quick-jump to any module or workspace'],
-      ['\u2318K / A', 'Command palette, Amnion & Inquisition'],
+      ['⌘A / ⌘K', 'Open Amnion from the canvas'],
+      ['W A S D', 'Fly up, left, down or right'],
+      ['Q / E', 'Orbit left or right'],
+      ['↑ / ↓ or + / −', 'Zoom in or out'],
+      ['Shift / Z', 'Fly faster or move precisely'],
+      ['Shift + R', 'Return to where you started flying'],
       ['1 - 6', 'Switch active view'],
       ['Shift + 1 - 5', 'Jump to curated 3D camera angles'],
       ['Drag / Shift+Drag', 'Orbit 3D view / Pan camera plane'],
@@ -1097,6 +1109,7 @@ export function mountWorkspace({
       grid.appendChild(item);
     }
     shortcutsCard.appendChild(grid);
+    appendBuild(shortcutsCard);
   }
 
 
@@ -1307,8 +1320,7 @@ export function mountWorkspace({
     if (!viewGuideDock || !btnViewGuide || !popoverViewGuide) return;
     const viewKey = activeViewGuideKey();
     const updateState = store.getViewUpdateState?.(viewKey) || { unread: false, count: 0, items: [] };
-    const isInspectorOpen = Boolean(store.selectedRecord && store.model);
-    viewGuideDock.classList.toggle('inspector-shifted', isInspectorOpen);
+
     btnViewGuide.dataset.viewKey = viewKey;
     btnViewGuide.classList.toggle('is-beaconing', Boolean(updateState.unread));
     if (viewGuideDot) viewGuideDot.classList.toggle('hidden', !updateState.unread);
@@ -2162,6 +2174,7 @@ export function mountWorkspace({
     }
 
     meshCtrl = mountMesh3DView(meshHost, store, pane.paneId, {
+      flightInput,
       onRenderStateChange,
       onCameraPresetChange: () => {
         if (!destroyed) renderCameraPresets();
@@ -2196,6 +2209,8 @@ export function mountWorkspace({
         tearDownFallback();
         activateFallback(prevReason, prevDetail, keepMeshForRestore);
       },
+      flyCamera: (keys, dt) => !fallbackCtrl && meshCtrl?.flyCamera?.(keys, dt),
+      returnFromFlight: () => !fallbackCtrl && meshCtrl?.returnFromFlight?.(),
       snapCamera: () => meshCtrl?.snapCamera?.(),
       resetCamera: () => (fallbackCtrl ? fallbackCtrl.resetCamera?.() : meshCtrl?.resetCamera?.()),
       setCameraAngles: (...args) => meshCtrl?.setCameraAngles?.(...args),
@@ -3888,6 +3903,7 @@ export function mountWorkspace({
     }
     extSec.appendChild(extList);
     popoverHostMenu.appendChild(extSec);
+    appendBuild(popoverHostMenu);
   }
 
 
@@ -8876,7 +8892,7 @@ export function mountWorkspace({
     amnionHorizon.replaceChildren();
 
     const head = el('div', 'pop-header');
-    head.appendChild(el('span', 'pop-title', 'Cmd+K Command Palette & Inquisition'));
+    head.appendChild(el('span', 'pop-title', 'Amnion · Command Palette & Inquisition'));
     const close = el('button', 'pop-close', '×');
     close.type = 'button';
     close.addEventListener('click', () => openAmnion(false));
@@ -9597,10 +9613,82 @@ export function mountWorkspace({
     return false;
   }
 
+  // Hold a direction to fly. A tap still gets one step between animation frames.
+  const flightKeys = new Set();
+  let flightPane = null;
+  const flightMap = new Map([
+    ['w', 'up'], ['s', 'down'], ['a', 'left'], ['d', 'right'],
+    ['q', 'ccw'], ['e', 'cw'], ['arrowleft', 'ccw'], ['arrowright', 'cw'],
+    ['arrowup', 'in'], ['arrowdown', 'out'], ['+', 'in'], ['=', 'in'], ['-', 'out'],
+  ]);
+  function stopFlight() {
+    flightKeys.clear();
+    flightPane = null;
+  }
+  function canvasActive() {
+    const active = doc.activeElement;
+    return appRoot.isConnected && !appRoot.closest?.('[hidden]') && !doc.hidden &&
+      !uiState.amnionOpen && !uiState.shortcutsOpen && !uiState.spotlightOpen &&
+      !uiState.hostMenuOpen && !uiState.estateOpen && !uiState.treeOpen &&
+      (!active || active === doc.body || active === appRoot ||
+       (appRoot.contains?.(active) && !active.isContentEditable &&
+        (active.tagName === 'CANVAS' || active.closest?.('.pill-bottom-center'))));
+  }
+  function flightInput(paneId) {
+    if (!flightPane || flightPane !== paneId) return null;
+    if (paneId !== store.activePaneId || !canvasActive()) {
+      stopFlight();
+      return null;
+    }
+    return flightKeys;
+  }
+  listen(win, 'blur', stopFlight);
+  listen(doc, 'visibilitychange', stopFlight);
+  listen(win, 'pointerdown', stopFlight);
+  listen(doc, 'focusin', () => { if (!canvasActive()) stopFlight(); });
+  listen(win, 'keyup', (e) => {
+    const key = e.key.toLowerCase();
+    flightKeys.delete(flightMap.get(key) || key);
+    if (flightKeys.size === 0) stopFlight();
+  });
+  function commandAmnion(event) {
+    if (!canvasActive() || hasOpenHostModal() || win.getSelection?.()?.isCollapsed === false) return;
+    event.preventDefault();
+    stopFlight();
+    if (!event.repeat) openAmnion(true);
+  }
+  listen(win, 'darkmatter:amnion', commandAmnion);
+
   listen(win, 'keydown', (e) => {
     if (!appRoot.isConnected || appRoot.closest?.('[hidden]') || hasOpenHostModal()) return;
     const tag = (doc.activeElement?.tagName || '').toLowerCase();
-    const inInput = tag === 'input' || tag === 'textarea' || tag === 'select';
+    const inInput = tag === 'input' || tag === 'textarea' || tag === 'select' || doc.activeElement?.isContentEditable;
+    if (e.defaultPrevented || e.isComposing) return;
+    const key = e.key.toLowerCase();
+    if (e.metaKey && !e.shiftKey && !e.altKey && !e.ctrlKey && key === 'a') {
+      if (!inInput) commandAmnion(e);
+      return;
+    }
+    if (e.metaKey || e.ctrlKey || e.altKey || key === 'escape' || key === 'r') stopFlight();
+    if (!inInput && !e.metaKey && !e.ctrlKey && !e.altKey && canvasActive()) {
+      const camera = mountedPanes.get(store.activePaneId)?.controller;
+      if (e.shiftKey && key === 'r' && camera?.returnFromFlight) {
+        e.preventDefault();
+        stopFlight();
+        camera.returnFromFlight();
+        return;
+      }
+      if (key === 'shift' || key === 'z') flightKeys.add(key);
+      if (flightMap.has(key) && camera?.flyCamera) {
+        e.preventDefault();
+        if (e.repeat) return;
+        flightPane = store.activePaneId;
+        if (e.shiftKey && key !== '+') flightKeys.add('shift');
+        flightKeys.add(flightMap.get(key));
+        camera.flyCamera(flightKeys, 1 / 40);
+        return;
+      }
+    }
 
     if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
       e.preventDefault();
@@ -9737,12 +9825,6 @@ export function mountWorkspace({
     if (e.key === 'r' || e.key === 'R') {
       e.preventDefault();
       mountedPanes.get(store.activePaneId)?.controller?.resetCamera?.();
-      return;
-    }
-
-    if (e.key === 'a' || e.key === 'A') {
-      e.preventDefault();
-      openAmnion(!uiState.amnionOpen);
       return;
     }
 
