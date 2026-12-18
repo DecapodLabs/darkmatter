@@ -8,7 +8,7 @@ Structural edge endpoints resolve through identities explicitly declared by the 
 
 A hypothetical severance is evaluated against the exact graph revision in the source pane. Each selected endpoint pair must correspond to an observed code dependency within that slice. The server result must bind to the same revision, and any local fallback uses the already observed graph. A dated pane with unavailable topology discloses that limit. Stale in-flight evaluations cannot populate a different investigation.
 
-## State machines
+## State Machines
 
 A selection starts a new observation. While it loads, a prior result may describe only its original revision. On completion, apply it only to the matching repository and revision. A denied, partial or missing read retains its limit through export and replay.
 

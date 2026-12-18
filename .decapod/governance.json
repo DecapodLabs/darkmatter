@@ -50,6 +50,11 @@
       "id": "temporary-workspaces",
       "summary": "Protect temporary repository perspectives across role controls, bookmarks and clipboard actions.",
       "input_digest": "sha256:b4d04e47a0233345f9d4fd63d7c02094b5e205f948fca80e26551d1af0988551"
+    },
+    {
+      "id": "reviewed-client-contract",
+      "summary": "Bind the approved public client plan to the restored operational, semantic, security and release contracts.",
+      "input_digest": "sha256:001b7fc65ef81bb5265124281326a4af6b48969e365706bf53aab5cccdafb9e4"
     }
   ],
   "intents": {
@@ -112,7 +117,7 @@
           "reason": "Checked loopback startup and fixture instructions against cmd/darkmatter. Distribution packaging is independent of serving a checkout.",
           "reviewed_code_fingerprint": "eed10aa3bfc3c59fdf0bfbb4c5687181ab4399f88bf7b8ab6d6ceb680f68666d",
           "reviewed_diff_fingerprint": "42196fd114d55eb2e2b6c7fafb7031114f62dd071d6103b23d871cf7a0c4da1f",
-          "spec_material_hash": "ab696df19086903471f58a2424c0ff3d982fa1b877bcced122e17fb292837bbd"
+          "spec_material_hash": "1eb9a77859dd479d3a827c181f5413ae783f3b4fffca12e16caa3dbf670abdb9"
         },
         {
           "disposition": "updated",
@@ -120,10 +125,10 @@
           "reason": "Verified temporary clipboard controls, local read-only usage and synthetic preview data. The dependency count changes do not introduce network calls.",
           "reviewed_code_fingerprint": "eed10aa3bfc3c59fdf0bfbb4c5687181ab4399f88bf7b8ab6d6ceb680f68666d",
           "reviewed_diff_fingerprint": "42196fd114d55eb2e2b6c7fafb7031114f62dd071d6103b23d871cf7a0c4da1f",
-          "spec_material_hash": "b8afca14bab835decde0081b364621f8e4f6120d132348442c5ce7721e2bf259"
+          "spec_material_hash": "c07ba6bb45b32e2647ecb3fc173c756a484cdaa6056dd4eded2e8fb181b8c9a2"
         }
       ],
-      "state": "DRAFT",
+      "state": "APPROVED",
       "stop_conditions": [],
       "title": "Darkmatter client reconciliation",
       "todo_ids": [
@@ -131,7 +136,7 @@
       ],
       "unknowns": [],
       "unresolved_contradictions": [],
-      "updated_at": "1797594483Z"
+      "updated_at": "1797594556Z"
     },
     "trajectory": {
       "active_boundaries": [

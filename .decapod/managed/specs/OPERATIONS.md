@@ -10,7 +10,11 @@ The release pipeline uses `scripts/build-release.sh` to embed pinned Pincher, Am
 
 Returning to All Workspaces mounts one constellation, including from Source and split comparisons. Returning through repository search can restore the prior layout after a fresh read. The gallery label alone cannot establish a successful view transition.
 
-## Monitoring and recovery
+## Service Level Objectives
+
+Use the empirical ceilings in `internal/eval/scale_budget.go` for the synthetic SQLite workload. The production targets include a 100 ms snapshot p95 and 120 ms scene p95. Measure the full workload before making claims about performance.
+
+## Incident Response
 
 When a comparison looks stale, check the selected repository, commit and tree before refreshing. Keep the original checkout and evidence intact. If a release fails verification, stop distribution and return to the last verified artifact. Preserve its manifest and checksum.
 

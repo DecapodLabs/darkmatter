@@ -4,9 +4,13 @@
 
 Opening an untrusted repository can expose source, paths and private work records. Treat repository text as data. The loopback server checks request origin through `internal/loopback`. Keep local action controls disabled during read-only inspection.
 
-## Authentication and authorization
+## Authentication
 
-Local viewing requires no service login. A shared locator identifies a view. Receiving one grants no access to files, service data or agent actions. Recheck permissions before resolving an external source.
+Local viewing requires no service login. A shared locator identifies a view.
+
+## Authorization
+
+Receiving a locator grants no access to files, service data or agent actions. Recheck permissions before resolving an external source.
 
 ## Investigation boundaries
 
@@ -14,7 +18,7 @@ Use literal pathspecs for history and follow operations. On return from All Work
 
 An inventory with a missing selected tree, an out-of-order path or an invalid cursor cannot extend scope for a source read. Static targets outside the preview must still occur in the eligible committed path set.
 
-## Data classification
+## Data Classification
 
 Keep credentials, session files, local databases and private proofs outside Git. In temporary views the role menu, Amnion and programmatic link API must withhold links containing repository identity, revision or focus. Verify this behavior after switching repositories with a menu open.
 
