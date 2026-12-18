@@ -1,0 +1,342 @@
+
+
+
+import AppKit
+import Foundation
+import WebKit
+
+final class DarkmatterAppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKUIDelegate {
+    private var window: NSWindow!
+    private var webView: WKWebView!
+    private var serverProcess: Process?
+    private var serverStdinPipe: Pipe?
+    private var loopbackOriginURL: URL?
+    private var parentWatchTimer: Timer?
+    private var stdinEOFSource: DispatchSourceRead?
+    private var sigIntSource: DispatchSourceSignal?
+    private var sigTermSource: DispatchSourceSignal?
+
+    func applicationDidFinishLaunching(_ notification: Notification) {
+        installSignalHandlers()
+        setupMenu()
+        setupWindow()
+        if let attachedURL = parseFlagValue("--url"), let parsed = parseLoopbackHTTPURL(attachedURL) {
+            if let pidStr = parseFlagValue("--parent-pid"), let parentPID = Int32(pidStr), parentPID > 1 {
+                startParentWatch(parentPID: parentPID)
+            }
+            startStdinEOFWatch()
+            loadLoopbackURL(parsed)
+            return
+        }
+        launchDarkmatterServer()
+    }
+
+    func applicationWillTerminate(_ notification: Notification) {
+        parentWatchTimer?.invalidate()
+        parentWatchTimer = nil
+        stdinEOFSource?.cancel()
+        stdinEOFSource = nil
+        stopServer()
+    }
+
+    func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool {
+        true
+    }
+
+    private func installSignalHandlers() {
+        signal(SIGINT, SIG_IGN)
+        signal(SIGTERM, SIG_IGN)
+        let intSrc = DispatchSource.makeSignalSource(signal: SIGINT, queue: .main)
+        intSrc.setEventHandler { [weak self] in
+            self?.stopServer()
+            NSApp.terminate(nil)
+        }
+        intSrc.resume()
+        sigIntSource = intSrc
+
+        let termSrc = DispatchSource.makeSignalSource(signal: SIGTERM, queue: .main)
+        termSrc.setEventHandler { [weak self] in
+            self?.stopServer()
+            NSApp.terminate(nil)
+        }
+        termSrc.resume()
+        sigTermSource = termSrc
+    }
+
+    private func parseFlagValue(_ flag: String) -> String? {
+        let args = CommandLine.arguments
+        guard let idx = args.firstIndex(of: flag), idx + 1 < args.count else { return nil }
+        return args[idx + 1]
+    }
+
+    private func parseLoopbackHTTPURL(_ raw: String) -> URL? {
+        guard let url = URL(string: raw),
+              url.scheme?.lowercased() == "http",
+              let host = url.host?.lowercased(),
+              let port = url.port,
+              port > 0
+        else {
+            return nil
+        }
+        guard host == "127.0.0.1" || host == "localhost" || host == "::1" else {
+            return nil
+        }
+        return url
+    }
+
+    private func isSameExactOrigin(_ candidate: URL) -> Bool {
+        guard let origin = loopbackOriginURL else { return false }
+        guard candidate.scheme?.lowercased() == origin.scheme?.lowercased() else { return false }
+        guard candidate.host?.lowercased() == origin.host?.lowercased() else { return false }
+        let candPort = candidate.port ?? (candidate.scheme?.lowercased() == "https" ? 443 : 80)
+        let origPort = origin.port ?? (origin.scheme?.lowercased() == "https" ? 443 : 80)
+        return candPort == origPort
+    }
+
+    private func startParentWatch(parentPID: Int32) {
+        parentWatchTimer = Timer.scheduledTimer(withTimeInterval: 0.4, repeats: true) { _ in
+            if kill(parentPID, 0) != 0 && errno == ESRCH {
+                NSApp.terminate(nil)
+            }
+        }
+    }
+
+    private func startStdinEOFWatch() {
+        var st = stat()
+        guard fstat(STDIN_FILENO, &st) == 0 else { return }
+        let isPipe = (st.st_mode & S_IFMT) == S_IFIFO
+        guard isPipe else { return }
+        let src = DispatchSource.makeReadSource(fileDescriptor: STDIN_FILENO, queue: .main)
+        src.setEventHandler {
+            var buf = [UInt8](repeating: 0, count: 64)
+            let n = read(STDIN_FILENO, &buf, buf.count)
+            if n == 0 {
+                NSApp.terminate(nil)
+            }
+        }
+        src.resume()
+        stdinEOFSource = src
+    }
+
+    private func setupMenu() {
+        let mainMenu = NSMenu()
+
+        let appItem = NSMenuItem()
+        let appMenu = NSMenu(title: "Darkmatter")
+        appMenu.addItem(withTitle: "About Darkmatter", action: #selector(NSApplication.orderFrontStandardAboutPanel(_:)), keyEquivalent: "")
+        appMenu.addItem(.separator())
+        appMenu.addItem(withTitle: "Hide Darkmatter", action: #selector(NSApplication.hide(_:)), keyEquivalent: "h")
+        appMenu.addItem(withTitle: "Quit Darkmatter", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
+        appItem.submenu = appMenu
+        mainMenu.addItem(appItem)
+
+        let editItem = NSMenuItem()
+        let editMenu = NSMenu(title: "Edit")
+        editMenu.addItem(withTitle: "Undo", action: Selector(("undo:")), keyEquivalent: "z")
+        editMenu.addItem(withTitle: "Redo", action: Selector(("redo:")), keyEquivalent: "Z")
+        editMenu.addItem(.separator())
+        editMenu.addItem(withTitle: "Cut", action: #selector(NSText.cut(_:)), keyEquivalent: "x")
+        editMenu.addItem(withTitle: "Copy", action: #selector(NSText.copy(_:)), keyEquivalent: "c")
+        editMenu.addItem(withTitle: "Paste", action: #selector(NSText.paste(_:)), keyEquivalent: "v")
+        editMenu.addItem(withTitle: "Select All", action: #selector(NSText.selectAll(_:)), keyEquivalent: "a")
+        editItem.submenu = editMenu
+        mainMenu.addItem(editItem)
+
+        let viewItem = NSMenuItem()
+        let viewMenu = NSMenu(title: "View")
+        viewMenu.addItem(withTitle: "Reload", action: #selector(reloadWebView), keyEquivalent: "r")
+        viewItem.submenu = viewMenu
+        mainMenu.addItem(viewItem)
+
+        NSApp.mainMenu = mainMenu
+    }
+
+    private func setupWindow() {
+        let rect = NSRect(x: 0, y: 0, width: 1440, height: 920)
+        window = NSWindow(
+            contentRect: rect,
+            styleMask: [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView],
+            backing: .buffered,
+            defer: false
+        )
+        window.title = "Darkmatter"
+        window.titleVisibility = .hidden
+        window.titlebarAppearsTransparent = true
+        window.backgroundColor = NSColor(red: 0.035, green: 0.035, blue: 0.043, alpha: 1.0)
+        window.center()
+
+        let cfg = WKWebViewConfiguration()
+
+        cfg.websiteDataStore = .nonPersistent()
+        cfg.preferences.setValue(false, forKey: "allowFileAccessFromFileURLs")
+        webView = WKWebView(frame: rect, configuration: cfg)
+        webView.navigationDelegate = self
+        webView.uiDelegate = self
+        webView.setValue(false, forKey: "drawsBackground")
+        webView.autoresizingMask = [.width, .height]
+
+        window.contentView = webView
+        window.makeKeyAndOrderFront(nil)
+        NSApp.activate(ignoringOtherApps: true)
+    }
+
+    @objc private func reloadWebView() {
+        webView.reload()
+    }
+
+    private func resolveDarkmatterBinary() -> String {
+        if let envBin = ProcessInfo.processInfo.environment["DARKMATTER_BIN"], !envBin.isEmpty, FileManager.default.isExecutableFile(atPath: envBin) {
+            return envBin
+        }
+        if let res = Bundle.main.resourcePath {
+            let bundled = (res as NSString).appendingPathComponent("darkmatter")
+            if FileManager.default.isExecutableFile(atPath: bundled) {
+                return bundled
+            }
+        }
+        if let appDir = Bundle.main.bundleURL.deletingLastPathComponent().path as String? {
+            let siblingBin = ((appDir as NSString).appendingPathComponent("../bin/darkmatter") as NSString).standardizingPath
+            if FileManager.default.isExecutableFile(atPath: siblingBin) {
+                return siblingBin
+            }
+        }
+        for candidate in ["/opt/homebrew/bin/darkmatter", "/usr/local/bin/darkmatter"] {
+            if FileManager.default.isExecutableFile(atPath: candidate) {
+                return candidate
+            }
+        }
+        return "/opt/homebrew/bin/darkmatter"
+    }
+
+    private func launchDarkmatterServer() {
+        let bin = resolveDarkmatterBinary()
+        guard FileManager.default.isExecutableFile(atPath: bin) else {
+            showStartupError("Darkmatter binary not found at \(bin). Install with: brew install decapodlabs/tap/darkmatter")
+            return
+        }
+
+        let proc = Process()
+        proc.executableURL = URL(fileURLWithPath: bin)
+        var args = ["-addr", "127.0.0.1:0", "-no-open", "-exit-on-stdin-eof"]
+        let extraArgs = Array(CommandLine.arguments.dropFirst())
+        if !extraArgs.isEmpty {
+            args.append(contentsOf: extraArgs)
+        }
+        proc.arguments = args
+
+        let inPipe = Pipe()
+        proc.standardInput = inPipe
+        serverStdinPipe = inPipe
+
+        let outPipe = Pipe()
+        proc.standardOutput = outPipe
+        proc.standardError = outPipe
+
+        var accumulated = ""
+        let handle = outPipe.fileHandleForReading
+        handle.readabilityHandler = { [weak self] fh in
+            let data = fh.availableData
+            guard !data.isEmpty, let chunk = String(data: data, encoding: .utf8) else { return }
+            accumulated += chunk
+            if let range = accumulated.range(of: #"http://127\.0\.0\.1:[0-9]+"#, options: .regularExpression) {
+                let urlStr = String(accumulated[range])
+                fh.readabilityHandler = nil
+                DispatchQueue.main.async {
+                    if let parsed = self?.parseLoopbackHTTPURL(urlStr) {
+                        self?.loadLoopbackURL(parsed)
+                    } else {
+                        self?.showStartupError("Refused non-loopback server origin.")
+                    }
+                }
+            }
+        }
+
+        do {
+            try proc.run()
+            serverProcess = proc
+        } catch {
+            showStartupError("Failed to launch Darkmatter server: \(error.localizedDescription)")
+        }
+    }
+
+    private func loadLoopbackURL(_ url: URL) {
+        loopbackOriginURL = url
+        webView.load(URLRequest(url: url))
+    }
+
+    private func showStartupError(_ message: String) {
+        let escaped = message
+            .replacingOccurrences(of: "&", with: "&amp;")
+            .replacingOccurrences(of: "<", with: "&lt;")
+            .replacingOccurrences(of: ">", with: "&gt;")
+        let html = """
+        <!doctype html><html><body style="background:#09090b;color:#eef1f7;font-family:-apple-system,sans-serif;padding:48px;">
+        <h2>Darkmatter</h2><p style="color:#a1a1aa;">\(escaped)</p></body></html>
+        """
+        webView.loadHTMLString(html, baseURL: nil)
+    }
+
+    private func stopServer() {
+        serverStdinPipe?.fileHandleForWriting.closeFile()
+        serverStdinPipe = nil
+        guard let proc = serverProcess, proc.isRunning else {
+            serverProcess = nil
+            return
+        }
+        proc.terminate()
+        let deadline = Date().addingTimeInterval(2.5)
+        while proc.isRunning && Date() < deadline {
+            Thread.sleep(forTimeInterval: 0.05)
+        }
+        if proc.isRunning {
+            kill(proc.processIdentifier, SIGKILL)
+        }
+        serverProcess = nil
+    }
+
+
+
+
+    func webView(
+        _ webView: WKWebView,
+        decidePolicyFor navigationAction: WKNavigationAction,
+        decisionHandler: @escaping (WKNavigationActionPolicy) -> Void
+    ) {
+        guard let url = navigationAction.request.url else {
+            decisionHandler(.cancel)
+            return
+        }
+        if url.absoluteString == "about:blank" {
+            decisionHandler(.allow)
+            return
+        }
+        if isSameExactOrigin(url) {
+            decisionHandler(.allow)
+            return
+        }
+        if url.scheme?.lowercased() == "https", let host = url.host, !host.isEmpty {
+            NSWorkspace.shared.open(url)
+            decisionHandler(.cancel)
+            return
+        }
+        decisionHandler(.cancel)
+    }
+
+    func webView(
+        _ webView: WKWebView,
+        createWebViewWith configuration: WKWebViewConfiguration,
+        for navigationAction: WKNavigationAction,
+        windowFeatures: WKWindowFeatures
+    ) -> WKWebView? {
+        if let url = navigationAction.request.url, url.scheme?.lowercased() == "https", let host = url.host, !host.isEmpty {
+            NSWorkspace.shared.open(url)
+        }
+        return nil
+    }
+}
+
+let app = NSApplication.shared
+app.setActivationPolicy(.regular)
+let delegate = DarkmatterAppDelegate()
+app.delegate = delegate
+app.run()

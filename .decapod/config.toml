@@ -1,0 +1,69 @@
+schema_version = "1.0.0"
+
+[context]
+declared_sources = []
+
+[custody]
+isolation = "container"
+
+[governance]
+approval_categories = ["destructive_operations"]
+protected_paths = []
+
+[init]
+ci = true
+diagram_style = "ascii"
+entrypoints = [
+    "AGENTS.md",
+    "CLAUDE.md",
+    "GEMINI.md",
+    "CODEX.md",
+]
+readme_badge = true
+specs = true
+
+[proof]
+validation_buildkite_preflights = false
+
+[[proof.commands]]
+args = [
+    "build",
+    "./...",
+]
+command = "go"
+description = "Pure-Go static build proof (CGO_ENABLED=0)"
+name = "build"
+required = true
+
+[[proof.commands]]
+args = [
+    "test",
+    "-count=1",
+    "./...",
+]
+command = "go"
+description = "Full Go unit and integration test suite"
+name = "go-test"
+required = true
+
+[[proof.commands]]
+args = [
+    "--test",
+    "web/darkmatter-ui.test.mjs",
+]
+command = "node"
+description = "Embedded vanilla ES-module UI and XSS test suite"
+name = "ui-test"
+required = true
+
+[repo]
+architecture_direction = "A pure Go loopback server in cmd/darkmatter and internal/server embeds the browser workspace from web/embed.go. Keep inspection read-only, retain revision identity across views and enforce hosted permissions at the service boundary."
+backend = "local"
+base_branch = "main"
+container_workspaces = true
+external_tracker = false
+product_name = "darkmatter"
+product_summary = "Darkmatter lets engineers inspect local Git history, dependencies, decisions and verification evidence at the selected revision without requiring an account."
+
+[tracker]
+provider = "decapod"

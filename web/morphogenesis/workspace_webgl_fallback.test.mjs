@@ -1,0 +1,1052 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+import { mountWorkspace } from './workspace_shell.js';
+import { createPreviewAdapter } from './preview_adapter.js';
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+
+function createMockElement(tagName, ownerDoc) {
+  const listeners = new Map();
+  const attrs = new Map();
+  const children = [];
+  let classSet = new Set();
+  const el = {
+    tagName: String(tagName).toUpperCase(),
+    nodeType: 1,
+    ownerDocument: ownerDoc,
+    parentNode: null,
+    children,
+    childNodes: children,
+    get firstChild() {
+      return children[0] || null;
+    },
+    style: { cssText: '' },
+    id: '',
+    dataset: new Proxy(
+      {},
+      {
+        set(target, prop, value) {
+          target[prop] = String(value);
+          const attr = 'data-' + String(prop).replace(/[A-Z]/g, (m) => '-' + m.toLowerCase());
+          attrs.set(attr, String(value));
+          return true;
+        },
+        get(target, prop) {
+          return target[prop];
+        },
+      },
+    ),
+    tabIndex: 0,
+    width: 640,
+    height: 420,
+    clientWidth: 640,
+    clientHeight: 420,
+    textContent: '',
+    value: '',
+    type: '',
+    hidden: false,
+    get className() {
+      return [...classSet].join(' ');
+    },
+    set className(v) {
+      classSet = new Set(String(v || '').split(/\s+/).filter(Boolean));
+    },
+    isConnected: true,
+    closest: () => null,
+    contains: () => false,
+    classList: {
+      add: (...cls) => cls.forEach((c) => c && classSet.add(c)),
+      remove: (...cls) => cls.forEach((c) => classSet.delete(c)),
+      toggle: (c, force) => {
+        if (force === undefined) {
+          if (classSet.has(c)) {
+            classSet.delete(c);
+            return false;
+          }
+          classSet.add(c);
+          return true;
+        }
+        if (force) classSet.add(c);
+        else classSet.delete(c);
+        return Boolean(force);
+      },
+      contains: (c) => classSet.has(c),
+    },
+    setAttribute(k, v) {
+      attrs.set(k, String(v));
+      if (k === 'class') el.className = String(v);
+      if (k === 'id') el.id = String(v);
+    },
+    getAttribute(k) {
+      if (k === 'class') return el.className;
+      return attrs.has(k) ? attrs.get(k) : null;
+    },
+    removeAttribute(k) {
+      attrs.delete(k);
+    },
+    appendChild(child) {
+      if (!child) return child;
+      if (child.parentNode && child.parentNode !== el) {
+        child.parentNode.removeChild?.(child);
+      }
+      child.parentNode = el;
+      children.push(child);
+      return child;
+    },
+    removeChild(child) {
+      const idx = children.indexOf(child);
+      if (idx >= 0) {
+        children.splice(idx, 1);
+        child.parentNode = null;
+      }
+      return child;
+    },
+    remove() {
+      if (el.parentNode) el.parentNode.removeChild(el);
+    },
+    replaceChildren(...next) {
+      for (const c of children) c.parentNode = null;
+      children.length = 0;
+      for (const c of next) el.appendChild(c);
+    },
+    addEventListener(type, fn) {
+      if (!listeners.has(type)) listeners.set(type, new Set());
+      listeners.get(type).add(fn);
+    },
+    removeEventListener(type, fn) {
+      listeners.get(type)?.delete(fn);
+    },
+    dispatchEvent(ev) {
+      const evt = { preventDefault() {}, stopPropagation() {}, ...ev, target: el };
+      for (const fn of [...(listeners.get(evt.type) || [])]) {
+        fn(evt);
+      }
+      return true;
+    },
+    click() {
+      el.dispatchEvent({ type: 'click' });
+    },
+    focus() {},
+    getBoundingClientRect() {
+      return { left: 0, top: 0, width: 800, height: 600, right: 800, bottom: 600 };
+    },
+    querySelectorAll(selector) {
+      const out = [];
+      const matchSingle = (node, part) => {
+        const p = part.trim();
+        if (!p) return true;
+        if (p.startsWith('#')) return node.id === p.slice(1);
+        if (p.startsWith('.')) return node.classList.contains(p.slice(1));
+        if (p.startsWith('[') && p.endsWith(']')) {
+          const inner = p.slice(1, -1);
+          const eq = inner.indexOf('=');
+          if (eq < 0) return node.getAttribute(inner) !== null;
+          const k = inner.slice(0, eq).trim();
+          const v = inner.slice(eq + 1).trim().replace(/^["']|["']$/g, '');
+          return node.getAttribute(k) === v;
+        }
+        return node.tagName.toLowerCase() === p.toLowerCase();
+      };
+      const match = (node) => {
+        const tokens = selector.match(/(#[^\s.\[]+|\.[^\s.\[]+|\[[^\]]+\]|^[a-zA-Z0-9_-]+)/g) || [selector];
+        return tokens.every((tok) => matchSingle(node, tok));
+      };
+      const walk = (node) => {
+        for (const c of node.children) {
+          if (match(c)) out.push(c);
+          walk(c);
+        }
+      };
+      walk(el);
+      return out;
+    },
+    querySelector(selector) {
+      return el.querySelectorAll(selector)[0] || null;
+    },
+  };
+  return el;
+}
+
+function createFake2DContext() {
+  return new Proxy(
+    {
+      canvas: null,
+      font: '',
+      fillStyle: '',
+      strokeStyle: '',
+      globalAlpha: 1,
+      lineWidth: 1,
+      textAlign: 'left',
+      textBaseline: 'alphabetic',
+      measureText: (t) => ({ width: String(t || '').length * 7 }),
+      createLinearGradient: () => ({ addColorStop() {} }),
+      createRadialGradient: () => ({ addColorStop() {} }),
+      createImageData: (w, h) => ({
+        data: new Uint8ClampedArray(Math.max(1, w) * Math.max(1, h) * 4),
+        width: w,
+        height: h,
+      }),
+    },
+    {
+      get(target, prop) {
+        if (prop in target) return target[prop];
+        return () => {};
+      },
+    },
+  );
+}
+
+function createFakeWebGL2Context({ linkOk = true } = {}) {
+  let lost = false;
+  const base = {
+    COMPILE_STATUS: 0x8b81,
+    LINK_STATUS: 0x8b82,
+    VERTEX_SHADER: 0x8b31,
+    FRAGMENT_SHADER: 0x8b30,
+    ARRAY_BUFFER: 0x8892,
+    STATIC_DRAW: 0x88e4,
+    DYNAMIC_DRAW: 0x88e8,
+    FLOAT: 0x1406,
+    TRIANGLES: 0x0004,
+    LINES: 0x0001,
+    COLOR_BUFFER_BIT: 0x4000,
+    DEPTH_BUFFER_BIT: 0x0100,
+    DEPTH_TEST: 0x0b71,
+    BLEND: 0x0be2,
+    CULL_FACE: 0x0b44,
+    SRC_ALPHA: 0x0302,
+    ONE_MINUS_SRC_ALPHA: 0x0303,
+    TEXTURE_2D: 0x0de1,
+    RGBA: 0x1908,
+    UNSIGNED_BYTE: 0x1401,
+    FRAMEBUFFER: 0x8d40,
+    RENDERBUFFER: 0x8d41,
+    DEPTH_COMPONENT16: 0x81a5,
+    COLOR_ATTACHMENT0: 0x8ce0,
+    DEPTH_ATTACHMENT: 0x8d00,
+    TEXTURE_MIN_FILTER: 0x2801,
+    TEXTURE_MAG_FILTER: 0x2800,
+    NEAREST: 0x2600,
+    CLAMP_TO_EDGE: 0x812f,
+    TEXTURE_WRAP_S: 0x2802,
+    TEXTURE_WRAP_T: 0x2803,
+    isContextLost: () => lost,
+    _setLost(v) {
+      lost = Boolean(v);
+    },
+    createShader: () => ({}),
+    shaderSource: () => {},
+    compileShader: () => {},
+    getShaderParameter: () => true,
+    getShaderInfoLog: () => '',
+    deleteShader: () => {},
+    createProgram: () => ({}),
+    attachShader: () => {},
+    linkProgram: () => {},
+    getProgramParameter: (_p, pname) => (pname === 0x8b82 ? linkOk : true),
+    getProgramInfoLog: () => (linkOk ? '' : 'simulated link error'),
+    deleteProgram: () => {},
+    getUniformLocation: (_p, name) => ({ name }),
+    createVertexArray: () => ({}),
+    bindVertexArray: () => {},
+    deleteVertexArray: () => {},
+    createBuffer: () => ({}),
+    bindBuffer: () => {},
+    bufferData: () => {},
+    deleteBuffer: () => {},
+    enableVertexAttribArray: () => {},
+    vertexAttribPointer: () => {},
+    createFramebuffer: () => ({}),
+    bindFramebuffer: () => {},
+    deleteFramebuffer: () => {},
+    createTexture: () => ({}),
+    bindTexture: () => {},
+    texImage2D: () => {},
+    texParameteri: () => {},
+    deleteTexture: () => {},
+    createRenderbuffer: () => ({}),
+    bindRenderbuffer: () => {},
+    renderbufferStorage: () => {},
+    deleteRenderbuffer: () => {},
+    framebufferTexture2D: () => {},
+    framebufferRenderbuffer: () => {},
+    getExtension: () => ({ loseContext() { lost = true; } }),
+  };
+  return new Proxy(base, {
+    get(target, prop) {
+      if (prop in target) return target[prop];
+      return () => {};
+    },
+  });
+}
+
+function withMockBrowser({ webgl2Factory }, fn) {
+  const prevWindow = globalThis.window;
+  const prevDocument = globalThis.document;
+  const prevRAF = globalThis.requestAnimationFrame;
+  const prevCancelRAF = globalThis.cancelAnimationFrame;
+  const prevLocalStorage = globalThis.localStorage;
+  const prevResizeObserver = globalThis.ResizeObserver;
+
+  let nextRaf = 1;
+  const rafQueue = new Map();
+  const doc = {
+    body: null,
+    documentElement: null,
+    createElement(tag) {
+      const el = createMockElement(tag, doc);
+      if (String(tag).toLowerCase() === 'canvas') {
+        el.getContext = (kind) => {
+          if (kind === '2d') return createFake2DContext();
+          if (kind === 'webgl2') return webgl2Factory(el);
+          return null;
+        };
+      }
+      return el;
+    },
+    createTextNode(text) {
+      return {
+        nodeType: 3,
+        textContent: String(text || ''),
+        parentNode: null,
+        children: [],
+        classList: { contains: () => false },
+        getAttribute: () => null,
+      };
+    },
+    addEventListener() {},
+    removeEventListener() {},
+    getElementById(id) {
+      return doc.body.querySelector(`#${id}`);
+    },
+  };
+  doc.body = createMockElement('body', doc);
+  doc.documentElement = createMockElement('html', doc);
+
+  const storage = new Map();
+  const winListeners = new Map();
+  const win = {
+    document: doc,
+    devicePixelRatio: 1,
+    innerWidth: 1280,
+    innerHeight: 800,
+    location: { href: 'https://darkmatter.test/', search: '', hash: '' },
+    getComputedStyle: () => ({ position: 'relative' }),
+    addEventListener(type, fn) {
+      if (!winListeners.has(type)) winListeners.set(type, new Set());
+      winListeners.get(type).add(fn);
+    },
+    removeEventListener(type, fn) {
+      winListeners.get(type)?.delete(fn);
+    },
+    dispatchEvent(ev) {
+      const evt = { preventDefault() {}, stopPropagation() {}, ...ev };
+      for (const fn of [...(winListeners.get(evt.type) || [])]) fn(evt);
+      return true;
+    },
+    requestAnimationFrame(cb) {
+      const id = nextRaf++;
+      rafQueue.set(id, cb);
+      return id;
+    },
+    cancelAnimationFrame(id) {
+      rafQueue.delete(id);
+    },
+    localStorage: {
+      getItem: (k) => (storage.has(k) ? storage.get(k) : null),
+      setItem: (k, v) => storage.set(k, String(v)),
+      removeItem: (k) => storage.delete(k),
+    },
+  };
+
+  globalThis.window = win;
+  globalThis.document = doc;
+  globalThis.requestAnimationFrame = win.requestAnimationFrame;
+  globalThis.cancelAnimationFrame = win.cancelAnimationFrame;
+  globalThis.localStorage = win.localStorage;
+  globalThis.ResizeObserver = class {
+    observe() {}
+    disconnect() {}
+  };
+
+  const cleanup = () => {
+    globalThis.window = prevWindow;
+    globalThis.document = prevDocument;
+    globalThis.requestAnimationFrame = prevRAF;
+    globalThis.cancelAnimationFrame = prevCancelRAF;
+    globalThis.localStorage = prevLocalStorage;
+    globalThis.ResizeObserver = prevResizeObserver;
+  };
+
+  return Promise.resolve()
+    .then(() => fn({ doc, win, rafQueue }))
+    .finally(cleanup);
+}
+
+test('WebGL2 fallback: working WebGL2 context keeps primary 3D renderer active with no fallback banner', async () => {
+  await withMockBrowser({ webgl2Factory: () => createFakeWebGL2Context({ linkOk: true }) }, async ({ doc }) => {
+    const rootEl = doc.createElement('div');
+  doc.body.appendChild(rootEl);
+    const adapter = createPreviewAdapter();
+    const app = await mountWorkspace({ rootEl, adapter, theme: 'dark' });
+    await app.booted;
+    try {
+      const canvases = rootEl.querySelectorAll('.mesh-gl-canvas');
+      assert.equal(canvases.length, 1, 'primary WebGL2 canvas must be mounted');
+      const banners = rootEl.querySelectorAll('.dm-render-fallback-banner');
+      assert.equal(banners.length, 0, 'no fallback banner when WebGL2 is healthy');
+    } finally {
+      app.destroy();
+    }
+  });
+});
+
+test('WebGL2 fallback: null WebGL2 context mounts accessible 2D planar view with explicit status and zero duplicate canvases', async () => {
+  await withMockBrowser({ webgl2Factory: () => null }, async ({ doc }) => {
+    const rootEl = doc.createElement('div');
+  doc.body.appendChild(rootEl);
+    const adapter = createPreviewAdapter();
+    const app = await mountWorkspace({ rootEl, adapter, theme: 'dark' });
+    await app.booted;
+    try {
+      const fallback = rootEl.querySelector('.dm-render-fallback');
+      assert.ok(fallback, 'accessible 2D fallback wrapper must be mounted');
+      assert.equal(fallback.dataset.renderFallbackReason, 'webgl2_unavailable');
+      const banner = rootEl.querySelector('.dm-render-fallback-banner');
+      assert.ok(banner, 'explicit status banner must be rendered');
+      assert.equal(banner.getAttribute('role'), 'status');
+      assert.equal(
+        rootEl.querySelectorAll('.mesh-gl-canvas').length,
+        0,
+        'failed WebGL2 canvas must be torn down to avoid duplicate render resources',
+      );
+      assert.equal(
+        rootEl.querySelectorAll('.mesh-hud-canvas').length,
+        0,
+        'failed WebGL2 HUD canvas must be torn down',
+      );
+      const stage = rootEl.querySelector('.dm-render-fallback-stage');
+      assert.ok(stage && stage.children.length > 0, 'accessible v5 planar representation must render inside fallback stage');
+
+
+      const fieldBtn = rootEl
+        .querySelectorAll('.dm-render-fallback-btn')
+        .find((b) => b.dataset.fallbackMode === 'field');
+      assert.ok(fieldBtn, 'Field fallback toggle button must be available');
+      fieldBtn.click();
+      const updated = rootEl.querySelector('.dm-render-fallback');
+      assert.equal(updated.dataset.fallbackRepresentation, 'field');
+      assert.equal(rootEl.querySelectorAll('.dm-render-fallback').length, 1, 'no duplicate fallback containers');
+    } finally {
+      app.destroy();
+    }
+  });
+});
+
+test('WebGL2 fallback: shader link failure tears down WebGL2 canvas and activates accessible 2D fallback', async () => {
+  await withMockBrowser({ webgl2Factory: () => createFakeWebGL2Context({ linkOk: false }) }, async ({ doc }) => {
+    const rootEl = doc.createElement('div');
+  doc.body.appendChild(rootEl);
+    const adapter = createPreviewAdapter();
+    const app = await mountWorkspace({ rootEl, adapter, theme: 'dark' });
+    await app.booted;
+    try {
+      const fallback = rootEl.querySelector('.dm-render-fallback');
+      assert.ok(fallback, 'fallback must activate when shader link fails');
+      assert.equal(fallback.dataset.renderFallbackReason, 'shader_setup_failed');
+      assert.equal(rootEl.querySelectorAll('.mesh-gl-canvas').length, 0, 'broken WebGL2 canvas must be cleaned up');
+    } finally {
+      app.destroy();
+    }
+  });
+});
+
+test('WebGL2 fallback: runtime webglcontextlost activates accessible 2D fallback and webglcontextrestored recovers 3D cleanly', async () => {
+  let fakeGl = null;
+  await withMockBrowser(
+    {
+      webgl2Factory: () => {
+        fakeGl = createFakeWebGL2Context({ linkOk: true });
+        return fakeGl;
+      },
+    },
+    async ({ doc, rafQueue }) => {
+      const rootEl = doc.createElement('div');
+  doc.body.appendChild(rootEl);
+      const adapter = createPreviewAdapter();
+      const app = await mountWorkspace({ rootEl, adapter, theme: 'dark' });
+    await app.booted;
+      try {
+        const glCanvas = rootEl.querySelector('.mesh-gl-canvas');
+        assert.ok(glCanvas, 'primary WebGL2 canvas mounted initially');
+        assert.equal(rootEl.querySelectorAll('.dm-render-fallback').length, 0);
+
+
+        const rafBeforeLoss = rafQueue.size;
+        fakeGl._setLost(true);
+        glCanvas.dispatchEvent({ type: 'webglcontextlost' });
+        assert.ok(rafQueue.size < rafBeforeLoss, 'mesh rAF loop must be cancelled while WebGL2 context is lost');
+        const fallback = rootEl.querySelector('.dm-render-fallback');
+        assert.ok(fallback, 'accessible 2D fallback must appear on webglcontextlost');
+        assert.equal(fallback.dataset.renderFallbackReason, 'webgl_context_lost');
+
+
+        fakeGl._setLost(false);
+        glCanvas.dispatchEvent({ type: 'webglcontextrestored' });
+        assert.equal(rootEl.querySelectorAll('.dm-render-fallback').length, 0, 'fallback must tear down when WebGL2 is restored');
+        assert.equal(rootEl.querySelectorAll('.mesh-gl-canvas').length, 1, 'single primary WebGL2 canvas restored without duplication');
+      } finally {
+        app.destroy();
+      }
+    },
+  );
+});
+
+test('Top-left chrome isolation: floating pills stay contained inside workspace-app, brand-mark resets native button chrome, and legacy dm-stage hides when workspace is active', () => {
+  const wsCss = fs.readFileSync(path.join(__dirname, 'workspace.css'), 'utf8');
+  const superCss = fs.readFileSync(path.join(__dirname, 'superstructure.css'), 'utf8');
+  const superJs = fs.readFileSync(path.join(__dirname, 'superstructure_controller.js'), 'utf8');
+
+  assert.match(wsCss, /\.float-pill\s*\{[^}]*position:\s*absolute;/, '.float-pill must stay contained within .workspace-app');
+  assert.match(wsCss, /\.workspace-app\s+\.brand-mark\s*\{[^}]*appearance:\s*none;/, '.brand-mark must reset native button chrome');
+  assert.match(superCss, /\.dm-superstructure-root\s+\.dm-stage\[hidden\]\s*\{[^}]*display:\s*none\s*!important;/, 'hidden legacy dm-stage must not paint behind workspace');
+  assert.match(superJs, /stageEl\.hidden\s*=\s*wsActive;/, 'superstructure_controller must hide legacy dm-stage whenever v5 workspace is active');
+});
+
+test('Cosmic Observatory UX: modifier-key guard, ? shortcuts dialog, / Spotlight quick-jump, load-error Retry, and CMB shader uniforms', async () => {
+  const meshSrc = fs.readFileSync(path.join(__dirname, 'workspace_mesh3d.js'), 'utf8');
+  assert.match(meshSrc, /uniform vec2 uBgCamAngles;/, 'CMB backdrop shader must bind camera parallax angles');
+  assert.match(meshSrc, /uniform float uBgDarkMode;/, 'CMB backdrop shader must distinguish Obsidian dark and Alabaster light themes');
+
+  await withMockBrowser({ webgl2Factory: () => createFakeWebGL2Context({ linkOk: true }) }, async ({ doc, win }) => {
+    const rootEl = doc.createElement('div');
+    doc.body.appendChild(rootEl);
+    const adapter = createPreviewAdapter();
+    const app = await mountWorkspace({ rootEl, adapter, theme: 'dark' });
+    await app.booted;
+    try {
+      const pulse = rootEl.querySelector('#estate-pulse');
+      assert.ok(pulse && pulse.classList.contains('is-live'), 'telemetry pulse must reflect live observation');
+
+      const appNode = rootEl.querySelector('#workspace-app');
+      assert.equal(appNode.dataset.theme, 'dark');
+      win.dispatchEvent({ type: 'keydown', key: 't', metaKey: true });
+      assert.equal(appNode.dataset.theme, 'dark', 'Cmd+T must not flip Darkmatter theme');
+      win.dispatchEvent({ type: 'keydown', key: 'c', metaKey: true });
+      assert.equal(rootEl.querySelectorAll('.stage-pane').length, 1, 'Cmd+C must not split panes');
+
+      const shortcutsBackdrop = rootEl.querySelector('#shortcuts-backdrop');
+      assert.ok(shortcutsBackdrop.classList.contains('hidden'));
+      win.dispatchEvent({ type: 'keydown', key: '?' });
+      assert.ok(!shortcutsBackdrop.classList.contains('hidden'), '? must open shortcuts dialog');
+      assert.ok(rootEl.querySelectorAll('.dm-shortcut-row').length >= 7, 'shortcuts dialog must list observatory shortcuts');
+      win.dispatchEvent({ type: 'keydown', key: 'Escape' });
+      assert.ok(shortcutsBackdrop.classList.contains('hidden'), 'Esc must close shortcuts dialog');
+
+      const spotlightBackdrop = rootEl.querySelector('#spotlight-backdrop');
+      win.dispatchEvent({ type: 'keydown', key: '/' });
+      assert.ok(!spotlightBackdrop.classList.contains('hidden'), '/ must open Spotlight quick-jump');
+      const rows = rootEl.querySelectorAll('.dm-spotlight-row');
+      assert.ok(rows.length > 0, 'Spotlight must list observed repository components');
+      rows[0].click();
+      assert.ok(spotlightBackdrop.classList.contains('hidden'), 'selecting a component must close Spotlight');
+    } finally {
+      app.destroy();
+    }
+  });
+
+  await withMockBrowser({ webgl2Factory: () => createFakeWebGL2Context({ linkOk: true }) }, async ({ doc }) => {
+    const rootEl = doc.createElement('div');
+    doc.body.appendChild(rootEl);
+    let attempts = 0;
+    const preview = createPreviewAdapter();
+    const failingAdapter = {
+      ...preview,
+      async fetchCodebaseMesh(opts) {
+        attempts++;
+        if (attempts === 1) throw new Error('Simulated telemetry timeout');
+        return preview.fetchCodebaseMesh(opts);
+      },
+    };
+    const app = await mountWorkspace({ rootEl, adapter: failingAdapter, theme: 'dark' });
+    await app.booted;
+    try {
+      const errorVeil = rootEl.querySelector('#load-error-veil');
+      assert.ok(errorVeil && !errorVeil.classList.contains('hidden'), 'load-error overlay must appear on fetch failure');
+      const retryBtn = rootEl.querySelector('.dm-load-error-btn.is-primary');
+      assert.ok(retryBtn, 'Retry button must be offered on load error');
+      retryBtn.click();
+      await new Promise((r) => setTimeout(r, 25));
+      assert.ok(errorVeil.classList.contains('hidden'), 'Retry must clear error overlay on recovery');
+      assert.ok(attempts >= 2, 'Retry must re-invoke repository fetch');
+    } finally {
+      app.destroy();
+    }
+  });
+});
+
+test('Pass 4 unified 3D spatial mutations preserve one live WebGL2 context across Mesh, Metrics, Matrix, Spacetime, and Custody', async () => {
+  let glContextsCreated = 0;
+  await withMockBrowser(
+    {
+      webgl2Factory: () => {
+        glContextsCreated++;
+        return createFakeWebGL2Context({ linkOk: true });
+      },
+    },
+    async ({ doc }) => {
+      const rootEl = doc.createElement('div');
+      doc.body.appendChild(rootEl);
+      const app = await mountWorkspace({ rootEl, adapter: createPreviewAdapter(), theme: 'dark' });
+      await app.booted;
+      try {
+        assert.equal(glContextsCreated, 1, 'initial mount creates a single WebGL2 context');
+        const store = app.store;
+        const paneId = store.activePaneId;
+
+        const cases = [
+          ['field', 'metrics_plane'],
+          ['matrix', 'matrix_plane'],
+          ['spacetime', 'spacetime_strata'],
+          ['governance', 'custody_plane'],
+          ['mesh', 'slice_morphology'],
+        ];
+        for (const [repr, expectedMode] of cases) {
+          store.setPaneRepresentation(paneId, repr);
+          const metrics = app.getPaneMetrics()[paneId];
+          assert.equal(metrics.glContextOk, true, `${repr} stays on healthy WebGL2`);
+          assert.equal(metrics.fallbackActive, false, `${repr} does not degrade to 2D fallback`);
+          assert.equal(metrics.representation, repr, `${repr} reports active representation`);
+          assert.equal(metrics.mode, expectedMode, `${repr} enters ${expectedMode}`);
+          assert.equal(glContextsCreated, 1, `switching to ${repr} never tears down WebGL2 context`);
+          if (repr === 'field') {
+            const lensBar = rootEl.querySelector('.mesh-lens-bar');
+            assert.ok(lensBar && !lensBar.hidden, 'Metrics surfaces floating scalar lens bar');
+            const buttons = lensBar.querySelectorAll('.mesh-lens-btn');
+            assert.equal(buttons.length, 4, 'Metrics lens bar offers all 4 scalar fields');
+            store.setPaneField(paneId, 'sdp_instability');
+            assert.equal(glContextsCreated, 1, 'switching scalar field keeps live WebGL2 context');
+          }
+          if (repr === 'spacetime') {
+            const lensBar = rootEl.querySelector('.mesh-lens-bar');
+            assert.ok(lensBar && !lensBar.hidden, 'Spacetime surfaces floating timeline lens bar');
+            const playBtn = lensBar.querySelector('.mesh-lens-play');
+            assert.ok(playBtn, 'Spacetime lens bar exposes Play/Pause timeline playback');
+            const steps = lensBar.querySelectorAll('.mesh-lens-step');
+            assert.ok(steps.length >= 2, 'Spacetime lens bar exposes clickable epoch steps');
+          }
+          if (repr === 'governance') {
+            const lensBar = rootEl.querySelector('.mesh-lens-bar');
+            assert.ok(lensBar && !lensBar.hidden, 'Custody surfaces floating posture lens bar');
+            assert.equal(lensBar.dataset.lens, 'governance', 'Custody lens bar bound to governance');
+          }
+        }
+      } finally {
+        app.destroy();
+      }
+    },
+  );
+});
+
+test('Pass 5 cinema-grade spatial engine: volumetric GLOW shader, 3D morph trails, dual-gimbal beacons, and truthful edge coupling backfill', async () => {
+  const meshSrc = fs.readFileSync(path.join(__dirname, 'workspace_mesh3d.js'), 'utf8');
+  const subSrc = fs.readFileSync(path.join(__dirname, 'workspace_substrate.js'), 'utf8');
+  assert.match(meshSrc, /const GLOW_VS =/, 'volumetric optical glow vertex shader present');
+  assert.match(meshSrc, /const GLOW_FS =/, 'volumetric optical glow fragment shader present');
+  assert.match(meshSrc, /uniform float uMorphProgress;/, '3D lens morph migration trail uniform bound');
+  assert.match(meshSrc, /addStorageTier,\s*addRingXZ/, 'addStorageTier exported on geometry builder for Custody vault dais');
+  assert.match(subSrc, /c\.ca = c\.inDegree;\s*c\.ce = c\.outDegree;/, 'substrate backfills truthful ca/ce from resolved edges when metrics omit them');
+});
+
+test('Pass 6 craft: View Guide (i) with legend & live update beacon, module-to-module mesh edges, clickable HUD labels & plain-English tags, rich Inspector, and syntax-highlighted Source', async () => {
+  await withMockBrowser(
+    { webgl2Factory: () => createFakeWebGL2Context({ linkOk: true }) },
+    async ({ doc }) => {
+      const rootEl = doc.createElement('div');
+      doc.body.appendChild(rootEl);
+      const adapter = createPreviewAdapter();
+      const app = await mountWorkspace({ rootEl, adapter, theme: 'dark' });
+      await app.booted;
+      try {
+        const collectText = (node) => {
+          if (!node) return '';
+          let out = node.textContent ? String(node.textContent) : '';
+          for (const ch of node.children || []) out += ' ' + collectText(ch);
+          return out;
+        };
+
+        const guideBtn = rootEl.querySelector('#btn-view-guide');
+        const guidePop = rootEl.querySelector('#popover-view-guide');
+        assert.ok(guideBtn && guidePop, 'bottom-right View Guide (i) button and popover mount cleanly');
+        app.triggerViewUpdateBeacon('mesh', 'New commit pushed to main');
+        assert.ok(guideBtn.classList.contains('is-beaconing'), 'View Guide button beacons on recent pane update');
+        guideBtn.click();
+        assert.ok(!guidePop.classList.contains('hidden'), 'View Guide popover opens with legend');
+        const meshGuideText = collectText(guidePop);
+        assert.match(meshGuideText, /Architecture Mesh/, 'View Guide explains Mesh view');
+        assert.match(meshGuideText, /Legend/, 'View Guide displays Legend');
+        assert.match(meshGuideText, /New commit pushed to main/, 'View Guide surfaces recent update text');
+
+
+        app.store.setPaneRepresentation('pane_1', 'field');
+        assert.match(collectText(guidePop), /Metrics/, 'View Guide switches explanation for Metrics');
+        app.store.setPaneRepresentation('pane_1', 'mesh');
+
+
+        const firstComp = app.store.model.components[0];
+        app.store.selectSubject('component_node', firstComp.shortId, 'pane_1');
+        const insp = rootEl.querySelector('#inspector-panel');
+        assert.ok(insp && !insp.classList.contains('hidden'), 'Inspector opens for selected component');
+        assert.ok(insp.querySelector('.insp-kpi-grid'), 'Inspector renders 4-tile KPI grid');
+        const inspText = collectText(insp);
+        assert.match(inspText, /Fan-in/, 'Inspector displays Fan-in');
+        assert.match(inspText, /Fan-out/, 'Inspector displays Fan-out');
+        assert.doesNotMatch(inspText, /observed_unproven/, 'Inspector never leaks raw snake_case observed_unproven');
+      } finally {
+        app.destroy();
+      }
+    },
+  );
+
+
+  const meshSrc = fs.readFileSync(path.join(__dirname, 'workspace_mesh3d.js'), 'utf8');
+  const planarSrc = fs.readFileSync(path.join(__dirname, 'workspace_planar.js'), 'utf8');
+  const cssSrc = fs.readFileSync(path.join(__dirname, 'workspace.css'), 'utf8');
+  assert.match(meshSrc, /const sameGroup = Boolean\(/, 'Mesh connects module-to-module ribbons including intra-group links');
+  assert.match(meshSrc, /function hitTestHud\(x, y\)/, '2D HUD title labels and tags are hit-testable for click & hover');
+  assert.match(meshSrc, /function drawHudTagTooltip\(/, 'Hovering tags in title labels renders plain-English context tooltip');
+  assert.doesNotMatch(meshSrc, /text:\s*'(?:SCC|GOV)'/, 'Financial-audit acronyms SCC/GOV retired from HUD tags');
+  assert.match(planarSrc, /function appendHighlightedCodeLine\(/, 'Source view applies deterministic DOM syntax highlighting');
+  assert.match(cssSrc, /--emerald:/, 'workspace.css defines --emerald, --amber, --crimson tokens');
+  assert.match(cssSrc, /@keyframes dmGuideBeacon/, 'View Guide beacon animation defined');
+});
+
+test('Pass 7 view layers & filters: per-view reactive store, presets, grouped toggles, V shortcut, badge, and zero localStorage/em-dash', async () => {
+  await withMockBrowser(
+    { webgl2Factory: () => createFakeWebGL2Context({ linkOk: true }) },
+    async ({ doc, win }) => {
+      const rootEl = doc.createElement('div');
+      doc.body.appendChild(rootEl);
+      const adapter = createPreviewAdapter();
+      const app = await mountWorkspace({ rootEl, adapter, theme: 'dark' });
+      await app.booted;
+      try {
+        const collectText = (node) => {
+          if (!node) return '';
+          let out = node.textContent ? String(node.textContent) : '';
+          for (const ch of node.children || []) out += ' ' + collectText(ch);
+          return out;
+        };
+
+
+        const layersBtn = rootEl.querySelector('#btn-view-layers');
+        const layersBadge = rootEl.querySelector('#view-layers-badge');
+        const layersPop = rootEl.querySelector('#popover-view-layers');
+        const guidePop = rootEl.querySelector('#popover-view-guide');
+        assert.ok(layersBtn && layersBadge && layersPop, 'bottom-right View Layers button, badge, and popover mount cleanly');
+        assert.ok(layersPop.classList.contains('hidden'), 'View Layers popover starts closed');
+        assert.ok(layersBadge.classList.contains('hidden'), 'active filter badge stays hidden at defaults');
+
+
+        layersBtn.click();
+        assert.ok(!layersPop.classList.contains('hidden'), 'clicking Layers button opens View Layers popover');
+        const meshText = collectText(layersPop);
+        assert.match(meshText, /Mesh Layers/, 'Mesh view displays Mesh Layers title');
+        assert.match(meshText, /Subsystem group fields/, 'Mesh exposes group fields toggle');
+        assert.match(meshText, /Dependency lines/, 'Mesh exposes master dependency lines toggle');
+        assert.match(meshText, /Show lines on hover only/, 'Mesh exposes hover-only lines toggle');
+        assert.match(meshText, /Clean Nodes/, 'Mesh exposes Clean Nodes preset');
+
+
+        const cleanPreset = layersPop.querySelector('[data-preset-id="clean"]');
+        assert.ok(cleanPreset, 'Clean Nodes preset button exists');
+        cleanPreset.click();
+        const meshFilters = app.getViewFilters('mesh');
+        assert.equal(meshFilters.showShells, false, 'Clean Nodes hides subsystem group fields');
+        assert.equal(meshFilters.edgesHoverOnly, true, 'Clean Nodes enables hover-only dependency lines');
+        assert.equal(app.store.getActiveFilterCount('mesh'), 2, 'active filter count tracks 2 changed Mesh filters');
+        assert.ok(layersBtn.classList.contains('has-filters'), 'Layers button highlights when filters are active');
+        assert.equal(layersBadge.textContent, '2', 'Layers badge displays active filter count');
+
+
+        const hideTestsRow = layersPop.querySelector('[data-filter-key="hideTests"]');
+        assert.ok(hideTestsRow, 'Hide test modules switch row exists');
+        hideTestsRow.click();
+        assert.equal(app.getViewFilters('mesh').hideTests, true, 'clicking toggle row flips hideTests to true');
+        assert.equal(layersBadge.textContent, '3', 'badge updates to 3 active filters');
+
+        const resetBtn = layersPop.querySelector('.vl-reset-btn');
+        assert.ok(resetBtn, 'Reset button appears when filters are active');
+        resetBtn.click();
+        assert.equal(app.store.getActiveFilterCount('mesh'), 0, 'Reset restores all Mesh filters to defaults');
+        assert.ok(layersBadge.classList.contains('hidden'), 'badge hides again after Reset');
+
+
+        const expectedTitles = [
+          ['matrix', /Matrix Layers/],
+          ['spacetime', /Spacetime Layers/],
+          ['field', /Metrics Layers/],
+          ['governance', /Custody Layers/],
+          ['source', /Source Layers/],
+        ];
+        for (const [repr, titleRe] of expectedTitles) {
+          app.store.setPaneRepresentation('pane_1', repr);
+          assert.match(collectText(layersPop), titleRe, `View Layers dynamically switches schema for ${repr}`);
+        }
+
+
+        app.setViewFilter('source', { showLineNumbers: false, hideTests: true });
+        const sourceRoot = rootEl.querySelector('.planar-source');
+        assert.ok(sourceRoot?.classList.contains('hide-line-numbers'), 'Source hide-line-numbers filter toggles class live');
+
+
+        app.store.setPaneRepresentation('pane_1', 'mesh');
+        const guideBtn = rootEl.querySelector('#btn-view-guide');
+        guideBtn.click();
+        assert.ok(!guidePop.classList.contains('hidden'), 'opening View Guide succeeds');
+        assert.ok(layersPop.classList.contains('hidden'), 'opening View Guide closes View Layers');
+
+        win.dispatchEvent({ type: 'keydown', key: 'v' });
+        assert.ok(!layersPop.classList.contains('hidden'), 'V keyboard shortcut opens View Layers');
+        assert.ok(guidePop.classList.contains('hidden'), 'opening View Layers closes View Guide');
+
+        win.dispatchEvent({ type: 'keydown', key: 'Escape' });
+        assert.ok(layersPop.classList.contains('hidden'), 'Escape dismisses View Layers popover');
+      } finally {
+        app.destroy();
+      }
+    },
+  );
+
+
+  for (const fname of [
+    'workspace_substrate.js',
+    'workspace_mesh3d.js',
+    'workspace_planar.js',
+    'workspace_shell.js',
+    'workspace.css',
+  ]) {
+    const src = fs.readFileSync(path.join(__dirname, fname), 'utf8');
+    assert.doesNotMatch(src, /\blocalStorage\b/, `${fname} must never use localStorage`);
+    assert.doesNotMatch(src, /\u2014/, `${fname} must contain zero U+2014 em-dashes`);
+  }
+});
+
+test('Pass 8 holodeck controls: 5 camera presets per view (Matrix top-down default), label presence modes (L), explorable lens-bar telemetry across views, and encircled rotating close buttons', async () => {
+  const { VIEW_CAMERA_PRESETS } = await import('./workspace_mesh3d.js');
+  for (const viewKey of ['mesh', 'matrix', 'spacetime', 'field', 'governance', 'galaxy']) {
+    const list = VIEW_CAMERA_PRESETS[viewKey];
+    assert.equal(list?.length, 5, `${viewKey} exposes 5 curated camera presets`);
+  }
+  const matrixDefault = VIEW_CAMERA_PRESETS.matrix[0];
+  assert.equal(matrixDefault.id, 'top_down', 'Matrix defaults to perfectly rotated Top-Down preset');
+  assert.equal(matrixDefault.yaw, 0, 'Matrix Top-Down has zero yaw skew');
+  assert.ok(matrixDefault.pitch >= 1.5, 'Matrix Top-Down looks cleanly down from zenith');
+
+  await withMockBrowser(
+    { webgl2Factory: () => createFakeWebGL2Context({ linkOk: true }) },
+    async ({ doc, win }) => {
+      const rootEl = doc.createElement('div');
+      doc.body.appendChild(rootEl);
+      const adapter = createPreviewAdapter();
+      const app = await mountWorkspace({ rootEl, adapter, theme: 'dark' });
+      await app.booted;
+      try {
+        const collectText = (node) => {
+          if (!node) return '';
+          let out = node.textContent ? String(node.textContent) : '';
+          for (const ch of node.children || []) out += ' ' + collectText(ch);
+          return out;
+        };
+
+
+        const camPill = rootEl.querySelector('#camera-preset-pill');
+        const camToggle = rootEl.querySelector('#btn-camera-presets');
+        const camPop = rootEl.querySelector('#popover-camera-presets');
+        const camSlots = rootEl.querySelectorAll('.cam-slot-btn');
+        assert.ok(camPill && camToggle && camPop, 'Camera presets pill, toggle, and popover mount cleanly');
+        assert.equal(camSlots.length, 5, 'Camera presets pill displays 5 angle buttons');
+        assert.ok(!camPill.classList.contains('hidden'), 'Camera pill is visible on spatial views');
+
+        camToggle.click();
+        assert.ok(!camPop.classList.contains('hidden'), 'clicking camera button opens Camera Angles popover');
+        assert.match(collectText(camPop), /Mesh Camera Angles/, 'Camera popover shows active view title');
+        assert.match(collectText(camPop), /Shift\+Drag: Pan/, 'Camera popover documents Shift+Drag pan control');
+
+
+        win.dispatchEvent({ type: 'keydown', key: '@', code: 'Digit2', shiftKey: true });
+        assert.equal(app.getPaneMetrics().pane_1.cameraPresetId, 'top_down', 'Shift+2 switches Mesh camera to Top-Down');
+
+
+        app.store.setPaneRepresentation('pane_1', 'matrix');
+        const matMetrics = app.getPaneMetrics().pane_1;
+        assert.equal(matMetrics.cameraPresetId, 'top_down', 'Matrix auto-frames to Top-Down preset #1');
+        assert.match(collectText(camPop), /Matrix Camera Angles/, 'Camera popover updates to Matrix angles');
+
+
+        app.store.setPaneRepresentation('pane_1', 'source');
+        assert.ok(camPill.classList.contains('hidden'), 'Camera pill hides on 2D Source view');
+        app.store.setPaneRepresentation('pane_1', 'mesh');
+        assert.ok(!camPill.classList.contains('hidden'), 'Camera pill restores when returning to Mesh');
+
+
+        assert.equal(app.getViewFilters('mesh').labelMode, 'full', 'labelMode defaults to full');
+        win.dispatchEvent({ type: 'keydown', key: 'l' });
+        assert.equal(app.getViewFilters('mesh').labelMode, 'compact', 'L cycles full -> compact');
+        assert.equal(app.getViewFilters('mesh').showLabels, true, 'compact keeps showLabels true');
+        assert.equal(app.store.getActiveFilterCount('mesh'), 1, 'labelMode change counts as exactly 1 active filter');
+        win.dispatchEvent({ type: 'keydown', key: 'l' });
+        assert.equal(app.getViewFilters('mesh').labelMode, 'hover', 'L cycles compact -> hover');
+        win.dispatchEvent({ type: 'keydown', key: 'l' });
+        assert.equal(app.getViewFilters('mesh').labelMode, 'hidden', 'L cycles hover -> hidden');
+        assert.equal(app.getViewFilters('mesh').showLabels, false, 'hidden syncs showLabels to false');
+        assert.equal(app.store.getActiveFilterCount('mesh'), 1, 'hidden does not double-count showLabels + labelMode');
+        win.dispatchEvent({ type: 'keydown', key: 'l' });
+        assert.equal(app.getViewFilters('mesh').labelMode, 'full', 'L wraps hidden -> full');
+
+        app.openViewLayers(true);
+        const layersPop = rootEl.querySelector('#popover-view-layers');
+        const compactBtn = layersPop.querySelector('[data-label-mode="compact"]');
+        assert.ok(compactBtn, 'View Layers exposes Label Presence segmented buttons');
+        compactBtn.click();
+        assert.equal(app.getViewFilters('mesh').labelMode, 'compact', 'clicking Compact sets labelMode to compact');
+        app.resetViewFilters('mesh');
+        app.openViewLayers(false);
+
+
+        const lensPop = rootEl.querySelector('#popover-lens-explorer');
+        assert.ok(lensPop && lensPop.classList.contains('hidden'), 'Lens Explorer popover starts hidden');
+
+        for (const repr of ['mesh', 'matrix', 'field', 'spacetime', 'governance']) {
+          app.store.setPaneRepresentation('pane_1', repr);
+          const lensBar = rootEl.querySelector('.mesh-lens-bar');
+          const statBtns = lensBar ? lensBar.querySelectorAll('.mesh-lens-stat.is-explorable') : [];
+          assert.ok(statBtns.length >= 2, `${repr} renders interactive explorable lens-bar stat buttons (got ${statBtns.length})`);
+          statBtns[0].click();
+          assert.ok(!lensPop.classList.contains('hidden'), `clicking lens stat button in ${repr} opens Lens Explorer`);
+          assert.ok(collectText(lensPop).trim().length > 10, `Lens Explorer renders populated content for ${repr}`);
+          win.dispatchEvent({ type: 'keydown', key: 'Escape' });
+          assert.ok(lensPop.classList.contains('hidden'), `Escape closes Lens Explorer in ${repr}`);
+        }
+      } finally {
+        app.destroy();
+      }
+    },
+  );
+
+
+  const css = fs.readFileSync(path.join(__dirname, 'workspace.css'), 'utf8');
+  assert.match(css, /\.pop-close\s*\{[^}]*border-radius:\s*999px/s, '.pop-close uses encircled 999px radius');
+  assert.match(css, /\.pop-close:hover\s*\{[^}]*transform:\s*rotate\(90deg\)/s, '.pop-close rotates 90deg on hover');
+});
+
+
+
+
+test('290 Matrix badges count import cycle cells on WebGL and planar fallback, independent of link position', async () => {
+  for (const gpu of [true,false]) {
+    await withMockBrowser({webgl2Factory:()=>gpu ? createFakeWebGL2Context({linkOk:true}) : null},async ({doc})=>{
+      const rootEl=doc.createElement('div');
+      doc.body.appendChild(rootEl);
+      const preview=createPreviewAdapter();
+      let imports=false;
+      const adapter={...preview,async fetchCodebaseMesh(request){
+        const mesh=await preview.fetchCodebaseMesh(request);
+        const [one,two]=mesh.components;
+        const edge=(a,b,kind)=>({from:a.id,to:b.id,edge_kind:kind,weight:1,
+          from_canonical_id:a.canonical_id,to_canonical_id:b.canonical_id});
+        return {...mesh,components:[one,two],edges:[
+          edge(one,two,'ci_validates'),edge(two,one,'spec_ref'),
+          ...(imports ? [edge(one,two,'import'),edge(two,one,'import')] : []),
+        ]};
+      }};
+      const app=await mountWorkspace({rootEl,adapter,theme:'dark'});
+      await app.booted;
+      try {
+        const badge = (name,node=rootEl) => {
+          if (node.dataset?.lensStat===name) return node;
+          for (const child of node.children || []) {
+            const match=badge(name,child);
+            if (match) return match;
+          }
+        };
+        for (const expected of [false,true]) {
+          if (expected) {
+            imports=true;
+            await app.store.loadRepo(app.store.repoKey);
+          }
+          app.store.setPaneRepresentation('pane_1','matrix');
+          const order=app.store.getTarjanOrder('slice_repo');
+          assert.equal(order.cells.length,2);
+          assert.equal(order.aboveDiagonalCount,1);
+          if (gpu) {
+            assert.equal(Boolean(badge('matrix_cycles')),expected);
+            assert.equal(Boolean(badge('matrix_acyclic')),!expected);
+          } else {
+            const labels=rootEl.querySelectorAll('.planar-stat-pill').map(pill=>pill.textContent);
+            assert.ok(labels.includes(expected ? '2 cells in import cycles' : 'No import cycles'),JSON.stringify(labels));
+          }
+        }
+      } finally { app.destroy(); }
+    });
+  }
+});
+
+test('All Workspaces replaces Source with one constellation and restores the same repository pane', async () => {
+  await withMockBrowser({ webgl2Factory: () => createFakeWebGL2Context() }, async ({doc}) => {
+    const rootEl = doc.createElement('div');
+    doc.body.appendChild(rootEl);
+    const adapter = createPreviewAdapter();
+    let scope = 'original', reads = 0;
+    const mesh = adapter.fetchCodebaseMesh;
+    const app = await mountWorkspace({ rootEl, initialRepo: 'ref-observatory-core', adapter: {
+      ...adapter, async fetchCodebaseMesh(options) {
+        reads++;
+        return { ...await mesh(options), repo_scope: scope };
+      },
+    } });
+    await app.booted;
+    try {
+      const {store} = app;
+      for (const split of [false, true]) {
+        if (split) store.splitCompare({ representation:'source' });
+        const pane = store.getActivePane();
+        if (!split) store.setPaneRepresentation(pane.paneId, 'source');
+        assert.equal(pane.representation, 'source');
+        const repo = store.repoKey;
+        const count = store.panes.length;
+        assert.ok(app.enterGalaxyView());
+        assert.equal(rootEl.querySelector('#estate-label').textContent, 'All Workspaces');
+        assert.equal(app.getPaneMetrics()[pane.paneId].mode, 'galaxy_constellation');
+        assert.equal(app.getPaneMetrics()[pane.paneId].representation, 'mesh');
+        assert.equal(rootEl.querySelectorAll('.mesh-gl-canvas').length, 1);
+        assert.equal(rootEl.querySelectorAll('.stage-pane').length, 1);
+        assert.ok(rootEl.querySelector('.pane-micro-header').classList.contains('hidden'));
+        assert.equal(store.panes.length, count);
+        assert.equal(pane.representation, 'source');
+        rootEl.querySelector('#btn-estate').click();
+        const entry = rootEl.querySelectorAll('.estate-item').find(button =>
+          button.querySelector('.item-name')?.textContent === store.estate.find(r => r.repo_key === repo)?.repository);
+        assert.ok(entry, 'original repository is selectable');
+        const before = reads;
+        entry.click();
+        await new Promise(resolve => setImmediate(resolve));
+        assert.ok(reads > before, 'return requires a fresh repo observation');
+        assert.equal(store.scaleMode, 'repo');
+        assert.equal(store.repoKey, repo);
+        assert.equal(store.panes.length, count);
+        assert.equal(store.getActivePane().paneId, pane.paneId);
+        assert.equal(app.getPaneMetrics()[pane.paneId].representation, 'source');
+      }
+      app.enterGalaxyView();
+      scope = 'other';
+      await store.loadRepo(store.repoKey);
+      assert.equal(store.panes.length, 1);
+      assert.equal(store.getActivePane().representation, 'mesh', 'discard locators on changed scope');
+    } finally { app.destroy(); }
+  });
+});

@@ -1,0 +1,17 @@
+/.decapod/*
+!/.decapod/README.md
+!/.decapod/config.toml
+!/.decapod/OVERRIDE.md
+/.env
+/.env.*
+/darkmatter
+/dist/
+/internal/bundle/payload/
+*.test
+*.out
+*.bak
+*.db
+*.db-*
+*.sqlite*
+node_modules/
+.DS_Store

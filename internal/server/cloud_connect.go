@@ -1,0 +1,506 @@
+package server
+
+import (
+	"context"
+	"encoding/json"
+	"io"
+	"mime"
+	"net/http"
+	"os/exec"
+	"regexp"
+	"strings"
+	"time"
+
+	"github.com/DecapodLabs/darkmatter/internal/localgit"
+	"github.com/DecapodLabs/darkmatter/internal/loopback"
+	"github.com/DecapodLabs/darkmatter/internal/snapshot"
+)
+
+type CloudConnector struct {
+	ResolveDecapodBin func() (string, error)
+	RepoResolver      ManifoldRepoResolver
+	Timeout           time.Duration
+}
+
+var (
+	cloudAuthURLRe        = regexp.MustCompile(`https://(?:api\.)?decapodlabs\.ai/[^\s"'<>]+`)
+	safeCloudParamPattern = regexp.MustCompile(`^[a-zA-Z0-9._:-]{1,128}$`)
+)
+
+const maxCloudMemberBodyBytes = 64 * 1024
+
+func isSafeCloudParam(s string) bool {
+	return safeCloudParamPattern.MatchString(s) && !strings.HasPrefix(s, "-")
+}
+
+func hasJSONContentType(r *http.Request, allowEmptyBodyless bool) bool {
+	ct := strings.TrimSpace(r.Header.Get("Content-Type"))
+	if ct == "" {
+		return allowEmptyBodyless && r.ContentLength == 0
+	}
+	mediaType, _, err := mime.ParseMediaType(ct)
+	return err == nil && strings.EqualFold(mediaType, "application/json")
+}
+
+func (c *CloudConnector) timeout() time.Duration {
+	if c != nil && c.Timeout > 0 {
+		return c.Timeout
+	}
+	return 12 * time.Second
+}
+
+func (c *CloudConnector) resolveRepoRoot(repoID string) string {
+	if c == nil || c.RepoResolver == nil {
+		return ""
+	}
+	if root, ok := c.RepoResolver.ResolveRepoRoot(strings.TrimSpace(repoID)); ok {
+		return root
+	}
+	return ""
+}
+
+func (c *CloudConnector) runDecapod(ctx context.Context, dir string, args ...string) ([]byte, []byte, error) {
+	if c == nil || c.ResolveDecapodBin == nil {
+		return nil, nil, errCloudBinaryUnavailable
+	}
+	bin, err := c.ResolveDecapodBin()
+	if err != nil || strings.TrimSpace(bin) == "" {
+		return nil, nil, errCloudBinaryUnavailable
+	}
+	runCtx, cancel := context.WithTimeout(ctx, c.timeout())
+	defer cancel()
+	cmd := exec.CommandContext(runCtx, bin, args...)
+	if strings.TrimSpace(dir) != "" {
+		cmd.Dir = dir
+	}
+	stdout := &cappedBuffer{max: maxSubprocessOutputBytes}
+	stderr := &cappedBuffer{max: maxSubprocessOutputBytes}
+	cmd.Stdout = stdout
+	cmd.Stderr = stderr
+	err = cmd.Run()
+	return stdout.Bytes(), stderr.Bytes(), err
+}
+
+var errCloudBinaryUnavailable = &cloudConnectErr{code: "decapod_unavailable", msg: "Verified Decapod binary is unavailable."}
+
+type cloudConnectErr struct {
+	code string
+	msg  string
+}
+
+func (e *cloudConnectErr) Error() string { return e.msg }
+
+func (c *CloudConnector) handleStatus(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set("Cache-Control", "no-store")
+	repoID := strings.TrimSpace(r.URL.Query().Get("repo"))
+	if repoID != "" && !safeRepoIDPattern.MatchString(repoID) {
+		writeJSONError(w, http.StatusBadRequest, "invalid_repository_id", "Invalid repository identifier.")
+		return
+	}
+	repoRoot := c.resolveRepoRoot(repoID)
+
+	resp := map[string]any{
+		"available":            true,
+		"authenticated":        false,
+		"device_key_present":   false,
+		"cloud_origin":         "https://api.decapodlabs.ai",
+		"signup_url":           "https://decapodlabs.ai/signup/",
+		"darkmatter_cloud_url": "https://decapodlabs.ai/darkmatter/",
+		"projects":             []any{},
+	}
+
+	stdout, _, err := c.runDecapod(r.Context(), repoRoot, "cloud", "status", "--format", "json")
+	if err == nil && len(stdout) > 0 {
+		var parsed map[string]any
+		if json.Unmarshal(stdout, &parsed) == nil && parsed != nil {
+			if dk, ok := parsed["device_key_present"].(bool); ok {
+				resp["device_key_present"] = dk
+			}
+			if sess, ok := parsed["session_present"].(bool); ok && sess {
+				resp["authenticated"] = true
+			}
+			if st, ok := parsed["status"].(string); ok && (st == "authenticated" || st == "ready" || st == "ok") {
+				resp["authenticated"] = true
+			}
+			if acct, ok := parsed["account_email"].(string); ok && acct != "" {
+				resp["account"] = acct
+			} else if login, ok := parsed["github_login"].(string); ok && login != "" {
+				resp["account"] = login
+			}
+			if proj, ok := parsed["project"].(string); ok && proj != "" {
+				resp["selected_project"] = proj
+			} else if proj, ok := parsed["selected_project"].(string); ok && proj != "" {
+				resp["selected_project"] = proj
+			}
+			if b, ok := parsed["backend"].(string); ok && b != "" {
+				resp["backend"] = b
+			}
+		}
+	} else if err == errCloudBinaryUnavailable {
+		resp["available"] = false
+		resp["notice"] = err.Error()
+	}
+
+	if resp["authenticated"] == true {
+		if pOut, _, pErr := c.runDecapod(r.Context(), repoRoot, "cloud", "projects", "--format", "json"); pErr == nil && len(pOut) > 0 {
+			var parsed any
+			if json.Unmarshal(pOut, &parsed) == nil {
+				switch v := parsed.(type) {
+				case map[string]any:
+					if arr, ok := v["projects"].([]any); ok {
+						resp["projects"] = arr
+					}
+				case []any:
+					resp["projects"] = v
+				}
+			}
+		}
+		if oOut, _, oErr := c.runDecapod(r.Context(), repoRoot, "cloud", "orgs", "--format", "json"); oErr == nil && len(oOut) > 0 {
+			var parsed any
+			if json.Unmarshal(oOut, &parsed) == nil {
+				switch v := parsed.(type) {
+				case map[string]any:
+					if arr, ok := v["organizations"].([]any); ok {
+						resp["organizations"] = arr
+					}
+				case []any:
+					resp["organizations"] = v
+				}
+			}
+		}
+		if mOut, _, mErr := c.runDecapod(r.Context(), repoRoot, "cloud", "members", "list", "--format", "json"); mErr == nil && len(mOut) > 0 {
+			var parsed any
+			if json.Unmarshal(mOut, &parsed) == nil {
+				switch v := parsed.(type) {
+				case map[string]any:
+					if arr, ok := v["members"].([]any); ok {
+						resp["members"] = arr
+					} else if arr, ok := v["slots"].([]any); ok {
+						resp["members"] = arr
+					}
+				case []any:
+					resp["members"] = v
+				}
+			}
+		}
+	}
+
+	writeJSON(w, http.StatusOK, resp)
+}
+
+func (c *CloudConnector) handleBillingPortal(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set("Cache-Control", "no-store")
+	if rej := loopback.RequestRejection(r); rej != "" {
+		writeJSONError(w, http.StatusForbidden, "origin_forbidden", rej)
+		return
+	}
+	if !hasJSONContentType(r, true) {
+		writeJSONError(w, http.StatusUnsupportedMediaType, "unsupported_media_type", "Content-Type must be application/json.")
+		return
+	}
+	repoID := strings.TrimSpace(r.URL.Query().Get("repo"))
+	if repoID != "" && !safeRepoIDPattern.MatchString(repoID) {
+		writeJSONError(w, http.StatusBadRequest, "invalid_repository_id", "Invalid repository identifier.")
+		return
+	}
+	repoRoot := c.resolveRepoRoot(repoID)
+	stdout, stderr, err := c.runDecapod(r.Context(), repoRoot, "cloud", "billing", "portal", "--format", "json")
+	portalURL := ""
+	if err == nil && len(stdout) > 0 {
+		var parsed map[string]any
+		if json.Unmarshal(stdout, &parsed) == nil && parsed != nil {
+			if u, ok := parsed["url"].(string); ok {
+				portalURL = strings.TrimSpace(u)
+			} else if u, ok := parsed["portal_url"].(string); ok {
+				portalURL = strings.TrimSpace(u)
+			}
+		}
+	}
+	portalURL = sanitizePortalURL(portalURL, "https://decapodlabs.ai/signup/")
+	notice := "Manage subscription, repositories, and seats securely via Decapod Cloud."
+	if err != nil && len(stderr) > 0 {
+		notice = "Complete sign-in or AAL2 verification in Decapod Cloud to manage billing and seats."
+	}
+	writeJSON(w, http.StatusOK, map[string]any{
+		"status":     "ok",
+		"portal_url": portalURL,
+		"signup_url": "https://decapodlabs.ai/signup/",
+		"notice":     notice,
+	})
+}
+
+func (c *CloudConnector) handleAddMember(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set("Cache-Control", "no-store")
+	if rej := loopback.RequestRejection(r); rej != "" {
+		writeJSONError(w, http.StatusForbidden, "origin_forbidden", rej)
+		return
+	}
+	if !hasJSONContentType(r, false) {
+		writeJSONError(w, http.StatusUnsupportedMediaType, "unsupported_media_type", "Content-Type must be application/json.")
+		return
+	}
+	repoID := strings.TrimSpace(r.URL.Query().Get("repo"))
+	if repoID != "" && !safeRepoIDPattern.MatchString(repoID) {
+		writeJSONError(w, http.StatusBadRequest, "invalid_repository_id", "Invalid repository identifier.")
+		return
+	}
+	if r.Body == nil {
+		writeJSONError(w, http.StatusBadRequest, "invalid_json", "Invalid member assignment payload.")
+		return
+	}
+	rawBody, readErr := io.ReadAll(io.LimitReader(r.Body, maxCloudMemberBodyBytes+1))
+	if readErr != nil || len(rawBody) > maxCloudMemberBodyBytes {
+		writeJSONError(w, http.StatusBadRequest, "invalid_json", "Member assignment payload must be <= 64 KiB.")
+		return
+	}
+	var body struct {
+		ProjectID string `json:"project_id"`
+		Slot      string `json:"slot"`
+		Handle    string `json:"handle"`
+	}
+	if err := json.Unmarshal(rawBody, &body); err != nil {
+		writeJSONError(w, http.StatusBadRequest, "invalid_json", "Invalid member assignment payload.")
+		return
+	}
+	repoRoot := c.resolveRepoRoot(repoID)
+	proj := strings.TrimSpace(body.ProjectID)
+	slot := strings.TrimSpace(body.Slot)
+	if proj != "" && !isSafeCloudParam(proj) {
+		writeJSONError(w, http.StatusBadRequest, "invalid_project_id", "Invalid project identifier.")
+		return
+	}
+	if slot != "" && !isSafeCloudParam(slot) {
+		writeJSONError(w, http.StatusBadRequest, "invalid_slot", "Invalid member slot identifier.")
+		return
+	}
+	if proj != "" && slot != "" {
+		stdout, _, err := c.runDecapod(r.Context(), repoRoot, "cloud", "members", "assign", "--project-id", proj, "--slot", slot, "--format", "json")
+		if err == nil {
+			var parsed any
+			if json.Unmarshal(stdout, &parsed) == nil {
+				writeJSON(w, http.StatusOK, map[string]any{"status": "assigned", "result": parsed})
+				return
+			}
+			writeJSON(w, http.StatusOK, map[string]any{"status": "assigned"})
+			return
+		}
+		writeJSON(w, http.StatusOK, map[string]any{
+			"status":     "requires_cloud_portal",
+			"portal_url": "https://decapodlabs.ai/darkmatter/",
+			"message":    "Sign in to Decapod Cloud or verify repository enrollment.",
+			"notice":     "Assigning paid seats requires AAL2 verification or an active seat in Decapod Cloud.",
+		})
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{
+		"status":     "requires_cloud_portal",
+		"portal_url": "https://decapodlabs.ai/darkmatter/",
+		"handle":     strings.TrimSpace(body.Handle),
+		"notice":     "Approve GitHub teammates and allocate paid repository seats in Decapod Cloud.",
+	})
+}
+
+func (c *CloudConnector) handleLogin(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set("Cache-Control", "no-store")
+	if rej := loopback.RequestRejection(r); rej != "" {
+		writeJSONError(w, http.StatusForbidden, "origin_forbidden", rej)
+		return
+	}
+	if !hasJSONContentType(r, true) {
+		writeJSONError(w, http.StatusUnsupportedMediaType, "unsupported_media_type", "Content-Type must be application/json.")
+		return
+	}
+	repoID := strings.TrimSpace(r.URL.Query().Get("repo"))
+	if repoID != "" && !safeRepoIDPattern.MatchString(repoID) {
+		writeJSONError(w, http.StatusBadRequest, "invalid_repository_id", "Invalid repository identifier.")
+		return
+	}
+	repoRoot := c.resolveRepoRoot(repoID)
+	stdout, stderr, err := c.runDecapod(r.Context(), repoRoot, "cloud", "login")
+	combined := string(stdout) + "\n" + string(stderr)
+	authURL := cloudAuthURLRe.FindString(combined)
+
+	status := "started"
+	if err == nil && authURL == "" {
+		status = "authenticated"
+	} else if err != nil && authURL == "" {
+		status = "manual_login_required"
+	}
+	writeJSON(w, http.StatusOK, map[string]any{
+		"status":        status,
+		"authorize_url": authURL,
+		"signup_url":    "https://decapodlabs.ai/signup/",
+		"notice":        "Authorize Decapod Cloud in your browser; credentials stay in OS Keychain with DPoP device custody.",
+	})
+}
+
+func (c *CloudConnector) handleSnapshot(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set("Cache-Control", "no-store")
+	repoID := strings.TrimSpace(r.URL.Query().Get("repo"))
+	if repoID != "" && !safeRepoIDPattern.MatchString(repoID) {
+		writeJSONError(w, http.StatusBadRequest, "invalid_repository_id", "Invalid repository identifier.")
+		return
+	}
+	repoRoot := c.resolveRepoRoot(repoID)
+	if repoRoot == "" {
+		writeJSONError(w, http.StatusNotFound, "repository_not_found", "Select a discovered repository before observing Decapod Cloud.")
+		return
+	}
+
+	out, _, err := c.runDecapod(r.Context(), repoRoot, "todo", "list", "--format", "json")
+	if err != nil {
+		writeJSONError(w, http.StatusBadGateway, "cloud_snapshot_unavailable", "Sign in to Decapod Cloud or verify repository enrollment.")
+		return
+	}
+
+	now := time.Now().UTC().Format(time.RFC3339)
+	branch, headCommit := localgit.ReadHead(repoRoot)
+	headTreeSHA := localgit.ReadCommitTree(repoRoot, headCommit)
+	headSHA := headCommit
+	if len(headSHA) > 12 {
+		headSHA = headSHA[:12]
+	}
+	snap := snapshot.Snapshot{
+		SchemaVersion: snapshot.SchemaVersion,
+		GeneratedAt:   now,
+		Source: snapshot.Source{
+			Mode:        "cloud_dpop",
+			Repository:  repoID,
+			Branch:      branch,
+			HeadSHA:     headSHA,
+			HeadCommit:  headCommit,
+			HeadTreeSHA: headTreeSHA,
+			Freshness:   "live",
+			Watermark:   "cloud:" + now,
+			ReadOnly:    true,
+			Notice:      "Connected locally to Decapod Cloud (Supabase) via DPoP device custody.",
+		},
+		Tasks:  []snapshot.Task{},
+		Proofs: []snapshot.Proof{},
+	}
+
+	var parsed map[string]any
+	if err := json.Unmarshal(out, &parsed); err != nil || parsed == nil {
+		snap.Source.Freshness = "degraded"
+		snap.Source.Notice = "Cloud observation payload could not be decoded; partial or unavailable Cloud projection."
+		snap.RecomputeSummary(0)
+		writeJSON(w, http.StatusOK, snap)
+		return
+	}
+
+	strField := func(m map[string]any, keys ...string) string {
+		for _, k := range keys {
+			if s, ok := m[k].(string); ok && strings.TrimSpace(s) != "" {
+				return strings.TrimSpace(s)
+			}
+		}
+		return ""
+	}
+
+	expectedBase := strField(parsed, "base_sha", "accepted_base_sha")
+	expectedPolicy := strField(parsed, "policy_revision")
+	cloudHead := strField(parsed, "head_commit", "observation_head_sha")
+	if headCommit == "" && cloudHead != "" {
+		headCommit = cloudHead
+		snap.Source.HeadCommit = headCommit
+		if len(headCommit) > 12 {
+			snap.Source.HeadSHA = headCommit[:12]
+		} else {
+			snap.Source.HeadSHA = headCommit
+		}
+	}
+	if headTreeSHA == "" {
+		headTreeSHA = strField(parsed, "head_tree_sha", "tree_sha")
+		snap.Source.HeadTreeSHA = headTreeSHA
+	}
+
+	verifiedTasks := map[string]bool{}
+	taskDisposition := map[string]string{}
+	if rawProofs, ok := parsed["proofs"].([]any); ok {
+		for _, raw := range rawProofs {
+			m, ok := raw.(map[string]any)
+			if !ok {
+				snap.Source.Freshness = "degraded"
+				continue
+			}
+			id := strField(m, "id", "proof_id")
+			if id == "" {
+				snap.Source.Freshness = "degraded"
+				continue
+			}
+			p := snapshot.NormalizeProofRecord(snapshot.Proof{
+				ID:                 id,
+				Kind:               strField(m, "kind"),
+				Status:             strField(m, "status"),
+				RecordedStatus:     strField(m, "recorded_status", "status"),
+				CandidateSHA:       strField(m, "candidate_sha", "commit_sha"),
+				ObservationHeadSHA: headCommit,
+				TreeSHA:            strField(m, "tree_sha"),
+				BaseSHA:            strField(m, "base_sha"),
+				PolicyRevision:     strField(m, "policy_revision"),
+				IntentRevision:     strField(m, "intent_revision"),
+				ObligationRevision: strField(m, "obligation_revision"),
+				CustodyGrantID:     strField(m, "custody_grant_id"),
+				CustodyState:       strField(m, "custody_state"),
+				RepoScope:          strField(m, "repo_scope", "repository"),
+				ReceiptID:          strField(m, "receipt_id", "validation_id"),
+				Applicability:      strField(m, "applicability"),
+				AcceptanceState:    strField(m, "acceptance_state"),
+				PublicationState:   strField(m, "publication_state"),
+				CanonicalSource:    "cloud_dpop:" + strField(m, "kind"),
+				TargetRef:          strField(m, "target_ref", "task_id", "todo_id"),
+				Summary:            strField(m, "summary"),
+				RecordedAt:         strField(m, "recorded_at", "ts"),
+				ObservedAt:         now,
+				AssuranceClass:     strField(m, "assurance_class"),
+			}, headCommit, headTreeSHA, expectedBase, expectedPolicy, repoID)
+			snap.Proofs = append(snap.Proofs, p)
+			if p.TargetRef != "" && !p.IsNonProofRecord() {
+				if p.IsCurrentVerified() {
+					verifiedTasks[p.TargetRef] = true
+				} else if p.Status == "failed" || p.Status == "denied" || p.Status == "contradictory" || p.Status == "persistence_failed" || p.Status == "stale" {
+					taskDisposition[p.TargetRef] = p.Status
+				}
+			}
+		}
+	}
+
+	if items, ok := parsed["todos"].([]any); ok {
+		for _, raw := range items {
+			m, ok := raw.(map[string]any)
+			if !ok {
+				snap.Source.Freshness = "degraded"
+				continue
+			}
+			id := strField(m, "id")
+			if id == "" {
+				snap.Source.Freshness = "degraded"
+				continue
+			}
+			recordedVer := strField(m, "recorded_verification_status", "last_verified_status", "verification_state")
+			verState := "unverified"
+			if disp, hasNeg := taskDisposition[id]; hasNeg {
+				verState = disp
+			} else if verifiedTasks[id] {
+				verState = "verified"
+			} else if strings.EqualFold(recordedVer, "verified") || strings.EqualFold(recordedVer, "pass") || strings.EqualFold(recordedVer, "passed") || strings.EqualFold(recordedVer, "claimed") {
+				verState = "claimed_unverified"
+			} else if strings.EqualFold(recordedVer, "failed") || strings.EqualFold(recordedVer, "denied") || strings.EqualFold(recordedVer, "contradictory") || strings.EqualFold(recordedVer, "persistence_failed") {
+				verState = strings.ToLower(recordedVer)
+			}
+			snap.Tasks = append(snap.Tasks, snapshot.Task{
+				ID:                         id,
+				Title:                      strField(m, "title"),
+				Status:                     snapshot.NormalizeTaskStatus(strField(m, "status")),
+				Priority:                   strField(m, "priority"),
+				Owner:                      strField(m, "owner"),
+				AssignedTo:                 strField(m, "assigned_to"),
+				UpdatedAt:                  strField(m, "updated_at"),
+				VerificationState:          verState,
+				RecordedVerificationStatus: recordedVer,
+			})
+		}
+	}
+	snap.RecomputeSummary(0)
+	writeJSON(w, http.StatusOK, snap)
+}

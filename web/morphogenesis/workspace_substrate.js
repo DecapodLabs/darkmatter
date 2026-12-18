@@ -1,0 +1,9925 @@
+import {
+  computeNormalizedLaplacianSpectral3D,
+  computeCondensationDAGPotential,
+  alignLayoutProcrustes,
+} from './topology_layout.js';
+
+
+
+
+
+
+
+
+export const SUBSTRATE_SUBJECT_CONTRACT = 'darkmatter.substrate_subject.v1';
+
+export function canonicalSubjectIdentity(input) {
+  const raw = input && typeof input === 'object' ? input : {};
+  const repo = String(raw.repo || raw.repoKey || '').trim();
+  const kind = String(raw.kind || 'component').trim().toLowerCase();
+  const id = String(raw.id || raw.primitive_id || '').trim();
+  const sourceRev = String(raw.source_rev || raw.commit_sha || raw.rev || '').trim().toLowerCase();
+  const treeSha = String(raw.tree_sha || '').trim().toLowerCase();
+  const govWatermark = String(raw.governance_watermark || '').trim();
+  const hypothetical = Boolean(raw.hypothetical);
+  const key = [repo, kind, id, sourceRev || 'unpinned', hypothetical ? 'hypothetical' : 'observed'].join('::');
+  return Object.freeze({
+    schema_version: SUBSTRATE_SUBJECT_CONTRACT,
+    key,
+    repo,
+    kind,
+    id,
+    source_rev: sourceRev,
+    tree_sha: treeSha,
+    governance_watermark: govWatermark,
+    hypothetical,
+    authoritative_proof: false,
+  });
+}
+
+export function subjectsEqual(a, b) {
+  const left = canonicalSubjectIdentity(a);
+  const right = canonicalSubjectIdentity(b);
+  return left.key === right.key && left.tree_sha === right.tree_sha;
+}
+
+export function buildTypedSpatialQueryEnvelope({ subject, queryKind, representation = 'mesh', sliceId = '' } = {}) {
+  const canonical = canonicalSubjectIdentity(subject);
+  return Object.freeze({
+    schema_version: 'darkmatter.spatial_query_envelope.v1',
+    query_kind: String(queryKind || 'inspect').trim().toLowerCase(),
+    representation: String(representation || 'mesh').trim().toLowerCase(),
+    slice_id: String(sliceId || '').trim(),
+    subject: canonical,
+    mutates_repository: false,
+    governance_authority: 'none',
+  });
+}
+
+
+
+
+export function computeSliceMembershipDelta(beforeIds, afterIds) {
+  const before = new Set(Array.isArray(beforeIds) ? beforeIds.map(String) : []);
+  const after = new Set(Array.isArray(afterIds) ? afterIds.map(String) : []);
+  const added = [];
+  const removed = [];
+  const retained = [];
+  for (const id of after) {
+    if (before.has(id)) retained.push(id);
+    else added.push(id);
+  }
+  for (const id of before) {
+    if (!after.has(id)) removed.push(id);
+  }
+  added.sort();
+  removed.sort();
+  retained.sort();
+  return Object.freeze({
+    schema_version: 'darkmatter.slice_delta.v1',
+    added: Object.freeze(added),
+    removed: Object.freeze(removed),
+    retained: Object.freeze(retained),
+    conserved: added.length + retained.length === after.size && removed.length + retained.length === before.size,
+  });
+}
+
+export function reconcileCoordinatedSelection({ selectedId, canonicalMemberIds, visibleInViewportIds } = {}) {
+  const id = String(selectedId || '').trim();
+  const members = new Set(Array.isArray(canonicalMemberIds) ? canonicalMemberIds.map(String) : []);
+  const visible = new Set(Array.isArray(visibleInViewportIds) ? visibleInViewportIds.map(String) : []);
+  if (!id || !members.has(id)) {
+    return Object.freeze({ selected_id: '', in_canonical_slice: false, visible_in_viewport: false, preserved: false });
+  }
+  return Object.freeze({
+    selected_id: id,
+    in_canonical_slice: true,
+    visible_in_viewport: visible.has(id),
+    preserved: true,
+  });
+}
+
+
+
+
+export function reconcileHistoricalTopologyEnvelope({
+  sourceRev = '',
+  treeSha = '',
+  headRev = '',
+  governanceWatermark = '',
+  observedEdges = null,
+} = {}) {
+  const rev = String(sourceRev || '').trim().toLowerCase();
+  const head = String(headRev || '').trim().toLowerCase();
+  const isHistorical = Boolean(rev && head && rev !== head);
+  const hasObservedEdges = Array.isArray(observedEdges);
+  return Object.freeze({
+    schema_version: 'darkmatter.historical_topology.v1',
+    source_rev: rev,
+    tree_sha: String(treeSha || '').trim().toLowerCase(),
+    head_rev: head,
+    is_historical: isHistorical,
+    governance_watermark: String(governanceWatermark || '').trim(),
+    clocks_independent: true,
+    topology_status: hasObservedEdges ? 'observed' : 'unavailable',
+    edges: hasObservedEdges ? Object.freeze(observedEdges.slice()) : Object.freeze([]),
+    proof_applicability: isHistorical ? 'historical_non_current' : 'requires_canonical_receipt',
+  });
+}
+
+
+
+
+
+
+
+
+
+export const OBSERVATION_INTEGRITY_CONTRACT = 'darkmatter.observation_integrity.v1';
+
+export const FORBIDDEN_PRIVATE_SUMMARY_KEYS = Object.freeze([
+  'raw_source',
+  'source_code',
+  'patch_text',
+  'diff_body',
+  'raw_diff',
+  'private_notes',
+  'symbol_body',
+  'secret_token',
+  'credentials',
+]);
+
+const FORBIDDEN_SUMMARY_KEY_SET = new Set(FORBIDDEN_PRIVATE_SUMMARY_KEYS);
+
+export function verifySourceFreeStructuralSummary(payload) {
+  const violations = [];
+  const walk = (node, path) => {
+    if (!node || typeof node !== 'object') return;
+    if (Array.isArray(node)) {
+      for (let i = 0; i < node.length; i++) walk(node[i], `${path}[${i}]`);
+      return;
+    }
+    for (const [k, v] of Object.entries(node)) {
+      const norm = String(k || '').trim().toLowerCase();
+      const nextPath = path ? `${path}.${k}` : k;
+      if (FORBIDDEN_SUMMARY_KEY_SET.has(norm)) {
+        violations.push(nextPath);
+      }
+      walk(v, nextPath);
+    }
+  };
+  walk(payload, '');
+  return Object.freeze({
+    schema_version: 'darkmatter.source_free_check.v1',
+    ok: violations.length === 0,
+    violations: Object.freeze(violations),
+  });
+}
+
+export function rejectMixedRevisionGeneration(expectedRevisionSha, candidateRevisionSha) {
+  const expected = String(expectedRevisionSha || '').trim().toLowerCase();
+  const candidate = String(candidateRevisionSha || '').trim().toLowerCase();
+  if (!expected || !candidate) {
+    return Object.freeze({ ok: true, mixed: false, expected_revision_sha: expected || null, candidate_revision_sha: candidate || null });
+  }
+  if (expected !== candidate) {
+    return Object.freeze({
+      ok: false,
+      mixed: true,
+      reason: 'mixed_revision_generation',
+      expected_revision_sha: expected,
+      candidate_revision_sha: candidate,
+    });
+  }
+  return Object.freeze({ ok: true, mixed: false, expected_revision_sha: expected, candidate_revision_sha: candidate });
+}
+
+const EVIDENCE_REF_RESOLUTION_STATES = Object.freeze([
+  'resolved',
+  'unresolved',
+  'stale',
+  'inaccessible',
+  'denied',
+  'unavailable',
+  'missing',
+  'contradicted',
+]);
+
+function sanitizeNonEmptyString(value) {
+  if (typeof value !== 'string') return '';
+  const trimmed = value.trim();
+  return trimmed.length > 0 ? trimmed : '';
+}
+
+function sanitizeNonEmptyStringList(values) {
+  if (!Array.isArray(values)) return [];
+  const seen = new Set();
+  const out = [];
+  for (const item of values) {
+    const clean = sanitizeNonEmptyString(item);
+    if (!clean || seen.has(clean)) continue;
+    seen.add(clean);
+    out.push(clean);
+  }
+  return out;
+}
+
+function normalizeVerificationResultToken(value, explicitVerified = undefined) {
+  const raw = sanitizeNonEmptyString(value).toLowerCase();
+  if (raw === 'pass' || raw === 'passed' || raw === 'verified') return 'passed';
+  if (raw === 'fail' || raw === 'failed') return 'failed';
+  if (raw === 'contradicted') return 'contradicted';
+  if (raw === 'inconclusive') return 'inconclusive';
+  if (raw === 'error') return 'error';
+  if (raw === 'not_run') return 'not_run';
+  if (raw === 'unverified') return 'unverified';
+  if (!raw) {
+    if (explicitVerified === true) return 'passed';
+    if (explicitVerified === false) return 'unverified';
+  }
+  return 'unknown';
+}
+
+function sanitizeSafeLimitation(item) {
+  if (typeof item === 'string') {
+    const clean = item.trim();
+    return clean.length > 0 ? clean : '';
+  }
+  if (!item || typeof item !== 'object' || Array.isArray(item)) return '';
+  const code = sanitizeNonEmptyString(item.code);
+  const restricted = Boolean(item.restricted === true || item.sensitive === true || item.confidential === true);
+  if (restricted) {
+    return code || 'restricted_limitation_redacted';
+  }
+  const message = sanitizeNonEmptyString(item.message);
+  if (code && message) return `${code}: ${message}`;
+  return message || code || '';
+}
+
+export function normalizeEvidenceReference(raw, { activeRevision = '' } = {}) {
+  if (raw === null || raw === undefined) {
+    return Object.freeze({ ok: false, reason: 'invalid_type' });
+  }
+  const cleanActiveRev = sanitizeNonEmptyString(activeRevision);
+  if (typeof raw === 'string') {
+    const ref = raw.trim();
+    if (!ref) {
+      return Object.freeze({ ok: false, reason: 'empty_or_whitespace' });
+    }
+    return Object.freeze({
+      ok: true,
+      entry: Object.freeze({
+        ref,
+        kind: 'string_ref',
+        resolution_status: 'unresolved',
+        result_status: 'unknown',
+        evidence_revision: '',
+        revision_match: null,
+        accessible: null,
+        verified_current: false,
+        limitation: null,
+      }),
+    });
+  }
+  if (typeof raw !== 'object' || Array.isArray(raw)) {
+    return Object.freeze({ ok: false, reason: 'invalid_type' });
+  }
+
+  const locatorCandidates = [raw.ref, raw.id, raw.source_ref, raw.uri];
+  let ref = '';
+  for (const candidate of locatorCandidates) {
+    const clean = sanitizeNonEmptyString(candidate);
+    if (clean) {
+      ref = clean;
+      break;
+    }
+  }
+  if (!ref) {
+    return Object.freeze({ ok: false, reason: 'malformed_object' });
+  }
+
+  const rawKindInput = raw.kind !== undefined ? raw.kind : raw.type;
+  if (rawKindInput !== undefined && rawKindInput !== null) {
+    if (typeof rawKindInput !== 'string' || !rawKindInput.trim()) {
+      return Object.freeze({ ok: false, reason: 'malformed_object' });
+    }
+  }
+  const kind = sanitizeNonEmptyString(rawKindInput) || 'typed_ref';
+
+  const evidenceRevision = sanitizeNonEmptyString(
+    raw.revision_sha !== undefined
+      ? raw.revision_sha
+      : (raw.evidence_revision !== undefined ? raw.evidence_revision : raw.revision)
+  );
+  const revisionMatch = evidenceRevision && cleanActiveRev ? evidenceRevision === cleanActiveRev : null;
+
+  let accessible = null;
+  if (raw.accessible === false || raw.inaccessible === true) {
+    accessible = false;
+  } else if (raw.accessible === true) {
+    accessible = true;
+  }
+
+  const rawRes = sanitizeNonEmptyString(
+    raw.resolution_status !== undefined ? raw.resolution_status : raw.resolution
+  ).toLowerCase();
+  const resultStatus = normalizeVerificationResultToken(
+    raw.result_status !== undefined
+      ? raw.result_status
+      : (raw.result !== undefined ? raw.result : raw.status),
+    raw.verified
+  );
+
+  const isStaleFreshness = sanitizeNonEmptyString(raw.freshness).toLowerCase();
+  const explicitStale = Boolean(
+    raw.stale === true
+    || rawRes === 'stale'
+    || isStaleFreshness === 'stale'
+    || isStaleFreshness === 'stale_behind_head'
+    || isStaleFreshness === 'historical_selection'
+  );
+
+  let resolutionStatus = 'unresolved';
+  let limitation = null;
+  if (accessible === false || rawRes === 'inaccessible' || rawRes === 'denied' || rawRes === 'restricted' || rawRes === 'unauthorized') {
+    resolutionStatus = rawRes === 'denied' ? 'denied' : 'inaccessible';
+    accessible = false;
+    limitation = 'inaccessible_evidence_reference';
+  } else if (rawRes === 'contradicted' || resultStatus === 'contradicted') {
+    resolutionStatus = 'contradicted';
+    limitation = 'contradicted_evidence_reference';
+  } else if (rawRes === 'missing' || rawRes === 'not_found') {
+    resolutionStatus = 'missing';
+    limitation = 'missing_evidence_reference';
+  } else if (rawRes === 'unavailable') {
+    resolutionStatus = 'unavailable';
+    limitation = 'unavailable_evidence_reference';
+  } else if (rawRes === 'unresolved' || raw.resolved === false) {
+    resolutionStatus = 'unresolved';
+  } else if (explicitStale || revisionMatch === false) {
+    resolutionStatus = 'stale';
+    limitation = 'stale_evidence_reference';
+  } else if (rawRes === 'resolved' || raw.resolved === true) {
+    resolutionStatus = 'resolved';
+    if (accessible === null) accessible = true;
+  } else if (EVIDENCE_REF_RESOLUTION_STATES.includes(rawRes)) {
+    resolutionStatus = rawRes;
+  } else {
+    resolutionStatus = 'unresolved';
+  }
+
+  const verifiedCurrent = Boolean(
+    resolutionStatus === 'resolved'
+    && accessible !== false
+    && resultStatus === 'passed'
+    && cleanActiveRev
+    && evidenceRevision
+    && revisionMatch === true
+  );
+
+  return Object.freeze({
+    ok: true,
+    entry: Object.freeze({
+      ref,
+      kind,
+      resolution_status: resolutionStatus,
+      result_status: resultStatus,
+      evidence_revision: evidenceRevision,
+      revision_match: revisionMatch,
+      accessible,
+      verified_current: verifiedCurrent,
+      limitation,
+    }),
+  });
+}
+
+export function normalizeEvidenceReferences(evidenceRefs = [], { activeRevision = '' } = {}) {
+  const byRef = new Map();
+  const order = [];
+  const rejectedReasons = [];
+  let rejectedCount = 0;
+  let duplicateCount = 0;
+
+  if (Array.isArray(evidenceRefs)) {
+    for (const raw of evidenceRefs) {
+      const parsed = normalizeEvidenceReference(raw, { activeRevision });
+      if (!parsed.ok) {
+        rejectedCount += 1;
+        rejectedReasons.push(parsed.reason);
+        continue;
+      }
+      const next = parsed.entry;
+      if (!byRef.has(next.ref)) {
+        byRef.set(next.ref, next);
+        order.push(next.ref);
+        continue;
+      }
+      duplicateCount += 1;
+      const prev = byRef.get(next.ref);
+      const conflictingResults = (
+        (prev.result_status === 'passed' && next.result_status === 'failed')
+        || (prev.result_status === 'failed' && next.result_status === 'passed')
+      );
+      const conflictingRevisions = Boolean(
+        prev.evidence_revision
+        && next.evidence_revision
+        && prev.evidence_revision !== next.evidence_revision
+      );
+      const conflictingResolution = (
+        prev.resolution_status === 'contradicted'
+        || next.resolution_status === 'contradicted'
+        || (prev.resolution_status === 'resolved' && (next.resolution_status === 'missing' || next.resolution_status === 'inaccessible' || next.resolution_status === 'denied'))
+        || (next.resolution_status === 'resolved' && (prev.resolution_status === 'missing' || prev.resolution_status === 'inaccessible' || prev.resolution_status === 'denied'))
+      );
+      if (conflictingResults || conflictingRevisions || conflictingResolution) {
+        byRef.set(next.ref, Object.freeze({
+          ...prev,
+          kind: prev.kind === 'string_ref' ? next.kind : prev.kind,
+          resolution_status: 'contradicted',
+          result_status: 'contradicted',
+          verified_current: false,
+          limitation: 'contradicted_evidence_reference',
+        }));
+      } else if (prev.kind === 'string_ref' && next.kind !== 'string_ref') {
+        byRef.set(next.ref, next);
+      }
+    }
+  }
+
+  const suppliedRefs = order.map((k) => byRef.get(k));
+  const refIds = suppliedRefs.map((e) => e.ref);
+  const resolvedRefs = suppliedRefs.filter((e) => e.resolution_status === 'resolved');
+  const verifiedRefs = suppliedRefs.filter((e) => e.verified_current === true);
+  const staleRefs = suppliedRefs.filter((e) => e.resolution_status === 'stale');
+  const inaccessibleRefs = suppliedRefs.filter((e) => e.resolution_status === 'inaccessible' || e.resolution_status === 'denied');
+  const contradictedRefs = suppliedRefs.filter((e) => e.resolution_status === 'contradicted');
+  const unresolvedRefs = suppliedRefs.filter((e) => (
+    e.resolution_status === 'unresolved'
+    || e.resolution_status === 'missing'
+    || e.resolution_status === 'unavailable'
+  ));
+
+  return Object.freeze({
+    supplied_refs: Object.freeze(suppliedRefs),
+    ref_ids: Object.freeze(refIds),
+    resolved_refs: Object.freeze(resolvedRefs),
+    verified_refs: Object.freeze(verifiedRefs),
+    stale_refs: Object.freeze(staleRefs),
+    inaccessible_refs: Object.freeze(inaccessibleRefs),
+    contradicted_refs: Object.freeze(contradictedRefs),
+    unresolved_refs: Object.freeze(unresolvedRefs),
+    rejected_count: rejectedCount,
+    rejected_reasons: Object.freeze(rejectedReasons),
+    duplicate_count: duplicateCount,
+  });
+}
+
+export function reconcileObservationIntegrityState({
+  observedHeadSha = '',
+  lastProjectedRevisionSha = '',
+  selectedRevisionSha = '',
+  sourceWatermark = '',
+  governanceWatermark = '',
+  publicationStatus = '',
+  transportStatus = 'ok',
+  transportErrorCode = '',
+  historyCompleteness = 'complete',
+  isShallow = false,
+  taskCount = null,
+  edgeCount = null,
+  pagination = null,
+  evidenceRefs = [],
+  representation = 'mesh',
+} = {}) {
+  const observedHead = String(observedHeadSha || '').trim().toLowerCase() || null;
+  const lastProjected = String(lastProjectedRevisionSha || '').trim().toLowerCase() || null;
+  const selectedRev = String(selectedRevisionSha || '').trim().toLowerCase() || null;
+  const srcWatermark = String(sourceWatermark || '').trim() || null;
+  const govWatermark = String(governanceWatermark || '').trim() || null;
+
+  const normTransport = String(transportStatus || 'ok').trim().toLowerCase();
+  const normPub = String(publicationStatus || (lastProjected ? 'published' : 'missing')).trim().toLowerCase();
+  const normHistory = String(historyCompleteness || (isShallow ? 'partial' : 'complete')).trim().toLowerCase();
+
+  const rawLoaded = pagination && typeof pagination.loaded_count === 'number' && Number.isFinite(pagination.loaded_count)
+    ? Math.max(0, Math.trunc(pagination.loaded_count))
+    : null;
+  const rawTotal = pagination && typeof pagination.total_count === 'number' && Number.isFinite(pagination.total_count)
+    ? Math.max(0, Math.trunc(pagination.total_count))
+    : null;
+  const hasMore = Boolean(pagination?.has_more || (rawLoaded !== null && rawTotal !== null && rawLoaded < rawTotal));
+  const nextCursor = String(pagination?.next_cursor || '').trim() || null;
+
+  const normalizedTaskCount = typeof taskCount === 'number' && Number.isFinite(taskCount) ? Math.max(0, Math.trunc(taskCount)) : null;
+  const normalizedEdgeCount = typeof edgeCount === 'number' && Number.isFinite(edgeCount) ? Math.max(0, Math.trunc(edgeCount)) : null;
+
+  const isHistoricalSelection = Boolean(selectedRev && observedHead && selectedRev !== observedHead);
+  const isStaleBehindHead = Boolean(observedHead && lastProjected && observedHead !== lastProjected);
+  const isPartialHistory = Boolean(isShallow || normHistory === 'partial' || hasMore);
+
+  let status = 'current';
+  let notice = '';
+  let retryPolicy = Object.freeze({ retryable: false, kind: 'none', action_label: '' });
+
+  if (normTransport === 'denied' || normTransport === 'revoked' || normTransport === 'unauthorized') {
+    status = 'denied_transport';
+    notice = transportErrorCode ? `Authorized transport denied (${transportErrorCode}).` : 'Authorized transport denied.';
+    retryPolicy = Object.freeze({ retryable: false, kind: 'auth_denied', action_label: 'Sign in again' });
+  } else if (normTransport === 'unavailable' || normTransport === 'error' || normTransport === 'offline') {
+    status = 'unavailable_transport';
+    notice = transportErrorCode ? `Observation transport unavailable (${transportErrorCode}).` : 'Observation transport unavailable.';
+    retryPolicy = Object.freeze({ retryable: true, kind: 'transient_transport', action_label: 'Retry observation' });
+  } else if (normPub === 'missing' || normPub === 'not_published' || !lastProjected) {
+    status = 'missing_publication';
+    notice = observedHead
+      ? `Observed HEAD ${observedHead.slice(0, 7)} has no published structural projection yet.`
+      : 'No published structural projection available yet.';
+    retryPolicy = Object.freeze({ retryable: true, kind: 'missing_publication', action_label: 'Check publication status' });
+  } else if (isHistoricalSelection) {
+    status = 'historical_selection';
+    notice = `Viewing historical revision ${selectedRev.slice(0, 7)} (observed HEAD ${observedHead.slice(0, 7)}).`;
+    retryPolicy = Object.freeze({ retryable: false, kind: 'none', action_label: '' });
+  } else if (isStaleBehindHead) {
+    status = 'stale_behind_head';
+    notice = `Last projected revision ${lastProjected.slice(0, 7)} lags observed HEAD ${observedHead.slice(0, 7)}.`;
+    retryPolicy = Object.freeze({ retryable: true, kind: 'stale_projection', action_label: 'Refresh projection' });
+  } else if (isPartialHistory) {
+    status = 'partial_history';
+    notice = rawLoaded !== null && rawTotal !== null
+      ? `Partial observation: loaded ${rawLoaded} of ${rawTotal}.`
+      : 'Partial revision history observed (bounded or shallow coverage).';
+    retryPolicy = Object.freeze({ retryable: true, kind: 'partial_history', action_label: 'Load more history' });
+  }
+
+  const normalizedEvidence = normalizeEvidenceReferences(evidenceRefs, {
+    activeRevision: observedHead || '',
+  });
+  const cleanRefs = Array.from(new Set(normalizedEvidence.ref_ids)).sort();
+
+  return Object.freeze({
+    schema_version: OBSERVATION_INTEGRITY_CONTRACT,
+    representation: String(representation || 'mesh').trim().toLowerCase(),
+    observed_head_sha: observedHead,
+    last_projected_revision_sha: lastProjected,
+    selected_revision_sha: selectedRev,
+    source_watermark: srcWatermark,
+    governance_watermark: govWatermark,
+    watermarks_independent: true,
+    publication_status: normPub,
+    transport_status: normTransport,
+    history_completeness: isPartialHistory ? 'partial' : normHistory,
+    status,
+    is_current: status === 'current',
+    notice,
+    null_never_zero: true,
+    task_count: normalizedTaskCount,
+    task_count_status: normalizedTaskCount === null ? 'unavailable' : 'observed',
+    edge_count: normalizedEdgeCount,
+    edge_count_status: normalizedEdgeCount === null ? 'unavailable' : 'observed',
+    pagination: Object.freeze({
+      loaded_count: rawLoaded,
+      total_count: rawTotal,
+      has_more: hasMore,
+      next_cursor: nextCursor,
+      is_bounded_partial: hasMore,
+    }),
+    retry_policy: retryPolicy,
+    evidence_refs: Object.freeze(cleanRefs),
+    rejected_evidence_count: normalizedEvidence.rejected_count,
+  });
+}
+
+
+
+export function computeDifferentialScalarField({ fieldId = 'metric', baselineValues = {}, variantValues = {} } = {}) {
+  const keys = Array.from(new Set([...Object.keys(baselineValues || {}), ...Object.keys(variantValues || {})])).sort();
+  const entries = {};
+  let observedCount = 0;
+  let missingCount = 0;
+  for (const k of keys) {
+    const b = baselineValues?.[k];
+    const v = variantValues?.[k];
+    const bOk = typeof b === 'number' && Number.isFinite(b);
+    const vOk = typeof v === 'number' && Number.isFinite(v);
+    if (bOk && vOk) {
+      observedCount++;
+      entries[k] = Object.freeze({ baseline: b, variant: v, delta: Number((v - b).toFixed(6)), status: 'observed' });
+    } else {
+      missingCount++;
+      entries[k] = Object.freeze({ baseline: bOk ? b : null, variant: vOk ? v : null, delta: null, status: 'unavailable' });
+    }
+  }
+  return Object.freeze({
+    schema_version: 'darkmatter.differential_field.v1',
+    field_id: String(fieldId || 'metric'),
+    null_never_zero: true,
+    observed_count: observedCount,
+    missing_count: missingCount,
+    entries: Object.freeze(entries),
+  });
+}
+
+
+
+export const SPATIAL_GESTURE_ACTIONS = Object.freeze([
+  'select',
+  'extract_slice',
+  'expand_neighbors',
+  'focus_interior',
+  'sever_hypothetical',
+]);
+
+export function compileGestureToSpatialQuery({
+  gesture = 'select',
+  targetIds = [],
+  sliceId = '',
+  representation = 'mesh',
+} = {}) {
+  const action = String(gesture || 'select').trim().toLowerCase();
+  const normalizedTargets = Array.from(new Set((Array.isArray(targetIds) ? targetIds : [targetIds]).map((v) => String(v || '').trim()).filter(Boolean))).sort();
+  if (!SPATIAL_GESTURE_ACTIONS.includes(action) || normalizedTargets.length === 0) {
+    return Object.freeze({
+      schema_version: 'darkmatter.gesture_query.v1',
+      valid: false,
+      action,
+      targets: Object.freeze(normalizedTargets),
+      reason: !SPATIAL_GESTURE_ACTIONS.includes(action) ? 'unsupported_gesture' : 'missing_target',
+      mutates_repository: false,
+    });
+  }
+  return Object.freeze({
+    schema_version: 'darkmatter.gesture_query.v1',
+    valid: true,
+    action,
+    targets: Object.freeze(normalizedTargets),
+    slice_id: String(sliceId || '').trim(),
+    representation: String(representation || 'mesh').trim().toLowerCase(),
+    reversible: true,
+    hypothetical: action === 'sever_hypothetical',
+    mutates_repository: false,
+    governance_authority: 'none',
+  });
+}
+
+export const REPRESENTATIONS = Object.freeze([
+  Object.freeze({
+    id: 'mesh',
+    label: '3D Mesh',
+    shortLabel: 'Mesh',
+    dim: '3D',
+    engine: 'webgl2',
+    description: '3D interactive architecture topology',
+  }),
+  Object.freeze({
+    id: 'matrix',
+    label: 'Dependency Matrix',
+    shortLabel: 'Matrix',
+    dim: '3D',
+    engine: 'webgl2',
+    description: '3D rotatable dependency matrix plane on the mesh',
+  }),
+  Object.freeze({
+    id: 'spacetime',
+    label: 'Spacetime',
+    shortLabel: 'Spacetime',
+    dim: '3D',
+    engine: 'webgl2',
+    description: '3D stacked epoch strata and evolutionary worldlines',
+  }),
+  Object.freeze({
+    id: 'field',
+    label: 'Metrics Field',
+    shortLabel: 'Metrics',
+    dim: '3D',
+    engine: 'webgl2',
+    description: '3D sculpted architectural metric plane and iso-contours',
+  }),
+  Object.freeze({
+    id: 'governance',
+    label: 'Custody & Verification',
+    shortLabel: 'Custody',
+    dim: '3D',
+    engine: 'webgl2',
+    description: '3D epistemic custody plane, bindings, and verification rings',
+  }),
+  Object.freeze({
+    id: 'source',
+    label: 'Source & Symbols',
+    shortLabel: 'Source',
+    dim: '2D',
+    engine: 'dom',
+    description: 'Files, symbols, source code, and diffs',
+  }),
+]);
+
+export const REPRESENTATION_BY_ID = Object.freeze(
+  Object.fromEntries(REPRESENTATIONS.map((r) => [r.id, r])),
+);
+
+export const SCALAR_FIELDS = Object.freeze([
+  Object.freeze({
+    id: 'four_reality',
+    label: 'Proof Posture',
+    shortLabel: 'Proof',
+    title: 'Four-Reality Epistemic Posture',
+    unit: 'state',
+    derivation: 'Direct classification from live metrics.four_reality entity buckets at HEAD revision.',
+    is_computed_representation: false,
+    limits: 'Distinguishes observed_unproven from verified_current; absence of verified receipts is never rendered as proven.',
+  }),
+  Object.freeze({
+    id: 'betweenness_cb',
+    label: 'Betweenness C_B',
+    shortLabel: 'Betweenness',
+    title: 'Directed Brandes Betweenness Centrality (C_B)',
+    unit: 'score',
+    derivation: 'Brandes shortest-path centrality cb_dir over code_graph from live metrics.code_graph.modules.',
+    is_computed_representation: true,
+    limits: 'Static import/contract/schema graph centrality only; does not measure runtime call frequency or traffic.',
+  }),
+  Object.freeze({
+    id: 'sdp_instability',
+    label: 'Instability I',
+    shortLabel: 'Instability',
+    title: 'Martin Instability I = Ce / (Ca + Ce)',
+    unit: 'ratio',
+    derivation: 'Efferent coupling Ce divided by total coupling (Ca + Ce) from live metrics.code_graph.modules.',
+    is_computed_representation: true,
+    limits: 'Null for isolated modules with Ca + Ce = 0; rendered neutrally without imputing zero instability.',
+  }),
+  Object.freeze({
+    id: 'observed_churn',
+    label: 'Observed Churn',
+    shortLabel: 'Churn',
+    title: 'Observed Active-Window Contribution Churn',
+    unit: 'units',
+    derivation: 'Count of resolved Git contributions touching each component in the active temporal epoch or recent window.',
+    is_computed_representation: true,
+    limits: 'Reflects the currently loaded epoch/window; zero churn denotes pre_window_baseline or untouched in active epoch.',
+  }),
+]);
+
+export const SCALAR_FIELD_BY_ID = Object.freeze(
+  Object.fromEntries(SCALAR_FIELDS.map((f) => [f.id, f])),
+);
+
+export const PRIMITIVE_KINDS = Object.freeze([
+  'formation_domain',
+  'component_node',
+  'file_record',
+  'symbol_record',
+  'dependency_edge',
+  'dependency_bundle',
+  'scc_cycle',
+  'sdp_violation',
+  'matrix_cell',
+  'epoch_stratum',
+  'contribution_record',
+  'architectural_delta',
+  'scalar_field_locus',
+  'governance_binding',
+  'verification_channel',
+  'hypothetical_cut',
+  'genesis_anchor',
+  'governance_plan',
+  'governance_claim',
+  'governance_decision',
+  'governance_lease',
+  'governance_worktree',
+  'sdlc_iac',
+  'sdlc_ci',
+  'sdlc_runtime',
+  'sdlc_alert',
+  'sdlc_drift_ring',
+  'delivery_arc_node',
+]);
+
+export const DEFAULT_SDLC_OVERLAYS = Object.freeze({
+  iac: false,
+  ci: false,
+  runtime: false,
+  alerts: false,
+  secrets: false,
+});
+
+export const SDLC_OVERLAY_DEFS = Object.freeze([
+  Object.freeze({ id: 'iac', label: 'IaC', description: 'Infrastructure-as-code collars and provisioning links' }),
+  Object.freeze({ id: 'ci', label: 'CI', description: 'Pipeline runs and commit-anchored validation receipts' }),
+  Object.freeze({ id: 'runtime', label: 'Runtime', description: 'Orbital environment beacons and runtime coupling arcs' }),
+  Object.freeze({ id: 'alerts', label: 'Alerts', description: 'Telemetry anomalies, CBOM weaknesses, and governance findings' }),
+  Object.freeze({ id: 'secrets', label: 'Secrets', description: 'Metadata-only credential slot and CBOM posture indicators' }),
+]);
+
+const PRIMITIVE_KIND_SET = new Set(PRIMITIVE_KINDS);
+const COMPUTED_ONLY_KINDS = new Set([
+  'formation_domain',
+  'dependency_bundle',
+  'scalar_field_locus',
+]);
+
+
+
+
+
+function cmpAscii(a, b) {
+  const sa = String(a ?? '');
+  const sb = String(b ?? '');
+  return sa < sb ? -1 : (sa > sb ? 1 : 0);
+}
+
+function fnv1a32(str) {
+  let h = 2166136261;
+  const s = String(str ?? '');
+  for (let i = 0; i < s.length; i++) {
+    h ^= s.charCodeAt(i);
+    h = Math.imul(h, 16777619);
+  }
+  return h >>> 0;
+}
+
+function hashUnit(str) {
+  return fnv1a32(str) / 4294967295;
+}
+
+export function stripCanonicalPrefix(id) {
+  const s = String(id || '').trim();
+  const marker = '::codebase_component::';
+  const idx = s.indexOf(marker);
+  return idx >= 0 ? s.slice(idx + marker.length) : s;
+}
+
+export function isTestModuleId(id) {
+  const raw = String(id || '').trim().toLowerCase();
+  if (!raw) return false;
+  return (
+    /(^|\/)(tests?|__tests__|test_utils|fixtures?|mocks?|benches?)(\/|$)/.test(raw) ||
+    /(^|\/)test_[^/]+$/.test(raw) ||
+    /_test(\.[^/]+)?$/.test(raw) ||
+    /\.test\.[^/]+$/.test(raw) ||
+    /\.spec\.[^/]+$/.test(raw)
+  );
+}
+
+export const LABEL_MODES = Object.freeze(['full', 'compact', 'hover', 'hidden']);
+
+export function normalizeLabelMode(mode, fallback = 'full') {
+  const m = String(mode || '').trim().toLowerCase();
+  return LABEL_MODES.includes(m) ? m : fallback;
+}
+
+export const DEFAULT_VIEW_FILTERS = Object.freeze({
+  mesh: Object.freeze({
+    showShells: true,
+    showLabels: true,
+    labelMode: 'full',
+    showCycleHalos: true,
+    showGovArches: true,
+    showEdges: true,
+    showIntraGroupEdges: true,
+    showCrossGroupEdges: true,
+    showHealthyEdges: true,
+    showRiskEdges: true,
+    edgesHoverOnly: false,
+    hideTests: false,
+    hideIsolated: false,
+    onlyCycles: false,
+    onlyTracked: false,
+  }),
+  matrix: Object.freeze({
+    showDiagonal: true,
+    showHealthyCells: true,
+    showCycleCells: true,
+    showFragileCells: true,
+    showLabels: true,
+    labelMode: 'full',
+    showHoverArcs: true,
+    hideTests: false,
+  }),
+  spacetime: Object.freeze({
+    showStrataDiscs: true,
+    showWorldlines: true,
+    showChangeBursts: true,
+    showHeadArcs: true,
+    showLabels: true,
+    labelMode: 'full',
+    onlyChanged: false,
+  }),
+  field: Object.freeze({
+    showSurface: true,
+    showContours: true,
+    showSpires: true,
+    showEdges: true,
+    showLabels: true,
+    labelMode: 'full',
+    hideTests: false,
+    onlyHotspots: false,
+  }),
+  governance: Object.freeze({
+    showVaultRings: true,
+    showVerified: true,
+    showObserved: true,
+    showAttention: true,
+    showGovMarkers: true,
+    showBindings: true,
+    showLabels: true,
+    labelMode: 'full',
+  }),
+  galaxy: Object.freeze({
+    showSpiralDust: true,
+    showOrbitalRings: true,
+    showLivePulses: true,
+    showLabels: true,
+    labelMode: 'full',
+    onlyLive: false,
+  }),
+  source: Object.freeze({
+    hideTests: false,
+    syntaxHighlight: true,
+    showSymbols: true,
+    showLineNumbers: true,
+  }),
+});
+
+export function normalizeViewFilterKey(viewKey) {
+  const k = String(viewKey || '').trim().toLowerCase();
+  if (k === 'metrics') return 'field';
+  if (k === 'custody') return 'governance';
+  if (Object.prototype.hasOwnProperty.call(DEFAULT_VIEW_FILTERS, k)) return k;
+  return 'mesh';
+}
+
+function slugify(str) {
+  return String(str || '')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '_')
+    .replace(/^_+|_+$/g, '')
+    .slice(0, 40) || 'group';
+}
+
+const IMPORT_POLICY = 'imports.v1: edge_kind == "import"';
+
+function relationshipKind(raw) {
+  return typeof raw === 'string' && raw.trim() ? raw : 'unclassified';
+}
+
+function mergeRelationship(edge, raw) {
+  edge.weight += Number(raw.weight || 1);
+  if (Array.isArray(raw.evidence_refs)) edge.evidenceRefs.push(...raw.evidence_refs);
+}
+
+function makeEdgeKey(from, to, edgeKind) {
+  return `${from}->${to}:${relationshipKind(edgeKind)}`;
+}
+
+
+
+
+
+export class SemanticRegistry {
+  constructor() {
+    this._byPickId = new Map();
+    this._byPrimitiveId = new Map();
+    this._byKind = new Map();
+    this._byPane = new Map();
+    this._renderedPickIds = new Set();
+    this._nextPickId = 1;
+    this._schemaViolations = [];
+  }
+
+  clear() {
+    this._byPickId.clear();
+    this._byPrimitiveId.clear();
+    this._byKind.clear();
+    this._byPane.clear();
+    this._renderedPickIds.clear();
+    this._nextPickId = 1;
+    this._schemaViolations = [];
+  }
+
+  clearPane(paneId) {
+    const pKey = String(paneId || '');
+    const ids = this._byPane.get(pKey);
+    if (!ids) return;
+    for (const pickId of ids) {
+      const rec = this._byPickId.get(pickId);
+      if (!rec) continue;
+      this._byPickId.delete(pickId);
+      this._byPrimitiveId.delete(rec.primitive_id);
+      this._renderedPickIds.delete(pickId);
+      const bucket = this._byKind.get(rec.primitive_kind);
+      if (bucket) {
+        const idx = bucket.indexOf(rec);
+        if (idx >= 0) bucket.splice(idx, 1);
+      }
+    }
+    this._byPane.delete(pKey);
+  }
+
+  register(record) {
+    if (!record || typeof record !== 'object') {
+      throw new Error('SemanticRegistry.register requires a record object');
+    }
+    const missing = [];
+    if (typeof record.primitive_id !== 'string' || !record.primitive_id.trim()) {
+      missing.push('primitive_id');
+    }
+    if (!PRIMITIVE_KIND_SET.has(record.primitive_kind)) {
+      missing.push(`primitive_kind(${String(record.primitive_kind)})`);
+    }
+    if (typeof record.title !== 'string' || !record.title.trim()) {
+      missing.push('title');
+    }
+    if (
+      !Array.isArray(record.subject_refs) ||
+      record.subject_refs.length === 0 ||
+      record.subject_refs.some((s) => typeof s !== 'string' || !s.trim())
+    ) {
+      missing.push('subject_refs[]');
+    }
+    if (
+      !record.revision_clock ||
+      typeof record.revision_clock !== 'object' ||
+      typeof record.revision_clock.source_rev !== 'string' ||
+      !record.revision_clock.source_rev.trim()
+    ) {
+      missing.push('revision_clock.source_rev');
+    }
+    if (
+      !record.derivation ||
+      typeof record.derivation !== 'object' ||
+      typeof record.derivation.formula_or_method !== 'string' ||
+      !record.derivation.formula_or_method.trim()
+    ) {
+      missing.push('derivation.formula_or_method');
+    }
+    if (typeof record.epistemic_class !== 'string' || !record.epistemic_class.trim()) {
+      missing.push('epistemic_class');
+    }
+    if (typeof record.coverage_and_limits !== 'string' || !record.coverage_and_limits.trim()) {
+      missing.push('coverage_and_limits');
+    }
+    if (
+      !Array.isArray(record.summary_facts) ||
+      record.summary_facts.length === 0 ||
+      record.summary_facts.some((f) => typeof f !== 'string' || !f.trim())
+    ) {
+      missing.push('summary_facts[]');
+    }
+    if (typeof record.representation !== 'string' || !record.representation.trim()) {
+      missing.push('representation');
+    }
+    if (typeof record.pane_id !== 'string' || !record.pane_id.trim()) {
+      missing.push('pane_id');
+    }
+
+    if (missing.length > 0) {
+      this._schemaViolations.push({
+        primitive_id: record.primitive_id || 'unknown',
+        missing,
+      });
+      throw new Error(
+        `SemanticRegistry schema violation for ${record.primitive_id || 'unknown'}: missing ${missing.join(', ')}`,
+      );
+    }
+
+    const existing = this._byPrimitiveId.get(record.primitive_id.trim());
+    if (existing && (existing.revision_clock.source_rev === record.revision_clock.source_rev.trim() ||
+        existing.pane_id !== record.pane_id.trim() || existing.primitive_kind !== record.primitive_kind)) {
+      return existing.pickId;
+    }
+
+
+
+    const pickId = existing?.pickId ?? this._nextPickId++;
+    if (pickId > 0xffffff) {
+      throw new Error('SemanticRegistry exceeded 24-bit pickId address space');
+    }
+
+    const normalized = Object.freeze({
+      pickId,
+      primitive_id: record.primitive_id.trim(),
+      primitive_kind: record.primitive_kind,
+      title: record.title.trim(),
+      subtitle: typeof record.subtitle === 'string' ? record.subtitle : '',
+      subject_refs: Object.freeze(record.subject_refs.map((s) => s.trim())),
+      revision_clock: Object.freeze({
+        source_rev: record.revision_clock.source_rev.trim(),
+        governance_rev: record.revision_clock.governance_rev ?? null,
+        source_clock: record.revision_clock.source_clock ?? null,
+        governance_clock: record.revision_clock.governance_clock ?? null,
+      }),
+      derivation: Object.freeze({
+        formula_or_method: record.derivation.formula_or_method.trim(),
+        parameters: record.derivation.parameters ?? {},
+        is_computed_representation: Boolean(record.derivation.is_computed_representation),
+      }),
+      epistemic_class: record.epistemic_class.trim(),
+      coverage_and_limits: record.coverage_and_limits.trim(),
+      summary_facts: Object.freeze(record.summary_facts.map((f) => f.trim())),
+      representation: record.representation.trim(),
+      pane_id: record.pane_id.trim(),
+      drilldown_available: record.drilldown_available ?? {},
+      metadata: record.metadata ?? {},
+    });
+
+    this._byPickId.set(pickId, normalized);
+    this._byPrimitiveId.set(normalized.primitive_id, normalized);
+
+    if (!this._byKind.has(normalized.primitive_kind)) {
+      this._byKind.set(normalized.primitive_kind, []);
+    }
+    const records = this._byKind.get(normalized.primitive_kind);
+    if (existing) records[records.indexOf(existing)] = normalized;
+    else records.push(normalized);
+
+    if (!this._byPane.has(normalized.pane_id)) {
+      this._byPane.set(normalized.pane_id, new Set());
+    }
+    this._byPane.get(normalized.pane_id).add(pickId);
+
+    return pickId;
+  }
+
+  resolve(pickId) {
+    const id = Number(pickId);
+    if (!Number.isInteger(id) || id <= 0) return null;
+    return this._byPickId.get(id) || null;
+  }
+
+  resolveById(primitiveId) {
+    if (typeof primitiveId !== 'string') return null;
+    return this._byPrimitiveId.get(primitiveId) || null;
+  }
+
+  resolveBySubject(kind, subjectId, preferredPaneId = null) {
+    const target = String(subjectId || '').trim();
+    if (!target) return null;
+    const all = kind && PRIMITIVE_KIND_SET.has(kind) ? this.listByKind(kind) : this.listAll();
+    let fallback = null;
+    for (const rec of all) {
+      const match =
+        rec.primitive_id === target ||
+        rec.metadata?.shortId === target ||
+        rec.metadata?.componentId === target ||
+        rec.metadata?.edgeKey === target ||
+        rec.metadata?.epochId === target ||
+        rec.metadata?.communityId === target ||
+        rec.metadata?.filePath === target ||
+        rec.subject_refs.some((ref) => ref === target || ref.endsWith(`:${target}`));
+      if (match) {
+        if (!preferredPaneId || rec.pane_id === preferredPaneId) return rec;
+        if (!fallback) fallback = rec;
+      }
+    }
+    return fallback;
+  }
+
+  listByKind(kind) {
+    return [...(this._byKind.get(kind) || [])];
+  }
+
+  listByPane(paneId) {
+    const ids = this._byPane.get(String(paneId || ''));
+    if (!ids) return [];
+    const out = [];
+    for (const pickId of ids) {
+      const rec = this._byPickId.get(pickId);
+      if (rec) out.push(rec);
+    }
+    return out;
+  }
+
+  listAll() {
+    return Array.from(this._byPickId.values());
+  }
+
+  markRendered(pickId) {
+    const id = Number(pickId);
+    if (Number.isInteger(id) && id > 0) {
+      this._renderedPickIds.add(id);
+    }
+  }
+
+  resetRenderedSet() {
+    this._renderedPickIds.clear();
+  }
+
+  runConformanceAudit() {
+    const all = this.listAll();
+    const kindsSummary = {};
+    for (const k of PRIMITIVE_KINDS) kindsSummary[k] = 0;
+    const representationsSummary = {};
+    for (const r of REPRESENTATIONS) representationsSummary[r.id] = 0;
+
+    let addressable = 0;
+    let unaddressable = 0;
+    let unsupportedAttributions = 0;
+    const issues = [];
+
+    for (const rec of all) {
+      kindsSummary[rec.primitive_kind] = (kindsSummary[rec.primitive_kind] || 0) + 1;
+      representationsSummary[rec.representation] = (representationsSummary[rec.representation] || 0) + 1;
+
+      if (Number.isInteger(rec.pickId) && rec.pickId >= 1 && this._byPickId.get(rec.pickId) === rec) {
+        addressable++;
+      } else {
+        unaddressable++;
+        issues.push(`unaddressable:${rec.primitive_id}`);
+      }
+
+
+      if (rec.epistemic_class === 'unlinked_observed') {
+        const hasTaskRef = rec.subject_refs.some((s) => /^task:/i.test(s));
+        if (hasTaskRef || rec.metadata?.attributed_task) {
+          unsupportedAttributions++;
+          issues.push(`unlinked_attributed_to_task:${rec.primitive_id}`);
+        }
+      }
+
+
+      if (rec.epistemic_class === 'pre_window_baseline') {
+        const hasAgentRef = rec.subject_refs.some((s) => /^agent:/i.test(s));
+        if (hasAgentRef || rec.metadata?.attributed_agent) {
+          unsupportedAttributions++;
+          issues.push(`baseline_attributed_to_agent:${rec.primitive_id}`);
+        }
+      }
+
+
+      if (COMPUTED_ONLY_KINDS.has(rec.primitive_kind) && !rec.derivation.is_computed_representation) {
+        unsupportedAttributions++;
+        issues.push(`computed_primitive_missing_flag:${rec.primitive_id}`);
+      }
+
+
+      if (rec.primitive_kind === 'hypothetical_cut') {
+        if (rec.metadata?.mutates_repository === true || rec.epistemic_class === 'verified_current') {
+          unsupportedAttributions++;
+          issues.push(`hypothetical_cut_invalid_claim:${rec.primitive_id}`);
+        }
+      }
+    }
+
+    for (const rId of this._renderedPickIds) {
+      if (!this._byPickId.has(rId)) {
+        unaddressable++;
+        issues.push(`dangling_rendered_pick_id:${rId}`);
+      }
+    }
+
+    const passed =
+      all.length > 0 &&
+      unaddressable === 0 &&
+      unsupportedAttributions === 0 &&
+      this._schemaViolations.length === 0;
+
+    return {
+      schema_version: 'darkmatter.workspace.conformance.v1',
+      total_primitives: all.length,
+      addressable_primitives: addressable,
+      unaddressable_primitives: unaddressable,
+      unsupported_attributions: unsupportedAttributions,
+      schema_violations: this._schemaViolations.length,
+      rendered_semantic_pick_ids: this._renderedPickIds.size,
+      kinds_summary: kindsSummary,
+      representations_summary: representationsSummary,
+      issues,
+      passed,
+    };
+  }
+}
+
+
+
+
+
+export function computeIterativeTarjanSCCs(sortedIds, outAdj) {
+  let index = 0;
+  const indices = new Map();
+  const lowlink = new Map();
+  const onStack = new Set();
+  const stack = [];
+  const sccs = [];
+
+  for (const root of sortedIds) {
+    if (indices.has(root)) continue;
+    const callStack = [{ v: root, edgeIdx: 0 }];
+    indices.set(root, index);
+    lowlink.set(root, index);
+    index++;
+    stack.push(root);
+    onStack.add(root);
+
+    while (callStack.length > 0) {
+      const frame = callStack[callStack.length - 1];
+      const v = frame.v;
+      const neighbors = outAdj.get(v) || [];
+      if (frame.edgeIdx < neighbors.length) {
+        const w = neighbors[frame.edgeIdx++];
+        if (!indices.has(w)) {
+          indices.set(w, index);
+          lowlink.set(w, index);
+          index++;
+          stack.push(w);
+          onStack.add(w);
+          callStack.push({ v: w, edgeIdx: 0 });
+        } else if (onStack.has(w)) {
+          lowlink.set(v, Math.min(lowlink.get(v), indices.get(w)));
+        }
+      } else {
+        callStack.pop();
+        if (callStack.length > 0) {
+          const parent = callStack[callStack.length - 1].v;
+          lowlink.set(parent, Math.min(lowlink.get(parent), lowlink.get(v)));
+        }
+        if (lowlink.get(v) === indices.get(v)) {
+          const comp = [];
+          while (true) {
+            const w = stack.pop();
+            onStack.delete(w);
+            comp.push(w);
+            if (w === v) break;
+          }
+          comp.sort(cmpAscii);
+          const hasSelfLoop = comp.length === 1 && (outAdj.get(comp[0]) || []).includes(comp[0]);
+          if (comp.length >= 2 || hasSelfLoop) {
+            sccs.push({
+              id: `scc:${comp[0]}`,
+              members: comp,
+            });
+          }
+        }
+      }
+    }
+  }
+  sccs.sort((a, b) => (b.members.length - a.members.length) || cmpAscii(a.id, b.id));
+  return sccs;
+}
+
+function computeGraphTopologyStats(componentIds, directedEdges) {
+  const sortedIds = [...new Set(componentIds)].sort(cmpAscii);
+  const idSet = new Set(sortedIds);
+  const outSet = new Map(sortedIds.map((id) => [id, new Set()]));
+  const inSet = new Map(sortedIds.map((id) => [id, new Set()]));
+  const undirSet = new Map(sortedIds.map((id) => [id, new Set()]));
+  const keptEdges = [];
+
+  for (const e of directedEdges) {
+    if (!idSet.has(e.from) || !idSet.has(e.to)) continue;
+    keptEdges.push(e);
+    if (e.from !== e.to) {
+      outSet.get(e.from).add(e.to);
+      inSet.get(e.to).add(e.from);
+      undirSet.get(e.from).add(e.to);
+      undirSet.get(e.to).add(e.from);
+    } else {
+      outSet.get(e.from).add(e.to);
+      inSet.get(e.to).add(e.from);
+    }
+  }
+
+  const outAdj = new Map(sortedIds.map((id) => [id, [...outSet.get(id)].sort(cmpAscii)]));
+  const inAdj = new Map(sortedIds.map((id) => [id, [...inSet.get(id)].sort(cmpAscii)]));
+  const sccs = computeIterativeTarjanSCCs(sortedIds, outAdj);
+
+
+  let beta0 = 0;
+  const visited = new Set();
+  for (const id of sortedIds) {
+    if (visited.has(id)) continue;
+    beta0++;
+    const q = [id];
+    visited.add(id);
+    while (q.length > 0) {
+      const cur = q.shift();
+      for (const nb of undirSet.get(cur) || []) {
+        if (!visited.has(nb)) {
+          visited.add(nb);
+          q.push(nb);
+        }
+      }
+    }
+  }
+
+  let eDir = 0;
+  let undirDouble = 0;
+  for (const id of sortedIds) {
+    eDir += outSet.get(id).size;
+    undirDouble += undirSet.get(id).size;
+  }
+  const eUndir = Math.floor(undirDouble / 2);
+  const beta1 = Math.max(0, eUndir - sortedIds.length + beta0);
+
+
+  const instability = new Map();
+  for (const id of sortedIds) {
+    const ca = inSet.get(id).size;
+    const ce = outSet.get(id).size;
+    instability.set(id, ca + ce > 0 ? ce / (ca + ce) : null);
+  }
+
+  const sdpViolations = [];
+  const seenSdp = new Set();
+  for (const e of keptEdges) {
+    if (e.from === e.to) continue;
+    const pairKey = `${e.from}->${e.to}`;
+    if (seenSdp.has(pairKey)) continue;
+    const iFrom = instability.get(e.from);
+    const iTo = instability.get(e.to);
+    if (iFrom !== null && iTo !== null && iTo - iFrom > 1e-6) {
+      seenSdp.add(pairKey);
+      sdpViolations.push({
+        from: e.from,
+        to: e.to,
+        edge_kind: e.edgeKind || e.edge_kind || 'import',
+        i_from: Number(iFrom.toFixed(6)),
+        i_to: Number(iTo.toFixed(6)),
+        delta_i: Number((iTo - iFrom).toFixed(6)),
+      });
+    }
+  }
+
+
+  const cbDir = new Map(sortedIds.map((id) => [id, 0]));
+  for (const s of sortedIds) {
+    const stack = [];
+    const pred = new Map(sortedIds.map((id) => [id, []]));
+    const sigma = new Map(sortedIds.map((id) => [id, 0]));
+    const dist = new Map(sortedIds.map((id) => [id, -1]));
+    sigma.set(s, 1);
+    dist.set(s, 0);
+    const queue = [s];
+    let head = 0;
+    while (head < queue.length) {
+      const v = queue[head++];
+      stack.push(v);
+      const dv = dist.get(v);
+      for (const w of outAdj.get(v) || []) {
+        if (dist.get(w) < 0) {
+          queue.push(w);
+          dist.set(w, dv + 1);
+        }
+        if (dist.get(w) === dv + 1) {
+          sigma.set(w, sigma.get(w) + sigma.get(v));
+          pred.get(w).push(v);
+        }
+      }
+    }
+    const delta = new Map(sortedIds.map((id) => [id, 0]));
+    while (stack.length > 0) {
+      const w = stack.pop();
+      const sw = sigma.get(w) || 1;
+      for (const v of pred.get(w)) {
+        delta.set(v, delta.get(v) + (sigma.get(v) / sw) * (1 + delta.get(w)));
+      }
+      if (w !== s) cbDir.set(w, cbDir.get(w) + delta.get(w));
+    }
+  }
+  const n = sortedIds.length;
+  const norm = n > 2 ? (n - 1) * (n - 2) : 1;
+  for (const id of sortedIds) {
+    cbDir.set(id, Number((cbDir.get(id) / norm).toFixed(6)));
+  }
+
+  const sccNodeSet = new Set();
+  for (const s of sccs) for (const m of s.members) sccNodeSet.add(m);
+
+  return {
+    v: n,
+    e_dir: eDir,
+    e_undir: eUndir,
+    beta_0: beta0,
+    beta_1: beta1,
+    sccs,
+    scc_count: sccs.length,
+    scc_nodes: sccNodeSet.size,
+    sdp_violations: sdpViolations,
+    sdp_count: sdpViolations.length,
+    instability,
+    cbDir,
+    outAdj,
+    inAdj,
+  };
+}
+
+
+
+
+
+function deriveFormationBucket(comp) {
+  const p = String(comp.path || comp.shortId || '');
+  const layer = String(comp.layer || '').toLowerCase();
+  if (p.startsWith('.decapod')) return { key: 'gov_specs', label: 'Governance & Specs', layer: 'governance' };
+  if (p.startsWith('.github') || p.startsWith('scripts') || p === 'repo/root' || p.startsWith('ci')) {
+    return { key: 'delivery_root', label: 'Delivery & Root', layer: 'tooling' };
+  }
+  if (p.startsWith('docs')) return { key: 'documentation', label: 'Documentation', layer: 'docs' };
+  if (p.startsWith('tests') || p.startsWith('examples') || p.startsWith('benches')) {
+    return { key: 'verification_examples', label: 'Tests & Examples', layer: 'test' };
+  }
+  const parts = p.split('/').filter(Boolean);
+  if (parts.length >= 2) {
+    if (parts[0] === 'src') {
+      return { key: `src_${parts[1]}`, label: `src/${parts[1]}`, layer: layer || 'core' };
+    }
+    return { key: `${parts[0]}_${parts[1]}`, label: `${parts[0]}/${parts[1]}`, layer: layer || 'core' };
+  }
+  return { key: layer || parts[0] || 'core', label: parts[0] || layer || 'Core Architecture', layer: layer || 'core' };
+}
+
+function formatSegmentTitle(seg) {
+  return String(seg || '')
+    .split(/[_-]+/)
+    .filter(Boolean)
+    .map((w) => w.charAt(0).toUpperCase() + w.slice(1))
+    .join(' ');
+}
+
+function labelFormationMembers(memberIds, compById, usedLabels = new Set()) {
+  const members = memberIds.map((id) => compById.get(id)).filter(Boolean);
+  if (members.length === 0) return 'Formation';
+
+  const pickUnused = (candidates) => {
+    for (const raw of candidates) {
+      const c = String(raw || '').trim();
+      if (c && !usedLabels.has(c)) return c;
+    }
+    return null;
+  };
+
+  if (members.every((m) => m.shortId.startsWith('.decapod'))) {
+    const pick = pickUnused(['Governance & Specs', 'Decapod Control']);
+    if (pick) return pick;
+  }
+  if (members.every((m) => m.shortId.startsWith('docs'))) {
+    const pick = pickUnused(['Documentation', 'Architecture Docs']);
+    if (pick) return pick;
+  }
+  if (
+    members.every(
+      (m) => m.shortId.startsWith('tests') || m.shortId.startsWith('examples') || m.shortId.startsWith('benches'),
+    )
+  ) {
+    const pick = pickUnused(['Tests & Examples', 'Verification Suite']);
+    if (pick) return pick;
+  }
+
+
+  const sorted = [...members].sort(
+    (a, b) => (b.totalDegree - a.totalDegree) || (b.sourceBytes - a.sourceBytes) || cmpAscii(a.shortId, b.shortId),
+  );
+  const hub = sorted[0];
+  const second = sorted[1];
+
+  const candidates = [];
+
+
+  for (const depth of [3, 2]) {
+    const prefixCounts = new Map();
+    for (const m of members) {
+      const parts = m.shortId.split('/').filter(Boolean);
+      if (parts.length >= depth) {
+        const pref = parts.slice(0, depth).join('/');
+        prefixCounts.set(pref, (prefixCounts.get(pref) || 0) + 1);
+      }
+    }
+    const top = [...prefixCounts.entries()].sort((a, b) => (b[1] - a[1]) || cmpAscii(a[0], b[0]))[0];
+    if (top && top[1] >= Math.max(2, Math.ceil(members.length * 0.5))) {
+      candidates.push(top[0].startsWith('.decapod') ? 'Governance & Specs' : top[0]);
+    }
+  }
+
+
+  if (hub) {
+    const parts = hub.shortId.split('/').filter(Boolean);
+    const tail = parts[parts.length - 1] || hub.shortId;
+    const titleTail = formatSegmentTitle(tail);
+    if (members.length === 1) {
+      candidates.push(hub.name && hub.name !== hub.shortId ? hub.name : hub.shortId);
+      candidates.push(hub.shortId);
+    } else {
+      if (parts[0] === 'src' && parts.length >= 2) {
+        const sub = parts.slice(1).join('/');
+        const segTitle = formatSegmentTitle(parts[parts.length - 1]);
+        candidates.push(segTitle.toLowerCase() === 'core' ? 'Core Runtime' : `${segTitle} Subsystem`);
+        candidates.push(`src/${sub}`);
+      }
+      if (hub.name && hub.name !== hub.shortId) {
+        candidates.push(hub.name);
+      }
+      candidates.push(titleTail);
+      if (second) {
+        const sParts = second.shortId.split('/').filter(Boolean);
+        const sTail = formatSegmentTitle(sParts[sParts.length - 1] || second.shortId);
+        if (sTail && sTail !== titleTail) {
+          candidates.push(`${titleTail} & ${sTail}`);
+        }
+      }
+      candidates.push(hub.shortId);
+    }
+  }
+
+  const chosen = pickUnused(candidates);
+  if (chosen) return chosen;
+
+  const base = candidates[0] || hub?.shortId || 'Formation';
+  let suffix = 2;
+  while (usedLabels.has(`${base} (${suffix})`)) suffix++;
+  return `${base} (${suffix})`;
+}
+
+function buildArchitecturalFormations(components, edges, rawCorpus) {
+  const compById = new Map(components.map((c) => [c.shortId, c]));
+  const allIds = components.map((c) => c.shortId).sort(cmpAscii);
+  if (allIds.length === 0) return [];
+
+
+  const pairWeight = new Map();
+  for (const e of edges) {
+    if (e.from === e.to) continue;
+    const k1 = `${e.from}|${e.to}`;
+    const k2 = `${e.to}|${e.from}`;
+    pairWeight.set(k1, (pairWeight.get(k1) || 0) + e.weight);
+    pairWeight.set(k2, (pairWeight.get(k2) || 0) + e.weight);
+  }
+
+  const cg = rawCorpus?.metrics?.code_graph || {};
+  const rawComms =
+    (Array.isArray(cg.modularity?.communities) && cg.modularity.communities.length > 0
+      ? cg.modularity.communities
+      : null) ||
+    (Array.isArray(cg.opt_communities) && cg.opt_communities.length > 0 ? cg.opt_communities : null);
+
+  let clusters = [];
+  const assigned = new Set();
+
+  if (rawComms) {
+
+    for (const rawC of rawComms) {
+      const list = Array.isArray(rawC) ? rawC : Array.isArray(rawC?.members) ? rawC.members : [];
+      const clean = list
+        .map((id) => stripCanonicalPrefix(id))
+        .filter((id) => compById.has(id) && !assigned.has(id));
+      if (clean.length >= 2) {
+        for (const id of clean) assigned.add(id);
+        clusters.push(clean);
+      }
+    }
+  }
+
+
+  const buckets = new Map();
+  for (const id of allIds) {
+    if (assigned.has(id)) continue;
+    const b = deriveFormationBucket(compById.get(id));
+    if (!buckets.has(b.key)) buckets.set(b.key, []);
+    buckets.get(b.key).push(id);
+    assigned.add(id);
+  }
+  for (const [, list] of [...buckets.entries()].sort((a, b) => cmpAscii(a[0], b[0]))) {
+    clusters.push(list);
+  }
+
+  const targetMax = Math.min(8, Math.max(4, allIds.length));
+  const targetMin = Math.min(4, allIds.length);
+
+
+  while (clusters.length < targetMin) {
+    clusters.sort((a, b) => b.length - a.length || cmpAscii(a[0], b[0]));
+    const biggest = clusters[0];
+    if (!biggest || biggest.length < 2) break;
+
+    const subBuckets = new Map();
+    for (const id of biggest) {
+      const b = deriveFormationBucket(compById.get(id));
+      if (!subBuckets.has(b.key)) subBuckets.set(b.key, []);
+      subBuckets.get(b.key).push(id);
+    }
+    if (subBuckets.size >= 2) {
+      clusters.shift();
+      const parts = [...subBuckets.values()].sort((a, b) => b.length - a.length || cmpAscii(a[0], b[0]));
+      clusters.push(parts[0]);
+      clusters.push(parts.slice(1).flat());
+    } else {
+      const mid = Math.ceil(biggest.length / 2);
+      clusters.shift();
+      clusters.push(biggest.slice(0, mid));
+      clusters.push(biggest.slice(mid));
+    }
+  }
+
+
+  const clusterAffinity = (a, b) => {
+    let score = 0;
+    for (const u of a) {
+      for (const v of b) {
+        score += pairWeight.get(`${u}|${v}`) || 0;
+      }
+    }
+
+    const la = compById.get(a[0])?.layer || '';
+    const lb = compById.get(b[0])?.layer || '';
+    if (la && la === lb) score += 0.35;
+    const pa = (a[0] || '').split('/')[0];
+    const pb = (b[0] || '').split('/')[0];
+    if (pa && pa === pb) score += 0.2;
+
+    score -= b.length * 0.015;
+    return score;
+  };
+
+  while (clusters.length > targetMax) {
+    clusters.sort((a, b) => a.length - b.length || cmpAscii(a[0], b[0]));
+    const smallest = clusters.shift();
+    let bestIdx = 0;
+    let bestScore = -Infinity;
+    for (let i = 0; i < clusters.length; i++) {
+      const sc = clusterAffinity(smallest, clusters[i]);
+      if (sc > bestScore) {
+        bestScore = sc;
+        bestIdx = i;
+      }
+    }
+    clusters[bestIdx] = [...clusters[bestIdx], ...smallest];
+  }
+
+
+  clusters = clusters
+    .map((c) => [...new Set(c)].sort(cmpAscii))
+    .filter((c) => c.length > 0)
+    .sort((a, b) => b.length - a.length || cmpAscii(a[0], b[0]));
+
+  const usedLabels = new Set();
+  return clusters.map((memberIds, idx) => {
+    const label = labelFormationMembers(memberIds, compById, usedLabels);
+    usedLabels.add(label);
+
+    const layerCounts = new Map();
+    let totalFiles = 0;
+    let totalBytes = 0;
+    let governedCount = 0;
+    let sccMembers = 0;
+    for (const id of memberIds) {
+      const c = compById.get(id);
+      if (!c) continue;
+      layerCounts.set(c.layer, (layerCounts.get(c.layer) || 0) + 1);
+      totalFiles += c.fileCount;
+      totalBytes += c.sourceBytes;
+      if (c.isGoverned) governedCount++;
+      if (c.inScc) sccMembers++;
+    }
+    const dominantLayer =
+      [...layerCounts.entries()].sort((a, b) => (b[1] - a[1]) || cmpAscii(a[0], b[0]))[0]?.[0] || 'core';
+
+    return {
+      id: `form_${idx}_${slugify(label)}`,
+      index: idx,
+      label,
+      layer: dominantLayer,
+      colorIndex: idx % 8,
+      componentIds: memberIds,
+      memberCount: memberIds.length,
+      totalFiles,
+      totalBytes,
+      governedCount,
+      sccMemberCount: sccMembers,
+      centroid: [0, 0, 0],
+      radius: 2.0,
+      hull2D: [],
+    };
+  });
+}
+
+
+
+
+
+function computePaddedHull2D(points, pad = 1.15) {
+  if (!points || points.length === 0) return [];
+  if (points.length === 1) {
+    const [cx, cz] = points[0];
+    const ring = [];
+    for (let i = 0; i < 12; i++) {
+      const a = (i / 12) * Math.PI * 2;
+      ring.push([Number((cx + Math.cos(a) * pad).toFixed(4)), Number((cz + Math.sin(a) * pad).toFixed(4))]);
+    }
+    return ring;
+  }
+
+  const pts = [...points].sort((a, b) => (a[0] - b[0]) || (a[1] - b[1]));
+  const cross = (o, a, b) => (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0]);
+  const lower = [];
+  for (const p of pts) {
+    while (lower.length >= 2 && cross(lower[lower.length - 2], lower[lower.length - 1], p) <= 0) lower.pop();
+    lower.push(p);
+  }
+  const upper = [];
+  for (let i = pts.length - 1; i >= 0; i--) {
+    const p = pts[i];
+    while (upper.length >= 2 && cross(upper[upper.length - 2], upper[upper.length - 1], p) <= 0) upper.pop();
+    upper.push(p);
+  }
+  lower.pop();
+  upper.pop();
+  let hull = [...lower, ...upper];
+  if (hull.length < 3) {
+
+    const [a, b] = [pts[0], pts[pts.length - 1]];
+    const cx = (a[0] + b[0]) * 0.5;
+    const cz = (a[1] + b[1]) * 0.5;
+    const dx = b[0] - a[0];
+    const dz = b[1] - a[1];
+    const len = Math.hypot(dx, dz) || 1;
+    const nx = (-dz / len) * pad;
+    const nz = (dx / len) * pad;
+    const tx = (dx / len) * pad;
+    const tz = (dz / len) * pad;
+    return [
+      [Number((a[0] - tx + nx).toFixed(4)), Number((a[1] - tz + nz).toFixed(4))],
+      [Number((b[0] + tx + nx).toFixed(4)), Number((b[1] + tz + nz).toFixed(4))],
+      [Number((b[0] + tx - nx).toFixed(4)), Number((b[1] + tz - nz).toFixed(4))],
+      [Number((a[0] - tx - nx).toFixed(4)), Number((a[1] - tz - nz).toFixed(4))],
+    ];
+  }
+
+  let cx = 0;
+  let cz = 0;
+  for (const p of hull) {
+    cx += p[0];
+    cz += p[1];
+  }
+  cx /= hull.length;
+  cz /= hull.length;
+  return hull.map(([x, z]) => {
+    const dx = x - cx;
+    const dz = z - cz;
+    const d = Math.hypot(dx, dz) || 1;
+    return [Number((x + (dx / d) * pad).toFixed(4)), Number((z + (dz / d) * pad).toFixed(4))];
+  });
+}
+
+function layoutGraph3D({
+  sortedIds,
+  edges,
+  communityByComp,
+  radiusByComp,
+  seedKey,
+  spreadScale = 1.0,
+  yScale = 3.8,
+  minNodeGap = 1.75,
+}) {
+  const n = sortedIds.length;
+  const positions = new Map();
+  const rawSpectral = new Map();
+  const potentials = new Map();
+  if (n === 0) {
+    return {
+      positions,
+      rawSpectral,
+      potentials,
+      sccs: [],
+      condensationLayers: 1,
+      communityGeometry: new Map(),
+      bounds: { min: [0, 0, 0], max: [0, 0, 0], center: [0, 0, 0], radius: 1 },
+    };
+  }
+
+  const idSet = new Set(sortedIds);
+  const weightedAdj = new Map(sortedIds.map((id) => [id, []]));
+  const outSet = new Map(sortedIds.map((id) => [id, new Set()]));
+  const inSet = new Map(sortedIds.map((id) => [id, new Set()]));
+
+  for (const e of edges) {
+    if (!idSet.has(e.from) || !idSet.has(e.to) || e.from === e.to) continue;
+    const w = Math.max(0.25, Number(e.weight || 1));
+    weightedAdj.get(e.from).push({ to: e.to, w });
+    weightedAdj.get(e.to).push({ to: e.from, w });
+    outSet.get(e.from).add(e.to);
+    inSet.get(e.to).add(e.from);
+  }
+  const outAdj = new Map(sortedIds.map((id) => [id, [...outSet.get(id)].sort(cmpAscii)]));
+  const inAdj = new Map(sortedIds.map((id) => [id, [...inSet.get(id)].sort(cmpAscii)]));
+
+  const sccs = computeIterativeTarjanSCCs(sortedIds, outAdj);
+  const spectral = computeNormalizedLaplacianSpectral3D(sortedIds, weightedAdj, seedKey);
+  const dagResult = computeCondensationDAGPotential(sortedIds, outAdj, inAdj, sccs);
+
+  for (const id of sortedIds) {
+    const sp = spectral.get(id) || [0, 0, 0];
+    rawSpectral.set(id, sp);
+    potentials.set(id, dagResult.potentials.get(id) ?? 0);
+  }
+
+
+  const commMembers = new Map();
+  for (const id of sortedIds) {
+    const cid = communityByComp.get(id) || 'form_0';
+    if (!commMembers.has(cid)) commMembers.set(cid, []);
+    commMembers.get(cid).push(id);
+  }
+  const commIds = [...commMembers.keys()].sort(cmpAscii);
+
+
+  const commAnchor = new Map();
+  const commTargetRadius = new Map();
+  const baseRingR = Math.max(4.5, Math.sqrt(n) * 1.45) * spreadScale;
+  commIds.forEach((cid, idx) => {
+    const members = commMembers.get(cid);
+    let sx = 0;
+    let sz = 0;
+    let nonZero = 0;
+    for (const id of members) {
+      const sp = rawSpectral.get(id) || [0, 0, 0];
+      if (Math.hypot(sp[0], sp[2]) > 1e-4) {
+        sx += sp[0];
+        sz += sp[2];
+        nonZero++;
+      }
+    }
+    const angle = (idx / Math.max(1, commIds.length)) * Math.PI * 2 + 0.35;
+    let ax;
+    let az;
+    if (nonZero > 0) {
+      sx /= nonZero;
+      sz /= nonZero;
+      const mag = Math.hypot(sx, sz) || 1;
+      ax = (sx / mag) * baseRingR * (0.65 + 0.35 * Math.min(1.5, mag));
+      az = (sz / mag) * baseRingR * (0.65 + 0.35 * Math.min(1.5, mag));
+    } else {
+      ax = Math.cos(angle) * baseRingR;
+      az = Math.sin(angle) * baseRingR;
+    }
+    const rFootprint = Math.max(1.8, Math.sqrt(members.length) * 1.38) * spreadScale;
+    commAnchor.set(cid, [ax, az]);
+    commTargetRadius.set(cid, rFootprint);
+  });
+
+
+  for (let iter = 0; iter < 48; iter++) {
+    for (let i = 0; i < commIds.length; i++) {
+      for (let j = i + 1; j < commIds.length; j++) {
+        const ci = commIds[i];
+        const cj = commIds[j];
+        const ai = commAnchor.get(ci);
+        const aj = commAnchor.get(cj);
+        let dx = aj[0] - ai[0];
+        let dz = aj[1] - ai[1];
+        let d = Math.hypot(dx, dz);
+        const minDist = commTargetRadius.get(ci) + commTargetRadius.get(cj) + 2.2 * spreadScale;
+        if (d < 1e-4) {
+          const ang = hashUnit(`${seedKey}:${ci}:${cj}`) * Math.PI * 2;
+          dx = Math.cos(ang);
+          dz = Math.sin(ang);
+          d = 1e-4;
+        }
+        if (d < minDist) {
+          const push = (minDist - d) * 0.42;
+          const nx = dx / d;
+          const nz = dz / d;
+          ai[0] -= nx * push;
+          ai[1] -= nz * push;
+          aj[0] += nx * push;
+          aj[1] += nz * push;
+        }
+      }
+    }
+  }
+
+
+  const sccIndexMap = new Map();
+  for (const s of sccs) {
+    s.members.forEach((m, k) => sccIndexMap.set(m, { k, len: s.members.length }));
+  }
+
+  for (const cid of commIds) {
+    const members = commMembers.get(cid);
+    const [ax, az] = commAnchor.get(cid);
+    const localR = commTargetRadius.get(cid);
+
+    let msx = 0;
+    let msz = 0;
+    for (const id of members) {
+      const sp = rawSpectral.get(id) || [0, 0, 0];
+      msx += sp[0];
+      msz += sp[2];
+    }
+    msx /= Math.max(1, members.length);
+    msz /= Math.max(1, members.length);
+
+    members.forEach((id, idx) => {
+      const sp = rawSpectral.get(id) || [0, 0, 0];
+      let lx = (sp[0] - msx) * 2.4 * spreadScale;
+      let lz = (sp[2] - msz) * 2.4 * spreadScale;
+
+
+      const goldenAngle = idx * 2.399963229728653;
+      const spiralR = members.length === 1 ? 0 : Math.sqrt((idx + 0.5) / members.length) * localR * 0.85;
+      if (Math.hypot(lx, lz) < 0.25) {
+        lx = Math.cos(goldenAngle) * spiralR;
+        lz = Math.sin(goldenAngle) * spiralR;
+      } else {
+        lx = lx * 0.6 + Math.cos(goldenAngle) * spiralR * 0.45;
+        lz = lz * 0.6 + Math.sin(goldenAngle) * spiralR * 0.45;
+      }
+
+
+      const sccInfo = sccIndexMap.get(id);
+      if (sccInfo && sccInfo.len >= 2) {
+        const ringA = (sccInfo.k / sccInfo.len) * Math.PI * 2;
+        lx += Math.cos(ringA) * 0.55 * spreadScale;
+        lz += Math.sin(ringA) * 0.55 * spreadScale;
+      }
+
+      const phi = potentials.get(id) ?? 0;
+      const y = phi * yScale;
+      positions.set(id, [ax + lx, y, az + lz]);
+    });
+  }
+
+
+  for (let iter = 0; iter < 56; iter++) {
+    let moved = false;
+    for (let i = 0; i < n; i++) {
+      const idA = sortedIds[i];
+      const pA = positions.get(idA);
+      const rA = radiusByComp?.get(idA) ?? 0.65;
+      const cA = communityByComp.get(idA);
+      for (let j = i + 1; j < n; j++) {
+        const idB = sortedIds[j];
+        const pB = positions.get(idB);
+        const rB = radiusByComp?.get(idB) ?? 0.65;
+        const cB = communityByComp.get(idB);
+        let dx = pB[0] - pA[0];
+        let dz = pB[2] - pA[2];
+        let d = Math.hypot(dx, dz);
+        const desired = (rA + rB + minNodeGap * (cA === cB ? 0.72 : 1.15)) * spreadScale;
+        if (d < 1e-4) {
+          const ang = hashUnit(`${seedKey}:sep:${idA}:${idB}`) * Math.PI * 2;
+          dx = Math.cos(ang);
+          dz = Math.sin(ang);
+          d = 1e-4;
+        }
+        if (d < desired) {
+          const push = (desired - d) * 0.45;
+          const nx = dx / d;
+          const nz = dz / d;
+          pA[0] -= nx * push;
+          pA[2] -= nz * push;
+          pB[0] += nx * push;
+          pB[2] += nz * push;
+          moved = true;
+        }
+      }
+    }
+    if (!moved) break;
+  }
+
+
+  let meanX = 0;
+  let meanZ = 0;
+  for (const p of positions.values()) {
+    meanX += p[0];
+    meanZ += p[2];
+  }
+  meanX /= n;
+  meanZ /= n;
+  for (const [id, p] of positions.entries()) {
+    positions.set(id, [
+      Number((p[0] - meanX).toFixed(4)),
+      Number(p[1].toFixed(4)),
+      Number((p[2] - meanZ).toFixed(4)),
+    ]);
+  }
+
+
+  const communityGeometry = new Map();
+  for (const cid of commIds) {
+    const members = commMembers.get(cid);
+    let cx = 0;
+    let cy = 0;
+    let cz = 0;
+    const pts2D = [];
+    for (const id of members) {
+      const p = positions.get(id);
+      cx += p[0];
+      cy += p[1];
+      cz += p[2];
+      pts2D.push([p[0], p[2]]);
+    }
+    cx /= members.length;
+    cy /= members.length;
+    cz /= members.length;
+    let maxR = 1.4;
+    for (const id of members) {
+      const p = positions.get(id);
+      const rComp = radiusByComp?.get(id) ?? 0.65;
+      maxR = Math.max(maxR, Math.hypot(p[0] - cx, p[2] - cz) + rComp + 0.8);
+    }
+    communityGeometry.set(cid, {
+      componentIds: members,
+      centroid: [Number(cx.toFixed(4)), Number(cy.toFixed(4)), Number(cz.toFixed(4))],
+      radius: Number(maxR.toFixed(4)),
+      hull2D: computePaddedHull2D(pts2D, 1.25 * spreadScale),
+    });
+  }
+
+  const min = [Infinity, Infinity, Infinity];
+  const max = [-Infinity, -Infinity, -Infinity];
+  for (const p of positions.values()) {
+    for (let k = 0; k < 3; k++) {
+      if (p[k] < min[k]) min[k] = p[k];
+      if (p[k] > max[k]) max[k] = p[k];
+    }
+  }
+  const center = [
+    Number(((min[0] + max[0]) * 0.5).toFixed(4)),
+    Number(((min[1] + max[1]) * 0.5).toFixed(4)),
+    Number(((min[2] + max[2]) * 0.5).toFixed(4)),
+  ];
+  const radius = Math.max(
+    2.5,
+    Number((Math.hypot(max[0] - min[0], max[1] - min[1], max[2] - min[2]) * 0.5).toFixed(4)),
+  );
+
+  return {
+    positions,
+    rawSpectral,
+    potentials,
+    sccs,
+    condensationLayers: dagResult.condensationLayers,
+    communityGeometry,
+    bounds: { min, max, center, radius },
+  };
+}
+
+
+
+
+
+const EPOCH_AVAILABILITY = new Set(['observed', 'partial', 'not_published', 'unpublished_revision', 'transport_unavailable', 'unavailable']);
+
+function workspaceEpochCoverage(epochs, sourceFree) {
+  const declared = epochs?.coverage;
+  const bounded = sourceFree || epochs?.source_free === true || declared?.source_free === true;
+  const status = EPOCH_AVAILABILITY.has(declared?.status) ? declared.status
+    : !Array.isArray(epochs?.epochs) || epochs.unavailable ? 'unavailable'
+      : bounded ? (epochs.epochs.length ? 'partial' : 'unavailable') : 'observed';
+  return {
+    status,
+    source_free: bounded,
+    contribution_status: ['observed', 'unavailable'].includes(declared?.contribution_status) ? declared.contribution_status
+      : bounded || !Array.isArray(epochs?.epochs) || epochs.unavailable ? 'unavailable' : 'observed',
+    ...(typeof declared?.disclosure === 'string' && declared.disclosure ? { disclosure: declared.disclosure } : {}),
+    ...(Array.isArray(declared?.missing_predecessors) && declared.missing_predecessors.length
+      ? { missing_predecessors: [...declared.missing_predecessors] } : {}),
+  };
+}
+
+function normalizeGovernanceTruth(rawCorpus, headSha, compById) {
+  const scene = rawCorpus.governance_scene && typeof rawCorpus.governance_scene === 'object' ? rawCorpus.governance_scene : null;
+  const activity = rawCorpus.live_activity && typeof rawCorpus.live_activity === 'object' ? rawCorpus.live_activity : null;
+  const explorer = rawCorpus.workspace_explorer && typeof rawCorpus.workspace_explorer === 'object' ? rawCorpus.workspace_explorer : null;
+  const reentry = rawCorpus.supervisory_reentry && typeof rawCorpus.supervisory_reentry === 'object' ? rawCorpus.supervisory_reentry : null;
+  const normHead = String(headSha || '').toLowerCase();
+  const source = scene?.source || {};
+  const observed = String(source.observed_head_sha || '').toLowerCase();
+  const tree = rawCorpus.mesh?.revision?.tree_sha;
+  const selectedRepo = rawCorpus.repo_id || rawCorpus.repo_key;
+  const scope = rawCorpus.mesh?.repo_scope || rawCorpus.repository || selectedRepo;
+  function applicable(binding, sha, ent) {
+    if (!FULL_SHA.test(normHead) || sha !== normHead || !binding?.receipt_id) return false;
+    if ([source.repo_id, binding.repo_id].some(id => id != null && id !== selectedRepo)) return false;
+    if (typeof binding.receipt_id !== 'string' || !binding.receipt_id.trim() ||
+        binding.binding_source === 'none' || ['retired','revoked','expired','superseded'].includes(binding.custody_state)) return false;
+    if (observed === normHead && source.observed_tree_sha && source.observed_tree_sha !== tree) return false;
+    if ([source.repo_scope, ent.key?.repo_scope, binding.repo_scope].some(id => id && id !== scope)) return false;
+    if (source.repository_name && source.repository_name !== rawCorpus.repository) return false;
+    if (binding.observed_head_sha && binding.observed_head_sha !== observed) return false;
+    if (binding.observed_tree_sha && observed === normHead && binding.observed_tree_sha !== tree) return false;
+    if (binding.disposition && binding.disposition !== 'current_verified') return false;
+    if (binding.synthetic_receipt || binding.custody_retired ||
+        Object.keys(binding).some(k => k.endsWith('_mismatch') && binding[k])) return false;
+    if (ent.coverage && ent.coverage !== 'observed') return false;
+    if (binding.tree_sha && binding.tree_sha !== tree) return false;
+    if (binding.matches_head_sha != null && observed && binding.matches_head_sha !== (sha === observed)) return false;
+    if (binding.matches_head_sha === false && !observed) return false;
+    if (binding.revoked || binding.superseded || binding.expired ||
+        ent.epistemic_flags?.some?.(f => ['revoked','superseded','expired','contradictory','stale'].includes(f))) return false;
+    return ['policy_id','attempt_id','obligation_id','watermark'].every(key =>
+      source[key] == null || binding[key] === source[key]);
+  }
+
+  const entities = Array.isArray(scene?.entities) ? scene.entities : [];
+  const findings = Array.isArray(scene?.findings) ? scene.findings : [];
+  const plans = [];
+  const claims = [];
+  const claimIds = new Set();
+  const trajectories = [];
+  const decisions = [];
+  const knowledge = [];
+  const riskZones = [];
+  const actionWitnesses = [];
+  const leases = [];
+  const livingSpecs = [];
+  const tasks = [];
+  const verifications = [];
+  let proofContract = null;
+  const receipts = [];
+
+  for (const ent of entities) {
+    const kind = String(ent?.key?.kind || ent?.kind || '').trim().toLowerCase();
+    const id = String(ent?.key?.id || ent?.id || ent?.canonical_id || '');
+    const fields = ent?.fields && typeof ent.fields === 'object' ? ent.fields : {};
+
+    if (kind === 'governance_artifact' && id === 'governance.json') {
+      const candSha = String(ent?.candidate_binding?.candidate_sha || fields.candidate_sha || '').trim().toLowerCase();
+      const valStatus = String(fields.validation_status || ent?.epistemic_state || 'unobserved').trim().toLowerCase();
+      const matchesHead = applicable(ent.candidate_binding || fields, candSha, ent);
+      receipts.push({
+        receipt_id: String(ent?.candidate_binding?.receipt_id || fields.receipt_id || ''),
+        candidate_sha: candSha,
+        observed_head_sha: observed,
+        matches_head: matchesHead,
+        status: valStatus,
+        epistemic_state: String(ent?.epistemic_state || 'observed'),
+        flags: Array.isArray(ent?.epistemic_flags) ? [...ent.epistemic_flags] : [],
+      });
+      if (fields.plan && typeof fields.plan === 'object') {
+        plans.push({
+          id: `plan:${id}`,
+          title: String(fields.plan.title || 'Active Governed Plan'),
+          state: String(fields.plan.state || 'DRAFT'),
+          intent: String(fields.plan.intent || ''),
+          todo_ids: Array.isArray(fields.plan.todo_ids) ? [...fields.plan.todo_ids] : [],
+          proof_hooks: Array.isArray(fields.plan.proof_hooks) ? [...fields.plan.proof_hooks] : [],
+          unknowns: Array.isArray(fields.plan.unknowns) ? [...fields.plan.unknowns] : [],
+          contradictions: Array.isArray(fields.plan.contradictions) ? [...fields.plan.contradictions] : [],
+          updated_at: String(fields.plan.updated_at || ''),
+          source: 'governance.json',
+        });
+      }
+      if (Array.isArray(fields.claims)) {
+        for (const c of fields.claims) {
+          const cid = String(c?.id || '');
+          if (!cid || claimIds.has(cid)) continue;
+          claimIds.add(cid);
+          claims.push({
+            id: cid,
+            statement: String(c?.statement || ''),
+            falsifier: String(c?.falsifier || ''),
+            status: String(c?.status || 'open'),
+            proof_refs: Array.isArray(c?.proof_refs) ? [...c.proof_refs] : [],
+            source: String(c?.source || 'governance.json'),
+            contradicted: String(c?.status || '').toLowerCase() === 'contradicted',
+          });
+        }
+      }
+      if (fields.trajectory && typeof fields.trajectory === 'object') {
+        trajectories.push({
+          run_id: String(fields.trajectory.run_id || 'current'),
+          task_id: String(fields.trajectory.task_id || ''),
+          original_intent: String(fields.trajectory.original_intent || ''),
+          derived_intent: String(fields.trajectory.derived_intent || ''),
+          proof_status: String(fields.trajectory.proof_status || 'no_checks_run'),
+          current_phase: String(fields.trajectory.current_phase || ''),
+          inspected_files: Array.isArray(fields.trajectory.inspected_files) ? [...fields.trajectory.inspected_files] : [],
+          modified_files: Array.isArray(fields.trajectory.modified_files) ? [...fields.trajectory.modified_files] : [],
+          checks: Array.isArray(fields.trajectory.checks) ? fields.trajectory.checks.map((ck) => ({
+            name: String(ck?.name || 'check'),
+            status: String(ck?.status || 'no_checks_run'),
+          })) : [],
+          loops: Array.isArray(fields.trajectory.loops) ? [...fields.trajectory.loops] : [],
+          unresolved_assumptions: Array.isArray(fields.trajectory.unresolved_assumptions) ? [...fields.trajectory.unresolved_assumptions] : [],
+          shortcut_risk_signals: Array.isArray(fields.trajectory.shortcut_risk_signals) ? [...fields.trajectory.shortcut_risk_signals] : [],
+        });
+      }
+    } else if (kind === 'governance_artifact' && id === 'config.toml') {
+      proofContract = {
+        required_profile_id: String(fields.proof_contract?.required_profile_id || ''),
+        reviewed_commands_digest: String(fields.proof_contract?.reviewed_commands_digest || ''),
+        source_coverage_count: Number(fields.proof_contract?.source_coverage_count || 0),
+        proof_commands: Array.isArray(fields.proof_commands) ? fields.proof_commands.map((cmd) => ({
+          name: String(cmd?.name || ''),
+          command: String(cmd?.command || ''),
+          description: String(cmd?.description || ''),
+          required: cmd?.required !== false,
+        })) : [],
+      };
+    } else if (kind === 'living_spec') {
+      livingSpecs.push({
+        id,
+        path: String(fields.path || ent?.subtitle || id),
+        spec_material_hash: String(fields.spec_material_hash || ''),
+        manifest_content_hash: String(fields.manifest_content_hash || ''),
+        stale: Boolean(fields.stale || ent?.epistemic_state === 'stale'),
+        staleness_reason: String(fields.staleness_reason || ''),
+      });
+    } else if (kind === 'claim') {
+      if (!claimIds.has(id)) {
+        claimIds.add(id);
+        const flags = Array.isArray(ent?.epistemic_flags) ? ent.epistemic_flags : [];
+        claims.push({
+          id,
+          statement: String(ent?.label || fields.statement || id),
+          falsifier: String(fields.falsifier || fields.disproof || ''),
+          status: String(ent?.epistemic_state || fields.status || 'open'),
+          proof_refs: Array.isArray(fields.proof_refs) ? [...fields.proof_refs] : [],
+          source: String(ent?.provenance?.source_location || 'claims'),
+          contradicted: ent?.epistemic_state === 'contradictory' || flags.includes('contradictory'),
+        });
+      }
+    } else if (kind === 'decision') {
+      const flags = Array.isArray(ent?.epistemic_flags) ? ent.epistemic_flags : [];
+      decisions.push({
+        id,
+        question: String(ent?.label || id),
+        chosen: String(fields.chosen_label || ''),
+        rationale: String(fields.rationale || ''),
+        actor: String(fields.actor || ''),
+        state: String(ent?.epistemic_state || 'recorded'),
+        revoked: ent?.epistemic_state === 'revoked' || flags.includes('revoked'),
+        created_at: String(ent?.created_at || ''),
+      });
+    } else if (kind === 'knowledge' || kind === 'federation_node') {
+      knowledge.push({
+        id,
+        title: String(ent?.label || id),
+        state: String(ent?.epistemic_state || 'active'),
+        authority: String(ent?.authority || 'advisory_knowledge'),
+        source: String(ent?.provenance?.source_location || kind),
+      });
+    } else if (kind === 'risk_zone') {
+      riskZones.push({
+        id,
+        label: String(ent?.label || id),
+        subtitle: String(ent?.subtitle || ''),
+        state: String(ent?.epistemic_state || 'active'),
+      });
+    } else if (kind === 'action_witness' || kind === 'request_dedupe') {
+      actionWitnesses.push({
+        id,
+        label: String(ent?.label || id),
+        action: String(fields.action || 'action'),
+        status: String(fields.status || ent?.epistemic_state || 'observed'),
+        receipt_id: String(fields.receipt_id || ''),
+      });
+    } else if (kind === 'authoring_binding') {
+      const flags = Array.isArray(ent?.epistemic_flags) ? ent.epistemic_flags : [];
+      const st = String(ent?.epistemic_state || 'active').toLowerCase();
+      leases.push({
+        id,
+        kind: 'worktree_binding',
+        branch: String(fields.branch || ent?.label || id),
+        task_id: String(fields.task_id || ''),
+        agent_id: String(fields.agent_id || ''),
+        lease_generation: ent?.lease_generation ?? null,
+        status: st,
+        active: st === 'active',
+        expired: st === 'retired' || st === 'expired',
+        mismatched_fence: flags.includes('lease_fence_mismatch') || flags.includes('mismatched_fence'),
+        primary_custody: String(fields.agent_id || ''),
+        secondary_owners: [],
+        resolved_deps: [],
+        unresolved_deps: [],
+      });
+    } else if (kind === 'task') {
+      const custody = ent?.task_custody || null;
+      const leaseState = String(custody?.lease_lifecycle || ent?.epistemic_state || '').toLowerCase();
+      tasks.push({
+        id,
+        label: String(ent?.label || id),
+        status: String(fields.status || ent?.epistemic_state || 'open'),
+        epistemic_state: String(ent?.epistemic_state || 'observed'),
+        component_id: String(fields.component_id || ''),
+        primary_custody: String(custody?.primary_custody || ''),
+        secondary_owners: Array.isArray(custody?.secondary_owners) ? [...custody.secondary_owners] : [],
+        resolved_deps: Array.isArray(custody?.resolved_dependencies) ? [...custody.resolved_dependencies] : [],
+        unresolved_deps: Array.isArray(custody?.unresolved_authored_dependencies) ? [...custody.unresolved_authored_dependencies] : [],
+        lease_lifecycle: leaseState,
+        lease_expires_at: String(custody?.lease_expires_at || ''),
+      });
+      if (custody && (custody.primary_custody || custody.lease_lifecycle)) {
+        leases.push({
+          id: `task_lease:${id}`,
+          kind: 'task_lease',
+          branch: '',
+          task_id: id,
+          agent_id: String(custody.primary_custody || ''),
+          lease_generation: ent?.lease_generation ?? null,
+          status: leaseState || 'observed',
+          active: leaseState === 'active',
+          expired: leaseState === 'expired' || leaseState === 'retired',
+          mismatched_fence: Array.isArray(ent?.epistemic_flags) && ent.epistemic_flags.includes('lease_fence_mismatch'),
+          primary_custody: String(custody.primary_custody || ''),
+          secondary_owners: Array.isArray(custody.secondary_owners) ? [...custody.secondary_owners] : [],
+          resolved_deps: Array.isArray(custody.resolved_dependencies) ? [...custody.resolved_dependencies] : [],
+          unresolved_deps: Array.isArray(custody.unresolved_authored_dependencies) ? [...custody.unresolved_authored_dependencies] : [],
+          lease_expires_at: String(custody.lease_expires_at || ''),
+        });
+      }
+    } else if (kind === 'task_verification' || kind === 'verification') {
+      const cb = ent?.candidate_binding || null;
+      const candSha = String(cb?.candidate_sha || '').trim().toLowerCase();
+      verifications.push({
+        id,
+        label: String(ent?.label || id),
+        epistemic_state: String(ent?.epistemic_state || 'unobserved'),
+        candidate_sha: candSha,
+        observed_head_sha: observed,
+        matches_head: applicable(cb, candSha, ent),
+        required: cb?.required !== false,
+        policy_id: cb?.policy_revision ?? cb?.policy_id,
+        receipt_id: String(cb?.receipt_id || ''),
+        component_id: String(fields.component_id || ''),
+        flags: Array.isArray(ent?.epistemic_flags) ? [...ent.epistemic_flags] : [],
+      });
+    }
+  }
+
+
+  const vcSum = scene?.validation_constellation?.summary || null;
+  let applicableVerified = null;
+  let applicableTotal = null;
+  let staleCount = 0;
+  let contradictoryCount = 0;
+  let unboundCount = 0;
+  let pendingCount = 0;
+
+
+
+  const relevantReceipts = receipts.filter(v => v.candidate_sha === normHead);
+  const govReceipt = relevantReceipts.length === 1 ? relevantReceipts[0] :
+    receipts.length === 1 ? receipts[0] : null;
+  const required = verifications.filter(v => v.required);
+  const selected = required.filter(v => v.candidate_sha === normHead);
+  const stale = v => v.epistemic_state === 'stale' || (v.candidate_sha && v.candidate_sha !== normHead);
+  staleCount = required.filter(stale).length;
+  unboundCount = required.filter(v => !FULL_SHA.test(v.candidate_sha)).length;
+  contradictoryCount = selected.filter(v => v.epistemic_state === 'contradictory' || v.flags.includes('contradictory')).length;
+  if (relevantReceipts.length > 1) {
+    const states = new Set(relevantReceipts.map(v => JSON.stringify([v.epistemic_state,v.status,v.matches_head])));
+    if (states.size > 1) contradictoryCount++;
+  }
+  pendingCount = selected.filter(v => v.epistemic_state === 'pending').length;
+  const scoped = vcSum && observed === normHead && (!vcSum.candidate_sha || vcSum.candidate_sha === normHead);
+  if (required.length) {
+    applicableTotal = selected.length;
+    applicableVerified = selected.filter(v => v.matches_head && v.epistemic_state === 'verified').length;
+  } else if (scoped) {
+    const count = vcSum.applicable_verified ?? vcSum.verified;
+    const total = vcSum.applicable_total ?? vcSum.total;
+    if (Number.isSafeInteger(total) && Number.isSafeInteger(count) && total >= count && count >= 0) {
+      applicableTotal = total;
+      applicableVerified = count;
+    }
+  }
+  const collections = Array.isArray(scene?.collections)
+    ? scene.collections.filter(c => c?.table === 'task_verification') : [];
+  const incomplete = (source.coverage && source.coverage !== 'observed' && source.coverage !== 'complete') ||
+    relevantReceipts.length > 1 || receipts.some(v => !FULL_SHA.test(v.candidate_sha)) ||
+    selected.some(v => !v.id) || new Set(selected.map(v => v.id)).size !== selected.length ||
+    collections.length > 1 || collections.some(c => (c.repo_scope && c.repo_scope !== scope) ||
+      c.truncated || c.offset > 0 || c.next_cursor || c.coverage !== 'observed' ||
+      c.total_rows !== c.returned_rows || c.returned_rows !== verifications.length) ||
+    source.has_more || scene?.has_more || unboundCount || new Set(selected.map(v => v.policy_id)).size > 1 ||
+    (vcSum && (!scoped || vcSum.applicable_total !== selected.length ||
+      vcSum.applicable_verified !== applicableVerified || vcSum.pending_count || vcSum.unbound_count ||
+      vcSum.contradictory_count || vcSum.stale_count || vcSum.partial));
+  let proofPosture = 'unobserved';
+  if (scene) {
+    if (contradictoryCount || govReceipt?.epistemic_state === 'contradictory') proofPosture = 'contradictory';
+    else if (selected.some(v => v.epistemic_state === 'failed') ||
+        (govReceipt?.candidate_sha === normHead && [govReceipt.status, govReceipt.epistemic_state].includes('failed'))) proofPosture = 'failed';
+    else if ((govReceipt && stale(govReceipt)) || (staleCount && !selected.length)) proofPosture = 'stale_behind_head';
+    else if (!incomplete && selected.length && applicableVerified === selected.length &&
+        (!govReceipt || (govReceipt.matches_head && govReceipt.epistemic_state === 'verified'))) proofPosture = 'exact_head_verified';
+    else proofPosture = required.length || vcSum || receipts.length ? 'partial_or_unverified' : 'missing_receipt';
+  }
+
+
+  const uncommittedWorktrees = [];
+  const rawWts = Array.isArray(explorer?.worktrees) ? explorer.worktrees : [];
+  for (const wt of rawWts) {
+    const wtFiles = Array.isArray(wt?.files) ? wt.files : [];
+    const dirtyFiles = wtFiles.filter((f) => String(f?.state || '').toLowerCase() !== 'clean');
+    const overlapping = new Set();
+    for (const f of dirtyFiles) {
+      const cid = stripCanonicalPrefix(f?.component_id || '');
+      if (cid && compById.has(cid)) overlapping.add(cid);
+    }
+    if (dirtyFiles.length > 0 || wt?.clean === false) {
+      uncommittedWorktrees.push({
+        worktree_id: String(wt?.worktree_id || wt?.id || 'worktree'),
+        branch: String(wt?.branch || ''),
+        epistemic_label: 'working_tree_uncommitted',
+        dirty_count: Number(wt?.dirty_count ?? dirtyFiles.length),
+        overlapping_components: [...overlapping].sort(cmpAscii),
+        files: dirtyFiles.slice(0, 24).map((f) => ({
+          path: String(f?.path || ''),
+          component_id: stripCanonicalPrefix(f?.component_id || ''),
+          state: String(f?.state || 'modified'),
+          epistemic_label: 'working_tree_uncommitted',
+        })),
+      });
+    }
+  }
+
+  const blockers = findings
+    .filter((f) => String(f?.severity || '').toLowerCase() === 'critical' || String(f?.kind || '').includes('mismatch') || String(f?.kind || '').includes('contradict'))
+    .map((f) => ({
+      id: String(f?.finding_id || ''),
+      kind: String(f?.kind || 'finding'),
+      severity: String(f?.severity || 'warning'),
+      title: String(f?.title || ''),
+      detail: String(f?.detail || ''),
+    }));
+
+  const recentActivity = Array.isArray(activity?.events)
+    ? activity.events.slice(0, 20)
+    : (Array.isArray(scene?.events) ? scene.events.slice(-12) : []);
+
+  return {
+    available: Boolean(scene),
+    coverage: String(scene?.source?.coverage || (scene ? 'observed' : 'unobserved')),
+    sourceMode: String(scene?.source?.mode || 'unavailable'),
+    observedHeadSha: observed,
+    isExactHead: proofPosture === 'exact_head_verified',
+    proofSummary: {
+      posture: proofPosture,
+      applicable_verified: applicableVerified,
+      applicable_total: applicableTotal,
+      stale_count: staleCount,
+      contradictory_count: contradictoryCount,
+      unbound_count: unboundCount,
+      pending_count: pendingCount,
+      receipt_id: govReceipt?.receipt_id || '',
+      candidate_sha: govReceipt?.candidate_sha || '',
+      observed_head_sha: observed,
+      selected_sha: normHead,
+      matches_head: govReceipt?.matches_head ?? null,
+      blockers,
+      proof_contract: proofContract,
+    },
+    plans,
+    claims,
+    trajectories,
+    decisions,
+    knowledge,
+    riskZones,
+    actionWitnesses,
+    leases,
+    livingSpecs,
+    tasks,
+    verifications,
+    uncommittedWorktrees,
+    contradictionsAndUnknowns: findings.map((f) => ({
+      id: String(f?.finding_id || ''),
+      kind: String(f?.kind || ''),
+      severity: String(f?.severity || 'info'),
+      title: String(f?.title || ''),
+      detail: String(f?.detail || ''),
+    })),
+    reentryPosture: reentry?.display_posture || null,
+    recentActivity,
+  };
+}
+
+function normalizeSDLCObservation(rawCorpus, headSha, epochs, compById, governanceTruth) {
+  const statusDoc = rawCorpus.sdlc_status && typeof rawCorpus.sdlc_status === 'object' ? rawCorpus.sdlc_status : null;
+  const obsDoc = rawCorpus.sdlc_observation && typeof rawCorpus.sdlc_observation === 'object' ? rawCorpus.sdlc_observation : null;
+  const cbomDoc = rawCorpus.infra_cbom && typeof rawCorpus.infra_cbom === 'object' ? rawCorpus.infra_cbom : null;
+  const secretsDoc = rawCorpus.secrets_status && typeof rawCorpus.secrets_status === 'object' ? rawCorpus.secrets_status : null;
+  const connectorsDoc = rawCorpus.sdlc_connectors && typeof rawCorpus.sdlc_connectors === 'object' ? rawCorpus.sdlc_connectors : null;
+  const policyDoc = rawCorpus.delivery_policy && typeof rawCorpus.delivery_policy === 'object' ? rawCorpus.delivery_policy : null;
+  const adaptersDoc = rawCorpus.delivery_adapters && typeof rawCorpus.delivery_adapters === 'object' ? rawCorpus.delivery_adapters : null;
+  const receiptsDoc = rawCorpus.delivery_receipts && typeof rawCorpus.delivery_receipts === 'object' ? rawCorpus.delivery_receipts : null;
+
+  const normHead = String(headSha || obsDoc?.anchor?.commit_sha || statusDoc?.anchor?.commit_sha || '').trim().toLowerCase();
+  const iacLocations = Array.isArray(obsDoc?.iac_locations) ? obsDoc.iac_locations : [];
+  const ciRuns = Array.isArray(obsDoc?.ci_runs) ? obsDoc.ci_runs : [];
+  const runtimeDeployments = Array.isArray(obsDoc?.runtime_deployments) ? obsDoc.runtime_deployments : [];
+  const telemetrySignals = Array.isArray(obsDoc?.telemetry_signals) ? obsDoc.telemetry_signals : [];
+  const correlations = Array.isArray(obsDoc?.correlations) ? obsDoc.correlations : [];
+
+  const byComponent = new Map();
+  const bucketFor = (cid) => {
+    const clean = stripCanonicalPrefix(cid);
+    if (!clean) return null;
+    if (!byComponent.has(clean)) {
+      byComponent.set(clean, { iac: [], ci: [], runtime: [], alerts: [], cbom: [], correlations: [] });
+    }
+    return byComponent.get(clean);
+  };
+
+  for (const loc of iacLocations) {
+    const b = bucketFor(loc?.component_id);
+    if (b) b.iac.push(loc);
+    if (Array.isArray(loc?.target_components)) {
+      for (const tc of loc.target_components) {
+        const tb = bucketFor(tc);
+        if (tb && tb !== b) tb.iac.push(loc);
+      }
+    }
+  }
+  for (const run of ciRuns) {
+    const b = bucketFor(run?.component_id);
+    if (b) b.ci.push(run);
+  }
+  for (const dep of runtimeDeployments) {
+    const b = bucketFor(dep?.component_id);
+    if (b) b.runtime.push(dep);
+  }
+  for (const sig of telemetrySignals) {
+    const b = bucketFor(sig?.component_id);
+    if (!b) continue;
+    if (sig?.kind === 'cbom_algorithm' || sig?.kind === 'tls_policy' || sig?.kind === 'crypto_weakness') {
+      b.cbom.push(sig);
+      if (sig?.kind === 'crypto_weakness' || sig?.severity === 'critical' || sig?.severity === 'high') {
+        b.alerts.push(sig);
+      }
+    } else {
+      b.alerts.push(sig);
+    }
+  }
+  for (const link of correlations) {
+    const bf = bucketFor(link?.from_component);
+    if (bf) bf.correlations.push(link);
+    const bt = bucketFor(link?.to_component);
+    if (bt && bt !== bf) bt.correlations.push(link);
+  }
+
+
+  const epochList = Array.isArray(epochs) ? epochs : [];
+  const driftRings = [];
+  for (const dep of runtimeDeployments) {
+    const depSha = String(dep?.commit_sha || dep?.anchor?.commit_sha || '').trim().toLowerCase();
+    const envName = String(dep?.namespace || dep?.context || dep?.name || 'runtime').trim();
+    const branch = String(dep?.anchor?.branch || obsDoc?.anchor?.branch || '').trim();
+    const tag = String(dep?.anchor?.tag || '').trim();
+    const hashAlg = String(dep?.anchor?.hash_alg || (depSha.length === 64 ? 'sha256' : depSha.length === 40 ? 'sha1' : '')).trim();
+    let alignment = 'sha_unavailable';
+    let epochIndex = -1;
+    let epochId = '';
+    let commitsBehind = null;
+
+    if (depSha) {
+      if (normHead && depSha === normHead) {
+        alignment = 'aligned_head';
+        epochIndex = Math.max(0, epochList.length - 1);
+        epochId = epochList[epochIndex]?.epoch_id || 'head';
+        commitsBehind = 0;
+      } else {
+        const matchIdx = epochList.findIndex(
+          (e) => String(e?.to_sha || '').toLowerCase() === depSha || String(e?.from_sha || '').toLowerCase() === depSha,
+        );
+        alignment = 'stale_behind_head';
+        if (matchIdx >= 0) {
+          epochIndex = matchIdx;
+          epochId = epochList[matchIdx].epoch_id;
+          let lag = 0;
+          for (let k = matchIdx + 1; k < epochList.length; k++) {
+            lag += Math.max(1, Number(epochList[k]?.commit_count || 1));
+          }
+          commitsBehind = Math.max(1, lag);
+        }
+      }
+    }
+
+    driftRings.push({
+      id: String(dep?.id || `drift:${envName}`),
+      environment: envName,
+      name: String(dep?.name || envName),
+      runtime: String(dep?.runtime || 'runtime'),
+      state: String(dep?.state || 'unknown'),
+      component_id: stripCanonicalPrefix(dep?.component_id || ''),
+      repo_id: String(dep?.anchor?.repo_id || obsDoc?.anchor?.repo_id || rawCorpus.repo_id || ''),
+      commit_sha: depSha,
+      short_sha: depSha ? depSha.slice(0, 8) : '',
+      hash_alg: hashAlg,
+      branch,
+      tag,
+      alignment,
+      epoch_index: epochIndex,
+      epoch_id: epochId,
+      commits_behind: commitsBehind,
+      label: alignment === 'sha_unavailable'
+        ? `${envName} · sha_unavailable`
+        : alignment === 'aligned_head'
+          ? `${envName} · HEAD${tag ? ` @ ${tag}` : ''}`
+          : `${envName} · ${commitsBehind !== null ? `${commitsBehind} behind` : 'stale'}${branch ? ` ${branch}` : ''}${tag ? ` @ ${tag}` : ''}`,
+      grants_readiness: false,
+    });
+  }
+
+
+  const effectiveMode = String(policyDoc?.effective_mode || policyDoc?.delivery_mode || 'observe_only');
+  const hasIntent = Boolean(governanceTruth?.plans?.length > 0);
+  const hasTodo = Boolean(governanceTruth?.tasks?.length > 0 || (governanceTruth?.plans?.[0]?.todo_ids?.length > 0));
+  const hasCommit = Boolean(normHead && normHead !== 'unknown');
+  const hasCheckpoint = Boolean((rawCorpus.contributions || []).some((u) => Number(u?.checkpoint_count || 0) > 0) || Boolean(governanceTruth?.proofSummary?.receipt_id));
+  const valPassed = governanceTruth?.proofSummary?.posture === 'exact_head_verified';
+  const valStale = governanceTruth?.proofSummary?.posture === 'stale_behind_head';
+  const hasArtifact = iacLocations.length > 0 || ciRuns.length > 0;
+  const hasTargetEnv = runtimeDeployments.length > 0;
+  const anyDrift = driftRings.some((r) => r.alignment !== 'aligned_head');
+
+  const custodyArc = [
+    { stage: 'intent', label: 'Intent', status: hasIntent ? 'present' : 'missing', detail: hasIntent ? governanceTruth.plans[0].title : 'No active governed plan observed', external: false },
+    { stage: 'todo', label: 'Todo', status: hasTodo ? 'present' : 'missing', detail: hasTodo ? `${Math.max(governanceTruth.tasks.length, governanceTruth.plans?.[0]?.todo_ids?.length || 0)} tracked` : 'No claimed task observed', external: false },
+    { stage: 'commit', label: 'Commit', status: hasCommit ? 'present' : 'missing', detail: hasCommit ? normHead.slice(0, 8) : 'Unobserved HEAD', external: false },
+    { stage: 'checkpoint', label: 'Checkpoint', status: hasCheckpoint ? 'present' : 'missing', detail: hasCheckpoint ? 'Checkpoint recorded' : 'No checkpoint trailer observed', external: false },
+    {
+      stage: 'validation',
+      label: 'Validation',
+      status: valPassed ? 'verified' : valStale ? 'stale' : 'missing',
+      detail: valPassed
+        ? `Verified at ${normHead.slice(0, 8)}`
+        : valStale
+          ? 'Evidence does not qualify the selected revision'
+          : 'No exact proof for selected revision',
+      external: false,
+    },
+    { stage: 'artifact', label: 'Artifact / CI', status: hasArtifact ? 'observed' : 'missing', detail: hasArtifact ? `${ciRuns.length} CI · ${iacLocations.length} IaC` : 'No CI/IaC artifacts observed', external: true },
+    {
+      stage: 'target_env',
+      label: 'Target Env',
+      status: !hasTargetEnv ? 'missing' : anyDrift ? 'stale' : 'observed',
+      detail: hasTargetEnv ? `${runtimeDeployments.length} env${runtimeDeployments.length === 1 ? '' : 's'} (${effectiveMode})` : `No runtime observed (${effectiveMode})`,
+      external: true,
+    },
+  ];
+
+
+  const rawConnectors = Array.isArray(connectorsDoc?.connectors) ? connectorsDoc.connectors : [];
+  const safeConnectors = rawConnectors.map((c) => ({
+    id: String(c?.id || ''),
+    display_name: String(c?.display_name || c?.id || ''),
+    category: String(c?.category || 'cloud_infra'),
+    credential_slots: Array.isArray(c?.credential_slots) ? c.credential_slots.map(String) : [],
+    enabled: Boolean(c?.enabled),
+    configured: Boolean(c?.configured),
+    read_only: true,
+    grants_readiness: false,
+    zero_secret_values: true,
+    health: String(c?.health || 'disabled'),
+    auth_status: String(c?.auth_status || 'unconfigured'),
+    reason: String(c?.reason || ''),
+  }));
+
+  const rawProviders = Array.isArray(secretsDoc?.providers) ? secretsDoc.providers : [];
+  const safeProviders = rawProviders.map((p) => ({
+    provider: String(p?.provider || ''),
+    display_name: String(p?.display_name || p?.provider || ''),
+    auth_status: String(p?.auth_status || 'unconfigured'),
+    principal: String(p?.principal || ''),
+    account_id: String(p?.account_id || ''),
+    context: String(p?.context || ''),
+    detail: String(p?.detail || ''),
+    in_memory_only: true,
+    secrets_hidden: true,
+  }));
+
+  const cbomSignals = Array.isArray(cbomDoc?.cbom_signals)
+    ? cbomDoc.cbom_signals
+    : telemetrySignals.filter((s) => s?.kind === 'cbom_algorithm' || s?.kind === 'tls_policy' || s?.kind === 'crypto_weakness');
+
+  const alertSignals = telemetrySignals.filter(
+    (s) => s?.kind === 'crypto_weakness' || s?.kind === 'slo_burn' || s?.kind === 'error_rate' || s?.kind === 'latency' || s?.severity === 'critical' || s?.severity === 'high',
+  );
+
+  return {
+    available: Boolean(statusDoc || obsDoc || connectorsDoc || policyDoc),
+    read_only: true,
+    grants_readiness: false,
+    authority_boundary: 'External observation · Does not establish Decapod proof',
+    anchor: {
+      repo_id: String(obsDoc?.anchor?.repo_id || statusDoc?.anchor?.repo_id || rawCorpus.repo_id || ''),
+      commit_sha: normHead,
+      hash_alg: String(obsDoc?.anchor?.hash_alg || (normHead.length === 64 ? 'sha256' : normHead.length === 40 ? 'sha1' : '')),
+      branch: String(obsDoc?.anchor?.branch || statusDoc?.anchor?.branch || rawCorpus.mesh?.default_branch || ''),
+      tag: String(obsDoc?.anchor?.tag || statusDoc?.anchor?.tag || ''),
+    },
+    extensions: Array.isArray(statusDoc?.extensions) ? statusDoc.extensions : (Array.isArray(obsDoc?.extensions) ? obsDoc.extensions : []),
+    observation: {
+      health: String(obsDoc?.health || 'unconfigured'),
+      iac_locations: iacLocations,
+      ci_runs: ciRuns,
+      runtime_deployments: runtimeDeployments,
+      telemetry_signals: telemetrySignals,
+      alert_signals: alertSignals,
+      correlations,
+      summary: obsDoc?.summary || {
+        iac_count: iacLocations.length,
+        ci_run_count: ciRuns.length,
+        runtime_count: runtimeDeployments.length,
+        telemetry_count: telemetrySignals.length,
+        correlation_count: correlations.length,
+      },
+    },
+    cbom: {
+      status: cbomSignals.length > 0 || (cbomDoc?.algorithms?.length > 0) ? 'observed' : 'none_detected',
+      algorithms: Array.isArray(cbomDoc?.algorithms) ? [...cbomDoc.algorithms] : (Array.isArray(obsDoc?.summary?.cbom_algorithms) ? [...obsDoc.summary.cbom_algorithms] : []),
+      weak_findings: Number(cbomDoc?.weak_findings ?? obsDoc?.summary?.weak_crypto_findings ?? 0),
+      quantum_safe_count: Number(cbomDoc?.quantum_safe_count ?? obsDoc?.summary?.quantum_safe_findings ?? 0),
+      signals: cbomSignals,
+    },
+    byComponent,
+    driftRings,
+    connectors: safeConnectors,
+    vaultBridge: {
+      enabled: Boolean(secretsDoc?.enabled),
+      unavailable_in_remote_view: Boolean(secretsDoc?.unavailable_in_remote_view),
+      in_memory_only: true,
+      zero_disk_writes: true,
+      providers: safeProviders,
+    },
+    delivery: {
+      policy: policyDoc?.policy || null,
+      effective_mode: effectiveMode,
+      mutations_allowed: Boolean(policyDoc?.mutations_allowed),
+      hooks_allowed: Boolean(policyDoc?.hooks_allowed),
+      kill_switch_active: Boolean(policyDoc?.policy?.kill_switch_active || policyDoc?.emergency_stop),
+      hooks_paused: Boolean(policyDoc?.policy?.hooks_paused),
+      adapters: Array.isArray(adaptersDoc?.adapters) ? adaptersDoc.adapters : [],
+      receipts: Array.isArray(receiptsDoc?.receipts) ? receiptsDoc.receipts : [],
+      chain_valid: receiptsDoc?.chain_valid ?? true,
+      custody_arc: custodyArc,
+    },
+  };
+}
+
+function normalizeDiscoveryIllumination(rawCorpus, components, governanceTruth, sdlcModel, remoteReadOnly) {
+  const doc = rawCorpus.discovery_illumination && typeof rawCorpus.discovery_illumination === 'object'
+    ? rawCorpus.discovery_illumination
+    : null;
+  if (doc) {
+    return {
+      ...doc,
+      _synthesized: false,
+      read_only: true,
+      grants_readiness: false,
+      zero_yaml_required: true,
+      remote_view_read_only: Boolean(remoteReadOnly || doc.remote_view_read_only),
+      languages: Array.isArray(doc.languages) ? doc.languages : [],
+      iac_stacks: Array.isArray(doc.iac_stacks) ? doc.iac_stacks : [],
+      secret_key_references: Array.isArray(doc.secret_key_references) ? doc.secret_key_references : [],
+      recommended_connectors: Array.isArray(doc.recommended_connectors) ? doc.recommended_connectors : [],
+    };
+  }
+
+  const byLang = new Map();
+  let totalFiles = 0;
+  for (const c of components) {
+    const lang = String(c.language || 'unknown');
+    totalFiles += Number(c.fileCount || 0);
+    if (lang && lang !== 'unknown') {
+      const prev = byLang.get(lang) || { language: lang, file_count: 0, bytes: 0 };
+      prev.file_count += Number(c.fileCount || 0);
+      prev.bytes += Number(c.sourceBytes || 0);
+      byLang.set(lang, prev);
+    }
+  }
+  const languages = [...byLang.values()].sort((a, b) => b.file_count - a.file_count);
+  const byStack = new Map();
+  for (const loc of sdlcModel?.observation?.iac_locations || []) {
+    const k = String(loc?.kind || 'iac');
+    const prev = byStack.get(k) || { kind: k, label: k, category: 'iac', count: 0, sample_paths: [] };
+    prev.count += 1;
+    if (loc?.path && prev.sample_paths.length < 4 && !prev.sample_paths.includes(loc.path)) {
+      prev.sample_paths.push(loc.path);
+    }
+    byStack.set(k, prev);
+  }
+  return {
+    schema_version: 'darkmatter.discovery_illumination.v1',
+    _synthesized: true,
+    read_only: true,
+    grants_readiness: false,
+    zero_egress: true,
+    zero_yaml_required: true,
+    remote_view_read_only: Boolean(remoteReadOnly),
+    authority_boundary: 'Client-side read-only synthesis. Does not establish Decapod proof.',
+    observed_at: new Date().toISOString(),
+    compute_ms: 0,
+    repository: String(rawCorpus.repository || rawCorpus.repo_key || ''),
+    anchor: sdlcModel?.anchor || { repo_id: String(rawCorpus.repo_id || ''), commit_sha: String(rawCorpus.head_sha || '') },
+    total_committed_files: totalFiles,
+    languages,
+    iac_stacks: [...byStack.values()],
+    ci_pipelines: {
+      workflow_count: (sdlcModel?.observation?.iac_locations || []).filter((l) => l.relation_kind === 'ci_validates').length,
+      workflows: [],
+      exact_head_receipts: Number(sdlcModel?.observation?.summary?.exact_head_receipts || 0),
+      stale_behind_head_count: Number(sdlcModel?.observation?.summary?.stale_behind_head_count || 0),
+      status: (sdlcModel?.observation?.ci_runs?.length || 0) > 0 ? 'observed' : 'unconfigured',
+    },
+    migration_count: (sdlcModel?.observation?.iac_locations || []).filter((l) => l.kind === 'sql_migration').length,
+    migration_samples: [],
+    cbom_posture: {
+      status: sdlcModel?.cbom?.status || 'none_detected',
+      algorithms: sdlcModel?.cbom?.algorithms || [],
+      weak_findings: Number(sdlcModel?.cbom?.weak_findings || 0),
+      quantum_safe_count: Number(sdlcModel?.cbom?.quantum_safe_count || 0),
+      total_signals: (sdlcModel?.cbom?.signals || []).length,
+    },
+    secret_key_references: [],
+    decapod_governance: {
+      initialized: Boolean(governanceTruth?.available),
+      has_config_toml: Boolean(governanceTruth?.proofSummary?.proof_contract),
+      has_governance_json: Boolean(governanceTruth?.plans?.length > 0 || governanceTruth?.proofSummary?.receipt_id),
+      has_living_specs: Boolean(governanceTruth?.livingSpecs?.length > 0),
+      spec_count: governanceTruth?.livingSpecs?.length || 0,
+      has_sqlite_store: Boolean(governanceTruth?.available && governanceTruth?.sourceMode === 'local_sqlite'),
+      readiness_status: governanceTruth?.available ? 'initialized' : 'uninitialized',
+      cli_handoff: '',
+      explanation: governanceTruth?.available
+        ? 'Governed repository metadata observed.'
+        : 'Structural preview active without governance metadata.',
+    },
+    recommended_connectors: [],
+    delivery_policy: {
+      effective_mode: sdlcModel?.delivery?.effective_mode || 'observe_only',
+      mutations_allowed: false,
+      hooks_allowed: false,
+      adapter_count: (sdlcModel?.delivery?.adapters || []).length,
+    },
+  };
+}
+
+function activityCount(value) {
+  return Number.isSafeInteger(value) && value >= 0 ? value : null;
+}
+
+
+function sumActivity(total, value) {
+  return total === null || activityCount(value) === null ? null : activityCount(total + value);
+}
+
+export function contributionActivity(unit) {
+  const delta = `+${activityCount(unit.additions) ?? '?'}/-${activityCount(unit.deletions) ?? '?'}`;
+  const listed = Array.isArray(unit.files_changed) ? unit.files_changed.length : 0;
+  const files = activityCount(unit.files_changed_count);
+  if (files !== null && files < listed) return { delta, files: null, scope: 'file count conflict' };
+  const scope = files !== null ? `${files} files`
+    : listed ? `${listed} paths listed, total unknown` : 'file count unavailable';
+  return { delta, files, scope };
+}
+
+export function normalizeCorpus(rawCorpus) {
+  if (!rawCorpus || typeof rawCorpus !== 'object') {
+    throw new Error('normalizeCorpus requires a valid corpus payload');
+  }
+  const repoKey = String(rawCorpus.repo_key || 'unknown');
+  const repoId = String(rawCorpus.repo_id || repoKey);
+  const repository = String(rawCorpus.repository || repoKey);
+  const headSha = String(rawCorpus.head_sha || 'unknown');
+  const headShort = String(rawCorpus.head_short || headSha.slice(0, 8));
+
+  const rawComponents = Array.isArray(rawCorpus.mesh?.components) ? rawCorpus.mesh.components : [];
+  const rawEdges = Array.isArray(rawCorpus.mesh?.edges) ? rawCorpus.mesh.edges : [];
+
+  const supplied = rawCorpus.metrics?.code_graph;
+  const cg = supplied?.edge_filter_rule === IMPORT_POLICY ? supplied : {};
+  const fourReality = rawCorpus.metrics?.four_reality || {};
+  const rawBindings = Array.isArray(rawCorpus.overlay?.bindings) ? rawCorpus.overlay.bindings : [];
+  const contributions = Array.isArray(rawCorpus.contributions) ? rawCorpus.contributions : [];
+  const fileDetails = rawCorpus.file_details || {};
+
+
+  const modMetricByShort = new Map();
+  for (const m of Array.isArray(cg.modules) ? cg.modules : []) {
+    const sid = stripCanonicalPrefix(m.id || m.canonical_id);
+    if (sid) modMetricByShort.set(sid, m);
+  }
+
+
+  const postureByShort = new Map();
+  for (const stateKey of ['verified_current', 'proven_stale', 'intended_unobserved', 'observed_unproven']) {
+    const bucket = fourReality[stateKey];
+    const ids = Array.isArray(bucket?.entity_ids) ? bucket.entity_ids : [];
+    for (const eid of ids) {
+      postureByShort.set(stripCanonicalPrefix(eid), stateKey);
+    }
+  }
+
+
+  const bindingByShort = new Map();
+  for (const b of rawBindings) {
+    const sid = stripCanonicalPrefix(b.component_id);
+    if (sid) bindingByShort.set(sid, b);
+  }
+
+
+  const churnByShort = new Map();
+  for (const u of contributions) {
+    for (const rawCid of u.component_ids || []) {
+      const sid = stripCanonicalPrefix(rawCid);
+      const ex = churnByShort.get(sid) || {
+        count: 0,
+        checkpoints: 0,
+        unlinked: 0,
+        additions: 0,
+        deletions: 0,
+        lastRev: null,
+        lastClock: null,
+        contributionIds: [],
+      };
+      ex.count++;
+      if (u.checkpoint_count > 0) ex.checkpoints += u.checkpoint_count;
+      else ex.unlinked++;
+      ex.additions = sumActivity(ex.additions, u.additions);
+      ex.deletions = sumActivity(ex.deletions, u.deletions);
+      ex.lastRev = u.source_short || u.source_rev;
+      ex.lastClock = u.source_clock;
+      ex.contributionIds.push(u.id);
+      churnByShort.set(sid, ex);
+    }
+  }
+
+
+  const compById = new Map();
+  const endpointIds = new Map();
+  const components = [];
+  for (const raw of rawComponents) {
+    const shortId = stripCanonicalPrefix(raw.id || raw.canonical_id);
+    if (!shortId || compById.has(shortId)) continue;
+    const canonicalId = raw.canonical_id || `${repository}::codebase_component::${shortId}`;
+    const files = Array.isArray(raw.files) ? [...raw.files].sort(cmpAscii) : [];
+    const fileCount = Math.max(files.length, Number(raw.file_count) || 0);
+    const sourceBytes = Number(raw.source_bytes || 0);
+    const metric = modMetricByShort.get(shortId) || null;
+    const binding = bindingByShort.get(shortId) || null;
+    const churn = churnByShort.get(shortId) || null;
+    const posture = postureByShort.get(shortId) || 'observed_unproven';
+
+    const topSymbols = [];
+    for (const fp of files) {
+      const fd = fileDetails[fp];
+      if (fd && Array.isArray(fd.symbols)) {
+        for (const sym of fd.symbols.slice(0, 4)) {
+          if (topSymbols.length < 12) {
+            topSymbols.push({ ...sym, file: fp });
+          }
+        }
+      }
+    }
+
+    const comp = {
+      shortId,
+      canonicalId,
+      path: raw.path || shortId,
+      name: raw.name || shortId,
+      layer: raw.layer || 'core',
+      language: raw.language || 'unknown',
+      files,
+      fileCount,
+      sourceBytes,
+      radius: Number((0.46 + Math.min(0.72, Math.log10(Math.max(100, sourceBytes)) * 0.12)).toFixed(4)),
+      communityId: '',
+      communityIndex: 0,
+      ca: metric?.ca ?? 0,
+      ce: metric?.ce ?? 0,
+      instability: metric?.instability ?? null,
+      cb_dir: Number(metric?.cb_dir ?? 0),
+      cb_undir: Number(metric?.cb_undir ?? 0),
+      inScc: Boolean(metric?.in_scc),
+      sccId: null,
+      sccMembers: [],
+      inDegree: 0,
+      outDegree: 0,
+      totalDegree: 0,
+      inNeighbors: [],
+      outNeighbors: [],
+      fourRealityPosture: posture,
+      binding,
+      isGoverned: Boolean(binding),
+      linkedTasks: Array.isArray(binding?.linked_tasks) ? [...binding.linked_tasks] : [],
+      linkedSpecs: Array.isArray(binding?.linked_specs) ? [...binding.linked_specs] : [],
+      churnCount: churn?.count ?? 0,
+      churnCheckpoints: churn?.checkpoints ?? 0,
+      churnAdditions: churn?.additions ?? null,
+      churnDeletions: churn?.deletions ?? null,
+      lastTouchedRev: churn?.lastRev ?? null,
+      lastTouchedClock: churn?.lastClock ?? null,
+      contributionIds: churn?.contributionIds ?? [],
+      isBaseline: !churn || churn.count === 0,
+      topSymbols,
+      pos: [0, 0, 0],
+      rawSpectral: [0, 0, 0],
+      phi: 0,
+      dagLayer: 0,
+    };
+    compById.set(shortId, comp);
+    for (const id of [shortId, raw.id, canonicalId]) {
+      if (typeof id !== 'string' || !id) continue;
+      endpointIds.set(id, endpointIds.has(id) && endpointIds.get(id) !== shortId ? null : shortId);
+    }
+    components.push(comp);
+  }
+  components.sort((a, b) => cmpAscii(a.shortId, b.shortId));
+
+
+  const sdpByPair = new Map();
+  for (const v of Array.isArray(cg.sdp_violations) ? cg.sdp_violations : []) {
+    const f = stripCanonicalPrefix(v.from);
+    const t = stripCanonicalPrefix(v.to);
+    if (f && t) sdpByPair.set(`${f}->${t}`, v);
+  }
+
+
+  const edgeByKey = new Map();
+  const edges = [];
+  function resolveEndpoint(short, canonical) {
+    const shortId = endpointIds.get(short);
+    const canonicalId = endpointIds.get(canonical);
+    if (short && canonical && shortId !== canonicalId) return null;
+    return canonicalId || shortId || null;
+  }
+  for (const raw of rawEdges) {
+    const from = resolveEndpoint(raw.from, raw.from_canonical_id);
+    const to = resolveEndpoint(raw.to, raw.to_canonical_id);
+    if (!from || !to || !compById.has(from) || !compById.has(to)) continue;
+    const edgeKind = relationshipKind(raw.edge_kind);
+    const key = makeEdgeKey(from, to, edgeKind);
+    if (edgeByKey.has(key)) {
+      mergeRelationship(edgeByKey.get(key),raw);
+      continue;
+    }
+    const isCodeEdge = edgeKind === 'import';
+    const sdpEntry = isCodeEdge && sdpByPair.get(`${from}->${to}`) || null;
+    const edge = {
+      key,
+      edgeId: raw.edge_id || `cb:${key}`,
+      from,
+      to,
+      fromCanonical: compById.get(from).canonicalId,
+      toCanonical: compById.get(to).canonicalId,
+      edgeKind,
+      basis: String(raw.basis || 'observed'),
+      weight: Number(raw.weight || 1),
+      evidenceRefs: Array.isArray(raw.evidence_refs) ? [...raw.evidence_refs] : [],
+      isCodeEdge,
+      isSccEdge: false,
+      sccId: null,
+      isSdpViolation: Boolean(sdpEntry),
+      deltaI: sdpEntry?.delta_i ?? null,
+      iFrom: sdpEntry?.i_from ?? compById.get(from).instability,
+      iTo: sdpEntry?.i_to ?? compById.get(to).instability,
+      fromCommunity: '',
+      toCommunity: '',
+      isInterCommunity: false,
+    };
+    edgeByKey.set(key, edge);
+    edges.push(edge);
+  }
+  edges.sort((a, b) => cmpAscii(a.key, b.key));
+
+
+  const inNbrMap = new Map(components.map((c) => [c.shortId, new Set()]));
+  const outNbrMap = new Map(components.map((c) => [c.shortId, new Set()]));
+  for (const e of edges) {
+    if (e.isCodeEdge && e.from !== e.to) {
+      outNbrMap.get(e.from).add(e.to);
+      inNbrMap.get(e.to).add(e.from);
+    }
+  }
+  for (const c of components) {
+    c.inNeighbors = [...inNbrMap.get(c.shortId)].sort(cmpAscii);
+    c.outNeighbors = [...outNbrMap.get(c.shortId)].sort(cmpAscii);
+    c.inDegree = c.inNeighbors.length;
+    c.outDegree = c.outNeighbors.length;
+    c.totalDegree = c.inDegree + c.outDegree;
+  }
+
+
+  const codeEdges = edges.filter((e) => e.isCodeEdge);
+  const topoStats = computeGraphTopologyStats(
+    components.map((c) => c.shortId),
+    codeEdges,
+  );
+
+
+  const sccs = topoStats.sccs.map((s, idx) => ({
+    id: s.id,
+    index: idx,
+    members: s.members,
+    size: s.members.length,
+    edgeKeys: [],
+  }));
+  const sccByComp = new Map();
+  for (const s of sccs) {
+    for (const m of s.members) sccByComp.set(m, s);
+  }
+  for (const c of components) {
+    const s = sccByComp.get(c.shortId) || null;
+    c.inScc = Boolean(s);
+    c.sccId = s ? s.id : null;
+    c.sccMembers = s ? [...s.members] : [];
+
+    if (!modMetricByShort.has(c.shortId)) {
+      c.ca = c.inDegree;
+      c.ce = c.outDegree;
+      c.instability = topoStats.instability.get(c.shortId) ?? null;
+      c.cb_dir = topoStats.cbDir.get(c.shortId) ?? 0;
+    } else {
+      const m = modMetricByShort.get(c.shortId);
+      const zeroOrMissing = !m || (
+        (m.ca === undefined && m.ce === undefined) ||
+        (Number(m.ca) === 0 && Number(m.ce) === 0)
+      );
+      if (zeroOrMissing && c.totalDegree > 0) {
+        c.ca = c.inDegree;
+        c.ce = c.outDegree;
+        if (c.instability === null || c.instability === undefined) {
+          c.instability = topoStats.instability.get(c.shortId) ?? null;
+        }
+      }
+    }
+  }
+  for (const e of edges) {
+    const sf = sccByComp.get(e.from);
+    const st = sccByComp.get(e.to);
+    if (sf && st && sf.id === st.id && e.isCodeEdge) {
+      e.isSccEdge = true;
+      e.sccId = sf.id;
+      sf.edgeKeys.push(e.key);
+    }
+    if (!e.isSdpViolation && e.isCodeEdge && e.from !== e.to) {
+      const cf = compById.get(e.from);
+      const ct = compById.get(e.to);
+      if (cf.instability !== null && ct.instability !== null && ct.instability - cf.instability > 1e-6) {
+        e.isSdpViolation = true;
+        e.deltaI = Number((ct.instability - cf.instability).toFixed(6));
+      }
+    }
+  }
+
+
+  const communities = buildArchitecturalFormations(components, edges, rawCorpus);
+  const communityById = new Map(communities.map((cm) => [cm.id, cm]));
+  const communityByComp = new Map();
+  for (const cm of communities) {
+    for (const cid of cm.componentIds) {
+      const c = compById.get(cid);
+      if (c) {
+        c.communityId = cm.id;
+        c.communityIndex = cm.index;
+      }
+      communityByComp.set(cid, cm.id);
+    }
+  }
+
+
+  const bundleMap = new Map();
+  for (const e of edges) {
+    e.fromCommunity = communityByComp.get(e.from) || '';
+    e.toCommunity = communityByComp.get(e.to) || '';
+    e.isInterCommunity = Boolean(e.fromCommunity && e.toCommunity && e.fromCommunity !== e.toCommunity);
+    if (e.isInterCommunity) {
+      const bKey = `${e.fromCommunity}->${e.toCommunity}`;
+      const ex = bundleMap.get(bKey) || {
+        key: bKey,
+        fromCommunity: e.fromCommunity,
+        toCommunity: e.toCommunity,
+        edgeKeys: [],
+        weight: 0,
+        sccCount: 0,
+        sdpCount: 0,
+      };
+      ex.edgeKeys.push(e.key);
+      ex.weight += e.weight;
+      if (e.isSccEdge) ex.sccCount++;
+      if (e.isSdpViolation) ex.sdpCount++;
+      bundleMap.set(bKey, ex);
+    }
+  }
+  const bundles = [...bundleMap.values()].sort((a, b) => cmpAscii(a.key, b.key));
+
+
+  const radiusByComp = new Map(components.map((c) => [c.shortId, c.radius]));
+  const fullLayout = layoutGraph3D({
+    sortedIds: components.map((c) => c.shortId),
+    edges,
+    communityByComp,
+    radiusByComp,
+    seedKey: `dm:${repoKey}:${headShort}`,
+    spreadScale: 1.0,
+    yScale: 3.8,
+    minNodeGap: 1.75,
+  });
+
+
+  const fullOrder = computeTarjanOrderFromParts(
+    components.map((c) => c.shortId),
+    edges,
+    compById,
+  );
+
+  for (const c of components) {
+    c.pos = fullLayout.positions.get(c.shortId) || [0, 0, 0];
+    c.rawSpectral = fullLayout.rawSpectral.get(c.shortId) || [0, 0, 0];
+    c.phi = fullLayout.potentials.get(c.shortId) ?? 0;
+    c.dagLayer = fullOrder.layerOfId.get(c.shortId) ?? 0;
+  }
+  for (const cm of communities) {
+    const geom = fullLayout.communityGeometry.get(cm.id);
+    if (geom) {
+      cm.centroid = geom.centroid;
+      cm.radius = geom.radius;
+      cm.hull2D = geom.hull2D;
+    }
+    cm.sccCount = sccs.filter((s) => s.members.some((m) => communityByComp.get(m) === cm.id)).length;
+    cm.sdpCount = edges.filter((e) => e.isSdpViolation && e.fromCommunity === cm.id).length;
+  }
+
+
+  const historyEpochs = rawCorpus.history_epochs || {
+    epoch_count: 0,
+    total_governed_commits_exact: null,
+    total_indexed_commits: null,
+    coverage_ratio: null,
+    epochs: [],
+  };
+  const epochCoverage = workspaceEpochCoverage(rawCorpus.history_epochs, rawCorpus.source_free === true);
+  const sourceFree = epochCoverage.source_free;
+  const epochs = Array.isArray(historyEpochs.epochs) ? historyEpochs.epochs : [];
+
+  const scalarRanges = {
+    betweenness_cb: {
+      min: 0,
+      max: Math.max(1e-6, ...components.map((c) => c.cb_dir || 0)),
+    },
+    sdp_instability: { min: 0, max: 1 },
+    observed_churn: {
+      min: 0,
+      max: Math.max(1, ...components.map((c) => c.churnCount || 0)),
+    },
+  };
+
+  return {
+    repoKey,
+    repoId,
+    repository,
+    ref: rawCorpus.ref || 'HEAD',
+    headSha,
+    headShort,
+    treeSha: rawCorpus.mesh?.revision?.tree_sha || '',
+    repoScope: rawCorpus.mesh?.repo_scope || '',
+    headDependencies: exactDependencyGraph(rawCorpus.mesh, repository, rawCorpus.mesh?.repo_scope, headSha, rawCorpus.mesh?.revision?.tree_sha),
+    extractedAt: rawCorpus.extracted_at || null,
+    anchor: sourceFree ? null : rawCorpus.anchor || null,
+    components,
+    compById,
+    edges,
+    edgeByKey,
+    bundles,
+    communities,
+    communityById,
+    sccs,
+    sdpViolations: edges.filter((e) => e.isSdpViolation),
+    overlay: rawCorpus.overlay || { status: 'unavailable', bindings: [] },
+    sourceFree,
+    metrics: rawCorpus.metrics || {},
+    codeGraph: {
+      ...cg,
+      edge_filter_rule: IMPORT_POLICY,
+      v: components.length,
+      e_dir: cg.e_dir ?? topoStats.e_dir,
+      e_undir: cg.e_undir ?? topoStats.e_undir,
+      beta_0: cg.beta_0 ?? topoStats.beta_0,
+      beta_1: cg.beta_1 ?? topoStats.beta_1,
+      scc_count: sccs.length,
+      sdp_count: edges.filter((e) => e.isSdpViolation).length,
+    },
+    fourReality: {
+      intended_unobserved: fourReality.intended_unobserved || { count: 0, entity_ids: [] },
+      observed_unproven: fourReality.observed_unproven || { count: components.length, entity_ids: [] },
+      proven_stale: fourReality.proven_stale || { count: 0, entity_ids: [] },
+      verified_current: fourReality.verified_current || { count: 0, entity_ids: [] },
+    },
+    contributions,
+    historyEpochs: { ...historyEpochs, coverage: epochCoverage },
+    epochs,
+    fileDetails,
+    verificationStatus: rawCorpus.verification_status || {
+      validation: { channel: 'validation', status: 'observed', note: 'Validation channel.' },
+      formal_anneal: { channel: 'formal_anneal', status: 'provider_not_configured', note: 'Formal Anneal provider not configured.' },
+      bounded_anomaly_tear: { channel: 'bounded_anomaly_tear', status: 'provider_not_configured', note: 'Anomaly Tear provider not configured.' },
+    },
+    coverage: rawCorpus.coverage || {},
+    scalarRanges,
+    layout: fullLayout,
+    bounds: fullLayout.bounds,
+    ...(() => {
+      const remoteReadOnly = Boolean(
+        rawCorpus.remote_read_only ||
+        rawCorpus.health?.remote_view_enabled ||
+        rawCorpus.discovery_illumination?.remote_view_read_only,
+      );
+      const governanceTruth = normalizeGovernanceTruth(rawCorpus, headSha, compById);
+      const sdlc = normalizeSDLCObservation(rawCorpus, headSha, epochs, compById, governanceTruth);
+      const discovery = normalizeDiscoveryIllumination(rawCorpus, components, governanceTruth, sdlc, remoteReadOnly);
+      return {
+        remoteReadOnly,
+        governanceTruth,
+        sdlc,
+        discovery,
+        tasks: governanceTruth.tasks,
+      };
+    })(),
+    raw: rawCorpus,
+  };
+}
+
+export function computeSliceLayout(model, componentIds, options = {}) {
+  const sortedIds = [...new Set(componentIds)]
+    .filter((id) => model.compById.has(id))
+    .sort(cmpAscii);
+
+  if (sortedIds.length === 0) {
+    return {
+      positions: new Map(),
+      rawSpectral: new Map(),
+      potentials: new Map(),
+      sccs: [],
+      condensationLayers: 1,
+      communities: new Map(),
+      bounds: { min: [0, 0, 0], max: [0, 0, 0], center: [0, 0, 0], radius: 2 },
+      procrustes: null,
+    };
+  }
+
+
+  const cutSet = new Set(options.cutEdgeKeys || []);
+  if (sortedIds.length === model.components.length && cutSet.size === 0 && !options.forceRecompute) {
+    return {
+      positions: new Map(model.components.map((c) => [c.shortId, [...c.pos]])),
+      rawSpectral: new Map(model.components.map((c) => [c.shortId, [...c.rawSpectral]])),
+      potentials: new Map(model.components.map((c) => [c.shortId, c.phi])),
+      sccs: model.sccs,
+      condensationLayers: model.layout.condensationLayers,
+      communities: model.layout.communityGeometry,
+      bounds: model.bounds,
+      procrustes: null,
+    };
+  }
+
+  const idSet = new Set(sortedIds);
+  const sliceEdges = model.edges.filter(
+    (e) => idSet.has(e.from) && idSet.has(e.to) && !cutSet.has(e.key),
+  );
+  const communityByComp = new Map(sortedIds.map((id) => [id, model.compById.get(id).communityId]));
+  const radiusByComp = new Map(sortedIds.map((id) => [id, model.compById.get(id).radius]));
+
+
+  const local = layoutGraph3D({
+    sortedIds,
+    edges: sliceEdges,
+    communityByComp,
+    radiusByComp,
+    seedKey: `slice:${model.repoKey}:${sortedIds.join(',')}:${cutSet.size}`,
+    spreadScale: sortedIds.length <= 12 ? 1.25 : 1.08,
+    yScale: 3.2,
+    minNodeGap: 2.05,
+  });
+
+
+
+  let procrustes = null;
+  if (options.alignToParent !== false && sortedIds.length >= 3) {
+    const parentPos = new Map(sortedIds.map((id) => [id, model.compById.get(id).pos]));
+    procrustes = alignLayoutProcrustes(parentPos, local.positions, sortedIds);
+
+    let mx = 0;
+    let mz = 0;
+    for (const id of sortedIds) {
+      const a = procrustes.alignedPositions.get(id) || local.positions.get(id);
+      mx += a[0];
+      mz += a[2];
+    }
+    mx /= sortedIds.length;
+    mz /= sortedIds.length;
+    for (const id of sortedIds) {
+      const a = procrustes.alignedPositions.get(id) || local.positions.get(id);
+      const origY = local.positions.get(id)[1];
+      local.positions.set(id, [
+        Number((a[0] - mx).toFixed(4)),
+        origY,
+        Number((a[2] - mz).toFixed(4)),
+      ]);
+    }
+
+    const byComm = new Map();
+    for (const id of sortedIds) {
+      const cm = communityByComp.get(id);
+      if (!byComm.has(cm)) byComm.set(cm, []);
+      byComm.get(cm).push(id);
+    }
+    local.communityGeometry.clear();
+    for (const [cm, members] of byComm.entries()) {
+      let cx = 0;
+      let cy = 0;
+      let cz = 0;
+      const pts2D = [];
+      for (const id of members) {
+        const p = local.positions.get(id);
+        cx += p[0];
+        cy += p[1];
+        cz += p[2];
+        pts2D.push([p[0], p[2]]);
+      }
+      cx /= members.length;
+      cy /= members.length;
+      cz /= members.length;
+      let maxR = 1.5;
+      for (const id of members) {
+        const p = local.positions.get(id);
+        maxR = Math.max(maxR, Math.hypot(p[0] - cx, p[2] - cz) + (radiusByComp.get(id) ?? 0.65) + 0.85);
+      }
+      local.communityGeometry.set(cm, {
+        componentIds: members,
+        centroid: [Number(cx.toFixed(4)), Number(cy.toFixed(4)), Number(cz.toFixed(4))],
+        radius: Number(maxR.toFixed(4)),
+        hull2D: computePaddedHull2D(pts2D, 1.3),
+      });
+    }
+    const min = [Infinity, Infinity, Infinity];
+    const max = [-Infinity, -Infinity, -Infinity];
+    for (const p of local.positions.values()) {
+      for (let k = 0; k < 3; k++) {
+        if (p[k] < min[k]) min[k] = p[k];
+        if (p[k] > max[k]) max[k] = p[k];
+      }
+    }
+    local.bounds = {
+      min,
+      max,
+      center: [
+        Number(((min[0] + max[0]) * 0.5).toFixed(4)),
+        Number(((min[1] + max[1]) * 0.5).toFixed(4)),
+        Number(((min[2] + max[2]) * 0.5).toFixed(4)),
+      ],
+      radius: Math.max(
+        2.5,
+        Number((Math.hypot(max[0] - min[0], max[1] - min[1], max[2] - min[2]) * 0.5).toFixed(4)),
+      ),
+    };
+  }
+
+  return {
+    positions: local.positions,
+    rawSpectral: local.rawSpectral,
+    potentials: local.potentials,
+    sccs: local.sccs,
+    condensationLayers: local.condensationLayers,
+    communities: local.communityGeometry,
+    bounds: local.bounds,
+    procrustes,
+  };
+}
+
+function computeTarjanOrderFromParts(componentIds, sliceEdges, compById) {
+  const sortedIds = [...new Set(componentIds)].sort(cmpAscii);
+  const idSet = new Set(sortedIds);
+
+
+  const outSet = new Map(sortedIds.map((id) => [id, new Set()]));
+  const inSet = new Map(sortedIds.map((id) => [id, new Set()]));
+  for (const e of sliceEdges) {
+    if (e.edgeKind !== 'import' || !idSet.has(e.from) || !idSet.has(e.to)) continue;
+    outSet.get(e.from).add(e.to);
+    inSet.get(e.to).add(e.from);
+  }
+  const outAdj = new Map(sortedIds.map((id) => [id, [...outSet.get(id)].sort(cmpAscii)]));
+  const sccs = computeIterativeTarjanSCCs(sortedIds, outAdj);
+
+
+  const superOf = new Map();
+  const membersOf = new Map();
+  for (const s of sccs) {
+    membersOf.set(s.id, [...s.members]);
+    for (const m of s.members) superOf.set(m, s.id);
+  }
+  for (const id of sortedIds) {
+    if (!superOf.has(id)) {
+      const sid = `node:${id}`;
+      superOf.set(id, sid);
+      membersOf.set(sid, [id]);
+    }
+  }
+
+  const dagNodes = [...membersOf.keys()].sort(cmpAscii);
+
+
+
+
+  const provToCons = new Map(dagNodes.map((u) => [u, new Set()]));
+  const depCount = new Map(dagNodes.map((u) => [u, 0]));
+  const depPairs = new Set();
+
+  for (const u of sortedIds) {
+    const su = superOf.get(u);
+    for (const v of outAdj.get(u) || []) {
+      const sv = superOf.get(v);
+      if (sv && sv !== su) {
+        const pk = `${sv}=>${su}`;
+        if (!depPairs.has(pk)) {
+          depPairs.add(pk);
+          provToCons.get(sv).add(su);
+          depCount.set(su, (depCount.get(su) || 0) + 1);
+        }
+      }
+    }
+  }
+
+
+  const layerOfSuper = new Map(dagNodes.map((u) => [u, 0]));
+  const remaining = new Map(depCount);
+  const ready = dagNodes.filter((u) => (remaining.get(u) || 0) === 0);
+
+  const superSortKey = (su) => {
+    const ms = membersOf.get(su) || [];
+    const c = compById.get(ms[0]);
+    const commIdx = c?.communityIndex ?? 99;
+    const inst = c?.instability ?? 0.5;
+    return { layer: layerOfSuper.get(su) || 0, isScc: ms.length > 1 ? 0 : 1, commIdx, inst, id: su };
+  };
+  const cmpSuper = (a, b) => {
+    const ka = superSortKey(a);
+    const kb = superSortKey(b);
+    return (
+      (ka.layer - kb.layer) ||
+      (ka.commIdx - kb.commIdx) ||
+      (ka.isScc - kb.isScc) ||
+      (ka.inst - kb.inst) ||
+      cmpAscii(ka.id, kb.id)
+    );
+  };
+
+  const topoSupers = [];
+  const visitedSuper = new Set();
+  while (ready.length > 0) {
+    ready.sort(cmpSuper);
+    const cur = ready.shift();
+    if (visitedSuper.has(cur)) continue;
+    visitedSuper.add(cur);
+    topoSupers.push(cur);
+    const curLayer = layerOfSuper.get(cur) || 0;
+    for (const next of provToCons.get(cur) || []) {
+      if ((layerOfSuper.get(next) || 0) < curLayer + 1) {
+        layerOfSuper.set(next, curLayer + 1);
+      }
+      const nd = (remaining.get(next) || 0) - 1;
+      remaining.set(next, nd);
+      if (nd <= 0 && !visitedSuper.has(next)) {
+        ready.push(next);
+      }
+    }
+  }
+  for (const su of dagNodes) {
+    if (!visitedSuper.has(su)) topoSupers.push(su);
+  }
+
+  const orderedIds = [];
+  const layerOfId = new Map();
+  const sccBlocks = [];
+  for (const su of topoSupers) {
+    const ms = [...(membersOf.get(su) || [])];
+
+    ms.sort((a, b) => {
+      const ia = compById.get(a)?.instability ?? 0.5;
+      const ib = compById.get(b)?.instability ?? 0.5;
+      return (ia - ib) || cmpAscii(a, b);
+    });
+    const startIdx = orderedIds.length;
+    for (const m of ms) {
+      orderedIds.push(m);
+      layerOfId.set(m, layerOfSuper.get(su) || 0);
+    }
+    if (ms.length >= 2) {
+      sccBlocks.push({
+        id: su,
+        members: ms,
+        startIndex: startIdx,
+        endIndex: orderedIds.length - 1,
+        size: ms.length,
+        layer: layerOfSuper.get(su) || 0,
+      });
+    }
+  }
+
+  const indexById = new Map(orderedIds.map((id, i) => [id, i]));
+
+
+  const cellMap = new Map();
+  for (const e of sliceEdges) {
+    const row = indexById.get(e.from);
+    const col = indexById.get(e.to);
+    if (row === undefined || col === undefined) continue;
+    const ck = `${row}:${col}`;
+    const isAboveDiagonal = row < col;
+    const ex = cellMap.get(ck) || {
+      key: ck,
+      row,
+      col,
+      from: e.from,
+      to: e.to,
+      edgeKeys: [],
+      edgeKinds: [],
+      weight: 0,
+      isScc: false,
+      isSdp: false,
+      isAboveDiagonal,
+      isDiagonal: row === col,
+      deltaI: null,
+    };
+    ex.edgeKeys.push(e.key);
+    if (!ex.edgeKinds.includes(e.edgeKind)) ex.edgeKinds.push(e.edgeKind);
+    ex.weight += e.weight;
+    if (e.edgeKind === 'import' && (e.from === e.to || (superOf.get(e.from) === superOf.get(e.to) && (membersOf.get(superOf.get(e.from))?.length || 0) >= 2))) {
+      ex.isScc = true;
+    }
+    if (e.isSdpViolation) {
+      ex.isSdp = true;
+      ex.deltaI = Math.max(ex.deltaI ?? 0, e.deltaI ?? 0);
+    }
+    cellMap.set(ck, ex);
+  }
+
+  const cells = [...cellMap.values()].sort((a, b) => (a.row - b.row) || (a.col - b.col));
+  let aboveDiagonalCount = 0;
+  let belowDiagonalCount = 0;
+  for (const c of cells) {
+    if (c.isAboveDiagonal) aboveDiagonalCount++;
+    else if (c.row > c.col) belowDiagonalCount++;
+  }
+
+  const cycleCellCount = cells.filter(cell => cell.isScc).length;
+  const importCells = cells.filter(cell => cell.edgeKinds.includes('import')).length;
+
+  return {
+    orderedIds,
+    indexById,
+    sccs,
+    sccBlocks,
+    layerOfId,
+    cells,
+    aboveDiagonalCount,
+    belowDiagonalCount,
+    cycleCellCount,
+    feedbackRatio: importCells ? Number((cycleCellCount / importCells).toFixed(4)) : 0,
+  };
+}
+
+export function matrixCellPresentation(cell, edgeByKey) {
+  const edges = cell.edgeKeys.map(key => edgeByKey.get(key)).filter(Boolean);
+  const importKey = edges.find(edge => edge.edgeKind === 'import')?.key || null;
+  const evidence = [...new Set(edges.flatMap(edge => edge.evidenceRefs || []))];
+  const cycle = Boolean(importKey && cell.isScc);
+  return { importKey, evidence, cycle };
+}
+
+export function matrixCellRecord(cell, model, paneId) {
+  const { importKey, evidence, cycle } = matrixCellPresentation(cell, model.edgeByKey);
+  const { from, to, row, col, weight, isSdp, isAboveDiagonal, deltaI } = cell;
+  const kinds = cell.edgeKinds.join(', ');
+  return {
+    primitive_id: 'matrix_cell:'+paneId+':'+from+'->'+to,
+    primitive_kind: 'matrix_cell',
+    title: from+' -> '+to,
+    subtitle: kinds+' · weight '+weight+(cycle ? ' · import cycle' : isSdp ? ' · SDP violation' : ''),
+    subject_refs: [...cell.edgeKeys.slice(0,61).map(key=>'edge:'+key), 'component:'+from, 'component:'+to, 'rev:'+model.headShort],
+    revision_clock: { source_rev:model.headSha, governance_rev:null, source_clock:model.extractedAt, governance_clock:null },
+    derivation: {
+      formula_or_method: 'Tarjan ordering on static imports. Cells retain all recorded relationship kinds.',
+      parameters: { row, col, weight, is_above_diagonal:isAboveDiagonal, is_scc:cycle, is_sdp:isSdp, delta_i:deltaI },
+      is_computed_representation: true,
+    },
+    epistemic_class: 'observed_unproven',
+    coverage_and_limits: 'Static references only. Import removal is hypothetical and preserves other relationships.',
+    summary_facts: [
+      'Row '+(row+1)+' · Column '+(col+1)+' · '+kinds,
+      ...evidence.slice(0,2).map(ref=>'Evidence: '+ref),
+    ],
+    representation:'matrix', pane_id:paneId,
+    drilldown_available: { simulate_sever:Boolean(importKey), isolate_endpoints:true, amnion:true },
+    metadata: { edgeKey:importKey || cell.edgeKeys[0], from, to, row, col, weight, isScc:cycle, isSdp, isAboveDiagonal, deltaI },
+  };
+}
+
+export function computeTarjanOrder(model, componentIds, edgeKeys = null) {
+  const idSet = new Set(componentIds.filter((id) => model.compById.has(id)));
+  let sliceEdges;
+  if (Array.isArray(edgeKeys)) {
+    const eSet = new Set(edgeKeys);
+    sliceEdges = model.edges.filter((e) => eSet.has(e.key) && idSet.has(e.from) && idSet.has(e.to));
+  } else {
+    sliceEdges = model.edges.filter((e) => idSet.has(e.from) && idSet.has(e.to));
+  }
+  return computeTarjanOrderFromParts([...idSet], sliceEdges, model.compById);
+}
+
+
+
+
+
+function finalizeSlice(model, {
+  id,
+  name,
+  kind,
+  expression,
+  recipe,
+  componentIds,
+  cutEdges = [],
+  isHypothetical = false,
+  counterfactual = null,
+  epochId = null,
+}) {
+  const cleanComps = [...new Set(componentIds)]
+    .filter((cid) => model.compById.has(cid))
+    .sort(cmpAscii);
+  const compSet = new Set(cleanComps);
+
+  const cutPairSet = new Set(cutEdges.map((ce) => `${stripCanonicalPrefix(ce.from)}->${stripCanonicalPrefix(ce.to)}`));
+  const cutKeySet = new Set(cutEdges.map((ce) => ce.edgeKey).filter(Boolean));
+
+  const sliceEdges = model.edges.filter((e) => {
+    if (!compSet.has(e.from) || !compSet.has(e.to)) return false;
+    if (e.isCodeEdge && (cutKeySet.has(e.key) || cutPairSet.has(`${e.from}->${e.to}`))) return false;
+    return true;
+  });
+  const edgeKeys = sliceEdges.map((e) => e.key).sort(cmpAscii);
+
+  const commSet = new Set();
+  let fileCount = 0;
+  let bytesTotal = 0;
+  let governedCount = 0;
+  let unprovenCount = 0;
+  for (const cid of cleanComps) {
+    const c = model.compById.get(cid);
+    if (!c) continue;
+    if (c.communityId) commSet.add(c.communityId);
+    fileCount += c.fileCount;
+    bytesTotal += c.sourceBytes;
+    if (c.isGoverned) governedCount++;
+    if (c.fourRealityPosture === 'observed_unproven') unprovenCount++;
+  }
+
+  const codeEdges = sliceEdges.filter((e) => e.isCodeEdge);
+  const stats = computeGraphTopologyStats(cleanComps, codeEdges);
+
+  const subjectRefs = [
+    `repo:${model.repository}`,
+    `rev:${model.headShort}`,
+    `slice:${id}`,
+    ...cleanComps.slice(0, 12).map((cid) => `component:${cid}`),
+  ];
+  if (epochId) subjectRefs.push(`epoch:${epochId}`);
+  if (isHypothetical) {
+    for (const ce of cutEdges.slice(0, 6)) {
+      subjectRefs.push(`hypothetical_cut:${ce.from}->${ce.to}`);
+    }
+  }
+
+  return Object.freeze({
+    id,
+    name,
+    kind,
+    expression,
+    recipe,
+    componentIds: Object.freeze(cleanComps),
+    edgeKeys: Object.freeze(edgeKeys),
+    communityIds: Object.freeze([...commSet].sort(cmpAscii)),
+    fileCount,
+    bytesTotal,
+    sccCount: stats.scc_count,
+    sdpCount: stats.sdp_count,
+    governedCount,
+    unprovenCount,
+    is_hypothetical: Boolean(isHypothetical),
+    mutates_repository: false,
+    cutEdges: Object.freeze(cutEdges.map((ce) => ({
+      from: stripCanonicalPrefix(ce.from),
+      to: stripCanonicalPrefix(ce.to),
+      edgeKey: ce.edgeKey || null,
+    }))),
+    counterfactual: counterfactual || null,
+    epochId: epochId || null,
+    subject_refs: Object.freeze(subjectRefs),
+    createdAt: new Date().toISOString(),
+  });
+}
+
+export const SliceEngine = Object.freeze({
+  createRepositorySlice(model) {
+    return finalizeSlice(model, {
+      id: 'slice_repo',
+      name: 'Full Architecture',
+      kind: 'repository',
+      expression: `repo(${model.repoKey})`,
+      recipe: { op: 'repository' },
+      componentIds: model.components.map((c) => c.shortId),
+    });
+  },
+
+  createCommunitySlice(model, commId) {
+    const comm =
+      model.communityById.get(commId) ||
+      model.communities.find((cm) => cm.label.toLowerCase() === String(commId || '').toLowerCase()) ||
+      model.communities[0];
+    if (!comm) return SliceEngine.createRepositorySlice(model);
+    return finalizeSlice(model, {
+      id: `slice_comm_${slugify(comm.id)}`,
+      name: `Formation: ${comm.label}`,
+      kind: 'community',
+      expression: `formation(${comm.label})`,
+      recipe: { op: 'community', commId: comm.id },
+      componentIds: comm.componentIds,
+    });
+  },
+
+  createNeighborhoodSlice(model, compId, depth = 1, direction = 'both') {
+    const seed = stripCanonicalPrefix(compId);
+    const d = Math.max(1, Math.min(3, Number(depth) || 1));
+    const dir = direction === 'in' || direction === 'out' ? direction : 'both';
+    if (!model.compById.has(seed)) {
+      return finalizeSlice(model, {
+        id: `slice_nb_${slugify(seed)}_d${d}_${dir}`,
+        name: `Neighborhood: ${seed} (empty)`,
+        kind: 'neighborhood',
+        expression: `neighborhood(${seed}, d=${d}, dir=${dir})`,
+        recipe: { op: 'neighborhood', compId: seed, depth: d, direction: dir },
+        componentIds: [],
+      });
+    }
+
+    const visited = new Set([seed]);
+    let frontier = [seed];
+    for (let step = 0; step < d; step++) {
+      const next = [];
+      for (const cur of frontier) {
+        const comp = model.compById.get(cur);
+        if (!comp) continue;
+        const nbrs =
+          dir === 'in'
+            ? comp.inNeighbors
+            : dir === 'out'
+              ? comp.outNeighbors
+              : [...comp.inNeighbors, ...comp.outNeighbors];
+        for (const nb of nbrs) {
+          if (!visited.has(nb)) {
+            visited.add(nb);
+            next.push(nb);
+          }
+        }
+      }
+      frontier = next;
+      if (frontier.length === 0) break;
+    }
+
+    const dirTag = dir === 'both' ? '' : `, ${dir}`;
+    return finalizeSlice(model, {
+      id: `slice_nb_${slugify(seed)}_d${d}_${dir}`,
+      name: `${seed} (${d}-hop${dirTag})`,
+      kind: 'neighborhood',
+      expression: `neighborhood(${seed}, d=${d}${dirTag})`,
+      recipe: { op: 'neighborhood', compId: seed, depth: d, direction: dir },
+      componentIds: [...visited],
+    });
+  },
+
+  createSccSlice(model) {
+    const members = [];
+    for (const s of model.sccs) {
+      for (const m of s.members) members.push(m);
+    }
+    return finalizeSlice(model, {
+      id: 'slice_scc_closure',
+      name: 'Tarjan SCC Cycles',
+      kind: 'scc',
+      expression: 'scc_closure()',
+      recipe: { op: 'scc' },
+      componentIds: members,
+    });
+  },
+
+  createSdpSlice(model) {
+    const members = new Set();
+    for (const e of model.sdpViolations) {
+      members.add(e.from);
+      members.add(e.to);
+    }
+    return finalizeSlice(model, {
+      id: 'slice_sdp_frontier',
+      name: 'SDP Instability Frontier',
+      kind: 'sdp',
+      expression: 'sdp_frontier()',
+      recipe: { op: 'sdp' },
+      componentIds: [...members],
+    });
+  },
+
+  createGovernanceSlice(model) {
+    const members = model.components.filter((c) => c.isGoverned).map((c) => c.shortId);
+    return finalizeSlice(model, {
+      id: 'slice_governance_scope',
+      name: 'Governance-Bound Scope',
+      kind: 'governance',
+      expression: 'governance_bound()',
+      recipe: { op: 'governance' },
+      componentIds: members,
+    });
+  },
+
+  createEpochTransformedSlice(model, epochDetail) {
+    const arch = epochDetail?.architecture_transformation || null;
+    const states = arch?.component_states || {};
+    const members = [];
+    for (const [shortId, st] of Object.entries(states)) {
+      if (st.status === 'born_in_epoch' || st.status === 'transformed_in_epoch') {
+        members.push(shortId);
+      }
+    }
+    const label = epochDetail?.label || epochDetail?.epoch_id || 'Epoch';
+    const shortTag = String(label).split(' ')[0] || 'E';
+    const epochId = epochDetail?.epoch_id || 'epoch';
+    return finalizeSlice(model, {
+      id: `slice_epoch_${slugify(epochId)}`,
+      name: `Born & Transformed @ ${shortTag}`,
+      kind: 'epoch_transformed',
+      expression: `epoch_delta(${shortTag})`,
+      recipe: { op: 'epoch_transformed', epochId },
+      componentIds: members,
+      epochId,
+    });
+  },
+
+  composeSlices(model, op, sliceA, sliceB, customName = null) {
+    const normOp = op === 'union' || op === 'intersect' || op === 'subtract' ? op : 'intersect';
+    const setA = new Set(sliceA?.componentIds || []);
+    const setB = new Set(sliceB?.componentIds || []);
+    let resultIds = [];
+    let symbol = '∩';
+    if (normOp === 'union') {
+      symbol = '∪';
+      resultIds = [...new Set([...setA, ...setB])];
+    } else if (normOp === 'intersect') {
+      symbol = '∩';
+      resultIds = [...setA].filter((x) => setB.has(x));
+    } else {
+      symbol = '\\';
+      resultIds = [...setA].filter((x) => !setB.has(x));
+    }
+    const exprA = sliceA?.expression || '∅';
+    const exprB = sliceB?.expression || '∅';
+    const expression = `${exprA} ${symbol} ${exprB}`;
+    const defaultName =
+      customName ||
+      `${sliceA?.name || 'A'} ${symbol} ${sliceB?.name || 'B'}`;
+    const idHash = fnv1a32(`${normOp}:${expression}`).toString(36).slice(0, 6);
+    return finalizeSlice(model, {
+      id: `slice_${normOp}_${idHash}`,
+      name: defaultName,
+      kind: 'composed',
+      expression,
+      recipe: {
+        op: normOp,
+        left: sliceA?.recipe || { op: 'repository' },
+        right: sliceB?.recipe || { op: 'repository' },
+        customName: customName || null,
+      },
+      componentIds: resultIds,
+    });
+  },
+
+  createCounterfactualSlice(model, parentSlice, cutEdges, counterfactualResult, epochId = null) {
+    const base = parentSlice || SliceEngine.createRepositorySlice(model);
+    const cleanCuts = (Array.isArray(cutEdges) ? cutEdges : []).map((ce) => ({
+      from: stripCanonicalPrefix(ce.from),
+      to: stripCanonicalPrefix(ce.to),
+      edgeKey: ce.edgeKey || null,
+    }));
+    const cutLabel = cleanCuts.map((c) => `${c.from}->${c.to}`).join(', ');
+    const identity = epochId ? JSON.stringify([model.headSha, base.id, cleanCuts]) : `${base.id}:${cutLabel}`;
+    const hash = fnv1a32(identity).toString(36).slice(0, 6);
+    const expression = `sever(${base.expression}, [${cutLabel}])`;
+    const shortCut = cleanCuts.length === 1
+      ? `${cleanCuts[0].from} -/-> ${cleanCuts[0].to}`
+      : `${cleanCuts.length} edges severed`;
+
+    return finalizeSlice(model, {
+      id: `slice_cf_${hash}`,
+      name: `Hypothetical: ${shortCut}`,
+      kind: 'counterfactual',
+      expression,
+      recipe: {
+        op: 'counterfactual',
+        parent: base.recipe,
+        cutEdges: cleanCuts,
+        ...(epochId ? { epochId, revision: model.headSha } : {}),
+      },
+      epochId,
+      componentIds: base.componentIds,
+      cutEdges: cleanCuts,
+      isHypothetical: true,
+      counterfactual: counterfactualResult
+        ? { ...counterfactualResult, is_hypothetical: true, mutates_repository: false }
+        : { is_hypothetical: true, mutates_repository: false },
+    });
+  },
+
+  rehydrateSlice(model, serialized, extraContext = {}) {
+    if (!serialized) return SliceEngine.createRepositorySlice(model);
+
+
+    if (typeof serialized === 'string') {
+      const expr = serialized.trim();
+      if (!expr || expr.startsWith('repo(')) return SliceEngine.createRepositorySlice(model);
+      if (expr === 'scc_closure()') return SliceEngine.createSccSlice(model);
+      if (expr === 'sdp_frontier()') return SliceEngine.createSdpSlice(model);
+      if (expr === 'governance_bound()') return SliceEngine.createGovernanceSlice(model);
+      const nbM = expr.match(/^neighborhood\(([^,)]+)(?:,\s*d=(\d+))?(?:,\s*(?:dir=)?(in|out|both))?\)$/);
+      if (nbM) {
+        return SliceEngine.createNeighborhoodSlice(model, nbM[1].trim(), Number(nbM[2] || 1), nbM[3] || 'both');
+      }
+      const formM = expr.match(/^formation\((.+)\)$/);
+      if (formM) {
+        return SliceEngine.createCommunitySlice(model, formM[1].trim());
+      }
+      for (const [sym, op] of [[' ∩ ', 'intersect'], [' ∪ ', 'union'], [' \\ ', 'subtract']]) {
+        const idx = expr.indexOf(sym);
+        if (idx > 0) {
+          const left = SliceEngine.rehydrateSlice(model, expr.slice(0, idx), extraContext);
+          const right = SliceEngine.rehydrateSlice(model, expr.slice(idx + sym.length), extraContext);
+          return SliceEngine.composeSlices(model, op, left, right);
+        }
+      }
+      return SliceEngine.createRepositorySlice(model);
+    }
+
+    const recipe = serialized.recipe || serialized;
+    const op = recipe.op || serialized.kind || 'repository';
+    if (op === 'repository') return SliceEngine.createRepositorySlice(model);
+    if (op === 'community') return SliceEngine.createCommunitySlice(model, recipe.commId);
+    if (op === 'neighborhood') {
+      return SliceEngine.createNeighborhoodSlice(model, recipe.compId, recipe.depth || 1, recipe.direction || 'both');
+    }
+    if (op === 'scc') return SliceEngine.createSccSlice(model);
+    if (op === 'sdp') return SliceEngine.createSdpSlice(model);
+    if (op === 'governance') return SliceEngine.createGovernanceSlice(model);
+    if (op === 'epoch_transformed') {
+      const epochDetail = extraContext.epochCache?.get(`${model.repoKey}:${recipe.epochId}`) || serialized.epochDetail;
+      if (epochDetail) return SliceEngine.createEpochTransformedSlice(model, epochDetail);
+
+      if (Array.isArray(serialized.componentIds)) {
+        return finalizeSlice(model, {
+          id: serialized.id || `slice_epoch_${slugify(recipe.epochId)}`,
+          name: serialized.name || `Born & Transformed @ ${recipe.epochId}`,
+          kind: 'epoch_transformed',
+          expression: serialized.expression || `epoch_delta(${recipe.epochId})`,
+          recipe,
+          componentIds: serialized.componentIds,
+          epochId: recipe.epochId,
+        });
+      }
+      return SliceEngine.createRepositorySlice(model);
+    }
+    if (op === 'union' || op === 'intersect' || op === 'subtract') {
+      const left = SliceEngine.rehydrateSlice(model, recipe.left, extraContext);
+      const right = SliceEngine.rehydrateSlice(model, recipe.right, extraContext);
+      return SliceEngine.composeSlices(model, op, left, right, recipe.customName || serialized.name);
+    }
+    if (op === 'counterfactual') {
+      const parent = SliceEngine.rehydrateSlice(model, recipe.parent, extraContext);
+      if (recipe.epochId) {
+        const detail = extraContext.epochCache?.get(`${model.repoKey}:${recipe.epochId}`);
+        return historicalCounterfactualSlice(model, detail, parent, recipe.cutEdges, recipe.epochId, recipe.revision);
+      }
+      return SliceEngine.createCounterfactualSlice(
+        model,
+        parent,
+        recipe.cutEdges || serialized.cutEdges || [],
+        serialized.counterfactual || null,
+      );
+    }
+    return SliceEngine.createRepositorySlice(model);
+  },
+
+  serializeSlice(slice) {
+    return {
+      id: slice.id,
+      name: slice.name,
+      kind: slice.kind,
+      expression: slice.expression,
+      recipe: slice.recipe,
+      componentIds: [...slice.componentIds],
+      cutEdges: [...slice.cutEdges],
+      is_hypothetical: slice.is_hypothetical,
+      counterfactual: slice.is_hypothetical && slice.epochId ? null : slice.counterfactual,
+      epochId: slice.epochId,
+    };
+  },
+});
+
+
+
+
+
+
+function incomingDependencies(edges) {
+  const incoming = new Map();
+  for (const edge of edges) {
+    if (!incoming.has(edge.to)) incoming.set(edge.to, []);
+    incoming.get(edge.to).push(edge);
+  }
+  for (const edges of incoming.values()) {
+    edges.sort((a, b) => cmpAscii(a.from, b.from) || cmpAscii(a.key, b.key));
+  }
+  return incoming;
+}
+
+
+
+function routesToDependency(target, incoming) {
+  const next = new Map([[target, null]]);
+  const queue = [target];
+  for (let cursor = 0; cursor < queue.length; cursor++) {
+    for (const edge of incoming.get(queue[cursor]) || []) {
+      if (next.has(edge.from)) continue;
+      next.set(edge.from, edge);
+      queue.push(edge.from);
+    }
+  }
+  return next;
+}
+
+function modeledDependencyRoutes(beforeEdges, afterEdges, cutEdges) {
+  const before = incomingDependencies(beforeEdges);
+  const after = incomingDependencies(afterEdges);
+  const byTarget = new Map();
+  const seen = new Set();
+  const impacts = [];
+  for (const { from, to } of cutEdges) {
+    const pair = JSON.stringify([from, to]);
+    if (seen.has(pair)) continue;
+    seen.add(pair);
+    if (!byTarget.has(to)) {
+      const observed = routesToDependency(to, before);
+      const modeled = routesToDependency(to, after);
+      const lost = [...observed.keys()].filter((id) => !modeled.has(id)).sort(cmpAscii);
+      byTarget.set(to, { modeled, lost });
+    }
+    const { modeled, lost } = byTarget.get(to);
+    const alternate = [];
+    for (let edge = modeled.get(from); edge; edge = modeled.get(edge.to)) {
+      alternate.push({ from: edge.from, to: edge.to, edgeKind: edge.edgeKind, evidenceRefs: edge.evidenceRefs });
+    }
+    impacts.push({ from, to, alternate, lost });
+  }
+  return impacts;
+}
+
+function evaluateLocalCounterfactual(model, cutEdges, historical = false) {
+  const allIds = model.components.map((c) => c.shortId);
+  const codeEdges = model.edges.filter((e) => e.isCodeEdge);
+  const cutPairs = new Set(cutEdges.map((ce) => `${ce.from}->${ce.to}`));
+  const removedEdges = codeEdges.filter((e) => cutPairs.has(`${e.from}->${e.to}`));
+  const remainingEdges = codeEdges.filter((e) => !cutPairs.has(`${e.from}->${e.to}`));
+
+  const before = computeGraphTopologyStats(allIds, codeEdges);
+  const after = computeGraphTopologyStats(allIds, remainingEdges);
+
+  const affected = new Set();
+  for (const ce of cutEdges) {
+    affected.add(ce.from);
+    affected.add(ce.to);
+  }
+  for (const id of allIds) {
+    if (Math.abs((after.cbDir.get(id) || 0) - (before.cbDir.get(id) || 0)) > 1e-5) {
+      affected.add(id);
+    }
+  }
+
+  return {
+    schema_version: 'darkmatter.counterfactual.local_fallback.v1',
+    evaluator: 'local_graph_evaluator',
+    epistemic_class: 'hypothetical_structural_perturbation_copy',
+    is_hypothetical: true,
+    mutates_repository: false,
+    implies_runtime_causality: false,
+    governance_authority: 'none',
+    repository: model.repository,
+    rev: model.headSha,
+    removed_edges: removedEdges.map((e) => ({ from: e.from, to: e.to, edge_kind: e.edgeKind, weight: e.weight })),
+    ...(historical ? { modeled_routes: modeledDependencyRoutes(codeEdges, remainingEdges, cutEdges) } : {}),
+    before: {
+      v: before.v,
+      e_dir: before.e_dir,
+      e_undir: before.e_undir,
+      beta_0: before.beta_0,
+      beta_1: before.beta_1,
+      scc_count: before.scc_count,
+      scc_nodes: before.scc_nodes,
+      sdp_count: before.sdp_count,
+    },
+    after: {
+      v: after.v,
+      e_dir: after.e_dir,
+      e_undir: after.e_undir,
+      beta_0: after.beta_0,
+      beta_1: after.beta_1,
+      scc_count: after.scc_count,
+      scc_nodes: after.scc_nodes,
+      sdp_count: after.sdp_count,
+    },
+    delta: {
+      delta_beta_0: after.beta_0 - before.beta_0,
+      delta_beta_1: after.beta_1 - before.beta_1,
+      delta_scc_count: after.scc_count - before.scc_count,
+      delta_scc_nodes: after.scc_nodes - before.scc_nodes,
+      delta_sdp_net: after.sdp_count - before.sdp_count,
+    },
+    delta_beta1: after.beta_1 - before.beta_1,
+    delta_scc_count: after.scc_count - before.scc_count,
+    delta_sdp_count: after.sdp_count - before.sdp_count,
+    affected_modules: [...affected].sort(cmpAscii),
+    remaining_sccs: after.sccs.map((s) => s.members),
+    disclosure:
+      historical
+        ? 'Deterministic static topology of the observed historical slice. Runtime behavior and governance are outside this model.'
+        : 'Deterministic read-only fallback using the current static graph.',
+  };
+}
+
+function normalizeCounterfactualResponse(raw, cutEdges) {
+  const d = raw?.delta || {};
+  return {
+    ...raw,
+    evaluator: raw?.evaluator || 'host_adapter_counterfactual',
+    is_hypothetical: true,
+    mutates_repository: false,
+    cut_edges: cutEdges,
+    delta_beta1: d.delta_beta_1 ?? raw?.delta_beta1 ?? 0,
+    delta_scc_count: d.delta_scc_count ?? raw?.delta_scc_count ?? 0,
+    delta_sdp_count: d.delta_sdp_net ?? raw?.delta_sdp_count ?? 0,
+    affected_modules: Array.isArray(raw?.affected_modules) ? raw.affected_modules : [],
+    remaining_sccs: Array.isArray(raw?.remaining_sccs) ? raw.remaining_sccs : [],
+  };
+}
+
+function exactDependencyGraph(mesh, repository, scope, revision, expectedTree) {
+  const unavailable = { status: 'unavailable', revision, edges: [] };
+  if (!FULL_SHA.test(revision || '') || mesh?.revision?.sha !== revision || mesh.repository !== repository ||
+      (scope && mesh.repo_scope !== scope) || !Array.isArray(mesh.components) || !Array.isArray(mesh.edges)) return unavailable;
+  const coverage = mesh.coverage?.edge_status;
+  if (coverage === 'source_free_cloud_projection') {
+
+    if (mesh.coverage.edge_inventory_complete !== true || !FULL_SHA.test(expectedTree ?? '') ||
+        mesh.revision.tree_sha !== expectedTree) return unavailable;
+  } else if ((coverage !== 'recorded' && coverage !== 'none_recorded') ||
+      (coverage === 'none_recorded') !== (mesh.edges.length === 0)) return unavailable;
+
+  const identities = new Map();
+  const seen = new Set();
+  for (const component of mesh.components) {
+    if (!component?.id || !component.canonical_id || identities.has(component.id) ||
+        seen.has(component.canonical_id)) return unavailable;
+    identities.set(component.id, component.canonical_id);
+    seen.add(component.canonical_id);
+  }
+  const byKey = new Map();
+  for (const row of mesh.edges) {
+    if (!row?.from || !row.to || !row.from_canonical_id || !row.to_canonical_id || !row.basis ||
+        identities.get(row.from) !== row.from_canonical_id || identities.get(row.to) !== row.to_canonical_id) return unavailable;
+    const weight = Number(row.weight);
+    if (!Number.isFinite(weight) || weight < 1) return unavailable;
+    const edgeKind = relationshipKind(row.edge_kind);
+    const key = makeEdgeKey(row.from, row.to, edgeKind);
+    if (byKey.has(key)) {
+      mergeRelationship(byKey.get(key), row);
+      continue;
+    }
+    byKey.set(key, {
+      key,
+      from: row.from,
+      to: row.to,
+      fromCanonical: row.from_canonical_id,
+      toCanonical: row.to_canonical_id,
+      edgeKind,
+      basis: row.basis,
+      weight,
+      evidenceRefs: Array.isArray(row.evidence_refs) ? [...row.evidence_refs] : [],
+      isSccEdge: Boolean(row.in_cycle),
+      isSdpViolation: false,
+    });
+  }
+  return { status: 'observed', revision, edges: [...byKey.values()], identities };
+}
+
+function historicalSliceGraph(model, detail, slice) {
+  const graph = detail?.historicalDependencies;
+  if (!graph || !slice) return { status: 'unavailable', edges: [] };
+  if (graph.status !== 'observed') return graph;
+  const states = detail.architecture_transformation?.component_states;
+  const full = slice.kind === 'repository';
+  const pinnedCut = slice.is_hypothetical && slice.recipe?.revision === graph.revision;
+  const componentIds = (full ? [...graph.identities.keys()] : slice.componentIds).filter(id => {
+    const state = states?.[id];
+    const identity = graph.identities.get(id);
+    return identity && (full || pinnedCut || identity === model.compById.get(id)?.canonicalId) &&
+      (!state || (state.canonical_id === identity && state.status !== 'absent_at_epoch' && state.files_at_epoch > 0));
+  });
+  const selected = new Set(componentIds);
+  const edges = graph.edges.filter(edge => selected.has(edge.from) && selected.has(edge.to));
+  return { ...graph, edges, componentIds };
+}
+
+function historicalCounterfactualSlice(model, detail, parent, cuts, epochId, revision) {
+  const graph = historicalSliceGraph(model, detail, parent);
+  if (parent?.is_hypothetical || graph.status !== 'observed' || graph.revision !== revision || !FULL_SHA.test(revision)) {
+    throw new Error('The exact dependency topology for this historical pane is unavailable.');
+  }
+  const edges = graph.edges.map((edge) => ({ ...edge, isCodeEdge: edge.edgeKind === 'import' }));
+
+  const imports = new Set(edges.filter(edge => edge.isCodeEdge).map(edge => edge.key));
+  if (!Array.isArray(cuts) || !cuts.length || cuts.some(cut => {
+    if (!cut?.from || !cut.to) return true;
+    const key = makeEdgeKey(cut.from, cut.to, 'import');
+    return !imports.has(key) || (cut.edgeKey && cut.edgeKey !== key);
+  })) throw new Error('An observed code dependency between the selected endpoints is required.');
+  const historical = {
+    ...model,
+    headSha: revision,
+    headShort: revision.slice(0, 8),
+    compById: graph.snapshot.compById,
+    components: graph.componentIds.map((id) => graph.snapshot.compById.get(id)),
+    edges,
+  };
+  return SliceEngine.createCounterfactualSlice(historical, { ...parent, componentIds: graph.componentIds },
+    cuts, evaluateLocalCounterfactual(historical, cuts, true), epochId);
+}
+
+
+
+
+
+const EXPERIMENT_ORIGIN_KINDS = new Set(['matrix_cell', 'dependency_edge', 'scc_cycle', 'component_node']);
+const MAX_INSPECTION_FRAMES = 16;
+const MAX_INSPECTION_OFFSET = 96;
+
+function sameInspectionBasis(left, right) {
+  return Boolean(left && right && left.repoKey === right.repoKey &&
+    left.revision === right.revision && left.sliceId === right.sliceId);
+}
+
+function normalizeInspectionFrame(frame) {
+  if (!frame || typeof frame.repoKey !== 'string' || typeof frame.sliceId !== 'string' ||
+      typeof frame.componentId !== 'string' || !/^(?:[a-f0-9]{40}|[a-f0-9]{64})$/.test(frame.revision ?? '') ||
+      !Array.isArray(frame.offset) || frame.offset.length !== 3 ||
+      !frame.offset.every(Number.isFinite) || !Number.isFinite(frame.yaw) ||
+      Math.hypot(...frame.offset) > MAX_INSPECTION_OFFSET) return null;
+  return {
+    componentId: frame.componentId,
+    repoKey: frame.repoKey,
+    revision: frame.revision,
+    sliceId: frame.sliceId,
+    offset: [...frame.offset],
+    yaw: Math.abs(frame.yaw) <= Math.PI ? frame.yaw : Math.atan2(Math.sin(frame.yaw), Math.cos(frame.yaw)),
+  };
+}
+
+function restoreInspectionFrames(frames) {
+  if (!Array.isArray(frames)) return [];
+  const restored = [];
+  for (const input of frames.slice(0, MAX_INSPECTION_FRAMES)) {
+    const frame = normalizeInspectionFrame(input);
+    if (frame && !restored.some((prior) => prior.componentId === frame.componentId && sameInspectionBasis(prior, frame))) {
+      restored.push(frame);
+    }
+  }
+  return restored;
+}
+
+const WORKSPACE_INVESTIGATION_SCHEMA = 'darkmatter.workspace.investigation.v1';
+const FULL_SHA = /^[a-f0-9]{40}$/;
+const compareRefs = (a, b) => JSON.stringify([...a].sort()) === JSON.stringify([...b].sort());
+
+function workspaceInvestigationRecord(row) {
+  return {
+    id: row.investigation_id,
+    name: row.title,
+    repo_key: row.repository,
+    head_short: row.rev.slice(0, 8),
+    saved_at: row.updated_at,
+    state: row.workspace,
+    anchor: { revision: row.rev, tree: row.tree_sha },
+  };
+}
+
+
+function comparisonPath(path) {
+  return typeof path === 'string' && path.length > 0 && new TextEncoder().encode(path).length <= 1024 &&
+    !/^[\/:-]|\\|\.\.|\p{Cc}/u.test(path);
+}
+
+
+function validInventoryPage(page, after) {
+  if (page?.inventory !== true || (page.after ?? '') !== after ||
+      !Array.isArray(page.files) || page.files.length > 128) return false;
+  const encoder = new TextEncoder();
+  let previous = encoder.encode(after);
+  for (const row of page.files) {
+    if (!comparisonPath(row?.file_path)) return false;
+    const next = encoder.encode(row.file_path);
+    let i = 0;
+    while (i < previous.length && previous[i] === next[i]) i++;
+    if (i === next.length || (i < previous.length && previous[i] > next[i])) return false;
+    previous = next;
+  }
+  return !page.next_path || page.next_path === page.files.at(-1)?.file_path;
+}
+
+export function comparisonAnchor({sha,treeSha,parentSha,path,offset,side,number,file}) {
+  if (!FULL_SHA.test(sha) || !FULL_SHA.test(treeSha) || sha === parentSha ||
+      !(parentSha === '' || FULL_SHA.test(parentSha)) || !Number.isSafeInteger(offset) ||
+      offset < 0 || offset > 4 * 1024 * 1024 || offset%200 || !['old','new'].includes(side) ||
+      !Number.isSafeInteger(number) || number < 1 || number > 10000000 ||
+      (path !== '' && !comparisonPath(path)) || !comparisonPath(file)) throw Error('Invalid saved comparison.');
+  return {sha,treeSha,parentSha,path,offset,side,number,file};
+}
+
+export function parseComparison(data) {
+  let old = data.old_line || 0, next = data.new_line || 0;
+  let oldPath = data.old_path || '', newPath = data.new_path || '';
+  let hunk = Boolean(old || next);
+  if (!data.diff) return [];
+  return data.diff.split('\n').map(line => {
+    const header = line.match(/^@@ -(\d+)(?:,\d+)? \+(\d+)(?:,\d+)? @@/);
+    let style = '', gutter = '', side = '', number = 0;
+    if (line.startsWith('@@@')) throw new Error('Combined comparisons are unsupported. Select one parent.');
+    if (line.startsWith('diff --git ')) {
+      hunk = false;
+      oldPath = newPath = '';
+      style = 'diff-file';
+    } else if (header) {
+      old = Number(header[1]); next = Number(header[2]);
+      hunk = true; style = 'diff-hunk'; gutter = '@@';
+    } else if (!hunk) {
+      if (line.startsWith('--- a/')) oldPath = line.slice(6).split('\t')[0];
+      if (line.startsWith('+++ b/')) newPath = line.slice(6).split('\t')[0];
+    } else if (line.startsWith('+')) {
+      side = 'new'; number = next++; style = 'diff-add'; gutter = '+' + number;
+    } else if (line.startsWith('-')) {
+      side = 'old'; number = old++; style = 'diff-del'; gutter = '-' + number;
+    } else if (line.startsWith(' ')) {
+      old++; gutter = String(next++);
+    }
+    return {line, style, gutter, side, number, oldPath, newPath};
+  });
+}
+
+function sourceBasis(model, repoKey, pane, slice, epoch) {
+  if (!model || model.repoKey !== repoKey || !pane || !slice || slice.is_hypothetical) return null;
+  const revision = pane.epochId ? epoch?.architecture_transformation?.revision_sha : model.headSha;
+  if (!FULL_SHA.test(revision || '')) return null;
+  if (epoch?.historicalDependencies?.status === 'observed') {
+    const graph = historicalSliceGraph(model, epoch, slice);
+    slice = {...slice, componentIds: graph.componentIds};
+  }
+  return { repoKey, repository: model.repository, revision, epoch, epochId: pane.epochId, slice };
+}
+
+export function matchesWorkspaceSourceRead(result, path, basis) {
+  return Boolean(result && basis && result.repository === basis.repository &&
+    result.revision === basis.revision && result.path === path && !result.error);
+}
+
+export function workspaceSourceRecord({ paneId, basis, componentId, path, line = 1, symbol = null, sourceClock }) {
+  const revision = basis.revision;
+  const kind = symbol ? 'symbol_record' : 'file_record';
+  const symbolId = symbol ? `:${line}:${symbol.name}` : '';
+  const refs = [`file:${path}`];
+  if (symbol) refs.push(`symbol:${symbol.name}`);
+  refs.push(`component:${componentId}`, `rev:${revision}`);
+  return {
+    primitive_id: `${kind}:${paneId}:${revision}:${path}${symbolId}`,
+    primitive_kind: kind,
+    title: symbol ? `${symbol.kind} ${symbol.name}` : path.split('/').pop(),
+    subtitle: symbol ? `${path}:${line}` : path,
+    subject_refs: refs,
+    revision_clock: { source_rev: revision, governance_rev: null, source_clock: sourceClock },
+    derivation: {
+      formula_or_method: symbol ? 'Line-indexed static declaration from committed source' : 'Committed Git tree file',
+      parameters: { componentId, path, line },
+      is_computed_representation: false,
+    },
+    epistemic_class: 'observed_unproven',
+    coverage_and_limits: 'Read-only committed source observation. No runtime or proof claim.',
+    summary_facts: [`Component: ${componentId}`, `Path: ${path}:${line}`],
+    representation: 'source',
+    pane_id: paneId,
+    drilldown_available: { open_source_line: true, amnion: true },
+    metadata: {
+      filePath: path, componentId, shortId: componentId, line,
+      ...(symbol ? { symbolName: symbol.name, symbolKind: symbol.kind } : {}),
+    },
+  };
+}
+
+
+
+function contradictsExecution(row, scope, decision) {
+  const expected = {...scope, task_id:decision.task_id, task_revision:decision.task_revision,
+    fencing_generation:decision.fencing_generation, attempt_id:decision.attempt_id,
+    candidate_commit:scope.revision_sha, candidate_tree:scope.tree_sha};
+  return Object.keys(expected).some(key => Object.hasOwn(row,key) && row[key] !== expected[key]);
+}
+
+
+
+export function verificationFact(check) {
+  const run = typeof check.proof_run_id === 'string' ? check.proof_run_id.trim() : '';
+  const label = check.proof_input_scope === 'set' ? 'Input set' :
+    check.proof_input_scope === 'individual' && run ? 'Input' : 'Input (scope unknown)';
+  const value = check.proof_outcome;
+  const outcome = value === false ? 'failed' : value === true ? 'passed' : value || 'unknown';
+  const detail = [outcome, check.proof_applicability || 'unresolved'];
+  if (run) detail.push('run ' + run);
+  return [label + ' ' + check.proof_input_digest, detail.join(' · ')];
+}
+
+function executionInputs(milestones, scope, decision) {
+  if (!Array.isArray(milestones)) return {checks:[], checks_status:'incomplete'};
+  const events = new Map();
+  const problems = new Set();
+  const present = v => typeof v === 'string' && v.trim().length > 0;
+
+
+  for (const m of milestones) {
+    if (!m || m.attestation_id !== decision.attestation_id) continue;
+    const prior = events.get(m.event_id);
+    let problem;
+
+
+    if (m.redacted || m.withheld) problem = 'withheld';
+    else if (!m.proof_candidate || !m.proof_attempt) problem = 'incomplete';
+    else if (m.proof_candidate !== scope.revision_sha || m.proof_attempt !== decision.attempt_id) continue;
+    else if (!present(m.event_id) || !present(m.proof_input_digest)) problem = 'incomplete';
+    else if (contradictsExecution(m, scope, decision) || (prior &&
+        ['proof_input_digest','proof_input_scope','proof_run_id','proof_output_hash',
+          'proof_outcome','proof_applicability','proof_state'].some(k => prior[k] !== m[k]))) {
+      problem = 'conflicting';
+    }
+    if (problem) {
+      problems.add(problem);
+      events.set(m.event_id, null);
+    } else if (!events.has(m.event_id)) events.set(m.event_id,m);
+  }
+  const checks = [...events.values()].filter(Boolean);
+  const limits = [...problems].sort();
+  const status = limits.length > 1 ? 'partial' : limits[0] || (checks.length ? 'observed' : 'unobserved');
+  return {checks, checks_status:status, checks_limits:limits};
+}
+
+export class WorkspaceStore {
+  constructor(options = {}) {
+    this.adapter = options.adapter && typeof options.adapter === 'object' ? options.adapter : {};
+    this.estate = [];
+    this.repoKey = String(options.initialRepo || '');
+    this.scaleMode = options.initialView === 'galaxy' ? 'galaxy' : 'repo';
+    this.constellation = {
+      organizations: [],
+      repos: [],
+      updatedAt: null,
+      livePulses: new Map(),
+      _fingerprintByRepo: new Map(),
+    };
+    this.constellationFilter = {
+      orgIds: new Set(),
+      repoKeys: new Set(),
+      query: '',
+      onlyLive: false,
+      onlyOpenTasks: false,
+    };
+    this.model = null;
+    this.loading = false;
+    this.error = null;
+    this.theme = options.theme === 'light' ? 'light' : 'dark';
+    this.slices = [];
+    this.panes = [
+      {
+        paneId: 'pane_1',
+        sliceId: 'slice_repo',
+        representation: 'mesh',
+        epochId: null,
+        fieldId: 'four_reality',
+      },
+    ];
+    this.activePaneId = 'pane_1';
+    this.hoveredSubject = null;
+    this.selectedRecord = null;
+    this.selectedSubject = null;
+    this.epochCache = new Map();
+    this._epochRequests = new WeakMap();
+    this.sourceCache = new Map();
+    this._sourceVisits = new Map();
+    this._experimentVisits = new Map();
+    this._sourceReplay = null;
+    this.diffCache = new Map();
+    this.symbolCache = new Map();
+    this.savedInvestigations = [];
+    this.amnionHistory = [];
+    this._sessionInvestigations = [];
+    this.registry = new SemanticRegistry();
+    this._layoutCache = new Map();
+    this._tarjanCache = new Map();
+    this.viewUpdates = new Map();
+    this.viewFilters = Object.fromEntries(
+      Object.entries(DEFAULT_VIEW_FILTERS).map(([k, defaults]) => [k, { ...defaults }]),
+    );
+    this.sdlcOverlays = { ...DEFAULT_SDLC_OVERLAYS };
+    this.illuminationDismissed = false;
+    this.activeRolePerspective = 'engineer';
+    this.savedPerspectives = [];
+    this.prWorkbench = null;
+    this.fleetConstellation = null;
+    this.activeFleetOverlay = 'validation_readiness';
+    this.activeFleetGroup = '';
+    this.securityLens = null;
+    this.inquisitionCockpit = null;
+    this.steeringOverview = null;
+    this.identityCockpit = null;
+    this.warRoomSessions = null;
+    this.warRoomActiveSession = null;
+    this.scorecardsOverview = null;
+    this.scorecardsBriefing = null;
+    this.marketplaceCatalog = null;
+    this.marketplaceWizard = null;
+    this.sandboxOverview = null;
+    this.sandboxReport = null;
+    this.diligenceRoom = null;
+    this.diligenceAirGap = null;
+    this.diligencePartnerView = null;
+    this.formalStrata = null;
+    this.formalPQGraph = null;
+    this.formalOutcomes = null;
+    this.controlPlaneManifest = null;
+    this.controlPlaneDomain = null;
+    this.controlPlaneAgentConfig = null;
+    this.controlPlaneLastReceipt = null;
+    this.controlPlaneRole = 'org_admin';
+    this.controlPlaneAAL = 'aal1';
+    this._listeners = new Set();
+  }
+
+  getActiveRolePerspective() {
+    return ROLE_PERSPECTIVE_BY_ID[this.activeRolePerspective] || ROLE_PERSPECTIVES[0];
+  }
+
+  applyRolePerspective(roleId) {
+    const id = String(roleId || '').trim().toLowerCase();
+    const spec = ROLE_PERSPECTIVE_BY_ID[id];
+    if (!spec) return null;
+    this.activeRolePerspective = spec.id;
+
+
+    const nextOverlays = { ...DEFAULT_SDLC_OVERLAYS, ...(spec.default_sdlc_overlays || {}) };
+    this.sdlcOverlays = nextOverlays;
+
+    if (spec.default_fleet_overlay) {
+      this.activeFleetOverlay = spec.default_fleet_overlay;
+    }
+
+    if (spec.default_scale === 'galaxy') {
+      if (this.canEnterGalaxyView() || this.fleetConstellation?.repos?.length > 0) {
+        this.scaleMode = 'galaxy';
+        this.hoveredSubject = null;
+      }
+    } else {
+      if (this.scaleMode === 'galaxy' && this.model) {
+        this.scaleMode = 'repo';
+      }
+      const ap = this.getActivePane();
+      if (ap && spec.default_representation && REPRESENTATION_BY_ID[spec.default_representation]) {
+        ap.representation = spec.default_representation;
+      }
+    }
+
+    this._emit('role_perspective_changed', {
+      roleId: spec.id,
+      role: spec,
+      overlays: this.getSDLCOverlays(),
+      scaleMode: this.scaleMode,
+    });
+    return spec;
+  }
+
+  getCurrentPerspectiveState() {
+    const pane = this.getActivePane();
+    const overlays = this.getSDLCOverlays();
+    const activeOv = Object.entries(overlays)
+      .filter(([, on]) => Boolean(on))
+      .map(([k]) => k)
+      .sort();
+    if (this.scaleMode === 'galaxy' && this.activeFleetOverlay) {
+      activeOv.push(this.activeFleetOverlay);
+    }
+    const anchor = this.model?.discovery?.anchor || this.model?.sdlc?.observation?.anchor || {};
+    const rev = this.model?.headSha && this.model.headSha !== 'unknown' ? this.model.headSha : '';
+    return {
+      v: '1',
+      role: this.activeRolePerspective || 'engineer',
+      scale: this.scaleMode || 'repo',
+      repr: pane?.representation || 'mesh',
+      slice: pane?.sliceId || 'slice_repo',
+      overlays: activeOv,
+      focus: this.selectedSubject?.id || '',
+      repo: this.repoKey || '',
+      rev,
+      branch: String(anchor.branch || this.model?.raw?.mesh?.default_branch || '').trim(),
+      tag: String(anchor.tag || '').trim(),
+      group: this.activeFleetGroup || '',
+    };
+  }
+
+  buildCurrentPermalink(overrides = {}) {
+    return serializePerspectivePermalink({ ...this.getCurrentPerspectiveState(), ...(overrides || {}) });
+  }
+
+  applyPerspectivePermalink(rawHashOrQuery) {
+    const parsed = deserializePerspectivePermalink(rawHashOrQuery);
+    if (!parsed.ok) return parsed;
+    const st = parsed.state;
+    if (st.role && ROLE_PERSPECTIVE_BY_ID[st.role]) {
+      this.activeRolePerspective = st.role;
+    }
+    if (st.group) {
+      this.activeFleetGroup = st.group;
+    }
+    if (Array.isArray(st.overlays)) {
+      const nextOv = { ...DEFAULT_SDLC_OVERLAYS };
+      for (const ov of st.overlays) {
+        if (Object.prototype.hasOwnProperty.call(DEFAULT_SDLC_OVERLAYS, ov)) {
+          nextOv[ov] = true;
+        } else if (FLEET_OVERLAY_ID_SET.has(ov)) {
+          this.activeFleetOverlay = ov;
+        }
+      }
+      this.sdlcOverlays = nextOv;
+    }
+    if (st.scale === 'galaxy' && (this.canEnterGalaxyView() || this.fleetConstellation?.repos?.length > 0)) {
+      this.scaleMode = 'galaxy';
+    } else if (st.scale === 'repo') {
+      this.scaleMode = 'repo';
+    }
+    const ap = this.getActivePane();
+    if (ap && st.repr && REPRESENTATION_BY_ID[st.repr]) {
+      ap.representation = st.repr;
+    }
+    if (ap && st.slice && this.slices.some((s) => s.id === st.slice)) {
+      ap.sliceId = st.slice;
+    }
+    if (st.focus && this.model?.compById?.has(st.focus)) {
+      this.selectSubject('component_node', st.focus, ap?.paneId || this.activePaneId);
+    }
+    this._emit('perspective_permalink_applied', { state: st, canonical_hash: parsed.canonical_hash });
+    return parsed;
+  }
+
+  saveCustomPerspective(name) {
+    const cleanName = String(name || '').trim().slice(0, 80) || `${this.getActiveRolePerspective().label} Perspective`;
+    const state = this.getCurrentPerspectiveState();
+    const permalink = serializePerspectivePermalink(state);
+    const entry = {
+      id: `persp_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`,
+      name: cleanName,
+      saved_at: new Date().toISOString(),
+      scope: 'session_memory',
+      permalink: permalink.canonical_hash,
+      state: permalink.state,
+    };
+    this.savedPerspectives = [entry, ...this.savedPerspectives].slice(0, 24);
+    this._emit('perspectives_changed', { savedPerspectives: this.savedPerspectives });
+    return entry;
+  }
+
+  async loadPRWorkbench({ base = '', candidate = '', disposition = '' } = {}) {
+    const fn = this._adapterMethod('fetchPRWorkbench');
+    if (!fn) {
+      this.prWorkbench = null;
+      return null;
+    }
+    try {
+      const data = await fn({
+        repoId: this.repoKey,
+        base,
+        candidate,
+        disposition,
+      });
+      if (data && typeof data === 'object') {
+        this.prWorkbench = data;
+        this._emit('pr_workbench_loaded', { workbench: data });
+        return data;
+      }
+      return null;
+    } catch {
+      return null;
+    }
+  }
+
+  async loadSecurityLens({ purl = '', cve = '' } = {}) {
+    const fn = this._adapterMethod('fetchSecurityLens');
+    if (!fn) {
+      this.securityLens = null;
+      return null;
+    }
+    try {
+      const raw = await fn({ repoId: this.repoKey, purl, cve });
+      if (raw && typeof raw === 'object') {
+        const clean = stripForbiddenSecretFields(raw);
+        this.securityLens = clean;
+        this._emit('security_lens_loaded', { securityLens: clean });
+        return clean;
+      }
+      return null;
+    } catch {
+      return null;
+    }
+  }
+
+  async loadInquisitionCockpit({ alert = '' } = {}) {
+    const fn = this._adapterMethod('fetchInquisitionCockpit');
+    if (!fn) {
+      this.inquisitionCockpit = null;
+      return null;
+    }
+    try {
+      const raw = await fn({ repoId: this.repoKey, alert });
+      if (raw && typeof raw === 'object') {
+        const clean = stripForbiddenSecretFields(raw);
+        this.inquisitionCockpit = clean;
+        this._emit('inquisition_cockpit_loaded', { inquisitionCockpit: clean });
+        return clean;
+      }
+      return null;
+    } catch {
+      return null;
+    }
+  }
+
+  async loadSteeringOverview({ env = '', framework = '' } = {}) {
+    const fn = this._adapterMethod('fetchSteeringOverview');
+    if (!fn) {
+      this.steeringOverview = null;
+      return null;
+    }
+    try {
+      const raw = await fn({ repoId: this.repoKey, env, framework });
+      if (raw && typeof raw === 'object') {
+        const clean = stripForbiddenSecretFields(raw);
+        this.steeringOverview = clean;
+        this._emit('steering_overview_loaded', { steeringOverview: clean });
+        return clean;
+      }
+      return null;
+    } catch {
+      return null;
+    }
+  }
+
+  async loadIdentityCockpit({ env = '', principal = '', ou = '' } = {}) {
+    const fn = this._adapterMethod('fetchIdentityCockpit');
+    if (!fn) {
+      this.identityCockpit = null;
+      return null;
+    }
+    try {
+      const raw = await fn({ repoId: this.repoKey, env, principal, ou });
+      if (raw && typeof raw === 'object') {
+        const clean = stripForbiddenSecretFields(raw);
+        this.identityCockpit = clean;
+        this._emit('identity_cockpit_loaded', { identityCockpit: clean });
+        return clean;
+      }
+      return null;
+    } catch {
+      return null;
+    }
+  }
+
+
+  async loadWarRoomSessions() {
+    const fn = this._adapterMethod('fetchWarRoomSessions');
+    if (!fn) {
+      this.warRoomSessions = null;
+      return null;
+    }
+    try {
+      const raw = await fn({ repoId: this.repoKey });
+      if (raw && typeof raw === 'object') {
+        const clean = stripForbiddenSecretFields(raw);
+        this.warRoomSessions = clean;
+        this._emit('warroom_sessions_loaded', { warRoomSessions: clean });
+        return clean;
+      }
+      return null;
+    } catch {
+      return null;
+    }
+  }
+
+  async loadWarRoomSession({ sessionId = '', sinceSeq = 0 } = {}) {
+    const fn = this._adapterMethod('fetchWarRoomSession');
+    if (!fn) {
+      this.warRoomActiveSession = null;
+      return null;
+    }
+    try {
+      const sid = sessionId || this.warRoomActiveSession?.session_id || this.warRoomSessions?.sessions?.[0]?.session_id || '';
+      const raw = await fn({ sessionId: sid, repoId: this.repoKey, sinceSeq });
+      if (raw && typeof raw === 'object') {
+        const clean = stripForbiddenSecretFields(raw);
+        this.warRoomActiveSession = clean;
+        this._emit('warroom_session_loaded', { warRoomSession: clean });
+        return clean;
+      }
+      return null;
+    } catch {
+      return null;
+    }
+  }
+
+  async appendWarRoomEvent(payload = {}) {
+    if (this.isRemoteReadOnly?.()) {
+      return { ok: false, error: 'remote_read_only', message: 'War-Room mutations are disabled in remote read-only view.' };
+    }
+    for (const v of Object.values(payload || {})) {
+      if (typeof v === 'string' && detectClientPlaintextSecret(v)) {
+        return { ok: false, error: 'secret_input_rejected', message: 'Plaintext secret pattern detected and blocked before leaving browser.' };
+      }
+    }
+    const fn = this._adapterMethod('postWarRoomEvent');
+    if (!fn) {
+      return { ok: false, error: 'capability_unavailable', message: 'War-Room event authoring is unavailable on this host adapter.' };
+    }
+    const res = await fn({
+      sessionId: payload.sessionId || this.warRoomActiveSession?.session_id || '',
+      ...payload,
+    });
+    if (res && res.ok && res.session) {
+      this.warRoomActiveSession = stripForbiddenSecretFields(res.session);
+      this._emit('warroom_session_loaded', { warRoomSession: this.warRoomActiveSession });
+    }
+    return res;
+  }
+
+  async loadScorecardsOverview({ group = '', env = '' } = {}) {
+    const fn = this._adapterMethod('fetchScorecardsOverview');
+    if (!fn) {
+      this.scorecardsOverview = null;
+      return null;
+    }
+    try {
+      const raw = await fn({ repoId: this.repoKey, group, env });
+      if (raw && typeof raw === 'object') {
+        const clean = stripForbiddenSecretFields(raw);
+        this.scorecardsOverview = clean;
+        this._emit('scorecards_loaded', { scorecardsOverview: clean });
+        return clean;
+      }
+      return null;
+    } catch {
+      return null;
+    }
+  }
+
+  async loadScorecardsBriefing({ group = '', audience = 'boardroom', title = '' } = {}) {
+    const fn = this._adapterMethod('fetchScorecardsBriefing');
+    if (!fn) {
+      this.scorecardsBriefing = null;
+      return null;
+    }
+    try {
+      const raw = await fn({ repoId: this.repoKey, group, audience, title });
+      if (raw && typeof raw === 'object') {
+        const clean = stripForbiddenSecretFields(raw);
+        this.scorecardsBriefing = clean;
+        this._emit('scorecards_briefing_loaded', { scorecardsBriefing: clean });
+        return clean;
+      }
+      return null;
+    } catch {
+      return null;
+    }
+  }
+
+  async loadMarketplaceCatalog({ category = '', posture = '', badge = '', q = '' } = {}) {
+    const fn = this._adapterMethod('fetchMarketplaceCatalog');
+    if (!fn) {
+      this.marketplaceCatalog = null;
+      return null;
+    }
+    try {
+      const raw = await fn({ repoId: this.repoKey, category, posture, badge, q });
+      if (raw && typeof raw === 'object') {
+        const clean = stripForbiddenSecretFields(raw);
+        this.marketplaceCatalog = clean;
+        this._emit('marketplace_catalog_loaded', { marketplaceCatalog: clean });
+        return clean;
+      }
+      return null;
+    } catch {
+      return null;
+    }
+  }
+
+  async loadMarketplaceWizard({ extensionId = '', org = '', env = '', trackerProject = '', mirrorStatus = false } = {}) {
+    for (const v of [org, env, trackerProject]) {
+      if (detectClientPlaintextSecret(v)) {
+        return {
+          ok: false,
+          error: 'plaintext_secret_rejected',
+          message: 'Plaintext static secret rejected fail-closed in browser wizard; use decapod.secret.ref.v1 or OIDC instead.',
+        };
+      }
+    }
+    const fn = this._adapterMethod('fetchMarketplaceWizard');
+    if (!fn) {
+      this.marketplaceWizard = null;
+      return null;
+    }
+    try {
+      const raw = await fn({ extensionId, org, repoId: this.repoKey, env, trackerProject, mirrorStatus });
+      if (raw && typeof raw === 'object') {
+        const clean = stripForbiddenSecretFields(raw);
+        this.marketplaceWizard = clean;
+        this._emit('marketplace_wizard_loaded', { marketplaceWizard: clean });
+        return clean;
+      }
+      return null;
+    } catch {
+      return null;
+    }
+  }
+
+
+  async loadSandboxOverview() {
+    const fn = this._adapterMethod('fetchSandboxOverview');
+    if (!fn) {
+      this.sandboxOverview = null;
+      return null;
+    }
+    try {
+      const raw = await fn({ repoId: this.repoKey });
+      if (raw && typeof raw === 'object') {
+        const clean = stripForbiddenSecretFields(raw);
+        this.sandboxOverview = clean;
+        if (!this.sandboxReport && clean.default_preview_report) {
+          this.sandboxReport = stripForbiddenSecretFields(clean.default_preview_report);
+        }
+        this._emit('sandbox_overview_loaded', { sandboxOverview: clean });
+        return clean;
+      }
+      return null;
+    } catch {
+      return null;
+    }
+  }
+
+  async runSandboxSimulation({ scenarioId = '', title = '', mutations = [], includeScorecard = true } = {}) {
+    if (detectClientPlaintextSecret(title) || detectClientPlaintextSecret(scenarioId)) {
+      return { ok: false, error: 'secret_input_rejected', message: 'Plaintext secret pattern blocked fail-closed before simulation.' };
+    }
+    for (const m of Array.isArray(mutations) ? mutations : []) {
+      for (const v of Object.values(m || {})) {
+        if (typeof v === 'string' && detectClientPlaintextSecret(v)) {
+          return { ok: false, error: 'secret_input_rejected', message: 'Plaintext secret pattern blocked fail-closed in candidate mutation.' };
+        }
+      }
+    }
+    const fn = this._adapterMethod('runSandboxSimulation');
+    if (!fn) {
+      return { ok: false, error: 'capability_unavailable', message: 'Counterfactual simulation adapter is unavailable on this host.' };
+    }
+    try {
+      const res = await fn({ repoId: this.repoKey, scenarioId, title, mutations, includeScorecard });
+      if (res && res.ok && res.report) {
+        const clean = stripForbiddenSecretFields(res.report);
+        this.sandboxReport = clean;
+        this._emit('sandbox_report_loaded', { sandboxReport: clean });
+        return { ...res, report: clean };
+      }
+      return res;
+    } catch {
+      return { ok: false, error: 'simulation_error', message: 'Counterfactual simulation failed.' };
+    }
+  }
+
+  async loadDiligenceRoom() {
+    const fn = this._adapterMethod('fetchDiligenceRoom');
+    if (!fn) {
+      this.diligenceRoom = null;
+      return null;
+    }
+    try {
+      const raw = await fn({ repoId: this.repoKey });
+      if (raw && typeof raw === 'object') {
+        const clean = stripForbiddenSecretFields(raw);
+        this.diligenceRoom = clean;
+        this._emit('diligence_room_loaded', { diligenceRoom: clean });
+        return clean;
+      }
+      return null;
+    } catch {
+      return null;
+    }
+  }
+
+  async loadDiligenceAirGap({ verifyDigest = '' } = {}) {
+    const fn = this._adapterMethod('fetchDiligenceAirGap');
+    if (!fn) {
+      this.diligenceAirGap = null;
+      return null;
+    }
+    try {
+      const raw = await fn({ verifyDigest });
+      if (raw && typeof raw === 'object') {
+        const clean = stripForbiddenSecretFields(raw);
+        this.diligenceAirGap = clean;
+        this._emit('diligence_airgap_loaded', { diligenceAirGap: clean });
+        return clean;
+      }
+      return null;
+    } catch {
+      return null;
+    }
+  }
+
+  async loadDiligencePartnerView({ partnerId = '', slices = [], viewerOrg = '' } = {}) {
+    for (const s of Array.isArray(slices) ? slices : []) {
+      if (!PARTNER_ALLOWED_SLICES.includes(String(s || ''))) {
+        return { ok: false, error: 'forbidden_partner_slice', message: `Slice "${s}" is outside the fail-closed partner allowlist.` };
+      }
+    }
+    const fn = this._adapterMethod('fetchDiligencePartnerView');
+    if (!fn) {
+      this.diligencePartnerView = null;
+      return null;
+    }
+    try {
+      const raw = await fn({ repoId: this.repoKey, partnerId, slices, viewerOrg });
+      if (raw && typeof raw === 'object') {
+        const clean = stripForbiddenSecretFields(raw);
+        this.diligencePartnerView = clean;
+        this._emit('diligence_partner_loaded', { diligencePartnerView: clean });
+        return clean;
+      }
+      return null;
+    } catch {
+      return null;
+    }
+  }
+
+  async loadFormalStrata({ prover = '', verdict = '' } = {}) {
+    const fn = this._adapterMethod('fetchFormalStrata');
+    if (!fn) {
+      this.formalStrata = null;
+      return null;
+    }
+    try {
+      const raw = await fn({ repoId: this.repoKey, prover, verdict });
+      if (raw && typeof raw === 'object') {
+        const clean = stripForbiddenSecretFields(raw);
+        this.formalStrata = clean;
+        this._emit('formal_strata_loaded', { formalStrata: clean });
+        return clean;
+      }
+      return null;
+    } catch {
+      return null;
+    }
+  }
+
+  async loadFormalPQGraph({ fips = '', weakOnly = false } = {}) {
+    const fn = this._adapterMethod('fetchFormalPQGraph');
+    if (!fn) {
+      this.formalPQGraph = null;
+      return null;
+    }
+    try {
+      const raw = await fn({ repoId: this.repoKey, fips, weakOnly });
+      if (raw && typeof raw === 'object') {
+        const clean = stripForbiddenSecretFields(raw);
+        this.formalPQGraph = clean;
+        this._emit('formal_pq_graph_loaded', { formalPQGraph: clean });
+        return clean;
+      }
+      return null;
+    } catch {
+      return null;
+    }
+  }
+
+  async loadFormalOutcomes({ horizon = '', initiative = '' } = {}) {
+    const fn = this._adapterMethod('fetchFormalOutcomes');
+    if (!fn) {
+      this.formalOutcomes = null;
+      return null;
+    }
+    try {
+      const raw = await fn({ repoId: this.repoKey, horizon, initiative });
+      if (raw && typeof raw === 'object') {
+        const clean = stripForbiddenSecretFields(raw);
+        this.formalOutcomes = clean;
+        this._emit('formal_outcomes_loaded', { formalOutcomes: clean });
+        return clean;
+      }
+      return null;
+    } catch {
+      return null;
+    }
+  }
+
+
+  async loadControlPlaneManifest({ role = '', aal = '' } = {}) {
+    const fn = this._adapterMethod('fetchControlPlaneManifest');
+    if (!fn) {
+      this.controlPlaneManifest = null;
+      return null;
+    }
+    const nextRole = CONTROL_PLANE_ROLES.includes(String(role || '').trim())
+      ? String(role).trim()
+      : this.controlPlaneRole;
+    const nextAAL = CONTROL_PLANE_AAL_LEVELS.includes(String(aal || '').trim())
+      ? String(aal).trim()
+      : this.controlPlaneAAL;
+    try {
+      const raw = await fn({ repoId: this.repoKey, role: nextRole, aal: nextAAL });
+      if (raw && typeof raw === 'object') {
+        const clean = stripForbiddenSecretFields(raw);
+        this.controlPlaneManifest = clean;
+        if (clean.principal?.role && CONTROL_PLANE_ROLES.includes(clean.principal.role)) {
+          this.controlPlaneRole = clean.principal.role;
+        } else {
+          this.controlPlaneRole = nextRole;
+        }
+        if (clean.principal?.aal && CONTROL_PLANE_AAL_LEVELS.includes(clean.principal.aal)) {
+          this.controlPlaneAAL = clean.principal.aal;
+        } else {
+          this.controlPlaneAAL = nextAAL;
+        }
+        this._emit('control_plane_manifest_loaded', { controlPlaneManifest: clean });
+        return clean;
+      }
+      return null;
+    } catch {
+      return null;
+    }
+  }
+
+  async loadControlPlaneDomain(domainId, { role = '', aal = '' } = {}) {
+    const dom = String(domainId || '').trim();
+    if (!CONTROL_PLANE_DOMAINS.includes(dom)) {
+      return null;
+    }
+    const fn = this._adapterMethod('fetchControlPlaneDomain');
+    if (!fn) {
+      this.controlPlaneDomain = null;
+      return null;
+    }
+    const effRole = CONTROL_PLANE_ROLES.includes(String(role || '').trim()) ? String(role).trim() : this.controlPlaneRole;
+    const effAAL = CONTROL_PLANE_AAL_LEVELS.includes(String(aal || '').trim()) ? String(aal).trim() : this.controlPlaneAAL;
+    try {
+      const raw = await fn({ repoId: this.repoKey, domainId: dom, role: effRole, aal: effAAL });
+      if (raw && typeof raw === 'object') {
+        const clean = stripForbiddenSecretFields(raw);
+        this.controlPlaneDomain = clean;
+        this._emit('control_plane_domain_loaded', { controlPlaneDomain: clean });
+        return clean;
+      }
+      return null;
+    } catch {
+      return null;
+    }
+  }
+
+  async loadControlPlaneAgentConfig({ role = '', aal = '' } = {}) {
+    const fn = this._adapterMethod('fetchControlPlaneAgentConfig');
+    if (!fn) {
+      this.controlPlaneAgentConfig = null;
+      return null;
+    }
+    const effRole = CONTROL_PLANE_ROLES.includes(String(role || '').trim()) ? String(role).trim() : this.controlPlaneRole;
+    const effAAL = CONTROL_PLANE_AAL_LEVELS.includes(String(aal || '').trim()) ? String(aal).trim() : this.controlPlaneAAL;
+    try {
+      const raw = await fn({ repoId: this.repoKey, role: effRole, aal: effAAL });
+      if (raw && typeof raw === 'object') {
+        const clean = stripForbiddenSecretFields(raw);
+        this.controlPlaneAgentConfig = clean;
+        this._emit('control_plane_agent_config_loaded', { controlPlaneAgentConfig: clean });
+        return clean;
+      }
+      return null;
+    } catch {
+      return null;
+    }
+  }
+
+  async submitControlPlaneAction({ domainId = '', action = '', reason = '', parameters = {}, role = '', aal = '' } = {}) {
+    const dom = String(domainId || '').trim();
+    const act = String(action || '').trim();
+    const effRole = this.controlPlaneManifest?.remote_view_read_only
+      ? 'overseer'
+      : (CONTROL_PLANE_ROLES.includes(String(role || '').trim()) ? String(role).trim() : this.controlPlaneRole);
+    const effAAL = CONTROL_PLANE_AAL_LEVELS.includes(String(aal || '').trim()) ? String(aal).trim() : this.controlPlaneAAL;
+
+    if (effRole === 'overseer' || this.controlPlaneManifest?.remote_view_read_only) {
+      return {
+        ok: false,
+        status: 403,
+        error: 'CONTROL_PLANE_READ_ONLY',
+        message: 'Control-plane mutations are strictly forbidden in Observer (overseer) or remote read-only mode.',
+      };
+    }
+
+
+    const scanValues = (obj, depth = 0) => {
+      if (depth > 10 || obj === null || obj === undefined) return false;
+      if (typeof obj === 'string') return detectClientPlaintextSecret(obj);
+      if (Array.isArray(obj)) return obj.some((it) => scanValues(it, depth + 1));
+      if (typeof obj === 'object') {
+        for (const [k, v] of Object.entries(obj)) {
+          if (FORBIDDEN_BROWSER_SECRET_KEYS.has(String(k).toLowerCase().trim())) return true;
+          if (detectClientPlaintextSecret(k) || scanValues(v, depth + 1)) return true;
+        }
+      }
+      return false;
+    };
+    if (scanValues({ action: act, reason, parameters })) {
+      return {
+        ok: false,
+        status: 400,
+        error: 'PLAINTEXT_SECRET_FORBIDDEN',
+        message: 'Plaintext secrets, tokens, PEM keys, or credential DSNs are blocked fail-closed before transmission.',
+      };
+    }
+
+    const fn = this._adapterMethod('postControlPlaneDomainAction');
+    if (!fn) {
+      return {
+        ok: false,
+        status: 501,
+        error: 'CONTROL_PLANE_UNAVAILABLE',
+        message: 'Control-plane mutation adapter is unavailable on this host.',
+      };
+    }
+    try {
+      const res = await fn({
+        repoId: this.repoKey,
+        domainId: dom,
+        action: act,
+        reason,
+        parameters,
+        role: effRole,
+        aal: effAAL,
+      });
+      if (res && res.ok) {
+        const clean = stripForbiddenSecretFields(res);
+        if (clean.receipt) this.controlPlaneLastReceipt = clean.receipt;
+        if (clean.updated_domain) {
+          this.controlPlaneDomain = {
+            ...(this.controlPlaneDomain || {}),
+            domain: clean.updated_domain,
+          };
+          if (this.controlPlaneManifest && Array.isArray(this.controlPlaneManifest.domains)) {
+            this.controlPlaneManifest = {
+              ...this.controlPlaneManifest,
+              domains: this.controlPlaneManifest.domains.map((d) => (d.domain_id === dom ? clean.updated_domain : d)),
+              recent_receipts: clean.receipt
+                ? [clean.receipt, ...(this.controlPlaneManifest.recent_receipts || []).slice(0, 24)]
+                : (this.controlPlaneManifest.recent_receipts || []),
+            };
+          }
+        }
+        this._emit('control_plane_mutation_applied', { result: clean });
+        return clean;
+      }
+      return stripForbiddenSecretFields(res || { ok: false, error: 'CONTROL_PLANE_ERROR', message: 'Action failed.' });
+    } catch {
+      return { ok: false, error: 'CONTROL_PLANE_ERROR', message: 'Control-plane action failed.' };
+    }
+  }
+
+  highlightPRBlastRadiusOnMesh() {
+    if (!this.model || !this.prWorkbench?.blast_radius) return null;
+    const br = this.prWorkbench.blast_radius;
+    const ids = new Set();
+    for (const c of [...(br.touched_components || []), ...(br.transitive_callers || []), ...(br.transitive_callees || [])]) {
+      const clean = stripCanonicalPrefix(c);
+      if (this.model.compById.has(clean)) ids.add(clean);
+    }
+    if (ids.size === 0) return null;
+    const compIds = [...ids].sort(cmpAscii);
+    const candShort = String(this.prWorkbench.candidate_anchor?.commit_sha || 'head').slice(0, 8);
+    const slice = finalizeSlice(this.model, {
+      id: `slice_pr_blast_${candShort}`,
+      name: `PR Blast Radius (${compIds.length}m)`,
+      kind: 'pr_blast_radius',
+      expression: `pr_blast_radius(${candShort})`,
+      componentIds: compIds,
+      cutEdges: [],
+      isHypothetical: false,
+      recipe: {
+        op: 'pr_blast_radius',
+        candidate_sha: this.prWorkbench.candidate_anchor?.commit_sha || '',
+        base_sha: this.prWorkbench.base_anchor?.commit_sha || '',
+      },
+    });
+    this.addSlice(slice, { openInActivePane: true, representation: this.getActivePane()?.representation || 'mesh' });
+    return slice;
+  }
+
+  async loadFleetConstellation({ group = '', repos = [] } = {}) {
+    const fn = this._adapterMethod('fetchFleetConstellation');
+    if (!fn) return null;
+    try {
+      const data = await fn({ group: group || this.activeFleetGroup, repos });
+      if (data && typeof data === 'object') {
+        this.fleetConstellation = data;
+        if (Array.isArray(data.repos) && data.repos.length > 0 && this.constellation.repos.length < data.repos.length) {
+          this.updateConstellation({
+            repositories: data.repos.map((r) => ({
+              id: r.repo_id,
+              repo_key: r.repo_id,
+              name: r.name || r.repo_id,
+              organization_id: r.org_id || 'workspace',
+              organization_slug: r.org_id || 'workspace',
+              organization_name: r.org_id || 'Workspace',
+              head_short: String(r.anchor?.commit_sha || '').slice(0, 8),
+              branch: r.anchor?.branch || 'main',
+              posture: r.validation_tier || 'unobserved',
+              freshness: r.freshness || 'unobserved',
+              active_agent_count: Number(r.active_agent_count || 0),
+              tasks_open: Number(r.open_tasks_count || 0),
+            })),
+          }, { silent: true });
+        }
+        this._emit('fleet_constellation_loaded', { fleet: data });
+        return data;
+      }
+      return null;
+    } catch {
+      return null;
+    }
+  }
+
+  setActiveFleetOverlay(overlayId) {
+    const id = String(overlayId || '').trim().toLowerCase();
+    if (!FLEET_OVERLAY_ID_SET.has(id)) return this.activeFleetOverlay;
+    if (this.activeFleetOverlay !== id) {
+      this.activeFleetOverlay = id;
+      this._emit('fleet_overlay_changed', { overlayId: id });
+    }
+    return this.activeFleetOverlay;
+  }
+
+  setActiveFleetGroup(groupId) {
+    const id = String(groupId || '').trim();
+    if (this.activeFleetGroup !== id) {
+      this.activeFleetGroup = id;
+      this._emit('fleet_group_changed', { groupId: id });
+    }
+    return this.activeFleetGroup;
+  }
+
+  canSubmitIntentIntake() {
+    return !this.isRemoteReadOnly() && this.canAuthorDecapodTodos();
+  }
+
+  async submitIntentIntake({ title = '', description = '', sourceProvider = 'amnion', externalRef = '', priority = 'medium' } = {}) {
+    if (this.isRemoteReadOnly()) {
+      return {
+        ok: false,
+        error: 'remote_read_only',
+        message: 'Intent intake submission is disabled in remote read-only view mode.',
+      };
+    }
+    const cleanTitle = String(title || '').trim();
+    if (!cleanTitle) {
+      return { ok: false, error: 'missing_title', message: 'Provide a concise engineering intent title.' };
+    }
+    if (!this.canAuthorDecapodTodos()) {
+      return {
+        ok: false,
+        error: 'capability_unavailable',
+        message: 'Local Decapod task submission requires local loopback mode with session token authentication.',
+      };
+    }
+    const providerTag = INTENT_INTAKE_PROVIDER_IDS.has(String(sourceProvider || '').toLowerCase())
+      ? String(sourceProvider).toLowerCase()
+      : 'manual';
+    const refNote = String(externalRef || '').trim();
+    const descParts = [String(description || '').trim()];
+    descParts.push(`intake_schema=decapod.intent.intake.v1 source=${providerTag}${refNote ? ` external_ref=${refNote}` : ''}`);
+    const payload = {
+      title: cleanTitle.slice(0, 240),
+      description: descParts.filter(Boolean).join('\n'),
+      priority: ['critical', 'high', 'medium', 'low'].includes(String(priority || '').toLowerCase()) ? String(priority).toLowerCase() : 'medium',
+      tags: `intent-intake,${providerTag}`,
+    };
+    const res = await this.createDecapodTodo(payload);
+    if (!res || res.error || res.ok === false) {
+      return { ok: false, error: res?.error || 'intent_submission_failed', message: res?.message || res?.error || 'Unable to submit intent.' };
+    }
+    this._emit('intent_submitted', { receipt: res, sourceProvider: providerTag, externalRef: refNote });
+    return { ok: true, receipt: res, source_provider: providerTag, external_ref: refNote };
+  }
+
+  getSDLCOverlays() {
+    return { ...DEFAULT_SDLC_OVERLAYS, ...(this.sdlcOverlays || {}) };
+  }
+
+  toggleSDLCOverlay(key) {
+    const k = String(key || '').trim().toLowerCase();
+    if (!Object.prototype.hasOwnProperty.call(DEFAULT_SDLC_OVERLAYS, k)) return this.getSDLCOverlays();
+    this.sdlcOverlays = { ...this.getSDLCOverlays(), [k]: !Boolean(this.sdlcOverlays?.[k]) };
+    this._emit('sdlc_overlays_changed', { overlays: this.getSDLCOverlays(), toggled: k });
+    return this.getSDLCOverlays();
+  }
+
+  setSDLCOverlays(patch = {}) {
+    if (!patch || typeof patch !== 'object') return this.getSDLCOverlays();
+    const cur = this.getSDLCOverlays();
+    let changed = false;
+    for (const [k, v] of Object.entries(patch)) {
+      if (!Object.prototype.hasOwnProperty.call(DEFAULT_SDLC_OVERLAYS, k)) continue;
+      const b = Boolean(v);
+      if (cur[k] !== b) {
+        cur[k] = b;
+        changed = true;
+      }
+    }
+    if (changed) {
+      this.sdlcOverlays = cur;
+      this._emit('sdlc_overlays_changed', { overlays: this.getSDLCOverlays() });
+    }
+    return this.getSDLCOverlays();
+  }
+
+  getActiveSDLCOverlayCount() {
+    const cur = this.getSDLCOverlays();
+    let count = 0;
+    for (const v of Object.values(cur)) if (v) count += 1;
+    return count;
+  }
+
+  isRemoteReadOnly() {
+    const caps = typeof this.adapter?.getCapabilities === 'function' ? this.adapter.getCapabilities() : null;
+    const disc = typeof this.adapter?.getCapabilityDisclosure === 'function' ? this.adapter.getCapabilityDisclosure() : null;
+    if (this.model?.remoteReadOnly) return true;
+    if (caps?.remoteReadOnly || caps?.read_only_remote || caps?.remote_view || caps?.read_only === true) return true;
+    if (disc?.read_only_remote || disc?.remote_view) return true;
+    const surf = String(this.adapter?.surface || caps?.surface || '').toLowerCase();
+    return surf === 'hosted_cloud' || surf === 'cloud_hosted' || surf === 'signed_out_preview' || surf === 'remote_view';
+  }
+
+  canMutateSDLC() {
+    return !this.isRemoteReadOnly() && Boolean(this._adapterMethod('refreshSDLCExtension'));
+  }
+
+  dismissIllumination(dismissed = true) {
+    const next = Boolean(dismissed);
+    if (this.illuminationDismissed !== next) {
+      this.illuminationDismissed = next;
+      this._emit('illumination_changed', { dismissed: next });
+    }
+  }
+
+  async fetchGovernanceTrajectory(subjectId, basis = null) {
+    const fn = this._adapterMethod('fetchGovernanceTrajectory');
+    if (!basis) {
+      if (!fn || !subjectId) return null;
+      try { return await fn({ repoId:this.repoKey, subject:subjectId, canonicalId:subjectId }); }
+      catch { return null; }
+    }
+    const repoId = this.repoKey;
+    const generation = this._loadSequence;
+    const adapter = this.adapter;
+    const {source_rev:rev, tree_sha:treeSha, parent_sha:parentSha, governance_watermark:watermark,
+      organization_id:organizationId, signal} = basis;
+    if (!fn) return {status:'unsupported'};
+    if (signal?.aborted || this.loading) return {status:'stale'};
+    if (!FULL_SHA.test(rev) || !FULL_SHA.test(treeSha) || !/^task::.+/.test(subjectId) ||
+        !organizationId || !watermark || !(parentSha === '' || FULL_SHA.test(parentSha))) return {status:'incomplete'};
+    const scope = {repo_id:repoId, organization_id:organizationId, revision_sha:rev, tree_sha:treeSha,
+      parent_sha:parentSha, object_id:rev, watermark};
+    const matches = record => Object.entries(scope).every(([k,v]) => record?.[k] === v);
+    try {
+      const result = await fn({repoId, subject:subjectId, canonicalId:subjectId, rev, treeSha,
+        parentSha, objectId:rev, watermark, signal});
+      if (signal?.aborted || generation !== this._loadSequence || repoId !== this.repoKey ||
+          adapter !== this.adapter || this.loading) return {status:'stale'};
+      if (!result) return {status:'unobserved'};
+      if (result.withheld || result.redacted) return {status:'withheld'};
+      if (result.error === 'observation_mismatch') return {status:'mismatched'};
+      if (!result.revision_sha) return {status:result.decision_coverage === 'unavailable' ? 'unavailable' : 'unsupported'};
+
+
+      if (result.subject_canonical_id !== subjectId || Object.entries(scope).some(([key,value]) =>
+          result[key] !== value && !(result[key] == null && ['object_id','parent_sha'].includes(key)))) {
+        return {status:'mismatched'};
+      }
+      const decisions = result.decision_trail;
+      if (!Array.isArray(decisions) || result.decision_coverage !== 'observed') {
+        return {status:['withheld','ambiguous','partial','unavailable','unresolved','conflicting'].includes(result.decision_coverage)
+          ? result.decision_coverage : 'incomplete'};
+      }
+      if (!matches(result)) return {status:'incomplete'};
+      if (!decisions.length) return {status:'unobserved'};
+      if (decisions.length > 1) return {status:'ambiguous'};
+      const d = decisions[0];
+      if (!matches(d) || 'task::'+d.task_id !== subjectId) return {status:'mismatched'};
+      const eligibility = d.eligibility;
+      if (d.redacted || d.withheld || eligibility?.redacted || eligibility?.withheld) return {status:'withheld'};
+      const issued = Date.parse(d.issued_at);
+      const executed = Date.parse(d.executed_at);
+      const active = (end, at) => end == null || Date.parse(end) > at;
+      const assigned = eligibility?.role === 'contributor' && eligibility.issuer_id === d.issuer_id &&
+        eligibility.organization_id === organizationId && eligibility.repo_id === repoId &&
+        Date.parse(eligibility.starts_at) <= issued && active(eligibility.ends_at,issued);
+      if (!assigned || d.decision !== 'granted' || !(issued <= executed) || !active(d.expires_at,executed) ||
+          !active(d.revoked_at,executed) || !active(d.superseded_at,executed)) return {status:'inapplicable'};
+      const ids = [d.decision_id,d.issuer_id,d.instruction_ref,d.operation,d.resource,d.agent_id,d.attempt_id,d.attestation_id];
+      const versions = [d.task_revision,d.instruction_version,d.fencing_generation];
+      if (!ids.every(v => typeof v === 'string' && v.trim()) || d.assignee_id !== d.agent_id ||
+          !versions.every(v => Number.isSafeInteger(v) && v > 0) ||
+          !/^sha256:[0-9a-f]{64}$/.test(d.instruction_digest)) return {status:'incomplete'};
+
+      if ('candidate_attestations' in result) {
+        const linked = Array.isArray(result.candidate_attestations)
+          ? result.candidate_attestations.filter(a => a?.attestation_id === d.attestation_id) : [];
+        if (linked.length !== 1 || contradictsExecution(linked[0], scope, d) || linked[0].task_revision !== d.task_revision ||
+            linked[0].fencing_generation !== d.fencing_generation || linked[0].producer !== d.agent_id) {
+          return {status:'conflicting'};
+        }
+        if (linked[0].withheld || linked[0].redacted) return {status:'withheld'};
+      }
+      if (d.instruction_text != null) {
+        if (typeof d.instruction_text !== 'string' || !globalThis.crypto?.subtle) return {status:'unavailable'};
+        const hash = await crypto.subtle.digest('SHA-256',new TextEncoder().encode(d.instruction_text));
+        if (signal?.aborted || generation !== this._loadSequence || repoId !== this.repoKey ||
+            adapter !== this.adapter || this.loading) return {status:'stale'};
+        const hex = Array.from(new Uint8Array(hash), byte => byte.toString(16).padStart(2,'0')).join('');
+        if ('sha256:'+hex !== d.instruction_digest) return {status:'conflicting'};
+      }
+      return {status:'observed', decision:d, ...executionInputs(result.milestones, scope, d)};
+    } catch (e) {
+      return {status:signal?.aborted ? 'stale' : [401,403].includes(e.status) ? 'withheld' : 'retryable'};
+    }
+  }
+
+  async fetchSDLCComponentDetail(compId) {
+    const fn = this._adapterMethod('fetchSDLCComponentDetail');
+    if (!fn || !compId) return null;
+    try {
+      return await fn({ repoId: this.repoKey, compId });
+    } catch {
+      return null;
+    }
+  }
+
+  async refreshSDLCExtension(extensionId = '') {
+    if (this.isRemoteReadOnly()) {
+      return {
+        ok: false,
+        error: 'remote_read_only',
+        message: 'Read-only remote view disables loopback refresh actions (observe_only).',
+      };
+    }
+    const fn = this._adapterMethod('refreshSDLCExtension');
+    if (!fn) {
+      return {
+        ok: false,
+        error: 'capability_unavailable',
+        message: 'Extension refresh is available only in local Desktop mode.',
+      };
+    }
+    const res = await fn({ repoId: this.repoKey, extension: extensionId });
+    if (res && res.ok !== false && this.model) {
+      const refreshedObs = res.observation || res;
+      if (refreshedObs && typeof refreshedObs === 'object' && Array.isArray(refreshedObs.iac_locations)) {
+        const nextRaw = { ...this.model.raw, sdlc_observation: refreshedObs };
+        const nextSdlc = normalizeSDLCObservation(nextRaw, this.model.headSha, this.model.epochs, this.model.compById, this.model.governanceTruth);
+        this.model.sdlc = nextSdlc;
+        this.model.raw = nextRaw;
+        this._emit('sdlc_refreshed', { extensionId });
+      }
+    }
+    return res;
+  }
+
+  getActiveViewKey() {
+    if (this.scaleMode === 'galaxy') return 'galaxy';
+    return this.getActivePane()?.representation || 'mesh';
+  }
+
+  getViewFilters(viewKey = null) {
+    const key = normalizeViewFilterKey(viewKey || this.getActiveViewKey());
+    const defaults = DEFAULT_VIEW_FILTERS[key] || DEFAULT_VIEW_FILTERS.mesh;
+    return { ...defaults, ...(this.viewFilters[key] || {}) };
+  }
+
+  setViewFilter(viewKey, patch = {}) {
+    const key = normalizeViewFilterKey(viewKey || this.getActiveViewKey());
+    const defaults = DEFAULT_VIEW_FILTERS[key];
+    if (!defaults || !patch || typeof patch !== 'object') return this.getViewFilters(key);
+    const current = this.viewFilters[key] || { ...defaults };
+    const next = { ...current };
+    let changed = false;
+    const hasLabelMode = Object.prototype.hasOwnProperty.call(defaults, 'labelMode');
+    const explicitLabelMode = hasLabelMode && Object.prototype.hasOwnProperty.call(patch, 'labelMode');
+    const explicitShowLabels = hasLabelMode && Object.prototype.hasOwnProperty.call(patch, 'showLabels');
+
+    for (const [field, val] of Object.entries(patch)) {
+      if (!Object.prototype.hasOwnProperty.call(defaults, field)) continue;
+      if (field === 'labelMode') {
+        const modeVal = normalizeLabelMode(val, defaults.labelMode);
+        if (next.labelMode !== modeVal) {
+          next.labelMode = modeVal;
+          changed = true;
+        }
+        continue;
+      }
+      const boolVal = Boolean(val);
+      if (next[field] !== boolVal) {
+        next[field] = boolVal;
+        changed = true;
+      }
+    }
+
+    if (hasLabelMode) {
+      if (explicitLabelMode) {
+        const syncedShow = next.labelMode !== 'hidden';
+        if (next.showLabels !== syncedShow) {
+          next.showLabels = syncedShow;
+          changed = true;
+        }
+      } else if (explicitShowLabels) {
+        const syncedMode = next.showLabels
+          ? (next.labelMode === 'hidden' ? 'full' : next.labelMode)
+          : 'hidden';
+        if (next.labelMode !== syncedMode) {
+          next.labelMode = syncedMode;
+          changed = true;
+        }
+      }
+    }
+
+    if (!changed) return { ...next };
+    this.viewFilters[key] = next;
+    this._emit('view_filters_changed', { viewKey: key, filters: { ...next } });
+    return { ...next };
+  }
+
+  cycleLabelMode(viewKey = null) {
+    const key = normalizeViewFilterKey(viewKey || this.getActiveViewKey());
+    const defaults = DEFAULT_VIEW_FILTERS[key];
+    if (!defaults || !Object.prototype.hasOwnProperty.call(defaults, 'labelMode')) return null;
+    const cur = this.getViewFilters(key);
+    const curMode = normalizeLabelMode(cur.labelMode, cur.showLabels === false ? 'hidden' : 'full');
+    const idx = LABEL_MODES.indexOf(curMode);
+    const nextMode = LABEL_MODES[(idx + 1) % LABEL_MODES.length];
+    this.setViewFilter(key, { labelMode: nextMode });
+    return nextMode;
+  }
+
+  resetViewFilters(viewKey = null) {
+    const key = normalizeViewFilterKey(viewKey || this.getActiveViewKey());
+    const defaults = DEFAULT_VIEW_FILTERS[key];
+    if (!defaults) return this.getViewFilters(key);
+    const current = this.viewFilters[key] || {};
+    let changed = false;
+    for (const [field, defVal] of Object.entries(defaults)) {
+      if (current[field] !== defVal) {
+        changed = true;
+        break;
+      }
+    }
+    this.viewFilters[key] = { ...defaults };
+    if (changed) {
+      this._emit('view_filters_changed', { viewKey: key, filters: { ...defaults }, reset: true });
+    }
+    return { ...defaults };
+  }
+
+  getActiveFilterCount(viewKey = null) {
+    const key = normalizeViewFilterKey(viewKey || this.getActiveViewKey());
+    const defaults = DEFAULT_VIEW_FILTERS[key];
+    if (!defaults) return 0;
+    const current = this.viewFilters[key] || defaults;
+    const hasLabelMode = Object.prototype.hasOwnProperty.call(defaults, 'labelMode');
+    let count = 0;
+    for (const [field, defVal] of Object.entries(defaults)) {
+      if (hasLabelMode && field === 'showLabels') continue;
+      if (current[field] !== defVal) count++;
+    }
+    return count;
+  }
+
+  getViewFilterSignature(viewKey = null) {
+    const key = normalizeViewFilterKey(viewKey || this.getActiveViewKey());
+    const defaults = DEFAULT_VIEW_FILTERS[key];
+    if (!defaults) return '';
+    const current = this.viewFilters[key] || defaults;
+    return `${key}:${Object.keys(defaults).map((f) => (typeof defaults[f] === 'string' ? String(current[f] ?? defaults[f]) : (current[f] ? '1' : '0'))).join('')}`;
+  }
+
+  recordViewUpdate(viewKey, summary, { kind = 'update', beacon = true, silent = false } = {}) {
+    const key = String(viewKey || '').trim().toLowerCase();
+    const text = String(summary || '').trim();
+    if (!key || !text) return null;
+    const now = Date.now();
+    const existing = this.viewUpdates.get(key) || {
+      unread: false,
+      count: 0,
+      latestText: '',
+      updatedAt: 0,
+      items: [],
+    };
+    const items = [{ text, kind, ts: now }, ...existing.items.filter((it) => it.text !== text)].slice(0, 6);
+    const next = {
+      unread: beacon ? true : existing.unread,
+      count: beacon ? existing.count + 1 : existing.count,
+      latestText: text,
+      updatedAt: now,
+      items,
+    };
+    this.viewUpdates.set(key, next);
+    if (!silent) this._emit('view_update', { viewKey: key, summary: text, kind, beacon });
+    return next;
+  }
+
+  triggerViewUpdateBeacon(viewKey, summary, opts = {}) {
+    const key = viewKey || this.getActiveViewKey();
+    return this.recordViewUpdate(key, summary, { ...opts, beacon: true });
+  }
+
+  acknowledgeViewUpdates(viewKey) {
+    const key = String(viewKey || '').trim().toLowerCase();
+    const existing = this.viewUpdates.get(key);
+    if (!existing || !existing.unread) return false;
+    this.viewUpdates.set(key, { ...existing, unread: false, count: 0 });
+    this._emit('view_update', { viewKey: key, acknowledged: true });
+    return true;
+  }
+
+  getViewUpdateState(viewKey) {
+    const key = String(viewKey || '').trim().toLowerCase();
+    const entry = this.viewUpdates.get(key);
+    if (!entry) return { unread: false, count: 0, latestText: '', updatedAt: 0, items: [] };
+    return {
+      unread: Boolean(entry.unread),
+      count: Number(entry.count || 0),
+      latestText: entry.latestText || '',
+      updatedAt: Number(entry.updatedAt || 0),
+      items: entry.items.map((it) => ({ ...it })),
+    };
+  }
+
+  subscribe(listener) {
+    if (typeof listener !== 'function') return () => {};
+    this._listeners.add(listener);
+    return () => this._listeners.delete(listener);
+  }
+
+  _emit(type, detail = {}) {
+    const snap = this.getState();
+    const meta = { type, ...detail };
+    for (const fn of this._listeners) {
+      try {
+        fn(snap, meta);
+      } catch (err) {
+        console.error('[WorkspaceStore subscriber error]', err);
+      }
+    }
+  }
+
+  getActivePane() {
+    return this.panes.find((p) => p.paneId === this.activePaneId) || this.panes[0] || null;
+  }
+
+  getPane(paneId) {
+    return this.panes.find((p) => p.paneId === paneId) || null;
+  }
+
+  getSlice(sliceId) {
+    return this.slices.find((s) => s.id === sliceId) || this.slices[0] || null;
+  }
+
+  getActiveSlice() {
+    const pane = this.getActivePane();
+    return pane ? this.getSlice(pane.sliceId) : this.slices[0] || null;
+  }
+
+  getInspectionBasis(paneId) {
+    const pane = this.getPane(paneId);
+    if (!pane || this.loading || this.model?.repoKey !== this.repoKey || !this.getSlice(pane.sliceId)) return null;
+    const revision = pane.epochId
+      ? this.getEpochDetail(pane.epochId)?.architecture_transformation?.revision_sha
+      : this.model.headSha;
+    if (!/^(?:[a-f0-9]{40}|[a-f0-9]{64})$/i.test(revision ?? '')) return null;
+    return { repoKey: this.repoKey, revision, sliceId: pane.sliceId };
+  }
+
+  getInspectionFrames(paneId) {
+    const pane = this.getPane(paneId);
+    const basis = this.getInspectionBasis(paneId);
+    const slice = basis ? this.getSlice(basis.sliceId) : null;
+    if (!pane || !slice) return [];
+    return (pane.inspectionFrames || []).filter((frame) =>
+      sameInspectionBasis(frame, basis) && slice.componentIds.includes(frame.componentId));
+  }
+
+  setInspectionFrame(paneId, componentId, pose, expectedBasis) {
+    const pane = this.getPane(paneId);
+    const basis = this.getInspectionBasis(paneId);
+    if (!pane || !sameInspectionBasis(basis, expectedBasis) ||
+        !this.getSlice(basis.sliceId)?.componentIds.includes(componentId)) return false;
+    const prior = pane.inspectionFrames || [];
+    const frames = prior.filter((frame) => frame.componentId !== componentId || !sameInspectionBasis(frame, basis));
+    if (pose !== null) {
+      const frame = normalizeInspectionFrame({ ...basis, componentId, offset: pose?.offset, yaw: pose?.yaw });
+      if (!frame || frames.length >= MAX_INSPECTION_FRAMES) return false;
+      frames.push(frame);
+    } else if (frames.length === prior.length) {
+      return false;
+    }
+    pane.inspectionFrames = frames;
+    this._emit('inspection_frames_changed', { paneId, componentId });
+    return true;
+  }
+
+  getEpochDetail(epochId) {
+    if (!epochId || !this.repoKey) return null;
+    return this.epochCache.get(`${this.repoKey}:${epochId}`) || null;
+  }
+
+  getPaneHistoricalDependencies(paneId) {
+    const pane = this.getPane(paneId);
+    if (!pane?.epochId) return null;
+    if (this.loading || this._epochRequests.has(pane)) return { status: 'loading', edges: [] };
+    const slice = this.getSlice(pane.sliceId);
+    const detail = this.getEpochDetail(pane.epochId);
+    if (!slice?.is_hypothetical) {
+      const { identities, componentIds, snapshot, ...graph } = historicalSliceGraph(this.model, detail, slice);
+      return graph;
+    }
+    if (slice.epochId !== pane.epochId || slice.recipe.revision !== detail?.historicalDependencies?.revision) {
+      return { status: 'unavailable', edges: [] };
+    }
+    const { identities, ...graph } = historicalSliceGraph(this.model, detail, slice);
+    const retained = new Set(slice.edgeKeys);
+    return { ...graph, hypothetical: true, edges: graph.edges.filter((edge) => retained.has(edge.key)) };
+  }
+
+  getPaneHistoricalMatrix(paneId) {
+    const graph = this.getPaneHistoricalDependencies(paneId);
+    if (graph?.status !== 'observed') return graph;
+    const pane = this.getPane(paneId);
+    const slice = this.getSlice(pane.sliceId);
+    const detail = this.getEpochDetail(pane.epochId);
+    const key = JSON.stringify(['historical_matrix', this.repoKey, this.model.headSha, slice.id, pane.epochId, graph.revision]);
+    if (this._tarjanCache.has(key)) return this._tarjanCache.get(key);
+
+    const components = new Map();
+    for (const id of historicalSliceGraph(this.model, detail, slice).componentIds) {
+      const state = detail.architecture_transformation?.component_states?.[id];
+      components.set(id, { fileCount: detail.historicalDependencies?.snapshot?.compById.get(id)?.fileCount ?? state?.files_at_epoch ?? null });
+    }
+    const edges = graph.edges.filter(({ from, to }) => components.has(from) && components.has(to));
+
+    const inputs = edges.map((edge) => ({ ...edge, isSccEdge: edge.from === edge.to }));
+    const order = computeTarjanOrderFromParts([...components.keys()], inputs, components);
+    const cellById = new Map();
+    const cycleComponents = new Set();
+    for (const cell of order.cells) {
+      cell.historicalId = JSON.stringify([cell.from, cell.to]);
+      cellById.set(cell.historicalId, cell);
+      if (cell.isScc) {
+        cycleComponents.add(cell.from);
+        cycleComponents.add(cell.to);
+      }
+    }
+    const projection = {
+      status: 'observed',
+      hypothetical: Boolean(graph.hypothetical),
+      revision: graph.revision,
+      sourceClock: detail.date_end || null,
+      components,
+      cellById,
+      cycleComponents,
+      edgeByKey: new Map(edges.map((edge) => [edge.key, edge])),
+      order,
+    };
+    this._tarjanCache.set(key, projection);
+    return projection;
+  }
+
+  historicalMatrixRecord(paneId, kind, id, projection = this.getPaneHistoricalMatrix(paneId)) {
+    if (projection?.status !== 'observed') return null;
+    const { revision, sourceClock, components, cellById, edgeByKey, order, hypothetical } = projection;
+    const base = {
+      primitive_id: `historical_matrix:${paneId}:${revision}:${kind}:${id}`,
+      primitive_kind: kind,
+      representation: 'matrix',
+      pane_id: paneId,
+      revision_clock: { source_rev: revision, governance_rev: null, source_clock: sourceClock, governance_clock: null },
+      epistemic_class: hypothetical ? 'hypothetical_structural_perturbation_copy' : 'observed_unproven',
+      coverage_and_limits: hypothetical
+        ? 'Static topology projected from a historical slice after a hypothetical cut. Runtime behavior and proof applicability are unavailable here.'
+        : 'Static recorded relationships in the selected committed slice. SDP, runtime behavior and proof applicability are unavailable here.',
+    };
+    if (kind === 'component_node') {
+      const component = components.get(id);
+      if (!component) return null;
+      const layer = order.layerOfId.get(id);
+      return {
+        ...base,
+        title: id,
+        subtitle: `Layer ${layer} · ${component.fileCount} files at this revision`,
+        subject_refs: [`component:${id}`, `repo:${this.model.repository}`, `rev:${revision}`],
+        derivation: {
+          formula_or_method: 'Tarjan ordering of the selected observed historical slice',
+          parameters: { dag_layer: layer, dsm_index: order.indexById.get(id) },
+          is_computed_representation: true,
+        },
+        summary_facts: [`Observed files: ${component.fileCount}`],
+        metadata: { shortId: id, componentId: id, historicalEvidenceRefs: [] },
+      };
+    }
+    if (kind !== 'matrix_cell') return null;
+    const cell = cellById.get(id);
+    if (!cell) return null;
+    const { evidence, importKey } = matrixCellPresentation(cell, edgeByKey);
+
+    const subjectRefs = [`component:${cell.from}`, `component:${cell.to}`, `rev:${revision}`];
+    const edgeRefs = cell.edgeKeys.map((key) => `edge:${key}`);
+    return {
+      ...base,
+      title: `${cell.from} -> ${cell.to}`,
+      subtitle: `${cell.edgeKinds.join(', ')} · weight ${cell.weight}`,
+      subject_refs: [...subjectRefs, ...edgeRefs.slice(0, 64 - subjectRefs.length)],
+      derivation: {
+        formula_or_method: 'Tarjan-ordered cell aggregating recorded links with the same directed endpoints',
+        parameters: { row: cell.row, col: cell.col, weight: cell.weight, is_scc: cell.isScc },
+        is_computed_representation: true,
+      },
+      summary_facts: [
+        `${cell.edgeKeys.length} recorded links · ${cell.isScc ? 'inside a cycle' : 'outside a cycle'} in this slice`,
+        ...evidence.slice(0, 2).map((ref) => `Source: ${ref}`),
+        ...(evidence.length > 64 || edgeRefs.length > 64 - subjectRefs.length ? ['Saved references are bounded.'] : []),
+      ],
+      metadata: { matrixCellId: id, edgeKey: importKey || cell.edgeKeys[0], from: cell.from, to: cell.to, historicalEvidenceRefs: evidence.slice(0, 64) },
+    };
+  }
+
+  historicalDependencyRecord(paneId, edge, graph) {
+    const pane = this.getPane(paneId);
+    if (!pane?.epochId || !graph?.revision || !edge) return null;
+    return {
+      primitive_id: `historical_dependency:${paneId}:${graph.revision}:${edge.key}`,
+      primitive_kind: edge.isSccEdge ? 'scc_cycle' : 'dependency_edge',
+      title: `${edge.from} -> ${edge.to}`,
+      subtitle: `${edge.edgeKind} at ${graph.revision.slice(0, 8)}`,
+      subject_refs: [`edge:${edge.key}`, `component:${edge.from}`, `component:${edge.to}`, `rev:${graph.revision}`],
+      revision_clock: {
+        source_rev: graph.revision,
+        governance_rev: null,
+        source_clock: this.getEpochDetail(pane.epochId)?.date_end || null,
+        governance_clock: null,
+      },
+      derivation: {
+        formula_or_method: 'Static dependency observed in the selected committed tree',
+        parameters: { weight: edge.weight, basis: edge.basis },
+        is_computed_representation: false,
+      },
+      epistemic_class: 'observed_unproven',
+      coverage_and_limits: 'The committed source analysis supplies this relationship. Runtime behavior and proof applicability are unavailable.',
+      summary_facts: [`Basis: ${edge.basis}`, ...edge.evidenceRefs.slice(0, 2).map((ref) => `Source: ${ref}`)],
+      representation: pane.representation,
+      pane_id: paneId,
+      metadata: { edgeKey: edge.key, from: edge.from, to: edge.to, historicalEvidenceRefs: [...edge.evidenceRefs] },
+    };
+  }
+
+  getHistoricalLayout(snapshot, slice) {
+    const key = JSON.stringify([this.repoKey,snapshot.headSha,slice.id,slice.componentIds]);
+    if (!this._layoutCache.has(key)) this._layoutCache.set(key,computeSliceLayout(snapshot,slice.componentIds));
+    return this._layoutCache.get(key);
+  }
+
+  getSliceLayout(sliceId) {
+    if (!this.model) return null;
+    const slice = this.getSlice(sliceId);
+    if (!slice) return null;
+    const cacheKey = `${this.repoKey}:${this.model.headShort}:${slice.id}`;
+    if (this._layoutCache.has(cacheKey)) return this._layoutCache.get(cacheKey);
+    const cutKeys = slice.cutEdges
+      .map((ce) => ce.edgeKey || makeEdgeKey(ce.from,ce.to,'import'))
+      .filter(Boolean);
+    const layout = computeSliceLayout(this.model, slice.componentIds, {
+      alignToParent: true,
+      cutEdgeKeys: cutKeys,
+    });
+    this._layoutCache.set(cacheKey, layout);
+    return layout;
+  }
+
+  getTarjanOrder(sliceId) {
+    if (!this.model) return null;
+    const slice = this.getSlice(sliceId);
+    if (!slice) return null;
+    const cacheKey = `${this.repoKey}:${this.model.headShort}:${slice.id}`;
+    if (this._tarjanCache.has(cacheKey)) return this._tarjanCache.get(cacheKey);
+    const order = computeTarjanOrder(this.model, slice.componentIds, [...slice.edgeKeys]);
+    this._tarjanCache.set(cacheKey, order);
+    return order;
+  }
+
+  getState() {
+    const activePane = this.getActivePane();
+    const activeSlice = this.getActiveSlice();
+    return {
+      estate: this.estate,
+      repoKey: this.repoKey,
+      scaleMode: this.scaleMode,
+      constellation: this.constellation,
+      constellationFilter: this.constellationFilter,
+      model: this.model,
+      loading: this.loading,
+      error: this.error,
+      theme: this.theme,
+      slices: this.slices,
+      panes: this.panes,
+      activePaneId: this.activePaneId,
+      activePane,
+      activeSlice,
+      activeEpochDetail: activePane?.epochId ? this.getEpochDetail(activePane.epochId) : null,
+      hoveredSubject: this.hoveredSubject,
+      selectedRecord: this.selectedRecord,
+      selectedSubject: this.selectedSubject,
+      epochCache: this.epochCache,
+      sourceCache: this.sourceCache,
+      diffCache: this.diffCache,
+      symbolCache: this.symbolCache,
+      savedInvestigations: this.savedInvestigations,
+      amnionHistory: this.amnionHistory,
+      viewFilters: this.viewFilters,
+      registry: this.registry,
+    };
+  }
+
+  setTheme(theme) {
+    const next = theme === 'light' ? 'light' : 'dark';
+    if (next === this.theme) return;
+    this.theme = next;
+    this._emit('theme_changed', { theme: next });
+  }
+
+  toggleTheme() {
+    this.setTheme(this.theme === 'dark' ? 'light' : 'dark');
+  }
+
+
+
+
+
+
+
+
+  _adapterMethod(name) {
+    const a = this.adapter;
+    if (!a || typeof a[name] !== 'function') return null;
+    return (...args) => a[name](...args);
+  }
+
+  _investigationMethod(flatName) {
+
+
+    return this._adapterMethod(flatName);
+  }
+
+  _desktopInvestigations() {
+    const store = this.adapter?.investigations;
+    return store?.mode === 'local_durable' ? store : null;
+  }
+
+  _isSourceFree() {
+    const a = this.adapter || {};
+    if (a.sourceFree === true) return true;
+    try {
+      const caps = typeof a.getCapabilities === 'function' ? a.getCapabilities() || {} : {};
+      return caps.sourceFree === true;
+    } catch {
+      return false;
+    }
+  }
+
+  _hasBrowserSource() {
+    const a = this.adapter || {};
+    if (a.browserSourceAvailable === true) return true;
+    try {
+      const caps = typeof a.getCapabilities === 'function' ? a.getCapabilities() || {} : {};
+      return caps.browserSourceAvailable === true || caps.browser_source_available === true;
+    } catch {
+      return false;
+    }
+  }
+
+  canReadSource() {
+    return Boolean(this._adapterMethod('fetchFileSource')) && (!this._isSourceFree() || this._hasBrowserSource());
+  }
+
+  canAuthorizeSource() {
+    return Boolean(this._adapterMethod('requestSourceAuthorization'));
+  }
+
+  requestSourceAuthorization() {
+    const fn = this._adapterMethod('requestSourceAuthorization');
+    if (!fn) return Promise.resolve({ error: 'Source authorization is unavailable on this host.' });
+    return Promise.resolve().then(() => fn({ repoId: this.repoKey }));
+  }
+
+  getCapabilityDisclosure() {
+    const sourceFree = this._isSourceFree();
+    const browserSource = sourceFree && this._hasBrowserSource();
+    const sourceReadable = !sourceFree || browserSource;
+    const has = (n) => Boolean(this._adapterMethod(n));
+    const surfaceLabel = (() => {
+      try {
+        const caps = typeof this.adapter?.getCapabilities === 'function' ? this.adapter.getCapabilities() || {} : {};
+        return String(caps.label || caps.surface || this.adapter?.surface || 'host');
+      } catch {
+        return 'host';
+      }
+    })();
+    const entry = (id, label, available, detail) => ({ id, label, available: Boolean(available), detail });
+    const sourceBlocked = 'Source-free host surface: file contents, patches, and symbols are never transmitted.';
+    return {
+      surface: surfaceLabel,
+      source_free: sourceFree,
+      browser_source_available: browserSource,
+      capabilities: [
+        entry('mesh', 'Architecture mesh', has('fetchCodebaseMesh'),
+          has('fetchCodebaseMesh') ? 'Observed component mesh via host adapter.' : 'Host adapter does not provide fetchCodebaseMesh.'),
+        entry('history', 'Governance anchor', has('fetchCodebaseHistory'),
+          has('fetchCodebaseHistory') ? 'Earliest verifiable anchor via host adapter.' : 'No history method; anchor shown as unavailable.'),
+        entry('epochs', 'Full-history epochs', has('fetchEpochIndex'),
+          has('fetchEpochIndex') ? 'Bounded progressive epochs via host adapter.' : 'Host does not expose epoch indexing; spacetime shows HEAD only.'),
+        entry('epoch_detail', 'Epoch resolution', has('fetchEpochDetail'),
+          has('fetchEpochDetail') ? 'On-demand epoch resolution via host adapter.' : 'Host does not resolve individual epochs.'),
+        entry('source', 'Source reader', sourceReadable && has('fetchFileSource'),
+          !sourceReadable ? sourceBlocked : browserSource ? 'Browser-direct read-only source reader (never stored or proxied by hosted backend).' : has('fetchFileSource') ? 'Read-only file reader via host adapter.' : 'Host does not expose file source.'),
+        entry('diff', 'Commit patches', sourceReadable && has('fetchCommitDiff'),
+          !sourceReadable ? sourceBlocked : browserSource ? 'Browser-direct read-only commit patches (never stored or proxied by hosted backend).' : has('fetchCommitDiff') ? 'Read-only unified patches via host adapter.' : 'Host does not expose commit patches.'),
+        entry('symbols', 'Symbol index', sourceReadable && has('fetchFileSymbols'),
+          !sourceReadable ? sourceBlocked : browserSource ? 'Browser-direct client-side symbol index (never stored or proxied by hosted backend).' : has('fetchFileSymbols') ? 'Line-indexed symbols via host adapter.' : 'Host does not expose symbols.'),
+        entry('counterfactual', 'Counterfactual evaluator', has('runCounterfactual') || has('evaluateCounterfactual'),
+          has('runCounterfactual') || has('evaluateCounterfactual')
+            ? 'Host-evaluated strictly subtractive counterfactuals.'
+            : 'Host evaluator absent; a bounded local structural evaluator is used and labelled as such.'),
+        entry('investigations', 'Durable investigations', Boolean(this._desktopInvestigations() || this._investigationMethod('listInvestigations')),
+          (this._desktopInvestigations() || this._investigationMethod('listInvestigations'))
+            ? 'Investigations persisted by the host adapter.'
+            : 'Host has no durable investigation store; investigations last for this session only.'),
+        entry('amnion', 'Amnion context', has('askAmnion'),
+          has('askAmnion') ? 'Host Amnion context packets.' : 'Host Amnion unavailable; replies are local bounded summaries.'),
+        entry('decapod_todos', 'Decapod todo authoring', has('createDecapodTodo'),
+          has('createDecapodTodo')
+            ? 'Direct local Decapod task authoring to the repository\'s elected backend.'
+            : 'Read-only observation surface; task authoring requires local Darkmatter.'),
+      ],
+    };
+  }
+
+  _capabilityError(id) {
+    const disc = this.getCapabilityDisclosure();
+    const cap = disc.capabilities.find((c) => c.id === id);
+    return {
+      error: `Capability unavailable on ${disc.surface}: ${cap ? cap.detail : id}`,
+      capability_unavailable: true,
+      capability: id,
+    };
+  }
+
+  _normalizeEstateEntry(r) {
+    const rawName = String(r?.repository || r?.name || r?.full_name || r?.label || r?.checkout_name || r?.id || 'repository').trim();
+    const slashIdx = rawName.indexOf('/');
+    const inferredOrg = slashIdx > 0 ? rawName.slice(0, slashIdx).trim() : '';
+    const orgSlug = String(r?.organization_slug || r?.org_slug || r?.scm_owner_slug || inferredOrg || 'workspace').trim();
+    const orgName = String(r?.organization_name || r?.org_name || orgSlug || 'Workspace').trim();
+    const orgId = String(r?.organization_id || r?.org_id || orgSlug).trim();
+    const repoKey = String(r?.repo_key || r?.id || r?.repo_id || r?.checkout_name || rawName || 'default').trim();
+    return {
+      repo_key: repoKey,
+      repo_id: String(r?.id || r?.repo_id || repoKey).trim(),
+      repository: rawName,
+      organization_id: orgId,
+      organization_slug: orgSlug,
+      organization_name: orgName,
+      head_short: String(r?.head_short || r?.latest_head_short || '').trim(),
+      branch: String(r?.branch || r?.default_branch || 'main').trim(),
+      posture: String(r?.posture || r?.health_posture || 'observed').trim(),
+      freshness: String(r?.freshness || 'local').trim(),
+      module_count: Number.isFinite(Number(r?.module_count ?? r?.component_count)) ? Number(r?.module_count ?? r?.component_count) : null,
+      tasks_open: r?.tasks_open ?? null,
+      tasks_done: r?.tasks_done ?? null,
+      tasks_verified_done: r?.tasks_verified_done ?? 0,
+      gravity_mass: r?.gravity_mass ?? null,
+      updated_at: String(r?.updated_at || r?.last_activity_at || r?.last_projected_at || '').trim(),
+      watermark: String(r?.watermark || r?.projection_watermark || '').trim(),
+      active_agent_count: Number.isFinite(Number(r?.active_agent_count)) ? Number(r.active_agent_count) : 0,
+      has_projection: r?.has_projection !== undefined ? Boolean(r.has_projection) : true,
+      available: r?.available !== false,
+    };
+  }
+
+  getConstellationRepos() {
+    return this.constellation.repos.length > 0 ? this.constellation.repos : this.estate;
+  }
+
+  isConstellationFiltered() {
+    const f = this.constellationFilter;
+    return Boolean(
+      f.orgIds.size > 0 ||
+      f.repoKeys.size > 0 ||
+      String(f.query || '').trim().length > 0 ||
+      f.onlyLive ||
+      f.onlyOpenTasks,
+    );
+  }
+
+  getConstellationFilterSignature() {
+    const f = this.constellationFilter;
+    return [
+      [...f.orgIds].sort().join(','),
+      [...f.repoKeys].sort().join(','),
+      String(f.query || '').trim().toLowerCase(),
+      f.onlyLive ? '1' : '0',
+      f.onlyOpenTasks ? '1' : '0',
+    ].join('|');
+  }
+
+  getFilteredConstellationRepos() {
+    const all = this.getConstellationRepos();
+    if (!this.isConstellationFiltered()) return all;
+    const f = this.constellationFilter;
+    const hasExplicitSelection = f.orgIds.size > 0 || f.repoKeys.size > 0;
+    const terms = String(f.query || '').trim().toLowerCase().split(/[\s,]+/).filter(Boolean);
+    const nowMs = Date.now();
+    const pulses = this.constellation.livePulses;
+
+    return all.filter((r) => {
+      if (hasExplicitSelection) {
+        const orgMatch = f.orgIds.has(r.organization_id) || f.orgIds.has(r.organization_slug);
+        const repoMatch = f.repoKeys.has(r.repo_key);
+        if (!orgMatch && !repoMatch) return false;
+      }
+      if (f.onlyLive) {
+        const updatedMs = r.updated_at ? Date.parse(r.updated_at) : NaN;
+        const recentClock = Number.isFinite(updatedMs) && nowMs - updatedMs >= 0 && nowMs - updatedMs <= 15 * 60 * 1000;
+        const isLive = Boolean(pulses.has(r.repo_key) || Number(r.active_agent_count || 0) > 0 || recentClock);
+        if (!isLive) return false;
+      }
+      if (f.onlyOpenTasks && !(Number(r.tasks_open || 0) > 0)) {
+        return false;
+      }
+      if (terms.length > 0) {
+        const hay = `${r.repository || ''} ${r.organization_name || ''} ${r.organization_slug || ''} ${r.repo_key || ''}`.toLowerCase();
+        if (!terms.every((term) => hay.includes(term))) return false;
+      }
+      return true;
+    });
+  }
+
+  toggleConstellationOrgFilter(orgId) {
+    const id = String(orgId || '').trim();
+    if (!id) return;
+    if (this.constellationFilter.orgIds.has(id)) {
+      this.constellationFilter.orgIds.delete(id);
+    } else {
+      this.constellationFilter.orgIds.add(id);
+    }
+    this._emit('constellation_filter_changed', { signature: this.getConstellationFilterSignature() });
+  }
+
+  toggleConstellationRepoFilter(repoKey) {
+    const key = String(repoKey || '').trim();
+    if (!key) return;
+    if (this.constellationFilter.repoKeys.has(key)) {
+      this.constellationFilter.repoKeys.delete(key);
+    } else {
+      this.constellationFilter.repoKeys.add(key);
+    }
+    this._emit('constellation_filter_changed', { signature: this.getConstellationFilterSignature() });
+  }
+
+  setConstellationFilter(patch = {}) {
+    if (!patch || typeof patch !== 'object') return;
+    if ('orgIds' in patch) {
+      this.constellationFilter.orgIds = new Set(Array.isArray(patch.orgIds) ? patch.orgIds.map(String).filter(Boolean) : []);
+    }
+    if ('repoKeys' in patch) {
+      this.constellationFilter.repoKeys = new Set(Array.isArray(patch.repoKeys) ? patch.repoKeys.map(String).filter(Boolean) : []);
+    }
+    if ('query' in patch) {
+      this.constellationFilter.query = String(patch.query || '');
+    }
+    if ('onlyLive' in patch) {
+      this.constellationFilter.onlyLive = Boolean(patch.onlyLive);
+    }
+    if ('onlyOpenTasks' in patch) {
+      this.constellationFilter.onlyOpenTasks = Boolean(patch.onlyOpenTasks);
+    }
+    this._emit('constellation_filter_changed', { signature: this.getConstellationFilterSignature() });
+  }
+
+  clearConstellationFilter() {
+    if (!this.isConstellationFiltered()) return;
+    this.constellationFilter.orgIds.clear();
+    this.constellationFilter.repoKeys.clear();
+    this.constellationFilter.query = '';
+    this.constellationFilter.onlyLive = false;
+    this.constellationFilter.onlyOpenTasks = false;
+    this._emit('constellation_filter_changed', { signature: '' });
+  }
+
+  canEnterGalaxyView() {
+    return this.getConstellationRepos().length >= 2 || Boolean(this.fleetConstellation?.repos?.length >= 1) || this.scaleMode === 'galaxy';
+  }
+
+  setScaleMode(mode) {
+    const next = mode === 'galaxy' ? 'galaxy' : 'repo';
+    if (next === 'galaxy' && !this.canEnterGalaxyView()) return false;
+    if (this.scaleMode === next) return true;
+    this.scaleMode = next;
+    if (next === 'galaxy') {
+      this.hoveredSubject = null;
+      this.selectedRecord = null;
+      this.selectedSubject = null;
+    }
+    this._emit('scale_mode_changed', { scaleMode: next });
+    return true;
+  }
+
+  updateConstellation(payload, { silent = false } = {}) {
+    const rawList = Array.isArray(payload)
+      ? payload
+      : Array.isArray(payload?.repositories)
+        ? payload.repositories
+        : Array.isArray(payload?.repos)
+          ? payload.repos
+          : Array.isArray(payload?.items)
+            ? payload.items
+            : [];
+    const normalized = rawList.map((r) => this._normalizeEstateEntry(r));
+    const nowMs = Date.now();
+    const prevFp = this.constellation._fingerprintByRepo;
+    const nextFp = new Map();
+    const hadPrior = prevFp.size > 0;
+    let pulsedCount = 0;
+
+    for (const entry of normalized) {
+      const fp = [
+        entry.head_short,
+        entry.updated_at,
+        entry.watermark,
+        entry.tasks_open ?? '',
+        entry.tasks_done ?? '',
+        entry.module_count ?? '',
+        entry.active_agent_count,
+      ].join('|');
+      nextFp.set(entry.repo_key, fp);
+      if (hadPrior && prevFp.has(entry.repo_key) && prevFp.get(entry.repo_key) !== fp) {
+        this.constellation.livePulses.set(entry.repo_key, { at: nowMs, reason: 'live_update' });
+        pulsedCount++;
+      } else if (entry.updated_at) {
+        const parsedMs = Date.parse(entry.updated_at);
+        if (Number.isFinite(parsedMs) && nowMs - parsedMs >= 0 && nowMs - parsedMs <= 15 * 60 * 1000) {
+          if (!this.constellation.livePulses.has(entry.repo_key)) {
+            this.constellation.livePulses.set(entry.repo_key, { at: parsedMs, reason: 'recent_activity' });
+          }
+        }
+      }
+    }
+
+    for (const [key, info] of this.constellation.livePulses.entries()) {
+      if (!nextFp.has(key) || nowMs - (info?.at || 0) > 20 * 60 * 1000) {
+        this.constellation.livePulses.delete(key);
+      }
+    }
+
+    const orgById = new Map();
+    const rawOrgs = Array.isArray(payload?.organizations) ? payload.organizations : [];
+    for (const o of rawOrgs) {
+      const oid = String(o?.id || o?.organization_id || o?.slug || '').trim();
+      if (!oid) continue;
+      orgById.set(oid, {
+        id: oid,
+        slug: String(o?.slug || o?.scm_owner_slug || o?.name || oid).trim(),
+        name: String(o?.name || o?.display_name || o?.slug || oid).trim(),
+      });
+    }
+    for (const entry of normalized) {
+      if (!orgById.has(entry.organization_id)) {
+        orgById.set(entry.organization_id, {
+          id: entry.organization_id,
+          slug: entry.organization_slug,
+          name: entry.organization_name,
+        });
+      }
+    }
+
+    this.constellation.organizations = [...orgById.values()];
+    this.constellation.repos = normalized;
+    this.constellation.updatedAt = new Date(nowMs).toISOString();
+    if (pulsedCount > 0) {
+      const msg = pulsedCount === 1
+        ? '1 repository received a live update'
+        : `${pulsedCount} repositories received live updates`;
+      this.recordViewUpdate('galaxy', msg, { kind: 'live', beacon: true, silent: true });
+      if (this.repoKey && this.constellation.livePulses.has(this.repoKey)) {
+        const activeView = this.getActiveViewKey();
+        if (activeView !== 'galaxy') {
+          this.recordViewUpdate(activeView, `Active repository updated (${this.model?.headShort || 'live'})`, { kind: 'live', beacon: true, silent: true });
+        }
+      }
+    }
+    this.constellation._fingerprintByRepo = nextFp;
+
+
+    if (normalized.length > this.estate.length) {
+      this.estate = normalized;
+    }
+    if (!silent) {
+      this._emit('constellation_updated', {
+        count: normalized.length,
+        orgCount: this.constellation.organizations.length,
+        pulsedCount,
+      });
+    }
+    return this.constellation;
+  }
+
+  async loadConstellation() {
+    try {
+      const fetchEco = this._adapterMethod('fetchEcosystem');
+      if (fetchEco) {
+        const eco = await fetchEco({});
+        if (eco && (Array.isArray(eco) || Array.isArray(eco.repositories) || Array.isArray(eco.repos) || Array.isArray(eco.items))) {
+          return this.updateConstellation(eco);
+        }
+      }
+      if (this.estate.length > 0) {
+        return this.updateConstellation({ repositories: this.estate });
+      }
+      return this.constellation;
+    } catch {
+      if (this.estate.length > 0 && this.constellation.repos.length === 0) {
+        return this.updateConstellation({ repositories: this.estate });
+      }
+      return this.constellation;
+    }
+  }
+
+  async loadEstate() {
+    try {
+      const fetchRepos = this._adapterMethod('fetchRepositories');
+      let repos = [];
+      if (fetchRepos) {
+        const j = await fetchRepos({});
+        repos = Array.isArray(j?.repositories) ? j.repositories : Array.isArray(j) ? j : [];
+      }
+      this.estate = repos.map((r) => this._normalizeEstateEntry(r));
+      if (this.estate.length > 0 && this.constellation.repos.length === 0) {
+        this.updateConstellation({ repositories: this.estate }, { silent: true });
+      }
+      if (!this.repoKey && this.estate.length > 0) this.repoKey = this.estate[0].repo_key;
+      await this.loadInvestigations();
+      this._emit('estate_loaded', { count: this.estate.length });
+      return this.estate;
+    } catch (err) {
+      this.error = String(err);
+      this._emit('error', { error: this.error });
+      return [];
+    }
+  }
+
+  async loadInvestigations() {
+    const durable = this._desktopInvestigations();
+    const list = this._investigationMethod('listInvestigations');
+    if (!durable && !list) {
+      this.savedInvestigations = [...this._sessionInvestigations];
+      this._emit('investigations_loaded', { count: this.savedInvestigations.length, scope: 'session' });
+      return this.savedInvestigations;
+    }
+    try {
+      const j = durable ? await durable.list() : await list({ repoId: this.repoKey });
+      const items = Array.isArray(j?.investigations) ? j.investigations : Array.isArray(j) ? j : [];
+      this.savedInvestigations = durable
+        ? items.filter((row) => row?.workspace?.schemaVersion === WORKSPACE_INVESTIGATION_SCHEMA &&
+          FULL_SHA.test(row.rev) && FULL_SHA.test(row.tree_sha) &&
+          this.estate.some((entry) => entry.repo_key === row.repository)).map(workspaceInvestigationRecord)
+        : items.filter((x) => x && typeof x === 'object' && x.id);
+      this._emit('investigations_loaded', { count: this.savedInvestigations.length, scope: 'host' });
+    } catch {}
+    return this.savedInvestigations;
+  }
+
+  async _assembleCorpus(key, anchor = null) {
+    const call = (name, args) => {
+      const fn = this._adapterMethod(name);
+      if (!fn) return Promise.resolve(null);
+      return Promise.resolve()
+        .then(() => fn(args))
+        .catch(() => null);
+    };
+    const repoId = key;
+    const pinnedHead = anchor?.revision || '';
+    const rev = pinnedHead || 'HEAD';
+    const [
+      history,
+      mesh,
+      overlay,
+      metrics,
+      epochs,
+      health,
+      govScene,
+      liveActivity,
+      wsExplorer,
+      reentryDelta,
+      sdlcStatus,
+      sdlcObservation,
+      infraCbom,
+      secretsStatus,
+      sdlcConnectors,
+      deliveryPolicy,
+      deliveryAdapters,
+      deliveryReceipts,
+      discoveryIllum,
+    ] = await Promise.all([
+      call('fetchCodebaseHistory', { repoId, limit: 48, pinnedHead }),
+      call('fetchCodebaseMesh', { repoId, rev, pinnedHead }),
+      call('fetchCodebaseOverlay', { repoId, rev, pinnedHead }),
+      call('fetchCodebaseMetrics', { repoId, rev, pinnedHead }),
+      call('fetchEpochIndex', { repoId, pinnedHead }),
+      call('fetchHealth', {}),
+      call('fetchGovernanceScene', { repoId, pinnedHead, tree: anchor?.tree, generation: this._loadSequence }),
+      call('fetchLiveActivity', { repoId, limit: 32 }),
+      call('fetchWorkspaceExplorer', { repoId }),
+      call('fetchSupervisoryReentry', { repoId }),
+      call('fetchSDLCStatus', { repoId }),
+      call('fetchSDLCObservation', { repoId }),
+      call('fetchInfraCBOM', { repoId }),
+      call('fetchSecretsStatus', {}),
+      call('fetchSDLCConnectors', { repoId }),
+      call('fetchDeliveryPolicy', { repoId }),
+      call('fetchDeliveryAdapters', {}),
+      call('fetchDeliveryReceipts', { repoId }),
+      call('fetchDiscoveryIllumination', { repoId }),
+    ]);
+    if (!mesh || !Array.isArray(mesh.components)) {
+      throw new Error(`Host adapter returned no architecture mesh for ${key}`);
+    }
+    if (anchor && (mesh?.revision?.sha !== anchor.revision || mesh?.revision?.tree_sha !== anchor.tree ||
+        (epochs && epochs.head_sha !== anchor.revision))) {
+      throw new Error('The exact saved commit and tree are unavailable.');
+    }
+    const estateEntry = this.estate.find((e) => e.repo_key === key) || null;
+    const headSha = String(mesh?.revision?.sha || epochs?.head_sha || mesh?.head_sha || '');
+    const aligned = (record,sha) => record &&
+      (!record.repository || record.repository === mesh.repository) &&
+      (!record.repo_scope || record.repo_scope === mesh.repo_scope) &&
+      (!record.revision?.tree_sha || record.revision.tree_sha === mesh.revision?.tree_sha) &&
+      (sha ? sha === headSha : !anchor);
+    const selectedOverlay = aligned(overlay,overlay?.revision_sha || overlay?.revision?.sha)
+      ? overlay : { status: 'unavailable', bindings: [] };
+    const epochCoverage = workspaceEpochCoverage(epochs, this._isSourceFree());
+    const unavailableEpochs = !['partial', 'observed'].includes(epochCoverage.status);
+    const count = value => !unavailableEpochs && Number.isSafeInteger(value) && value >= 0 ? value : null;
+    const ratio = epochs?.coverage_ratio;
+    const epochList = !unavailableEpochs && Array.isArray(epochs?.epochs) ? epochs.epochs : [];
+    const contributions = Array.isArray(epochs?.contributions) ? epochs.contributions : [];
+    const governanceAnchor = epochCoverage.source_free ? null : history?.anchor || epochs?.anchor || null;
+    const caps = typeof this.adapter?.getCapabilities === 'function' ? this.adapter.getCapabilities() : null;
+    const surf = String(this.adapter?.surface || caps?.surface || '').toLowerCase();
+    const remoteReadOnly = Boolean(
+      health?.remote_view_enabled ||
+      discoveryIllum?.remote_view_read_only ||
+      caps?.remoteReadOnly ||
+      caps?.read_only === true ||
+      surf === 'hosted_cloud' ||
+      surf === 'cloud_hosted' ||
+      surf === 'signed_out_preview' ||
+      surf === 'remote_view',
+    );
+    return {
+      schema_version: 'darkmatter.workspace.corpus.v1',
+      repo_key: key,
+      repo_id: estateEntry?.repo_id || key,
+      repository: String(mesh.repository || estateEntry?.repository || key),
+      ref: rev,
+      head_sha: headSha || 'unknown',
+      head_short: headSha ? headSha.slice(0, 8) : String(mesh?.revision?.short_sha || 'HEAD').slice(0, 8),
+      extracted_at: new Date().toISOString(),
+      anchor: governanceAnchor,
+      mesh,
+      overlay: selectedOverlay,
+      source_free: epochCoverage.source_free,
+      remote_read_only: remoteReadOnly,
+      health: health || null,
+      governance_scene: govScene || null,
+      live_activity: liveActivity || null,
+      workspace_explorer: wsExplorer || null,
+      supervisory_reentry: reentryDelta || null,
+      sdlc_status: sdlcStatus || null,
+      sdlc_observation: sdlcObservation || null,
+      infra_cbom: infraCbom || null,
+      secrets_status: secretsStatus || null,
+      sdlc_connectors: sdlcConnectors || null,
+      delivery_policy: deliveryPolicy || null,
+      delivery_adapters: deliveryAdapters || null,
+      delivery_receipts: deliveryReceipts || null,
+      discovery_illumination: discoveryIllum || null,
+      metrics: aligned(metrics,metrics?.revision?.sha || metrics?.revision_sha) ? metrics : {},
+      contributions,
+      history_epochs: {
+        epoch_count: epochList.length,
+        total_governed_commits_exact: count(epochs?.total_governed_commits_exact),
+        total_indexed_commits: count(epochs?.total_indexed_commits),
+        coverage_ratio: !unavailableEpochs && Number.isFinite(ratio) && ratio >= 0 && ratio <= 1 ? ratio : null,
+        anchor_included: Boolean(epochs?.anchor_included),
+        coverage: epochCoverage,
+        epochs: epochList,
+        retained_observations: !unavailableEpochs && Array.isArray(epochs?.retained_observations) ? epochs.retained_observations : [],
+      },
+      file_details: epochs?.file_details && typeof epochs.file_details === 'object' ? epochs.file_details : {},
+      verification_status: {
+        validation: {
+          channel: 'validation',
+          status: selectedOverlay.status || 'unavailable',
+          note: 'Validation (tests, CI, validation gates) is distinct from formal verification and bounded execution exploration.',
+        },
+        formal_anneal: {
+          channel: 'formal_anneal',
+          status: 'provider_not_configured',
+          note: 'No qualified formal theorem receipts are attached for this revision. No proof crown or soundness is implied.',
+        },
+        bounded_anomaly_tear: {
+          channel: 'bounded_anomaly_tear',
+          status: 'provider_not_configured',
+          note: 'No qualified bounded simulation receipts are attached for this revision. Absence of receipts is never treated as clean.',
+        },
+      },
+      coverage: {
+        sampled_commits: contributions.reduce((s, u) => s + Number(u.commit_count || 0), 0),
+        contribution_units: contributions.length,
+        indexed_epoch_commits: count(epochs?.total_indexed_commits),
+        epoch_count: epochList.length,
+        full_history_progressively_accessible: !epochCoverage.source_free && epochCoverage.status === 'observed' &&
+          Boolean(this._adapterMethod('fetchEpochDetail')) && epochList.length > 0,
+        total_governed_commits: governanceAnchor?.governed_commit_count ?? count(epochs?.total_governed_commits_exact),
+        pre_decapod_commit_count: governanceAnchor?.pre_decapod_commit_count ?? null,
+        disclosure: epochCoverage.source_free
+          ? 'Hosted history contains only the authorized published structural projections.'
+          : epochList.length > 0
+            ? 'Git history from the earliest anchor through HEAD is partitioned into bounded progressive epochs resolved on demand. Custody and governance time require separate evidence.'
+            : 'Full history is unavailable in this observation.',
+      },
+    };
+  }
+
+  _registerBaseWorkspacePrimitives() {
+    if (!this.model) return;
+    const m = this.model;
+    const paneId = this.activePaneId || 'pane_1';
+
+
+    if (m.anchor) {
+      this.registry.register({
+        primitive_id: `genesis_anchor:${m.repoKey}`,
+        primitive_kind: 'genesis_anchor',
+        title: `Decapod Genesis Anchor (${m.anchor.anchor_short_sha || 'root'})`,
+        subtitle: m.anchor.anchor_date ? m.anchor.anchor_date.slice(0, 10) : '',
+        subject_refs: [
+          `repo:${m.repository}`,
+          `commit:${m.anchor.anchor_short_sha || m.headShort}`,
+        ],
+        revision_clock: {
+          source_rev: m.anchor.anchor_sha || m.headSha,
+          governance_rev: null,
+          source_clock: m.anchor.anchor_date || null,
+          governance_clock: null,
+        },
+        derivation: {
+          formula_or_method: `Earliest verifiable Decapod anchor via ${m.anchor.basis || 'decapod_config_toml'}`,
+          parameters: { confidence: m.anchor.confidence || 'verifiable_init' },
+          is_computed_representation: false,
+        },
+        epistemic_class: 'historical_anchor_boundary',
+        coverage_and_limits:
+          m.anchor.disclosure ||
+          'Earliest verifiable Decapod commit; pre-Decapod commits remain pre_window_baseline.',
+        summary_facts: [
+          `Anchor commit: ${m.anchor.anchor_short_sha || 'unknown'} (${m.anchor.anchor_subject || 'init'})`,
+          `Git commits from anchor: ${m.anchor.governed_commit_count ?? m.historyEpochs.total_governed_commits_exact ?? 'unknown'}`,
+          `Pre-Decapod commits: ${m.anchor.pre_decapod_commit_count ?? 0}`,
+        ],
+        representation: 'spacetime',
+        pane_id: paneId,
+        metadata: { anchor: m.anchor },
+      });
+    }
+
+
+    for (const [key, ch] of Object.entries(m.verificationStatus || {})) {
+      this.registry.register({
+        primitive_id: `verification_channel:${m.repoKey}:${key}`,
+        primitive_kind: 'verification_channel',
+        title:
+          key === 'formal_anneal'
+            ? 'Formal Verification (Anneal)'
+            : key === 'bounded_anomaly_tear'
+              ? 'Bounded Simulation (Anomaly Tear)'
+              : 'Validation (Tests & Gate)',
+        subtitle: ch.status || 'observed',
+        subject_refs: [`repo:${m.repository}`, `rev:${m.headShort}`, `channel:${key}`],
+        revision_clock: {
+          source_rev: m.headSha,
+          governance_rev: m.headShort,
+          source_clock: m.extractedAt,
+          governance_clock: m.extractedAt,
+        },
+        derivation: {
+          formula_or_method: 'Direct telemetry from the host-adapter corpus verification_status',
+          parameters: { channel: key, status: ch.status },
+          is_computed_representation: false,
+        },
+        epistemic_class: ch.status === 'provider_not_configured' ? 'observed_unproven' : 'governance_binding_overlay',
+        coverage_and_limits:
+          ch.note || 'Verification channels remain strictly distinct; absence of receipts is never treated as proven.',
+        summary_facts: [
+          `Channel: ${key}`,
+          `Status: ${ch.status}`,
+          `Four-Reality verified_current: ${m.fourReality.verified_current.count}/${m.components.length}`,
+        ],
+        representation: 'governance',
+        pane_id: paneId,
+        metadata: { channel: key, status: ch.status },
+      });
+    }
+  }
+
+  async loadRepo(repoKey, restoreState = null, anchor = null) {
+    const key = String(repoKey || this.repoKey || 'default');
+
+
+    const previous = !anchor && !restoreState && this.scaleMode === 'galaxy' && key === this.repoKey
+      ? this.model : null;
+    const load = (this._loadSequence || 0) + 1;
+    for (const pane of this.panes) this._epochRequests.get(pane)?.abort();
+    this._loadSequence = load;
+    this.loading = true;
+    this.error = null;
+    this._emit('repo_loading', { repoKey: key });
+
+    try {
+      const model = normalizeCorpus(await this._assembleCorpus(key, anchor));
+      if (previous && previous === this.model && FULL_SHA.test(previous.headSha) &&
+          previous.raw.governance_scene?.source?.organization_id === model.raw.governance_scene?.source?.organization_id &&
+          ['repoKey', 'repoId', 'repository', 'repoScope', 'headSha', 'treeSha', 'sourceFree'].every(k => previous[k] === model[k])) {
+        restoreState = {
+          activePaneId: this.activePaneId,
+          panes: this.panes,
+          slices: this.slices.map(slice => SliceEngine.serializeSlice(slice)),
+        };
+      }
+      const repoSlice = SliceEngine.createRepositorySlice(model);
+      const slices = [repoSlice];
+      const epochCache = new Map();
+      const knownEpoch = new Set(model.epochs.map((epoch) => epoch.epoch_id));
+      let panes = [{ paneId: 'pane_1', sliceId: repoSlice.id, representation: 'mesh', epochId: null, fieldId: 'four_reality' }];
+      const sourceVisits = new Map();
+      const experimentVisits = new Map();
+      let sourceReplay = null;
+
+      if (restoreState) {
+        const savedPanes = restoreState.panes || [];
+        const savedSlices = restoreState.slices || [];
+        const epochs = new Set([...savedPanes, ...savedSlices].map(({epochId}) => epochId).filter(Boolean));
+        await Promise.all([...epochs].map(async (epochId) => {
+          if (anchor && !knownEpoch.has(epochId)) throw new Error(`Saved epoch ${epochId} is unavailable.`);
+          const detail = await this._readEpoch(key, epochId, model);
+          epochCache.set(`${key}:${epochId}`, detail);
+        }));
+
+        const seen = new Set([repoSlice.id]);
+        for (const snapshot of savedSlices) {
+          const slice = snapshot.id === repoSlice.id ? repoSlice : SliceEngine.rehydrateSlice(model, snapshot, { epochCache });
+          if (anchor && (slice.id !== snapshot.id || !compareRefs(slice.componentIds, snapshot.componentIds || []) ||
+              !compareRefs(slice.edgeKeys, snapshot.edgeKeys || []))) {
+            throw new Error('Saved slice cannot be reproduced at the pinned observation.');
+          }
+          if (!seen.has(slice.id)) {
+            seen.add(slice.id);
+            slices.push(slice);
+          }
+        }
+        if (savedPanes.length > 0) {
+          panes = savedPanes.slice(0, 3).map((pane, idx) => {
+            const slice = slices.find(({ id }) => id === pane.sliceId);
+            if (slice?.is_hypothetical && slice.epochId &&
+                (pane.epochId !== slice.epochId || pane.representation !== 'matrix')) {
+              throw new Error('Saved historical experiment pane cannot be reproduced.');
+            }
+            if (anchor && (!seen.has(pane.sliceId) || !REPRESENTATION_BY_ID[pane.representation] ||
+                !SCALAR_FIELD_BY_ID[pane.fieldId])) throw new Error('Saved pane cannot be reproduced.');
+            return {
+              paneId: pane.paneId || `pane_${idx + 1}`,
+              sliceId: seen.has(pane.sliceId) ? pane.sliceId : repoSlice.id,
+              representation: REPRESENTATION_BY_ID[pane.representation] ? pane.representation : 'mesh',
+              epochId: pane.epochId || null,
+              fieldId: SCALAR_FIELD_BY_ID[pane.fieldId] ? pane.fieldId : 'four_reality',
+              ...(pane.camera ? { camera: pane.camera } : {}),
+              inspectionFrames: restoreInspectionFrames(pane.inspectionFrames),
+              ...(pane.comparison && pane.representation === "source" ? {comparison:comparisonAnchor(pane.comparison)} : {}),
+            };
+          });
+        }
+        const paneBasis = (pane) => sourceBasis(model, key, pane,
+          slices.find(({ id }) => id === pane?.sliceId), epochCache.get(`${key}:${pane?.epochId}`));
+        const savedSubject = restoreState.selectedSubject;
+        if (savedSubject && (savedSubject.kind === 'file_record' || savedSubject.kind === 'symbol_record')) {
+          const pane = panes.find(({ paneId }) => paneId === savedSubject.paneId);
+          if (pane?.representation !== 'source') throw new Error('The saved source pane is unavailable.');
+          sourceReplay = await this._readSavedSource(model, paneBasis(pane), pane.paneId, savedSubject);
+        }
+        for (const { paneId, experimentReturn } of savedPanes) {
+          if (!experimentReturn) continue;
+          const child = panes.find((pane) => pane.paneId === paneId);
+          const modelSlice = child && slices.find(({ id }) => id === child.sliceId);
+          const parent = panes.find((pane) => pane.paneId === experimentReturn.paneId);
+          const basis = paneBasis(parent);
+          if (modelSlice?.is_hypothetical && child.epochId === modelSlice.epochId && basis &&
+              parent.paneId !== paneId && parent.epochId === child.epochId && basis.revision === experimentReturn.revision &&
+              basis.slice.id === experimentReturn.sliceId && modelSlice.recipe.revision === basis.revision) {
+            experimentVisits.set(paneId, { modelSliceId: child.sliceId, origin: experimentReturn });
+          }
+        }
+        for (const { paneId, sourceReturn } of savedPanes) {
+          if (!sourceReturn) continue;
+          const child = panes.find((pane) => pane.paneId === paneId);
+          const parent = panes.find((pane) => pane.paneId === sourceReturn.paneId);
+          const returnBasis = paneBasis(parent);
+          if (child?.representation !== 'source' || !returnBasis || parent.representation === 'source' ||
+              returnBasis.revision !== sourceReturn.revision || returnBasis.slice.id !== sourceReturn.sliceId) {
+            throw new Error('The saved spatial source return path is unavailable.');
+          }
+          sourceVisits.set(paneId, {
+            parentPaneId: parent.paneId,
+            componentId: paneId === sourceReplay?.record.pane_id ? sourceReplay.anchor.componentId : null,
+            recordId: sourceReturn.recordId,
+            revision: returnBasis.revision,
+            sliceId: returnBasis.slice.id,
+          });
+        }
+      }
+      if (load !== this._loadSequence) throw new Error('Investigation load was superseded.');
+
+      this.repoKey = key;
+      this.scaleMode = 'repo';
+      this.model = model;
+      this.pinnedRevision = anchor?.revision || '';
+      this.epochCache = epochCache;
+      this.registry.clear();
+      this._layoutCache.clear();
+      this._tarjanCache.clear();
+      this.sourceCache.clear();
+      this.symbolCache.clear();
+      this.diffCache.clear();
+      this.hoveredSubject = null;
+      this.selectedRecord = null;
+      this.selectedSubject = null;
+      this.prWorkbench = null;
+      this.securityLens = null;
+      this.inquisitionCockpit = null;
+      this.steeringOverview = null;
+      this.identityCockpit = null;
+      this.warRoomSessions = null;
+      this.warRoomActiveSession = null;
+      this.scorecardsOverview = null;
+      this.scorecardsBriefing = null;
+      this.marketplaceCatalog = null;
+      this.marketplaceWizard = null;
+      this.sandboxOverview = null;
+      this.sandboxReport = null;
+      this.diligenceRoom = null;
+      this.diligenceAirGap = null;
+      this.diligencePartnerView = null;
+      this.formalStrata = null;
+      this.formalPQGraph = null;
+      this.formalOutcomes = null;
+      this.controlPlaneManifest = null;
+      this.controlPlaneDomain = null;
+      this.controlPlaneAgentConfig = null;
+      this.controlPlaneLastReceipt = null;
+      this.slices = slices;
+      this.panes = panes;
+      this._sourceReplay = sourceReplay;
+      this._sourceVisits = sourceVisits;
+      this._experimentVisits = experimentVisits;
+      if (sourceReplay) {
+        const { anchor: saved, source, symbols, revision } = sourceReplay;
+        this.sourceCache.set(`${key}:${revision}:${saved.path}:${saved.line}`, source);
+        if (symbols) this.symbolCache.set(`${key}:${revision}:${saved.path}`, symbols);
+      }
+      this.activePaneId = panes.some((p) => p.paneId === restoreState?.activePaneId) ? restoreState.activePaneId : panes[0].paneId;
+      if (restoreState?.theme === 'light' || restoreState?.theme === 'dark') this.theme = restoreState.theme;
+
+      this._registerBaseWorkspacePrimitives();
+      this.loading = false;
+
+      const headShort = model.headShort || '';
+      const sccCount = (model.sccs || []).length;
+      const epochCount = (model.epochs || []).length;
+      const contribCount = (model.contributions || []).length;
+      const taskCount = (model.tasks || []).length;
+      if (headShort) {
+        this.recordViewUpdate('mesh', sccCount > 0
+          ? `Head ${headShort} loaded · ${model.components.length} modules · ${sccCount} cycle${sccCount === 1 ? '' : 's'} detected`
+          : `Head ${headShort} loaded · ${model.components.length} modules · acyclic`, {
+          kind: sccCount > 0 ? 'attention' : 'sync',
+          beacon: sccCount > 0,
+          silent: true,
+        });
+        this.recordViewUpdate('matrix', sccCount > 0
+          ? `${model.components.length}x${model.components.length} matrix · ${sccCount} cycle cluster${sccCount === 1 ? '' : 's'} highlighted`
+          : `${model.components.length}x${model.components.length} matrix synced at ${headShort}`, {
+          kind: sccCount > 0 ? 'attention' : 'sync',
+          beacon: false,
+          silent: true,
+        });
+      }
+      if (epochCount > 0) {
+        const latestEpoch = model.epochs[model.epochs.length - 1];
+        const latestMs = Date.parse(latestEpoch?.timestamp || '');
+        const isFresh = Number.isFinite(latestMs) && (Date.now() - latestMs) <= 24 * 60 * 60 * 1000;
+        this.recordViewUpdate('spacetime', `${epochCount} commit strata synced through ${headShort || 'HEAD'}`, {
+          kind: isFresh ? 'live' : 'sync',
+          beacon: isFresh,
+          silent: true,
+        });
+      }
+      if (taskCount > 0 || contribCount > 0) {
+        this.recordViewUpdate('custody', `${contribCount} contributions · ${taskCount} linked task${taskCount === 1 ? '' : 's'} observed`, {
+          kind: 'sync',
+          beacon: taskCount > 0,
+          silent: true,
+        });
+      }
+      this._emit('repo_loaded', { repoKey: key, headShort: model.headShort });
+
+      const selected = restoreState?.selectedSubject;
+      if (selected) {
+        if (sourceReplay) this.registry.register(sourceReplay.record);
+        const restored = this.selectSubject(selected.kind, selected.id, selected.paneId);
+        if (anchor && (!restored || !compareRefs(restored.subject_refs, selected.subjectRefs || []) ||
+            restored.revision_clock.source_rev !== selected.sourceRev ||
+            (restored.revision_clock.governance_rev || '') !== (selected.governanceRev || '') ||
+            !compareRefs(this._selectionEvidenceRefs(restored), selected.evidenceRefs || []))) {
+          this.selectRecord(null);
+          throw new Error('The saved subject or its evidence references are unavailable at the pinned observation.');
+        }
+      }
+      return model;
+    } catch (err) {
+      if (load === this._loadSequence) {
+        this.loading = false;
+        this.error = String(err);
+        this._emit('error', { error: this.error });
+      }
+      throw err;
+    }
+  }
+
+  setHover(subject) {
+    const prev = this.hoveredSubject;
+    if (!subject && !prev) return;
+    if (
+      subject &&
+      prev &&
+      subject.kind === prev.kind &&
+      subject.id === prev.id &&
+      subject.fromPaneId === prev.fromPaneId
+    ) {
+      return;
+    }
+    this.hoveredSubject = subject
+      ? {
+          kind: subject.kind,
+          id: subject.id,
+          label: subject.label || subject.id,
+          fromPaneId: subject.fromPaneId || this.activePaneId,
+          primitiveId: subject.primitiveId || null,
+        }
+      : null;
+    this._emit('hover', { hoveredSubject: this.hoveredSubject });
+  }
+
+  selectRecord(record) {
+    this.selectedRecord = record || null;
+    if (record) {
+      this.selectedSubject = {
+        kind: record.primitive_kind,
+        id: record.primitive_kind === 'file_record' || record.primitive_kind === 'symbol_record'
+          ? record.primitive_id
+          : record.metadata?.shortId ||
+          record.metadata?.matrixCellId ||
+          record.metadata?.edgeKey ||
+          record.metadata?.epochId ||
+          record.metadata?.communityId ||
+          record.metadata?.filePath ||
+          record.primitive_id,
+        label: record.title,
+      };
+    } else {
+      this.selectedSubject = null;
+    }
+    this._emit('select', { selectedRecord: this.selectedRecord, selectedSubject: this.selectedSubject });
+  }
+
+  selectSubject(kind, id, paneId = null) {
+    if (!id) {
+      this.selectRecord(null);
+      return null;
+    }
+    const selectedPaneId = paneId || this.activePaneId;
+    const pane = this.getPane(selectedPaneId);
+    const slice = pane && this.getSlice(pane.sliceId);
+    if (kind === 'hypothetical_cut' && slice?.is_hypothetical && slice.epochId &&
+        id === `hypothetical_cut:${this.repoKey}:${slice.id}`) {
+      return this._selectHistoricalExperiment(pane, slice);
+    }
+    if (pane?.epochId && pane.representation === 'matrix' && (kind === 'component_node' || kind === 'matrix_cell')) {
+      const record = this.historicalMatrixRecord(selectedPaneId, kind, id);
+      if (record) this.selectRecord(record);
+      return record;
+    }
+    const existing = this.registry.resolveBySubject(kind, id, selectedPaneId);
+    const historical = this.getPaneHistoricalDependencies(selectedPaneId);
+    const existingEdge = existing?.metadata?.edgeKey;
+    if (existing && (!historical || !existingEdge ||
+        (existing.revision_clock?.source_rev === historical.revision &&
+          historical.edges.some((edge) => edge.key === existingEdge)))) {
+      this.selectRecord(existing);
+      return existing;
+    }
+    const synthesized = this._synthesizeInspectableRecord(kind, id, paneId || this.activePaneId);
+    if (synthesized) {
+      const pickId = this.registry.register(synthesized);
+      const rec = this.registry.resolve(pickId);
+      this.selectRecord(rec);
+      return rec;
+    }
+    return null;
+  }
+
+  _synthesizeInspectableRecord(kind, id, paneId) {
+    if (!this.model) return null;
+    const m = this.model;
+    const pane = this.getPane(paneId) || this.getActivePane();
+    const repr = pane?.representation || 'mesh';
+
+    if (kind === 'component_node' || m.compById.has(id)) {
+      const c = m.compById.get(stripCanonicalPrefix(id));
+      if (!c) return null;
+      return {
+        primitive_id: `component_node:${m.repoKey}:${c.shortId}`,
+        primitive_kind: 'component_node',
+        title: c.shortId,
+        subtitle: `${c.layer} | ${c.fileCount} files`,
+        subject_refs: [
+          `component:${c.shortId}`,
+          `repo:${m.repository}`,
+          `rev:${m.headShort}`,
+          ...c.linkedTasks.map((t) => `task:${t}`),
+        ],
+        revision_clock: {
+          source_rev: m.headSha,
+          governance_rev: c.binding?.revision_sha || null,
+          source_clock: c.lastTouchedClock || m.extractedAt,
+          governance_clock: c.binding ? m.extractedAt : null,
+        },
+        derivation: {
+          formula_or_method: 'Canonical codebase component at HEAD with spectral L_sym + Condensation-DAG embedding',
+          parameters: { ca: c.ca, ce: c.ce, instability: c.instability, cb_dir: c.cb_dir },
+          is_computed_representation: false,
+        },
+        epistemic_class: c.fourRealityPosture,
+        coverage_and_limits:
+          'Static module boundary from committed Git tree; static metrics do not establish runtime behavior.',
+        summary_facts: [
+          `Files: ${c.fileCount} | Size: ${(c.sourceBytes / 1024).toFixed(1)} KB | Layer: ${c.layer}`,
+          `Coupling: Ca=${c.ca}, Ce=${c.ce}, I=${c.instability === null ? 'n/a' : c.instability.toFixed(2)}, C_B=${c.cb_dir.toFixed(4)}`,
+          `Posture: ${c.fourRealityPosture} | SCC: ${c.inScc ? c.sccMembers.join(', ') : 'acyclic'}`,
+        ],
+        representation: repr,
+        pane_id: paneId,
+        drilldown_available: { isolate_neighborhood: true, open_source: true, amnion: true },
+        metadata: { shortId: c.shortId, componentId: c.shortId, communityId: c.communityId },
+      };
+    }
+
+    if (kind === 'dependency_edge' || kind === 'scc_cycle' || kind === 'sdp_violation' || m.edgeByKey.has(id)) {
+      if (this.getPane(paneId)?.epochId) {
+        const graph = this.getPaneHistoricalDependencies(paneId);
+        return this.historicalDependencyRecord(paneId, graph?.edges.find((edge) => edge.key === id), graph);
+      }
+      const e = m.edgeByKey.get(id) || m.edges.find((x) => `${x.from}->${x.to}` === id);
+      if (!e) return null;
+      const pKind = e.isSccEdge ? 'scc_cycle' : e.isSdpViolation ? 'sdp_violation' : 'dependency_edge';
+      return {
+        primitive_id: `${pKind}:${m.repoKey}:${e.key}`,
+        primitive_kind: pKind,
+        title: `${e.from} -> ${e.to}`,
+        subtitle: `${e.edgeKind} (w=${e.weight})`,
+        subject_refs: [
+          `edge:${e.key}`,
+          `component:${e.from}`,
+          `component:${e.to}`,
+          `rev:${m.headShort}`,
+        ],
+        revision_clock: {
+          source_rev: m.headSha,
+          governance_rev: null,
+          source_clock: m.extractedAt,
+          governance_clock: null,
+        },
+        derivation: {
+          formula_or_method: e.isSccEdge
+            ? 'Tarjan Strongly Connected Component mutual cycle edge'
+            : e.isSdpViolation
+              ? 'Stable Dependencies Principle violation: delta_I = I(to) - I(from) > 0'
+              : `Static ${e.edgeKind} reference from live corpus.mesh.edges`,
+          parameters: { weight: e.weight, delta_i: e.deltaI, is_scc: e.isSccEdge },
+          is_computed_representation: false,
+        },
+        epistemic_class: 'observed_unproven',
+        coverage_and_limits:
+          'Static dependency edge only; does not measure runtime invocation rate. Counterfactual severing is strictly hypothetical.',
+        summary_facts: [
+          `Direction: ${e.from} -> ${e.to} (${e.edgeKind}, basis=${e.basis})`,
+          `Tarjan SCC: ${e.isSccEdge ? 'YES (mutual cycle)' : 'no'} | SDP violation: ${e.isSdpViolation ? `YES (+${(e.deltaI || 0).toFixed(3)})` : 'no'}`,
+          `Evidence refs: ${e.evidenceRefs.length > 0 ? e.evidenceRefs.slice(0, 2).join('; ') : 'static graph edge'}`,
+        ],
+        representation: repr,
+        pane_id: paneId,
+        drilldown_available: { simulate_sever: true, amnion: true },
+        metadata: { edgeKey: e.key, from: e.from, to: e.to, isScc: e.isSccEdge, isSdp: e.isSdpViolation },
+      };
+    }
+
+    if (kind === 'formation_domain' || m.communityById.has(id)) {
+      const cm = m.communityById.get(id);
+      if (!cm) return null;
+      return {
+        primitive_id: `formation_domain:${m.repoKey}:${cm.id}`,
+        primitive_kind: 'formation_domain',
+        title: `Formation: ${cm.label}`,
+        subtitle: `${cm.memberCount} components | ${cm.totalFiles} files`,
+        subject_refs: [
+          `formation:${cm.id}`,
+          `repo:${m.repository}`,
+          ...cm.componentIds.slice(0, 8).map((cid) => `component:${cid}`),
+        ],
+        revision_clock: {
+          source_rev: m.headSha,
+          governance_rev: null,
+          source_clock: m.extractedAt,
+          governance_clock: null,
+        },
+        derivation: {
+          formula_or_method: 'Modularity community partition coalesced with architectural layer affinity',
+          parameters: { member_count: cm.memberCount, layer: cm.layer },
+          is_computed_representation: true,
+        },
+        epistemic_class: 'computed_structural_representation',
+        coverage_and_limits:
+          'Computed topological aggregate over recorded components; interpolated boundary does not represent unobserved files.',
+        summary_facts: [
+          `Members: ${cm.memberCount} components (${cm.totalFiles} files, ${(cm.totalBytes / 1024).toFixed(1)} KB)`,
+          `Governance-bound members: ${cm.governedCount} | SCC members: ${cm.sccMemberCount}`,
+          `Representative: ${cm.componentIds.slice(0, 4).join(', ')}`,
+        ],
+        representation: repr,
+        pane_id: paneId,
+        drilldown_available: { isolate_community: true, amnion: true },
+        metadata: { communityId: cm.id },
+      };
+    }
+
+    if (kind === 'epoch_stratum') {
+      const ep = m.epochs.find((x) => x.epoch_id === id);
+      if (!ep) return null;
+      return {
+        primitive_id: `epoch_stratum:${m.repoKey}:${ep.epoch_id}`,
+        primitive_kind: 'epoch_stratum',
+        title: ep.label,
+        subtitle: `${ep.from_short}..${ep.to_short} (${ep.commit_count} commits)`,
+        subject_refs: [
+          `epoch:${ep.epoch_id}`,
+          `commit:${ep.from_short}`,
+          `commit:${ep.to_short}`,
+        ],
+        revision_clock: {
+          source_rev: ep.to_sha,
+          governance_rev: null,
+          source_clock: ep.date_end,
+          governance_clock: null,
+        },
+        derivation: {
+          formula_or_method: 'Full-history chronological partition from Decapod Genesis Anchor to HEAD',
+          parameters: { commit_count: ep.commit_count, checkpoints: ep.checkpoint_count },
+          is_computed_representation: false,
+        },
+        epistemic_class: ep.epistemic_class === 'unlinked_observed' ? 'unlinked_observed' : 'historical_epoch_stratum',
+        coverage_and_limits:
+          'Chronological epoch stratum; click to resolve exact git ls-tree architectural transformation on demand.',
+        summary_facts: [
+          `Span: ${ep.source_clock_span} (${ep.from_short}..${ep.to_short})`,
+          `Commits: ${ep.commit_count} (checkpoint trailers=${ep.checkpoint_count}, pr_linked=${ep.pr_linked_count}, unlinked=${ep.unlinked_count})`,
+          `Headline: ${ep.headline}`,
+        ],
+        representation: repr,
+        pane_id: paneId,
+        drilldown_available: { resolve_epoch: true, amnion: true },
+        metadata: { epochId: ep.epoch_id },
+      };
+    }
+
+    return null;
+  }
+
+  addSlice(slice, { openInActivePane = true, openInComparePane = false, representation = null, epochId = undefined } = {}) {
+    if (!slice) return null;
+    const idx = this.slices.findIndex((s) => s.id === slice.id);
+    if (idx >= 0) {
+      this.slices = [...this.slices.slice(0, idx), slice, ...this.slices.slice(idx + 1)];
+    } else {
+      this.slices = [...this.slices, slice];
+    }
+
+    if (openInComparePane) {
+      this.hoveredSubject = null;
+      this.splitCompare({
+        sliceId: slice.id,
+        representation: representation || this.getActivePane()?.representation || 'mesh',
+        epochId: epochId !== undefined ? epochId : this.getActivePane()?.epochId ?? null,
+      });
+    } else if (openInActivePane) {
+      this.hoveredSubject = null;
+      const ap = this.getActivePane();
+      if (ap) {
+        if (ap.sliceId !== slice.id) this._experimentVisits.delete(ap.paneId);
+        ap.sliceId = slice.id;
+        if (representation && REPRESENTATION_BY_ID[representation]) {
+          ap.representation = representation;
+        }
+        if (epochId !== undefined) {
+          ap.epochId = epochId;
+        }
+      }
+      this._emit('slice_added', { slice, paneId: this.activePaneId });
+    } else {
+      this._emit('slice_added', { slice });
+    }
+    return slice;
+  }
+
+  removeSlice(sliceId) {
+    if (sliceId === 'slice_repo') return false;
+    const before = this.slices.length;
+    this.slices = this.slices.filter((s) => s.id !== sliceId);
+    if (this.slices.length === before) return false;
+    for (const p of this.panes) {
+      if (p.sliceId === sliceId) {
+        this._experimentVisits.delete(p.paneId);
+        p.sliceId = 'slice_repo';
+      }
+    }
+    this._emit('slice_removed', { sliceId });
+    return true;
+  }
+
+  reintegrate(representation = null) {
+    const primary = this.panes[0] || {
+      paneId: 'pane_1',
+      sliceId: 'slice_repo',
+      representation: 'mesh',
+      epochId: null,
+      fieldId: 'four_reality',
+    };
+    const nextPane = {
+      ...primary,
+      paneId: 'pane_1',
+      sliceId: 'slice_repo',
+      epochId: null,
+      representation:
+        representation && REPRESENTATION_BY_ID[representation]
+          ? representation
+          : primary.representation || 'mesh',
+    };
+    for (const p of this.panes.slice(1)) {
+      this.registry.clearPane(p.paneId);
+    }
+    this.panes = [nextPane];
+    this._sourceVisits.clear();
+    this._experimentVisits.clear();
+    this.activePaneId = 'pane_1';
+    this.hoveredSubject = null;
+    this._emit('reintegrated', { paneId: 'pane_1' });
+  }
+
+  setActivePane(paneId) {
+    if (!this.panes.some((p) => p.paneId === paneId)) return;
+    if (this.activePaneId === paneId) return;
+    this.activePaneId = paneId;
+    this._emit('pane_activated', { paneId });
+  }
+
+  setPaneRepresentation(paneId, repr) {
+    if (!REPRESENTATION_BY_ID[repr]) return;
+    const pane = this.getPane(paneId || this.activePaneId);
+    if (!pane) return;
+    const slice = this.getSlice(pane.sliceId);
+    if (slice?.is_hypothetical && slice.epochId && repr !== 'matrix') return;
+    if (repr !== 'source') this._sourceVisits.delete(pane.paneId);
+    pane.representation = repr;
+    this._emit('pane_updated', { paneId: pane.paneId, field: 'representation', value: repr });
+  }
+
+  setPaneSlice(paneId, sliceId) {
+    const pane = this.getPane(paneId || this.activePaneId);
+    const target = this.slices.find((s) => s.id === sliceId);
+    if (!pane || !target) return;
+    if (target.is_hypothetical && target.epochId) {
+      this._epochRequests.get(pane)?.abort();
+      this._epochRequests.delete(pane);
+      pane.epochId = target.epochId;
+      pane.representation = 'matrix';
+    }
+    if (this.selectedRecord?.pane_id === pane.paneId &&
+        this.getSlice(pane.sliceId)?.is_hypothetical) this.selectRecord(null);
+    if (pane.sliceId !== sliceId) this._experimentVisits.delete(pane.paneId);
+    pane.sliceId = sliceId;
+    this.hoveredSubject = null;
+    this._emit('pane_updated', { paneId: pane.paneId, field: 'sliceId', value: sliceId });
+  }
+
+  setPaneField(paneId, fieldId) {
+    if (!SCALAR_FIELD_BY_ID[fieldId]) return;
+    const pane = this.getPane(paneId || this.activePaneId);
+    if (!pane) return;
+    pane.fieldId = fieldId;
+    this._emit('pane_updated', { paneId: pane.paneId, field: 'fieldId', value: fieldId });
+  }
+
+  async _readEpoch(repoKey, epochId, model, signal) {
+    const fetchDetail = this._adapterMethod('fetchEpochDetail');
+    if (!fetchDetail) throw new Error(this._capabilityError('epoch_detail').error);
+    const expected = model.epochs.find((epoch) => epoch.epoch_id === epochId)
+      || (model.historyEpochs?.retained_observations || []).find((obs) => obs.epoch_id === epochId);
+    const pinnedHead = model.headSha;
+    const detail = await fetchDetail({ repoId: repoKey, epochId, pinnedHead, signal });
+    const revision = detail?.architecture_transformation?.revision_sha;
+    const expectedSha = expected?.to_sha || expected?.sha;
+    if (!expected || !detail || detail.error || detail.epoch_id !== epochId ||
+        revision !== expectedSha || !FULL_SHA.test(revision ?? '')) {
+      throw new Error(`Epoch ${epochId} is unavailable at the pinned revision.`);
+    }
+    if (expected.tree_sha != null && expected.tree_sha !== detail.tree_sha) {
+      throw new Error(`Epoch ${epochId} has a conflicting tree identity.`);
+    }
+    const historicalDependencies = await this._readHistoricalDependencies(repoKey, model, revision, detail.tree_sha, signal);
+    return { ...detail, historicalDependencies };
+  }
+
+  async _readHistoricalDependencies(repoKey, model, revision, tree, signal) {
+    const unavailable = { status: 'unavailable', revision, edges: [] };
+    const fetchMesh = this._adapterMethod('fetchCodebaseMesh');
+    if (signal?.aborted || !fetchMesh || !FULL_SHA.test(model.headSha ?? '')) return unavailable;
+    let mesh;
+    try {
+      mesh = await fetchMesh({ repoId: repoKey, rev: revision, pinnedHead: model.headSha, signal });
+    } catch {
+      return unavailable;
+    }
+    const graph = exactDependencyGraph(mesh, model.repository, model.repoScope, revision, tree);
+    if (graph.status === 'observed') graph.snapshot = normalizeCorpus({
+      repo_key:repoKey, repository:model.repository, head_sha:revision, mesh,
+    });
+    return graph;
+  }
+
+  async setPaneEpoch(paneId, epochId) {
+    const pane = this.getPane(paneId || this.activePaneId);
+    if (!pane) return null;
+    const slice = this.getSlice(pane.sliceId);
+    if (slice?.is_hypothetical && slice.epochId && epochId !== slice.epochId) return null;
+    this._epochRequests.get(pane)?.abort();
+    this._epochRequests.delete(pane);
+    delete pane.comparison;
+    pane.epochId = epochId || null;
+    const selectedKind = this.selectedRecord?.primitive_kind;
+    if (this.selectedRecord?.pane_id === pane.paneId &&
+        (['dependency_edge', 'dependency_bundle', 'scc_cycle', 'sdp_violation', 'matrix_cell', 'hypothetical_cut']
+          .includes(selectedKind) || (pane.representation === 'matrix' && selectedKind === 'component_node'))) {
+      this.selectRecord(null);
+    }
+    if (!epochId) {
+      this._emit('pane_updated', { paneId: pane.paneId, field: 'epochId', value: null });
+      return null;
+    }
+
+    const repoKey = this.repoKey;
+    const model = this.model;
+    const load = this._loadSequence;
+    const cacheKey = `${repoKey}:${epochId}`;
+    const cached = this.epochCache.get(cacheKey);
+    if (cached?.historicalDependencies?.status === 'observed') {
+      this.recordViewUpdate(pane.representation || 'spacetime', `Viewing historical epoch ${epochId}`, { kind: 'epoch', beacon: true, silent: true });
+      this._emit('epoch_loaded', { paneId: pane.paneId, epochId, detail: cached });
+      return cached;
+    }
+    if (!model || this.loading) return null;
+
+    const controller = new AbortController();
+    this._epochRequests.set(pane, controller);
+    this._emit('epoch_loading', { paneId: pane.paneId, epochId });
+    let detail = null;
+    try {
+      detail = await this._readEpoch(repoKey, epochId, model, controller.signal);
+    } catch {
+
+    }
+    const latest = this._epochRequests.get(pane) === controller;
+    if (latest) this._epochRequests.delete(pane);
+    if (!latest || load !== this._loadSequence || model !== this.model || repoKey !== this.repoKey ||
+        pane !== this.getPane(pane.paneId) || pane.epochId !== epochId) return null;
+
+    if (detail) this.epochCache.set(cacheKey, detail);
+    this._emit(detail ? 'epoch_loaded' : 'epoch_unavailable', { paneId: pane.paneId, epochId, detail });
+    return detail;
+  }
+
+  splitCompare({ sliceId = null, representation = null, epochId = undefined, fieldId = null } = {}) {
+    const p1 = this.panes[0];
+    const targetSlice = sliceId && this.slices.some((s) => s.id === sliceId)
+      ? sliceId
+      : p1?.sliceId || 'slice_repo';
+    const slice = this.getSlice(targetSlice);
+    const historicalExperiment = slice?.is_hypothetical && slice.epochId;
+    const defaultRepr = p1?.representation === 'mesh' ? 'matrix' : 'mesh';
+    const targetRepr = historicalExperiment ? 'matrix' : (REPRESENTATION_BY_ID[representation] ? representation : defaultRepr);
+    const targetField = fieldId && SCALAR_FIELD_BY_ID[fieldId] ? fieldId : p1?.fieldId || 'four_reality';
+    const targetEpoch = historicalExperiment || (epochId !== undefined ? epochId : p1?.epochId ?? null);
+
+    if (this.panes.length >= 2) {
+      const p2 = this.panes[1];
+      if (p2.sliceId !== targetSlice) this._experimentVisits.delete(p2.paneId);
+      p2.sliceId = targetSlice;
+      p2.representation = targetRepr;
+      p2.fieldId = targetField;
+      p2.epochId = targetEpoch;
+      this.activePaneId = p2.paneId;
+    } else {
+      const p2 = {
+        paneId: 'pane_2',
+        sliceId: targetSlice,
+        representation: targetRepr,
+        epochId: targetEpoch,
+        fieldId: targetField,
+      };
+      this.panes = [...this.panes, p2];
+      this.activePaneId = 'pane_2';
+    }
+    this._emit('pane_split', { paneId: 'pane_2' });
+    return this.getPane('pane_2');
+  }
+
+  closePane(paneId) {
+    if (this.panes.length <= 1) return false;
+    const idx = this.panes.findIndex((p) => p.paneId === paneId);
+    if (idx < 0) return false;
+    const visit = this.getSourceVisit(paneId);
+    const closing = this.panes[idx];
+    const closingSlice = this.getSlice(closing.sliceId);
+    const origin = this._exactExperimentOrigin(closing);
+    this._sourceVisits.delete(paneId);
+    this._experimentVisits.delete(paneId);
+    this.registry.clearPane(paneId);
+    this.panes = this.panes.filter((p) => p.paneId !== paneId);
+    const wasActive = this.activePaneId === paneId;
+    if (wasActive) {
+      this.activePaneId = this.getPane(visit?.parentPaneId || origin?.paneId)?.paneId || this.panes[0].paneId;
+    }
+    this._emit('pane_closed', { paneId });
+    if (visit && wasActive) {
+      const basis = this.getPaneSourceBasis(visit.parentPaneId);
+      const original = this.registry.resolveById(visit.recordId);
+      const exact = basis?.slice.id === visit.sliceId && basis.revision === visit.revision &&
+        original?.pane_id === visit.parentPaneId && original.revision_clock?.source_rev === visit.revision;
+      this.selectRecord(exact ? original : null);
+    } else if (wasActive && closingSlice?.is_hypothetical && closingSlice.epochId) {
+      this.selectRecord(origin ? this._resolveExperimentOrigin(origin) : null);
+    }
+    return true;
+  }
+
+  async runCounterfactual(paneId, cutEdges, { openInComparePane = true, representation = null, expectedRevision = null } = {}) {
+    const model = this.model;
+    const repoKey = this.repoKey;
+    const pane = paneId ? this.getPane(paneId) : this.getActivePane();
+    const parentSlice = pane ? this.getSlice(pane.sliceId) : null;
+    const epochId = pane?.epochId || null;
+    if (this.loading || !model || model.repoKey !== repoKey || !pane || !parentSlice) {
+      throw new Error('The workspace graph is unavailable.');
+    }
+    const revision = epochId ? this.getEpochDetail(epochId)?.architecture_transformation?.revision_sha : model.headSha;
+    if (!/^(?:[a-f0-9]{40}|[a-f0-9]{64})$/.test(revision ?? '')) {
+      throw new Error('The exact dependency topology for this historical pane is unavailable.');
+    }
+    if (expectedRevision && expectedRevision !== revision) {
+      throw new Error('The selected relationship belongs to a different revision.');
+    }
+    const cleanCuts = (Array.isArray(cutEdges) ? cutEdges : [])
+      .map((ce) => ({
+        from: stripCanonicalPrefix(ce.from),
+        to: stripCanonicalPrefix(ce.to),
+        edgeKey: ce.edgeKey || null,
+      }))
+      .filter((ce) => ce.from && ce.to);
+
+    if (cleanCuts.length === 0) {
+      throw new Error('runCounterfactual requires at least one edge { from, to }');
+    }
+
+    if (epochId) {
+      if (parentSlice.is_hypothetical) throw new Error('Select the observed historical pane to start another experiment.');
+      const slice = historicalCounterfactualSlice(model, this.getEpochDetail(epochId), parentSlice, cleanCuts, epochId, revision);
+      const existing = this.panes.find((entry) => entry.sliceId === slice.id);
+      const paneId = existing?.paneId || ['pane_1', 'pane_2', 'pane_3'].find((id) => !this.getPane(id));
+      if (!paneId) throw new Error('Close a pane to compare the historical experiment.');
+      if (!existing) {
+        const record = this.selectedRecord;
+        const subject = this.selectedSubject;
+        const origin = { paneId: pane.paneId, sliceId: parentSlice.id, revision };
+        if (record?.pane_id === pane.paneId && record.revision_clock?.source_rev === revision &&
+            record.representation === pane.representation && subject?.id && EXPERIMENT_ORIGIN_KINDS.has(record.primitive_kind)) {
+          Object.assign(origin, { recordId: record.primitive_id, subjectKind: record.primitive_kind, subjectId: subject.id });
+        }
+        this.addSlice(slice, { openInActivePane: false });
+        this.panes = [...this.panes, { paneId, sliceId: slice.id, representation: 'matrix', epochId, fieldId: pane.fieldId }];
+        this._experimentVisits.set(paneId, { modelSliceId: slice.id, origin });
+        this.activePaneId = paneId;
+        this._emit('pane_split', { paneId });
+      } else {
+        this.setActivePane(paneId);
+      }
+      this._selectHistoricalExperiment(this.getPane(paneId), slice);
+      return { slice, result: slice.counterfactual };
+    }
+
+    const componentIds = new Set(parentSlice.componentIds);
+    const visibleEdges = model.edges.filter((edge) => edge.isCodeEdge &&
+      componentIds.has(edge.from) && componentIds.has(edge.to));
+    if (cleanCuts.some((cut) => !visibleEdges.some((edge) => edge.from === cut.from && edge.to === cut.to &&
+        (!cut.edgeKey || edge.key === cut.edgeKey)))) {
+      throw new Error('An observed code dependency between the selected endpoints is unavailable.');
+    }
+    const perturbation =
+      cleanCuts.length === 1
+        ? { op: 'omit_edge', from: cleanCuts[0].from, to: cleanCuts[0].to, stratum: 'code_graph' }
+        : {
+            op: 'sever_cut_set',
+            edges: cleanCuts.map(({ from, to }) => ({ from, to })),
+            stratum: 'code_graph',
+          };
+
+    let cfResult;
+    try {
+      const evaluate = this._adapterMethod('runCounterfactual') || this._adapterMethod('evaluateCounterfactual');
+      if (!evaluate) throw new Error('host_counterfactual_unavailable');
+      const raw = await evaluate({ repoId: repoKey, rev: revision, pinnedHead: revision, perturbation });
+      if (!raw || raw.error || raw.rev !== revision || raw.mutates_repository !== false) {
+        throw new Error('host_counterfactual_revision_unverified');
+      }
+      cfResult = normalizeCounterfactualResponse(raw, cleanCuts);
+    } catch {
+      cfResult = evaluateLocalCounterfactual(model, cleanCuts);
+    }
+    if (this.loading || this.model !== model || this.repoKey !== repoKey || this.getPane(pane.paneId) !== pane ||
+        this.getSlice(pane.sliceId) !== parentSlice || (pane.epochId || null) !== epochId) {
+      throw new Error('The workspace changed while the experiment was being evaluated.');
+    }
+    const cfSlice = SliceEngine.createCounterfactualSlice(model, parentSlice, cleanCuts, cfResult);
+
+    this.addSlice(cfSlice, {
+      openInActivePane: !openInComparePane,
+      openInComparePane,
+      representation: representation || pane?.representation || 'mesh',
+    });
+
+    const targetPaneId = openInComparePane ? 'pane_2' : (pane?.paneId || this.activePaneId);
+    const cutLabel = cleanCuts.map((c) => `${c.from} -> ${c.to}`).join(', ');
+    const pickId = this.registry.register({
+      primitive_id: `hypothetical_cut:${repoKey}:${cfSlice.id}`,
+      primitive_kind: 'hypothetical_cut',
+      title: `Hypothetical Cut: ${cutLabel}`,
+      subtitle: `HYPOTHETICAL · DOES NOT MUTATE REPO (${cfResult.evaluator})`,
+      subject_refs: [
+        `repo:${model.repository}`,
+        `rev:${revision}`,
+        ...cleanCuts.map((c) => `hypothetical_cut:${c.from}->${c.to}`),
+      ],
+      revision_clock: {
+        source_rev: revision,
+        governance_rev: null,
+        source_clock: model.extractedAt,
+        governance_clock: null,
+      },
+      derivation: {
+        formula_or_method: `Strictly subtractive counterfactual (${perturbation.op}) via ${cfResult.evaluator}`,
+        parameters: {
+          perturbation,
+          delta_beta1: cfResult.delta_beta1,
+          delta_scc_count: cfResult.delta_scc_count,
+          delta_sdp_count: cfResult.delta_sdp_count,
+        },
+        is_computed_representation: true,
+      },
+      epistemic_class: 'hypothetical_structural_perturbation_copy',
+      coverage_and_limits:
+        'HYPOTHETICAL · DOES NOT MUTATE REPO. Evaluates static structural graph delta only; implies no runtime causality or governance approval.',
+      summary_facts: [
+        `Severed: ${cutLabel} (mutates_repository=false)`,
+        `Delta: dBeta1=${cfResult.delta_beta1}, dSCC=${cfResult.delta_scc_count}, dSDP=${cfResult.delta_sdp_count}`,
+        `Affected modules: ${cfResult.affected_modules.length} | Evaluator: ${cfResult.evaluator}`,
+      ],
+      representation: representation || pane?.representation || 'mesh',
+      pane_id: targetPaneId,
+      metadata: {
+        sliceId: cfSlice.id,
+        cutEdges: cleanCuts,
+        mutates_repository: false,
+        counterfactual: cfResult,
+      },
+    });
+    this.selectRecord(this.registry.resolve(pickId));
+    this._emit('counterfactual_evaluated', { slice: cfSlice, result: cfResult });
+    return { slice: cfSlice, result: cfResult };
+  }
+
+  getHistoricalExperimentComparisons(paneId) {
+    const pane = this.getPane(paneId);
+    const slice = pane && this.getSlice(pane.sliceId);
+    if (this.loading || !slice?.is_hypothetical || !slice.epochId || pane.epochId !== slice.epochId) return [];
+
+    const baseline = historicalSliceGraph(this.model, this.getEpochDetail(slice.epochId), slice);
+    if (baseline.status !== 'observed' || baseline.revision !== slice.recipe.revision) return [];
+    const modeledKeys = new Set(slice.edgeKeys);
+
+    return this.panes.flatMap((peer) => {
+      if (peer.paneId === paneId) return [];
+      const peerSlice = this.getSlice(peer.sliceId);
+      if (peerSlice?.is_hypothetical) return [];
+
+      const detail = this.getEpochDetail(peer.epochId);
+      const revision = peer.epochId
+        ? this.model.epochs.find(({ epoch_id }) => epoch_id === peer.epochId)?.to_sha
+        : this.model.headSha;
+      if (!FULL_SHA.test(revision || '') || revision === baseline.revision) return [];
+      const target = { paneId: peer.paneId, revision };
+      if (this._epochRequests.has(peer)) return [{ ...target, status: 'loading' }];
+
+      const observed = peer.epochId
+        ? historicalSliceGraph(this.model, detail, peerSlice)
+        : this.model.headDependencies;
+      if (observed.status !== 'observed' || observed.revision !== revision) {
+        return [{ ...target, status: 'unavailable' }];
+      }
+
+      const peerComponents = new Set(observed.componentIds || peerSlice.componentIds);
+      const common = new Set(baseline.componentIds.filter((id) =>
+        peerComponents.has(id) && observed.identities.get(id) === baseline.identities.get(id)));
+      const inScope = (edge) => common.has(edge.from) && common.has(edge.to);
+      const predicted = new Map(baseline.edges.filter((edge) => modeledKeys.has(edge.key) && inScope(edge))
+        .map((edge) => [edge.key, edge]));
+      const actual = new Map(observed.edges.filter(inScope).map((edge) => [edge.key, edge]));
+      const actualPairs = new Set([...actual.values()].map(({ from, to }) => JSON.stringify([from, to])));
+      return [{
+        ...target,
+        status: 'observed',
+        matchedComponents: common.size,
+        modeledComponentsOutsideComparison: slice.componentIds.filter((id) => !common.has(id)),
+        expectedOnly: [...predicted.values()].filter((edge) => !actual.has(edge.key)).sort((a, b) => cmpAscii(a.key, b.key)),
+        observedOnly: [...actual.values()].filter((edge) => !predicted.has(edge.key)).sort((a, b) => cmpAscii(a.key, b.key)),
+        matchingEdges: [...predicted.keys()].filter((key) => actual.has(key)).length,
+        cuts: slice.cutEdges.map(({ from, to }) => ({
+          from,
+          to,
+          importStatus: !common.has(from) || !common.has(to) ? 'unresolved'
+            : actual.has(makeEdgeKey(from,to,'import')) ? 'present' : 'absent',
+          status: !common.has(from) || !common.has(to)
+            ? 'unresolved'
+            : actualPairs.has(JSON.stringify([from, to])) ? 'present' : 'absent',
+        })),
+      }];
+    });
+  }
+
+  _exactExperimentOrigin(pane) {
+    const visit = this._experimentVisits.get(pane.paneId);
+    const slice = this.getSlice(pane.sliceId);
+    if (visit?.modelSliceId !== pane.sliceId || !slice?.is_hypothetical || !slice.epochId) return null;
+    const { origin } = visit;
+    const parent = this.getPaneSourceBasis(origin.paneId);
+    return parent?.revision === origin.revision && parent.epochId === pane.epochId && parent.slice.id === origin.sliceId
+      ? origin
+      : null;
+  }
+
+  _resolveExperimentOrigin(origin) {
+    if (!origin.recordId) return null;
+    const parent = this.getPane(origin.paneId);
+    let record;
+    if (parent.representation === 'matrix') {
+      record = this.historicalMatrixRecord(parent.paneId, origin.subjectKind, origin.subjectId);
+    } else if (origin.subjectKind === 'dependency_edge' || origin.subjectKind === 'scc_cycle') {
+      const graph = this.getPaneHistoricalDependencies(parent.paneId);
+      const edge = graph?.edges.find(({ key }) => key === origin.subjectId);
+      record = edge && this.historicalDependencyRecord(parent.paneId, edge, graph);
+    } else {
+      record = this.registry.resolveById(origin.recordId);
+    }
+    return record?.primitive_id === origin.recordId && record.primitive_kind === origin.subjectKind &&
+      record.pane_id === parent.paneId && record.representation === parent.representation &&
+      record.revision_clock?.source_rev === origin.revision ? record : null;
+  }
+
+  _selectHistoricalExperiment(pane, slice) {
+    const result = slice.counterfactual;
+    const revision = slice.recipe.revision;
+    const operands = slice.cutEdges.map(({ from, to }) => `${from} -> ${to}`);
+    const pick = this.registry.register({
+      primitive_id: `hypothetical_cut:${this.repoKey}:${slice.id}`,
+      primitive_kind: 'hypothetical_cut',
+      pane_id: pane.paneId,
+      representation: 'matrix',
+      title: `Hypothetical Cut: ${operands.join(', ')}`,
+      subject_refs: [`repo:${this.model.repository}`, `rev:${revision}`, ...operands.map((edge) => `hypothetical_cut:${edge}`)],
+      revision_clock: { source_rev: revision, governance_rev: null },
+      derivation: { formula_or_method: 'Static topology of the observed historical slice after removing the selected dependency', is_computed_representation: true },
+      epistemic_class: 'hypothetical_structural_perturbation_copy',
+      coverage_and_limits: result.disclosure,
+      summary_facts: [
+        `Modeled revision: ${revision.slice(0, 12)}`,
+        `Directed links: ${result.before.e_dir} → ${result.after.e_dir}`,
+        `Cycle groups: ${result.before.scc_count} → ${result.after.scc_count}`,
+        `Affected modules: ${result.affected_modules.join(', ')}`,
+      ],
+      metadata: { sliceId: slice.id, cutEdges: slice.cutEdges, mutates_repository: false, counterfactual: result },
+    });
+    const record = this.registry.resolve(pick);
+    this.selectRecord(record);
+    return record;
+  }
+
+  discardCounterfactual(sliceId) {
+    const slice = this.slices.find((entry) => entry.id === sliceId);
+    if (!slice?.is_hypothetical) return false;
+    if (slice.epochId) {
+      for (const pane of this.panes.filter((entry) => entry.sliceId === sliceId)) this.closePane(pane.paneId);
+    }
+    this.removeSlice(sliceId);
+    if (this.selectedRecord?.metadata?.sliceId === sliceId) this.selectRecord(null);
+    return true;
+  }
+
+  openSourceVisit(record) {
+    const parent = this.getPane(record?.pane_id);
+    const basis = this.getPaneSourceBasis(parent?.paneId);
+    const componentId = record?.metadata?.shortId || record?.metadata?.componentId;
+    if (!basis || !componentId || !basis.slice.componentIds.includes(componentId) ||
+        record.revision_clock?.source_rev !== basis.revision) {
+      return { error: 'The selected component is unavailable at the observed revision.' };
+    }
+    if (parent.representation === 'source') return { paneId: parent.paneId, componentId };
+    const paneId = ['pane_1', 'pane_2', 'pane_3'].find((id) => !this.getPane(id));
+    if (!paneId) return { error: 'Close a pane to open source alongside the current view.' };
+    this._sourceVisits.set(paneId, {
+      parentPaneId: parent.paneId,
+      componentId,
+      recordId: record.primitive_id,
+      revision: basis.revision,
+      sliceId: basis.slice.id,
+    });
+    this.panes = [...this.panes, {
+      paneId,
+      sliceId: parent.sliceId,
+      epochId: parent.epochId,
+      fieldId: parent.fieldId,
+      representation: 'source',
+    }];
+    this.activePaneId = paneId;
+    this._emit('pane_split', { paneId });
+    return { paneId, componentId, visit: true };
+  }
+
+  getSourceVisit(paneId) {
+    if (this.getPane(paneId)?.representation !== 'source') return null;
+    return this._sourceVisits.get(paneId) || null;
+  }
+
+  getPaneSourceBasis(paneId) {
+    if (this.loading) return null;
+    const pane = this.getPane(paneId);
+    const slice = this.slices.find(({ id }) => id === pane?.sliceId);
+    return sourceBasis(this.model, this.repoKey, pane, slice, this.getEpochDetail(pane?.epochId));
+  }
+
+  async fetchSourceComponent(paneId, componentId, options={}) {
+    const basis = this.getPaneSourceBasis(paneId);
+    if (!basis || !basis.slice.componentIds.includes(componentId)) {
+      return { error: 'Component is outside the observed source slice.' };
+    }
+    if (!options.detail && !options.inventory && !basis.epoch && !this._hasBrowserSource()) {
+      const files = this.model?.compById?.get(componentId)?.files;
+      if (Array.isArray(files) && files.length > 0 && files.length === this.model.compById.get(componentId).fileCount) {
+        return {
+          repository: basis.repository,
+          revision: { sha: basis.revision },
+          component_id: componentId,
+          files: files.map((file_path) => ({ file_path })),
+        };
+      }
+    }
+    const model = this.model;
+    const response = await this._readSourceComponent(model, basis, componentId,
+      options.inventory ? {inventory:true, after:options.after || ''} : {});
+    if (model !== this.model || this.getPaneSourceBasis(paneId)?.revision !== basis.revision || !this.canReadSource())
+      return {error:'Component selection changed.'};
+    return response;
+  }
+
+  async _readSourceComponent(model, basis, componentId, options={}) {
+    const snapshot = basis.epoch?.historicalDependencies?.snapshot || model;
+    const component = snapshot.compById.get(componentId);
+    if (basis.epoch) {
+      const observed = basis.epoch.architecture_transformation?.component_states?.[componentId];
+      if (!observed || observed.status === 'absent_at_epoch' || !(observed.files_at_epoch > 0) ||
+          observed.canonical_id !== component?.canonicalId) {
+        return { error: 'Component files are unavailable at this revision.' };
+      }
+    } else if (!component) {
+      return { error: 'Component files are unavailable at this revision.' };
+    }
+    const request = this._adapterMethod('fetchComponentDetail');
+    if (!this.canReadSource() || !request) return this._capabilityError('source');
+    const repoScope = model.repoScope || model.raw?.mesh?.repo_scope;
+    const result = await request({
+      repoId: basis.repoKey,
+      compId: componentId,
+      ...options,
+      rev: basis.revision,
+      pinnedHead: model.headSha,
+    });
+    if (result?.error) return result;
+    const tree = snapshot.raw.mesh?.revision?.tree_sha;
+    if ((tree && result?.revision?.tree_sha && result.revision.tree_sha !== tree) ||
+        (options.inventory && (!validInventoryPage(result, options.after || '') || (tree && result.revision?.tree_sha !== tree))) ||
+        result?.repository !== basis.repository || result?.revision?.sha !== basis.revision ||
+        (repoScope && result?.repo_scope !== repoScope) ||
+        result?.component_id !== componentId || !Array.isArray(result.files)) {
+      return { error: 'Component file inventory does not match the observed revision.' };
+    }
+    return result;
+  }
+
+  getSourceReplay(paneId) {
+    const replay = this._sourceReplay;
+    const basis = this.getPaneSourceBasis(paneId);
+    return replay?.record.pane_id === paneId && replay.revision === basis?.revision &&
+      replay.sliceId === basis?.slice.id ? replay : null;
+  }
+
+  async _readSavedSource(model, basis, paneId, saved) {
+    const anchor = saved.source;
+    const unavailable = () => new Error('The saved file or symbol cannot be reobserved exactly.');
+    if (!basis || !anchor || basis.revision !== saved.sourceRev || !basis.slice.componentIds.includes(anchor.componentId) ||
+        !Number.isInteger(anchor.line) || anchor.line < 1) throw unavailable();
+    const sourceReader = this._adapterMethod('fetchFileSource');
+    const symbolsReader = this._adapterMethod('fetchFileSymbols');
+    if (!this.canReadSource() || !sourceReader || (saved.kind === 'symbol_record' && !symbolsReader)) throw unavailable();
+
+    const staticFiles = !basis.epoch ? model.compById.get(anchor.componentId)?.files : null;
+    let componentFiles = (basis.epoch || !staticFiles?.includes(anchor.path))
+      ? (await this._readSourceComponent(model, basis, anchor.componentId))?.files?.map(({ file_path }) => file_path)
+      : staticFiles;
+    if (!componentFiles?.includes(anchor.path)) {
+      const page = await this._readSourceComponent(model,basis,anchor.componentId,{inventory:true,exactPath:anchor.path});
+      if (!page.files?.some(f => f.file_path === anchor.path)) throw unavailable();
+      componentFiles = [...(componentFiles || []),anchor.path];
+    }
+    const opts = { repoId: basis.repoKey, path: anchor.path, rev: basis.revision };
+    const [source, symbols] = await Promise.all([
+      sourceReader({ ...opts, line: anchor.line }),
+      symbolsReader?.(opts),
+    ]);
+    if (!matchesWorkspaceSourceRead(source, anchor.path, basis) || source.focus_line !== anchor.line ||
+        !Number.isInteger(source.total_lines) || source.total_lines < anchor.line) throw unavailable();
+    const declarations = matchesWorkspaceSourceRead(symbols, anchor.path, basis) && Array.isArray(symbols.symbols)
+      ? symbols : null;
+    const symbol = saved.kind === 'symbol_record'
+      ? declarations?.symbols.find((entry) =>
+        entry.line === anchor.line && entry.kind === anchor.symbolKind && entry.name === anchor.symbolName)
+      : null;
+    if (saved.kind === 'symbol_record' && !symbol) throw unavailable();
+    const record = workspaceSourceRecord({
+      paneId, basis, path: anchor.path, componentId: anchor.componentId, line: anchor.line,
+      sourceClock: basis.epoch?.date_end || model.extractedAt, symbol,
+    });
+    if (record.primitive_kind !== saved.kind || record.primitive_id !== saved.id ||
+        !compareRefs(record.subject_refs, saved.subjectRefs || []) || saved.governanceRev || saved.evidenceRefs?.length) {
+      throw unavailable();
+    }
+    return {
+      anchor, record, componentFiles, source, symbols: declarations, revision: basis.revision, sliceId: basis.slice.id,
+    };
+  }
+
+  async fetchSource(filePath, rev = '', line = 1) {
+    if (!rev || rev === 'HEAD') rev = this.pinnedRevision || rev;
+    const key = `${this.repoKey}:${rev || 'HEAD'}:${filePath}:${line}`;
+    if (!this.canReadSource()) return this._capabilityError('source');
+    if (!this._hasBrowserSource() && this.sourceCache.has(key)) return this.sourceCache.get(key);
+    const generation = this._loadSequence;
+    const fn = this._adapterMethod('fetchFileSource');
+    if (!this.canReadSource() || !fn) return this._capabilityError('source');
+    const data = await fn({
+      repoId: this.repoKey,
+      path: String(filePath || ''),
+      rev: rev ? String(rev) : '',
+      line: Math.max(1, Number(line) || 1),
+    });
+    if (generation !== this._loadSequence || !this.canReadSource()) return {error:'Source superseded.'};
+    if (data && !data.error && !this._hasBrowserSource()) this.sourceCache.set(key, data);
+    return data || { error: 'Source unavailable at this revision.' };
+  }
+
+  async fetchDiff(sha, {parentSha, treeSha, path='', offset=0, signal, paneId} = {}) {
+    const repoId = this.repoKey;
+    const sequence = this._loadSequence;
+    const pane = paneId && this.getPane(paneId);
+    const epoch = pane?.epochId;
+    const allowed = () => this._hasBrowserSource() || !this._isSourceFree();
+    const fn = this._adapterMethod('fetchCommitDiff');
+    if (this.loading || !allowed() || !fn) return this._capabilityError('diff');
+    if (!FULL_SHA.test(sha) || !Number.isSafeInteger(offset) || offset < 0 || offset % 200) {
+      return {error:'Select a full commit and valid comparison window.'};
+    }
+    const tip = this.model?.raw?.mesh?.revision;
+    const adapter = this.adapter;
+    const browser = this._hasBrowserSource();
+    const indexed = [...(this.model?.contributions || []), ...(paneId ? this.getPaneSourceBasis(paneId)?.epoch?.contributions || [] : [])]
+      .filter(c => c.source_rev === sha);
+    if (tip?.sha === sha) indexed.push(tip);
+    const parents = new Set([parentSha, ...indexed.map(c => c.parent_sha)].filter(v => v != null));
+    const trees = new Set([treeSha, ...indexed.map(c => c.tree_sha)].filter(v => v != null));
+    if (parents.size > 1 || trees.size > 1) return {error:'Conflicting comparison identity. Reload history.'};
+    const [parent] = parents;
+    const [tree] = trees;
+    const key = JSON.stringify([repoId, sequence, sha, parent, tree, path, offset, paneId, epoch]);
+    if (this.diffCacheAdapter !== adapter || browser) this.diffCache.clear();
+    this.diffCacheAdapter = adapter;
+    const data = this.diffCache.get(key) || await fn({repoId, sha, path, offset, parentSha:parent, signal});
+    if (signal?.aborted || !allowed() || adapter !== this.adapter || browser !== this._hasBrowserSource() || sequence !== this._loadSequence || this.repoKey !== repoId ||
+        (paneId && (this.getPane(paneId) !== pane || pane?.epochId !== epoch))) {
+      return {error:'Comparison superseded. Select the change again.'};
+    }
+    if (data?.error) return {error:data.error};
+    const root = data?.comparison === 'root' && data.parent_sha === '';
+    const first = data?.comparison === 'first_parent' && FULL_SHA.test(data.parent_sha) && data.parent_sha !== sha;
+    if (data?.sha !== sha || data.repo_id !== repoId || (!root && !first) ||
+        (data.repository && this.model?.repository && data.repository !== this.model.repository) ||
+        !FULL_SHA.test(data.tree_sha) || (tree != null && data.tree_sha !== tree) ||
+        (data.next_offset != null && data.next_offset !== offset + 200) ||
+        (parent != null && data.parent_sha !== parent) || (data.offset ?? 0) !== offset ||
+        (data.path ?? '') !== path || typeof data.diff !== 'string') {
+      this.diffCache.delete(key);
+      return {error:'Comparison identity unavailable or mismatched. Retry the selected revision.'};
+    }
+
+    if (!this._hasBrowserSource() && data.diff.length <= 524288) {
+      if (this.diffCache.size >= 8) this.diffCache.delete(this.diffCache.keys().next().value);
+      this.diffCache.set(key, Object.freeze({...data}));
+    }
+    return data;
+  }
+
+  async fetchSymbols(filePath, rev = '') {
+    if (!rev || rev === 'HEAD') rev = this.pinnedRevision || rev;
+    const key = `${this.repoKey}:${rev || 'HEAD'}:${filePath}`;
+    if (!this.canReadSource()) return this._capabilityError('symbols');
+    if (!this._hasBrowserSource() && this.symbolCache.has(key)) return this.symbolCache.get(key);
+    const generation = this._loadSequence;
+    const fn = this._adapterMethod('fetchFileSymbols');
+    if (!this.canReadSource() || !fn) return this._capabilityError('symbols');
+    const data = await fn({ repoId: this.repoKey, path: String(filePath || ''), rev: rev ? String(rev) : '' });
+    if (generation !== this._loadSequence || !this.canReadSource()) return {error:'Symbols superseded.'};
+    if (data && !data.error && !this._hasBrowserSource()) this.symbolCache.set(key, data);
+    return data || { error: 'Symbols unavailable at this revision.' };
+  }
+
+  async askAmnion(payload) {
+    const fn = this._adapterMethod('askAmnion');
+    if (!fn) return null;
+    try {
+      const data = await fn({ repoId: this.repoKey, ...payload });
+      return data && typeof data === 'object' && !data.error ? data : null;
+    } catch {
+      return null;
+    }
+  }
+
+  canAuthorDecapodTodos() {
+    return Boolean(this._adapterMethod('createDecapodTodo'));
+  }
+
+  async listDecapodTodos({ status = '', signal } = {}) {
+    const fn = this._adapterMethod('listDecapodTodos');
+    if (!fn) return this._capabilityError('decapod_todos');
+    return fn({ repoId: this.repoKey, status, signal });
+  }
+
+  async createDecapodTodo(payload = {}, { signal } = {}) {
+    const fn = this._adapterMethod('createDecapodTodo');
+    if (!fn) return this._capabilityError('decapod_todos');
+    return fn({ repoId: this.repoKey, ...payload, signal });
+  }
+
+  _selectionEvidenceRefs(record) {
+    if (Array.isArray(record.metadata?.historicalEvidenceRefs)) return [...record.metadata.historicalEvidenceRefs];
+    const edge = this.model?.edgeByKey.get(record.metadata?.edgeKey);
+    return [...(edge?.evidenceRefs || [])];
+  }
+
+  async saveInvestigation(name, cameraByPane = {}) {
+    if (!this.model) throw new Error('No repository loaded');
+    const cleanName =
+      String(name || '').trim() ||
+      `${this.model.repository} · ${this.getActiveSlice()?.name || 'Investigation'}`;
+    const durable = this._desktopInvestigations();
+    const selected = this.selectedRecord;
+    let sourceAnchor = null;
+    if (selected && !this.getPane(selected.pane_id)?.comparison && (selected.primitive_kind === 'file_record' || selected.primitive_kind === 'symbol_record')) {
+      const basis = this.getPaneSourceBasis(selected.pane_id);
+      const { filePath, componentId, line, symbolName, symbolKind } = selected.metadata || {};
+      const source = basis && this.sourceCache.get(`${basis.repoKey}:${basis.revision}:${filePath}:${line}`);
+      const symbols = basis && this.symbolCache.get(`${basis.repoKey}:${basis.revision}:${filePath}`);
+      const symbolObserved = selected.primitive_kind === 'file_record' ||
+        (matchesWorkspaceSourceRead(symbols, filePath, basis || {}) &&
+          symbols.symbols?.some((row) => row.name === symbolName && row.kind === symbolKind && row.line === line));
+      if (!basis || selected.revision_clock.source_rev !== basis.revision || !basis.slice.componentIds.includes(componentId) ||
+          !matchesWorkspaceSourceRead(source, filePath, basis) || source.focus_line !== line || !symbolObserved) {
+        throw new Error('Wait for the exact selected source line before saving.');
+      }
+      sourceAnchor = { componentId, path: filePath, line, ...(symbolName ? { symbolName, symbolKind } : {}) };
+    }
+    const statePayload = {
+      schemaVersion: WORKSPACE_INVESTIGATION_SCHEMA,
+      theme: this.theme,
+      activePaneId: this.activePaneId,
+      panes: this.panes.map((p) => {
+        const visit = this.getSourceVisit(p.paneId);
+        const experimentReturn = this._exactExperimentOrigin(p);
+        const parent = visit && this.getPaneSourceBasis(visit.parentPaneId);
+        const returnAvailable = parent?.revision === visit?.revision && parent?.slice.id === visit?.sliceId && visit?.recordId;
+        return {
+          ...p, camera: cameraByPane[p.paneId] || p.camera,
+          ...(p.comparison ? {comparison:comparisonAnchor(p.comparison)} : {}),
+          ...(experimentReturn ? { experimentReturn } : {}),
+          ...(returnAvailable ? { sourceReturn: {
+            paneId: visit.parentPaneId, sliceId: visit.sliceId, revision: visit.revision, recordId: visit.recordId,
+          } } : {}),
+        };
+      }),
+      slices: this.slices.map((slice) => ({ ...SliceEngine.serializeSlice(slice), edgeKeys: [...slice.edgeKeys] })),
+      selectedSubject: selected && !this.getPane(selected.pane_id)?.comparison ? {
+        kind: this.selectedSubject.kind,
+        id: this.selectedSubject.id,
+        paneId: selected.pane_id,
+        sourceRev: selected.revision_clock.source_rev,
+        governanceRev: selected.revision_clock.governance_rev || '',
+        subjectRefs: selected.subject_refs,
+        evidenceRefs: this._selectionEvidenceRefs(selected),
+        ...(sourceAnchor ? { source: sourceAnchor } : {}),
+      } : null,
+    };
+    const record = {
+      name: cleanName.slice(0, 96),
+      repo_key: this.repoKey,
+      head_short: this.model.headShort,
+      state: statePayload,
+    };
+    const save = this._investigationMethod('saveInvestigation');
+    let saved;
+    if (durable) {
+      if (!FULL_SHA.test(this.model.headSha) || !FULL_SHA.test(this.model.treeSha)) {
+        throw new Error('The current observation has no exact commit and tree to save.');
+      }
+      const j = await durable.save({
+        repository: this.repoKey,
+        title: record.name,
+        rev: this.model.headSha,
+        workspace_tree: this.model.treeSha,
+        expr: { op: 'metric_filter', metric: 'bytes', cmp: '>=', value: 0 },
+        workspace: statePayload,
+      });
+      if (!j?.investigation?.workspace) throw new Error(j?.error || 'Desktop investigation save failed.');
+      saved = workspaceInvestigationRecord(j.investigation);
+    } else if (save) {
+      const j = await save({ repoId: this.repoKey, investigation: record });
+      if (!j || j.error || j.ok === false) throw new Error(j?.error || 'Investigation save failed');
+      saved = j.investigation || { ...record, id: j.id };
+    } else {
+      saved = {
+        ...record,
+        id: `inv_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`,
+        saved_at: new Date().toISOString(),
+        scope: 'session_only',
+      };
+      this._sessionInvestigations = [saved, ...this._sessionInvestigations].slice(0, 40);
+    }
+    await this.loadInvestigations();
+    this._emit('investigation_saved', { investigation: saved });
+    return saved;
+  }
+
+  async deleteInvestigation(id) {
+    const durable = this._desktopInvestigations();
+    const del = this._investigationMethod('deleteInvestigation');
+    if (durable) {
+      if (!this.savedInvestigations.some((inv) => inv.id === id) || !(await durable.remove(id)).ok) return false;
+    } else if (del) {
+      const j = await del({ repoId: this.repoKey, id: String(id || '') });
+      if (!j || j.ok === false || j.error) return false;
+    } else {
+      this._sessionInvestigations = this._sessionInvestigations.filter((x) => x.id !== id);
+    }
+    await this.loadInvestigations();
+    this._emit('investigation_deleted', { id });
+    return true;
+  }
+
+  async restoreInvestigation(id) {
+    const request = this._restoreRequest = Symbol();
+    const generation = this._loadSequence;
+    const adapter = this.adapter;
+    const assertCurrent = () => {
+      if (request !== this._restoreRequest || generation !== this._loadSequence || adapter !== this.adapter) {
+        throw new Error('Investigation restore was superseded.');
+      }
+    };
+    if (this.savedInvestigations.length === 0) {
+      await this.loadInvestigations();
+      assertCurrent();
+    }
+    const inv = this.savedInvestigations.find((x) => x.id === id);
+    if (!inv) throw new Error(`Investigation not found: ${id}`);
+    const durable = this._desktopInvestigations();
+    if (durable) {
+      const result = await durable.reopen(inv.id, {mode: 'pinned'});
+      assertCurrent();
+      const row = result?.investigation;
+      if (!result?.reproduced || row?.investigation_id !== inv.id || row?.repository !== inv.repo_key || row?.rev !== inv.anchor.revision ||
+          row?.tree_sha !== inv.anchor.tree || result.verified_rev !== inv.anchor.revision ||
+          result.verified_tree_sha !== inv.anchor.tree || row.workspace?.schemaVersion !== WORKSPACE_INVESTIGATION_SCHEMA) {
+        throw new Error(result?.drift_reasons?.[0] || 'The exact saved investigation is unavailable.');
+      }
+      await this.loadRepo(row.repository, row.workspace, inv.anchor);
+    } else {
+      await this.loadRepo(inv.repo_key || this.repoKey, inv.state || {});
+    }
+    this._emit('investigation_restored', { investigation: inv });
+    return inv;
+  }
+
+  recordAmnionExchange(input, reply) {
+    const entry = {
+      id: `amn_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 5)}`,
+      timestamp: new Date().toISOString(),
+      input: String(input || ''),
+      reply,
+    };
+    this.amnionHistory = [entry, ...this.amnionHistory].slice(0, 24);
+    this._emit('amnion_reply', { entry });
+    return entry;
+  }
+}
+
+
+
+
+
+
+
+export const VERIFICATION_CHANNEL_KINDS = Object.freeze([
+  'validation',
+  'formal_verification',
+  'bounded_exploration',
+  'runtime_evidence',
+]);
+
+export const VERIFICATION_OBSERVATION_STATUSES = Object.freeze([
+  'observed',
+  'provider_not_configured',
+  'not_configured',
+  'unavailable',
+  'not_run',
+  'unsupported',
+  'stale',
+  'unknown',
+]);
+
+export const VERIFICATION_RESULT_KINDS = Object.freeze([
+  'passed',
+  'failed',
+  'inconclusive',
+  'error',
+  'contradicted',
+  'not_run',
+  'unknown',
+]);
+
+function normalizeObservationStatus(raw) {
+  if (typeof raw !== 'string') return 'unknown';
+  const norm = raw.trim().toLowerCase();
+  if (!norm) return 'unknown';
+  if (VERIFICATION_OBSERVATION_STATUSES.includes(norm)) return norm;
+  if (norm === 'skipped' || norm === 'pending' || norm === 'queued') return 'not_run';
+  return 'unknown';
+}
+
+export function evaluateVerificationApplicability({
+  providerStatus,
+  observationStatus,
+  evidenceRevision = '',
+  activeRevision = '',
+  channel = '',
+  propertyId = '',
+  sourceId = '',
+  subjectRef = '',
+  result = '',
+  freshness = '',
+  stale = false,
+} = {}) {
+  const rawObsInput = observationStatus !== undefined
+    ? observationStatus
+    : (providerStatus !== undefined ? providerStatus : 'provider_not_configured');
+  const normObservation = normalizeObservationStatus(rawObsInput);
+
+  const rawChannel = sanitizeNonEmptyString(channel).toLowerCase();
+  const channelKnown = VERIFICATION_CHANNEL_KINDS.includes(rawChannel);
+  const normalizedChannel = channelKnown ? rawChannel : 'unknown';
+  const reportedChannel = rawChannel || null;
+
+  const normalizedResult = normalizeVerificationResultToken(result);
+  const propId = sanitizeNonEmptyString(propertyId);
+  const srcId = sanitizeNonEmptyString(sourceId);
+  const subjRef = sanitizeNonEmptyString(subjectRef);
+  const evRev = sanitizeNonEmptyString(evidenceRevision);
+  const actRev = sanitizeNonEmptyString(activeRevision);
+
+  const revisionMatch = Boolean(evRev && actRev && evRev === actRev);
+  const revisionStatus = (!evRev && !actRev)
+    ? 'missing_revisions'
+    : (!evRev ? 'missing_evidence_revision'
+      : (!actRev ? 'missing_active_revision'
+        : (revisionMatch ? 'exact_match' : 'mismatch')));
+
+  const normFreshness = sanitizeNonEmptyString(freshness).toLowerCase();
+  const staleSignal = Boolean(
+    stale === true
+    || normObservation === 'stale'
+    || normFreshness === 'stale'
+    || normFreshness === 'stale_behind_head'
+    || normFreshness === 'historical_selection'
+  );
+
+  let applicable = false;
+  let status = 'unknown';
+
+  if (normObservation !== 'observed') {
+    applicable = false;
+    status = normObservation;
+  } else if (normalizedResult === 'contradicted') {
+    applicable = false;
+    status = 'contradicted';
+  } else if (staleSignal) {
+    applicable = false;
+    status = 'stale';
+  } else if (!evRev || !actRev) {
+    applicable = false;
+    status = 'missing_revision';
+  } else if (!revisionMatch) {
+    applicable = false;
+    status = 'stale_revision_mismatch';
+  } else if (!channelKnown) {
+    applicable = false;
+    status = 'unknown_channel';
+  } else {
+    applicable = true;
+    status = 'applicable_exact_revision';
+  }
+
+  const verified = Boolean(applicable && normalizedResult === 'passed');
+
+  return Object.freeze({
+    property_id: propId,
+    source_id: srcId,
+    subject_ref: subjRef,
+    observation_status: normObservation,
+    channel: normalizedChannel,
+    channel_known: channelKnown,
+    reported_channel: reportedChannel,
+    result: normalizedResult,
+    applicable,
+    verified,
+    status,
+    evidence_revision: evRev,
+    active_revision: actRev,
+    revision_match: revisionMatch,
+    revision_status: revisionStatus,
+    freshness: normFreshness || null,
+    governance_authority: 'none',
+  });
+}
+
+export function projectFormalPropertyRecords(records = [], activeRevision = '') {
+  if (!Array.isArray(records)) return Object.freeze([]);
+  const evaluated = records.map((rec) => {
+    const safeRec = rec && typeof rec === 'object' && !Array.isArray(rec) ? rec : {};
+    const rawStatus = safeRec.provider_status !== undefined
+      ? safeRec.provider_status
+      : (safeRec.observation_status !== undefined ? safeRec.observation_status : 'unknown');
+    const applicability = evaluateVerificationApplicability({
+      providerStatus: rawStatus,
+      evidenceRevision: safeRec.evidence_revision ?? '',
+      activeRevision,
+      channel: safeRec.channel ?? '',
+      propertyId: safeRec.property_id ?? '',
+      sourceId: safeRec.source_id ?? '',
+      subjectRef: safeRec.subject_ref ?? '',
+      result: safeRec.result ?? '',
+      freshness: safeRec.freshness ?? '',
+      stale: Boolean(safeRec.stale),
+    });
+    return {
+      property_id: sanitizeNonEmptyString(safeRec.property_id),
+      source_id: sanitizeNonEmptyString(safeRec.source_id),
+      subject_ref: sanitizeNonEmptyString(safeRec.subject_ref),
+      applicability,
+    };
+  });
+
+
+  const resultsByKey = new Map();
+  for (const item of evaluated) {
+    const app = item.applicability;
+    if (!app.applicable || (app.result !== 'passed' && app.result !== 'failed')) continue;
+    const key = `${item.property_id}\0${item.subject_ref}\0${app.channel}\0${app.evidence_revision}`;
+    if (!resultsByKey.has(key)) resultsByKey.set(key, new Set());
+    resultsByKey.get(key).add(app.result);
+  }
+
+  return Object.freeze(evaluated.map((item) => {
+    const app = item.applicability;
+    const key = `${item.property_id}\0${item.subject_ref}\0${app.channel}\0${app.evidence_revision}`;
+    const seenResults = resultsByKey.get(key);
+    const contradicted = Boolean(seenResults && seenResults.has('passed') && seenResults.has('failed'));
+    const finalApplicability = contradicted
+      ? Object.freeze({
+        ...app,
+        result: 'contradicted',
+        applicable: false,
+        verified: false,
+        status: 'contradicted',
+      })
+      : app;
+    return Object.freeze({
+      property_id: item.property_id,
+      source_id: item.source_id,
+      subject_ref: item.subject_ref,
+      contradicted,
+      applicability: finalApplicability,
+    });
+  }));
+}
+
+
+
+
+
+
+export const OUTCOME_REVIEW_SCHEMA = 'darkmatter.outcome.review.v1';
+
+export function projectEvidenceAddressableOutcome({
+  intentId = '',
+  revisionSha = '',
+  baselineSha = '',
+  affectedComponents = [],
+  evidenceRefs = [],
+  unresolvedLimitations = [],
+  tradeoffs = [],
+} = {}) {
+  const cleanIntentId = sanitizeNonEmptyString(intentId);
+  const cleanRevisionSha = sanitizeNonEmptyString(revisionSha);
+  const cleanBaselineSha = sanitizeNonEmptyString(baselineSha);
+  const components = sanitizeNonEmptyStringList(affectedComponents);
+  const normalizedEvidence = normalizeEvidenceReferences(evidenceRefs, {
+    activeRevision: cleanRevisionSha,
+  });
+
+  const limitationSet = new Set();
+  const limitations = [];
+  if (Array.isArray(unresolvedLimitations)) {
+    for (const item of unresolvedLimitations) {
+      const clean = sanitizeSafeLimitation(item);
+      if (clean && !limitationSet.has(clean)) {
+        limitationSet.add(clean);
+        limitations.push(clean);
+      }
+    }
+  }
+  for (const entry of normalizedEvidence.supplied_refs) {
+    if (entry.limitation && !limitationSet.has(entry.limitation)) {
+      limitationSet.add(entry.limitation);
+      limitations.push(entry.limitation);
+    }
+  }
+
+  const notes = sanitizeNonEmptyStringList(tradeoffs);
+  const hasContradictions = normalizedEvidence.contradicted_refs.length > 0;
+  const hasFailedResolved = normalizedEvidence.resolved_refs.some((e) => e.result_status === 'failed');
+  const currentVerifiedProof = Boolean(
+    normalizedEvidence.verified_refs.length > 0
+    && !hasContradictions
+    && !hasFailedResolved
+  );
+
+  let evidenceStatus = 'no_evidence';
+  if (normalizedEvidence.supplied_refs.length === 0) {
+    evidenceStatus = 'no_evidence';
+  } else if (hasContradictions) {
+    evidenceStatus = 'contradicted';
+  } else if (hasFailedResolved) {
+    evidenceStatus = 'failed_evidence';
+  } else if (currentVerifiedProof) {
+    evidenceStatus = 'current_verified';
+  } else if (normalizedEvidence.resolved_refs.length > 0) {
+    evidenceStatus = 'resolved_unverified';
+  } else if (normalizedEvidence.stale_refs.length > 0 && normalizedEvidence.unresolved_refs.length === 0 && normalizedEvidence.inaccessible_refs.length === 0) {
+    evidenceStatus = 'stale_evidence';
+  } else if (normalizedEvidence.inaccessible_refs.length > 0 && normalizedEvidence.unresolved_refs.length === 0 && normalizedEvidence.stale_refs.length === 0) {
+    evidenceStatus = 'inaccessible_evidence';
+  } else {
+    evidenceStatus = 'unresolved_references';
+  }
+
+  return Object.freeze({
+    schema: OUTCOME_REVIEW_SCHEMA,
+    intent_id: cleanIntentId,
+    revision_sha: cleanRevisionSha,
+    baseline_sha: cleanBaselineSha,
+    affected_components: Object.freeze(components),
+    evidence_refs: normalizedEvidence.ref_ids,
+    supplied_evidence_refs: normalizedEvidence.supplied_refs,
+    resolved_evidence_refs: normalizedEvidence.resolved_refs,
+    verified_evidence_refs: normalizedEvidence.verified_refs,
+    unresolved_evidence_refs: normalizedEvidence.unresolved_refs,
+    stale_evidence_refs: normalizedEvidence.stale_refs,
+    inaccessible_evidence_refs: normalizedEvidence.inaccessible_refs,
+    contradicted_evidence_refs: normalizedEvidence.contradicted_refs,
+    rejected_evidence_count: normalizedEvidence.rejected_count,
+    rejected_evidence_reasons: normalizedEvidence.rejected_reasons,
+    duplicate_evidence_count: normalizedEvidence.duplicate_count,
+    unresolved_limitations: Object.freeze(limitations),
+    tradeoffs: Object.freeze(notes),
+    comparative_ready: Boolean(cleanRevisionSha && cleanBaselineSha && cleanRevisionSha !== cleanBaselineSha),
+    evidence_bound: normalizedEvidence.supplied_refs.length > 0,
+    resolved_evidence_bound: normalizedEvidence.resolved_refs.length > 0,
+    current_verified_proof: currentVerifiedProof,
+    has_contradictions: hasContradictions,
+    evidence_status: evidenceStatus,
+    governance_authority: 'read_only_observation',
+  });
+}
+
+
+
+export const KNOWLEDGE_ARTIFACT_KINDS = Object.freeze([
+  'advisory_technique',
+  'task_correction',
+  'reusable_lesson',
+  'architectural_decision',
+  'approved_convention',
+  'binding_policy',
+]);
+
+export function projectInstitutionalLearningApplicability(entries = [], {
+  componentId = '',
+  activeRevision = '',
+} = {}) {
+  if (!Array.isArray(entries)) return Object.freeze([]);
+  const cleanComponentId = sanitizeNonEmptyString(componentId);
+  const cleanActiveRevision = sanitizeNonEmptyString(activeRevision);
+  return Object.freeze(entries.map((entry) => {
+    const safeEntry = entry && typeof entry === 'object' && !Array.isArray(entry) ? entry : {};
+    const rawKind = sanitizeNonEmptyString(safeEntry.kind);
+    const kind = KNOWLEDGE_ARTIFACT_KINDS.includes(rawKind) ? rawKind : 'unknown';
+    const supersededBy = sanitizeNonEmptyString(safeEntry.superseded_by) || null;
+    const superseded = Boolean(supersededBy);
+    const scopeComponents = sanitizeNonEmptyStringList(safeEntry.scope_components);
+    const scopeMatches = !cleanComponentId || scopeComponents.length === 0 || scopeComponents.includes(cleanComponentId);
+    const normalizedEvidence = normalizeEvidenceReferences(safeEntry.evidence_refs, {
+      activeRevision: cleanActiveRevision,
+    });
+    const contradictions = sanitizeNonEmptyStringList(safeEntry.contradictions);
+    const status = superseded
+      ? 'superseded'
+      : !scopeMatches
+        ? 'out_of_scope'
+        : contradictions.length > 0 || normalizedEvidence.contradicted_refs.length > 0
+          ? 'contradicted'
+          : 'applicable';
+    return Object.freeze({
+      id: sanitizeNonEmptyString(safeEntry.id),
+      kind,
+      canonical_authority: sanitizeNonEmptyString(safeEntry.authority) || 'advisory',
+      origin_revision: sanitizeNonEmptyString(safeEntry.origin_revision),
+      active_revision: cleanActiveRevision,
+      evidence_refs: normalizedEvidence.ref_ids,
+      rejected_evidence_count: normalizedEvidence.rejected_count,
+      superseded_by: supersededBy,
+      contradictions: Object.freeze(contradictions),
+      applicability_status: status,
+      inferred_from_prominence: false,
+    });
+  }));
+}
+
+
+
+
+
+
+
+
+export const ROLE_PERSPECTIVES = Object.freeze([
+  Object.freeze({
+    id: 'engineer',
+    label: 'Engineer',
+    shortLabel: 'Eng',
+    summary: 'Morphogenesis Mesh, active worktrees/leases, Agent-PR Review Workbench, and local/CI proofs.',
+    default_scale: 'repo',
+    default_representation: 'mesh',
+    default_sdlc_overlays: Object.freeze({ iac: false, ci: true, runtime: false, alerts: false, secrets: false }),
+    default_fleet_overlay: 'validation_readiness',
+    recommended_panels: Object.freeze(['pr_workbench', 'intent_plane']),
+    hides_source_code: false,
+    grants_readiness: false,
+  }),
+  Object.freeze({
+    id: 'sre_oncall',
+    label: 'SRE / On-Call',
+    shortLabel: 'SRE',
+    summary: 'Runtime topology, deployment drift rings, active operational alerts, and governed delivery posture.',
+    default_scale: 'repo',
+    default_representation: 'mesh',
+    default_sdlc_overlays: Object.freeze({ iac: true, ci: false, runtime: true, alerts: true, secrets: false }),
+    default_fleet_overlay: 'runtime_alert_heat',
+    recommended_panels: Object.freeze(['extensions', 'intent_plane']),
+    hides_source_code: false,
+    grants_readiness: false,
+  }),
+  Object.freeze({
+    id: 'security',
+    label: 'Security / AppSec',
+    shortLabel: 'Sec',
+    summary: 'Metadata-only secret slots, Post-Quantum CBOM findings, IaC boundaries, and alert posture.',
+    default_scale: 'repo',
+    default_representation: 'mesh',
+    default_sdlc_overlays: Object.freeze({ iac: true, ci: false, runtime: false, alerts: true, secrets: true }),
+    default_fleet_overlay: 'secret_cbom_hygiene',
+    recommended_panels: Object.freeze(['extensions', 'pr_workbench']),
+    hides_source_code: false,
+    grants_readiness: false,
+  }),
+  Object.freeze({
+    id: 'release_manager',
+    label: 'Release Manager',
+    shortLabel: 'Rel',
+    summary: 'Cross-repo Release-Train Convergence Matrix, contract ribbons, and BYO pipeline choreography.',
+    default_scale: 'galaxy',
+    default_representation: 'mesh',
+    default_sdlc_overlays: Object.freeze({ iac: true, ci: true, runtime: false, alerts: false, secrets: false }),
+    default_fleet_overlay: 'iac_deploy_drift',
+    recommended_panels: Object.freeze(['company_matrix', 'extensions']),
+    hides_source_code: false,
+    grants_readiness: false,
+  }),
+  Object.freeze({
+    id: 'executive',
+    label: 'Executive / CTO',
+    shortLabel: 'Exec',
+    summary: 'Company tech-stack constellation, verified delivery denominators, and risk blind spots with zero source clutter.',
+    default_scale: 'galaxy',
+    default_representation: 'governance',
+    default_sdlc_overlays: Object.freeze({ iac: false, ci: false, runtime: false, alerts: false, secrets: false }),
+    default_fleet_overlay: 'blind_spot_null_never_zero',
+    recommended_panels: Object.freeze(['company_matrix', 'intent_plane']),
+    hides_source_code: true,
+    zero_surveillance: true,
+    grants_readiness: false,
+  }),
+]);
+
+export const ROLE_PERSPECTIVE_BY_ID = Object.freeze(
+  Object.fromEntries(ROLE_PERSPECTIVES.map((r) => [r.id, r])),
+);
+
+export const SAVED_PERSPECTIVE_PRESETS = Object.freeze([
+  Object.freeze({
+    id: 'prod_drift',
+    label: 'Prod Drift',
+    description: 'Runtime deployment drift rings against accepted HEAD.',
+    state: Object.freeze({ v: '1', preset: 'prod_drift', role: 'sre_oncall', scale: 'repo', repr: 'mesh', overlays: Object.freeze(['iac', 'runtime']) }),
+  }),
+  Object.freeze({
+    id: 'oncall_triage',
+    label: 'On-Call Triage',
+    description: 'Active alerts, runtime health, and governed delivery posture.',
+    state: Object.freeze({ v: '1', preset: 'oncall_triage', role: 'sre_oncall', scale: 'repo', repr: 'mesh', overlays: Object.freeze(['runtime', 'alerts']) }),
+  }),
+  Object.freeze({
+    id: 'security_blind_spots',
+    label: 'Security Blind Spots',
+    description: 'Weak CBOM crypto posture, key slot inventory, and IaC surfaces.',
+    state: Object.freeze({ v: '1', preset: 'security_blind_spots', role: 'security', scale: 'repo', repr: 'mesh', overlays: Object.freeze(['secrets', 'alerts', 'iac']) }),
+  }),
+  Object.freeze({
+    id: 'release_train',
+    label: 'Release Train',
+    description: 'Cross-repo Release-Train Convergence Matrix and dependency ribbons.',
+    state: Object.freeze({ v: '1', preset: 'release_train', role: 'release_manager', scale: 'galaxy', repr: 'mesh', overlays: Object.freeze(['iac_deploy_drift']) }),
+  }),
+  Object.freeze({
+    id: 'executive_brief',
+    label: 'Executive Brief',
+    description: 'Verified delivery outcomes and blind-spot ceilings across repo groups.',
+    state: Object.freeze({ v: '1', preset: 'executive_brief', role: 'executive', scale: 'galaxy', repr: 'governance', overlays: Object.freeze(['blind_spot_null_never_zero']) }),
+  }),
+]);
+
+export const INTENT_INTAKE_PROVIDERS = Object.freeze([
+  Object.freeze({ id: 'amnion', label: 'Amnion Direct Prompt', schema: 'decapod.intent.intake.v1' }),
+  Object.freeze({ id: 'github_issues', label: 'GitHub Issues', schema: 'decapod.intent.intake.v1' }),
+  Object.freeze({ id: 'jira', label: 'Atlassian Jira', schema: 'decapod.intent.intake.v1' }),
+  Object.freeze({ id: 'linear', label: 'Linear', schema: 'decapod.intent.intake.v1' }),
+  Object.freeze({ id: 'gitlab', label: 'GitLab Issues', schema: 'decapod.intent.intake.v1' }),
+  Object.freeze({ id: 'shortcut', label: 'Shortcut', schema: 'decapod.intent.intake.v1' }),
+  Object.freeze({ id: 'manual', label: 'Manual Operator Intake', schema: 'decapod.intent.intake.v1' }),
+]);
+
+const INTENT_INTAKE_PROVIDER_IDS = new Set(INTENT_INTAKE_PROVIDERS.map((p) => p.id));
+
+const FLEET_OVERLAY_ID_SET = new Set([
+  'validation_readiness',
+  'iac_deploy_drift',
+  'runtime_alert_heat',
+  'secret_cbom_hygiene',
+  'blind_spot_null_never_zero',
+]);
+
+export const PERSPECTIVE_PERMALINK_CONTRACT = 'darkmatter.perspective_permalink.v1';
+
+const PERMALINK_MAX_BYTES = 2048;
+const PERMALINK_MAX_VALUE_LEN = 160;
+const PERMALINK_ALLOWED_KEYS = new Set([
+  'v', 'preset', 'role', 'scale', 'repr', 'slice', 'overlays',
+  'focus', 'repo', 'rev', 'branch', 'tag', 'group', 'workbench',
+]);
+const PERMALINK_ALLOWED_OVERLAYS = new Set([
+  'iac', 'ci', 'runtime', 'alerts', 'secrets',
+  'validation_readiness', 'iac_deploy_drift', 'runtime_alert_heat',
+  'secret_cbom_hygiene', 'blind_spot_null_never_zero',
+]);
+const PERMALINK_FORBIDDEN_KEY_PARTS = [
+  'secret', 'token', 'password', 'passwd', 'api_key', 'apikey',
+  'auth', 'bearer', 'cookie', 'credential', 'dsn', 'key', 'jwt', 'session',
+];
+const PERMALINK_SECRET_VALUE_PATTERNS = [
+  /-----BEGIN [A-Z0-9 ]*PRIVATE KEY-----/,
+  /\b(?:ghp|gho|ghu|ghs|ghr)_[A-Za-z0-9]{20,}\b/,
+  /\bgithub_pat_[A-Za-z0-9_]{20,}\b/,
+  /\b(?:AKIA|ASIA|AIDA|AROA)[0-9A-Z]{16}\b/,
+  /\bsk-(?:ant-|proj-|live-|test-)?[A-Za-z0-9_-]{20,}\b/,
+  /\bxox[baprs]-[A-Za-z0-9-]{10,}\b/,
+  /\bAIza[0-9A-Za-z_-]{35}\b/,
+  /\bhvs\.[A-Za-z0-9_-]{20,}\b/,
+  /\beyJ[A-Za-z0-9_-]{10,}\.eyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\b/,
+  /\bBearer\s+[A-Za-z0-9._~+/=-]{16,}/i,
+  /DARKMATTER_SECRET_CANARY_[A-Za-z0-9_-]+/,
+];
+const SAFE_PERMALINK_TOKEN_RE = /^[a-zA-Z0-9._:/,@-]{1,160}$/;
+const SAFE_PERMALINK_REV_RE = /^(?:HEAD|[0-9a-fA-F]{7,64})$/;
+
+function hasSecretPattern(text) {
+  const s = String(text || '');
+  return PERMALINK_SECRET_VALUE_PATTERNS.some((re) => re.test(s));
+}
+
+export function serializePerspectivePermalink(rawState = {}) {
+  const src = rawState && typeof rawState === 'object' ? rawState : {};
+  const clean = {
+    v: '1',
+    preset: '',
+    role: '',
+    scale: '',
+    repr: '',
+    slice: '',
+    overlays: [],
+    focus: '',
+    repo: '',
+    rev: '',
+    branch: '',
+    tag: '',
+    group: '',
+    workbench: false,
+  };
+  const role = String(src.role || '').trim().toLowerCase();
+  if (ROLE_PERSPECTIVE_BY_ID[role]) clean.role = role;
+  const scale = String(src.scale || '').trim().toLowerCase();
+  if (scale === 'repo' || scale === 'galaxy') clean.scale = scale;
+  const repr = String(src.repr || '').trim().toLowerCase();
+  if (REPRESENTATION_BY_ID[repr]) clean.repr = repr;
+
+  const copyToken = (val) => {
+    const s = String(val || '').trim();
+    if (!s || s.length > PERMALINK_MAX_VALUE_LEN || s.includes('..') || hasSecretPattern(s)) return '';
+    return SAFE_PERMALINK_TOKEN_RE.test(s) ? s : '';
+  };
+  clean.preset = copyToken(src.preset);
+  clean.slice = copyToken(src.slice);
+  clean.focus = copyToken(src.focus);
+  clean.repo = copyToken(src.repo);
+  clean.branch = copyToken(src.branch);
+  clean.tag = copyToken(src.tag);
+  clean.group = copyToken(src.group);
+  const rev = String(src.rev || '').trim();
+  if (SAFE_PERMALINK_REV_RE.test(rev) && !hasSecretPattern(rev)) clean.rev = rev;
+  clean.workbench = Boolean(src.workbench);
+
+  const ovInput = Array.isArray(src.overlays)
+    ? src.overlays
+    : (typeof src.overlays === 'string' ? src.overlays.split(',') : []);
+  const ovSeen = new Set();
+  for (const item of ovInput) {
+    const k = String(item || '').trim().toLowerCase();
+    if (PERMALINK_ALLOWED_OVERLAYS.has(k) && !ovSeen.has(k)) {
+      ovSeen.add(k);
+      clean.overlays.push(k);
+    }
+  }
+  clean.overlays.sort();
+
+  const qp = new URLSearchParams();
+  qp.set('v', '1');
+  if (clean.preset) qp.set('preset', clean.preset);
+  if (clean.role) qp.set('role', clean.role);
+  if (clean.scale) qp.set('scale', clean.scale);
+  if (clean.repr) qp.set('repr', clean.repr);
+  if (clean.slice) qp.set('slice', clean.slice);
+  if (clean.overlays.length > 0) qp.set('overlays', clean.overlays.join(','));
+  if (clean.focus) qp.set('focus', clean.focus);
+  if (clean.repo) qp.set('repo', clean.repo);
+  if (clean.rev) qp.set('rev', clean.rev);
+  if (clean.branch) qp.set('branch', clean.branch);
+  if (clean.tag) qp.set('tag', clean.tag);
+  if (clean.group) qp.set('group', clean.group);
+  if (clean.workbench) qp.set('workbench', '1');
+
+  const canonicalHash = `#dm=${encodeURIComponent(qp.toString())}`;
+  return Object.freeze({
+    schema_version: PERSPECTIVE_PERMALINK_CONTRACT,
+    ok: true,
+    secret_free: true,
+    canonical_hash: canonicalHash,
+    state: Object.freeze({ ...clean, overlays: Object.freeze([...clean.overlays]) }),
+  });
+}
+
+export function deserializePerspectivePermalink(rawInput) {
+  const reject = (reason) => Object.freeze({
+    schema_version: PERSPECTIVE_PERMALINK_CONTRACT,
+    ok: false,
+    secret_free: false,
+    error: 'invalid_perspective_permalink',
+    reason,
+  });
+
+  if (typeof rawInput !== 'string') return reject('non_string_input');
+  const raw = rawInput.trim();
+  if (!raw || raw.length > PERMALINK_MAX_BYTES) return reject('empty_or_oversized');
+  for (let i = 0; i < raw.length; i++) {
+    const code = raw.charCodeAt(i);
+    if (code < 0x20 || code === 0x7f) return reject('control_characters');
+  }
+  if (hasSecretPattern(raw)) return reject('secret_pattern_detected');
+
+  let inner = raw.replace(/^[#?]+/, '');
+  if (inner.startsWith('dm=')) {
+    try {
+      inner = decodeURIComponent(inner.slice(3));
+    } catch {
+      return reject('malformed_encoding');
+    }
+    if (!inner || inner.length > PERMALINK_MAX_BYTES || hasSecretPattern(inner)) {
+      return reject('decoded_secret_or_oversized');
+    }
+  }
+
+  let params;
+  try {
+    params = new URLSearchParams(inner);
+  } catch {
+    return reject('malformed_query');
+  }
+
+  const seenKeys = new Set();
+  const entries = [...params.entries()];
+  if (entries.length === 0) return reject('empty_params');
+
+  for (const [k, v] of entries) {
+    const lowK = String(k || '').trim().toLowerCase();
+    if (PERMALINK_FORBIDDEN_KEY_PARTS.some((part) => lowK.includes(part))) {
+      return reject(`forbidden_secret_key:${lowK}`);
+    }
+    if (!PERMALINK_ALLOWED_KEYS.has(lowK)) return reject(`unknown_param:${lowK}`);
+    if (seenKeys.has(lowK)) return reject(`duplicate_param:${lowK}`);
+    seenKeys.add(lowK);
+    const val = String(v || '').trim();
+    if (val.length > PERMALINK_MAX_VALUE_LEN) return reject(`oversized_param:${lowK}`);
+    if (val.includes('..') || hasSecretPattern(val)) return reject(`unsafe_value:${lowK}`);
+  }
+
+  const ver = String(params.get('v') || '1').trim();
+  if (ver !== '1') return reject('unsupported_version');
+
+  const role = String(params.get('role') || '').trim().toLowerCase();
+  if (role && !ROLE_PERSPECTIVE_BY_ID[role]) return reject('invalid_role');
+
+  const scale = String(params.get('scale') || '').trim().toLowerCase();
+  if (scale && scale !== 'repo' && scale !== 'galaxy') return reject('invalid_scale');
+
+  const repr = String(params.get('repr') || '').trim().toLowerCase();
+  if (repr && !REPRESENTATION_BY_ID[repr]) return reject('invalid_repr');
+
+  const rev = String(params.get('rev') || '').trim();
+  if (rev && !SAFE_PERMALINK_REV_RE.test(rev)) return reject('invalid_rev');
+
+  const overlays = [];
+  const rawOv = String(params.get('overlays') || '').trim();
+  if (rawOv) {
+    for (const part of rawOv.split(',')) {
+      const k = part.trim().toLowerCase();
+      if (!k) continue;
+      if (!PERMALINK_ALLOWED_OVERLAYS.has(k)) return reject(`invalid_overlay:${k}`);
+      if (!overlays.includes(k)) overlays.push(k);
+    }
+  }
+
+  const wbRaw = String(params.get('workbench') || '').trim().toLowerCase();
+  if (wbRaw && !['0', '1', 'true', 'false'].includes(wbRaw)) return reject('invalid_workbench_flag');
+
+  for (const field of ['preset', 'slice', 'focus', 'repo', 'branch', 'tag', 'group']) {
+    const val = String(params.get(field) || '').trim();
+    if (val && !SAFE_PERMALINK_TOKEN_RE.test(val)) return reject(`invalid_${field}`);
+  }
+
+  return serializePerspectivePermalink({
+    v: '1',
+    preset: params.get('preset') || '',
+    role,
+    scale,
+    repr,
+    slice: params.get('slice') || '',
+    overlays,
+    focus: params.get('focus') || '',
+    repo: params.get('repo') || '',
+    rev,
+    branch: params.get('branch') || '',
+    tag: params.get('tag') || '',
+    group: params.get('group') || '',
+    workbench: wbRaw === '1' || wbRaw === 'true',
+  });
+}
+
+export function buildPipelineIntentRecords(model) {
+  if (!model) {
+    return Object.freeze({
+      schema_version: 'decapod.intent.intake.v1',
+      status: 'unobserved',
+      grants_readiness: false,
+      items: Object.freeze([]),
+    });
+  }
+  const gt = model.governanceTruth || {};
+  const ps = gt.proofSummary || {};
+  const proofDenom = ps.applicable_total !== null && ps.applicable_total !== undefined
+    ? `${ps.applicable_verified}/${ps.applicable_total}`
+    : 'unobserved';
+  const leases = Array.isArray(gt.leases) ? gt.leases : [];
+  const specs = Array.isArray(gt.livingSpecs) ? gt.livingSpecs : [];
+  const items = [];
+
+  for (const plan of gt.plans || []) {
+    const todoIds = Array.isArray(plan.todo_ids) ? plan.todo_ids : [];
+    const activeLease = leases.find((l) => l.active && (!todoIds.length || todoIds.includes(l.task_id))) || null;
+    items.push(Object.freeze({
+      id: plan.id || 'plan_active',
+      source_provider: plan.external_source || 'amnion',
+      external_ref: plan.external_ref || '',
+      title: plan.title || plan.intent || 'Governed Plan Intent',
+      intent_summary: plan.intent || '',
+      todo_ids: Object.freeze(todoIds),
+      execution_state: activeLease ? `active_lease:${activeLease.branch || activeLease.agent_id}` : 'no_active_lease',
+      spec_state: specs.length > 0 ? `${specs.length} living specs (${specs.filter((s) => s.stale).length} stale)` : 'unobserved',
+      proof_denominator: proofDenom,
+      proof_posture: ps.posture || 'unobserved',
+      stage: ps.posture === 'exact_head_verified' ? 'verified' : (activeLease ? 'executing' : 'planned'),
+      observed: true,
+    }));
+  }
+
+  for (const task of model.tasks || []) {
+    const tid = String(task.id || '').trim();
+    if (!tid || items.some((it) => it.todo_ids.includes(tid))) continue;
+    const activeLease = leases.find((l) => l.active && l.task_id === tid) || null;
+    const rawDesc = String(task.description || '');
+    const srcMatch = rawDesc.match(/source=([a-z_]+)/i);
+    const refMatch = rawDesc.match(/external_ref=([^\s]+)/i);
+    items.push(Object.freeze({
+      id: tid,
+      source_provider: srcMatch ? srcMatch[1].toLowerCase() : 'manual',
+      external_ref: refMatch ? refMatch[1] : '',
+      title: task.title || tid,
+      intent_summary: rawDesc.slice(0, 160),
+      todo_ids: Object.freeze([tid]),
+      execution_state: activeLease ? `active_lease:${activeLease.branch || activeLease.agent_id}` : String(task.status || 'open'),
+      spec_state: specs.length > 0 ? `${specs.length} living specs` : 'unobserved',
+      proof_denominator: proofDenom,
+      proof_posture: ps.posture || 'unobserved',
+      stage: task.status === 'done' ? 'completed' : (activeLease ? 'executing' : 'queued'),
+      observed: true,
+    }));
+  }
+
+  return Object.freeze({
+    schema_version: 'decapod.intent.intake.v1',
+    status: items.length > 0 ? 'observed' : 'unobserved',
+    grants_readiness: false,
+    anchor: Object.freeze({
+      repo_id: model.repoKey || '',
+      commit_sha: model.headSha || '',
+      branch: String(model.discovery?.anchor?.branch || model.raw?.mesh?.default_branch || ''),
+    }),
+    items: Object.freeze(items),
+  });
+}
+
+
+export function searchWorkspaceUniverse(store, rawQuery = '') {
+  const q = String(rawQuery || '').trim().toLowerCase();
+  const results = [];
+  const model = store?.model || null;
+  const fleet = store?.fleetConstellation || null;
+
+  const scoreMatch = (haystack, title, base = 0) => {
+    if (!q) return base + 10;
+    const lowHay = String(haystack || '').toLowerCase();
+    const lowTitle = String(title || '').toLowerCase();
+    if (lowTitle === q) return base + 1000;
+    if (lowTitle.startsWith(q)) return base + 700;
+    const idx = lowHay.indexOf(q);
+    if (idx >= 0) return base + 400 - Math.min(idx, 200);
+
+    let qi = 0;
+    for (let i = 0; i < lowHay.length && qi < q.length; i++) {
+      if (lowHay[i] === q[qi]) qi++;
+    }
+    if (qi === q.length && q.length >= 2) return base + 120;
+    return -1;
+  };
+
+
+  for (const rp of ROLE_PERSPECTIVES) {
+    const s = scoreMatch(`${rp.id} ${rp.label} ${rp.summary} role perspective`, rp.label, 40);
+    if (s >= 0) {
+      results.push({
+        id: `role:${rp.id}`,
+        kind: 'role_perspective',
+        category: 'Role Perspective',
+        title: rp.label,
+        subtitle: rp.summary,
+        badge: rp.shortLabel,
+        score: s,
+        action: { type: 'apply_role', roleId: rp.id },
+      });
+    }
+  }
+  for (const sp of SAVED_PERSPECTIVE_PRESETS) {
+    const s = scoreMatch(`${sp.id} ${sp.label} ${sp.description} saved perspective`, sp.label, 35);
+    if (s >= 0) {
+      results.push({
+        id: `preset:${sp.id}`,
+        kind: 'saved_perspective',
+        category: 'Saved Perspective',
+        title: sp.label,
+        subtitle: sp.description,
+        badge: 'Preset',
+        score: s,
+        action: { type: 'apply_permalink', permalink: serializePerspectivePermalink(sp.state).canonical_hash },
+      });
+    }
+  }
+
+
+  for (const c of model?.components || []) {
+    const hay = `${c.shortId} ${c.name || ''} ${c.layer || ''} ${c.language || ''} component module`;
+    const s = scoreMatch(hay, c.shortId, 50);
+    if (s >= 0) {
+      results.push({
+        id: `component:${c.shortId}`,
+        kind: 'component',
+        category: 'Component',
+        title: c.shortId,
+        subtitle: `${c.layer || 'module'} · ${c.fileCount || 0} files`,
+        badge: c.inScc ? 'Cycle' : (c.isGoverned ? 'Tracked' : 'Module'),
+        score: s,
+        action: { type: 'select_component', componentId: c.shortId },
+      });
+    }
+  }
+
+
+  const anchor = model?.discovery?.anchor || model?.sdlc?.observation?.anchor || {};
+  if (model?.headSha && model.headSha !== 'unknown') {
+    const hay = `${model.headSha} ${model.headShort} ${anchor.branch || ''} ${anchor.tag || ''} head commit branch tag`;
+    const s = scoreMatch(hay, model.headShort, 30);
+    if (s >= 0) {
+      results.push({
+        id: `commit:${model.headSha}`,
+        kind: 'revision',
+        category: 'Commit / Ref',
+        title: `${model.headShort}${anchor.branch ? ` (${anchor.branch})` : ''}`,
+        subtitle: anchor.tag ? `Tag ${anchor.tag} · ${model.headSha}` : model.headSha,
+        badge: anchor.tag || 'HEAD',
+        score: s,
+        action: { type: 'open_pr_workbench' },
+      });
+    }
+  }
+  for (const ep of model?.epochs || []) {
+    const hay = `${ep.epoch_id} ${ep.label} ${ep.to_sha} ${ep.to_short} ${ep.headline || ''} commit epoch`;
+    const s = scoreMatch(hay, ep.label, 20);
+    if (s >= 0) {
+      results.push({
+        id: `epoch:${ep.epoch_id}`,
+        kind: 'epoch',
+        category: 'Commit Epoch',
+        title: `${ep.label} (${ep.to_short || ''})`,
+        subtitle: ep.headline || ep.source_clock_span || '',
+        badge: `${ep.commit_count || 0}c`,
+        score: s,
+        action: { type: 'select_epoch', epochId: ep.epoch_id },
+      });
+    }
+  }
+
+
+  const gt = model?.governanceTruth || {};
+  for (const cl of gt.claims || []) {
+    const hay = `${cl.id} ${cl.statement} ${cl.falsifier || ''} ${cl.status || ''} claim proof`;
+    const s = scoreMatch(hay, cl.statement || cl.id, 30);
+    if (s >= 0) {
+      results.push({
+        id: `claim:${cl.id}`,
+        kind: 'claim',
+        category: 'Governance Claim',
+        title: cl.statement || cl.id,
+        subtitle: `Status: ${cl.status || 'unobserved'}`,
+        badge: cl.status || 'claim',
+        score: s,
+        action: { type: 'open_governance' },
+      });
+    }
+  }
+  for (const sp of gt.livingSpecs || []) {
+    const hay = `${sp.id} ${sp.path || ''} living spec`;
+    const s = scoreMatch(hay, sp.id || sp.path, 25);
+    if (s >= 0) {
+      results.push({
+        id: `spec:${sp.id}`,
+        kind: 'living_spec',
+        category: 'Living Spec',
+        title: sp.path || sp.id,
+        subtitle: sp.stale ? 'Stale living spec' : 'Observed living spec',
+        badge: sp.stale ? 'Stale' : 'Spec',
+        score: s,
+        action: { type: 'open_pr_workbench' },
+      });
+    }
+  }
+
+
+  const obs = model?.sdlc?.observation || {};
+  for (const iac of obs.iac_locations || []) {
+    const hay = `${iac.kind} ${iac.path} ${iac.component_id || ''} ${iac.resource_name || ''} iac infra`;
+    const s = scoreMatch(hay, iac.path || iac.id, 28);
+    if (s >= 0) {
+      results.push({
+        id: `iac:${iac.id || iac.path}`,
+        kind: 'iac',
+        category: 'IaC Resource',
+        title: iac.path || iac.id,
+        subtitle: `${iac.kind || 'iac'} -> ${iac.component_id || 'repo'}`,
+        badge: iac.kind || 'IaC',
+        score: s,
+        action: { type: 'toggle_overlay_and_focus', overlay: 'iac', componentId: iac.component_id || '' },
+      });
+    }
+  }
+  for (const rt of obs.runtime_deployments || []) {
+    const hay = `${rt.name} ${rt.namespace || ''} ${rt.state || ''} ${rt.component_id || ''} runtime service prod`;
+    const s = scoreMatch(hay, rt.name || rt.id, 30);
+    if (s >= 0) {
+      results.push({
+        id: `runtime:${rt.id || rt.name}`,
+        kind: 'runtime',
+        category: 'Runtime Service',
+        title: rt.name || rt.id,
+        subtitle: `${rt.namespace || 'default'} · ${rt.state || 'unknown'}`,
+        badge: rt.state || 'runtime',
+        score: s,
+        action: { type: 'toggle_overlay_and_focus', overlay: 'runtime', componentId: rt.component_id || '' },
+      });
+    }
+  }
+  for (const sig of [...(obs.alert_signals || []), ...(model?.sdlc?.cbom?.signals || [])]) {
+    const hay = `${sig.title || ''} ${sig.kind || ''} ${sig.algorithm || ''} ${sig.severity || ''} ${sig.component_id || ''} alert cbom crypto cve`;
+    const s = scoreMatch(hay, sig.title || sig.algorithm || sig.id, 32);
+    if (s >= 0) {
+      results.push({
+        id: `signal:${sig.id || sig.title}`,
+        kind: 'signal',
+        category: sig.algorithm ? 'CBOM Finding' : 'Alert Signal',
+        title: sig.title || sig.algorithm || sig.id,
+        subtitle: `${sig.severity || 'info'} · ${sig.component_id || 'repo'}`,
+        badge: sig.severity || 'signal',
+        score: s,
+        action: { type: 'toggle_overlay_and_focus', overlay: sig.algorithm ? 'secrets' : 'alerts', componentId: sig.component_id || '' },
+      });
+    }
+  }
+  for (const slot of model?.discovery?.secret_key_references || []) {
+    const hay = `${slot} secret ref slot key`;
+    const s = scoreMatch(hay, slot, 26);
+    if (s >= 0) {
+      results.push({
+        id: `slot:${slot}`,
+        kind: 'secret_slot',
+        category: 'Secret Key Ref (Name Only)',
+        title: String(slot),
+        subtitle: 'Metadata-only key slot reference (zero secret values)',
+        badge: 'Slot',
+        score: s,
+        action: { type: 'toggle_overlay_and_focus', overlay: 'secrets', componentId: '' },
+      });
+    }
+  }
+
+
+  for (const c of model?.sdlc?.connectors || []) {
+    const hay = `${c.id} ${c.display_name} ${c.category || ''} ${c.health || ''} connector`;
+    const s = scoreMatch(hay, c.display_name || c.id, 22);
+    if (s >= 0) {
+      results.push({
+        id: `connector:${c.id}`,
+        kind: 'connector',
+        category: 'Connector',
+        title: c.display_name || c.id,
+        subtitle: `${c.category || 'connector'} · ${c.health || 'unconfigured'}`,
+        badge: c.health || 'unconfigured',
+        score: s,
+        action: { type: 'open_extensions' },
+      });
+    }
+  }
+  for (const ad of model?.sdlc?.delivery?.adapters || []) {
+    const hay = `${ad.id} ${ad.display_name} ${ad.category || ''} delivery adapter pipeline`;
+    const s = scoreMatch(hay, ad.display_name || ad.id, 20);
+    if (s >= 0) {
+      results.push({
+        id: `adapter:${ad.id}`,
+        kind: 'delivery_adapter',
+        category: 'Delivery Adapter',
+        title: ad.display_name || ad.id,
+        subtitle: `Policy mode: ${model?.sdlc?.delivery?.effective_mode || 'observe_only'}`,
+        badge: 'BYO',
+        score: s,
+        action: { type: 'open_extensions' },
+      });
+    }
+  }
+
+
+  for (const fr of fleet?.repos || []) {
+    const hay = `${fr.repo_id} ${fr.name} ${fr.org_id || ''} ${fr.anchor?.branch || ''} ${fr.anchor?.tag || ''} ${fr.anchor?.commit_sha || ''} constellation repo`;
+    const s = scoreMatch(hay, fr.name || fr.repo_id, 28);
+    if (s >= 0) {
+      results.push({
+        id: `fleet_repo:${fr.repo_id}`,
+        kind: 'fleet_repo',
+        category: 'Constellation Repo',
+        title: fr.name || fr.repo_id,
+        subtitle: `${fr.anchor?.tag || fr.anchor?.branch || 'main'} · ${fr.validation_tier || 'unobserved'}`,
+        badge: fr.convergence_ceiling || 'unobserved',
+        score: s,
+        action: { type: 'enter_constellation', repoId: fr.repo_id },
+      });
+    }
+  }
+
+  results.sort((a, b) => b.score - a.score || a.title.localeCompare(b.title));
+  return results.slice(0, 24);
+}
+
+
+
+export function parseInquisitionQuery(rawQuery, store) {
+  const query = String(rawQuery || '').trim();
+  const low = query.toLowerCase();
+  const model = store?.model || null;
+  const fleet = store?.fleetConstellation || null;
+  const anchor = {
+    repo_id: model?.repoKey || '',
+    commit_sha: model?.headSha || '',
+    branch: String(model?.discovery?.anchor?.branch || model?.raw?.mesh?.default_branch || ''),
+    tag: String(model?.discovery?.anchor?.tag || ''),
+  };
+
+  const baseDisclosure = 'Deterministic read-only inquisition plan (grants_readiness=false). Missing domains remain explicitly unobserved.';
+
+  if (!query) {
+    return Object.freeze({
+      schema_version: 'darkmatter.inquisition_plan.v1',
+      op: 'inquisition.idle',
+      intent_kind: 'empty',
+      query,
+      query_plan: 'noop()',
+      filters: Object.freeze({}),
+      target_anchor: Object.freeze(anchor),
+      sources_inspected: Object.freeze([]),
+      status: 'no_match',
+      matches: Object.freeze([]),
+      summary: 'Enter a natural-language question or filter token to compile a deterministic inquisition plan.',
+      disclosure: baseDisclosure,
+      grants_readiness: false,
+    });
+  }
+
+
+  const sinceMatch = low.match(/(?:changed|drift|deployed).*(?:prod|staging|runtime|since)\s*(v?[0-9a-z._-]+)?/i)
+    || low.match(/\bprod\s+drift\b/i);
+  if (sinceMatch) {
+    const sinceRef = (sinceMatch[1] && !['in', 'prod', 'staging', 'runtime', 'since'].includes(sinceMatch[1]))
+      ? sinceMatch[1]
+      : (anchor.tag || 'HEAD');
+    const rings = model?.sdlc?.driftRings || [];
+    const runtimeDeps = model?.sdlc?.observation?.runtime_deployments || [];
+    const observed = rings.length > 0 || runtimeDeps.length > 0;
+    const matches = rings.map((r) => ({
+      id: `drift:${r.environment}`,
+      title: `${r.environment} (${r.alignment})`,
+      detail: r.commits_behind > 0 ? `${r.commits_behind} commits behind HEAD` : (r.commit_sha ? `anchored ${r.commit_sha.slice(0, 8)}` : 'sha_unavailable'),
+    }));
+    const status = !observed ? 'unobserved' : (matches.length > 0 ? 'matched' : 'no_match');
+    return Object.freeze({
+      schema_version: 'darkmatter.inquisition_plan.v1',
+      op: 'inquisition.runtime_drift',
+      intent_kind: 'prod_drift',
+      query,
+      query_plan: `inquisition.runtime_drift(repo="${anchor.repo_id}", since="${sinceRef}", compare_head="${String(anchor.commit_sha).slice(0, 8)}")`,
+      filters: Object.freeze({ since: sinceRef, domain: 'runtime_deployments' }),
+      target_anchor: Object.freeze(anchor),
+      sources_inspected: Object.freeze(['sdlc.observation.runtime_deployments', 'sdlc.driftRings', 'git.epochs']),
+      status,
+      matches: Object.freeze(matches),
+      summary: status === 'unobserved'
+        ? `Runtime deployment telemetry is unobserved for ${anchor.repo_id || 'this repo'} (cannot verify what changed in prod since ${sinceRef}).`
+        : `Observed ${matches.length} deployment environment ring(s) relative to HEAD (${String(anchor.commit_sha).slice(0, 8)}).`,
+      disclosure: baseDisclosure,
+      grants_readiness: false,
+    });
+  }
+
+
+  const cryptoMatch = low.match(/\b(?:cbom|crypto|cipher|tls|sha-?1|md5|rsa|openssl|cve|vulnerab|quantum|secret\s+slot)\b/i);
+  if (cryptoMatch) {
+    const term = cryptoMatch[0].toLowerCase();
+    const cbomSignals = model?.sdlc?.cbom?.signals || [];
+    const cbomAlgos = model?.discovery?.cbom_posture?.algorithms || [];
+    const keySlots = model?.discovery?.secret_key_references || [];
+    const observed = cbomSignals.length > 0 || cbomAlgos.length > 0 || keySlots.length > 0 || Boolean(model?.discovery?.cbom_posture);
+    const isCveOrPkg = /\b(cve|openssl|vulnerab)\b/i.test(low);
+    const filtered = cbomSignals.filter((s) =>
+      !isCveOrPkg || `${s.title || ''} ${s.algorithm || ''} ${s.summary || ''}`.toLowerCase().includes(term),
+    );
+    const matches = [
+      ...filtered.map((s) => ({
+        id: `cbom:${s.id || s.algorithm}`,
+        title: s.title || s.algorithm || 'CBOM signal',
+        detail: `${s.severity || 'info'} · ${s.component_id || s.path || 'repo'}`,
+      })),
+      ...(!isCveOrPkg ? keySlots.map((slot) => ({
+        id: `slot:${slot}`,
+        title: String(slot),
+        detail: 'metadata-only key slot (zero values)',
+      })) : []),
+    ];
+    const status = (isCveOrPkg && filtered.length === 0)
+      ? 'unobserved'
+      : (!observed ? 'unobserved' : (matches.length > 0 ? 'matched' : 'no_match'));
+    return Object.freeze({
+      schema_version: 'darkmatter.inquisition_plan.v1',
+      op: 'inquisition.security_cbom',
+      intent_kind: 'security_cbom',
+      query,
+      query_plan: `inquisition.security_cbom(repo="${anchor.repo_id}", filter="${term}", metadata_only=true)`,
+      filters: Object.freeze({ term, metadata_only: true }),
+      target_anchor: Object.freeze(anchor),
+      sources_inspected: Object.freeze(['sdlc.cbom.signals', 'discovery.cbom_posture', 'discovery.secret_key_references']),
+      status,
+      matches: Object.freeze(matches),
+      summary: status === 'unobserved'
+        ? `No external CVE or package SBOM scanner is observed for "${term}" in ${anchor.repo_id || 'this repo'}.`
+        : (matches.length > 0
+          ? `Found ${matches.length} metadata-only cryptographic/key-slot observation(s).`
+          : `Observed CBOM posture reports 0 matching findings for "${term}".`),
+      disclosure: baseDisclosure,
+      grants_readiness: false,
+    });
+  }
+
+
+  if (/\b(p99|p95|latency|spike|alert|slo|incident|error\s*rate|outage)\b/i.test(low)) {
+    const alerts = model?.sdlc?.observation?.alert_signals || [];
+    const runtime = model?.sdlc?.observation?.runtime_deployments || [];
+    const observed = alerts.length > 0 || runtime.length > 0;
+    const matches = alerts.map((a) => ({
+      id: `alert:${a.id || a.title}`,
+      title: a.title || a.kind || 'Alert',
+      detail: `${a.severity || 'info'} · ${a.component_id || 'repo'}`,
+    }));
+    const status = !observed ? 'unobserved' : (matches.length > 0 ? 'matched' : 'no_match');
+    return Object.freeze({
+      schema_version: 'darkmatter.inquisition_plan.v1',
+      op: 'inquisition.runtime_alerts',
+      intent_kind: 'alert_triage',
+      query,
+      query_plan: `inquisition.runtime_alerts(repo="${anchor.repo_id}", signal_kinds=["latency","error_rate","slo_burn"])`,
+      filters: Object.freeze({ domain: 'alert_signals' }),
+      target_anchor: Object.freeze(anchor),
+      sources_inspected: Object.freeze(['sdlc.observation.alert_signals', 'sdlc.observation.runtime_deployments']),
+      status,
+      matches: Object.freeze(matches),
+      summary: status === 'unobserved'
+        ? 'Runtime latency/alert observability connectors are unobserved in this workspace; cannot attribute latency spikes without telemetry.'
+        : (matches.length > 0
+          ? `Observed ${matches.length} runtime alert signal(s) correlated to components.`
+          : 'Runtime deployment observed with 0 active alert signals.'),
+      disclosure: baseDisclosure,
+      grants_readiness: false,
+    });
+  }
+
+
+  if (/\b(proof|stale|blocker|claim|verified|readiness|governance|spec)\b/i.test(low)) {
+    const gt = model?.governanceTruth || {};
+    const ps = gt.proofSummary || {};
+    const hasDenom = ps.applicable_total !== null && ps.applicable_total !== undefined;
+    const matches = [];
+    if (hasDenom) {
+      matches.push({
+        id: 'proof:summary',
+        title: `Proof denominator: ${ps.applicable_verified}/${ps.applicable_total} (${ps.posture || 'unobserved'})`,
+        detail: ps.receipt_id ? `receipt ${ps.receipt_id}` : 'no exact-head receipt',
+      });
+    }
+    for (const cl of gt.claims || []) {
+      matches.push({
+        id: `claim:${cl.id}`,
+        title: cl.statement || cl.id,
+        detail: `status=${cl.status || 'unobserved'}`,
+      });
+    }
+    const status = !hasDenom && matches.length === 0 ? 'unobserved' : (matches.length > 0 ? 'matched' : 'no_match');
+    return Object.freeze({
+      schema_version: 'darkmatter.inquisition_plan.v1',
+      op: 'inquisition.governance_proofs',
+      intent_kind: 'governance_proofs',
+      query,
+      query_plan: `inquisition.governance_proofs(repo="${anchor.repo_id}", candidate_sha="${String(anchor.commit_sha).slice(0, 8)}")`,
+      filters: Object.freeze({ domain: 'governance_truth' }),
+      target_anchor: Object.freeze(anchor),
+      sources_inspected: Object.freeze(['governanceTruth.proofSummary', 'governanceTruth.claims', 'governanceTruth.livingSpecs']),
+      status,
+      matches: Object.freeze(matches),
+      summary: status === 'unobserved'
+        ? 'No candidate-bound governance proof denominators are observed for this repository.'
+        : `Observed ${matches.length} governance proof/claim record(s) (posture: ${ps.posture || 'unobserved'}).`,
+      disclosure: baseDisclosure,
+      grants_readiness: false,
+    });
+  }
+
+
+  if (/\b(release\s*train|constellation|cross-?repo|fleet|group|ribbon|convergence|blind\s*spot)\b/i.test(low)) {
+    const repos = fleet?.repos || [];
+    const ribbons = fleet?.ribbons || [];
+    const observed = Boolean(fleet && repos.length > 0);
+    const matches = [
+      ...ribbons.map((r) => ({
+        id: `ribbon:${r.ribbon_id}`,
+        title: `${r.from_repo_id} -> ${r.to_repo_id} (${r.contract_name})`,
+        detail: `${r.convergence_state} · ${r.drift_summary || r.kind}`,
+      })),
+      ...repos.filter((r) => r.blind_spot_count > 0).map((r) => ({
+        id: `blindspot:${r.repo_id}`,
+        title: `${r.name} (${r.blind_spot_count} blind spots)`,
+        detail: (r.blind_spots || []).join(', '),
+      })),
+    ];
+    const status = !observed ? 'unobserved' : (matches.length > 0 ? 'matched' : 'no_match');
+    return Object.freeze({
+      schema_version: 'darkmatter.inquisition_plan.v1',
+      op: 'inquisition.fleet_constellation',
+      intent_kind: 'release_train',
+      query,
+      query_plan: `inquisition.fleet_constellation(group="${fleet?.active_group_id || 'all'}", atomic_global_snapshot=false)`,
+      filters: Object.freeze({ domain: 'fleet_constellation' }),
+      target_anchor: Object.freeze(anchor),
+      sources_inspected: Object.freeze(['fleetConstellation.repos', 'fleetConstellation.ribbons', 'fleetConstellation.release_train_matrix']),
+      status,
+      matches: Object.freeze(matches),
+      summary: status === 'unobserved'
+        ? 'Company constellation snapshot is not loaded yet; enter Constellation mode to observe multi-repo convergence.'
+        : `Observed ${repos.length} repo(s), ${ribbons.length} cross-repo ribbon(s), overall ceiling: ${fleet.summary?.overall_ceiling_state || 'unobserved'}.`,
+      disclosure: baseDisclosure,
+      grants_readiness: false,
+    });
+  }
+
+
+  const hits = searchWorkspaceUniverse(store, query);
+  const status = !model && !fleet ? 'unobserved' : (hits.length > 0 ? 'matched' : 'no_match');
+  return Object.freeze({
+    schema_version: 'darkmatter.inquisition_plan.v1',
+    op: 'inquisition.universe_search',
+    intent_kind: 'structured_search',
+    query,
+    query_plan: `inquisition.universe_search(repo="${anchor.repo_id}", q=${JSON.stringify(query)})`,
+    filters: Object.freeze({ q: query }),
+    target_anchor: Object.freeze(anchor),
+    sources_inspected: Object.freeze(['components', 'epochs', 'governanceTruth', 'sdlc', 'connectors', 'delivery', 'fleetConstellation']),
+    status,
+    matches: Object.freeze(hits.slice(0, 8).map((h) => ({
+      id: h.id,
+      title: h.title,
+      detail: `${h.category} · ${h.subtitle}`,
+      action: h.action,
+    }))),
+    summary: status === 'matched'
+      ? `Matched ${hits.length} observed entity/perspective record(s) for "${query}".`
+      : (status === 'unobserved'
+        ? `Workspace observations are unavailable; cannot evaluate "${query}".`
+        : `No observed components, commits, governance claims, SDLC signals, or perspectives matched "${query}".`),
+    disclosure: baseDisclosure,
+    grants_readiness: false,
+  });
+}
+
+
+
+
+
+export const WAVE3B_COCKPIT_IDS = Object.freeze([
+  'security_lens',
+  'inquisition_cockpit',
+  'steering_cockpit',
+  'identity_cockpit',
+]);
+
+export const COMPLIANCE_VERDICT_STATES = Object.freeze([
+  'Satisfied',
+  'Partial',
+  'Unsatisfied',
+  'Unobserved',
+  'NotApplicable',
+]);
+
+const FORBIDDEN_BROWSER_SECRET_KEYS = new Set([
+  'secret',
+  'secret_value',
+  'plaintext',
+  'plaintext_secret',
+  'private_key',
+  'access_token',
+  'refresh_token',
+  'id_token',
+  'api_key',
+  'apikey',
+  'password',
+  'passwd',
+  'dsn',
+  'connection_string',
+  'client_secret',
+  'bearer_token',
+  'raw_token',
+  'vault_token',
+  'bao_token',
+  'credentials',
+]);
+
+export function stripForbiddenSecretFields(value, depth = 0) {
+  if (depth > 16 || value === null || value === undefined || typeof value !== 'object') {
+    return value;
+  }
+  if (Array.isArray(value)) {
+    return value.map((item) => stripForbiddenSecretFields(item, depth + 1));
+  }
+  const out = {};
+  for (const [k, v] of Object.entries(value)) {
+    if (FORBIDDEN_BROWSER_SECRET_KEYS.has(String(k).toLowerCase().trim())) {
+      continue;
+    }
+    out[k] = stripForbiddenSecretFields(v, depth + 1);
+  }
+  return out;
+}
+
+
+
+
+
+export const WAVE4A_DRAWER_IDS = Object.freeze([
+  'warroom',
+  'scorecards',
+  'marketplace',
+]);
+
+export const MATURITY_TIERS = Object.freeze([
+  'failing',
+  'unobserved',
+  'bronze',
+  'silver',
+  'gold',
+  'platinum',
+]);
+
+export const MARKETPLACE_TRUST_BADGES = Object.freeze([
+  'VerifiedDigest',
+  'ZeroStaticSecret',
+  'ReadOnlyObserved',
+  'SandboxedWasmOrStdio',
+  'DefaultDenyEgress',
+  'Unverified',
+]);
+
+const CLIENT_PLAINTEXT_SECRET_PATTERNS = Object.freeze([
+  /-----BEGIN [A-Z0-9 ]*PRIVATE KEY-----/,
+  /\b(?:ghp|gho|ghu|ghs|ghr)_[A-Za-z0-9]{20,}\b/,
+  /\bgithub_pat_[A-Za-z0-9_]{20,}\b/,
+  /\b(?:AKIA|ASIA|AIDA|AROA)[0-9A-Z]{16}\b/,
+  /\bsk-ant-[A-Za-z0-9_-]{20,}\b/,
+  /\bsk-(?:proj-|live-|test-)?[A-Za-z0-9_-]{24,}\b/,
+  /\bhvs\.[A-Za-z0-9_-]{20,}\b/,
+  /\beyJ[A-Za-z0-9_-]{10,}\.eyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\b/,
+  /DARKMATTER_SECRET_CANARY_[A-Za-z0-9_-]+/,
+]);
+
+export function detectClientPlaintextSecret(raw) {
+  const s = String(raw ?? '');
+  if (!s) return false;
+  return CLIENT_PLAINTEXT_SECRET_PATTERNS.some((re) => re.test(s));
+}
+
+
+
+
+
+export const WAVE4B_DRAWER_IDS = Object.freeze([
+  'sandbox',
+  'diligence',
+  'formal',
+]);
+
+export const FORMAL_PROOF_VERDICTS = Object.freeze([
+  'Unproven',
+  'CounterexampleFound',
+  'ProofObligationDischarged',
+  'SolverTimeout',
+  'SolverUnavailable',
+]);
+
+export const FORMAL_PROVER_FAMILIES = Object.freeze([
+  'Kani',
+  'TLA+',
+  'Verus',
+  'Lean',
+  'PropertySymbolic',
+]);
+
+export const PARTNER_ALLOWED_SLICES = Object.freeze([
+  'architecture_summary',
+  'maturity_tier',
+  'compliance_merkle',
+  'pq_cbom_summary',
+  'interface_contracts',
+]);
+
+export function isFormalProofDischarged(obligation) {
+  if (!obligation || typeof obligation !== 'object') return false;
+  if (obligation.invalidated_by_digest_drift === true) return false;
+  const eff = String(obligation.effective_verdict || '');
+  if (eff !== 'ProofObligationDischarged') return false;
+  const files = Array.isArray(obligation.guarded_files) ? obligation.guarded_files : [];
+  if (files.some((f) => f && f.digest_matched === false)) return false;
+  return true;
+}
+
+
+
+
+
+export const CONTROL_PLANE_MANIFEST_SCHEMA = 'darkmatter.control_plane_manifest.v1';
+export const AGENT_EFFECTIVE_CONFIG_SCHEMA = 'decapod.effective-config.v1';
+
+export const CONTROL_PLANE_ROLES = Object.freeze([
+  'org_admin',
+  'contributor',
+  'overseer',
+]);
+
+export const CONTROL_PLANE_AAL_LEVELS = Object.freeze([
+  'aal1',
+  'aal2',
+  'aal3',
+]);
+
+export const CONTROL_PLANE_DOMAINS = Object.freeze([
+  'org_seats',
+  'repos_enrollment',
+  'sdlc_connectors',
+  'cloud_kms_pq',
+  'repo_groups',
+  'delivery_policy',
+  'notifications_bridge',
+  'finops_compliance',
+  'inbound_iam',
+  'outbound_broker',
+  'warroom_marketplace',
+  'topologies_residency',
+]);
