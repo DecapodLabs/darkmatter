@@ -1073,15 +1073,20 @@ function buildWorkspaceSkeleton(doc, rootEl) {
   app.appendChild(mk('div', { className: 'float-pill pill-bottom-center', role: 'toolbar', 'aria-label': 'View Switcher and Amnion' }, [
     mk('div', { id: 'repr-segment', className: 'repr-segment', role: 'tablist', 'aria-label': 'Active View' }),
     sep(),
-    mk('button', { id: 'btn-amnion', className: 'amnion-trigger', type: 'button', 'aria-label': 'Ask Amnion' }, [
+    mk('button', { id: 'btn-amnion', className: 'amnion-trigger', type: 'button', 'aria-label': 'Ask Amnion (C for quick prompt, Cmd+C for full)' }, [
       mk('span', { className: 'amnion-orb', 'aria-hidden': 'true' }),
       mk('span', { text: 'Ask Amnion' }),
-      mk('kbd', { className: 'kbd-hint', text: '⌘A' }),
+      mk('kbd', { className: 'kbd-hint', text: 'C' }),
     ]),
-    mk('button', { id: 'btn-amnion-mic', className: 'amnion-mic-trigger', type: 'button', 'aria-label': 'Talk to Amnion without opening chat', title: 'Talk to Amnion verbally (Alt+Space, no popup)' }, [
+    mk('button', { id: 'btn-amnion-mic', className: 'amnion-mic-trigger', type: 'button', 'aria-label': 'Talk to Amnion (V for voice, Cmd+V for Live Call)', title: 'Voice (V hold/latch) · Live Call (⌘V)' }, [
       mk('span', { className: 'amnion-mic-dot', 'aria-hidden': 'true' }),
       mk('span', { id: 'amnion-mic-label', text: 'Speak' }),
-      mk('kbd', { className: 'kbd-hint', text: '⌥␣' }),
+      mk('kbd', { className: 'kbd-hint', text: 'V' }),
+    ]),
+    mk('span', { id: 'amnion-active-thread-badge', className: 'dm-thread-badge hidden', title: 'Active threaded agent stream (Cmd+1..9 or Cmd+Space to cycle, Cmd+0 for Thread 0)' }),
+    mk('button', { id: 'dm-live-call-pill', className: 'dm-live-call-pill hidden', type: 'button', 'aria-label': 'End Live Call', title: 'Live Call active (⌘V to end)' }, [
+      mk('span', { className: 'dm-live-call-dot', 'aria-hidden': 'true' }),
+      mk('span', { id: 'dm-live-call-label', text: 'Live Call' }),
     ]),
     mk('span', { id: 'amnion-voice-whisper', className: 'amnion-voice-whisper hidden', role: 'status', 'aria-live': 'polite' }),
     mk('div', { id: 'dm-stashed-tray', className: 'dm-stashed-tray hidden' }, [
@@ -1348,6 +1353,9 @@ export function mountWorkspace({
   const btnAmnion = $id('btn-amnion');
   const btnAmnionMic = $id('btn-amnion-mic');
   const amnionMicLabel = $id('amnion-mic-label');
+  const amnionThreadBadge = $id('amnion-active-thread-badge');
+  const liveCallPill = $id('dm-live-call-pill');
+  const liveCallLabel = $id('dm-live-call-label');
   const amnionVoiceWhisper = $id('amnion-voice-whisper');
   const stashedTrayWrap = $id('dm-stashed-tray');
   const btnStashedTray = $id('btn-stashed-tray');
@@ -2042,6 +2050,12 @@ export function mountWorkspace({
     permalinkNotice: '',
     lastInquisition: null,
     amnionOpen: false,
+    amnionCompact: false,
+    liveCallActive: false,
+    voiceKeyMode: 'latch', // 'latch' | 'hold'
+    activeThreadIndex: 0,
+    activeThreadIntentId: '',
+    activeThreadTitle: '',
     amnionRouteMenuOpen: false,
     stashedTrayOpen: false,
     stashedTrayPinned: false,
@@ -2853,8 +2867,15 @@ export function mountWorkspace({
     shortcutsCard.appendChild(head);
 
     const rows = [
+      ['C', 'Quick Amnion prompt (minified; \u2922 expands; Thread 0 by default)'],
+      ['\u2318C', 'Open full Amnion chat interface'],
+      ['V', 'Voice (hold push-to-talk or tap latch; configurable in Settings)'],
+      ['\u2318V', 'Live Call (continuous voice + ONNX neural playback)'],
+      ['\u23181 - \u23189', 'Target threaded agent stream #1-#9 (\u23180 returns to Thread 0)'],
+      ['\u2318Space', 'Cycle threaded agent streams (#1 -> #2 -> ... -> Thread 0)'],
       ['/', 'Quick-jump to any module or workspace'],
-      ['⌘A / ⌘K', 'Open Amnion from the canvas'],
+      ['Shift + V', 'Toggle View Layers & Filters'],
+      ['\u2318A / \u2318K', 'Open Amnion from the canvas'],
       ['W A S D', 'Fly up, left, down or right'],
       ['Q / E', 'Orbit left or right, or scroll sideways'],
       ['[ / ]', 'Browse targets from the center outward'],
@@ -2867,10 +2888,8 @@ export function mountWorkspace({
       ['Drag / Shift+Drag', 'Orbit 3D view / Pan camera plane'],
       ['Shift + Scroll', 'Fine precision zoom'],
       ['L', 'Cycle label presence (Full / Compact / Hover / Off)'],
-      ['C', 'Toggle side-by-side compare'],
       ['O', 'Toggle architecture outline'],
       ['F', 'Isolate orgs / repos (constellation)'],
-      ['V', 'Filter layers & visibility for active view'],
       ['I', 'Show view guide & legend'],
       ['R', 'Reset 3D camera framing'],
       ['T', 'Toggle dark / light theme'],
@@ -6265,23 +6284,39 @@ export function mountWorkspace({
       };
       addChoice('Flight speed', [['Precise', 0.5], ['Standard', 1], ['Fast', 1.75]], flightSpeed, (value) => { flightSpeed = value; });
       addChoice('Amnion reading speed', [['0.8×', 0.8], ['1×', 1], ['1.25×', 1.25], ['1.5×', 1.5]], speechRate, (value) => { speechRate = value; });
-      navCard.appendChild(el('p', 'dm-settings-card-copy', 'Scroll sideways to orbit. Use [ and ] to browse, then Enter to select. Press \u2318A for Amnion chat or \u2325\u2423 for hands-free voice dictation.'));
+      const voiceRow = el('label', 'dm-settings-choice');
+      voiceRow.appendChild(el('span', 'dm-settings-choice-label', 'Voice key (V) mode'));
+      const voiceSelect = el('select', 'dm-setting-input');
+      voiceSelect.id = 'dm-settings-voice-mode';
+      for (const [optLabel, optVal] of [['Tap latch', 'latch'], ['Hold push-to-talk', 'hold']]) {
+        const opt = doc.createElement('option');
+        opt.value = optVal;
+        opt.textContent = optLabel;
+        if (uiState.voiceMode === optVal) opt.selected = true;
+        voiceSelect.appendChild(opt);
+      }
+      voiceSelect.addEventListener('change', () => {
+        uiState.voiceMode = voiceSelect.value === 'hold' ? 'hold' : 'latch';
+      });
+      voiceRow.appendChild(voiceSelect);
+      navCard.appendChild(voiceRow);
+      navCard.appendChild(el('p', 'dm-settings-card-copy', 'Press C for quick Amnion prompt (Thread 0), \u2318C for full chat, V to speak, \u2318V for Live Call, and \u23181-\u23189 / \u2318Space to switch threaded agent streams.'));
       body.appendChild(navCard);
 
       const kbCard = el('div', 'dm-settings-card');
       kbCard.appendChild(el('div', 'dm-settings-card-title', 'Keyboard Shortcuts'));
       const kbGrid = el('div', 'dm-settings-kb-grid');
       for (const [keyCombo, desc] of [
+        ['C', 'Quick Amnion prompt (minified; \u2922 expands; Thread 0)'],
+        ['\u2318C', 'Open full Amnion chat interface'],
+        ['V', 'Voice (hold push-to-talk or tap latch)'],
+        ['\u2318V', 'Live Call (continuous voice + ONNX playback)'],
+        ['\u23181 - \u23189', 'Target threaded agent stream #1-#9 (\u23180 Thread 0)'],
+        ['\u2318Space', 'Cycle threaded agent streams (#1 -> ... -> Thread 0)'],
+        ['Shift + V', 'View layers & filters'],
         ['1 - 5', 'Switch spatial views'],
-        ['C', 'Compare side by side'],
-        ['O', 'Architecture outline'],
-        ['I', 'View guide and legend'],
-        ['T', 'Toggle Light / Dark theme'],
         ['/', 'Quick Jump search'],
-        ['\u2318A', 'Ask Amnion'],
-        ['\u2325\u2423', 'Speak to Amnion (hands-free)'],
         ['?', 'Full shortcuts reference'],
-        ['Esc', 'Close active dialog'],
       ]) {
         const row = el('div', 'dm-settings-kb-row');
         row.appendChild(el('kbd', 'dm-settings-kbd', keyCombo));
@@ -11533,6 +11568,33 @@ export function mountWorkspace({
     return String(store.activeRepoId || store.model?.repoId || 'workspace').trim() || 'workspace';
   }
 
+  function buildSpatialPromptContext() {
+    const repoKey = currentRoutingRepoKey();
+    const org = String(uiState.galaxyOrgFilter || store.activeRepo?.org || store.activeRepo?.owner || '').trim();
+    const repoName = String(
+      store.activeRepo?.full_name || store.activeRepo?.name || (repoKey !== 'workspace' ? repoKey : '')
+    ).trim();
+    const rec = store.selectedRecord || null;
+    const component = rec
+      ? {
+          id: String(rec.primitive_id || rec.id || ''),
+          name: String(rec.label || rec.name || rec.primitive_id || ''),
+          kind: String(rec.primitive_kind || rec.kind || ''),
+          path: String(rec.source_path || rec.path || ''),
+        }
+      : null;
+    const parts = [];
+    if (org) parts.push(`org:${org}`);
+    if (repoName) parts.push(`repo:${repoName}`);
+    if (component && component.name) parts.push(`component:${component.name}`);
+    return {
+      org: org || undefined,
+      repo: repoName || undefined,
+      component: component || undefined,
+      label: parts.join(' / '),
+    };
+  }
+
   function formatRouteLabel(slot) {
     const h = String(slot?.harness || 'antigravity').trim();
     const m = String(slot?.model || '').trim();
@@ -11611,13 +11673,18 @@ export function mountWorkspace({
     popoverStashedTray.appendChild(head);
 
     const list = el('div', 'dm-stashed-list');
-    for (const item of items.slice(0, 10)) {
-      const card = el('div', 'dm-stashed-card');
+    for (let idx = 0; idx < Math.min(items.length, 10); idx++) {
+      const item = items[idx];
+      const slotNum = idx + 1;
+      const card = el('div', `dm-stashed-card${uiState.activeThreadIntentId === item.id ? ' is-selected' : ''}`);
       card.dataset.intentState = item.state;
       const top = el('div', 'dm-stashed-card-top');
+      const leftMeta = el('div', 'dm-stashed-top-left');
+      leftMeta.appendChild(el('span', 'dm-stashed-slot mono', `⌘${slotNum}`));
       const stateBadge = el('span', `dm-stashed-state is-${item.state}`, item.state.toUpperCase());
+      leftMeta.appendChild(stateBadge);
       const routeMeta = el('span', 'dm-stashed-route mono', item.routeLabel || formatRouteLabel(uiState.amnionRouting.effective));
-      top.appendChild(stateBadge);
+      top.appendChild(leftMeta);
       top.appendChild(routeMeta);
       card.appendChild(top);
       card.appendChild(el('div', 'dm-stashed-prompt', item.prompt));
@@ -11682,21 +11749,101 @@ export function mountWorkspace({
     popoverStashedTray.appendChild(list);
   }
 
+  function shortThreadTitle(item) {
+    if (!item) return '';
+    const raw = String(item.title || item.prompt || item.input || '').trim().replace(/\s+/g, ' ');
+    return raw.length > 28 ? `${raw.slice(0, 27)}\u2026` : raw;
+  }
+
+  function syncActiveThreadBadge() {
+    if (amnionThreadBadge) {
+      const active = uiState.activeThreadIndex > 0 && Boolean(uiState.activeThreadTitle);
+      amnionThreadBadge.classList.toggle('hidden', !active);
+      amnionThreadBadge.textContent = active ? `#${uiState.activeThreadIndex} · ${uiState.activeThreadTitle}` : '';
+    }
+    if (liveCallPill) {
+      liveCallPill.classList.toggle('hidden', !uiState.liveCallActive);
+      if (liveCallLabel) {
+        liveCallLabel.textContent = uiState.activeThreadIndex > 0
+          ? `Live #${uiState.activeThreadIndex}`
+          : 'Live Call';
+      }
+    }
+  }
+
+  function getBufferedDiscussions() {
+    const stashed = uiState.stashedIntents || [];
+    if (stashed.length > 0) return stashed;
+    return store.amnionHistory || [];
+  }
+
+  function selectBufferedDiscussion(slotIndex) {
+    const idx = Number(slotIndex) || 0;
+    if (idx <= 0) {
+      uiState.activeThreadIndex = 0;
+      uiState.activeThreadIntentId = '';
+      uiState.activeThreadTitle = '';
+      syncActiveThreadBadge();
+      renderStashedTray();
+      return false;
+    }
+    const list = getBufferedDiscussions();
+    const target = list[idx - 1] || null;
+    if (!target) return false;
+    uiState.activeThreadIndex = idx;
+    uiState.activeThreadIntentId = String(target.id || `hist_${idx}`);
+    uiState.activeThreadTitle = shortThreadTitle(target);
+    syncActiveThreadBadge();
+    renderStashedTray();
+    return true;
+  }
+
+  function cycleBufferedDiscussion() {
+    const list = getBufferedDiscussions();
+    if (list.length === 0) {
+      selectBufferedDiscussion(0);
+      return false;
+    }
+    const maxSlots = Math.min(list.length, 9);
+    const next = uiState.activeThreadIndex >= maxSlots ? 0 : uiState.activeThreadIndex + 1;
+    selectBufferedDiscussion(next);
+    return true;
+  }
+
   async function dispatchAmnionIntent(text, source = 'text') {
-    const prompt = String(text || '').trim();
-    if (!prompt) return null;
+    const rawPrompt = String(text || '').trim();
+    if (!rawPrompt) return null;
+    const threadIndex = uiState.activeThreadIndex || 0;
+    const spatial = buildSpatialPromptContext();
+    const threadPrefix = threadIndex > 0 && uiState.activeThreadTitle
+      ? `[Thread #${threadIndex}: ${uiState.activeThreadTitle}] `
+      : '';
+    const prompt = `${threadPrefix}${rawPrompt}`;
     const repoKey = currentRoutingRepoKey();
     const eff = uiState.amnionRouting.effective || { harness: 'antigravity', model: 'gemini-3-pro' };
     const routeLabel = formatRouteLabel(eff);
     const localId = `intent_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`;
+    const activeThreads = threadIndex === 0
+      ? getBufferedDiscussions().slice(0, 9).map((t, idx) => ({
+          slot: idx + 1,
+          id: String(t.id || `hist_${idx + 1}`),
+          title: shortThreadTitle(t),
+          repo: String(t.repoId || ''),
+          state: String(t.state || 'result'),
+        }))
+      : undefined;
     const stashedItem = {
       id: localId,
       repoId: repoKey,
-      prompt,
+      prompt: rawPrompt,
+      title: shortThreadTitle({ prompt: rawPrompt }),
+      threadIndex,
+      parentIntentId: uiState.activeThreadIntentId || '',
+      spatialContext: spatial.label ? spatial : undefined,
       source,
       routeLabel,
       state: 'ack',
-      summary: `Ack · routed to ${routeLabel}`,
+      summary: `Ack · ${threadIndex > 0 ? `Thread #${threadIndex}` : 'Thread 0'} · ${routeLabel}`,
       question: '',
       result: '',
       createdAt: new Date().toISOString(),
@@ -11709,6 +11856,10 @@ export function mountWorkspace({
       repo: repoKey,
       prompt,
       source,
+      thread_index: threadIndex,
+      parent_intent_id: uiState.activeThreadIntentId || undefined,
+      spatial_context: spatial.label ? spatial : undefined,
+      active_threads: activeThreads,
     })).then((res) => {
       if (res && res.intent && res.intent.id) {
         stashedItem.id = res.intent.id;
@@ -11785,9 +11936,30 @@ export function mountWorkspace({
 
     stopVoice();
     amnionHorizon.replaceChildren();
+    amnionHorizon.classList.toggle('is-compact', Boolean(uiState.amnionCompact));
 
     const head = el('div', 'pop-header');
-    head.appendChild(el('span', 'pop-title', 'Amnion'));
+    const titleWrap = el('div', 'amnion-title-wrap');
+    titleWrap.appendChild(el('span', 'pop-title', 'Amnion'));
+    if (uiState.activeThreadIndex > 0 && uiState.activeThreadTitle) {
+      const tPill = el('button', 'dm-thread-badge', `#${uiState.activeThreadIndex} · ${uiState.activeThreadTitle} ×`);
+      tPill.id = 'dm-amnion-thread-pill';
+      tPill.type = 'button';
+      tPill.title = 'Click to return to Thread 0 (master orchestrator)';
+      tPill.addEventListener('click', () => {
+        selectBufferedDiscussion(0);
+        renderAmnionHorizon(input.value);
+      });
+      titleWrap.appendChild(tPill);
+    } else {
+      const spatial = buildSpatialPromptContext();
+      const scopeLabel = spatial.label ? `Thread 0 · ${spatial.label}` : 'Thread 0';
+      const t0 = el('span', 'dm-thread-badge', scopeLabel);
+      t0.id = 'dm-amnion-thread-pill';
+      t0.title = 'Thread 0 master orchestrator (has visibility across all threaded agent streams + current canvas selection)';
+      titleWrap.appendChild(t0);
+    }
+    head.appendChild(titleWrap);
     const headActions = el('div', 'amnion-head-actions');
     const routeBtn = el('button', `dm-amnion-route-pill${uiState.amnionRouting.effective_source === 'local_override' ? ' is-override' : ''}`);
     routeBtn.id = 'dm-amnion-route-btn';
@@ -11799,6 +11971,17 @@ export function mountWorkspace({
       renderAmnionHorizon(input.value);
     });
     headActions.appendChild(routeBtn);
+
+    const expandBtn = el('button', 'pop-close', uiState.amnionCompact ? '\u2922' : '\u2921');
+    expandBtn.id = 'dm-amnion-expand-btn';
+    expandBtn.type = 'button';
+    expandBtn.title = uiState.amnionCompact ? 'Expand to full Amnion interface (⌘C)' : 'Switch to compact prompt bar (C)';
+    expandBtn.setAttribute('aria-label', uiState.amnionCompact ? 'Expand Amnion chat interface' : 'Compact Amnion prompt');
+    expandBtn.addEventListener('click', () => {
+      uiState.amnionCompact = !uiState.amnionCompact;
+      renderAmnionHorizon(input.value);
+    });
+    headActions.appendChild(expandBtn);
 
     const minBtn = el('button', 'pop-close', '\u2013');
     minBtn.id = 'dm-amnion-minimize-btn';
@@ -11886,23 +12069,36 @@ export function mountWorkspace({
     const input = el('input', 'amnion-input');
     input.type = 'text';
     input.value = currentVal;
-    input.placeholder = 'Drop an intent or say "with antigravity" (Alt+Space to speak)...';
+    input.placeholder = uiState.amnionCompact
+      ? 'Drop an intent or click V to speak (⤢ to expand)...'
+      : 'Drop an intent or say "with antigravity" (V to speak, ⌘V Live Call)...';
     input.setAttribute('aria-label', 'Ask Amnion');
+    const inlineMicBtn = el('button', 'ghost-btn dm-amnion-inline-mic', 'V');
+    inlineMicBtn.id = 'dm-amnion-inline-mic';
+    inlineMicBtn.type = 'button';
+    inlineMicBtn.title = 'Speak into Amnion (V)';
+    inlineMicBtn.setAttribute('aria-label', 'Speak into Amnion');
+    inlineMicBtn.addEventListener('click', () => {
+      if (btnAmnionMic) btnAmnionMic.click();
+    });
     const submit = el('button', 'primary-btn', uiState.amnionBusy ? 'Running\u2026' : 'Run');
     submit.type = 'submit';
     submit.disabled = uiState.amnionBusy;
     form.appendChild(input);
-    const inqBtn = el('button', 'ghost-btn', 'Inquisition');
-    inqBtn.type = 'button';
-    inqBtn.dataset.cmdkAction = 'run_inquisition';
-    inqBtn.title = 'Compile deterministic inquisition query plan (zero hallucination)';
-    inqBtn.addEventListener('click', () => {
-      const val = input.value.trim();
-      uiState.lastInquisition = parseInquisitionQuery(val, store);
-      renderAmnionHorizon(val);
-    });
-    form.appendChild(inqBtn);
-    if (store.canAuthorDecapodTodos?.()) {
+    form.appendChild(inlineMicBtn);
+    if (!uiState.amnionCompact) {
+      const inqBtn = el('button', 'ghost-btn', 'Inquisition');
+      inqBtn.type = 'button';
+      inqBtn.dataset.cmdkAction = 'run_inquisition';
+      inqBtn.title = 'Compile deterministic inquisition query plan (zero hallucination)';
+      inqBtn.addEventListener('click', () => {
+        const val = input.value.trim();
+        uiState.lastInquisition = parseInquisitionQuery(val, store);
+        renderAmnionHorizon(val);
+      });
+      form.appendChild(inqBtn);
+    }
+    if (!uiState.amnionCompact && store.canAuthorDecapodTodos?.()) {
       const todoBtn = el('button', 'ghost-btn amnion-todo-btn', uiState.amnionBusy ? 'Creating\u2026' : 'Create Todo');
       todoBtn.type = 'button';
       todoBtn.disabled = uiState.amnionBusy;
@@ -11935,6 +12131,10 @@ export function mountWorkspace({
       }
     });
     amnionHorizon.appendChild(form);
+    if (uiState.amnionCompact) {
+      requestAnimationFrame(() => input.focus());
+      return;
+    }
     amnionHorizon.appendChild(voiceControls(input, uiState.lastAmnionReply || store.amnionHistory[0]));
 
 
@@ -12433,9 +12633,14 @@ export function mountWorkspace({
     } else if (restoreFocus) btnTree.focus({ preventScroll: true });
   }
 
-  function openAmnion(open, prefill = null) {
+  function openAmnion(open, prefill = null, opts = {}) {
     closeAllPopovers(open ? 'amnion' : null);
     uiState.amnionOpen = Boolean(open);
+    if (typeof opts.compact === 'boolean') {
+      uiState.amnionCompact = opts.compact;
+    } else if (open) {
+      uiState.amnionCompact = false;
+    }
     syncOverlayVisibility();
     if (uiState.amnionOpen) {
       loadAmnionRouting(currentRoutingRepoKey()).catch(() => {});
@@ -12517,6 +12722,21 @@ export function mountWorkspace({
     });
   }
 
+  if (amnionThreadBadge) {
+    amnionThreadBadge.addEventListener('click', () => selectBufferedDiscussion(0));
+  }
+
+  let startHandsFreeVoice = null;
+  let stopHandsFreeVoice = null;
+
+  if (liveCallPill) {
+    liveCallPill.addEventListener('click', () => {
+      uiState.liveCallActive = false;
+      syncActiveThreadBadge();
+      if (typeof stopHandsFreeVoice === 'function') stopHandsFreeVoice();
+    });
+  }
+
   if (btnAmnionMic) {
     const setWhisper = (msg) => {
       if (!amnionVoiceWhisper) return;
@@ -12526,7 +12746,53 @@ export function mountWorkspace({
     const setMicActive = (active) => {
       btnAmnionMic.classList.toggle('is-active', Boolean(active));
       btnAmnionMic.setAttribute('aria-pressed', String(Boolean(active)));
-      if (amnionMicLabel) amnionMicLabel.textContent = active ? 'Listening' : 'Speak';
+      if (amnionMicLabel) amnionMicLabel.textContent = active ? (uiState.liveCallActive ? 'Live' : 'Listening') : 'Speak';
+    };
+    const describeSpeechError = (errCode) => {
+      switch (String(errCode || '').toLowerCase()) {
+        case 'not-allowed':
+        case 'service-not-allowed':
+          return 'Mic blocked: allow microphone & dictation access';
+        case 'audio-capture':
+          return 'No microphone detected';
+        case 'network':
+          return 'Browser speech service unavailable (press C to type)';
+        case 'no-speech':
+          return 'No speech detected';
+        case 'aborted':
+          return '';
+        default:
+          return 'Voice unavailable (press C to type)';
+      }
+    };
+    const playAgentVoiceReply = async (answer, onComplete) => {
+      const done = () => {
+        setMicActive(false);
+        if (typeof onComplete === 'function') onComplete();
+      };
+      if (typeof store.adapter?.synthesizeSpeechONNX === 'function') {
+        try {
+          const audioRes = await store.adapter.synthesizeSpeechONNX(answer);
+          if (audioRes && audioRes.url && typeof win.Audio === 'function') {
+            const audio = new win.Audio(audioRes.url);
+            audio.onended = done;
+            audio.onerror = done;
+            await audio.play();
+            return;
+          }
+        } catch {}
+      }
+      const synth = win.speechSynthesis;
+      const Utterance = win.SpeechSynthesisUtterance;
+      if (synth && Utterance) {
+        try { synth.cancel?.(); } catch {}
+        const u = new Utterance(answer);
+        u.onend = done;
+        u.onerror = done;
+        try { synth.speak?.(u); } catch { done(); }
+      } else {
+        done();
+      }
     };
     const runHandsFreePrompt = async (spokenText) => {
       const clean = String(spokenText || '').trim();
@@ -12535,33 +12801,30 @@ export function mountWorkspace({
         setMicActive(false);
         return;
       }
-      setWhisper(`Ack: ${clean.slice(0, 64)}`);
+      const threadTag = uiState.activeThreadIndex > 0 ? `#${uiState.activeThreadIndex} ` : '';
+      setWhisper(`Ack ${threadTag}: ${clean.slice(0, 64)}`);
       try {
-        const reply = await dispatchAmnionIntent(clean, 'voice');
+        const reply = await dispatchAmnionIntent(clean, uiState.liveCallActive ? 'live_call' : 'voice');
         const answer = [reply?.title, reply?.summary].filter(Boolean).join('. ') || 'Done.';
         setWhisper(answer.slice(0, 96));
-        const synth = win.speechSynthesis;
-        const Utterance = win.SpeechSynthesisUtterance;
-        if (synth && Utterance) {
-          try { synth.cancel?.(); } catch {}
-          const u = new Utterance(answer);
-          u.onend = () => { setMicActive(false); };
-          synth.speak?.(u);
-        } else {
-          setMicActive(false);
-        }
+        await playAgentVoiceReply(answer, () => {
+          if (uiState.liveCallActive && typeof startHandsFreeVoice === 'function') {
+            setTimeout(() => {
+              if (uiState.liveCallActive && !listening) startHandsFreeVoice();
+            }, 250);
+          }
+        });
       } catch {
         setWhisper('Amnion could not answer right now.');
         setMicActive(false);
       }
     };
-    btnAmnionMic.addEventListener('click', () => {
-      if (listening) {
-        stopVoice();
-        setMicActive(false);
-        setWhisper('');
-        return;
-      }
+    stopHandsFreeVoice = () => {
+      stopVoice();
+      setMicActive(false);
+      setWhisper('');
+    };
+    startHandsFreeVoice = () => {
       const Recognition = win.SpeechRecognition || win.webkitSpeechRecognition;
       const nativeMic = surface === 'local_desktop' && win.webkit?.messageHandlers?.workspaceDictation;
       if (nativeMic) {
@@ -12572,7 +12835,7 @@ export function mountWorkspace({
         };
         listening = mic;
         setMicActive(true);
-        setWhisper('Listening…');
+        setWhisper(uiState.activeThreadIndex > 0 ? `Listening (#${uiState.activeThreadIndex})\u2026` : 'Listening\u2026');
         nativeMic.postMessage('start').then((words) => {
           if (mic !== listening) return;
           listening = null;
@@ -12587,39 +12850,74 @@ export function mountWorkspace({
         return;
       }
       if (!Recognition) {
-        setWhisper('Voice recognition unavailable in this browser');
+        setWhisper('Voice recognition unavailable in this browser (press C to type)');
         return;
       }
       const rec = new Recognition();
+      rec.lang = (win.navigator && win.navigator.language) || 'en-US';
       rec.continuous = false;
-      rec.interimResults = false;
+      rec.interimResults = true;
+      let gotFinal = false;
+      let lastInterim = '';
       listening = rec;
       setMicActive(true);
-      setWhisper('Listening…');
+      setWhisper(uiState.activeThreadIndex > 0 ? `Listening (#${uiState.activeThreadIndex})\u2026` : 'Listening\u2026');
       rec.onresult = (ev) => {
         if (listening !== rec) return;
-        listening = null;
-        setMicActive(false);
-        const transcript = ev?.results?.[0]?.[0]?.transcript || '';
-        runHandsFreePrompt(transcript);
+        let finalText = '';
+        let interimText = '';
+        const results = ev?.results || [];
+        for (let i = 0; i < results.length; i++) {
+          const item = results[i];
+          const text = item?.[0]?.transcript || '';
+          if (item?.isFinal || (results.length === 1 && item?.isFinal === undefined)) {
+            finalText += text;
+          } else {
+            interimText += text;
+          }
+        }
+        if (interimText.trim()) {
+          lastInterim = interimText.trim();
+          setWhisper(lastInterim.slice(0, 72));
+        }
+        if (finalText.trim()) {
+          gotFinal = true;
+          listening = null;
+          setMicActive(false);
+          runHandsFreePrompt(finalText.trim());
+        }
       };
-      rec.onerror = () => {
+      rec.onerror = (ev) => {
         if (listening !== rec) return;
         listening = null;
         setMicActive(false);
-        setWhisper('Could not hear speech');
+        setWhisper(describeSpeechError(ev?.error));
       };
       rec.onend = () => {
         if (listening === rec) {
           listening = null;
           setMicActive(false);
+          if (!gotFinal && lastInterim) {
+            const pending = lastInterim;
+            lastInterim = '';
+            runHandsFreePrompt(pending);
+          } else if (!gotFinal) {
+            setWhisper('');
+          }
         }
       };
       try { rec.start(); } catch {
         listening = null;
         setMicActive(false);
-        setWhisper('Voice unavailable');
+        setWhisper('Voice unavailable (press C to type)');
       }
+    };
+    btnAmnionMic.addEventListener('click', () => {
+      if (listening) {
+        stopHandsFreeVoice();
+        return;
+      }
+      startHandsFreeVoice();
     });
   }
 
@@ -12841,6 +13139,51 @@ export function mountWorkspace({
       return;
     }
 
+    // Cmd/Ctrl+Space: cycle linearly through buffered discussions (#1 -> #2 -> ... -> default)
+    if ((e.metaKey || e.ctrlKey) && !e.altKey && !e.shiftKey && (e.code === 'Space' || e.key === ' ')) {
+      if (cycleBufferedDiscussion()) {
+        e.preventDefault();
+        return;
+      }
+    }
+
+    // Cmd/Ctrl+1..9: Tiling-WM buffered discussion switcher (zero 3D canvas disruption; lights up #N badge on mic pill)
+    if ((e.metaKey || e.ctrlKey) && !e.altKey && !e.shiftKey && /^[0-9]$/.test(String(e.key || ''))) {
+      const slotNum = Number(e.key);
+      if (slotNum === 0) {
+        e.preventDefault();
+        selectBufferedDiscussion(0);
+        return;
+      }
+      if (selectBufferedDiscussion(slotNum)) {
+        e.preventDefault();
+        return;
+      }
+    }
+
+    // Cmd/Ctrl+V outside text inputs: toggle Live Call mode (ONNX TTS playback + continuous voice)
+    if ((e.metaKey || e.ctrlKey) && !e.altKey && !e.shiftKey && String(e.key || '').toLowerCase() === 'v') {
+      e.preventDefault();
+      uiState.liveCallActive = !uiState.liveCallActive;
+      syncActiveThreadBadge();
+      if (uiState.liveCallActive) {
+        if (!listening && typeof startHandsFreeVoice === 'function') startHandsFreeVoice();
+      } else if (typeof stopHandsFreeVoice === 'function') {
+        stopHandsFreeVoice();
+      }
+      return;
+    }
+
+    // Cmd/Ctrl+C outside text inputs (when nothing is selected, preserving normal Copy): open full expanded Amnion
+    if ((e.metaKey || e.ctrlKey) && !e.altKey && !e.shiftKey && String(e.key || '').toLowerCase() === 'c') {
+      const selText = typeof win.getSelection === 'function' ? String(win.getSelection()?.toString?.() || '').trim() : '';
+      if (!selText) {
+        e.preventDefault();
+        openAmnion(true, null, { compact: false });
+        return;
+      }
+    }
+
     if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
       e.preventDefault();
       openAmnion(!uiState.amnionOpen);
@@ -12957,9 +13300,18 @@ export function mountWorkspace({
       return;
     }
 
-    if (e.key === 'v' || e.key === 'V') {
+    if ((e.key === 'v' || e.key === 'V') && !e.metaKey && !e.ctrlKey && !e.altKey) {
       e.preventDefault();
-      openViewLayers(!uiState.viewLayersOpen);
+      if (e.shiftKey) {
+        openViewLayers(!uiState.viewLayersOpen);
+        return;
+      }
+      if (e.repeat) return;
+      if (uiState.voiceKeyMode === 'hold') {
+        if (!listening && typeof startHandsFreeVoice === 'function') startHandsFreeVoice();
+      } else if (btnAmnionMic) {
+        btnAmnionMic.click();
+      }
       return;
     }
 
@@ -13007,15 +13359,12 @@ export function mountWorkspace({
       return;
     }
 
-    if (e.key === 'c' || e.key === 'C') {
-      if (store.scaleMode !== 'galaxy') {
-        if (store.panes.length >= 2) {
-          const extra = store.panes[store.panes.length - 1];
-          if (extra && extra.paneId !== 'pane_1') store.closePane(extra.paneId);
-          else store.reintegrate();
-        } else {
-          store.splitCompare();
-        }
+    if ((e.key === 'c' || e.key === 'C') && !e.metaKey && !e.ctrlKey && !e.altKey && !e.shiftKey) {
+      e.preventDefault();
+      if (uiState.amnionOpen && uiState.amnionCompact) {
+        openAmnion(false);
+      } else {
+        openAmnion(true, null, { compact: true });
       }
       return;
     }
@@ -13023,6 +13372,12 @@ export function mountWorkspace({
     const num = Number(e.key);
     if (num >= 1 && num <= REPRESENTATIONS.length && store.scaleMode !== 'galaxy') {
       store.setPaneRepresentation(store.activePaneId, REPRESENTATIONS[num - 1].id);
+    }
+  });
+
+  listen(win, 'keyup', (e) => {
+    if ((e.key === 'v' || e.key === 'V') && uiState.voiceKeyMode === 'hold' && listening && typeof listening.stop === 'function') {
+      try { listening.stop(); } catch {}
     }
   });
 

@@ -1,7 +1,7 @@
 {
   "schema_version": "1.0.0",
   "baseline": {
-    "accepted_commit": "6a2722642c8f8f83c097fb71f88fe322ddcc26db",
+    "accepted_commit": "144507c1b885f2302e13b2658dd2e0972ed6c351",
     "unresolved": {
       "claim:client-readiness": {
         "falsifier": "Any failed command, missing required coverage, private payload or misrepresented preview",
@@ -17,77 +17,19 @@
     }
   },
   "change": {
-    "id": "change_01MA5NVZGZBJS9DNBJ45E9BAWH",
-    "base_commit": "6a2722642c8f8f83c097fb71f88fe322ddcc26db",
+    "id": "change_01MA5S1F7D1GEZQ9QGSHYA8M9D",
+    "base_commit": "144507c1b885f2302e13b2658dd2e0972ed6c351",
     "target_base": "origin/main"
-  },
-  "claims": {
-    "settings-overhaul-4-sections": {
-      "statement": "User avatar popup exposes Light/Dark/System with prefers-color-scheme tracking and opens a 4-section Settings modal (Account, Appearance, Workspace, Darkmatter Pro & Billing) with Escape focus return and zero unsolicited billing calls.",
-      "falsifier": "Behavioral test fails if any of the 4 tabs fail to render, Escape does not restore focus, or cloud/billing endpoints are called on open.",
-      "status": "supported",
-      "proof_refs": [
-        "node --test web/darkmatter-ui.test.mjs"
-      ]
-    },
-    "topbar-avatar-viewguide": {
-      "statement": "Top-right bar omits cog and #btn-theme, places #btn-view-guide immediately left of circular user avatar #btn-host-menu, and anchors #popover-view-guide top-right.",
-      "falsifier": "DOM layout assertion in workspace_webgl_fallback.test.mjs fails if #btn-theme exists, #btn-view-guide is inside #view-guide-dock, or #btn-host-menu is not rightmost.",
-      "status": "supported",
-      "proof_refs": [
-        "node --test web/darkmatter-ui.test.mjs"
-      ]
-    }
   },
   "checkpoints": [
     {
-      "id": "chk_topbar_settings",
-      "summary": "Move View Guide next to circular user avatar in top-right bar, remove cog and theme buttons, add Light/Dark/System account popup, and overhaul Settings into 4 structured sections.",
-      "input_digest": "sha256:ca35aa0d6f90cdd791229764eb08446413163a25652f70e02bffe401a5a43803",
-      "proof_refs": [
-        "go test -count=1 ./...",
-        "node --test web/darkmatter-ui.test.mjs"
-      ]
-    },
-    {
-      "id": "chk_topbar_settings_reviewed",
-      "summary": "Checkpoint after recording living spec review dispositions for top-right bar and Settings overhaul.",
-      "input_digest": "sha256:70a24de431093284f33e3e1451b70331e991b8301ec4dfb46e3bef5eaf87f8a3",
-      "proof_refs": [
-        "go test -count=1 ./...",
-        "node --test web/darkmatter-ui.test.mjs"
-      ]
-    },
-    {
-      "id": "chk_topbar_settings_final",
-      "summary": "Move View Guide next to circular user avatar in top-right bar, remove cog and theme buttons, add Light/Dark/System account popup, overhaul Settings into 4 structured sections, and update living specs.",
-      "input_digest": "sha256:70a24de431093284f33e3e1451b70331e991b8301ec4dfb46e3bef5eaf87f8a3",
-      "proof_refs": [
-        "go test -count=1 ./...",
-        "node --test web/darkmatter-ui.test.mjs"
-      ]
-    },
-    {
-      "id": "chk_topbar_settings_all_specs",
-      "summary": "Move View Guide next to circular user avatar in top-right bar, remove cog and theme buttons, add Light/Dark/System account popup, overhaul Settings into 4 structured sections, and complete all living spec reviews.",
-      "input_digest": "sha256:5aa5577dce5dbbd3fa10b0ef4eb165f7b41c7c7a09ceb20b55196fac8a8ee294",
-      "proof_refs": [
-        "go test -count=1 ./...",
-        "node --test web/darkmatter-ui.test.mjs"
-      ]
-    },
-    {
-      "id": "chk_topbar_settings_rebased",
-      "summary": "Rebased onto bddce3e: move View Guide next to circular user avatar in top-right bar, remove cog and theme buttons, add Light/Dark/System account popup, overhaul Settings into 4 structured sections.",
-      "input_digest": "sha256:a506acbf3c3983481db5890dba6b1d432f435ab54b3f5ac93b98dc18cef410b5",
-      "proof_refs": [
-        "go test -count=1 ./...",
-        "node --test web/darkmatter-ui.test.mjs"
-      ]
+      "id": "chk-darkmatter-64-final",
+      "summary": "Single clean checkpointed commit for #64 Threaded Agent Streams, Thread 0, C/V/Cmd+C/Cmd+V Live Call, and Spatial Prompt Context",
+      "input_digest": "sha256:57d1675c1722ab807288bbfe912cf89850caddb6aa5fe8ed812accc52ca03054"
     }
   ],
   "intents": {
-    "intent:change_01MA5NVZGZBJS9DNBJ45E9BAWH": {
+    "intent:change_01MA5S1F7D1GEZQ9QGSHYA8M9D": {
       "acceptance_criteria": [],
       "assumptions": [],
       "boundaries": [
@@ -97,14 +39,14 @@
         "root"
       ],
       "created_sequence": 1,
-      "id": "intent:change_01MA5NVZGZBJS9DNBJ45E9BAWH",
+      "id": "intent:change_01MA5S1F7D1GEZQ9QGSHYA8M9D",
       "instruction_origin": {
         "source_ref": "caller:unverified"
       },
       "out_of_scope": [],
       "proof_requirements": [],
-      "raw_intent": "Refine top-right bar UX and overhaul Settings workspace",
-      "refined_intent": "Refine top-right bar UX and overhaul Settings workspace",
+      "raw_intent": "Implement C=Chat, V=Voice (hold/latch), Cmd+V Live Call (ONNX TTS hook), audio reliability fixes, and bottom popover polish (#64)",
+      "refined_intent": "Implement C=Chat, V=Voice (hold/latch), Cmd+V Live Call (ONNX TTS hook), audio reliability fixes, and bottom popover polish (#64)",
       "status": "refined",
       "updated_sequence": 3
     }
@@ -117,7 +59,7 @@
       },
       "deferred_questions": [],
       "human_questions": [],
-      "intent": "Refine top-right bar UX and overhaul Settings workspace",
+      "intent": "Implement C=Chat, V=Voice (hold/latch), Cmd+V Live Call (ONNX TTS hook), audio reliability fixes, and bottom popover polish (#64)",
       "phases": [],
       "proof_hooks": [
         "decapod validate"
@@ -127,152 +69,89 @@
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/ARCHITECTURE.md",
-          "reason": "Documented WorkspaceStore themePreference/prefers-color-scheme sync, top-right View Guide and user avatar layout, and renderSettingsModal architecture.",
-          "reviewed_code_fingerprint": "9350a3a2cc19f80bdd217530e8b0bd317b8d1783e7ebb8b945c0632512faf88a",
-          "reviewed_diff_fingerprint": "3c53e7f0a8a58818c22667e3502fc428876f910c8f502449444c699c9c480877",
-          "spec_material_hash": "1a13a0d067cf93f47b0d3317f611d4e1b86baa8c2485176139a33f2102b61b77"
+          "reason": "Verified against final #64 tree (C/Cmd+C, V/Cmd+V Live Call, Cmd+1..9/Cmd+Space Threaded Agent Streams, Thread 0, spatial prompt context, Settings Voice mode)",
+          "reviewed_code_fingerprint": "9d118d99d551af545185ec9b009a2def9f3b1505ac70a0c5099e5017f9ec6aed",
+          "reviewed_diff_fingerprint": "97327da9b349b86f99734c0d7a8af39973343505ba0ff7c21f46466aff302bd0",
+          "spec_material_hash": "5602cbc6797c83ecb145a6550ad0e56dc8556e9500a02436fcaecbbfe0792ffd"
         },
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/INTERFACES.md",
-          "reason": "Documented #btn-host-menu avatar popup, openSettingsOnAvatarClick, openSettings/setThemePreference handle methods, and 4-section Settings modal.",
-          "reviewed_code_fingerprint": "9350a3a2cc19f80bdd217530e8b0bd317b8d1783e7ebb8b945c0632512faf88a",
-          "reviewed_diff_fingerprint": "3c53e7f0a8a58818c22667e3502fc428876f910c8f502449444c699c9c480877",
-          "spec_material_hash": "132d633fc6fdb04ba5cba1d2f0e809e384bf06a6015e4791d86204e27b1ca4f2"
+          "reason": "Verified against final #64 tree (C/Cmd+C, V/Cmd+V Live Call, Cmd+1..9/Cmd+Space Threaded Agent Streams, Thread 0, spatial prompt context, Settings Voice mode)",
+          "reviewed_code_fingerprint": "9d118d99d551af545185ec9b009a2def9f3b1505ac70a0c5099e5017f9ec6aed",
+          "reviewed_diff_fingerprint": "97327da9b349b86f99734c0d7a8af39973343505ba0ff7c21f46466aff302bd0",
+          "spec_material_hash": "544582ca79890e6e754da5d5fb529336a74e70895b55a563e91e8584348fecde"
         },
         {
           "disposition": "unchanged_with_reason",
           "path": ".decapod/managed/specs/OPERATIONS.md",
-          "reason": "Reviewed OPERATIONS.md: pure frontend top-right bar and Settings workspace overhaul introduces no new operational dependencies, background daemons, or deployment surface changes.",
-          "reviewed_code_fingerprint": "9350a3a2cc19f80bdd217530e8b0bd317b8d1783e7ebb8b945c0632512faf88a",
-          "reviewed_diff_fingerprint": "3c53e7f0a8a58818c22667e3502fc428876f910c8f502449444c699c9c480877",
+          "reason": "Client-side UX and adapter hook additions do not alter daemonless server operations",
+          "reviewed_code_fingerprint": "9d118d99d551af545185ec9b009a2def9f3b1505ac70a0c5099e5017f9ec6aed",
+          "reviewed_diff_fingerprint": "97327da9b349b86f99734c0d7a8af39973343505ba0ff7c21f46466aff302bd0",
           "spec_material_hash": "7e323c18717ca73ac31abb269d31dde138c465c64308ee2523120db8dd9c5e4c"
         },
         {
           "disposition": "unchanged_with_reason",
           "path": ".decapod/managed/specs/SECURITY.md",
-          "reason": "Reviewed SECURITY.md: avatar URLs enforce https-only validation with no credentials, zero localStorage usage, zero unsolicited billing or cloud network calls on open, and existing air-gap and URL allowlist boundaries are preserved unchanged.",
-          "reviewed_code_fingerprint": "9350a3a2cc19f80bdd217530e8b0bd317b8d1783e7ebb8b945c0632512faf88a",
-          "reviewed_diff_fingerprint": "3c53e7f0a8a58818c22667e3502fc428876f910c8f502449444c699c9c480877",
+          "reason": "Verified zero new credentials, storage, or API boundaries; zero localStorage and fail-closed shared frontend hygiene",
+          "reviewed_code_fingerprint": "9d118d99d551af545185ec9b009a2def9f3b1505ac70a0c5099e5017f9ec6aed",
+          "reviewed_diff_fingerprint": "97327da9b349b86f99734c0d7a8af39973343505ba0ff7c21f46466aff302bd0",
           "spec_material_hash": "7dc61dc96a51fb40960b17c8494ae4f9f085d62865d7c8d8f19d3f7c7d3e5ce4"
         }
       ],
       "state": "APPROVED",
       "stop_conditions": [],
-      "title": "Refine top-right bar UX and overhaul Settings workspace",
+      "title": "Implement C=Chat, V=Voice (hold/latch), Cmd+V Live Call (ONNX TTS hook), audio reliability fixes, and bottom popover polish (#64)",
       "todo_ids": [
-        "code_01ma5npn8nefgh2p"
+        "feat_01ma5nyrm5xnnqk7"
       ],
       "unknowns": [],
       "unresolved_contradictions": [],
-      "updated_at": "1797635710Z"
+      "updated_at": "1797637857Z"
     },
     "trajectory": {
       "active_boundaries": [
         "Current claimed task and isolated work branch"
       ],
-      "artifact_hash": "sha256:1feeda0f684519ac3e047f1d598721f9f3f1ca504b672271d3f21859c3389a29",
-      "checks": [
-        {
-          "name": "go-test",
-          "status": "passed"
-        },
-        {
-          "name": "ui-test",
-          "status": "passed"
-        }
-      ],
+      "artifact_hash": "sha256:fdd77a4329df9e50b9a3350de73cd6151880352bd482ecbe2b2f5a35576b7c99",
+      "checks": [],
       "current_phase": "intent",
       "custody": {
         "events": [
           {
             "event_id": "event:2",
-            "intent_id": "intent:change_01MA5NVZGZBJS9DNBJ45E9BAWH",
+            "intent_id": "intent:change_01MA5S1F7D1GEZQ9QGSHYA8M9D",
             "kind": "created",
             "sequence": 2
           },
           {
             "event_id": "event:3",
-            "intent_id": "intent:change_01MA5NVZGZBJS9DNBJ45E9BAWH",
+            "intent_id": "intent:change_01MA5S1F7D1GEZQ9QGSHYA8M9D",
             "kind": "refined",
             "sequence": 3
-          },
-          {
-            "detail": "trajectory:branch_01MA5NVZN0HX15G34K00TDPMCS",
-            "event_id": "event:4",
-            "intent_id": "intent:change_01MA5NVZGZBJS9DNBJ45E9BAWH",
-            "kind": "trajectory_step_recorded",
-            "sequence": 4
           }
         ],
         "knowledge_candidates": [],
-        "next_sequence": 4,
+        "next_sequence": 3,
         "schema_version": "1.1.0",
-        "trajectories": {
-          "branch_01MA5NVZN0HX15G34K00TDPMCS": {
-            "evidence_only": true,
-            "id": "branch_01MA5NVZN0HX15G34K00TDPMCS",
-            "intent_id": "intent:change_01MA5NVZGZBJS9DNBJ45E9BAWH",
-            "steps": [
-              {
-                "action": "trajectory.record",
-                "custody_event_id": "event:4",
-                "observations": [
-                  "web/morphogenesis/workspace_shell.js",
-                  "web/morphogenesis/workspace_substrate.js",
-                  "web/morphogenesis/workspace.css",
-                  "web/morphogenesis/workspace_shell.js",
-                  "web/morphogenesis/workspace_substrate.js",
-                  "web/morphogenesis/workspace.css",
-                  "web/morphogenesis/workspace_185.test.mjs",
-                  "web/morphogenesis/workspace_webgl_fallback.test.mjs",
-                  ".decapod/managed/specs/INTENT.md",
-                  ".decapod/managed/specs/ARCHITECTURE.md",
-                  ".decapod/managed/specs/INTERFACES.md"
-                ],
-                "proof_refs": [
-                  "ui-test",
-                  "go-test"
-                ],
-                "scope": [
-                  "root"
-                ],
-                "sequence": 4,
-                "validation_findings": []
-              }
-            ]
-          }
-        }
+        "trajectories": {}
       },
       "declared_commands": [],
       "destination": "pull request",
       "evidence": [],
-      "inspected_files": [
-        "web/morphogenesis/workspace.css",
-        "web/morphogenesis/workspace_shell.js",
-        "web/morphogenesis/workspace_substrate.js"
-      ],
-      "intent_id": "intent:change_01MA5NVZGZBJS9DNBJ45E9BAWH",
-      "modified_files": [
-        ".decapod/managed/specs/ARCHITECTURE.md",
-        ".decapod/managed/specs/INTENT.md",
-        ".decapod/managed/specs/INTERFACES.md",
-        "web/morphogenesis/workspace.css",
-        "web/morphogenesis/workspace_185.test.mjs",
-        "web/morphogenesis/workspace_shell.js",
-        "web/morphogenesis/workspace_substrate.js",
-        "web/morphogenesis/workspace_webgl_fallback.test.mjs"
-      ],
+      "inspected_files": [],
+      "intent_id": "intent:change_01MA5S1F7D1GEZQ9QGSHYA8M9D",
+      "modified_files": [],
       "next_transitions": [
         "Refine plan and declare falsifiable checks"
       ],
       "repo_scope": [
         "root"
       ],
-      "run_id": "branch_01MA5NVZN0HX15G34K00TDPMCS",
+      "run_id": "branch_01MA5S1FAK21AWTSC2SPKCYBP3",
       "schema_version": "1.1.0",
       "shortcut_risk_signals": [],
-      "task_id": "code_01ma5npn8nefgh2p",
+      "task_id": "feat_01ma5nyrm5xnnqk7",
       "tool_calls": [],
       "unresolved_assumptions": []
     }
