@@ -140,7 +140,7 @@ func (e *Engine) ExportProjectionBundle(ctx context.Context, opts ExportProjecti
 
 	units := make([]ProjectionBundleUnitV1, 0, len(wc.unionIDs)+2)
 
-	ov, _, err := buildOverviewProjectionFromManifold(wc, mf)
+	ov, _, err := buildOverviewProjectionFromManifold(wc, mf, treeSHA)
 	if err != nil {
 		return ProjectionBundleV1{}, fmt.Errorf("build overview projection: %w", err)
 	}

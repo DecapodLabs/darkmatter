@@ -1,0 +1,166 @@
+{
+  "schema_version": "1.0.0",
+  "baseline": {
+    "accepted_commit": "ed9f18f5d1e239f29c9735245113a9a4d8d5f8a1"
+  },
+  "change": {
+    "id": "change_01MA4E79XEQEQGRP0BB1FAZEQ3",
+    "base_commit": "ed9f18f5d1e239f29c9735245113a9a4d8d5f8a1",
+    "target_base": "origin/main"
+  },
+  "claims": {
+    "client-readiness": {
+      "statement": "Preserve required client commands and verify revision-specific inspection, MIT notices, and local-only documentation using a reference preview.",
+      "falsifier": "Any failed command, missing required coverage, private payload or misrepresented preview",
+      "status": "open"
+    }
+  },
+  "checkpoints": [
+    {
+      "id": "reconcile-client",
+      "summary": "Reconcile dependency coverage, client walkthrough and local build evidence",
+      "input_digest": "sha256:1af7a6015d5916b4227e920bcafa49b614e843a40b3888071c80b1e86c7d11d7"
+    }
+  ],
+  "intents": {
+    "intent:change_01MA4E79XEQEQGRP0BB1FAZEQ3": {
+      "acceptance_criteria": [],
+      "assumptions": [],
+      "boundaries": [
+        "Current claimed task and isolated work branch"
+      ],
+      "constraints": [
+        "root"
+      ],
+      "created_sequence": 1,
+      "id": "intent:change_01MA4E79XEQEQGRP0BB1FAZEQ3",
+      "instruction_origin": {
+        "source_ref": "caller:unverified"
+      },
+      "out_of_scope": [],
+      "proof_requirements": [],
+      "raw_intent": "Reconcile Darkmatter client source and establish repeatable local PR proof",
+      "refined_intent": "Reconcile Darkmatter client source and establish repeatable local PR proof",
+      "status": "refined",
+      "updated_sequence": 3
+    }
+  },
+  "sections": {
+    "plan": {
+      "constraints": {
+        "file_touch_budget": null,
+        "forbidden_paths": []
+      },
+      "deferred_questions": [],
+      "human_questions": [],
+      "intent": "Make the public Darkmatter client easy to run and understand through a visual README, reconcile earlier pending behavior against accepted source, and prove local build, tests, and disclosure boundaries.",
+      "phases": [],
+      "proof_hooks": [
+        "Full Decapod validation and independent README verification with synthetic data"
+      ],
+      "schema_version": "1.1.0",
+      "state": "APPROVED",
+      "stop_conditions": [],
+      "title": "Darkmatter client reconciliation",
+      "todo_ids": [
+        "cicd_01ma4e3ef03hzq7r"
+      ],
+      "unknowns": [],
+      "unresolved_contradictions": [],
+      "updated_at": "1797593017Z"
+    },
+    "trajectory": {
+      "active_boundaries": [
+        "Current claimed task and isolated work branch"
+      ],
+      "artifact_hash": "sha256:2bfeae1810867b6fe1c52ef26dad1fbc72d9ab9d2aed8f797c7ab4c0d4e65a88",
+      "checks": [
+        {
+          "name": "command-contract",
+          "status": "passed"
+        },
+        {
+          "name": "projection-coverage",
+          "status": "passed"
+        }
+      ],
+      "current_phase": "intent",
+      "custody": {
+        "events": [
+          {
+            "event_id": "event:2",
+            "intent_id": "intent:change_01MA4E79XEQEQGRP0BB1FAZEQ3",
+            "kind": "created",
+            "sequence": 2
+          },
+          {
+            "event_id": "event:3",
+            "intent_id": "intent:change_01MA4E79XEQEQGRP0BB1FAZEQ3",
+            "kind": "refined",
+            "sequence": 3
+          },
+          {
+            "detail": "trajectory:branch_01MA4E7AD4P7H8DTM43DKF0F7T",
+            "event_id": "event:4",
+            "intent_id": "intent:change_01MA4E79XEQEQGRP0BB1FAZEQ3",
+            "kind": "trajectory_step_recorded",
+            "sequence": 4
+          }
+        ],
+        "knowledge_candidates": [],
+        "next_sequence": 4,
+        "schema_version": "1.1.0",
+        "trajectories": {
+          "branch_01MA4E7AD4P7H8DTM43DKF0F7T": {
+            "evidence_only": true,
+            "id": "branch_01MA4E7AD4P7H8DTM43DKF0F7T",
+            "intent_id": "intent:change_01MA4E79XEQEQGRP0BB1FAZEQ3",
+            "steps": [
+              {
+                "action": "trajectory.record",
+                "custody_event_id": "event:4",
+                "observations": [
+                  "internal/manifold/engine.go",
+                  "README.md",
+                  "The fixture-based projection tests passed for tree identity, bounded extraction, output trimming and incomplete records. Verified the synthetic preview with a headless browser. Reviewed build, Go tests and Node tests against the validation workflow."
+                ],
+                "proof_refs": [
+                  "projection-coverage",
+                  "command-contract"
+                ],
+                "scope": [
+                  "root"
+                ],
+                "sequence": 4,
+                "validation_findings": []
+              }
+            ]
+          }
+        }
+      },
+      "declared_commands": [],
+      "destination": "pull request",
+      "evidence": [
+        "The fixture-based projection tests passed for tree identity, bounded extraction, output trimming and incomplete records. Verified the synthetic preview with a headless browser. Reviewed build, Go tests and Node tests against the validation workflow."
+      ],
+      "inspected_files": [
+        "README.md",
+        "internal/manifold/engine.go"
+      ],
+      "intent_id": "intent:change_01MA4E79XEQEQGRP0BB1FAZEQ3",
+      "modified_files": [],
+      "next_transitions": [
+        "Refine plan and declare falsifiable checks"
+      ],
+      "repo_scope": [
+        "root"
+      ],
+      "run_id": "branch_01MA4E7AD4P7H8DTM43DKF0F7T",
+      "schema_version": "1.1.0",
+      "shortcut_risk_signals": [],
+      "task_id": "cicd_01ma4e3ef03hzq7r",
+      "tool_calls": [],
+      "unresolved_assumptions": []
+    }
+  }
+}
