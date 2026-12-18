@@ -32,6 +32,11 @@
       "id": "local-team-sharing-integration",
       "summary": "Integrate the reviewed local sharing disclosure and verify its navigation boundary.",
       "input_digest": "sha256:424504964ce024fab6549e60dc7a60c515e76be4692e70133a0d801bd21dd7ad"
+    },
+    {
+      "id": "local-team-sharing-navigation-boundary",
+      "summary": "Keep deliberate outbound navigation in the local-only host adapter and preserve the offline renderer gate.",
+      "input_digest": "sha256:df35694bcefb558b19e182e0857f4e3a9d04ad45158e142ac1d3108239a10360"
     }
   ],
   "intents": {
@@ -63,12 +68,12 @@
   "sections": {
     "plan": {
       "constraints": {
-        "file_touch_budget": 14,
+        "file_touch_budget": 15,
         "forbidden_paths": []
       },
       "deferred_questions": [],
       "human_questions": [],
-      "intent": "Keep local inspection available without an account. A user can open a local explanation of team sharing and choose an external link. Reconcile exactly the reviewed renderer, controller, stylesheet and matching test, with no other source changes.",
+      "intent": "Keep local inspection available without an account. Integrate the reviewed local team sharing explanation and let the local HTTP adapter own the optional fixed outbound information link. Preserve the offline renderer audit and local sample when the link is unavailable.",
       "phases": [],
       "proof_hooks": [
         "decapod validate",
@@ -79,25 +84,25 @@
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/ARCHITECTURE.md",
-          "reason": "The optional local dialog callback and built-in example match the current renderer and controller.",
-          "reviewed_code_fingerprint": "63c4f8f507dda6db89aa824df19160e987fda36ac79f0f2b2ed03495b1ae61c2",
-          "reviewed_diff_fingerprint": "2d8646d1da7a9d19edee333d60245e123166dec8021594df27be9a566ecc4b58",
-          "spec_material_hash": "7fa4e68e5a3825f293dc0ddd160f211c3f9754201076a5a39e3739c873e57ff0"
+          "reason": "The local HTTP adapter owns the fixed outbound destination; the renderer can still present the offline sample without it.",
+          "reviewed_code_fingerprint": "b80a5624cda5062456124915f7f347893ae55ed2a177355ed0467269f52ad484",
+          "reviewed_diff_fingerprint": "770677b8547fbb4ad1954bf930b45e90326875774ae15c3c54099ca8e6639f66",
+          "spec_material_hash": "c413f90051f64e9452bd08bead97e163de31702bf53969cea0f24f68c3d36a19"
         },
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/INTERFACES.md",
-          "reason": "The explicit navigation boundary, fixed product link and focus behavior match the current local dialog.",
-          "reviewed_code_fingerprint": "63c4f8f507dda6db89aa824df19160e987fda36ac79f0f2b2ed03495b1ae61c2",
-          "reviewed_diff_fingerprint": "2d8646d1da7a9d19edee333d60245e123166dec8021594df27be9a566ecc4b58",
-          "spec_material_hash": "4dfd05252b7483f5d5de0c2c8ac1e56b534a321fc3f90c41f71f28eea183beee"
+          "reason": "The explicit navigation boundary and optional destination are covered by adapter-present and adapter-absent tests.",
+          "reviewed_code_fingerprint": "b80a5624cda5062456124915f7f347893ae55ed2a177355ed0467269f52ad484",
+          "reviewed_diff_fingerprint": "770677b8547fbb4ad1954bf930b45e90326875774ae15c3c54099ca8e6639f66",
+          "spec_material_hash": "8ae247b02c72fe5c1818f4dfeae9b9e3779f220f3f0fe663a326af724e24870d"
         },
         {
           "disposition": "unchanged_with_reason",
           "path": ".decapod/managed/specs/SECURITY.md",
-          "reason": "The local dialog uses fixed text and an allowlisted public destination without selected repository state. No authority or service permission changes.",
-          "reviewed_code_fingerprint": "63c4f8f507dda6db89aa824df19160e987fda36ac79f0f2b2ed03495b1ae61c2",
-          "reviewed_diff_fingerprint": "2d8646d1da7a9d19edee333d60245e123166dec8021594df27be9a566ecc4b58",
+          "reason": "The local adapter supplies a constant public destination without using credentials or selected repository context. The offline renderer audit is unchanged.",
+          "reviewed_code_fingerprint": "b80a5624cda5062456124915f7f347893ae55ed2a177355ed0467269f52ad484",
+          "reviewed_diff_fingerprint": "770677b8547fbb4ad1954bf930b45e90326875774ae15c3c54099ca8e6639f66",
           "spec_material_hash": "c07ba6bb45b32e2647ecb3fc173c756a484cdaa6056dd4eded2e8fb181b8c9a2"
         }
       ],
@@ -109,7 +114,7 @@
       ],
       "unknowns": [],
       "unresolved_contradictions": [],
-      "updated_at": "1797595312Z"
+      "updated_at": "1797595675Z"
     },
     "trajectory": {
       "active_boundaries": [

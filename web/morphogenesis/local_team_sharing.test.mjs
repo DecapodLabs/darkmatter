@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { createLocalTeamSharing } from './renderer.js';
+import { createLocalHttpAdapter } from './local_http_adapter.js';
 
 class Node extends EventTarget {
   constructor(tag) {
@@ -52,7 +53,8 @@ test('local team sharing is initially closed and restores the active view contro
 
 test('only one online activation carries the fixed public feature and blocks duplicate activation', () => {
   const body = new Node('body');
-  const disclosure = createLocalTeamSharing({ body, createElement: tag => new Node(tag) });
+  const adapter = createLocalHttpAdapter({ fetchImpl: () => assert.fail('disclosure made a request') });
+  const disclosure = createLocalTeamSharing({ body, createElement: tag => new Node(tag) }, adapter);
   const link = body.find(node => node.id === 'dm-team-sharing-online');
   assert.equal(link.href, expectedURL);
   assert.equal(link.target, '_blank');
@@ -97,4 +99,14 @@ test('loading prevents the disclosure and the active workspace theme scopes the 
   disclosure.open(trigger);
   assert.equal(dialog.open, true);
   assert.equal(dialog.attributes.get('data-theme'), 'light');
+});
+
+test('the local sample remains available when the host does not offer outbound navigation', () => {
+  for (const adapter of [undefined, { getTeamSharingInformationURL: () => null }]) {
+    const body = new Node('body');
+    const disclosure = createLocalTeamSharing({ body, createElement: tag => new Node(tag) }, adapter);
+    disclosure.open(new Node('button'));
+    assert.ok(body.find(node => node.attributes.has('data-team-sharing-sample')));
+    assert.equal(body.find(node => node.id === 'dm-team-sharing-online'), undefined);
+  }
 });

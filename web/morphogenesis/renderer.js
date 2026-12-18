@@ -1,9 +1,7 @@
 import { mountSuperstructure } from './superstructure_controller.js';
 import { createLocalHttpAdapter } from './local_http_adapter.js';
 
-export const TEAM_SHARING_URL = 'https://decapodlabs.ai/darkmatter/#feature=team-sharing';
-
-export function createLocalTeamSharing(doc) {
+export function createLocalTeamSharing(doc, hostAdapter) {
   const make = (tag, id, text) => {
     const node = doc.createElement(tag);
     if (id) node.id = id;
@@ -31,18 +29,30 @@ export function createLocalTeamSharing(doc) {
   );
   const actions = make('div');
   actions.className = 'dm-team-sharing-actions';
-  const online = make('a', 'dm-team-sharing-online', 'View team options');
-  online.href = TEAM_SHARING_URL;
-  online.target = '_blank';
-  online.rel = 'noopener noreferrer';
+  let opener = null;
+  let handedOff = false;
+  const informationURL = hostAdapter?.getTeamSharingInformationURL?.();
+  if (informationURL) {
+    const online = make('a', 'dm-team-sharing-online', 'View team options');
+    online.href = informationURL;
+    online.target = '_blank';
+    online.rel = 'noopener noreferrer';
+    online.addEventListener('click', event => {
+      if (handedOff || !dialog.open) {
+        event.preventDefault();
+        return;
+      }
+      handedOff = true;
+      dialog.close();
+    });
+    actions.append(online);
+  }
   const dismiss = make('button', 'dm-team-sharing-dismiss', 'Keep working locally');
   dismiss.type = 'button';
-  actions.append(online, dismiss);
+  actions.append(dismiss);
   dialog.append(title, explanation, details, actions);
   doc.body.appendChild(dialog);
 
-  let opener = null;
-  let handedOff = false;
   dialog.addEventListener('keydown', event => event.stopPropagation());
   dialog.addEventListener('close', () => {
     if (dialog.open) return;
@@ -50,14 +60,6 @@ export function createLocalTeamSharing(doc) {
     opener = null;
   });
   dismiss.addEventListener('click', () => dialog.close());
-  online.addEventListener('click', event => {
-    if (handedOff || !dialog.open) {
-      event.preventDefault();
-      return;
-    }
-    handedOff = true;
-    dialog.close();
-  });
 
   return {
     open(trigger) {
@@ -86,7 +88,7 @@ function bootDesktopSuperstructure() {
   if (!rootEl) return;
 
   const adapter = createLocalHttpAdapter();
-  const sharing = createLocalTeamSharing(document);
+  const sharing = createLocalTeamSharing(document, adapter);
   activeHandle = mountSuperstructure({
     rootEl,
     adapter,
