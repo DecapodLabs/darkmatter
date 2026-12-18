@@ -47,6 +47,11 @@
       "id": "local-team-sharing-readme-reviews",
       "summary": "Record current spec reviews against the accepted README and screenshot update.",
       "input_digest": "sha256:bdc49c824882a9919d3060fdce3a1dd884d8acb922e26eeda7f3f1a256daef36"
+    },
+    {
+      "id": "local-team-sharing-desktop-readme-reconcile",
+      "summary": "merge: reconcile origin/main (3cdbf7bd657c) managed spec projections and governance journal",
+      "input_digest": "sha256:5380b29d9155f8cc3f02630366882a82273625aeec0323ddc42d92d330d50b6a"
     }
   ],
   "intents": {

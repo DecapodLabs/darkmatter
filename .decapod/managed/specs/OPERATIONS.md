@@ -2,7 +2,7 @@
 
 ## Build, packaging and runtime
 
-On Apple silicon with macOS 14 or newer, install the release using `brew install decapodlabs/tap/darkmatter` and launch `darkmatter`. The default scan root is `~/src`. The formula installs the native app alongside the command-line executable. Check the client version and bundled runtime integrity with `darkmatter --version` and `darkmatter components --json`. For development, build `./cmd/darkmatter` with CGO disabled. Start `darkmatter --fixture --browser` to check loopback startup with synthetic data. For local review, use `--repo` and `--read-only`. Stop the process with Ctrl+C.
+On Apple silicon with macOS 14 or newer, install the release using `brew install decapodlabs/tap/darkmatter` and launch `darkmatter`. The default scan root is `~/src`. The formula installs the native app alongside the command-line executable. In an interactive terminal, `startDesktopPresentation` in `cmd/darkmatter/main.go` starts the packaged Swift window from `desktop/macos/DarkmatterApp.swift`. Closing that window ends the local session. The hosted browser entry offers GitHub sign-in. Inspect desktop authentication separately before claiming parity. A sign-in alone never grants access to shared repository data. Check the client version and bundled runtime integrity with `darkmatter --version` and `darkmatter components --json`. For development, build `./cmd/darkmatter` with CGO disabled. Start `darkmatter --fixture --browser` to check loopback startup with synthetic data. For local review, use `--repo` and `--read-only`. The browser flag is an optional development path.
 
 The release pipeline uses `scripts/build-release.sh` to embed pinned Pincher, Amnion and Decapod binaries. Packaging a native macOS distribution also requires the Swift launcher and Info.plist from `desktop/macos`, the client license and third-party notices. Verify the final archive digest, app signature and `darkmatter components --json` after extraction.
 
@@ -33,7 +33,7 @@ When a comparison looks stale, check the selected repository, commit and tree be
 
 ## Codebase Attestation
 
-- Repository signal fingerprint: `74ed16fb06abc3723e5a8cf010d6fc39decd2de88777d40fe3a9dde6cc32c56c`
+- Repository signal fingerprint: `b88cf180381db9d8c3e9da9202ad58d05023701b429b646466ae9937038861cd`
 - Significant implementation surfaces: `.github/` (1 files), `README.md/` (1 files), `cmd/` (2 files), `desktop/` (1 files), `go.mod/` (1 files), `go.sum/` (1 files), `internal/` (259 files), `tests/` (2 files), `web/` (60 files)
 - Refreshed from the current codebase by `decapod rpc --op specs.refresh`
 <!-- decapod:codebase-attestation:end -->
