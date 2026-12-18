@@ -1,6 +1,6 @@
-<h1 align="center">Darkmatter</h1>
+<h1 align="center"><img src="docs/images/darkmatter.png" width="100%" alt="Darkmatter · Code × Time × Proof"></h1>
 
-<p align="center"><strong>Explore your codebase in 3D. Travel through Git history. See what your agents actually verified.</strong></p>
+<p align="center"><strong>Map your codebase in 3D. Rewind a change. See what your agents proved.</strong></p>
 
 <p align="center">
   <a href="https://decapodlabs.ai/darkmatter/"><strong>Open in your browser</strong></a> ·
@@ -11,27 +11,27 @@
 
 ## Install with Homebrew
 
-On **Apple silicon running macOS 14 or later**, run these two commands to install Darkmatter and open the desktop app.
+**Mac · Apple silicon · macOS 14+** &nbsp; · &nbsp; Free to use offline. No account required.
 
 ```sh
 brew install decapodlabs/tap/darkmatter
 darkmatter
 ```
 
-Already installed? Run `brew upgrade decapodlabs/tap/darkmatter`. The [Homebrew formula](https://github.com/DecapodLabs/homebrew-tap/blob/main/Formula/darkmatter.rb) installs the native app, CLI and bundled runtimes. Local exploration is free and works offline without an account.
+Already installed? Run `brew upgrade decapodlabs/tap/darkmatter`. The [Homebrew formula](https://github.com/DecapodLabs/homebrew-tap/blob/main/Formula/darkmatter.rb) installs the native app, CLI and bundled runtimes.
 
 [![Darkmatter Mesh showing Observatory Core, with two modules highlighted in a dependency cycle](docs/images/observatory.png)](https://decapodlabs.ai/darkmatter/)
 
 <p align="center"><em>Observatory Core · A synthetic project with 12 modules, 18 links and one circular dependency.</em></p>
 
-## Follow a change from architecture to evidence
+## Why did a metrics change break the graph?
 
-Suppose a change to `domain/metrics` breaks `domain/graph`. You want to know why a metrics change reached the graph, when that dependency appeared, and whether anyone tested the affected revision.
+Start with the two highlighted modules. Follow the arrow from `domain/graph` to `domain/metrics`. Now look for the arrow back.
 
 | **Matrix** · Which modules depend on each other? | **Spacetime** · When did that relationship appear? |
 | --- | --- |
-| [![Matrix highlighting the two reciprocal imports between graph and metrics](docs/images/matrix.png)](docs/images/matrix.png) | [![Spacetime displaying successive revisions of the Observatory Core dependency graph](docs/images/spacetime.png)](docs/images/spacetime.png) |
-| Select **Matrix** or press <kbd>2</kbd>. The two red cells sit on opposite sides of the diagonal. Each module imports the other. | Select **Spacetime** or press <kbd>3</kbd>. Step through earlier commits and compare the same pair of modules. |
+| [![Matrix highlighting the two reciprocal imports between graph and metrics](docs/images/matrix.png)](docs/images/matrix.png) | [![Spacetime displaying successive revisions of the Observatory Core dependency graph](docs/images/spacetime.gif)](docs/images/spacetime.png) |
+| Select **Matrix** or press <kbd>2</kbd>. The two red cells sit on opposite sides of the diagonal. Each module imports the other. | Select **Spacetime** or press <kbd>3</kbd>. Step through earlier commits and compare the same pair of modules. [Still frame](docs/images/spacetime.png) |
 
 On your own checkout, open **Source** to inspect the import and the patch that introduced it. Then open **Custody** to see which task and checks apply to that commit. A passing check for a later revision leaves the earlier change unverified.
 
