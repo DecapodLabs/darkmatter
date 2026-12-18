@@ -3,6 +3,12 @@
 ## Inbound Contracts
 The cmd/darkmatter entrypoint accepts a local repository through `--repo`, a JSON file through `--snapshot` or a synthetic demonstration through `--fixture`. The default listener uses 127.0.0.1:3000. Selecting `--read-only` disables the local action boundary.
 
+## Repository runs in Governance
+
+The Verification column in `web/morphogenesis/workspace_planar.js` compares distinct changed paths with the inspection paths supplied by the local journal. Expand the matching or missing records, checks, assumptions and shortcut warnings to investigate. Counts describe the repository sample even on a narrower slice. The adapter limits each file list to 48 and checks to 24, so absence cannot establish that an action never happened. A passing run cannot upgrade receipt credit.
+
+The card requires a current local repository observation with matching scope and full revision. Historical panes, remote views and source-free adapters do not display these local details. Opening a group performs no new read.
+
 ## Desktop settings
 
 The local workspace exposes its settings gear even without account actions. DarkmatterApp.swift sends the Settings menu command (Command-comma) to the visible workspace through `darkmatter:settings`. The same panel controls theme, mesh label density and shortcuts. Escape returns focus to the trigger. No account state is inferred from local repositories. The native folder picker remembers a single project parent in Application Support. A normal launch scans its immediate children. Explicit source arguments take precedence. The web view can request the picker from the local main frame but cannot supply or receive the path. Hosted adapters retain control of their settings and sign-in surfaces.
@@ -53,7 +59,7 @@ Inspection frames in `web/morphogenesis/workspace_substrate.js` belong to a repo
 
 ## Codebase Attestation
 
-- Repository signal fingerprint: `413de01c1fd70c8d0bc3bb90c7361b2615b0750be84ebe60bf513054d4396b1f`
-- Significant implementation surfaces: `.github/` (1 files), `README.md/` (1 files), `cmd/` (2 files), `desktop/` (1 files), `go.mod/` (1 files), `go.sum/` (1 files), `internal/` (262 files), `tests/` (2 files), `web/` (60 files)
+- Repository signal fingerprint: `8efd67d35b3d18bf464beb86dda017671a29fb4a54f020fb5ce1b711598f658e`
+- Significant implementation surfaces: `.github/` (1 files), `README.md/` (1 files), `cmd/` (2 files), `desktop/` (1 files), `go.mod/` (1 files), `go.sum/` (1 files), `internal/` (262 files), `tests/` (2 files), `web/` (61 files)
 - Refreshed from the current codebase by `decapod rpc --op specs.refresh`
 <!-- decapod:codebase-attestation:end -->

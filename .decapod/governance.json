@@ -102,6 +102,11 @@
       "id": "local-team-sharing-settings-audit",
       "summary": "Retain the original signed-out predicate and its existing source assertion.",
       "input_digest": "sha256:057cab4df0490a94e3f02588aa7bc1ef7f70459653c7d02568ad1ca0c6118993"
+    },
+    {
+      "id": "local-team-sharing-run-evidence-reconcile",
+      "summary": "merge: reconcile origin/main (5424a635a6a3) managed spec projections and governance journal",
+      "input_digest": "sha256:da2a3bb8008ab26ef185ad9e03ae88f47745c98d927ff5874c1681dc9129c4a9"
     }
   ],
   "intents": {
