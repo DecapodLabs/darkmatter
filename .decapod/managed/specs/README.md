@@ -18,7 +18,7 @@ Maintain these documents alongside the code. Decapod refreshes the generated con
 
 ## Codebase Contract Snapshot
 
-- Tracked significant codebase files: 327 across `.github/` (1), `README.md/` (1), `cmd/` (2), `desktop/` (1), `go.mod/` (1), `go.sum/` (1), `internal/` (259), `tests/` (2), `web/` (59)
+- Tracked significant codebase files: 328 across `.github/` (1), `README.md/` (1), `cmd/` (2), `desktop/` (1), `go.mod/` (1), `go.sum/` (1), `internal/` (259), `tests/` (2), `web/` (60)
 - Core modules: 0 | Workflows: 1 | Integration targets: 0
 <!-- decapod:codebase-contract:end -->
 
@@ -26,7 +26,7 @@ Maintain these documents alongside the code. Decapod refreshes the generated con
 
 ## Codebase Attestation
 
-- Repository signal fingerprint: `eed10aa3bfc3c59fdf0bfbb4c5687181ab4399f88bf7b8ab6d6ceb680f68666d`
-- Significant implementation surfaces: `.github/` (1 files), `README.md/` (1 files), `cmd/` (2 files), `desktop/` (1 files), `go.mod/` (1 files), `go.sum/` (1 files), `internal/` (259 files), `tests/` (2 files), `web/` (59 files)
+- Repository signal fingerprint: `63c4f8f507dda6db89aa824df19160e987fda36ac79f0f2b2ed03495b1ae61c2`
+- Significant implementation surfaces: `.github/` (1 files), `README.md/` (1 files), `cmd/` (2 files), `desktop/` (1 files), `go.mod/` (1 files), `go.sum/` (1 files), `internal/` (259 files), `tests/` (2 files), `web/` (60 files)
 - Refreshed from the current codebase by `decapod rpc --op specs.refresh`
 <!-- decapod:codebase-attestation:end -->
