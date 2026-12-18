@@ -14,6 +14,10 @@ Returning to All Workspaces mounts one constellation, including from Source and 
 
 Use the empirical ceilings in `internal/eval/scale_budget.go` for the synthetic SQLite workload. The production targets include a 100 ms snapshot p95 and 120 ms scene p95. Measure the full workload before making claims about performance.
 
+## Monitoring
+
+Check loopback health at `/api/v1/health` and inspect the snapshot watermark before diagnosing a stalled view. Compare the active checkout and revision against the source pane. Keep diagnostics local and redact repository paths and identifiers before sharing reports.
+
 ## Incident Response
 
 When a comparison looks stale, check the selected repository, commit and tree before refreshing. Keep the original checkout and evidence intact. If a release fails verification, stop distribution and return to the last verified artifact. Preserve its manifest and checksum.

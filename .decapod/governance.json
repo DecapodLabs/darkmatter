@@ -55,6 +55,11 @@
       "id": "reviewed-client-contract",
       "summary": "Bind the approved public client plan to the restored operational, semantic, security and release contracts.",
       "input_digest": "sha256:001b7fc65ef81bb5265124281326a4af6b48969e365706bf53aab5cccdafb9e4"
+    },
+    {
+      "id": "client-monitoring",
+      "summary": "Document loopback monitoring, watermark checks and diagnostic privacy.",
+      "input_digest": "sha256:d1f31527b9ba453cc06926176d094f3db883b3d83c5715f138d9f3f6e8ae6daf"
     }
   ],
   "intents": {
@@ -117,7 +122,7 @@
           "reason": "Checked loopback startup and fixture instructions against cmd/darkmatter. Distribution packaging is independent of serving a checkout.",
           "reviewed_code_fingerprint": "eed10aa3bfc3c59fdf0bfbb4c5687181ab4399f88bf7b8ab6d6ceb680f68666d",
           "reviewed_diff_fingerprint": "42196fd114d55eb2e2b6c7fafb7031114f62dd071d6103b23d871cf7a0c4da1f",
-          "spec_material_hash": "1eb9a77859dd479d3a827c181f5413ae783f3b4fffca12e16caa3dbf670abdb9"
+          "spec_material_hash": "5fc23e8e77aaca212bac64b1e5dd1af9cec9de3892fd4e6b2cef1410c233ddf6"
         },
         {
           "disposition": "updated",
@@ -136,7 +141,7 @@
       ],
       "unknowns": [],
       "unresolved_contradictions": [],
-      "updated_at": "1797594556Z"
+      "updated_at": "1797594613Z"
     },
     "trajectory": {
       "active_boundaries": [
