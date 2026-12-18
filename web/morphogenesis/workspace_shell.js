@@ -630,6 +630,10 @@ export function mountWorkspace({
     if (currentHostMenuActions.some((a) => a.id !== 'sign_in')) return currentHostMenuActions;
     if (surface !== 'local_desktop') return [];
     return [
+      ...(typeof win.webkit?.messageHandlers?.chooseProjectFolder?.postMessage === 'function' ? [{
+        id: 'local_scan_root', label: 'Choose project folder…', detail: 'Scan its immediate subfolders on next launch',
+        onSelect: () => win.webkit.messageHandlers.chooseProjectFolder.postMessage(null),
+      }] : []),
       { id: 'local_theme', label: store.theme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme',
         onSelect: () => store.toggleTheme() },
       { id: 'local_labels', label: 'Mesh labels', detail: 'Current mode · ' + store.getViewFilters('mesh').labelMode,

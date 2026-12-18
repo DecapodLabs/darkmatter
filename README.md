@@ -18,7 +18,7 @@ brew install decapodlabs/tap/darkmatter
 darkmatter
 ```
 
-Run `darkmatter` to open the Mac app. It looks for projects in `~/src`. To open a specific checkout, run `darkmatter --repo .` from that directory.
+Run `darkmatter` to open the Mac app. It looks for projects in `~/src` by default. Click the top-right gear or press **⌘,** and choose **Choose project folder…** to change where it looks on the next launch. To open a specific checkout, run `darkmatter --repo .` from that directory.
 
 Prefer the web? [Open Darkmatter](https://decapodlabs.ai/darkmatter/) and choose **Continue with GitHub**.
 

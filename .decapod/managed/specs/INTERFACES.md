@@ -5,7 +5,7 @@ The cmd/darkmatter entrypoint accepts a local repository through `--repo`, a JSO
 
 ## Desktop settings
 
-The local workspace exposes its settings gear even without account actions. DarkmatterApp.swift sends the Settings menu command (Command-comma) to the visible workspace through `darkmatter:settings`. The same panel controls theme, mesh label density and shortcuts. Escape returns focus to the trigger. No account state is inferred from local repositories. Hosted adapters retain control of their settings and sign-in surfaces.
+The local workspace exposes its settings gear even without account actions. DarkmatterApp.swift sends the Settings menu command (Command-comma) to the visible workspace through `darkmatter:settings`. The same panel controls theme, mesh label density and shortcuts. Escape returns focus to the trigger. No account state is inferred from local repositories. The native folder picker remembers a single project parent in Application Support. A normal launch scans its immediate children. Explicit source arguments take precedence. The web view can request the picker from the local main frame but cannot supply or receive the path. Hosted adapters retain control of their settings and sign-in surfaces.
 
 ## Terminal workspace
 
@@ -49,7 +49,7 @@ Inspection frames in `web/morphogenesis/workspace_substrate.js` belong to a repo
 
 ## Codebase Attestation
 
-- Repository signal fingerprint: `c35b28713b6f2f5a5b129ea36a5716f91a863fad08049a2e5cdcede4eda10d91`
+- Repository signal fingerprint: `9ebe72f41d4105647590378b9e03bfaba4eeeedda56c6e2ccbb7630b2e7cc40e`
 - Significant implementation surfaces: `.github/` (1 files), `README.md/` (1 files), `cmd/` (2 files), `desktop/` (1 files), `go.mod/` (1 files), `go.sum/` (1 files), `internal/` (262 files), `tests/` (2 files), `web/` (59 files)
 - Refreshed from the current codebase by `decapod rpc --op specs.refresh`
 <!-- decapod:codebase-attestation:end -->

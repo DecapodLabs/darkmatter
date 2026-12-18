@@ -5,7 +5,7 @@ import AppKit
 import Foundation
 import WebKit
 
-final class DarkmatterAppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKUIDelegate {
+final class DarkmatterAppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKUIDelegate, WKScriptMessageHandler {
     private var window: NSWindow!
     private var webView: WKWebView!
     private var serverProcess: Process?
@@ -122,6 +122,48 @@ final class DarkmatterAppDelegate: NSObject, NSApplicationDelegate, WKNavigation
         webView?.evaluateJavaScript("window.dispatchEvent(new Event('darkmatter:settings'))", completionHandler: nil)
     }
 
+    // Web content can request a picker, never supply or retrieve a filesystem path.
+    func userContentController(_ controller: WKUserContentController, didReceive message: WKScriptMessage) {
+        guard message.name == "chooseProjectFolder", message.frameInfo.isMainFrame,
+              message.webView === webView, let url = message.frameInfo.request.url,
+              isSameExactOrigin(url) else { return }
+        chooseProjectFolder()
+    }
+
+    static func saveProjectFolder(_ folder: URL, preference: URL) throws {
+        let fm = FileManager.default
+        try fm.createDirectory(at: preference.deletingLastPathComponent(), withIntermediateDirectories: true,
+                               attributes: [.posixPermissions: 0o700])
+        if fm.fileExists(atPath: preference.path) {
+            let previous = try Data(contentsOf: preference)
+            try previous.write(to: preference.appendingPathExtension("previous"), options: .atomic)
+        }
+        try Data(folder.path.utf8).write(to: preference, options: .atomic)
+    }
+
+    @objc private func chooseProjectFolder() {
+        guard window.attachedSheet == nil else { return }
+        let home = FileManager.default.homeDirectoryForCurrentUser
+        let preference = home.appendingPathComponent("Library/Application Support/Darkmatter/scan-root")
+        let current = (try? String(contentsOf: preference, encoding: .utf8)) ?? home.appendingPathComponent("src").path
+        let picker = NSOpenPanel()
+        picker.title = "Project Folder"
+        picker.message = "Choose the parent folder of your projects. Darkmatter will scan its immediate subfolders the next time you launch without a source override."
+        picker.prompt = "Use Folder"
+        picker.canChooseDirectories = true
+        picker.canChooseFiles = false
+        picker.allowsMultipleSelection = false
+        picker.directoryURL = URL(fileURLWithPath: current, isDirectory: true)
+        picker.beginSheetModal(for: window) { result in
+            guard result == .OK, let folder = picker.url, folder.isFileURL else { return }
+            do {
+                try Self.saveProjectFolder(folder, preference: preference)
+            } catch {
+                NSAlert(error: error).runModal()
+            }
+        }
+    }
+
     private func setupMenu() {
         let mainMenu = NSMenu()
 
@@ -131,6 +173,7 @@ final class DarkmatterAppDelegate: NSObject, NSApplicationDelegate, WKNavigation
         appMenu.addItem(.separator())
         appMenu.addItem(withTitle: "Settings…", action: #selector(openSettings), keyEquivalent: ",").target = self
         appMenu.addItem(.separator())
+        appMenu.addItem(withTitle: "Choose Project Folder…", action: #selector(chooseProjectFolder), keyEquivalent: "").target = self
         appMenu.addItem(withTitle: "Hide Darkmatter", action: #selector(NSApplication.hide(_:)), keyEquivalent: "h")
         appMenu.addItem(withTitle: "Quit Darkmatter", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
         appItem.submenu = appMenu
@@ -174,6 +217,7 @@ final class DarkmatterAppDelegate: NSObject, NSApplicationDelegate, WKNavigation
         let cfg = WKWebViewConfiguration()
 
         cfg.websiteDataStore = .nonPersistent()
+        cfg.userContentController.add(self, name: "chooseProjectFolder")
         cfg.preferences.setValue(false, forKey: "allowFileAccessFromFileURLs")
         webView = WKWebView(frame: rect, configuration: cfg)
         webView.navigationDelegate = self

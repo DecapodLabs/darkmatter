@@ -21,6 +21,14 @@
     "target_base": "origin/main"
   },
   "claims": {
+    "folder": {
+      "statement": "The desktop user can choose a project root for future default discovery without receiving a path from the page",
+      "falsifier": "A page supplies a directory, a saved path splits at commas or an explicit source loses priority",
+      "status": "supported",
+      "proof_refs": [
+        "internal/sqliteadapter/scanner_test.go"
+      ]
+    },
     "settings": {
       "statement": "Local settings are reachable without host actions and preserve hosted settings",
       "falsifier": "Hidden desktop gear, synthetic login, broken theme or intercepted host settings",
@@ -35,6 +43,11 @@
       "id": "local-settings",
       "summary": "Make desktop settings available from the gear and Command-comma",
       "input_digest": "sha256:2bc66262f2a640c999c4ab0fed294a9cd7230cbc4e4bccd997bd45ee1f736a78"
+    },
+    {
+      "id": "project-folder",
+      "summary": "Choose the default project folder from Mac Settings",
+      "input_digest": "sha256:bf5a259746e067e20bde29ba3509957b349afc4b8c9215042990a80700db8372"
     }
   ],
   "intents": {
@@ -77,33 +90,33 @@
           "disposition": "unchanged_with_reason",
           "path": ".decapod/managed/specs/ARCHITECTURE.md",
           "reason": "The existing workspace menu and store own the controls. The native application forwards only a request to open the panel.",
-          "reviewed_code_fingerprint": "c35b28713b6f2f5a5b129ea36a5716f91a863fad08049a2e5cdcede4eda10d91",
-          "reviewed_diff_fingerprint": "4833f49ea67fb573f1835eb55b31a74be9b6236fb8a3c289eee887eb498a2d2d",
+          "reviewed_code_fingerprint": "9ebe72f41d4105647590378b9e03bfaba4eeeedda56c6e2ccbb7630b2e7cc40e",
+          "reviewed_diff_fingerprint": "6bd5e7d3c68bf11a66e53975abdb7c83b6bc5a195e36f20c0b1ef45d86168f3d",
           "spec_material_hash": "e66ab5868158a1a0a33f43044901b4e6b8fc59227954bca550b58c987b41a184"
         },
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/INTERFACES.md",
           "reason": "Specified the desktop settings menu event, focus return, visible gear and hosted separation.",
-          "reviewed_code_fingerprint": "c35b28713b6f2f5a5b129ea36a5716f91a863fad08049a2e5cdcede4eda10d91",
-          "reviewed_diff_fingerprint": "4833f49ea67fb573f1835eb55b31a74be9b6236fb8a3c289eee887eb498a2d2d",
-          "spec_material_hash": "b25c028a7711588a81be548f4802c412f8446e95ca9d4f5a506f441c57187c5b"
+          "reviewed_code_fingerprint": "9ebe72f41d4105647590378b9e03bfaba4eeeedda56c6e2ccbb7630b2e7cc40e",
+          "reviewed_diff_fingerprint": "6bd5e7d3c68bf11a66e53975abdb7c83b6bc5a195e36f20c0b1ef45d86168f3d",
+          "spec_material_hash": "4bd66d5cd8d4ff1ef63cd7484345f38ba504827d8d92a6beec62e7875c83dacb"
         },
         {
-          "disposition": "unchanged_with_reason",
+          "disposition": "updated",
           "path": ".decapod/managed/specs/OPERATIONS.md",
-          "reason": "No change to build inputs, launch parameters or release procedure.",
-          "reviewed_code_fingerprint": "c35b28713b6f2f5a5b129ea36a5716f91a863fad08049a2e5cdcede4eda10d91",
-          "reviewed_diff_fingerprint": "4833f49ea67fb573f1835eb55b31a74be9b6236fb8a3c289eee887eb498a2d2d",
-          "spec_material_hash": "fcdc40e7c40f6dbb42b385f4f2ca013d2d9271744802791eaccc6e6e7153c4c3"
+          "reason": "Specified folder choice and launch precedence and disconnected volumes.",
+          "reviewed_code_fingerprint": "9ebe72f41d4105647590378b9e03bfaba4eeeedda56c6e2ccbb7630b2e7cc40e",
+          "reviewed_diff_fingerprint": "6bd5e7d3c68bf11a66e53975abdb7c83b6bc5a195e36f20c0b1ef45d86168f3d",
+          "spec_material_hash": "d1dac66c5672abcd276e0cbf71f000ab0b4a2e39968d3d94076c216768bd8713"
         },
         {
-          "disposition": "unchanged_with_reason",
+          "disposition": "updated",
           "path": ".decapod/managed/specs/SECURITY.md",
-          "reason": "Local appearance and navigation require no account authority or remote request. Hosted actions remain adapter owned.",
-          "reviewed_code_fingerprint": "c35b28713b6f2f5a5b129ea36a5716f91a863fad08049a2e5cdcede4eda10d91",
-          "reviewed_diff_fingerprint": "4833f49ea67fb573f1835eb55b31a74be9b6236fb8a3c289eee887eb498a2d2d",
-          "spec_material_hash": "c07ba6bb45b32e2647ecb3fc173c756a484cdaa6056dd4eded2e8fb181b8c9a2"
+          "reason": "Specified exact main frame origin, native picker confirmation and private previous preference.",
+          "reviewed_code_fingerprint": "9ebe72f41d4105647590378b9e03bfaba4eeeedda56c6e2ccbb7630b2e7cc40e",
+          "reviewed_diff_fingerprint": "6bd5e7d3c68bf11a66e53975abdb7c83b6bc5a195e36f20c0b1ef45d86168f3d",
+          "spec_material_hash": "b6e817a36c922d3236c296cff210c606173b6a166f5439dbeb136fd9545fbd29"
         }
       ],
       "state": "APPROVED",
@@ -114,14 +127,22 @@
       ],
       "unknowns": [],
       "unresolved_contradictions": [],
-      "updated_at": "1797605166Z"
+      "updated_at": "1797605474Z"
     },
     "trajectory": {
       "active_boundaries": [
         "Current claimed task and isolated work branch"
       ],
-      "artifact_hash": "sha256:7b6dffb89b3a85651a3a002e138bf3812f999e67832608894618b0fdcce0e1c8",
+      "artifact_hash": "sha256:cc9598e617a67f43df25844c8e3b9afd97c690a0b85c4743c23f0c952b8a31be",
       "checks": [
+        {
+          "name": "initial-validation",
+          "status": "failed"
+        },
+        {
+          "name": "native-picker-storage",
+          "status": "passed"
+        },
         {
           "name": "renderer",
           "status": "passed"
@@ -152,10 +173,17 @@
             "intent_id": "intent:change_01MA4SRFD9MBN0T01EP3Y1S0GJ",
             "kind": "trajectory_step_recorded",
             "sequence": 4
+          },
+          {
+            "detail": "trajectory:branch_01MA4SRFH490CK2BW0DZNCNWWM",
+            "event_id": "event:5",
+            "intent_id": "intent:change_01MA4SRFD9MBN0T01EP3Y1S0GJ",
+            "kind": "trajectory_step_recorded",
+            "sequence": 5
           }
         ],
         "knowledge_candidates": [],
-        "next_sequence": 4,
+        "next_sequence": 5,
         "schema_version": "1.1.0",
         "trajectories": {
           "branch_01MA4SRFH490CK2BW0DZNCNWWM": {
@@ -181,6 +209,24 @@
                 ],
                 "sequence": 4,
                 "validation_findings": []
+              },
+              {
+                "action": "trajectory.record",
+                "custody_event_id": "event:5",
+                "observations": [
+                  "internal/sqliteadapter/scanner.go",
+                  "cmd/darkmatter/main.go",
+                  "Initial native check failed during temporary Git history creation in TestObserveSourceRevisionBindsCommittedTopology. Retain all checks on new candidate. Confirmed native save, backup, Command-comma delivery and 216 renderer tests with path-free native request."
+                ],
+                "proof_refs": [
+                  "native-picker-storage",
+                  "initial-validation"
+                ],
+                "scope": [
+                  "root"
+                ],
+                "sequence": 5,
+                "validation_findings": []
               }
             ]
           }
@@ -189,10 +235,13 @@
       "declared_commands": [],
       "destination": "pull request",
       "evidence": [
-        "216 renderer tests passed. WebKit and Chromium exercised gear, Escape focus return, native event and theme with a local synthetic adapter. Swift arm64 macOS 14 typecheck passed."
+        "216 renderer tests passed. WebKit and Chromium exercised gear, Escape focus return, native event and theme with a local synthetic adapter. Swift arm64 macOS 14 typecheck passed.",
+        "Initial native check failed during temporary Git history creation in TestObserveSourceRevisionBindsCommittedTopology. Retain all checks on new candidate. Confirmed native save, backup, Command-comma delivery and 216 renderer tests with path-free native request."
       ],
       "inspected_files": [
+        "cmd/darkmatter/main.go",
         "desktop/macos/DarkmatterApp.swift",
+        "internal/sqliteadapter/scanner.go",
         "web/morphogenesis/local_http_adapter.js",
         "web/morphogenesis/workspace_shell.js"
       ],

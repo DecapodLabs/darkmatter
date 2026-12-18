@@ -1194,6 +1194,13 @@ test('desktop settings work without an account and preserve the hosted settings 
           assert.ok(returned);
           assert.ok(menu.classList.contains('hidden'));
           assert.equal(app.store.scaleMode, 'galaxy');
+          const messages = [];
+          win.webkit = { messageHandlers: { chooseProjectFolder: { postMessage: (v) => messages.push(v) } } };
+          gear.click();
+          const choose = menu.querySelectorAll('.host-menu-item')[0];
+          assert.equal(choose.getAttribute('data-host-action'), 'local_scan_root');
+          choose.click();
+          assert.deepEqual(messages, [null], 'no page-supplied path');
         } else {
           let count = 0;
           app.setHostMenuActions([{ id: 'open_settings', label: 'Settings', onSelect: () => count++ }]);
