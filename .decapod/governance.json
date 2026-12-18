@@ -1,7 +1,7 @@
 {
   "schema_version": "1.0.0",
   "baseline": {
-    "accepted_commit": "4986792f0904e290e18aad8ee305552828e1124d",
+    "accepted_commit": "c44f092728b2ef3f1d5d2af019a41bea6ccc6405",
     "unresolved": {
       "claim:client-readiness": {
         "falsifier": "Any failed command, missing required coverage, private payload or misrepresented preview",
@@ -16,14 +16,22 @@
     }
   },
   "change": {
-    "id": "change_01MA4PVJT9E6BQHK52FRNGCN84",
-    "base_commit": "4986792f0904e290e18aad8ee305552828e1124d",
+    "id": "change_01MA4SRFD9MBN0T01EP3Y1S0GJ",
+    "base_commit": "c44f092728b2ef3f1d5d2af019a41bea6ccc6405",
     "target_base": "origin/main"
   },
   "claims": {
-    "galaxy-launch": {
-      "statement": "Ordinary desktop and hosted surfaces open on the constellation. Project destinations still open the requested mesh.",
-      "falsifier": "An implicit mesh read on launch, failure to return with one project, or selection of the wrong explicit repository.",
+    "folder": {
+      "statement": "The desktop user can choose a project root for future default discovery without receiving a path from the page",
+      "falsifier": "A page supplies a directory, a saved path splits at commas or an explicit source loses priority",
+      "status": "supported",
+      "proof_refs": [
+        "internal/sqliteadapter/scanner_test.go"
+      ]
+    },
+    "settings": {
+      "statement": "Local settings are reachable without host actions and preserve hosted settings",
+      "falsifier": "Hidden desktop gear, synthetic login, broken theme or intercepted host settings",
       "status": "supported",
       "proof_refs": [
         "web/morphogenesis/workspace_webgl_fallback.test.mjs"
@@ -32,18 +40,18 @@
   },
   "checkpoints": [
     {
-      "id": "galaxy-first",
-      "summary": "Open All Workspaces on desktop and web, including a single repository",
-      "input_digest": "sha256:70bae4003d9b61c2d943171506ca3731fb2cbb4c56a2d3987f09f59080ba8dd9"
+      "id": "local-settings",
+      "summary": "Make desktop settings available from the gear and Command-comma",
+      "input_digest": "sha256:2bc66262f2a640c999c4ab0fed294a9cd7230cbc4e4bccd997bd45ee1f736a78"
     },
     {
-      "id": "galaxy-extension-scope",
-      "summary": "Check connector isolation before and after selecting a workspace",
-      "input_digest": "sha256:6d92687bbc86423864ef45c22fa27cd64ba470b615201b5efb746f6c221e8965"
+      "id": "project-folder",
+      "summary": "Choose the default project folder from Mac Settings",
+      "input_digest": "sha256:bf5a259746e067e20bde29ba3509957b349afc4b8c9215042990a80700db8372"
     }
   ],
   "intents": {
-    "intent:change_01MA4PVJT9E6BQHK52FRNGCN84": {
+    "intent:change_01MA4SRFD9MBN0T01EP3Y1S0GJ": {
       "acceptance_criteria": [],
       "assumptions": [],
       "boundaries": [
@@ -53,14 +61,14 @@
         "root"
       ],
       "created_sequence": 1,
-      "id": "intent:change_01MA4PVJT9E6BQHK52FRNGCN84",
+      "id": "intent:change_01MA4SRFD9MBN0T01EP3Y1S0GJ",
       "instruction_origin": {
         "source_ref": "caller:unverified"
       },
       "out_of_scope": [],
       "proof_requirements": [],
-      "raw_intent": "Open desktop and web in All Workspaces with the galaxy rendered\n\nShared startup behavior and tests. Keep explicit destinations, identity and access boundaries intact. Coordinate with active desktop and hosted owners.",
-      "refined_intent": "Open desktop and web in All Workspaces with the galaxy rendered\n\nShared startup behavior and tests. Keep explicit destinations, identity and access boundaries intact. Coordinate with active desktop and hosted owners.",
+      "raw_intent": "Expose real desktop workspace settings and Mac shortcut\n\nExpose local settings via gear and Mac Settings menu. Verify local controls, focus, and hosted separation. No synthetic accounts or model connections.",
+      "refined_intent": "Expose real desktop workspace settings and Mac shortcut\n\nExpose local settings via gear and Mac Settings menu. Verify local controls, focus, and hosted separation. No synthetic accounts or model connections.",
       "status": "refined",
       "updated_sequence": 3
     }
@@ -73,7 +81,7 @@
       },
       "deferred_questions": [],
       "human_questions": [],
-      "intent": "Show the galaxy without opening a default repository on ordinary launches. Support one or more workspaces, empty views and explicit destinations.",
+      "intent": "Expose real local workspace controls from desktop settings and native Command-comma without account or network changes",
       "phases": [],
       "proof_hooks": [],
       "schema_version": "1.1.0",
@@ -81,62 +89,66 @@
         {
           "disposition": "unchanged_with_reason",
           "path": ".decapod/managed/specs/ARCHITECTURE.md",
-          "reason": "The existing workspace shell still mounts the constellation from the existing store and adapters.",
-          "reviewed_code_fingerprint": "4ba52a2cff3eec4ce3416f2509f6cd21f8ca1682e08dffabd47a890a32b5062b",
-          "reviewed_diff_fingerprint": "8cd6f58cb57500029ac58f365eaa38c5486168e92c9d11d7df2dee612cf09586",
+          "reason": "The existing workspace menu and store own the controls. The native application forwards only a request to open the panel.",
+          "reviewed_code_fingerprint": "9ebe72f41d4105647590378b9e03bfaba4eeeedda56c6e2ccbb7630b2e7cc40e",
+          "reviewed_diff_fingerprint": "6bd5e7d3c68bf11a66e53975abdb7c83b6bc5a195e36f20c0b1ef45d86168f3d",
           "spec_material_hash": "e66ab5868158a1a0a33f43044901b4e6b8fc59227954bca550b58c987b41a184"
         },
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/INTERFACES.md",
-          "reason": "Specified ordinary All Workspaces launch, explicit project and perspective handling, one-project return, empty state and mounted readiness.",
-          "reviewed_code_fingerprint": "4ba52a2cff3eec4ce3416f2509f6cd21f8ca1682e08dffabd47a890a32b5062b",
-          "reviewed_diff_fingerprint": "8cd6f58cb57500029ac58f365eaa38c5486168e92c9d11d7df2dee612cf09586",
-          "spec_material_hash": "4920651462aae08789106c63a2b201656cc8119599d3316909487a287e9b8111"
+          "reason": "Specified the desktop settings menu event, focus return, visible gear and hosted separation.",
+          "reviewed_code_fingerprint": "9ebe72f41d4105647590378b9e03bfaba4eeeedda56c6e2ccbb7630b2e7cc40e",
+          "reviewed_diff_fingerprint": "6bd5e7d3c68bf11a66e53975abdb7c83b6bc5a195e36f20c0b1ef45d86168f3d",
+          "spec_material_hash": "4bd66d5cd8d4ff1ef63cd7484345f38ba504827d8d92a6beec62e7875c83dacb"
         },
         {
-          "disposition": "unchanged_with_reason",
+          "disposition": "updated",
           "path": ".decapod/managed/specs/OPERATIONS.md",
-          "reason": "The entry points and launcher commands remain unchanged. This changes the initial view inside the workspace.",
-          "reviewed_code_fingerprint": "4ba52a2cff3eec4ce3416f2509f6cd21f8ca1682e08dffabd47a890a32b5062b",
-          "reviewed_diff_fingerprint": "8cd6f58cb57500029ac58f365eaa38c5486168e92c9d11d7df2dee612cf09586",
-          "spec_material_hash": "fcdc40e7c40f6dbb42b385f4f2ca013d2d9271744802791eaccc6e6e7153c4c3"
+          "reason": "Specified folder choice and launch precedence and disconnected volumes.",
+          "reviewed_code_fingerprint": "9ebe72f41d4105647590378b9e03bfaba4eeeedda56c6e2ccbb7630b2e7cc40e",
+          "reviewed_diff_fingerprint": "6bd5e7d3c68bf11a66e53975abdb7c83b6bc5a195e36f20c0b1ef45d86168f3d",
+          "spec_material_hash": "d1dac66c5672abcd276e0cbf71f000ab0b4a2e39968d3d94076c216768bd8713"
         },
         {
-          "disposition": "unchanged_with_reason",
+          "disposition": "updated",
           "path": ".decapod/managed/specs/SECURITY.md",
-          "reason": "Startup uses the available estate without an implicit mesh read or changes to identity and repository authorization.",
-          "reviewed_code_fingerprint": "4ba52a2cff3eec4ce3416f2509f6cd21f8ca1682e08dffabd47a890a32b5062b",
-          "reviewed_diff_fingerprint": "8cd6f58cb57500029ac58f365eaa38c5486168e92c9d11d7df2dee612cf09586",
-          "spec_material_hash": "c07ba6bb45b32e2647ecb3fc173c756a484cdaa6056dd4eded2e8fb181b8c9a2"
+          "reason": "Specified exact main frame origin, native picker confirmation and private previous preference.",
+          "reviewed_code_fingerprint": "9ebe72f41d4105647590378b9e03bfaba4eeeedda56c6e2ccbb7630b2e7cc40e",
+          "reviewed_diff_fingerprint": "6bd5e7d3c68bf11a66e53975abdb7c83b6bc5a195e36f20c0b1ef45d86168f3d",
+          "spec_material_hash": "b6e817a36c922d3236c296cff210c606173b6a166f5439dbeb136fd9545fbd29"
         }
       ],
       "state": "APPROVED",
       "stop_conditions": [],
-      "title": "Launch into All Workspaces",
+      "title": "Local settings",
       "todo_ids": [
-        "fend_01ma4ptp6cjg983p"
+        "fend_01ma4sqg2dry4rnr"
       ],
       "unknowns": [],
       "unresolved_contradictions": [],
-      "updated_at": "1797602801Z"
+      "updated_at": "1797605474Z"
     },
     "trajectory": {
       "active_boundaries": [
         "Current claimed task and isolated work branch"
       ],
-      "artifact_hash": "sha256:8198167c5a88fd347273a5a3acd69cbbbaefb81b936a42134ba1fe27c4aac8bc",
+      "artifact_hash": "sha256:cc9598e617a67f43df25844c8e3b9afd97c690a0b85c4743c23f0c952b8a31be",
       "checks": [
         {
-          "name": "browser-viewports",
+          "name": "initial-validation",
+          "status": "failed"
+        },
+        {
+          "name": "native-picker-storage",
           "status": "passed"
         },
         {
-          "name": "extension-scope",
+          "name": "renderer",
           "status": "passed"
         },
         {
-          "name": "galaxy-mount",
+          "name": "swift-typecheck",
           "status": "passed"
         }
       ],
@@ -145,27 +157,27 @@
         "events": [
           {
             "event_id": "event:2",
-            "intent_id": "intent:change_01MA4PVJT9E6BQHK52FRNGCN84",
+            "intent_id": "intent:change_01MA4SRFD9MBN0T01EP3Y1S0GJ",
             "kind": "created",
             "sequence": 2
           },
           {
             "event_id": "event:3",
-            "intent_id": "intent:change_01MA4PVJT9E6BQHK52FRNGCN84",
+            "intent_id": "intent:change_01MA4SRFD9MBN0T01EP3Y1S0GJ",
             "kind": "refined",
             "sequence": 3
           },
           {
-            "detail": "trajectory:branch_01MA4PVKCN0NF1CPZE39RG6DE4",
+            "detail": "trajectory:branch_01MA4SRFH490CK2BW0DZNCNWWM",
             "event_id": "event:4",
-            "intent_id": "intent:change_01MA4PVJT9E6BQHK52FRNGCN84",
+            "intent_id": "intent:change_01MA4SRFD9MBN0T01EP3Y1S0GJ",
             "kind": "trajectory_step_recorded",
             "sequence": 4
           },
           {
-            "detail": "trajectory:branch_01MA4PVKCN0NF1CPZE39RG6DE4",
+            "detail": "trajectory:branch_01MA4SRFH490CK2BW0DZNCNWWM",
             "event_id": "event:5",
-            "intent_id": "intent:change_01MA4PVJT9E6BQHK52FRNGCN84",
+            "intent_id": "intent:change_01MA4SRFD9MBN0T01EP3Y1S0GJ",
             "kind": "trajectory_step_recorded",
             "sequence": 5
           }
@@ -174,22 +186,23 @@
         "next_sequence": 5,
         "schema_version": "1.1.0",
         "trajectories": {
-          "branch_01MA4PVKCN0NF1CPZE39RG6DE4": {
+          "branch_01MA4SRFH490CK2BW0DZNCNWWM": {
             "evidence_only": true,
-            "id": "branch_01MA4PVKCN0NF1CPZE39RG6DE4",
-            "intent_id": "intent:change_01MA4PVJT9E6BQHK52FRNGCN84",
+            "id": "branch_01MA4SRFH490CK2BW0DZNCNWWM",
+            "intent_id": "intent:change_01MA4SRFD9MBN0T01EP3Y1S0GJ",
             "steps": [
               {
                 "action": "trajectory.record",
                 "custody_event_id": "event:4",
                 "observations": [
-                  "web/morphogenesis/superstructure_controller.js",
+                  "web/morphogenesis/local_http_adapter.js",
                   "web/morphogenesis/workspace_shell.js",
-                  "The old desktop startup read one implicit mesh. All 16 mounted tests passed after the change. Real Chromium with synthetic adapter responses at 1440 and 390 pixels rendered a single visible galaxy canvas with three and one projects, no mesh fetch, no errors or overflow."
+                  "desktop/macos/DarkmatterApp.swift",
+                  "216 renderer tests passed. WebKit and Chromium exercised gear, Escape focus return, native event and theme with a local synthetic adapter. Swift arm64 macOS 14 typecheck passed."
                 ],
                 "proof_refs": [
-                  "galaxy-mount",
-                  "browser-viewports"
+                  "renderer",
+                  "swift-typecheck"
                 ],
                 "scope": [
                   "root"
@@ -201,11 +214,13 @@
                 "action": "trajectory.record",
                 "custody_event_id": "event:5",
                 "observations": [
-                  "web/morphogenesis/workspace_wave2b.test.mjs",
-                  "The first full check found a connector test assumed implicit project selection. Confirmed the galaxy drawer requests selection and exposes no connectors. Explicitly loaded a repository before all original connector, provider, adapter, read-only and secret assertions. All six Wave 2B checks passed."
+                  "internal/sqliteadapter/scanner.go",
+                  "cmd/darkmatter/main.go",
+                  "Initial native check failed during temporary Git history creation in TestObserveSourceRevisionBindsCommittedTopology. Retain all checks on new candidate. Confirmed native save, backup, Command-comma delivery and 216 renderer tests with path-free native request."
                 ],
                 "proof_refs": [
-                  "extension-scope"
+                  "native-picker-storage",
+                  "initial-validation"
                 ],
                 "scope": [
                   "root"
@@ -220,15 +235,17 @@
       "declared_commands": [],
       "destination": "pull request",
       "evidence": [
-        "The first full check found a connector test assumed implicit project selection. Confirmed the galaxy drawer requests selection and exposes no connectors. Explicitly loaded a repository before all original connector, provider, adapter, read-only and secret assertions. All six Wave 2B checks passed.",
-        "The old desktop startup read one implicit mesh. All 16 mounted tests passed after the change. Real Chromium with synthetic adapter responses at 1440 and 390 pixels rendered a single visible galaxy canvas with three and one projects, no mesh fetch, no errors or overflow."
+        "216 renderer tests passed. WebKit and Chromium exercised gear, Escape focus return, native event and theme with a local synthetic adapter. Swift arm64 macOS 14 typecheck passed.",
+        "Initial native check failed during temporary Git history creation in TestObserveSourceRevisionBindsCommittedTopology. Retain all checks on new candidate. Confirmed native save, backup, Command-comma delivery and 216 renderer tests with path-free native request."
       ],
       "inspected_files": [
-        "web/morphogenesis/superstructure_controller.js",
-        "web/morphogenesis/workspace_shell.js",
-        "web/morphogenesis/workspace_wave2b.test.mjs"
+        "cmd/darkmatter/main.go",
+        "desktop/macos/DarkmatterApp.swift",
+        "internal/sqliteadapter/scanner.go",
+        "web/morphogenesis/local_http_adapter.js",
+        "web/morphogenesis/workspace_shell.js"
       ],
-      "intent_id": "intent:change_01MA4PVJT9E6BQHK52FRNGCN84",
+      "intent_id": "intent:change_01MA4SRFD9MBN0T01EP3Y1S0GJ",
       "modified_files": [],
       "next_transitions": [
         "Refine plan and declare falsifiable checks"
@@ -236,10 +253,10 @@
       "repo_scope": [
         "root"
       ],
-      "run_id": "branch_01MA4PVKCN0NF1CPZE39RG6DE4",
+      "run_id": "branch_01MA4SRFH490CK2BW0DZNCNWWM",
       "schema_version": "1.1.0",
       "shortcut_risk_signals": [],
-      "task_id": "fend_01ma4ptp6cjg983p",
+      "task_id": "fend_01ma4sqg2dry4rnr",
       "tool_calls": [],
       "unresolved_assumptions": []
     }

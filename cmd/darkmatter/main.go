@@ -106,7 +106,7 @@ func runWithIO(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 	fs.SetOutput(stderr)
 	repoPath := fs.String("repo", "", "focus a specific local Decapod repository path")
 	reposCSV := fs.String("repos", "", "comma-separated list of local Decapod repository paths")
-	scanDir := fs.String("scan", "", "scan immediate child directories for .decapod/data/decapod.db (defaults to ~/src when no source flag is passed)")
+	scanDir := fs.String("scan", "", "scan immediate child directories for .decapod/data/decapod.db (defaults to the saved Mac project folder or ~/src)")
 	scanDirsCSV := fs.String("scan-dirs", strings.TrimSpace(os.Getenv("DARKMATTER_SCAN_DIRS")), "comma-separated directories to scan for local Decapod repositories")
 	groupManifestPath := fs.String("group", strings.TrimSpace(os.Getenv("DARKMATTER_GROUP_MANIFEST")), "optional path to a decapod.federation.group.v1 JSON manifest for Company Constellation plane")
 	useFixture := fs.Bool("fixture", false, "serve built-in multi-agent demonstration fixture (watermarked FIXTURE)")
