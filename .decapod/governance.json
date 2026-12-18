@@ -1,7 +1,7 @@
 {
   "schema_version": "1.0.0",
   "baseline": {
-    "accepted_commit": "8f64d04063f7e585f4846e008bd0f830a8b601bb",
+    "accepted_commit": "020b8328e2ec1cd86e66bf043cae4f01ccd30cf3",
     "unresolved": {
       "claim:client-readiness": {
         "falsifier": "Any failed command, missing required coverage, private payload or misrepresented preview",
@@ -12,46 +12,35 @@
         "falsifier": "A temporary view copies, saves or returns a perspective link.",
         "statement": "Temporary repository workspaces suppress perspective links and bookmarks.",
         "status": "open"
-      }
+      },
+      "trajectory:1afe136dd08473c7": "Physical input, system permissions and user-specific voice availability require separate qualification."
     }
   },
   "change": {
-    "id": "change_01MA4YTG0CDHJ8YXQ4ZZ55GYF0",
-    "base_commit": "8f64d04063f7e585f4846e008bd0f830a8b601bb",
+    "id": "change_01MA518QHTZ0AX0S923QDWQ0X9",
+    "base_commit": "020b8328e2ec1cd86e66bf043cae4f01ccd30cf3",
     "target_base": "origin/main"
   },
   "claims": {
-    "flight-target": {
-      "statement": "Keyboard selection follows visible targets in the active canvas and horizontal wheel input orbits without unintended zoom",
-      "falsifier": "Unintended navigation, captured typing, wrong target, lost isolate, or horizontal motion changing distance",
+    "mac-update": {
+      "statement": "Only a newer verified Homebrew release is eligible and restart is explicit",
+      "falsifier": "Unsolicited launch, stale version, lost launch options, uncontrolled download or interruption of an unrelated process",
       "status": "supported",
       "proof_refs": [
-        "web/morphogenesis/workspace_webgl_fallback.test.mjs"
-      ]
-    },
-    "voice-settings": {
-      "statement": "Settings preserves host authority and speech runs only on explicit request with review and cancellation",
-      "falsifier": "Automatic microphone or billing launch, automatic submission, stale spoken responses or dropped host controls",
-      "status": "supported",
-      "proof_refs": [
-        "web/morphogenesis/workspace_webgl_fallback.test.mjs"
+        "cmd/darkmatter/desktop_resume_test.go",
+        "desktop/macos/test-updates.sh"
       ]
     }
   },
   "checkpoints": [
     {
-      "id": "workspace-voice",
-      "summary": "Navigate targets, customize Flight and review spoken Amnion exchanges",
-      "input_digest": "sha256:825331a100237029799776f940e953828cfd56f4690ec5a3ebe1271df9eb3cf7"
-    },
-    {
-      "id": "workspace-policy",
-      "summary": "Require explicit local network policy before offering the desktop web handoff",
-      "input_digest": "sha256:2b43a8215f92c29f43e34f14a5ae30e5cb52a23794ca8b56526604bdacc3b48e"
+      "id": "mac-update",
+      "summary": "Fetch compatible Homebrew releases and restart the Mac workspace on Command-R",
+      "input_digest": "sha256:5a667a8302bbfcaa32e9d1094ac3cad3281be17dbcdff6697afe1d94f8632e9c"
     }
   ],
   "intents": {
-    "intent:change_01MA4YTG0CDHJ8YXQ4ZZ55GYF0": {
+    "intent:change_01MA518QHTZ0AX0S923QDWQ0X9": {
       "acceptance_criteria": [],
       "assumptions": [],
       "boundaries": [
@@ -61,14 +50,14 @@
         "root"
       ],
       "created_sequence": 1,
-      "id": "intent:change_01MA4YTG0CDHJ8YXQ4ZZ55GYF0",
+      "id": "intent:change_01MA518QHTZ0AX0S923QDWQ0X9",
       "instruction_origin": {
         "source_ref": "caller:unverified"
       },
       "out_of_scope": [],
       "proof_requirements": [],
-      "raw_intent": "Keyboard targeting and bidirectional cycling in galaxy and repository Flight",
-      "refined_intent": "Keyboard targeting and bidirectional cycling in galaxy and repository Flight",
+      "raw_intent": "Check for Homebrew updates and relaunch Darkmatter from Command-R",
+      "refined_intent": "Check for Homebrew updates and relaunch Darkmatter from Command-R",
       "status": "refined",
       "updated_sequence": 3
     }
@@ -81,7 +70,7 @@
       },
       "deferred_questions": [],
       "human_questions": [],
-      "intent": "Select visible targets, orbit horizontally, dismiss panes in full screen, manage local settings, reach existing account controls and review dictated questions with optional two-speaker playback",
+      "intent": "Fetch scoped updates on eligible Macs. Notify in app and launch the updated desktop and server with Command-R. Preserve ordinary reload, explicit arguments, air gap and previous window on failure.",
       "phases": [],
       "proof_hooks": [],
       "schema_version": "1.1.0",
@@ -89,63 +78,56 @@
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/ARCHITECTURE.md",
-          "reason": "Active pane targeting reuses existing selections and keeps reversible preview separate. Speech callbacks have limited lifetimes.",
-          "reviewed_code_fingerprint": "6452d0741abfc8e1c40c12056ffbf2368c4de776a15096a253dedb630456084a",
-          "reviewed_diff_fingerprint": "e07cef7d6b19126aacf4277990767326b3db68a296c5b86c7603554b69aac462",
-          "spec_material_hash": "b340a58751aacd95724fd6d46bd5cdb9f8e59cfef87ac86f98631cbb1d4e4765"
+          "reason": "The desktop and CLI coordinate a separate, version checked replacement process.",
+          "reviewed_code_fingerprint": "e7ac49935e93054978df72d5391db3e416e772f230b27fe952a66bf34934eb52",
+          "reviewed_diff_fingerprint": "88e6d6bd0318800479a9b7b4ab75869a502ceb953b2e3a6535932a9b803bc571",
+          "spec_material_hash": "3a73eb21dee6a97b12d28a4df237e23cd79f5cba7e0056f504b0c4c6d80b5b13"
         },
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/INTERFACES.md",
-          "reason": "Specify brackets and Enter, horizontal orbit, Escape, session settings and spoken questions and answers.",
-          "reviewed_code_fingerprint": "6452d0741abfc8e1c40c12056ffbf2368c4de776a15096a253dedb630456084a",
-          "reviewed_diff_fingerprint": "e07cef7d6b19126aacf4277990767326b3db68a296c5b86c7603554b69aac462",
-          "spec_material_hash": "5bb5ff05f64c9eae5f5f2dc312755444de691c378e21d8e6c5e05ce0634eceae"
+          "reason": "Describe the update menu, ready banner, queued Command-R and session transition.",
+          "reviewed_code_fingerprint": "e7ac49935e93054978df72d5391db3e416e772f230b27fe952a66bf34934eb52",
+          "reviewed_diff_fingerprint": "88e6d6bd0318800479a9b7b4ab75869a502ceb953b2e3a6535932a9b803bc571",
+          "spec_material_hash": "0c114c25438c224e4df22a63de255012420989d27bdd737916d3e6e0364b37f4"
         },
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/OPERATIONS.md",
-          "reason": "Document native bundle purpose strings and the distinction between simulated callbacks and physical audio.",
-          "reviewed_code_fingerprint": "6452d0741abfc8e1c40c12056ffbf2368c4de776a15096a253dedb630456084a",
-          "reviewed_diff_fingerprint": "e07cef7d6b19126aacf4277990767326b3db68a296c5b86c7603554b69aac462",
-          "spec_material_hash": "fdc974930d4c81dbfac751201d37c607020e63a9c0b2f091983e01f8bc3a1ccf"
+          "reason": "Specify eligibility, test commands and failure recovery through the existing installation.",
+          "reviewed_code_fingerprint": "e7ac49935e93054978df72d5391db3e416e772f230b27fe952a66bf34934eb52",
+          "reviewed_diff_fingerprint": "88e6d6bd0318800479a9b7b4ab75869a502ceb953b2e3a6535932a9b803bc571",
+          "spec_material_hash": "7e323c18717ca73ac31abb269d31dde138c465c64308ee2523120db8dd9c5e4c"
         },
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/SECURITY.md",
-          "reason": "Require exact frame checks, an explicit native prompt and on-device dictation. Keep the account destination fixed and playback local.",
-          "reviewed_code_fingerprint": "6452d0741abfc8e1c40c12056ffbf2368c4de776a15096a253dedb630456084a",
-          "reviewed_diff_fingerprint": "e07cef7d6b19126aacf4277990767326b3db68a296c5b86c7603554b69aac462",
-          "spec_material_hash": "f9d64a593e0bf956da5c7795740d524a0209f5d28a4b09b635f40e6839016cb8"
+          "reason": "Isolate package manager environment, require a compatible recipe and suppress automatic checks in restricted launch contexts.",
+          "reviewed_code_fingerprint": "e7ac49935e93054978df72d5391db3e416e772f230b27fe952a66bf34934eb52",
+          "reviewed_diff_fingerprint": "88e6d6bd0318800479a9b7b4ab75869a502ceb953b2e3a6535932a9b803bc571",
+          "spec_material_hash": "34b663ff4b1d1096d6853256a18d07cf756c68f7b700ef176f19bbb738f928b1"
         }
       ],
       "state": "APPROVED",
       "stop_conditions": [],
-      "title": "Workspace flight, settings and spoken exchanges",
+      "title": "Mac release handoff",
       "todo_ids": [
-        "code_01ma4ysrm3nq0zhm"
+        "code_01ma5180q08sqp0z"
       ],
       "unknowns": [],
       "unresolved_contradictions": [],
-      "updated_at": "1797611788Z"
+      "updated_at": "1797613327Z"
     },
     "trajectory": {
       "active_boundaries": [
+        "Apple silicon Homebrew and verified local network policy only. No arbitrary install paths or untrusted web commands.",
         "Current claimed task and isolated work branch",
-        "No network or permission changes. Preserve F isolate, modifier keys, text editing and native sheet behavior."
+        "Fetch only from the existing clean official Homebrew tap for compatible releases. Do not replace the running app until explicit user action."
       ],
-      "artifact_hash": "sha256:cff9bf8414b18c80457b0e06e53fc45798c2caeb057d4555bd7e79fb393b6086",
+      "artifact_hash": "sha256:9b8f07dfcf9da66f680184df9469e3e742104d7a7dcf8c5f8a218bc8cefb4137",
       "checks": [
         {
-          "name": "browser",
-          "status": "passed"
-        },
-        {
-          "name": "policy",
-          "status": "passed"
-        },
-        {
-          "name": "renderer",
+          "name": "mac-selection",
           "status": "passed"
         },
         {
@@ -158,54 +140,46 @@
         "events": [
           {
             "event_id": "event:2",
-            "intent_id": "intent:change_01MA4YTG0CDHJ8YXQ4ZZ55GYF0",
+            "intent_id": "intent:change_01MA518QHTZ0AX0S923QDWQ0X9",
             "kind": "created",
             "sequence": 2
           },
           {
             "event_id": "event:3",
-            "intent_id": "intent:change_01MA4YTG0CDHJ8YXQ4ZZ55GYF0",
+            "intent_id": "intent:change_01MA518QHTZ0AX0S923QDWQ0X9",
             "kind": "refined",
             "sequence": 3
           },
           {
-            "detail": "trajectory:branch_01MA4YTG4AQ0YZXBQF62SFRH5B",
+            "detail": "trajectory:branch_01MA518QNK71YC6EN1PPY8YCZX",
             "event_id": "event:4",
-            "intent_id": "intent:change_01MA4YTG0CDHJ8YXQ4ZZ55GYF0",
+            "intent_id": "intent:change_01MA518QHTZ0AX0S923QDWQ0X9",
             "kind": "trajectory_step_recorded",
             "sequence": 4
           },
           {
-            "detail": "trajectory:branch_01MA4YTG4AQ0YZXBQF62SFRH5B",
+            "detail": "trajectory:branch_01MA518QNK71YC6EN1PPY8YCZX",
             "event_id": "event:5",
-            "intent_id": "intent:change_01MA4YTG0CDHJ8YXQ4ZZ55GYF0",
+            "intent_id": "intent:change_01MA518QHTZ0AX0S923QDWQ0X9",
             "kind": "trajectory_step_recorded",
             "sequence": 5
-          },
-          {
-            "detail": "trajectory:branch_01MA4YTG4AQ0YZXBQF62SFRH5B",
-            "event_id": "event:6",
-            "intent_id": "intent:change_01MA4YTG0CDHJ8YXQ4ZZ55GYF0",
-            "kind": "trajectory_step_recorded",
-            "sequence": 6
           }
         ],
         "knowledge_candidates": [],
-        "next_sequence": 6,
+        "next_sequence": 5,
         "schema_version": "1.1.0",
         "trajectories": {
-          "branch_01MA4YTG4AQ0YZXBQF62SFRH5B": {
+          "branch_01MA518QNK71YC6EN1PPY8YCZX": {
             "evidence_only": true,
-            "id": "branch_01MA4YTG4AQ0YZXBQF62SFRH5B",
-            "intent_id": "intent:change_01MA4YTG0CDHJ8YXQ4ZZ55GYF0",
+            "id": "branch_01MA518QNK71YC6EN1PPY8YCZX",
+            "intent_id": "intent:change_01MA518QHTZ0AX0S923QDWQ0X9",
             "steps": [
               {
                 "action": "trajectory.record",
                 "custody_event_id": "event:4",
                 "observations": [
-                  "web/morphogenesis/workspace_shell.js",
-                  "web/morphogenesis/workspace_mesh3d.js",
-                  "desktop/macos/DarkmatterApp.swift"
+                  "desktop/macos/DarkmatterApp.swift",
+                  "cmd/darkmatter/main.go"
                 ],
                 "proof_refs": [],
                 "scope": [
@@ -220,42 +194,24 @@
                 "observations": [
                   "README.md",
                   "desktop/macos/DarkmatterApp.swift",
-                  "desktop/macos/Info.plist",
-                  "web/morphogenesis/workspace_shell.js",
-                  "web/morphogenesis/workspace_mesh3d.js",
-                  "web/morphogenesis/workspace.css",
-                  "web/morphogenesis/workspace_webgl_fallback.test.mjs",
-                  "221 renderer tests passed. Initial renderer audit blocked the account URL. The fixed web destination now belongs to the desktop host. WebKit and Chromium fixture checks exercised eight target flows, eight Settings and synthetic voice flows and four native bridge simulations. Swift type checking and bundle property list lint passed. No real microphone, provider, payment or signed-in session exercised."
+                  "desktop/macos/test-updates.sh",
+                  "cmd/darkmatter/main.go",
+                  "cmd/darkmatter/desktop_resume_test.go",
+                  "Swift type checking and offline selection tests passed for stable version ordering, recipe mutation, unchanged digest, unsupported flags and air gap. Exact package handoff is a separate release check."
                 ],
                 "proof_refs": [
-                  "renderer",
-                  "swift-typecheck",
-                  "browser"
+                  "mac-selection",
+                  "swift-typecheck"
                 ],
                 "scope": [
-                  "Shared canvas keyboard targeting, horizontal trackpad orbit, full screen Mac Escape dismissal, help and tests",
+                  "Also allowlist desktop launch options in cmd/darkmatter/startDesktopPresentation to preserve selected paths and read-only mode without copying arbitrary process arguments. No credential or login changes.",
+                  "Mac desktop, tests and release documentation",
                   "root"
                 ],
                 "sequence": 5,
                 "validation_findings": [
-                  "Physical input, system permissions and user-specific voice availability require separate qualification."
+                  "Future package availability and active user state are outside offline selection coverage."
                 ]
-              },
-              {
-                "action": "trajectory.record",
-                "custody_event_id": "event:6",
-                "observations": [
-                  "Prior full proof stopped at scene p95 183.37 ms against unchanged 120 ms limit. No Go changes. Retain the original budget and remeasure in isolation. Chromium and WebKit confirmed no web link when local policy was unknown or air-gapped in four cases. Explicit web action, playback, review and stop passed twelve cases and all 221 renderer checks passed."
-                ],
-                "proof_refs": [
-                  "policy"
-                ],
-                "scope": [
-                  "Shared canvas keyboard targeting, horizontal trackpad orbit, full screen Mac Escape dismissal, help and tests",
-                  "root"
-                ],
-                "sequence": 6,
-                "validation_findings": []
               }
             ]
           }
@@ -264,38 +220,35 @@
       "declared_commands": [],
       "destination": "pull request",
       "evidence": [
-        "221 renderer tests passed. Initial renderer audit blocked the account URL. The fixed web destination now belongs to the desktop host. WebKit and Chromium fixture checks exercised eight target flows, eight Settings and synthetic voice flows and four native bridge simulations. Swift type checking and bundle property list lint passed. No real microphone, provider, payment or signed-in session exercised.",
-        "Prior full proof stopped at scene p95 183.37 ms against unchanged 120 ms limit. No Go changes. Retain the original budget and remeasure in isolation. Chromium and WebKit confirmed no web link when local policy was unknown or air-gapped in four cases. Explicit web action, playback, review and stop passed twelve cases and all 221 renderer checks passed."
+        "Swift type checking and offline selection tests passed for stable version ordering, recipe mutation, unchanged digest, unsupported flags and air gap. Exact package handoff is a separate release check."
       ],
       "inspected_files": [
-        "desktop/macos/DarkmatterApp.swift",
-        "web/morphogenesis/workspace_mesh3d.js",
-        "web/morphogenesis/workspace_shell.js"
+        "cmd/darkmatter/main.go",
+        "desktop/macos/DarkmatterApp.swift"
       ],
-      "intent_id": "intent:change_01MA4YTG0CDHJ8YXQ4ZZ55GYF0",
+      "intent_id": "intent:change_01MA518QHTZ0AX0S923QDWQ0X9",
       "modified_files": [
         "README.md",
+        "cmd/darkmatter/desktop_resume_test.go",
+        "cmd/darkmatter/main.go",
         "desktop/macos/DarkmatterApp.swift",
-        "desktop/macos/Info.plist",
-        "web/morphogenesis/workspace.css",
-        "web/morphogenesis/workspace_mesh3d.js",
-        "web/morphogenesis/workspace_shell.js",
-        "web/morphogenesis/workspace_webgl_fallback.test.mjs"
+        "desktop/macos/test-updates.sh"
       ],
       "next_transitions": [
         "Refine plan and declare falsifiable checks"
       ],
       "repo_scope": [
-        "Shared canvas keyboard targeting, horizontal trackpad orbit, full screen Mac Escape dismissal, help and tests",
+        "Also allowlist desktop launch options in cmd/darkmatter/startDesktopPresentation to preserve selected paths and read-only mode without copying arbitrary process arguments. No credential or login changes.",
+        "Mac desktop, tests and release documentation",
         "root"
       ],
-      "run_id": "branch_01MA4YTG4AQ0YZXBQF62SFRH5B",
+      "run_id": "branch_01MA518QNK71YC6EN1PPY8YCZX",
       "schema_version": "1.1.0",
       "shortcut_risk_signals": [],
-      "task_id": "code_01ma4ysrm3nq0zhm",
+      "task_id": "code_01ma5180q08sqp0z",
       "tool_calls": [],
       "unresolved_assumptions": [
-        "Physical input, system permissions and user-specific voice availability require separate qualification."
+        "Future package availability and active user state are outside offline selection coverage."
       ]
     }
   }

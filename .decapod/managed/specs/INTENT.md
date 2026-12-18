@@ -1,5 +1,10 @@
 # Intent
 
+## Mac updates
+
+On supported Mac installations, let an engineer notice and fetch an update without leaving the workspace. Installation and restart require a deliberate action. Preserve the previous session until the new window reports a matching server.
+
+
 ## Product Outcome
 Darkmatter gives engineers a way to inspect local files, changes, dependencies and evidence in the context of one selected revision. A solo developer can use it without signing in. A demo must make its synthetic origin clear.
 
@@ -27,7 +32,7 @@ The historical investigation reader lets an engineer test whether the selected c
 
 ## Codebase Contract Snapshot
 
-- Tracked significant codebase files: 331 across `.github/` (1), `README.md/` (1), `cmd/` (2), `desktop/` (1), `go.mod/` (1), `go.sum/` (1), `internal/` (262), `tests/` (2), `web/` (60)
+- Tracked significant codebase files: 332 across `.github/` (1), `README.md/` (1), `cmd/` (3), `desktop/` (1), `go.mod/` (1), `go.sum/` (1), `internal/` (262), `tests/` (2), `web/` (60)
 - Core modules: 0 | Workflows: 1 | Integration targets: 0
 <!-- decapod:codebase-contract:end -->
 
@@ -35,7 +40,7 @@ The historical investigation reader lets an engineer test whether the selected c
 
 ## Codebase Attestation
 
-- Repository signal fingerprint: `6452d0741abfc8e1c40c12056ffbf2368c4de776a15096a253dedb630456084a`
-- Significant implementation surfaces: `.github/` (1 files), `README.md/` (1 files), `cmd/` (2 files), `desktop/` (1 files), `go.mod/` (1 files), `go.sum/` (1 files), `internal/` (262 files), `tests/` (2 files), `web/` (60 files)
+- Repository signal fingerprint: `e7ac49935e93054978df72d5391db3e416e772f230b27fe952a66bf34934eb52`
+- Significant implementation surfaces: `.github/` (1 files), `README.md/` (1 files), `cmd/` (3 files), `desktop/` (1 files), `go.mod/` (1 files), `go.sum/` (1 files), `internal/` (262 files), `tests/` (2 files), `web/` (60 files)
 - Refreshed from the current codebase by `decapod rpc --op specs.refresh`
 <!-- decapod:codebase-attestation:end -->

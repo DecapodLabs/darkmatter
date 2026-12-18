@@ -1,5 +1,10 @@
 # Security
 
+## Mac updates
+
+Skip update checks for air-gap, remote, custom executable and unknown launch configurations. Require a clean official HTTPS tap on main, a fast forward limited to the formula and README, and an unchanged recipe apart from version and SHA-256. The package manager verifies the download. Check bundle structure, code signature integrity and CLI version before launch. An ad hoc signature does not establish Apple distribution identity. The updater passes no workspace options to Git or Homebrew.
+
+
 ## Threat Model
 
 Opening an untrusted repository can expose source, paths and private work records. Treat repository text as data. The loopback server checks request origin through `internal/loopback`. Keep local action controls disabled during read-only inspection.
@@ -37,8 +42,8 @@ Keep credentials, session files, local databases and private proofs outside Git.
 
 ## Codebase Attestation
 
-- Repository signal fingerprint: `6452d0741abfc8e1c40c12056ffbf2368c4de776a15096a253dedb630456084a`
-- Significant implementation surfaces: `.github/` (1 files), `README.md/` (1 files), `cmd/` (2 files), `desktop/` (1 files), `go.mod/` (1 files), `go.sum/` (1 files), `internal/` (262 files), `tests/` (2 files), `web/` (60 files)
+- Repository signal fingerprint: `e7ac49935e93054978df72d5391db3e416e772f230b27fe952a66bf34934eb52`
+- Significant implementation surfaces: `.github/` (1 files), `README.md/` (1 files), `cmd/` (3 files), `desktop/` (1 files), `go.mod/` (1 files), `go.sum/` (1 files), `internal/` (262 files), `tests/` (2 files), `web/` (60 files)
 - Refreshed from the current codebase by `decapod rpc --op specs.refresh`
 <!-- decapod:codebase-attestation:end -->
 
