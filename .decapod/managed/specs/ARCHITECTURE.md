@@ -117,7 +117,7 @@ A single `sharedAccessCoordinator` instance feeds the persistent Observer banner
 
 ## Codebase Attestation
 
-- Repository signal fingerprint: `9350a3a2cc19f80bdd217530e8b0bd317b8d1783e7ebb8b945c0632512faf88a`
+- Repository signal fingerprint: `9d118d99d551af545185ec9b009a2def9f3b1505ac70a0c5099e5017f9ec6aed`
 - Significant implementation surfaces: `.github/` (1 files), `README.md/` (1 files), `cmd/` (3 files), `desktop/` (1 files), `go.mod/` (1 files), `go.sum/` (1 files), `internal/` (268 files), `tests/` (2 files), `web/` (63 files)
 - Refreshed from the current codebase by `decapod rpc --op specs.refresh`
 <!-- decapod:codebase-attestation:end -->
@@ -148,3 +148,13 @@ The shell delegates target cycling to the active mesh controller. It ranks proje
 
 - **`web/morphogenesis/workspace_substrate.js`:** Adds `this.loadingRepoKey` (set on `loadRepo(key)` entry, cleared on completion/error, exposed in `getState()`).
 - **`web/morphogenesis/workspace_shell.js`:** Removes `#btn-shortcuts` from `pill-top-right`, adds `[data-settings-action="keybindings"]` inside `renderHostMenuPopover()`, and updates the `snap.loading` veil handler to match `meta?.repoKey || snap.loadingRepoKey || snap.repoKey` across both constellation and estate catalogs.
+
+## Threaded Agent Streams, Live Call & Spatial Context Architecture (`#64`)
+
+- **`web/morphogenesis/workspace_shell.js`:**
+  - Adds `uiState` fields `amnionCompact`, `voiceMode` (`latch` | `hold`), `liveCallActive`, `activeThreadIndex` (`0` = Thread 0, `1..9` = threaded agent streams), `activeThreadIntentId`, and `activeThreadTitle`.
+  - Adds `buildSpatialPromptContext()` reading `uiState.galaxyOrgFilter`, `currentRoutingRepoKey()`, `store.activeRepo`, and `store.selectedRecord` so `dispatchAmnionIntent` passes `thread_index`, `parent_intent_id`, `spatial_context`, and (for Thread 0) `active_threads` to `store.adapter.dispatchAmnionIntent`.
+  - Adds `selectBufferedDiscussion(slot)` / `cycleBufferedDiscussion()` / `syncActiveThreadBadge()` for tiling-WM-style stream switching (`⌘+1..9`, `⌘+Space`, `⌘+0`) without mutating 3D camera or pane state.
+  - Hardens `SpeechRecognition` lifecycle (`rec.lang`, `rec.interimResults = true`, Safari interim capture on `onend`, `describeSpeechError`) and adds `speakReply()` preferring `store.adapter.synthesizeSpeechONNX` before falling back to `window.speechSynthesis`.
+  - Moves View Layers shortcut to `Shift+V` and places `C`, `⌘C`, `V`, `⌘V`, `⌘1-⌘9`, and `⌘Space` at the top of `renderShortcutsModal()`.
+- **`web/morphogenesis/workspace.css`:** Adds `.amnion-horizon.is-compact`, `.dm-thread-badge`, `.dm-live-call-pill`, `.dm-stashed-slot`, and viewport clamping for bottom popovers.

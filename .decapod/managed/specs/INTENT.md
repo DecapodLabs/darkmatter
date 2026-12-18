@@ -64,7 +64,7 @@ When an Observer or a user lacking a required capability activates a restricted 
 
 ## Codebase Attestation
 
-- Repository signal fingerprint: `9350a3a2cc19f80bdd217530e8b0bd317b8d1783e7ebb8b945c0632512faf88a`
+- Repository signal fingerprint: `9d118d99d551af545185ec9b009a2def9f3b1505ac70a0c5099e5017f9ec6aed`
 - Significant implementation surfaces: `.github/` (1 files), `README.md/` (1 files), `cmd/` (3 files), `desktop/` (1 files), `go.mod/` (1 files), `go.sum/` (1 files), `internal/` (268 files), `tests/` (2 files), `web/` (63 files)
 - Refreshed from the current codebase by `decapod rpc --op specs.refresh`
 <!-- decapod:codebase-attestation:end -->
@@ -92,3 +92,10 @@ When an Observer or a user lacking a required capability activates a restricted 
 - **Clean top-right bar (`.pill-top-right`):** Removes the standalone gear/cog icon and the standalone moon/sun theme toggle (`#btn-theme`) from `.pill-top-right` while keeping the `T` keyboard shortcut active and synced. Moves the View Guide info button (`#btn-view-guide`) out of the bottom-right corner into `.pill-top-right` immediately to the left of the rightmost circular user avatar button (`#btn-host-menu`), with `#popover-view-guide` anchored cleanly below the top-right bar.
 - **User & Settings popup (`#popover-host-menu`):** Clicking the user avatar opens a compact account popup displaying identity (GitHub handle or local user + access tier pill), a `Light` / `Dark` / `System` appearance segmented control backed by a live `prefers-color-scheme` listener, a one-click `Settings` action, `Keyboard shortcuts`, and `Sign out` when signed in. Hosts can optionally set `openSettingsOnAvatarClick: true` to jump straight to Settings on avatar click.
 - **Structured 4-section Settings workspace (`#settings-backdrop` / `#settings-modal`):** Organizes Settings into `Account & Profile`, `Appearance & Theme`, `Workspace & Controls` (project folder, navigation/Amnion voice speeds, extensions, keyboard shortcuts reference), and `Darkmatter Pro & Billing` (per-repository enrollment, Contributor/Observer seat selection, explicit separation from model/provider spend, billing portal, and verified Observer role status / Contributor access requests) with Escape focus restoration and zero unsolicited billing or cloud network calls on open.
+
+## Threaded Agent Streams, Thread 0, `C`/`V`/`⌘C`/`⌘V` Live Call & Spatial Prompt Parameters (`#64`)
+
+- **Simplest human-to-AI interface:** `C` opens Amnion in minified compact mode (with `⤢` expand) targeting **Thread 0** by default; `⌘+C` (outside text inputs when nothing is selected) opens the full expanded Amnion chat interface; `V` triggers voice (configurable Hold push-to-talk or Tap latch in Settings, plus clickable `V` inside Amnion); `⌘+V` toggles **Live Call** mode (continuous voice turn-taking with local ONNX neural TTS adapter hook `synthesizeSpeechONNX` and browser speech fallback).
+- **Threaded Agent Streams (`#1..#9`) & Thread 0:** `⌘+1..9` targets a specific buffered agent stream directly (lighting up `#N · <thread title>` beside the mic pill without disturbing the 3D canvas), `⌘+Space` cycles linearly through streams (`#1 -> #2 -> ... -> Thread 0`), and `⌘+0` returns to **Thread 0**, the master orchestrator stream that carries visibility into all active threaded agent streams.
+- **Spatial selection as prompt parameters:** Zooming into and selecting an org, repository, or component/module automatically attaches structured `spatial_context` (`org`, `repo`, `component`) to every dispatched prompt so users never need to repeat the repository name.
+- **Audio reliability & bottom popover polish:** Fixes browser `SpeechRecognition` (`rec.lang`, `interimResults = true`, Safari `onend` interim transcript dispatch, actionable `onerror` messages) and clamps bottom popovers (`workspace.css`) cleanly within the viewport.

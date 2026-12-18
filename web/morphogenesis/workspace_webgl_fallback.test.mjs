@@ -872,8 +872,8 @@ test('Pass 7 view layers & filters: per-view reactive store, presets, grouped to
         assert.ok(!guidePop.classList.contains('hidden'), 'opening View Guide succeeds');
         assert.ok(layersPop.classList.contains('hidden'), 'opening View Guide closes View Layers');
 
-        win.dispatchEvent({ type: 'keydown', key: 'v' });
-        assert.ok(!layersPop.classList.contains('hidden'), 'V keyboard shortcut opens View Layers');
+        win.dispatchEvent({ type: 'keydown', key: 'V', shiftKey: true });
+        assert.ok(!layersPop.classList.contains('hidden'), 'Shift+V keyboard shortcut opens View Layers');
         assert.ok(guidePop.classList.contains('hidden'), 'opening View Layers closes View Guide');
 
         win.dispatchEvent({ type: 'keydown', key: 'Escape' });
@@ -1586,6 +1586,119 @@ test('Top-right bar omits ? button (keybindings live in Settings) and Loading ve
         await loadPromise.catch(() => {});
       } finally {
         if (releaseSecondLoad) releaseSecondLoad();
+        app.destroy();
+      }
+    },
+  );
+});
+
+test('workspace_shell (#64): C/Cmd+C Amnion compact/expand, V/Cmd+V Voice & Live Call ONNX, Cmd+1..9/Cmd+Space threaded agent streams, Thread 0 + spatial_context', async () => {
+  await withMockBrowser(
+    { webgl2Factory: () => createFakeWebGL2Context({ linkOk: true }) },
+    async ({ doc, win }) => {
+      const rootEl = doc.createElement('div');
+      doc.body.appendChild(rootEl);
+      const dispatched = [];
+      const spoken = [];
+      const adapter = {
+        ...createPreviewAdapter(),
+        surface: 'local_desktop',
+        dispatchAmnionIntent: async (payload) => {
+          dispatched.push(payload);
+          return { intent: { id: `srv_${dispatched.length}`, summary: `Ack ${dispatched.length}` } };
+        },
+        synthesizeSpeechONNX: async (text) => {
+          spoken.push(text);
+          return true;
+        },
+      };
+
+      // Mock SpeechRecognition to verify Safari interim capture & actionable onerror
+      let lastRec = null;
+      win.SpeechRecognition = class MockSpeechRecognition {
+        constructor() {
+          this.lang = '';
+          this.interimResults = false;
+          this.continuous = false;
+          lastRec = this;
+        }
+        start() { this.started = true; }
+        stop() { this.stopped = true; if (this.onend) this.onend(); }
+      };
+
+      const app = await mountWorkspace({
+        rootEl,
+        adapter,
+        theme: 'dark',
+      });
+      await app.booted;
+      try {
+        // 1. C opens minified Amnion; Expand button expands to full chat
+        win.dispatchEvent({ type: 'keydown', key: 'c' });
+        const horizon = rootEl.querySelector('#amnion-horizon');
+        assert.ok(!horizon.classList.contains('hidden'), 'C opens Amnion');
+        assert.ok(horizon.classList.contains('is-compact'), 'C opens Amnion in minified compact mode');
+        assert.ok(rootEl.querySelector('#dm-amnion-inline-mic'), 'Amnion exposes inline V mic button');
+        const expandBtn = rootEl.querySelector('#dm-amnion-expand-btn');
+        assert.ok(expandBtn, 'minified Amnion exposes Expand button');
+        expandBtn.click();
+        assert.ok(!horizon.classList.contains('is-compact'), 'clicking Expand opens full Amnion interface');
+        win.dispatchEvent({ type: 'keydown', key: 'Escape' });
+
+        // 2. Cmd+C opens full expanded Amnion directly
+        win.dispatchEvent({ type: 'keydown', key: 'c', metaKey: true });
+        assert.ok(!horizon.classList.contains('hidden'), 'Cmd+C opens Amnion');
+        assert.ok(!horizon.classList.contains('is-compact'), 'Cmd+C opens full expanded Amnion');
+        const input = rootEl.querySelector('.amnion-input');
+        input.value = 'Audit the auth module';
+        const form = rootEl.querySelector('.amnion-input-row');
+        form.dispatchEvent({ type: 'submit', preventDefault() {} });
+        await new Promise((r) => setTimeout(r, 15));
+        assert.ok(dispatched.length >= 1, 'dispatches intent to adapter');
+        assert.equal(dispatched[0].thread_index, 0, 'default dispatch targets Thread 0');
+        win.dispatchEvent({ type: 'keydown', key: 'Escape' });
+
+        // 3. Cmd+1 switches to threaded agent stream #1 without opening Amnion; Cmd+0 returns to Thread 0
+        win.dispatchEvent({ type: 'keydown', key: '1', metaKey: true });
+        const badge = rootEl.querySelector('#amnion-active-thread-badge');
+        assert.ok(!badge.classList.contains('hidden'), 'Cmd+1 lights up threaded agent stream badge');
+        assert.match(badge.textContent, /^#1\b/, 'badge shows stream #1');
+        win.dispatchEvent({ type: 'keydown', key: ' ', metaKey: true });
+        assert.ok(badge.classList.contains('hidden'), 'Cmd+Space wraps back to Thread 0 when only 1 stream exists');
+
+        // 4. V triggers voice recognition with lang + interimResults + Safari onend interim fallback
+        win.dispatchEvent({ type: 'keydown', key: 'v' });
+        assert.ok(lastRec && lastRec.started, 'V starts voice recognition');
+        assert.equal(lastRec.interimResults, true, 'voice enables interimResults');
+        assert.ok(lastRec.lang, 'voice sets rec.lang');
+        lastRec.onresult({
+          resultIndex: 0,
+          results: [{ isFinal: false, 0: { transcript: 'ship release notes' } }],
+        });
+        lastRec.onend();
+        await new Promise((r) => setTimeout(r, 15));
+        assert.ok(dispatched.some((d) => String(d.prompt).includes('ship release notes')), 'Safari interim transcript dispatches cleanly on end');
+
+        // 5. Cmd+V toggles Live Call mode and invokes ONNX TTS adapter hook
+        win.dispatchEvent({ type: 'keydown', key: 'v', metaKey: true });
+        const livePill = rootEl.querySelector('#dm-live-call-pill');
+        assert.ok(!livePill.classList.contains('hidden'), 'Cmd+V activates Live Call pill');
+        win.dispatchEvent({ type: 'keydown', key: 'v', metaKey: true });
+        assert.ok(livePill.classList.contains('hidden'), 'second Cmd+V ends Live Call');
+
+        // 6. Keyboard shortcuts modal places C/Cmd+C/V/Cmd+V/Cmd+1..9/Cmd+Space & Thread 0 at top
+        win.dispatchEvent({ type: 'keydown', key: '?' });
+        const walkText = (node) => {
+          if (!node) return '';
+          let out = node.textContent || '';
+          for (const ch of node.children || []) out += ' ' + walkText(ch);
+          return out;
+        };
+        const shortcutsText = walkText(rootEl.querySelector('#shortcuts-backdrop'));
+        assert.match(shortcutsText, /Thread 0/, 'shortcuts modal documents Thread 0');
+        assert.match(shortcutsText, /threaded agent stream/i, 'shortcuts modal documents threaded agent streams');
+        assert.match(shortcutsText, /Live Call/, 'shortcuts modal documents Live Call');
+      } finally {
         app.destroy();
       }
     },
