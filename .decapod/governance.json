@@ -46,6 +46,11 @@
       "id": "terminal-guide",
       "summary": "Document keyboard investigation in the terminal workspace",
       "input_digest": "sha256:8bcb1dc374ef3678ae7ddb06b7f29ebb0a36882842ad7ad67b7953bdd98211f7"
+    },
+    {
+      "id": "terminal-modules",
+      "summary": "Record reviewed terminal dependencies in the build inventory",
+      "input_digest": "sha256:e5959d0eb4d4ccbdb8cca96bd64a9a9b354cd5d88d879310ee2bacc20d21a6fb"
     }
   ],
   "intents": {
@@ -89,7 +94,7 @@
           "path": ".decapod/managed/specs/ARCHITECTURE.md",
           "reason": "The terminal renderer uses the existing read-only Model and projection. No new source or authority boundary.",
           "reviewed_code_fingerprint": "57fd8f82adce9f6608c62c4e471f113265288ad630319c2fce06fc2e05f11585",
-          "reviewed_diff_fingerprint": "a6e81a75e3f2b8871a5f2c780541a1c117ec72736c2dbf14b5824e6285152449",
+          "reviewed_diff_fingerprint": "f848668347eac59153c485913addd60a217bc44166c91c2ba8a82253bda47c7e",
           "spec_material_hash": "e66ab5868158a1a0a33f43044901b4e6b8fc59227954bca550b58c987b41a184"
         },
         {
@@ -97,7 +102,7 @@
           "path": ".decapod/managed/specs/INTERFACES.md",
           "reason": "Described keyboard controls, interactive terminal detection, narrow layout and the deterministic output boundary.",
           "reviewed_code_fingerprint": "57fd8f82adce9f6608c62c4e471f113265288ad630319c2fce06fc2e05f11585",
-          "reviewed_diff_fingerprint": "a6e81a75e3f2b8871a5f2c780541a1c117ec72736c2dbf14b5824e6285152449",
+          "reviewed_diff_fingerprint": "f848668347eac59153c485913addd60a217bc44166c91c2ba8a82253bda47c7e",
           "spec_material_hash": "28de245aeceedc4481ee319839feca7f172149727980d9932bd323568754f313"
         },
         {
@@ -105,7 +110,7 @@
           "path": ".decapod/managed/specs/OPERATIONS.md",
           "reason": "Go module dependencies and licenses are pinned with existing build and launch procedures. No new service or environment is required.",
           "reviewed_code_fingerprint": "57fd8f82adce9f6608c62c4e471f113265288ad630319c2fce06fc2e05f11585",
-          "reviewed_diff_fingerprint": "a6e81a75e3f2b8871a5f2c780541a1c117ec72736c2dbf14b5824e6285152449",
+          "reviewed_diff_fingerprint": "f848668347eac59153c485913addd60a217bc44166c91c2ba8a82253bda47c7e",
           "spec_material_hash": "efea9597f3c20d82f40697b040632e7e5d53f458c41f76fa8475742f3181f97d"
         },
         {
@@ -113,7 +118,7 @@
           "path": ".decapod/managed/specs/SECURITY.md",
           "reason": "Sanitize repository text before styling and constrain displayed widths. Terminal actions remain read-only. Tests include terminal escape input.",
           "reviewed_code_fingerprint": "57fd8f82adce9f6608c62c4e471f113265288ad630319c2fce06fc2e05f11585",
-          "reviewed_diff_fingerprint": "a6e81a75e3f2b8871a5f2c780541a1c117ec72736c2dbf14b5824e6285152449",
+          "reviewed_diff_fingerprint": "f848668347eac59153c485913addd60a217bc44166c91c2ba8a82253bda47c7e",
           "spec_material_hash": "c07ba6bb45b32e2647ecb3fc173c756a484cdaa6056dd4eded2e8fb181b8c9a2"
         }
       ],
@@ -125,16 +130,20 @@
       ],
       "unknowns": [],
       "unresolved_contradictions": [],
-      "updated_at": "1797600594Z"
+      "updated_at": "1797601119Z"
     },
     "trajectory": {
       "active_boundaries": [
         "Current claimed task and isolated work branch"
       ],
-      "artifact_hash": "sha256:574bdfced7bf3e103aad3a5a0284a0e26c95ec9a99eaf48be1a2a7ab489f3d6b",
+      "artifact_hash": "sha256:a6a45a351c4b93d541fc0f1f4d418d063c475cf8b68763d3f7d4e6636e74be66",
       "checks": [
         {
           "name": "interactive-pty",
+          "status": "passed"
+        },
+        {
+          "name": "module-verification",
           "status": "passed"
         },
         {
@@ -163,10 +172,17 @@
             "intent_id": "intent:change_01MA4N7H5G2TXRW3M4Y4X01WSG",
             "kind": "trajectory_step_recorded",
             "sequence": 4
+          },
+          {
+            "detail": "trajectory:branch_01MA4N7H94PRANM1V5B9AP0WN4",
+            "event_id": "event:5",
+            "intent_id": "intent:change_01MA4N7H5G2TXRW3M4Y4X01WSG",
+            "kind": "trajectory_step_recorded",
+            "sequence": 5
           }
         ],
         "knowledge_candidates": [],
-        "next_sequence": 4,
+        "next_sequence": 5,
         "schema_version": "1.1.0",
         "trajectories": {
           "branch_01MA4N7H94PRANM1V5B9AP0WN4": {
@@ -191,6 +207,21 @@
                 ],
                 "sequence": 4,
                 "validation_findings": []
+              },
+              {
+                "action": "trajectory.record",
+                "custody_event_id": "event:5",
+                "observations": [
+                  "Decapod required source inventory reconciliation after adding terminal dependencies. Reviewed workflow, packaging script and both module files. go mod verify passed. Only the source digest changed. Command contract and proof obligations remain identical."
+                ],
+                "proof_refs": [
+                  "module-verification"
+                ],
+                "scope": [
+                  "root"
+                ],
+                "sequence": 5,
+                "validation_findings": []
               }
             ]
           }
@@ -199,7 +230,8 @@
       "declared_commands": [],
       "destination": "pull request",
       "evidence": [
-        "CGO_ENABLED=0 go test ./internal/tui -count=1 passed including two pseudo-terminal exits, SIGWINCH, search, inspect, fixture, interrupted and ordinary mode restoration, Unicode, SQLite invariance and deterministic output."
+        "CGO_ENABLED=0 go test ./internal/tui -count=1 passed including two pseudo-terminal exits, SIGWINCH, search, inspect, fixture, interrupted and ordinary mode restoration, Unicode, SQLite invariance and deterministic output.",
+        "Decapod required source inventory reconciliation after adding terminal dependencies. Reviewed workflow, packaging script and both module files. go mod verify passed. Only the source digest changed. Command contract and proof obligations remain identical."
       ],
       "inspected_files": [
         "internal/tui/projection.go",
