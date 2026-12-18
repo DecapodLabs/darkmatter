@@ -1,7 +1,7 @@
 {
   "schema_version": "1.0.0",
   "baseline": {
-    "accepted_commit": "5424a635a6a34efc40a1b7da3fb69b28f334e8cb",
+    "accepted_commit": "8f64d04063f7e585f4846e008bd0f830a8b601bb",
     "unresolved": {
       "claim:client-readiness": {
         "falsifier": "Any failed command, missing required coverage, private payload or misrepresented preview",
@@ -16,14 +16,22 @@
     }
   },
   "change": {
-    "id": "change_01MA4X824DZH1F2SY20Y9NXHKC",
-    "base_commit": "5424a635a6a34efc40a1b7da3fb69b28f334e8cb",
+    "id": "change_01MA4YTG0CDHJ8YXQ4ZZ55GYF0",
+    "base_commit": "8f64d04063f7e585f4846e008bd0f830a8b601bb",
     "target_base": "origin/main"
   },
   "claims": {
-    "keys": {
-      "statement": "WASD pans the active workspace and Command-A opens Amnion on the canvas",
-      "falsifier": "Unmodified A opens a panel, editor Select All is intercepted or movement leaks to another pane",
+    "flight-target": {
+      "statement": "Keyboard selection follows visible targets in the active canvas and horizontal wheel input orbits without unintended zoom",
+      "falsifier": "Unintended navigation, captured typing, wrong target, lost isolate, or horizontal motion changing distance",
+      "status": "supported",
+      "proof_refs": [
+        "web/morphogenesis/workspace_webgl_fallback.test.mjs"
+      ]
+    },
+    "voice-settings": {
+      "statement": "Settings preserves host authority and speech runs only on explicit request with review and cancellation",
+      "falsifier": "Automatic microphone or billing launch, automatic submission, stale spoken responses or dropped host controls",
       "status": "supported",
       "proof_refs": [
         "web/morphogenesis/workspace_webgl_fallback.test.mjs"
@@ -32,13 +40,18 @@
   },
   "checkpoints": [
     {
-      "id": "workspace-flight",
-      "summary": "Fly the active camera and keep workspace controls anchored",
-      "input_digest": "sha256:214d4f9d34ef55a7e5315f0c02cf96e409d7b9e4c721809c9da90a8594ab02b0"
+      "id": "workspace-voice",
+      "summary": "Navigate targets, customize Flight and review spoken Amnion exchanges",
+      "input_digest": "sha256:825331a100237029799776f940e953828cfd56f4690ec5a3ebe1271df9eb3cf7"
+    },
+    {
+      "id": "workspace-policy",
+      "summary": "Require explicit local network policy before offering the desktop web handoff",
+      "input_digest": "sha256:2b43a8215f92c29f43e34f14a5ae30e5cb52a23794ca8b56526604bdacc3b48e"
     }
   ],
   "intents": {
-    "intent:change_01MA4X824DZH1F2SY20Y9NXHKC": {
+    "intent:change_01MA4YTG0CDHJ8YXQ4ZZ55GYF0": {
       "acceptance_criteria": [],
       "assumptions": [],
       "boundaries": [
@@ -48,14 +61,14 @@
         "root"
       ],
       "created_sequence": 1,
-      "id": "intent:change_01MA4X824DZH1F2SY20Y9NXHKC",
+      "id": "intent:change_01MA4YTG0CDHJ8YXQ4ZZ55GYF0",
       "instruction_origin": {
         "source_ref": "caller:unverified"
       },
       "out_of_scope": [],
       "proof_requirements": [],
-      "raw_intent": "Pan the active mesh with WASD and open Amnion with Command-A\n\nRelease plain A for camera movement, support Command-A on the visualization and keep Select All in editors. Exercise native and browser inputs without changing account or network controls.",
-      "refined_intent": "Pan the active mesh with WASD and open Amnion with Command-A\n\nRelease plain A for camera movement, support Command-A on the visualization and keep Select All in editors. Exercise native and browser inputs without changing account or network controls.",
+      "raw_intent": "Keyboard targeting and bidirectional cycling in galaxy and repository Flight",
+      "refined_intent": "Keyboard targeting and bidirectional cycling in galaxy and repository Flight",
       "status": "refined",
       "updated_sequence": 3
     }
@@ -68,66 +81,75 @@
       },
       "deferred_questions": [],
       "human_questions": [],
-      "intent": "Move the active camera with WASD and open Amnion with Command-A while protecting editing shortcuts",
+      "intent": "Select visible targets, orbit horizontally, dismiss panes in full screen, manage local settings, reach existing account controls and review dictated questions with optional two-speaker playback",
       "phases": [],
       "proof_hooks": [],
       "schema_version": "1.1.0",
       "spec_reviews": [
         {
-          "disposition": "unchanged_with_reason",
+          "disposition": "updated",
           "path": ".decapod/managed/specs/ARCHITECTURE.md",
-          "reason": "The existing active pane controller and spring camera handle keyboard input. No changes to the rendering topology.",
-          "reviewed_code_fingerprint": "744f5e3a3c7b3e953d7e732b4dfd2e5c8a38c585cdfb70390de6089853d3f746",
-          "reviewed_diff_fingerprint": "26c94854fec9d54574808633c4e1c7eba923f28111a351e3aadf30fc91311051",
-          "spec_material_hash": "e66ab5868158a1a0a33f43044901b4e6b8fc59227954bca550b58c987b41a184"
+          "reason": "Active pane targeting reuses existing selections and keeps reversible preview separate. Speech callbacks have limited lifetimes.",
+          "reviewed_code_fingerprint": "6452d0741abfc8e1c40c12056ffbf2368c4de776a15096a253dedb630456084a",
+          "reviewed_diff_fingerprint": "e07cef7d6b19126aacf4277990767326b3db68a296c5b86c7603554b69aac462",
+          "spec_material_hash": "b340a58751aacd95724fd6d46bd5cdb9f8e59cfef87ac86f98631cbb1d4e4765"
         },
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/INTERFACES.md",
-          "reason": "Specified keyboard flight, return pose, text selection, stable overlay positioning and build discovery.",
-          "reviewed_code_fingerprint": "744f5e3a3c7b3e953d7e732b4dfd2e5c8a38c585cdfb70390de6089853d3f746",
-          "reviewed_diff_fingerprint": "26c94854fec9d54574808633c4e1c7eba923f28111a351e3aadf30fc91311051",
-          "spec_material_hash": "9b27d5cc7729382e1e68feeda4b5d229339915d37602805ecb9cb6e9d2df108e"
+          "reason": "Specify brackets and Enter, horizontal orbit, Escape, session settings and spoken questions and answers.",
+          "reviewed_code_fingerprint": "6452d0741abfc8e1c40c12056ffbf2368c4de776a15096a253dedb630456084a",
+          "reviewed_diff_fingerprint": "e07cef7d6b19126aacf4277990767326b3db68a296c5b86c7603554b69aac462",
+          "spec_material_hash": "5bb5ff05f64c9eae5f5f2dc312755444de691c378e21d8e6c5e05ce0634eceae"
         },
         {
-          "disposition": "unchanged_with_reason",
+          "disposition": "updated",
           "path": ".decapod/managed/specs/OPERATIONS.md",
-          "reason": "Mac packaging already sets CFBundleVersion and hosted releases already supply release metadata.",
-          "reviewed_code_fingerprint": "744f5e3a3c7b3e953d7e732b4dfd2e5c8a38c585cdfb70390de6089853d3f746",
-          "reviewed_diff_fingerprint": "26c94854fec9d54574808633c4e1c7eba923f28111a351e3aadf30fc91311051",
-          "spec_material_hash": "d1dac66c5672abcd276e0cbf71f000ab0b4a2e39968d3d94076c216768bd8713"
+          "reason": "Document native bundle purpose strings and the distinction between simulated callbacks and physical audio.",
+          "reviewed_code_fingerprint": "6452d0741abfc8e1c40c12056ffbf2368c4de776a15096a253dedb630456084a",
+          "reviewed_diff_fingerprint": "e07cef7d6b19126aacf4277990767326b3db68a296c5b86c7603554b69aac462",
+          "spec_material_hash": "fdc974930d4c81dbfac751201d37c607020e63a9c0b2f091983e01f8bc3a1ccf"
         },
         {
-          "disposition": "unchanged_with_reason",
+          "disposition": "updated",
           "path": ".decapod/managed/specs/SECURITY.md",
-          "reason": "Native menu forwards a cancelable event with no payload. Build display uses only the bundle number or release label and requires no network access.",
-          "reviewed_code_fingerprint": "744f5e3a3c7b3e953d7e732b4dfd2e5c8a38c585cdfb70390de6089853d3f746",
-          "reviewed_diff_fingerprint": "26c94854fec9d54574808633c4e1c7eba923f28111a351e3aadf30fc91311051",
-          "spec_material_hash": "b6e817a36c922d3236c296cff210c606173b6a166f5439dbeb136fd9545fbd29"
+          "reason": "Require exact frame checks, an explicit native prompt and on-device dictation. Keep the account destination fixed and playback local.",
+          "reviewed_code_fingerprint": "6452d0741abfc8e1c40c12056ffbf2368c4de776a15096a253dedb630456084a",
+          "reviewed_diff_fingerprint": "e07cef7d6b19126aacf4277990767326b3db68a296c5b86c7603554b69aac462",
+          "spec_material_hash": "f9d64a593e0bf956da5c7795740d524a0209f5d28a4b09b635f40e6839016cb8"
         }
       ],
       "state": "APPROVED",
       "stop_conditions": [],
-      "title": "Workspace keyboard navigation",
+      "title": "Workspace flight, settings and spoken exchanges",
       "todo_ids": [
-        "fend_01ma4x7bhv5sx68t"
+        "code_01ma4ysrm3nq0zhm"
       ],
       "unknowns": [],
       "unresolved_contradictions": [],
-      "updated_at": "1797609134Z"
+      "updated_at": "1797611788Z"
     },
     "trajectory": {
       "active_boundaries": [
-        "Current claimed task and isolated work branch"
+        "Current claimed task and isolated work branch",
+        "No network or permission changes. Preserve F isolate, modifier keys, text editing and native sheet behavior."
       ],
-      "artifact_hash": "sha256:39f7168f1233daeb7910026da9260d391b61e63122f92f63c0c5b8c95a7d2d3b",
+      "artifact_hash": "sha256:cff9bf8414b18c80457b0e06e53fc45798c2caeb057d4555bd7e79fb393b6086",
       "checks": [
         {
           "name": "browser",
           "status": "passed"
         },
         {
+          "name": "policy",
+          "status": "passed"
+        },
+        {
           "name": "renderer",
+          "status": "passed"
+        },
+        {
+          "name": "swift-typecheck",
           "status": "passed"
         }
       ],
@@ -136,32 +158,46 @@
         "events": [
           {
             "event_id": "event:2",
-            "intent_id": "intent:change_01MA4X824DZH1F2SY20Y9NXHKC",
+            "intent_id": "intent:change_01MA4YTG0CDHJ8YXQ4ZZ55GYF0",
             "kind": "created",
             "sequence": 2
           },
           {
             "event_id": "event:3",
-            "intent_id": "intent:change_01MA4X824DZH1F2SY20Y9NXHKC",
+            "intent_id": "intent:change_01MA4YTG0CDHJ8YXQ4ZZ55GYF0",
             "kind": "refined",
             "sequence": 3
           },
           {
-            "detail": "trajectory:branch_01MA4X828SXY09KQT1AWYGFQ12",
+            "detail": "trajectory:branch_01MA4YTG4AQ0YZXBQF62SFRH5B",
             "event_id": "event:4",
-            "intent_id": "intent:change_01MA4X824DZH1F2SY20Y9NXHKC",
+            "intent_id": "intent:change_01MA4YTG0CDHJ8YXQ4ZZ55GYF0",
             "kind": "trajectory_step_recorded",
             "sequence": 4
+          },
+          {
+            "detail": "trajectory:branch_01MA4YTG4AQ0YZXBQF62SFRH5B",
+            "event_id": "event:5",
+            "intent_id": "intent:change_01MA4YTG0CDHJ8YXQ4ZZ55GYF0",
+            "kind": "trajectory_step_recorded",
+            "sequence": 5
+          },
+          {
+            "detail": "trajectory:branch_01MA4YTG4AQ0YZXBQF62SFRH5B",
+            "event_id": "event:6",
+            "intent_id": "intent:change_01MA4YTG0CDHJ8YXQ4ZZ55GYF0",
+            "kind": "trajectory_step_recorded",
+            "sequence": 6
           }
         ],
         "knowledge_candidates": [],
-        "next_sequence": 4,
+        "next_sequence": 6,
         "schema_version": "1.1.0",
         "trajectories": {
-          "branch_01MA4X828SXY09KQT1AWYGFQ12": {
+          "branch_01MA4YTG4AQ0YZXBQF62SFRH5B": {
             "evidence_only": true,
-            "id": "branch_01MA4X828SXY09KQT1AWYGFQ12",
-            "intent_id": "intent:change_01MA4X824DZH1F2SY20Y9NXHKC",
+            "id": "branch_01MA4YTG4AQ0YZXBQF62SFRH5B",
+            "intent_id": "intent:change_01MA4YTG0CDHJ8YXQ4ZZ55GYF0",
             "steps": [
               {
                 "action": "trajectory.record",
@@ -169,17 +205,56 @@
                 "observations": [
                   "web/morphogenesis/workspace_shell.js",
                   "web/morphogenesis/workspace_mesh3d.js",
-                  "desktop/macos/DarkmatterApp.swift",
-                  "220 renderer tests passed including the unchanged 550-project budget after an initial 155.5 ms miss. Chrome and WebKit on four synthetic local and hosted sizes verified held movement, blur, zoom, orbit, return, Command-A, text protection, stable inspector anchors, build labels and centered lenses. Swift typechecked for Mac arm64."
+                  "desktop/macos/DarkmatterApp.swift"
                 ],
-                "proof_refs": [
-                  "renderer",
-                  "browser"
-                ],
+                "proof_refs": [],
                 "scope": [
                   "root"
                 ],
                 "sequence": 4,
+                "validation_findings": []
+              },
+              {
+                "action": "trajectory.record",
+                "custody_event_id": "event:5",
+                "observations": [
+                  "README.md",
+                  "desktop/macos/DarkmatterApp.swift",
+                  "desktop/macos/Info.plist",
+                  "web/morphogenesis/workspace_shell.js",
+                  "web/morphogenesis/workspace_mesh3d.js",
+                  "web/morphogenesis/workspace.css",
+                  "web/morphogenesis/workspace_webgl_fallback.test.mjs",
+                  "221 renderer tests passed. Initial renderer audit blocked the account URL. The fixed web destination now belongs to the desktop host. WebKit and Chromium fixture checks exercised eight target flows, eight Settings and synthetic voice flows and four native bridge simulations. Swift type checking and bundle property list lint passed. No real microphone, provider, payment or signed-in session exercised."
+                ],
+                "proof_refs": [
+                  "renderer",
+                  "swift-typecheck",
+                  "browser"
+                ],
+                "scope": [
+                  "Shared canvas keyboard targeting, horizontal trackpad orbit, full screen Mac Escape dismissal, help and tests",
+                  "root"
+                ],
+                "sequence": 5,
+                "validation_findings": [
+                  "Physical input, system permissions and user-specific voice availability require separate qualification."
+                ]
+              },
+              {
+                "action": "trajectory.record",
+                "custody_event_id": "event:6",
+                "observations": [
+                  "Prior full proof stopped at scene p95 183.37 ms against unchanged 120 ms limit. No Go changes. Retain the original budget and remeasure in isolation. Chromium and WebKit confirmed no web link when local policy was unknown or air-gapped in four cases. Explicit web action, playback, review and stop passed twelve cases and all 221 renderer checks passed."
+                ],
+                "proof_refs": [
+                  "policy"
+                ],
+                "scope": [
+                  "Shared canvas keyboard targeting, horizontal trackpad orbit, full screen Mac Escape dismissal, help and tests",
+                  "root"
+                ],
+                "sequence": 6,
                 "validation_findings": []
               }
             ]
@@ -189,27 +264,39 @@
       "declared_commands": [],
       "destination": "pull request",
       "evidence": [
-        "220 renderer tests passed including the unchanged 550-project budget after an initial 155.5 ms miss. Chrome and WebKit on four synthetic local and hosted sizes verified held movement, blur, zoom, orbit, return, Command-A, text protection, stable inspector anchors, build labels and centered lenses. Swift typechecked for Mac arm64."
+        "221 renderer tests passed. Initial renderer audit blocked the account URL. The fixed web destination now belongs to the desktop host. WebKit and Chromium fixture checks exercised eight target flows, eight Settings and synthetic voice flows and four native bridge simulations. Swift type checking and bundle property list lint passed. No real microphone, provider, payment or signed-in session exercised.",
+        "Prior full proof stopped at scene p95 183.37 ms against unchanged 120 ms limit. No Go changes. Retain the original budget and remeasure in isolation. Chromium and WebKit confirmed no web link when local policy was unknown or air-gapped in four cases. Explicit web action, playback, review and stop passed twelve cases and all 221 renderer checks passed."
       ],
       "inspected_files": [
         "desktop/macos/DarkmatterApp.swift",
         "web/morphogenesis/workspace_mesh3d.js",
         "web/morphogenesis/workspace_shell.js"
       ],
-      "intent_id": "intent:change_01MA4X824DZH1F2SY20Y9NXHKC",
-      "modified_files": [],
+      "intent_id": "intent:change_01MA4YTG0CDHJ8YXQ4ZZ55GYF0",
+      "modified_files": [
+        "README.md",
+        "desktop/macos/DarkmatterApp.swift",
+        "desktop/macos/Info.plist",
+        "web/morphogenesis/workspace.css",
+        "web/morphogenesis/workspace_mesh3d.js",
+        "web/morphogenesis/workspace_shell.js",
+        "web/morphogenesis/workspace_webgl_fallback.test.mjs"
+      ],
       "next_transitions": [
         "Refine plan and declare falsifiable checks"
       ],
       "repo_scope": [
+        "Shared canvas keyboard targeting, horizontal trackpad orbit, full screen Mac Escape dismissal, help and tests",
         "root"
       ],
-      "run_id": "branch_01MA4X828SXY09KQT1AWYGFQ12",
+      "run_id": "branch_01MA4YTG4AQ0YZXBQF62SFRH5B",
       "schema_version": "1.1.0",
       "shortcut_risk_signals": [],
-      "task_id": "fend_01ma4x7bhv5sx68t",
+      "task_id": "code_01ma4ysrm3nq0zhm",
       "tool_calls": [],
-      "unresolved_assumptions": []
+      "unresolved_assumptions": [
+        "Physical input, system permissions and user-specific voice availability require separate qualification."
+      ]
     }
   }
 }

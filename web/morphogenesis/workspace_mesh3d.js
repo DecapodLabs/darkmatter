@@ -2495,7 +2495,7 @@ export function mountMesh3DView(containerEl, store, paneId, options = {}) {
   glCanvas.className = 'mesh-gl-canvas';
   glCanvas.tabIndex = 0;
   glCanvas.setAttribute('aria-label', 'Spatial mesh');
-  glCanvas.setAttribute('aria-description', 'With a component selected, use Option and arrow keys to move it for inspection. Add Shift to rotate. Option and Page Up or Page Down adjusts depth. Option and Backspace returns it to its place.');
+  glCanvas.setAttribute('aria-description', 'Use brackets to browse targets and Enter to select. With a component selected, use Option and arrow keys to move it for inspection. Add Shift to rotate. Option and Page Up or Page Down adjusts depth. Option and Backspace returns it to its place.');
   glCanvas.style.cssText =
     'position:absolute;inset:0;width:100%;height:100%;display:block;cursor:grab;touch-action:none;';
 
@@ -8168,6 +8168,68 @@ export function mountMesh3DView(containerEl, store, paneId, options = {}) {
   }
 
   let flightOrigin = null;
+  // Keep preview separate from pointer picking and committed inspector selection.
+  const marker = document.createElement('div');
+  marker.className = 'mesh-key-target';
+  marker.setAttribute('role', 'status');
+  marker.setAttribute('aria-atomic', 'true');
+  containerEl.appendChild(marker);
+  let target = null;
+
+  function clearTarget() {
+    if (!target) return false;
+    target = null;
+    marker.textContent = '';
+    return true;
+  }
+
+  function targetPoint(item) {
+    const pos = item.star ? item.star.pos : pickWorldPos.get(item.geometry.pickId) || item.geometry.origin;
+    const p = projectPoint(pos, cam.viewProj, cssW, cssH);
+    return p.visible && p.x >= 0 && p.x <= cssW && p.y >= 0 && p.y <= cssH ? p : null;
+  }
+
+  function paintTarget() {
+    if (!target) return;
+    const valid = target.star ? galaxyStarByPickId.get(target.id) === target.star :
+      inspectionGeometry.get(target.id) === target.geometry;
+    const p = valid && store.activePaneId === paneId && target.scope === flightScope() && targetPoint(target);
+    if (!p) return clearTarget();
+    marker.style.left = p.x + 'px';
+    marker.style.top = p.y + 'px';
+    marker.style.setProperty('--label-offset', (Math.max(0, Math.min(cssW - 240, p.x - 120)) - p.x) + 'px');
+    marker.style.setProperty('--label-top', p.y > cssH - 85 ? '-52px' : '26px');
+  }
+
+  function browseTarget(direction) {
+    if (destroyed || inspectionDrag || !cssW || !cssH) return;
+    const galaxy = currentMode === 'galaxy_constellation';
+    const items = [];
+    for (const [id, value] of galaxy ? galaxyStarByPickId : inspectionGeometry) {
+      const item = galaxy ? { id, star: value } : { id, geometry: value };
+      const p = targetPoint(item);
+      if (p) items.push({ ...item, distance: Math.hypot(p.x - cssW / 2, p.y - cssH / 2) });
+    }
+    if (!items.length) return clearTarget();
+    items.sort((a, b) => a.distance - b.distance || String(a.id).localeCompare(String(b.id)));
+    const prev = items.findIndex(item => item.id === target?.id);
+    const index = prev < 0 ? 0 : (prev + direction + items.length) % items.length;
+    target = { ...items[index], scope: flightScope() };
+    marker.textContent = (index + 1) + ' / ' + items.length + ' · ' +
+      (target.star?.shortName || target.id) + ' · Enter';
+    paintTarget();
+  }
+
+  function activateTarget() {
+    paintTarget();
+    if (!target) return browseTarget(1);
+    const item = target;
+    clearTarget();
+    if (item.star) return diveIntoStar(item.star);
+    const record = store.registry.resolve(item.geometry.pickId);
+    if (record?.metadata?.componentId === item.id) store.selectRecord(record);
+  }
+
   function flightScope() {
     const pane = store.getPane(paneId);
     return JSON.stringify([store.model?.repoKey, store.model?.headSha, pane?.sliceId, pane?.epochId, currentMode]);
@@ -8187,7 +8249,7 @@ export function mountMesh3DView(containerEl, store, paneId, options = {}) {
     const scope = flightScope();
     if (flightOrigin?.scope !== scope) flightOrigin = { scope, pose: getCameraPose(), preset: activeCameraPresetId };
     notifyCameraPreset(null);
-    const step = dt * (held('z') ? 0.22 : held('shift') ? 2.4 : 1);
+    const step = dt * (options.flightSpeed?.() ?? 1) * (held('z') ? 0.22 : held('shift') ? 2.4 : 1);
     const speed = cam.dist * 0.56 * step / Math.max(1, Math.hypot(x, y));
     const c = Math.cos(cam.yaw), s = Math.sin(cam.yaw), q = Math.sin(cam.pitch);
     cam.tTarget[0] += speed * (x * c - y * s * q);
@@ -8216,6 +8278,7 @@ export function mountMesh3DView(containerEl, store, paneId, options = {}) {
     const timeSec = (ts - startTs) * 0.001;
     renderWebGL(timeSec, dt);
     renderHud(timeSec);
+    paintTarget();
 
     rafId = window.requestAnimationFrame(renderFrame);
   }
@@ -8293,6 +8356,7 @@ export function mountMesh3DView(containerEl, store, paneId, options = {}) {
   }
 
   function onPointerDown(ev) {
+    clearTarget();
     if (destroyed || inspectionDrag) return;
     store.setActivePane(paneId);
     const rect = glCanvas.getBoundingClientRect();
@@ -8715,6 +8779,13 @@ export function mountMesh3DView(containerEl, store, paneId, options = {}) {
         store.setInspectionFrame(paneId, componentId, pose, basis);
         return;
       }
+    }
+    // Route the dominant axis only. Pinch events and modifier gestures retain zoom.
+    if (!ev.ctrlKey && !ev.metaKey && !ev.altKey && !ev.shiftKey &&
+        Math.abs(ev.deltaX) > Math.abs(ev.deltaY)) {
+      const pixels = Math.abs(ev.deltaX) * (ev.deltaMode === 1 ? 16 : ev.deltaMode === 2 ? cssW : 1);
+      flyCamera(new Set([ev.deltaX < 0 ? 'ccw' : 'cw']), Math.min(pixels, 120) / 320);
+      return;
     }
     const zoomSens = ev.shiftKey ? 0.00044 : 0.00125;
     const factor = Math.exp(ev.deltaY * zoomSens);
@@ -9161,6 +9232,7 @@ export function mountMesh3DView(containerEl, store, paneId, options = {}) {
     }
 
     if (glCanvas.parentNode === containerEl) containerEl.removeChild(glCanvas);
+    if (marker.parentNode === containerEl) containerEl.removeChild(marker);
     if (hudCanvas.parentNode === containerEl) containerEl.removeChild(hudCanvas);
   }
 
@@ -9178,6 +9250,7 @@ export function mountMesh3DView(containerEl, store, paneId, options = {}) {
     focusGalaxyStar,
     focusPrimitiveById,
     flyCamera,
+    browseTarget, activateTarget, clearTarget,
     returnFromFlight,
     getCameraPose,
     restoreCameraPose,
