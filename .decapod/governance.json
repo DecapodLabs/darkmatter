@@ -57,6 +57,11 @@
       "id": "local-team-sharing-desktop-readme-reviews",
       "summary": "Bind the current spec reviews to the accepted desktop documentation.",
       "input_digest": "sha256:1e8c0cf1dc85f1a769c5035d060c6395f6c423b306d5cf7d45c53c654c056d5a"
+    },
+    {
+      "id": "local-team-sharing-hosted-workspace-copy",
+      "summary": "Clarify that the paid plan covers access to the hosted team workspace inside the expanded explanation.",
+      "input_digest": "sha256:5f6c8d0710289b6ec6bd96301d69b466d0261dc1507b9cc900eb446e78aab383"
     }
   ],
   "intents": {
@@ -93,7 +98,7 @@
       },
       "deferred_questions": [],
       "human_questions": [],
-      "intent": "Keep local inspection available without an account. Integrate the reviewed local team sharing explanation and let the local HTTP adapter own the optional fixed outbound information link. Preserve the offline renderer audit and local sample when the link is unavailable.",
+      "intent": "Keep local inspection available without an account. Explain the optional shared workspace in the local client and make clear that the paid plan covers access to the hosted team workspace. Keep the example and navigation behavior intact.",
       "phases": [],
       "proof_hooks": [
         "decapod validate",
@@ -104,25 +109,25 @@
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/ARCHITECTURE.md",
-          "reason": "The local adapter owns the optional outbound destination and the dialog uses its built-in offline sample.",
-          "reviewed_code_fingerprint": "b88cf180381db9d8c3e9da9202ad58d05023701b429b646466ae9937038861cd",
-          "reviewed_diff_fingerprint": "e033c1193ff989e62f81b3b71f2f4bf9c5f34289b1269c07f9e8c70dd9553a47",
+          "reason": "The local adapter owns the fixed optional destination and the renderer still owns the disclosure copy and sample.",
+          "reviewed_code_fingerprint": "d082140553d6c19efd5a34f25cfab691a251d94d2f68baec20d9ec4905eb8b85",
+          "reviewed_diff_fingerprint": "5908f8379bd7bbf0dda13df7f4290c3476bc761ce5920a268e53342e06f6b2a0",
           "spec_material_hash": "c413f90051f64e9452bd08bead97e163de31702bf53969cea0f24f68c3d36a19"
         },
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/INTERFACES.md",
-          "reason": "The local navigation boundary and optional fixed destination match the preserved client behavior and are consistent with the accepted desktop guide.",
-          "reviewed_code_fingerprint": "b88cf180381db9d8c3e9da9202ad58d05023701b429b646466ae9937038861cd",
-          "reviewed_diff_fingerprint": "e033c1193ff989e62f81b3b71f2f4bf9c5f34289b1269c07f9e8c70dd9553a47",
+          "reason": "The external action remains explicit, and the hosted workspace description is available only after expanding Learn more.",
+          "reviewed_code_fingerprint": "d082140553d6c19efd5a34f25cfab691a251d94d2f68baec20d9ec4905eb8b85",
+          "reviewed_diff_fingerprint": "5908f8379bd7bbf0dda13df7f4290c3476bc761ce5920a268e53342e06f6b2a0",
           "spec_material_hash": "8ae247b02c72fe5c1818f4dfeae9b9e3779f220f3f0fe663a326af724e24870d"
         },
         {
           "disposition": "unchanged_with_reason",
           "path": ".decapod/managed/specs/SECURITY.md",
-          "reason": "The local adapter uses a fixed public link without selected context or credentials. The accepted documentation does not change execution or sharing authority.",
-          "reviewed_code_fingerprint": "b88cf180381db9d8c3e9da9202ad58d05023701b429b646466ae9937038861cd",
-          "reviewed_diff_fingerprint": "e033c1193ff989e62f81b3b71f2f4bf9c5f34289b1269c07f9e8c70dd9553a47",
+          "reason": "The copy changes no identity conditions, data access, destination, authority or storage.",
+          "reviewed_code_fingerprint": "d082140553d6c19efd5a34f25cfab691a251d94d2f68baec20d9ec4905eb8b85",
+          "reviewed_diff_fingerprint": "5908f8379bd7bbf0dda13df7f4290c3476bc761ce5920a268e53342e06f6b2a0",
           "spec_material_hash": "c07ba6bb45b32e2647ecb3fc173c756a484cdaa6056dd4eded2e8fb181b8c9a2"
         }
       ],
@@ -134,7 +139,7 @@
       ],
       "unknowns": [],
       "unresolved_contradictions": [],
-      "updated_at": "1797600611Z"
+      "updated_at": "1797601224Z"
     },
     "trajectory": {
       "active_boundaries": [

@@ -71,8 +71,8 @@ test('paid-feature information stays inside Learn more and resets closed on ever
   const dialog = body.find(node => node.id === 'dm-local-team-sharing');
   const details = body.find(node => node.tag === 'details');
   const paidDetail = details.find(node => node.id === 'dm-team-sharing-paid-detail');
-  assert.equal(paidDetail.textContent, 'Online team sharing is a paid feature.');
-  assert.equal(dialog.children.some(node => node.textContent.includes('paid feature')), false);
+  assert.equal(paidDetail.textContent, 'Personal work is free. With Darkmatter Pro, you pay for access to your team’s hosted workspace.');
+  assert.equal(dialog.children.some(node => node.textContent.includes('Darkmatter Pro')), false);
 
   const trigger = new Node('button');
   disclosure.open(trigger);

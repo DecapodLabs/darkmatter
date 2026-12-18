@@ -23,7 +23,7 @@ export function createLocalTeamSharing(doc, hostAdapter) {
   );
   details.append(
     learn,
-    make('p', 'dm-team-sharing-paid-detail', 'Online team sharing is a paid feature.'),
+    make('p', 'dm-team-sharing-paid-detail', 'Personal work is free. With Darkmatter Pro, you pay for access to your team’s hosted workspace.'),
     sample,
     make('p', '', 'If you choose to connect a repository online, you review what to share and who can read it before sharing begins.'),
   );
