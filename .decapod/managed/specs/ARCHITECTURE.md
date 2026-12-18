@@ -12,6 +12,10 @@ web/embed.go defines the assets compiled into the executable.
 internal/sqliteadapter reads local evidence.
 internal/manifold derives relationships for the workspace.
 
+## Local workspace disclosure
+
+The local renderer supplies an optional dialog callback. The shared controller exposes contextual controls when that callback is present. The dialog uses a built-in example and maintains its own navigation and focus. It can open without reading repository records or making an external request. The local HTTP adapter supplies the optional outbound destination, and the renderer keeps the sample available when the adapter omits it.
+
 ## Topology
 ```text
 Browser workspace
@@ -81,7 +85,7 @@ History uses the same file-to-component classifier as the selected tree. A strea
 
 ## Codebase Attestation
 
-- Repository signal fingerprint: `744f5e3a3c7b3e953d7e732b4dfd2e5c8a38c585cdfb70390de6089853d3f746`
-- Significant implementation surfaces: `.github/` (1 files), `README.md/` (1 files), `cmd/` (2 files), `desktop/` (1 files), `go.mod/` (1 files), `go.sum/` (1 files), `internal/` (262 files), `tests/` (2 files), `web/` (60 files)
+- Repository signal fingerprint: `bdb73e76b010841b5ee35e83667366e7e6b1b7068f99d0d54142788fd20bd209`
+- Significant implementation surfaces: `.github/` (1 files), `README.md/` (1 files), `cmd/` (2 files), `desktop/` (1 files), `go.mod/` (1 files), `go.sum/` (1 files), `internal/` (262 files), `tests/` (2 files), `web/` (61 files)
 - Refreshed from the current codebase by `decapod rpc --op specs.refresh`
 <!-- decapod:codebase-attestation:end -->

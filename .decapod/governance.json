@@ -1,7 +1,7 @@
 {
   "schema_version": "1.0.0",
   "baseline": {
-    "accepted_commit": "5424a635a6a34efc40a1b7da3fb69b28f334e8cb",
+    "accepted_commit": "b622dc2f7f49d7cff5054342c380d6f43ef859d7",
     "unresolved": {
       "claim:client-readiness": {
         "falsifier": "Any failed command, missing required coverage, private payload or misrepresented preview",
@@ -16,46 +16,136 @@
     }
   },
   "change": {
-    "id": "change_01MA4X824DZH1F2SY20Y9NXHKC",
-    "base_commit": "5424a635a6a34efc40a1b7da3fb69b28f334e8cb",
+    "id": "change_01MA4GD421PAAATFYQTAKSNDA7",
+    "base_commit": "b622dc2f7f49d7cff5054342c380d6f43ef859d7",
     "target_base": "origin/main"
   },
   "claims": {
-    "keys": {
-      "statement": "WASD pans the active workspace and Command-A opens Amnion on the canvas",
-      "falsifier": "Unmodified A opens a panel, editor Select All is intercepted or movement leaks to another pane",
-      "status": "supported",
-      "proof_refs": [
-        "web/morphogenesis/workspace_webgl_fallback.test.mjs"
-      ]
+    "local-disclosure-boundary": {
+      "statement": "The local workspace can explain team sharing before making any external navigation, and ordinary local inspection remains available.",
+      "falsifier": "Opening or dismissing the local disclosure initiates external navigation, or the explicit external control transfers repository context.",
+      "status": "open"
     }
   },
   "checkpoints": [
     {
-      "id": "workspace-flight",
-      "summary": "Fly the active camera and keep workspace controls anchored",
-      "input_digest": "sha256:214d4f9d34ef55a7e5315f0c02cf96e409d7b9e4c721809c9da90a8594ab02b0"
+      "id": "local-team-sharing-integration",
+      "summary": "Integrate the reviewed local sharing disclosure and verify its navigation boundary.",
+      "input_digest": "sha256:424504964ce024fab6549e60dc7a60c515e76be4692e70133a0d801bd21dd7ad"
+    },
+    {
+      "id": "local-team-sharing-navigation-boundary",
+      "summary": "Keep deliberate outbound navigation in the local-only host adapter and preserve the offline renderer gate.",
+      "input_digest": "sha256:df35694bcefb558b19e182e0857f4e3a9d04ad45158e142ac1d3108239a10360"
+    },
+    {
+      "id": "local-team-sharing-readme-reconcile",
+      "summary": "merge: reconcile origin/main (39db203266bd) managed spec projections and governance journal",
+      "input_digest": "sha256:9fd20e22873708d280ae1e6439bcbe18b5c536b5b2de2b33f9bbdb608b79ad77"
+    },
+    {
+      "id": "local-team-sharing-readme-reviews",
+      "summary": "Record current spec reviews against the accepted README and screenshot update.",
+      "input_digest": "sha256:bdc49c824882a9919d3060fdce3a1dd884d8acb922e26eeda7f3f1a256daef36"
+    },
+    {
+      "id": "local-team-sharing-desktop-readme-reconcile",
+      "summary": "merge: reconcile origin/main (3cdbf7bd657c) managed spec projections and governance journal",
+      "input_digest": "sha256:5380b29d9155f8cc3f02630366882a82273625aeec0323ddc42d92d330d50b6a"
+    },
+    {
+      "id": "local-team-sharing-desktop-readme-reviews",
+      "summary": "Bind the current spec reviews to the accepted desktop documentation.",
+      "input_digest": "sha256:1e8c0cf1dc85f1a769c5035d060c6395f6c423b306d5cf7d45c53c654c056d5a"
+    },
+    {
+      "id": "local-team-sharing-hosted-workspace-copy",
+      "summary": "Clarify that the paid plan covers access to the hosted team workspace inside the expanded explanation.",
+      "input_digest": "sha256:5f6c8d0710289b6ec6bd96301d69b466d0261dc1507b9cc900eb446e78aab383"
+    },
+    {
+      "id": "local-team-sharing-terminal-reconcile",
+      "summary": "merge: reconcile origin/main (4986792f0904) managed spec projections and governance journal",
+      "input_digest": "sha256:64e35ce8f904024ceed35b8d005d4d83d2891943f87b60522df317ae77822b72"
+    },
+    {
+      "id": "local-team-sharing-terminal-reviews",
+      "summary": "Bind the local disclosure reviews to the accepted terminal workspace update.",
+      "input_digest": "sha256:f55aa6d486ebae83fa06e3308cb579560f1263d2d5fe3aa6d54465b3306e4543"
+    },
+    {
+      "id": "local-team-sharing-all-workspaces-reconcile",
+      "summary": "merge: reconcile origin/main (c44f092728b2) managed spec projections and governance journal",
+      "input_digest": "sha256:ce8f01372be98c9e0999db5be1daa5a2b461cb5dc398130d0e2ea569b6d2a0c7"
+    },
+    {
+      "id": "local-team-sharing-all-workspaces-reviews",
+      "summary": "Bind the local team sharing reviews to the accepted workspace startup update.",
+      "input_digest": "sha256:3a5d123daf023ad761400dbfecec3772b81e04a96eed51b082fd4e872bbab70e"
+    },
+    {
+      "id": "local-team-sharing-settings-reconcile",
+      "summary": "merge: reconcile origin/main (a8fca10bf2c8) managed spec projections and governance journal",
+      "input_digest": "sha256:b676da373cdc46c8947b7e5699b9e13143ebc5a58433812cd3ac509d65e0a3c4"
+    },
+    {
+      "id": "local-team-sharing-settings-reviews",
+      "summary": "Bind the local team sharing reviews to the accepted Settings update.",
+      "input_digest": "sha256:ef5ac558a013691ca578490e043511fae50ea436759bab5eee23cbba635d07ac"
+    },
+    {
+      "id": "local-team-sharing-settings-composition",
+      "summary": "Retain local Settings defaults alongside supplied Sharing actions and preserve the hosted Settings contract.",
+      "input_digest": "sha256:fac0a3d4cc2e470cb4b212d66bba8b0854645090a139c5aa45db6ebff6b05345"
+    },
+    {
+      "id": "local-team-sharing-settings-audit",
+      "summary": "Retain the original signed-out predicate and its existing source assertion.",
+      "input_digest": "sha256:057cab4df0490a94e3f02588aa7bc1ef7f70459653c7d02568ad1ca0c6118993"
+    },
+    {
+      "id": "local-team-sharing-run-evidence-reconcile",
+      "summary": "merge: reconcile origin/main (5424a635a6a3) managed spec projections and governance journal",
+      "input_digest": "sha256:da2a3bb8008ab26ef185ad9e03ae88f47745c98d927ff5874c1681dc9129c4a9"
+    },
+    {
+      "id": "local-team-sharing-run-evidence-reviews",
+      "summary": "Bind the local sharing reviews to the accepted run evidence rendering update.",
+      "input_digest": "sha256:b3b58fb4cb6bfa7c7d68b01e864a2cb14d187e12ed2d410979e8ec4d1c7aa1a4"
+    },
+    {
+      "id": "local-team-sharing-flight-reconcile",
+      "summary": "merge: reconcile origin/main (8f64d04063f7) managed spec projections and governance journal",
+      "input_digest": "sha256:5d4056deddbf49809553438b205ea628ae9fe1ed58cead4b6be3a06f0ca0fd6b"
+    },
+    {
+      "id": "local-team-sharing-flight-reviews",
+      "summary": "Bind the local disclosure reviews to the accepted Flight workspace update.",
+      "input_digest": "sha256:50d3798cb6b4c5d2c286c01f304bc96a5505df2d76998933e5661e64d716665b"
     }
   ],
   "intents": {
-    "intent:change_01MA4X824DZH1F2SY20Y9NXHKC": {
+    "intent:change_01MA4GD421PAAATFYQTAKSNDA7": {
       "acceptance_criteria": [],
       "assumptions": [],
       "boundaries": [
         "Current claimed task and isolated work branch"
       ],
       "constraints": [
-        "root"
+        "web/morphogenesis/local_team_sharing.test.mjs",
+        "web/morphogenesis/renderer.js",
+        "web/morphogenesis/superstructure_controller.js",
+        "web/morphogenesis/workspace.css"
       ],
       "created_sequence": 1,
-      "id": "intent:change_01MA4X824DZH1F2SY20Y9NXHKC",
+      "id": "intent:change_01MA4GD421PAAATFYQTAKSNDA7",
       "instruction_origin": {
         "source_ref": "caller:unverified"
       },
       "out_of_scope": [],
       "proof_requirements": [],
-      "raw_intent": "Pan the active mesh with WASD and open Amnion with Command-A\n\nRelease plain A for camera movement, support Command-A on the visualization and keep Select All in editors. Exercise native and browser inputs without changing account or network controls.",
-      "refined_intent": "Pan the active mesh with WASD and open Amnion with Command-A\n\nRelease plain A for camera movement, support Command-A on the visualization and keep Select All in editors. Exercise native and browser inputs without changing account or network controls.",
+      "raw_intent": "Reconcile local workspace team sharing disclosure\n\nPort the reviewed offline explanation and gated link to the accepted client, then verify local workspace behavior.",
+      "refined_intent": "Reconcile local workspace team sharing disclosure\n\nPort the reviewed offline explanation and gated link to the accepted client, then verify local workspace behavior.",
       "status": "refined",
       "updated_sequence": 3
     }
@@ -63,151 +153,100 @@
   "sections": {
     "plan": {
       "constraints": {
-        "file_touch_budget": null,
+        "file_touch_budget": 17,
         "forbidden_paths": []
       },
       "deferred_questions": [],
       "human_questions": [],
-      "intent": "Move the active camera with WASD and open Amnion with Command-A while protecting editing shortcuts",
+      "intent": "Keep local inspection available without an account. Explain the hosted team workspace in the local client. Keep local Settings actions available alongside the optional disclosure and preserve the hosted dispatch contract.",
       "phases": [],
-      "proof_hooks": [],
+      "proof_hooks": [
+        "decapod validate",
+        "node --test web/morphogenesis/local_team_sharing.test.mjs web/morphogenesis/workspace_webgl_fallback.test.mjs"
+      ],
       "schema_version": "1.1.0",
       "spec_reviews": [
         {
-          "disposition": "unchanged_with_reason",
+          "disposition": "updated",
           "path": ".decapod/managed/specs/ARCHITECTURE.md",
-          "reason": "The existing active pane controller and spring camera handle keyboard input. No changes to the rendering topology.",
-          "reviewed_code_fingerprint": "744f5e3a3c7b3e953d7e732b4dfd2e5c8a38c585cdfb70390de6089853d3f746",
-          "reviewed_diff_fingerprint": "26c94854fec9d54574808633c4e1c7eba923f28111a351e3aadf30fc91311051",
-          "spec_material_hash": "e66ab5868158a1a0a33f43044901b4e6b8fc59227954bca550b58c987b41a184"
+          "reason": "The local disclosure and combined Settings menu preserve the accepted Flight camera and native window behavior.",
+          "reviewed_code_fingerprint": "bdb73e76b010841b5ee35e83667366e7e6b1b7068f99d0d54142788fd20bd209",
+          "reviewed_diff_fingerprint": "26ee2c5ed79f90587e1437cc5638dd5dc41448fc78145c2e6ae54c3e33d9ee72",
+          "spec_material_hash": "c413f90051f64e9452bd08bead97e163de31702bf53969cea0f24f68c3d36a19"
         },
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/INTERFACES.md",
-          "reason": "Specified keyboard flight, return pose, text selection, stable overlay positioning and build discovery.",
-          "reviewed_code_fingerprint": "744f5e3a3c7b3e953d7e732b4dfd2e5c8a38c585cdfb70390de6089853d3f746",
-          "reviewed_diff_fingerprint": "26c94854fec9d54574808633c4e1c7eba923f28111a351e3aadf30fc91311051",
-          "spec_material_hash": "9b27d5cc7729382e1e68feeda4b5d229339915d37602805ecb9cb6e9d2df108e"
-        },
-        {
-          "disposition": "unchanged_with_reason",
-          "path": ".decapod/managed/specs/OPERATIONS.md",
-          "reason": "Mac packaging already sets CFBundleVersion and hosted releases already supply release metadata.",
-          "reviewed_code_fingerprint": "744f5e3a3c7b3e953d7e732b4dfd2e5c8a38c585cdfb70390de6089853d3f746",
-          "reviewed_diff_fingerprint": "26c94854fec9d54574808633c4e1c7eba923f28111a351e3aadf30fc91311051",
-          "spec_material_hash": "d1dac66c5672abcd276e0cbf71f000ab0b4a2e39968d3d94076c216768bd8713"
+          "reason": "The hosted workspace explanation, explicit link and local Settings actions retain their reviewed behavior alongside Flight controls.",
+          "reviewed_code_fingerprint": "bdb73e76b010841b5ee35e83667366e7e6b1b7068f99d0d54142788fd20bd209",
+          "reviewed_diff_fingerprint": "26ee2c5ed79f90587e1437cc5638dd5dc41448fc78145c2e6ae54c3e33d9ee72",
+          "spec_material_hash": "90c69b2f74f2ab10279a0a47adc427c94ada19fdf645774e1c9378249f96f1f4"
         },
         {
           "disposition": "unchanged_with_reason",
           "path": ".decapod/managed/specs/SECURITY.md",
-          "reason": "Native menu forwards a cancelable event with no payload. Build display uses only the bundle number or release label and requires no network access.",
-          "reviewed_code_fingerprint": "744f5e3a3c7b3e953d7e732b4dfd2e5c8a38c585cdfb70390de6089853d3f746",
-          "reviewed_diff_fingerprint": "26c94854fec9d54574808633c4e1c7eba923f28111a351e3aadf30fc91311051",
+          "reason": "The local menu and disclosure retain their separate action boundaries. The public URL carries no workspace context, and Flight behavior is preserved.",
+          "reviewed_code_fingerprint": "bdb73e76b010841b5ee35e83667366e7e6b1b7068f99d0d54142788fd20bd209",
+          "reviewed_diff_fingerprint": "26ee2c5ed79f90587e1437cc5638dd5dc41448fc78145c2e6ae54c3e33d9ee72",
           "spec_material_hash": "b6e817a36c922d3236c296cff210c606173b6a166f5439dbeb136fd9545fbd29"
         }
       ],
       "state": "APPROVED",
       "stop_conditions": [],
-      "title": "Workspace keyboard navigation",
+      "title": "Reconcile local workspace team sharing disclosure",
       "todo_ids": [
-        "fend_01ma4x7bhv5sx68t"
+        "cicd_01ma4gbveg0m8209"
       ],
       "unknowns": [],
       "unresolved_contradictions": [],
-      "updated_at": "1797609134Z"
+      "updated_at": "1797609627Z"
     },
     "trajectory": {
       "active_boundaries": [
         "Current claimed task and isolated work branch"
       ],
-      "artifact_hash": "sha256:39f7168f1233daeb7910026da9260d391b61e63122f92f63c0c5b8c95a7d2d3b",
-      "checks": [
-        {
-          "name": "browser",
-          "status": "passed"
-        },
-        {
-          "name": "renderer",
-          "status": "passed"
-        }
-      ],
+      "artifact_hash": "sha256:ba890ba9ab67c544f50bf0bc89091f70b05ffbe99c53653ec270e8a57e23c1cd",
+      "checks": [],
       "current_phase": "intent",
       "custody": {
         "events": [
           {
             "event_id": "event:2",
-            "intent_id": "intent:change_01MA4X824DZH1F2SY20Y9NXHKC",
+            "intent_id": "intent:change_01MA4GD421PAAATFYQTAKSNDA7",
             "kind": "created",
             "sequence": 2
           },
           {
             "event_id": "event:3",
-            "intent_id": "intent:change_01MA4X824DZH1F2SY20Y9NXHKC",
+            "intent_id": "intent:change_01MA4GD421PAAATFYQTAKSNDA7",
             "kind": "refined",
             "sequence": 3
-          },
-          {
-            "detail": "trajectory:branch_01MA4X828SXY09KQT1AWYGFQ12",
-            "event_id": "event:4",
-            "intent_id": "intent:change_01MA4X824DZH1F2SY20Y9NXHKC",
-            "kind": "trajectory_step_recorded",
-            "sequence": 4
           }
         ],
         "knowledge_candidates": [],
-        "next_sequence": 4,
+        "next_sequence": 3,
         "schema_version": "1.1.0",
-        "trajectories": {
-          "branch_01MA4X828SXY09KQT1AWYGFQ12": {
-            "evidence_only": true,
-            "id": "branch_01MA4X828SXY09KQT1AWYGFQ12",
-            "intent_id": "intent:change_01MA4X824DZH1F2SY20Y9NXHKC",
-            "steps": [
-              {
-                "action": "trajectory.record",
-                "custody_event_id": "event:4",
-                "observations": [
-                  "web/morphogenesis/workspace_shell.js",
-                  "web/morphogenesis/workspace_mesh3d.js",
-                  "desktop/macos/DarkmatterApp.swift",
-                  "220 renderer tests passed including the unchanged 550-project budget after an initial 155.5 ms miss. Chrome and WebKit on four synthetic local and hosted sizes verified held movement, blur, zoom, orbit, return, Command-A, text protection, stable inspector anchors, build labels and centered lenses. Swift typechecked for Mac arm64."
-                ],
-                "proof_refs": [
-                  "renderer",
-                  "browser"
-                ],
-                "scope": [
-                  "root"
-                ],
-                "sequence": 4,
-                "validation_findings": []
-              }
-            ]
-          }
-        }
+        "trajectories": {}
       },
       "declared_commands": [],
       "destination": "pull request",
-      "evidence": [
-        "220 renderer tests passed including the unchanged 550-project budget after an initial 155.5 ms miss. Chrome and WebKit on four synthetic local and hosted sizes verified held movement, blur, zoom, orbit, return, Command-A, text protection, stable inspector anchors, build labels and centered lenses. Swift typechecked for Mac arm64."
-      ],
-      "inspected_files": [
-        "desktop/macos/DarkmatterApp.swift",
-        "web/morphogenesis/workspace_mesh3d.js",
-        "web/morphogenesis/workspace_shell.js"
-      ],
-      "intent_id": "intent:change_01MA4X824DZH1F2SY20Y9NXHKC",
+      "evidence": [],
+      "inspected_files": [],
+      "intent_id": "intent:change_01MA4GD421PAAATFYQTAKSNDA7",
       "modified_files": [],
       "next_transitions": [
         "Refine plan and declare falsifiable checks"
       ],
       "repo_scope": [
-        "root"
+        "web/morphogenesis/local_team_sharing.test.mjs",
+        "web/morphogenesis/renderer.js",
+        "web/morphogenesis/superstructure_controller.js",
+        "web/morphogenesis/workspace.css"
       ],
-      "run_id": "branch_01MA4X828SXY09KQT1AWYGFQ12",
+      "run_id": "branch_01MA4GD45P6WC2CB20SPZCJ9WQ",
       "schema_version": "1.1.0",
       "shortcut_risk_signals": [],
-      "task_id": "fend_01ma4x7bhv5sx68t",
+      "task_id": "cicd_01ma4gbveg0m8209",
       "tool_calls": [],
       "unresolved_assumptions": []
     }

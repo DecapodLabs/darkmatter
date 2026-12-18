@@ -626,10 +626,11 @@ export function mountWorkspace({
   let currentHostMenuActions = normalizeHostActions(hostMenuActions);
 
   function visibleHostMenuActions() {
-
-    if (currentHostMenuActions.some((a) => a.id !== 'sign_in')) return currentHostMenuActions;
-    if (surface !== 'local_desktop') return [];
-    return [
+    const hostActions = currentHostMenuActions.some((a) => a.id !== 'sign_in')
+      ? currentHostMenuActions
+      : [];
+    if (surface !== 'local_desktop') return hostActions;
+    const defaults = [
       ...(typeof win.webkit?.messageHandlers?.chooseProjectFolder?.postMessage === 'function' ? [{
         id: 'local_scan_root', label: 'Choose project folder…', detail: 'Scan its immediate subfolders on next launch',
         onSelect: () => win.webkit.messageHandlers.chooseProjectFolder.postMessage(null),
@@ -640,6 +641,9 @@ export function mountWorkspace({
         onSelect: () => store.cycleLabelMode('mesh') },
       { id: 'local_shortcuts', label: 'Keyboard shortcuts', onSelect: () => openShortcuts(true) },
     ];
+    const actions = new Map(defaults.map((action) => [action.id, action]));
+    for (const action of hostActions) actions.set(action.id || Symbol(), action);
+    return [...actions.values()];
   }
 
   function syncHostMenuTrigger() {

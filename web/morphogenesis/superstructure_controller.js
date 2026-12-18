@@ -558,6 +558,21 @@ export function mountSuperstructure({ rootEl, adapter, initialOptions = {} } = {
   topRightBar.appendChild(amnionBtn);
 
 
+  function localTeamSharingButton(context) {
+    if (typeof initialOptions.onLocalTeamSharing !== 'function') return null;
+    const button = el('button', 'dm-team-sharing-trigger', 'Share with team');
+    button.type = 'button';
+    button.setAttribute('data-local-team-sharing', context);
+    button.setAttribute('aria-haspopup', 'dialog');
+    button.addEventListener('click', () => {
+      if (!button.disabled) initialOptions.onLocalTeamSharing(button);
+    });
+    return button;
+  }
+
+  const stageSharingButton = localTeamSharingButton('workspace');
+  if (stageSharingButton) stageEl.appendChild(stageSharingButton);
+
   const appMenuWrap = el('div', 'dm-app-menu-wrap');
   const appMenuBtn = el('button', 'dm-hair-btn');
   appMenuBtn.type = 'button';
@@ -1431,6 +1446,16 @@ export function mountSuperstructure({ rootEl, adapter, initialOptions = {} } = {
           }
         },
       });
+      const workspaceSharingButton = localTeamSharingButton('workspace');
+      if (workspaceSharingButton) {
+        const workspace = workspaceHost.querySelector('.workspace-app');
+        workspaceSharingButton.disabled = true;
+        workspace?.appendChild(workspaceSharingButton);
+        const booted = workspaceHandle.booted;
+        Promise.resolve(booted).then(() => {
+          if (workspaceSharingButton.isConnected) workspaceSharingButton.disabled = false;
+        });
+      }
       workspaceHandle.setVisible(wasVisible);
     } catch (err) {
       workspaceHost.hidden = true;
@@ -3727,6 +3752,8 @@ export function mountSuperstructure({ rootEl, adapter, initialOptions = {} } = {
           item.textContent = dep.summary || dep.title || dep.id || 'Actionable dependency';
           card.appendChild(item);
         }
+        const decisionSharingButton = localTeamSharingButton('decision');
+        if (decisionSharingButton) card.appendChild(decisionSharingButton);
       }
       paneReentry.appendChild(card);
 
