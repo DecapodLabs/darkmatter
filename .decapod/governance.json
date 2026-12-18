@@ -1,7 +1,7 @@
 {
   "schema_version": "1.0.0",
   "baseline": {
-    "accepted_commit": "4986792f0904e290e18aad8ee305552828e1124d",
+    "accepted_commit": "c44f092728b2ef3f1d5d2af019a41bea6ccc6405",
     "unresolved": {
       "claim:client-readiness": {
         "falsifier": "Any failed command, missing required coverage, private payload or misrepresented preview",
@@ -16,34 +16,29 @@
     }
   },
   "change": {
-    "id": "change_01MA4PVJT9E6BQHK52FRNGCN84",
-    "base_commit": "4986792f0904e290e18aad8ee305552828e1124d",
+    "id": "change_01MA4S95M5YK8YNSNQ5B6026SX",
+    "base_commit": "c44f092728b2ef3f1d5d2af019a41bea6ccc6405",
     "target_base": "origin/main"
   },
   "claims": {
-    "galaxy-launch": {
-      "statement": "Ordinary desktop and hosted surfaces open on the constellation. Project destinations still open the requested mesh.",
-      "falsifier": "An implicit mesh read on launch, failure to return with one project, or selection of the wrong explicit repository.",
+    "flight": {
+      "statement": "Isolated example supports fixture navigation, separate drafts and simulated handoff",
+      "falsifier": "A network request, repeated confirmed step or cross-report draft contradicts isolation",
       "status": "supported",
       "proof_refs": [
-        "web/morphogenesis/workspace_webgl_fallback.test.mjs"
+        "examples/flight/smoke.py"
       ]
     }
   },
   "checkpoints": [
     {
-      "id": "galaxy-first",
-      "summary": "Open All Workspaces on desktop and web, including a single repository",
-      "input_digest": "sha256:70bae4003d9b61c2d943171506ca3731fb2cbb4c56a2d3987f09f59080ba8dd9"
-    },
-    {
-      "id": "galaxy-extension-scope",
-      "summary": "Check connector isolation before and after selecting a workspace",
-      "input_digest": "sha256:6d92687bbc86423864ef45c22fa27cd64ba470b615201b5efb746f6c221e8965"
+      "id": "flight-study",
+      "summary": "Add a standalone keyboard flight study with synthetic handoffs",
+      "input_digest": "sha256:c81d7ae78b0f68b103897ac1b89b536ae460d9011d4e4cae026d9b901b2c1d97"
     }
   ],
   "intents": {
-    "intent:change_01MA4PVJT9E6BQHK52FRNGCN84": {
+    "intent:change_01MA4S95M5YK8YNSNQ5B6026SX": {
       "acceptance_criteria": [],
       "assumptions": [],
       "boundaries": [
@@ -53,14 +48,14 @@
         "root"
       ],
       "created_sequence": 1,
-      "id": "intent:change_01MA4PVJT9E6BQHK52FRNGCN84",
+      "id": "intent:change_01MA4S95M5YK8YNSNQ5B6026SX",
       "instruction_origin": {
         "source_ref": "caller:unverified"
       },
       "out_of_scope": [],
       "proof_requirements": [],
-      "raw_intent": "Open desktop and web in All Workspaces with the galaxy rendered\n\nShared startup behavior and tests. Keep explicit destinations, identity and access boundaries intact. Coordinate with active desktop and hosted owners.",
-      "refined_intent": "Open desktop and web in All Workspaces with the galaxy rendered\n\nShared startup behavior and tests. Keep explicit destinations, identity and access boundaries intact. Coordinate with active desktop and hosted owners.",
+      "raw_intent": "Qualify isolated keyboard flight study\n\nAdapt supplied example to the current renderer. Require offline browser navigation, isolated synthetic drafts, simulated model replacement, native compatibility and no production changes.",
+      "refined_intent": "Qualify isolated keyboard flight study\n\nAdapt supplied example to the current renderer. Require offline browser navigation, isolated synthetic drafts, simulated model replacement, native compatibility and no production changes.",
       "status": "refined",
       "updated_sequence": 3
     }
@@ -73,7 +68,7 @@
       },
       "deferred_questions": [],
       "human_questions": [],
-      "intent": "Show the galaxy without opening a default repository on ordinary launches. Support one or more workspaces, empty views and explicit destinations.",
+      "intent": "Demonstrate keyboard exploration and simulated model switching in a standalone fixture with no production changes",
       "phases": [],
       "proof_hooks": [],
       "schema_version": "1.1.0",
@@ -81,62 +76,58 @@
         {
           "disposition": "unchanged_with_reason",
           "path": ".decapod/managed/specs/ARCHITECTURE.md",
-          "reason": "The existing workspace shell still mounts the constellation from the existing store and adapters.",
-          "reviewed_code_fingerprint": "4ba52a2cff3eec4ce3416f2509f6cd21f8ca1682e08dffabd47a890a32b5062b",
-          "reviewed_diff_fingerprint": "8cd6f58cb57500029ac58f365eaa38c5486168e92c9d11d7df2dee612cf09586",
+          "reason": "The study adapts an in-memory renderer copy. The shipped embed, server and desktop application remain unchanged.",
+          "reviewed_code_fingerprint": "3708e1bea994bedc903b66c6e8d7c1284986f7ba44cc4e7c6d3ce221445be4d4",
+          "reviewed_diff_fingerprint": "b8f8e4e46157589f14501d8fb798ab2119669ca07105cbaf809a2e62463c21ad",
           "spec_material_hash": "e66ab5868158a1a0a33f43044901b4e6b8fc59227954bca550b58c987b41a184"
         },
         {
-          "disposition": "updated",
+          "disposition": "unchanged_with_reason",
           "path": ".decapod/managed/specs/INTERFACES.md",
-          "reason": "Specified ordinary All Workspaces launch, explicit project and perspective handling, one-project return, empty state and mounted readiness.",
-          "reviewed_code_fingerprint": "4ba52a2cff3eec4ce3416f2509f6cd21f8ca1682e08dffabd47a890a32b5062b",
-          "reviewed_diff_fingerprint": "8cd6f58cb57500029ac58f365eaa38c5486168e92c9d11d7df2dee612cf09586",
+          "reason": "Controls are scoped to a standalone example with no changes to shipped shortcuts or APIs.",
+          "reviewed_code_fingerprint": "3708e1bea994bedc903b66c6e8d7c1284986f7ba44cc4e7c6d3ce221445be4d4",
+          "reviewed_diff_fingerprint": "b8f8e4e46157589f14501d8fb798ab2119669ca07105cbaf809a2e62463c21ad",
           "spec_material_hash": "4920651462aae08789106c63a2b201656cc8119599d3316909487a287e9b8111"
         },
         {
           "disposition": "unchanged_with_reason",
           "path": ".decapod/managed/specs/OPERATIONS.md",
-          "reason": "The entry points and launcher commands remain unchanged. This changes the initial view inside the workspace.",
-          "reviewed_code_fingerprint": "4ba52a2cff3eec4ce3416f2509f6cd21f8ca1682e08dffabd47a890a32b5062b",
-          "reviewed_diff_fingerprint": "8cd6f58cb57500029ac58f365eaa38c5486168e92c9d11d7df2dee612cf09586",
+          "reason": "The optional example has independent build instructions and creates no release input.",
+          "reviewed_code_fingerprint": "3708e1bea994bedc903b66c6e8d7c1284986f7ba44cc4e7c6d3ce221445be4d4",
+          "reviewed_diff_fingerprint": "b8f8e4e46157589f14501d8fb798ab2119669ca07105cbaf809a2e62463c21ad",
           "spec_material_hash": "fcdc40e7c40f6dbb42b385f4f2ca013d2d9271744802791eaccc6e6e7153c4c3"
         },
         {
           "disposition": "unchanged_with_reason",
           "path": ".decapod/managed/specs/SECURITY.md",
-          "reason": "Startup uses the available estate without an implicit mesh read or changes to identity and repository authorization.",
-          "reviewed_code_fingerprint": "4ba52a2cff3eec4ce3416f2509f6cd21f8ca1682e08dffabd47a890a32b5062b",
-          "reviewed_diff_fingerprint": "8cd6f58cb57500029ac58f365eaa38c5486168e92c9d11d7df2dee612cf09586",
+          "reason": "Fixture data stays in memory with no provider or account connection. Browser speech is opt-in with a warning and mocked in regression.",
+          "reviewed_code_fingerprint": "3708e1bea994bedc903b66c6e8d7c1284986f7ba44cc4e7c6d3ce221445be4d4",
+          "reviewed_diff_fingerprint": "b8f8e4e46157589f14501d8fb798ab2119669ca07105cbaf809a2e62463c21ad",
           "spec_material_hash": "c07ba6bb45b32e2647ecb3fc173c756a484cdaa6056dd4eded2e8fb181b8c9a2"
         }
       ],
       "state": "APPROVED",
       "stop_conditions": [],
-      "title": "Launch into All Workspaces",
+      "title": "Keyboard flight study",
       "todo_ids": [
-        "fend_01ma4ptp6cjg983p"
+        "fend_01ma4s8jtt9wmzbc"
       ],
       "unknowns": [],
       "unresolved_contradictions": [],
-      "updated_at": "1797602801Z"
+      "updated_at": "1797604705Z"
     },
     "trajectory": {
       "active_boundaries": [
         "Current claimed task and isolated work branch"
       ],
-      "artifact_hash": "sha256:8198167c5a88fd347273a5a3acd69cbbbaefb81b936a42134ba1fe27c4aac8bc",
+      "artifact_hash": "sha256:1849a23c1bf20c5a7f14b6123bcac0a5a5a71c98d443050b76c16a270c9b0480",
       "checks": [
         {
-          "name": "browser-viewports",
+          "name": "browser",
           "status": "passed"
         },
         {
-          "name": "extension-scope",
-          "status": "passed"
-        },
-        {
-          "name": "galaxy-mount",
+          "name": "swift-typecheck",
           "status": "passed"
         }
       ],
@@ -145,72 +136,50 @@
         "events": [
           {
             "event_id": "event:2",
-            "intent_id": "intent:change_01MA4PVJT9E6BQHK52FRNGCN84",
+            "intent_id": "intent:change_01MA4S95M5YK8YNSNQ5B6026SX",
             "kind": "created",
             "sequence": 2
           },
           {
             "event_id": "event:3",
-            "intent_id": "intent:change_01MA4PVJT9E6BQHK52FRNGCN84",
+            "intent_id": "intent:change_01MA4S95M5YK8YNSNQ5B6026SX",
             "kind": "refined",
             "sequence": 3
           },
           {
-            "detail": "trajectory:branch_01MA4PVKCN0NF1CPZE39RG6DE4",
+            "detail": "trajectory:branch_01MA4S95RBCM3PD0VF91JKX735",
             "event_id": "event:4",
-            "intent_id": "intent:change_01MA4PVJT9E6BQHK52FRNGCN84",
+            "intent_id": "intent:change_01MA4S95M5YK8YNSNQ5B6026SX",
             "kind": "trajectory_step_recorded",
             "sequence": 4
-          },
-          {
-            "detail": "trajectory:branch_01MA4PVKCN0NF1CPZE39RG6DE4",
-            "event_id": "event:5",
-            "intent_id": "intent:change_01MA4PVJT9E6BQHK52FRNGCN84",
-            "kind": "trajectory_step_recorded",
-            "sequence": 5
           }
         ],
         "knowledge_candidates": [],
-        "next_sequence": 5,
+        "next_sequence": 4,
         "schema_version": "1.1.0",
         "trajectories": {
-          "branch_01MA4PVKCN0NF1CPZE39RG6DE4": {
+          "branch_01MA4S95RBCM3PD0VF91JKX735": {
             "evidence_only": true,
-            "id": "branch_01MA4PVKCN0NF1CPZE39RG6DE4",
-            "intent_id": "intent:change_01MA4PVJT9E6BQHK52FRNGCN84",
+            "id": "branch_01MA4S95RBCM3PD0VF91JKX735",
+            "intent_id": "intent:change_01MA4S95M5YK8YNSNQ5B6026SX",
             "steps": [
               {
                 "action": "trajectory.record",
                 "custody_event_id": "event:4",
                 "observations": [
-                  "web/morphogenesis/superstructure_controller.js",
-                  "web/morphogenesis/workspace_shell.js",
-                  "The old desktop startup read one implicit mesh. All 16 mounted tests passed after the change. Real Chromium with synthetic adapter responses at 1440 and 390 pixels rendered a single visible galaxy canvas with three and one projects, no mesh fetch, no errors or overflow."
+                  "web/embed.go",
+                  "examples/flight/build.mjs",
+                  "examples/flight/smoke.py",
+                  "Standalone fixture passed Chrome and WebKit with synthetic speech and HTTP blocked, including cancellation and reload. Swift arm64 macOS 14 typecheck passed."
                 ],
                 "proof_refs": [
-                  "galaxy-mount",
-                  "browser-viewports"
+                  "browser",
+                  "swift-typecheck"
                 ],
                 "scope": [
                   "root"
                 ],
                 "sequence": 4,
-                "validation_findings": []
-              },
-              {
-                "action": "trajectory.record",
-                "custody_event_id": "event:5",
-                "observations": [
-                  "web/morphogenesis/workspace_wave2b.test.mjs",
-                  "The first full check found a connector test assumed implicit project selection. Confirmed the galaxy drawer requests selection and exposes no connectors. Explicitly loaded a repository before all original connector, provider, adapter, read-only and secret assertions. All six Wave 2B checks passed."
-                ],
-                "proof_refs": [
-                  "extension-scope"
-                ],
-                "scope": [
-                  "root"
-                ],
-                "sequence": 5,
                 "validation_findings": []
               }
             ]
@@ -220,15 +189,14 @@
       "declared_commands": [],
       "destination": "pull request",
       "evidence": [
-        "The first full check found a connector test assumed implicit project selection. Confirmed the galaxy drawer requests selection and exposes no connectors. Explicitly loaded a repository before all original connector, provider, adapter, read-only and secret assertions. All six Wave 2B checks passed.",
-        "The old desktop startup read one implicit mesh. All 16 mounted tests passed after the change. Real Chromium with synthetic adapter responses at 1440 and 390 pixels rendered a single visible galaxy canvas with three and one projects, no mesh fetch, no errors or overflow."
+        "Standalone fixture passed Chrome and WebKit with synthetic speech and HTTP blocked, including cancellation and reload. Swift arm64 macOS 14 typecheck passed."
       ],
       "inspected_files": [
-        "web/morphogenesis/superstructure_controller.js",
-        "web/morphogenesis/workspace_shell.js",
-        "web/morphogenesis/workspace_wave2b.test.mjs"
+        "examples/flight/build.mjs",
+        "examples/flight/smoke.py",
+        "web/embed.go"
       ],
-      "intent_id": "intent:change_01MA4PVJT9E6BQHK52FRNGCN84",
+      "intent_id": "intent:change_01MA4S95M5YK8YNSNQ5B6026SX",
       "modified_files": [],
       "next_transitions": [
         "Refine plan and declare falsifiable checks"
@@ -236,10 +204,10 @@
       "repo_scope": [
         "root"
       ],
-      "run_id": "branch_01MA4PVKCN0NF1CPZE39RG6DE4",
+      "run_id": "branch_01MA4S95RBCM3PD0VF91JKX735",
       "schema_version": "1.1.0",
       "shortcut_risk_signals": [],
-      "task_id": "fend_01ma4ptp6cjg983p",
+      "task_id": "fend_01ma4s8jtt9wmzbc",
       "tool_calls": [],
       "unresolved_assumptions": []
     }
