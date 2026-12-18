@@ -164,6 +164,19 @@ final class DarkmatterAppDelegate: NSObject, NSApplicationDelegate, WKNavigation
         }
     }
 
+    @objc private func selectAllOrOpenAmnion(_ sender: NSMenuItem) {
+        guard let view = webView, view.window?.isKeyWindow == true else {
+            NSApp.sendAction(#selector(NSText.selectAll(_:)), to: nil, from: sender)
+            return
+        }
+        let dispatch = "window.dispatchEvent(new Event('darkmatter:amnion', {cancelable:true}))"
+        view.evaluateJavaScript(dispatch) { result, _ in
+            if result as? Bool != false && view.window?.isKeyWindow == true {
+                NSApp.sendAction(#selector(NSText.selectAll(_:)), to: nil, from: sender)
+            }
+        }
+    }
+
     private func setupMenu() {
         let mainMenu = NSMenu()
 
@@ -187,7 +200,7 @@ final class DarkmatterAppDelegate: NSObject, NSApplicationDelegate, WKNavigation
         editMenu.addItem(withTitle: "Cut", action: #selector(NSText.cut(_:)), keyEquivalent: "x")
         editMenu.addItem(withTitle: "Copy", action: #selector(NSText.copy(_:)), keyEquivalent: "c")
         editMenu.addItem(withTitle: "Paste", action: #selector(NSText.paste(_:)), keyEquivalent: "v")
-        editMenu.addItem(withTitle: "Select All", action: #selector(NSText.selectAll(_:)), keyEquivalent: "a")
+        editMenu.addItem(withTitle: "Select All", action: #selector(selectAllOrOpenAmnion(_:)), keyEquivalent: "a").target = self
         editItem.submenu = editMenu
         mainMenu.addItem(editItem)
 
@@ -218,6 +231,12 @@ final class DarkmatterAppDelegate: NSObject, NSApplicationDelegate, WKNavigation
 
         cfg.websiteDataStore = .nonPersistent()
         cfg.userContentController.add(self, name: "chooseProjectFolder")
+        if let build = Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String,
+           build.range(of: #"^[0-9]+(\.[0-9]+)*$"#, options: .regularExpression) != nil {
+            let script = WKUserScript(source: "window.darkmatterDesktopBuild = '\(build)'",
+                                      injectionTime: .atDocumentStart, forMainFrameOnly: true)
+            cfg.userContentController.addUserScript(script)
+        }
         cfg.preferences.setValue(false, forKey: "allowFileAccessFromFileURLs")
         webView = WKWebView(frame: rect, configuration: cfg)
         webView.navigationDelegate = self

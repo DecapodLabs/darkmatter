@@ -1,7 +1,7 @@
 {
   "schema_version": "1.0.0",
   "baseline": {
-    "accepted_commit": "a8fca10bf2c8f224779fdeb0326e67fb5c8fcd13",
+    "accepted_commit": "5424a635a6a34efc40a1b7da3fb69b28f334e8cb",
     "unresolved": {
       "claim:client-readiness": {
         "falsifier": "Any failed command, missing required coverage, private payload or misrepresented preview",
@@ -16,29 +16,29 @@
     }
   },
   "change": {
-    "id": "change_01MA4VN0RZW1S6QM975HJTBM5E",
-    "base_commit": "a8fca10bf2c8f224779fdeb0326e67fb5c8fcd13",
+    "id": "change_01MA4X824DZH1F2SY20Y9NXHKC",
+    "base_commit": "5424a635a6a34efc40a1b7da3fb69b28f334e8cb",
     "target_base": "origin/main"
   },
   "claims": {
-    "evidence": {
-      "statement": "Governance reveals check outcomes and missing inspection records only for local current observations",
-      "falsifier": "Historical, hosted or mismatched observations expose run paths or imply verification",
+    "keys": {
+      "statement": "WASD pans the active workspace and Command-A opens Amnion on the canvas",
+      "falsifier": "Unmodified A opens a panel, editor Select All is intercepted or movement leaks to another pane",
       "status": "supported",
       "proof_refs": [
-        "web/morphogenesis/workspace_run_evidence.test.mjs"
+        "web/morphogenesis/workspace_webgl_fallback.test.mjs"
       ]
     }
   },
   "checkpoints": [
     {
-      "id": "run-evidence",
-      "summary": "Show changed files and recorded checks in local Governance",
-      "input_digest": "sha256:2fc8818b928758663f2c6bfa132567ef339b717c6a22e7aaa4a27e28fa5394cb"
+      "id": "workspace-flight",
+      "summary": "Fly the active camera and keep workspace controls anchored",
+      "input_digest": "sha256:214d4f9d34ef55a7e5315f0c02cf96e409d7b9e4c721809c9da90a8594ab02b0"
     }
   ],
   "intents": {
-    "intent:change_01MA4VN0RZW1S6QM975HJTBM5E": {
+    "intent:change_01MA4X824DZH1F2SY20Y9NXHKC": {
       "acceptance_criteria": [],
       "assumptions": [],
       "boundaries": [
@@ -48,14 +48,14 @@
         "root"
       ],
       "created_sequence": 1,
-      "id": "intent:change_01MA4VN0RZW1S6QM975HJTBM5E",
+      "id": "intent:change_01MA4X824DZH1F2SY20Y9NXHKC",
       "instruction_origin": {
         "source_ref": "caller:unverified"
       },
       "out_of_scope": [],
       "proof_requirements": [],
-      "raw_intent": "Show recorded run checks and inspection gaps in Governance\n\nUse existing local trajectory observations to show which files were edited without recorded inspection, check outcomes and assumptions. Keep receipt credit separate, withhold from historical and source-free views. Only planar view, isolated tests and specifications.",
-      "refined_intent": "Show recorded run checks and inspection gaps in Governance\n\nUse existing local trajectory observations to show which files were edited without recorded inspection, check outcomes and assumptions. Keep receipt credit separate, withhold from historical and source-free views. Only planar view, isolated tests and specifications.",
+      "raw_intent": "Pan the active mesh with WASD and open Amnion with Command-A\n\nRelease plain A for camera movement, support Command-A on the visualization and keep Select All in editors. Exercise native and browser inputs without changing account or network controls.",
+      "refined_intent": "Pan the active mesh with WASD and open Amnion with Command-A\n\nRelease plain A for camera movement, support Command-A on the visualization and keep Select All in editors. Exercise native and browser inputs without changing account or network controls.",
       "status": "refined",
       "updated_sequence": 3
     }
@@ -68,7 +68,7 @@
       },
       "deferred_questions": [],
       "human_questions": [],
-      "intent": "Give engineers a way to see inspection gaps, check outcomes and unresolved assumptions without implying verification or fetching more data",
+      "intent": "Move the active camera with WASD and open Amnion with Command-A while protecting editing shortcuts",
       "phases": [],
       "proof_hooks": [],
       "schema_version": "1.1.0",
@@ -76,51 +76,51 @@
         {
           "disposition": "unchanged_with_reason",
           "path": ".decapod/managed/specs/ARCHITECTURE.md",
-          "reason": "Governance reuses the normalized journal sample in the existing planar renderer.",
-          "reviewed_code_fingerprint": "b194cf16b06321b49a0b833c9ba67abd68a73e7be05a6e0edfd904ef387e2c77",
-          "reviewed_diff_fingerprint": "6cdc617c95ef17360f1c9154904af3c6984fce2b880011b5a9718730c6c8c4c6",
+          "reason": "The existing active pane controller and spring camera handle keyboard input. No changes to the rendering topology.",
+          "reviewed_code_fingerprint": "744f5e3a3c7b3e953d7e732b4dfd2e5c8a38c585cdfb70390de6089853d3f746",
+          "reviewed_diff_fingerprint": "26c94854fec9d54574808633c4e1c7eba923f28111a351e3aadf30fc91311051",
           "spec_material_hash": "e66ab5868158a1a0a33f43044901b4e6b8fc59227954bca550b58c987b41a184"
         },
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/INTERFACES.md",
-          "reason": "Described the inspection meter, recorded outcomes, scope and limits of sampled data.",
-          "reviewed_code_fingerprint": "b194cf16b06321b49a0b833c9ba67abd68a73e7be05a6e0edfd904ef387e2c77",
-          "reviewed_diff_fingerprint": "6cdc617c95ef17360f1c9154904af3c6984fce2b880011b5a9718730c6c8c4c6",
-          "spec_material_hash": "9a10b95a2ce24e16323a103ac8ff8624607af149114454b13594de43af6f4b6b"
+          "reason": "Specified keyboard flight, return pose, text selection, stable overlay positioning and build discovery.",
+          "reviewed_code_fingerprint": "744f5e3a3c7b3e953d7e732b4dfd2e5c8a38c585cdfb70390de6089853d3f746",
+          "reviewed_diff_fingerprint": "26c94854fec9d54574808633c4e1c7eba923f28111a351e3aadf30fc91311051",
+          "spec_material_hash": "9b27d5cc7729382e1e68feeda4b5d229339915d37602805ecb9cb6e9d2df108e"
         },
         {
           "disposition": "unchanged_with_reason",
           "path": ".decapod/managed/specs/OPERATIONS.md",
-          "reason": "This adds no launcher arguments, build tools or services.",
-          "reviewed_code_fingerprint": "b194cf16b06321b49a0b833c9ba67abd68a73e7be05a6e0edfd904ef387e2c77",
-          "reviewed_diff_fingerprint": "6cdc617c95ef17360f1c9154904af3c6984fce2b880011b5a9718730c6c8c4c6",
+          "reason": "Mac packaging already sets CFBundleVersion and hosted releases already supply release metadata.",
+          "reviewed_code_fingerprint": "744f5e3a3c7b3e953d7e732b4dfd2e5c8a38c585cdfb70390de6089853d3f746",
+          "reviewed_diff_fingerprint": "26c94854fec9d54574808633c4e1c7eba923f28111a351e3aadf30fc91311051",
           "spec_material_hash": "d1dac66c5672abcd276e0cbf71f000ab0b4a2e39968d3d94076c216768bd8713"
         },
         {
           "disposition": "unchanged_with_reason",
           "path": ".decapod/managed/specs/SECURITY.md",
-          "reason": "Local-only text rendering uses the active repository scope and revision with no new reads or transport.",
-          "reviewed_code_fingerprint": "b194cf16b06321b49a0b833c9ba67abd68a73e7be05a6e0edfd904ef387e2c77",
-          "reviewed_diff_fingerprint": "6cdc617c95ef17360f1c9154904af3c6984fce2b880011b5a9718730c6c8c4c6",
+          "reason": "Native menu forwards a cancelable event with no payload. Build display uses only the bundle number or release label and requires no network access.",
+          "reviewed_code_fingerprint": "744f5e3a3c7b3e953d7e732b4dfd2e5c8a38c585cdfb70390de6089853d3f746",
+          "reviewed_diff_fingerprint": "26c94854fec9d54574808633c4e1c7eba923f28111a351e3aadf30fc91311051",
           "spec_material_hash": "b6e817a36c922d3236c296cff210c606173b6a166f5439dbeb136fd9545fbd29"
         }
       ],
       "state": "APPROVED",
       "stop_conditions": [],
-      "title": "Recorded run evidence",
+      "title": "Workspace keyboard navigation",
       "todo_ids": [
-        "test_01ma4vmd1qz7y8sb"
+        "fend_01ma4x7bhv5sx68t"
       ],
       "unknowns": [],
       "unresolved_contradictions": [],
-      "updated_at": "1797607817Z"
+      "updated_at": "1797609134Z"
     },
     "trajectory": {
       "active_boundaries": [
         "Current claimed task and isolated work branch"
       ],
-      "artifact_hash": "sha256:e59c55b637f9838e5780d9bd4a17fa4bd504ac071f33fc6b9f0a2f384a764f4c",
+      "artifact_hash": "sha256:39f7168f1233daeb7910026da9260d391b61e63122f92f63c0c5b8c95a7d2d3b",
       "checks": [
         {
           "name": "browser",
@@ -136,20 +136,20 @@
         "events": [
           {
             "event_id": "event:2",
-            "intent_id": "intent:change_01MA4VN0RZW1S6QM975HJTBM5E",
+            "intent_id": "intent:change_01MA4X824DZH1F2SY20Y9NXHKC",
             "kind": "created",
             "sequence": 2
           },
           {
             "event_id": "event:3",
-            "intent_id": "intent:change_01MA4VN0RZW1S6QM975HJTBM5E",
+            "intent_id": "intent:change_01MA4X824DZH1F2SY20Y9NXHKC",
             "kind": "refined",
             "sequence": 3
           },
           {
-            "detail": "trajectory:branch_01MA4VN0X55G5JZQEYJGWKTXYE",
+            "detail": "trajectory:branch_01MA4X828SXY09KQT1AWYGFQ12",
             "event_id": "event:4",
-            "intent_id": "intent:change_01MA4VN0RZW1S6QM975HJTBM5E",
+            "intent_id": "intent:change_01MA4X824DZH1F2SY20Y9NXHKC",
             "kind": "trajectory_step_recorded",
             "sequence": 4
           }
@@ -158,19 +158,19 @@
         "next_sequence": 4,
         "schema_version": "1.1.0",
         "trajectories": {
-          "branch_01MA4VN0X55G5JZQEYJGWKTXYE": {
+          "branch_01MA4X828SXY09KQT1AWYGFQ12": {
             "evidence_only": true,
-            "id": "branch_01MA4VN0X55G5JZQEYJGWKTXYE",
-            "intent_id": "intent:change_01MA4VN0RZW1S6QM975HJTBM5E",
+            "id": "branch_01MA4X828SXY09KQT1AWYGFQ12",
+            "intent_id": "intent:change_01MA4X824DZH1F2SY20Y9NXHKC",
             "steps": [
               {
                 "action": "trajectory.record",
                 "custody_event_id": "event:4",
                 "observations": [
-                  "web/morphogenesis/workspace_planar.js",
-                  "web/morphogenesis/workspace_substrate.js",
-                  "internal/scene/adapter.go",
-                  "219 renderer tests passed. A narrow layout initially hid the scrolling area. Scoped grid sizing restored disclosure activation at 390 and 1280 pixels in WebKit and Chromium. Synthetic observation only."
+                  "web/morphogenesis/workspace_shell.js",
+                  "web/morphogenesis/workspace_mesh3d.js",
+                  "desktop/macos/DarkmatterApp.swift",
+                  "220 renderer tests passed including the unchanged 550-project budget after an initial 155.5 ms miss. Chrome and WebKit on four synthetic local and hosted sizes verified held movement, blur, zoom, orbit, return, Command-A, text protection, stable inspector anchors, build labels and centered lenses. Swift typechecked for Mac arm64."
                 ],
                 "proof_refs": [
                   "renderer",
@@ -189,14 +189,14 @@
       "declared_commands": [],
       "destination": "pull request",
       "evidence": [
-        "219 renderer tests passed. A narrow layout initially hid the scrolling area. Scoped grid sizing restored disclosure activation at 390 and 1280 pixels in WebKit and Chromium. Synthetic observation only."
+        "220 renderer tests passed including the unchanged 550-project budget after an initial 155.5 ms miss. Chrome and WebKit on four synthetic local and hosted sizes verified held movement, blur, zoom, orbit, return, Command-A, text protection, stable inspector anchors, build labels and centered lenses. Swift typechecked for Mac arm64."
       ],
       "inspected_files": [
-        "internal/scene/adapter.go",
-        "web/morphogenesis/workspace_planar.js",
-        "web/morphogenesis/workspace_substrate.js"
+        "desktop/macos/DarkmatterApp.swift",
+        "web/morphogenesis/workspace_mesh3d.js",
+        "web/morphogenesis/workspace_shell.js"
       ],
-      "intent_id": "intent:change_01MA4VN0RZW1S6QM975HJTBM5E",
+      "intent_id": "intent:change_01MA4X824DZH1F2SY20Y9NXHKC",
       "modified_files": [],
       "next_transitions": [
         "Refine plan and declare falsifiable checks"
@@ -204,10 +204,10 @@
       "repo_scope": [
         "root"
       ],
-      "run_id": "branch_01MA4VN0X55G5JZQEYJGWKTXYE",
+      "run_id": "branch_01MA4X828SXY09KQT1AWYGFQ12",
       "schema_version": "1.1.0",
       "shortcut_risk_signals": [],
-      "task_id": "test_01ma4vmd1qz7y8sb",
+      "task_id": "fend_01ma4x7bhv5sx68t",
       "tool_calls": [],
       "unresolved_assumptions": []
     }
