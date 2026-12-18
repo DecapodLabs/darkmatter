@@ -792,12 +792,129 @@ function createMatrixView(containerEl, store, paneId) {
 
 
 
+function renderTrackedContextCard(container, store, paneId, { rev = '', parentSha = '', signal = undefined, heading = 'Tracked .decapod Context' } = {}) {
+  container.replaceChildren();
+  const targetRev = String(rev || store.pinnedRevision || store.model?.headSha || '').trim();
+  if (!targetRev || typeof store.fetchTrackedContext !== 'function') {
+    container.hidden = true;
+    return;
+  }
+  container.hidden = false;
+  const head = el('div', 'tracked-context-head');
+  head.appendChild(el('strong', '', `${heading} · ${targetRev.slice(0, 8)}`));
+  head.appendChild(el('span', 'tracked-context-meta mono', 'Loading tracked context\u2026'));
+  container.appendChild(head);
+
+  store.fetchTrackedContext(targetRev, { parentSha, signal }).then((ctx) => {
+    if (signal?.aborted || !container.isConnected) return;
+    container.replaceChildren();
+    if (!ctx || ctx.unavailable) {
+      container.hidden = true;
+      return;
+    }
+    const hdr = el('div', 'tracked-context-head');
+    hdr.appendChild(el('strong', '', `${heading} · ${String(ctx.short_sha || targetRev.slice(0, 8))}`));
+    const metaLabel = ctx.parent_sha
+      ? `${ctx.comparison === 'selected_parent' ? 'Selected parent' : 'Parent'} ${String(ctx.parent_sha).slice(0, 8)} · ${ctx.history_completeness || 'complete'}`
+      : `Root baseline · ${ctx.history_completeness || 'complete'}`;
+    hdr.appendChild(el('span', 'tracked-context-meta mono', metaLabel));
+    container.appendChild(hdr);
+
+    if (ctx.error) {
+      const errBox = el('div', 'gov-empty-box', String(ctx.error));
+      errBox.setAttribute('role', 'status');
+      container.appendChild(errBox);
+      return;
+    }
+
+    container.appendChild(el('div', 'tracked-context-meta', ctx.disclosure || 'Tracked Git files only; untracked local databases are excluded and tracked statements never grant authorization.'));
+
+    if (Array.isArray(ctx.diagnostics) && ctx.diagnostics.length > 0) {
+      for (const diag of ctx.diagnostics) {
+        const dRow = el('div', 'tracked-context-row');
+        dRow.appendChild(el('span', 'mono', `${diag.kind || 'notice'}: ${diag.path || '.decapod/'}`));
+        dRow.appendChild(el('span', '', diag.message || ''));
+        container.appendChild(dRow);
+      }
+    }
+
+    if (!ctx.has_tracked_context) {
+      const empty = el('div', 'gov-empty-box', ctx.empty_reason || 'No tracked .decapod governance or specification files exist at this revision.');
+      empty.setAttribute('role', 'status');
+      container.appendChild(empty);
+      return;
+    }
+
+    if (ctx.plan?.present) {
+      const planRow = el('div', 'tracked-context-row');
+      const planLeft = el('div', '');
+      planLeft.appendChild(el('strong', '', ctx.plan.title || 'Tracked Plan'));
+      if (ctx.plan.intent) planLeft.appendChild(el('div', 'tracked-context-meta', ctx.plan.intent));
+      planRow.appendChild(planLeft);
+      planRow.appendChild(el('span', 'planar-stat-pill', `${ctx.plan.state || 'recorded'}${ctx.plan.changed ? ' · changed' : ''}`));
+      container.appendChild(planRow);
+    }
+
+    const counts = el('div', 'planar-subbar-group');
+    counts.appendChild(el('span', 'planar-stat-pill', `${ctx.tracked_files_count || 0} tracked files`));
+    counts.appendChild(el('span', 'planar-stat-pill', `${(ctx.changed_files || []).length} changed`));
+    counts.appendChild(el('span', 'planar-stat-pill', `${(ctx.claims || []).length} claims`));
+    counts.appendChild(el('span', 'planar-stat-pill', `${(ctx.checkpoints || []).length} checkpoints`));
+    container.appendChild(counts);
+
+    const list = el('div', 'tracked-context-list');
+    for (const ch of (ctx.changed_files || []).slice(0, 6)) {
+      const row = el('div', 'tracked-context-row');
+      const label = ch.previous_path ? `${ch.status} ${ch.previous_path} -> ${ch.path}` : `${ch.status} ${ch.path}`;
+      row.appendChild(el('span', 'mono', label));
+      const openBtn = el('button', 'planar-mini-btn', 'Source');
+      openBtn.type = 'button';
+      openBtn.addEventListener('click', () => {
+        store.openSourceRevision({ rev: ctx.sha || targetRev, path: ch.path, parentSha: ctx.parent_sha || '', fromPaneId: paneId, mode: 'files' });
+      });
+      row.appendChild(openBtn);
+      list.appendChild(row);
+    }
+    for (const rp of (ctx.resolved_paths || []).slice(0, 6)) {
+      if ((ctx.changed_files || []).some((ch) => ch.path === rp.path)) continue;
+      const row = el('div', 'tracked-context-row');
+      const statusTag = rp.exists_at_rev ? (rp.renamed_from ? `renamed from ${rp.renamed_from}` : rp.role) : `${rp.role} · absent at rev`;
+      row.appendChild(el('span', 'mono', `${rp.path} (${statusTag})`));
+      const btns = el('div', 'planar-subbar-group');
+      if (rp.exists_at_rev) {
+        const srcBtn = el('button', 'planar-mini-btn', 'Source');
+        srcBtn.type = 'button';
+        srcBtn.addEventListener('click', () => {
+          store.openSourceRevision({ rev: ctx.sha || targetRev, path: rp.path, parentSha: ctx.parent_sha || '', fromPaneId: paneId, mode: 'files' });
+        });
+        btns.appendChild(srcBtn);
+      }
+      if (rp.component_id) {
+        const custBtn = el('button', 'planar-mini-btn', 'Custody');
+        custBtn.type = 'button';
+        custBtn.addEventListener('click', () => {
+          store.setPaneRepresentation(paneId, 'governance');
+        });
+        btns.appendChild(custBtn);
+      }
+      row.appendChild(btns);
+      list.appendChild(row);
+    }
+    if (list.childElementCount > 0) container.appendChild(list);
+  });
+}
+
 function createSpacetimeView(containerEl, store, paneId) {
   const root = el('div', 'planar-root planar-spacetime');
   const bar = el('div', 'planar-subbar');
   const availability = el('p', 'gov-empty-box');
   availability.setAttribute('role', 'status');
   availability.hidden = true;
+  const trackedBox = el('section', 'tracked-context-card');
+  trackedBox.setAttribute('aria-label', 'Tracked Decapod context at selected revision');
+  trackedBox.hidden = true;
+  let trackedCtxAbort = null;
+  let lastTrackedCtxKey = '';
   const stage = el('div', 'planar-canvas-wrap');
   const canvas = el('canvas', 'planar-canvas');
   const tip = el('div', 'planar-hover-tip hidden');
@@ -805,6 +922,7 @@ function createSpacetimeView(containerEl, store, paneId) {
   stage.appendChild(tip);
   root.appendChild(bar);
   root.appendChild(availability);
+  root.appendChild(trackedBox);
   root.appendChild(stage);
   containerEl.replaceChildren(root);
 
@@ -1157,6 +1275,19 @@ function createSpacetimeView(containerEl, store, paneId) {
       actions.appendChild(headBtn);
     }
     bar.appendChild(actions);
+
+    const revTarget = detail?.commit_sha || activeEp?.commit_sha || model.headSha || '';
+    const ctxKey = `${model.repoKey}:${revTarget}:${pane.epochId || 'HEAD'}`;
+    if (ctxKey !== lastTrackedCtxKey) {
+      lastTrackedCtxKey = ctxKey;
+      trackedCtxAbort?.abort();
+      trackedCtxAbort = new AbortController();
+      renderTrackedContextCard(trackedBox, store, paneId, {
+        rev: revTarget,
+        signal: trackedCtxAbort.signal,
+        heading: 'Tracked .decapod Context (Spacetime)',
+      });
+    }
   }
 
   function draw() {
@@ -2489,6 +2620,14 @@ function createGovernanceView(containerEl, store, paneId) {
       }
     }
     col1.appendChild(list1);
+    const trackedHistCard = el('section', 'tracked-context-card');
+    trackedHistCard.setAttribute('aria-label', 'Historical tracked Decapod context');
+    const histRev = epochDetail?.commit_sha || model.headSha || '';
+    renderTrackedContextCard(trackedHistCard, store, paneId, {
+      rev: histRev,
+      heading: 'Historical Tracked .decapod Context',
+    });
+    col1.appendChild(trackedHistCard);
     cols.appendChild(col1);
 
 
@@ -2763,6 +2902,9 @@ function createGovernanceView(containerEl, store, paneId) {
 function createSourceView(containerEl, store, paneId) {
   const root = el('div', 'planar-root planar-source');
   const bar = el('div', 'planar-subbar');
+  const gitBar = el('div', 'source-git-toolbar');
+  const gitBanner = el('div', 'source-git-banner hidden');
+  gitBanner.setAttribute('role', 'status');
   const body = el('div', 'source-split');
   const nav = el('aside', 'source-nav');
   nav.id = `source-navigation-${paneId}`;
@@ -2770,6 +2912,8 @@ function createSourceView(containerEl, store, paneId) {
   body.appendChild(nav);
   body.appendChild(reader);
   root.appendChild(bar);
+  root.appendChild(gitBar);
+  root.appendChild(gitBanner);
   root.appendChild(body);
   containerEl.replaceChildren(root);
 
@@ -2789,6 +2933,176 @@ function createSourceView(containerEl, store, paneId) {
   let sourceFilterQuery = '';
   const expandedFileLimits = new Set();
   let lastLoadedSource = null;
+  let gitRefsData = null;
+  let gitRefsLoadedKey = '';
+  let gitSelectedRef = '';
+  let gitCommitsData = null;
+  let gitCommitsPage = 1;
+  let gitTreePath = '';
+  let gitTreeData = null;
+  let gitBannerMsg = '';
+  let gitBannerIsError = false;
+  let gitBannerCanRecover = false;
+  let gitRequestAbort = null;
+
+  function setGitBanner(msg = '', { isError = false, canRecover = false } = {}) {
+    gitBannerMsg = String(msg || '');
+    gitBannerIsError = Boolean(isError);
+    gitBannerCanRecover = Boolean(canRecover);
+    gitBanner.replaceChildren();
+    if (!gitBannerMsg) {
+      gitBanner.classList.add('hidden');
+      gitBanner.classList.remove('is-error');
+      return;
+    }
+    gitBanner.classList.remove('hidden');
+    gitBanner.classList.toggle('is-error', gitBannerIsError);
+    gitBanner.appendChild(el('span', '', gitBannerMsg));
+    const btnGroup = el('div', 'planar-subbar-group');
+    if (gitBannerCanRecover) {
+      const recBtn = el('button', 'planar-mini-btn', 'Recover access');
+      recBtn.type = 'button';
+      recBtn.addEventListener('click', async () => {
+        const res = await store.resetGitAccess();
+        setGitBanner(res?.ok ? 'Git access reset. Retry your read.' : (res?.error || 'Unable to reset Git access.'), { isError: !res?.ok });
+      });
+      btnGroup.appendChild(recBtn);
+    }
+    const dismissBtn = el('button', 'planar-mini-btn', 'Dismiss');
+    dismissBtn.type = 'button';
+    dismissBtn.addEventListener('click', () => setGitBanner(''));
+    btnGroup.appendChild(dismissBtn);
+    gitBanner.appendChild(btnGroup);
+  }
+
+  async function ensureGitRefsLoaded() {
+    const key = `${store.repoKey}:${store.model?.headSha || ''}`;
+    if (gitRefsLoadedKey === key && gitRefsData) return;
+    gitRefsLoadedKey = key;
+    const res = await store.fetchGitRefs();
+    if (destroyed || gitRefsLoadedKey !== key) return;
+    if (res && !res.error) {
+      gitRefsData = res;
+      if (!gitSelectedRef) gitSelectedRef = res.default_branch || '';
+      renderGitToolbar();
+    }
+  }
+
+  async function loadGitCommitsPage(ref, page = 1) {
+    gitRequestAbort?.abort();
+    gitRequestAbort = new AbortController();
+    const res = await store.fetchGitCommits({ ref, page, perPage: 25, signal: gitRequestAbort.signal });
+    if (destroyed || gitRequestAbort.signal.aborted) return;
+    if (res?.error) {
+      setGitBanner(res.error, { isError: true, canRecover: /denied|auth|access|permission/i.test(res.error) });
+      return;
+    }
+    gitCommitsData = res;
+    gitCommitsPage = page;
+    navMode = 'diffs';
+    renderNavAndRegistry();
+  }
+
+  async function loadGitTree(rev, dirPath = '') {
+    gitRequestAbort?.abort();
+    gitRequestAbort = new AbortController();
+    const res = await store.fetchGitTree({ rev, path: dirPath, signal: gitRequestAbort.signal });
+    if (destroyed || gitRequestAbort.signal.aborted) return;
+    if (res?.error) {
+      setGitBanner(res.error, { isError: true, canRecover: /denied|auth|access|permission/i.test(res.error) });
+      return;
+    }
+    gitTreeData = res;
+    gitTreePath = dirPath;
+    navMode = 'tree';
+    renderNavAndRegistry();
+  }
+
+  function renderGitToolbar() {
+    gitBar.replaceChildren();
+    const basis = store.getPaneSourceBasis(paneId);
+    const activeRev = activeDiffSha || basis?.revision || store.model?.headSha || '';
+
+    const refSel = el('select', 'source-git-select mono');
+    refSel.setAttribute('aria-label', 'Select branch or tag');
+    const defOpt = el('option', '', gitRefsData?.default_branch ? `Branch: ${gitRefsData.default_branch}` : `Ref: ${store.model?.defaultBranch || 'HEAD'}`);
+    defOpt.value = gitRefsData?.default_branch || '';
+    refSel.appendChild(defOpt);
+    for (const b of (gitRefsData?.branches || [])) {
+      if (b.name === gitRefsData?.default_branch) continue;
+      const opt = el('option', '', `Branch: ${b.name} (${b.short_sha})`);
+      opt.value = b.name;
+      refSel.appendChild(opt);
+    }
+    for (const t of (gitRefsData?.tags || [])) {
+      const opt = el('option', '', `Tag: ${t.name} (${t.short_sha})`);
+      opt.value = t.name;
+      refSel.appendChild(opt);
+    }
+    refSel.value = gitSelectedRef || '';
+    refSel.addEventListener('change', () => {
+      gitSelectedRef = refSel.value;
+      loadGitCommitsPage(gitSelectedRef, 1);
+    });
+    gitBar.appendChild(refSel);
+
+    const lookupInput = el('input', 'source-git-input mono');
+    lookupInput.type = 'search';
+    lookupInput.placeholder = 'Full SHA or ref\u2026';
+    lookupInput.setAttribute('aria-label', 'Lookup commit SHA or ref');
+    const lookupBtn = el('button', 'planar-mini-btn', 'Inspect');
+    lookupBtn.type = 'button';
+    const runLookup = async () => {
+      const q = lookupInput.value.trim();
+      if (!q) return;
+      gitRequestAbort?.abort();
+      gitRequestAbort = new AbortController();
+      const res = await store.fetchGitCommit({ ref: q, signal: gitRequestAbort.signal });
+      if (destroyed || gitRequestAbort.signal.aborted) return;
+      if (res?.error) {
+        setGitBanner(res.error, { isError: true, canRecover: /denied|auth|access|permission/i.test(res.error) });
+        return;
+      }
+      setGitBanner('');
+      navMode = 'diffs';
+      activeDiffSha = res.sha;
+      renderNavAndRegistry();
+      loadDiffIntoReader(res.sha, res.subject || res.short_sha, { parentSha: res.parents?.[0] || '', treeSha: res.tree_sha || '' });
+    };
+    lookupBtn.addEventListener('click', runLookup);
+    lookupInput.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        runLookup();
+      }
+    });
+    gitBar.appendChild(lookupInput);
+    gitBar.appendChild(lookupBtn);
+
+    const treeBtn = el('button', `planar-mini-btn${navMode === 'tree' ? ' active' : ''}`, 'Tree / .decapod');
+    treeBtn.type = 'button';
+    treeBtn.addEventListener('click', () => loadGitTree(activeRev, ''));
+    gitBar.appendChild(treeBtn);
+
+    const refreshBtn = el('button', 'planar-mini-btn', 'Refresh');
+    refreshBtn.type = 'button';
+    refreshBtn.title = 'Check latest head without discarding pinned comparison';
+    refreshBtn.addEventListener('click', async () => {
+      const head = await store.fetchRepoHead();
+      if (destroyed) return;
+      if (head?.error) {
+        setGitBanner(head.error, { isError: true, canRecover: /denied|auth|access|permission/i.test(head.error) });
+        return;
+      }
+      const curSha = store.model?.headSha || '';
+      if (head?.sha && curSha && head.sha !== curSha) {
+        setGitBanner(`Newer head ${head.sha.slice(0, 8)} is available on ${head.branch || 'default branch'}. Pinned comparison remains preserved.`);
+      } else {
+        setGitBanner(`Pinned revision ${String(activeRev || curSha).slice(0, 8)} is up to date.`);
+      }
+    });
+    gitBar.appendChild(refreshBtn);
+  }
 
   function detectCodeLang(filePath) {
     const ext = String(filePath || '').split('.').pop()?.toLowerCase() || '';
@@ -3238,13 +3552,26 @@ function createSourceView(containerEl, store, paneId) {
       head.appendChild(button);
     };
     head.appendChild(el('span', 'source-reader-meta mono',
-      (data.parent_sha ? 'First parent ' + data.parent_sha.slice(0,8) : 'Root') + ' · ' +
+      (data.parent_sha ? `${data.comparison === 'selected_parent' ? 'Parent' : 'First parent'} ${data.parent_sha.slice(0,8)}` : 'Root') + ' · ' +
       (data.limit || (data.truncated ? 'Partial comparison' : data.total_lines + ' lines'))));
     if (activeFile && !data.path) page('Selected file',activeFile,0);
     if (data.path) page('Whole comparison','',0);
     if (offset) page('Previous',data.path,offset-200);
     if (data.truncated && (!data.limit || data.next_offset === offset + 200) && Number.isInteger(data.offset)) page('Next',data.path,offset+200);
     reader.appendChild(head);
+    if (Array.isArray(data.parents) && data.parents.length > 1) {
+      const parentBar = el('div', 'source-parent-bar');
+      parentBar.appendChild(el('span', 'mono', `Merge commit (${data.parents.length} parents):`));
+      data.parents.forEach((pSha, idx) => {
+        const pBtn = el('button', `planar-mini-btn${pSha === data.parent_sha ? ' active' : ''}`, `Parent ${idx + 1} (${String(pSha).slice(0, 8)})`);
+        pBtn.type = 'button';
+        pBtn.addEventListener('click', () => {
+          loadDiffIntoReader(data.sha, title, { path: data.path || '', offset: 0, parentSha: pSha, treeSha: data.tree_sha });
+        });
+        parentBar.appendChild(pBtn);
+      });
+      reader.appendChild(parentBar);
+    }
     const codeScroll = el('div', 'source-code-scroll');
     const panel = el('div','comparison-custody');
     reader.appendChild(panel);
@@ -3368,7 +3695,74 @@ function createSourceView(containerEl, store, paneId) {
     bar.appendChild(right);
 
     nav.replaceChildren();
+    renderGitToolbar();
+    ensureGitRefsLoaded();
 
+    if (navMode === 'tree') {
+      const treeRev = gitTreeData?.sha || activeDiffSha || revision;
+      const headRow = el('div', 'source-filter-wrap');
+      headRow.appendChild(el('span', 'mono', `/${gitTreePath || ''}`));
+      if (gitTreePath) {
+        const upPath = gitTreePath.includes('/') ? gitTreePath.slice(0, gitTreePath.lastIndexOf('/')) : '';
+        const upBtn = el('button', 'planar-mini-btn', 'Up');
+        upBtn.type = 'button';
+        upBtn.addEventListener('click', () => loadGitTree(treeRev, upPath));
+        headRow.appendChild(upBtn);
+      }
+      nav.appendChild(headRow);
+      if (gitTreeData?.partial || gitTreeData?.truncated) {
+        nav.appendChild(el('div', 'gov-empty-box', 'Tree listing is partial at this revision.'));
+      }
+      const entries = gitTreeData?.entries || [];
+      if (entries.length === 0) {
+        nav.appendChild(el('div', 'gov-empty-box', 'No entries in this directory at the selected revision.'));
+      } else {
+        for (const entry of entries) {
+          const item = el('button', 'source-file-btn mono', `${entry.type === 'tree' ? '[dir] ' : ''}${entry.name}`);
+          item.type = 'button';
+          item.addEventListener('click', () => {
+            if (entry.type === 'tree') {
+              loadGitTree(treeRev, entry.path);
+            } else {
+              activeFile = entry.path;
+              activeLine = 1;
+              loadFileIntoReader(entry.path, 1);
+            }
+          });
+          nav.appendChild(item);
+        }
+      }
+      return;
+    }
+
+    if (navMode === 'diffs' && gitCommitsData?.commits?.length) {
+      const pager = el('div', 'source-filter-wrap');
+      pager.appendChild(el('span', 'mono', `${gitCommitsData.ref || 'HEAD'} · p.${gitCommitsPage}`));
+      if (gitCommitsPage > 1) {
+        const prevBtn = el('button', 'planar-mini-btn', 'Prev');
+        prevBtn.type = 'button';
+        prevBtn.addEventListener('click', () => loadGitCommitsPage(gitSelectedRef, gitCommitsPage - 1));
+        pager.appendChild(prevBtn);
+      }
+      if (gitCommitsData.has_more) {
+        const nextBtn = el('button', 'planar-mini-btn', 'Next');
+        nextBtn.type = 'button';
+        nextBtn.addEventListener('click', () => loadGitCommitsPage(gitSelectedRef, gitCommitsPage + 1));
+        pager.appendChild(nextBtn);
+      }
+      nav.appendChild(pager);
+      for (const c of gitCommitsData.commits) {
+        const btn = el('button', `source-file-btn${c.sha === activeDiffSha ? ' active' : ''}`, `${c.short_sha} · ${truncateText(c.subject || '', 44)}`);
+        btn.type = 'button';
+        btn.addEventListener('click', () => {
+          activeDiffSha = c.sha;
+          renderNavAndRegistry();
+          loadDiffIntoReader(c.sha, c.subject || c.short_sha, { parentSha: c.parents?.[0] || '', treeSha: c.tree_sha || '' });
+        });
+        nav.appendChild(btn);
+      }
+      return;
+    }
 
     if (navMode === 'files') {
       if (comps.length === 0) {
@@ -3711,6 +4105,27 @@ function createSourceView(containerEl, store, paneId) {
       return;
     }
 
+    const revFocus = store.getSourceRevisionFocus(paneId);
+    if (revFocus) {
+      store.clearSourceRevisionFocus(paneId);
+      if (revFocus.branch) gitSelectedRef = revFocus.branch;
+      if (revFocus.path) {
+        navMode = 'files';
+        activeFile = revFocus.path;
+        activeLine = revFocus.line || 1;
+        renderNavAndRegistry();
+        loadFileIntoReader(revFocus.path, activeLine);
+        return;
+      }
+      if (revFocus.rev) {
+        navMode = 'diffs';
+        activeDiffSha = revFocus.rev;
+        renderNavAndRegistry();
+        loadDiffIntoReader(revFocus.rev, revFocus.branch || revFocus.rev.slice(0, 8), { parentSha: revFocus.parentSha || '' });
+        return;
+      }
+    }
+
     const sel = store.selectedRecord;
     const ownsSelection = sel?.pane_id === paneId && sel.revision_clock?.source_rev === basis.revision;
     const selectedFile = ownsSelection ? sel.metadata?.filePath : null;
@@ -3769,6 +4184,7 @@ function createSourceView(containerEl, store, paneId) {
     destroy: () => {
       destroyed = true;
       diffRequest?.abort();
+      gitRequestAbort?.abort();
       ++loadingToken;
       store.registry.clearPane(paneId);
     },
