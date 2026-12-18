@@ -464,3 +464,248 @@ test('283 stale first animation frame cannot create negative galaxy ripple radii
     assert.notEqual(galaxyPulsePhase(0.25,key),initial);
   }
 });
+
+test('issue #14: action_witness and request_dedupe remain strictly separated in governanceTruth', () => {
+  const sha = 'b'.repeat(40);
+  const model = normalizeCorpus({
+    repo_key: 'demo',
+    head_sha: sha,
+    mesh: { revision: { sha }, components: [] },
+    governance_scene: {
+      source: { observed_head_sha: sha },
+      entities: [
+        {
+          key: { kind: 'action_witness', id: 'action_execution_witness:w1' },
+          label: 'Authorized execution witness',
+          epistemic_state: 'verified',
+          fields: { action: 'apply_patch', status: 'verified', receipt_id: 'rcpt-1', witness_authority: 'authorized_action_witness', is_request_dedupe: false },
+        },
+        {
+          key: { kind: 'request_dedupe', id: 'request_dedupe:ack1' },
+          label: 'Dedupe ack 1',
+          epistemic_state: 'acknowledged',
+          fields: { action: 'submit', status: 'acknowledged', receipt_id: 'ack-1' },
+        },
+        {
+          key: { kind: 'action_witness', id: 'ack:disguised' },
+          label: 'Disguised ack',
+          epistemic_state: 'acknowledged',
+          fields: { action: 'submit', status: 'acknowledged', acknowledgement_only: true },
+        },
+      ],
+    },
+  });
+  assert.equal(model.governanceTruth.actionWitnesses.length, 1);
+  assert.equal(model.governanceTruth.actionWitnesses[0].id, 'action_execution_witness:w1');
+  assert.equal(model.governanceTruth.actionWitnesses[0].authorized_witness, true);
+  assert.equal(model.governanceTruth.requestDedupes.length, 2);
+  assert.ok(model.governanceTruth.requestDedupes.every((r) => r.kind === 'request_dedupe' && r.authorized_witness === false));
+});
+
+test('issue #14: custody navigation resolves repo, full commit, parent, path, and hunk; rejects title or contributor only', async () => {
+  const { resolveCustodyNavigationTarget } = await import('./workspace_substrate.js');
+  const sha = 'b'.repeat(40);
+  const parentSha = 'a'.repeat(40);
+  const treeSha = 'c'.repeat(40);
+  const hunk = '@@ -10,4 +10,5 @@';
+
+  // Title and contributor alone are insufficient.
+  assert.equal(resolveCustodyNavigationTarget({ title: 'Update exporter', contributor: 'alex' }).ok, false);
+  assert.equal(resolveCustodyNavigationTarget({ repo: 'demo', sha: sha.slice(0, 8), parentSha, file: 'src/a.js', hunk }).ok, false);
+  assert.equal(resolveCustodyNavigationTarget({ repo: 'demo', sha, parentSha: sha, file: 'src/a.js', hunk }).ok, false);
+  assert.equal(resolveCustodyNavigationTarget({ repo: 'demo', sha, parentSha, file: 'src/a.js', hunk: '' }).ok, false);
+  assert.equal(resolveCustodyNavigationTarget({ repo: 'demo', sha, parentSha, file: '../escape.js', hunk }).ok, false);
+
+  const ok = resolveCustodyNavigationTarget({
+    repo: 'demo',
+    sha,
+    parentSha,
+    treeSha,
+    path: 'src/a.js',
+    file: 'src/a.js',
+    hunk,
+    side: 'new',
+    number: 12,
+    title: 'Update exporter',
+    contributor: 'alex',
+  });
+  assert.equal(ok.ok, true);
+  assert.equal(ok.matched_by_title_or_contributor_only, false);
+  assert.equal(ok.target.repo, 'demo');
+  assert.equal(ok.target.sha, sha);
+  assert.equal(ok.target.parentSha, parentSha);
+  assert.equal(ok.target.hunk, hunk);
+});
+
+test('issue #14: custody separates task revision, original intent, and execution; distinguishes missing instruction, denied evidence, conflicting attempt; order-independent repeated event IDs', async () => {
+  const sha = 'b'.repeat(40);
+  const tree = 'f'.repeat(40);
+  const parent = 'a'.repeat(40);
+  const scope = { revision_sha: sha, tree_sha: tree, parent_sha: parent, object_id: sha, organization_id: 'org', repo_id: 'repo', watermark: 'w' };
+  const grant = {
+    ...scope,
+    decision_id: 'G',
+    task_id: 'T',
+    task_revision: 3,
+    issuer_id: 'editor',
+    eligibility: { role: 'contributor', issuer_id: 'editor', organization_id: 'org', repo_id: 'repo', starts_at: '2025-01-01' },
+    decision: 'granted',
+    issued_at: '2025-02-01',
+    executed_at: '2025-02-02',
+    agent_id: 'executor',
+    assignee_id: 'executor',
+    attempt_id: 'att-1',
+    instruction_ref: 'scope',
+    instruction_version: 2,
+    attestation_id: 'A',
+    fencing_generation: 4,
+    instruction_text: 'abc',
+    instruction_digest: 'sha256:ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad',
+    operation: 'update',
+    resource: 'exporter',
+  };
+  let reply;
+  const store = new WorkspaceStore({
+    initialRepo: 'repo',
+    adapter: { fetchGovernanceTrajectory: async () => reply },
+  });
+  const read = () => store.fetchGovernanceTrajectory('task::T', {
+    source_rev: sha,
+    tree_sha: tree,
+    parent_sha: parent,
+    organization_id: 'org',
+    governance_watermark: 'w',
+  });
+
+  // Separate task_revision, original_intent, and execution sections.
+  const passEvt = { proof_attempt: 'att-1', proof_candidate: sha, attestation_id: 'A', event_id: 'E1', proof_input_digest: 'in1', proof_outcome: 'passed' };
+  reply = { ...scope, subject_canonical_id: 'task::T', decision_coverage: 'observed', decision_trail: [grant], milestones: [passEvt] };
+  const obs = await read();
+  assert.equal(obs.status, 'observed');
+  assert.equal(obs.custody_sections.task_revision.task_revision, 3);
+  assert.equal(obs.custody_sections.original_intent.instruction_version, 2);
+  assert.equal(obs.custody_sections.original_intent.instruction_text, 'abc');
+  assert.equal(obs.custody_sections.execution.attempt_id, 'att-1');
+
+  // Distinguish missing instruction, denied evidence, and conflicting attempt.
+  reply = { ...scope, subject_canonical_id: 'task::T', decision_coverage: 'observed', decision_trail: [{ ...grant, instruction_missing: true }], milestones: [] };
+  assert.equal((await read()).status, 'missing_instruction');
+
+  reply = { ...scope, subject_canonical_id: 'task::T', decision_coverage: 'denied', decision_trail: [grant], milestones: [] };
+  assert.equal((await read()).status, 'denied');
+
+  reply = {
+    ...scope,
+    subject_canonical_id: 'task::T',
+    decision_coverage: 'observed',
+    decision_trail: [grant],
+    candidate_attestations: [{ attestation_id: 'A', task_revision: 3, fencing_generation: 4, producer: 'executor', attempt_id: 'att-conflict' }],
+    milestones: [],
+  };
+  assert.equal((await read()).status, 'conflicting');
+
+  // Repeated event IDs with different outcomes in BOTH orders and 3-row permutations with withheld.
+  const failEvt = { ...passEvt, proof_outcome: 'failed' };
+  const withheldEvt = { event_id: 'E1', attestation_id: 'A', withheld: true };
+  for (const pair of [[passEvt, failEvt], [failEvt, passEvt]]) {
+    reply = { ...scope, subject_canonical_id: 'task::T', decision_coverage: 'observed', decision_trail: [grant], milestones: pair };
+    const res = await read();
+    assert.equal(res.checks_status, 'conflicting');
+    assert.deepEqual(res.checks, []);
+  }
+  const perms = [
+    [withheldEvt, passEvt, failEvt],
+    [withheldEvt, failEvt, passEvt],
+    [passEvt, withheldEvt, failEvt],
+    [passEvt, failEvt, withheldEvt],
+    [failEvt, withheldEvt, passEvt],
+    [failEvt, passEvt, withheldEvt],
+  ];
+  for (const milestones of perms) {
+    reply = { ...scope, subject_canonical_id: 'task::T', decision_coverage: 'observed', decision_trail: [grant], milestones };
+    const res = await read();
+    assert.equal(res.checks_status, 'partial');
+    assert.deepEqual(res.checks_limits, ['conflicting', 'withheld']);
+    assert.deepEqual(res.checks, []);
+  }
+});
+
+test('issue #14: navigate B -> C -> B restores exact file, hunk, pane, selection, viewport, and focus and cancels delayed reply from prior visit', async () => {
+  const sha = 'b'.repeat(40);
+  const parentSha = 'a'.repeat(40);
+  const treeSha = 'c'.repeat(40);
+  const hunk = '@@ -22,3 +22,4 @@';
+  let releaseDelayed;
+  const store = new WorkspaceStore({
+    initialRepo: 'repo',
+    adapter: {
+      fetchGovernanceTrajectory: () => new Promise((resolve) => {
+        releaseDelayed = () => resolve({
+          repo_id: 'repo',
+          organization_id: 'org',
+          revision_sha: sha,
+          tree_sha: treeSha,
+          parent_sha: parentSha,
+          object_id: sha,
+          watermark: 'w',
+          subject_canonical_id: 'task::T',
+          decision_coverage: 'observed',
+          decision_trail: [],
+          milestones: [],
+        });
+      }),
+    },
+  });
+  store.panes[0].representation = 'source';
+  const savedSelection = { primitive_id: 'file_record:pane_1:src/exporter.js' };
+  store.selectedRecord = savedSelection;
+
+  // B -> C
+  const visit = store.beginCustodyVisit({
+    paneId: 'pane_1',
+    repo: 'repo',
+    sha,
+    parentSha,
+    treeSha,
+    path: 'src/exporter.js',
+    file: 'src/exporter.js',
+    hunk,
+    side: 'new',
+    number: 24,
+    offset: 0,
+    selection: savedSelection,
+    viewport: { scrollTop: 340, scrollLeft: 12 },
+    focusId: 'diff-line-new-24',
+  });
+  assert.equal(visit.ok, true);
+  assert.equal(store.getPane('pane_1').representation, 'governance');
+
+  // Start an async fetch bound to visit.signal, then return C -> B before it replies.
+  const inFlight = store.fetchGovernanceTrajectory('task::T', {
+    source_rev: sha,
+    tree_sha: treeSha,
+    parent_sha: parentSha,
+    organization_id: 'org',
+    governance_watermark: 'w',
+    signal: visit.signal,
+  });
+
+  // C -> B
+  const back = store.returnFromCustodyVisit('pane_1');
+  assert.equal(back.ok, true);
+  assert.equal(back.restored, true);
+  assert.equal(back.paneId, 'pane_1');
+  assert.equal(back.representation, 'source');
+  assert.equal(store.getPane('pane_1').representation, 'source');
+  assert.equal(back.file, 'src/exporter.js');
+  assert.equal(back.hunk, hunk);
+  assert.deepEqual(back.selection, savedSelection);
+  assert.deepEqual(back.viewport, { scrollTop: 340, scrollLeft: 12 });
+  assert.equal(back.focusId, 'diff-line-new-24');
+  assert.equal(visit.signal.aborted, true);
+
+  // Release delayed reply from the cancelled visit: MUST be discarded as stale.
+  releaseDelayed();
+  const delayedOutcome = await inFlight;
+  assert.equal(delayedOutcome.status, 'stale');
+});

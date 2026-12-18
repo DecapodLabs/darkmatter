@@ -34,6 +34,14 @@ Reviewers move directly from the workspace header revision pill (`#estate-rev`) 
 
 When inspecting any selected Git revision in Spacetime or Custody, Darkmatter compares tracked `.decapod/` governance and specification files against the selected parent using tracked Git blobs only. Untracked local databases are excluded from historical proof, tracked statements never grant authorization, malformed files and partial/root histories emit explicit diagnostics, and resolved paths follow into Source and Custody at that exact revision.
 
+## Evidence Order-Independence, Rule Reassessment, and Custody Hunk Return (#14, #15, #16)
+
+Duplicate evidence records for the same reference must yield the same status and proof credit regardless of input order (#15). Without an explicit authorized version order, unresolved disagreement never grants current proof, access restrictions stay protected without leaking hidden details, equal references in other repositories, revisions, or attempts cannot supply proof, and lesson relevance remains separate from support state.
+
+When an adopted rule changes at an unchanged commit or export, Darkmatter identifies which checks need repeating beside the original decision, evidence, and revision (#16). Proposals alone leave active decisions unchanged, only obligations depending on changed rules require recheck, fresh checks preserve the original historical result, incomplete relationships remain unknown, and inaccessible details stay protected.
+
+Following a selected diff hunk into Custody requires resolving repository, full commit, parent, path, and hunk before switching views (#14). Authorized `action_witness` records remain distinct from `request_dedupe` acknowledgements, task revision, original intent, and execution appear separately, and returning from Custody restores the exact file, hunk, pane, selection, viewport, and focus while cancelling any delayed reply from the prior visit.
+
 <!-- decapod:codebase-contract:start -->
 
 ## Codebase Contract Snapshot
@@ -46,7 +54,7 @@ When inspecting any selected Git revision in Spacetime or Custody, Darkmatter co
 
 ## Codebase Attestation
 
-- Repository signal fingerprint: `630f7d44d8068c57074e679224bb49793b30943029f47b3759bad7fc32536172`
+- Repository signal fingerprint: `ca93f70d1a9eaccaa0c8768883033c632cfdc5eea18a2d844099787e71247f6b`
 - Significant implementation surfaces: `.github/` (1 files), `README.md/` (1 files), `cmd/` (3 files), `desktop/` (1 files), `go.mod/` (1 files), `go.sum/` (1 files), `internal/` (265 files), `tests/` (2 files), `web/` (61 files)
 - Refreshed from the current codebase by `decapod rpc --op specs.refresh`
 <!-- decapod:codebase-attestation:end -->

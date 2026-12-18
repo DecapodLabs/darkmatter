@@ -256,11 +256,13 @@ function sanitizeSafeLimitation(item) {
   return message || code || '';
 }
 
-export function normalizeEvidenceReference(raw, { activeRevision = '' } = {}) {
+export function normalizeEvidenceReference(raw, { activeRevision = '', activeRepo = '', activeAttempt = '' } = {}) {
   if (raw === null || raw === undefined) {
     return Object.freeze({ ok: false, reason: 'invalid_type' });
   }
   const cleanActiveRev = sanitizeNonEmptyString(activeRevision);
+  const cleanActiveRepo = sanitizeNonEmptyString(activeRepo);
+  const cleanActiveAttempt = sanitizeNonEmptyString(activeAttempt);
   if (typeof raw === 'string') {
     const ref = raw.trim();
     if (!ref) {
@@ -275,6 +277,12 @@ export function normalizeEvidenceReference(raw, { activeRevision = '' } = {}) {
         result_status: 'unknown',
         evidence_revision: '',
         revision_match: null,
+        repo_id: '',
+        repo_match: null,
+        attempt_id: '',
+        attempt_match: null,
+        scope_match: true,
+        authorized_version: null,
         accessible: null,
         verified_current: false,
         limitation: null,
@@ -313,8 +321,31 @@ export function normalizeEvidenceReference(raw, { activeRevision = '' } = {}) {
   );
   const revisionMatch = evidenceRevision && cleanActiveRev ? evidenceRevision === cleanActiveRev : null;
 
+  const repoId = sanitizeNonEmptyString(
+    raw.repo_id !== undefined
+      ? raw.repo_id
+      : (raw.repository !== undefined ? raw.repository : raw.repo)
+  );
+  const repoMatch = repoId && cleanActiveRepo ? repoId === cleanActiveRepo : null;
+
+  const attemptId = sanitizeNonEmptyString(
+    raw.attempt_id !== undefined ? raw.attempt_id : raw.attempt
+  );
+  const attemptMatch = attemptId && cleanActiveAttempt ? attemptId === cleanActiveAttempt : null;
+  const scopeMatch = repoMatch !== false && attemptMatch !== false;
+
+  const explicitAuthOrder = Boolean(
+    raw.authorized_version !== undefined
+    || raw.authorized_order === true
+    || sanitizeNonEmptyString(raw.version_authority).toLowerCase() === 'authorized'
+  );
+  const rawAuthVersion = raw.authorized_version !== undefined
+    ? raw.authorized_version
+    : (explicitAuthOrder ? (raw.version_order !== undefined ? raw.version_order : raw.version) : null);
+  const authorizedVersion = (Number.isSafeInteger(rawAuthVersion) && rawAuthVersion > 0) ? rawAuthVersion : null;
+
   let accessible = null;
-  if (raw.accessible === false || raw.inaccessible === true) {
+  if (raw.accessible === false || raw.inaccessible === true || raw.denied === true || raw.restricted === true) {
     accessible = false;
   } else if (raw.accessible === true) {
     accessible = true;
@@ -342,9 +373,9 @@ export function normalizeEvidenceReference(raw, { activeRevision = '' } = {}) {
   let resolutionStatus = 'unresolved';
   let limitation = null;
   if (accessible === false || rawRes === 'inaccessible' || rawRes === 'denied' || rawRes === 'restricted' || rawRes === 'unauthorized') {
-    resolutionStatus = rawRes === 'denied' ? 'denied' : 'inaccessible';
+    resolutionStatus = (rawRes === 'denied' || raw.denied === true) ? 'denied' : 'inaccessible';
     accessible = false;
-    limitation = 'inaccessible_evidence_reference';
+    limitation = resolutionStatus === 'denied' ? 'denied_evidence_reference' : 'inaccessible_evidence_reference';
   } else if (rawRes === 'contradicted' || resultStatus === 'contradicted') {
     resolutionStatus = 'contradicted';
     limitation = 'contradicted_evidence_reference';
@@ -359,6 +390,9 @@ export function normalizeEvidenceReference(raw, { activeRevision = '' } = {}) {
   } else if (explicitStale || revisionMatch === false) {
     resolutionStatus = 'stale';
     limitation = 'stale_evidence_reference';
+  } else if (!scopeMatch) {
+    resolutionStatus = 'unresolved';
+    limitation = repoMatch === false ? 'foreign_repository_evidence' : 'foreign_attempt_evidence';
   } else if (rawRes === 'resolved' || raw.resolved === true) {
     resolutionStatus = 'resolved';
     if (accessible === null) accessible = true;
@@ -368,10 +402,12 @@ export function normalizeEvidenceReference(raw, { activeRevision = '' } = {}) {
     resolutionStatus = 'unresolved';
   }
 
+  const safeResultStatus = accessible === false ? 'unknown' : resultStatus;
   const verifiedCurrent = Boolean(
     resolutionStatus === 'resolved'
     && accessible !== false
-    && resultStatus === 'passed'
+    && scopeMatch
+    && safeResultStatus === 'passed'
     && cleanActiveRev
     && evidenceRevision
     && revisionMatch === true
@@ -383,9 +419,15 @@ export function normalizeEvidenceReference(raw, { activeRevision = '' } = {}) {
       ref,
       kind,
       resolution_status: resolutionStatus,
-      result_status: resultStatus,
-      evidence_revision: evidenceRevision,
-      revision_match: revisionMatch,
+      result_status: safeResultStatus,
+      evidence_revision: accessible === false ? '' : evidenceRevision,
+      revision_match: accessible === false ? null : revisionMatch,
+      repo_id: accessible === false ? '' : repoId,
+      repo_match: accessible === false ? null : repoMatch,
+      attempt_id: accessible === false ? '' : attemptId,
+      attempt_match: accessible === false ? null : attemptMatch,
+      scope_match: scopeMatch,
+      authorized_version: authorizedVersion,
       accessible,
       verified_current: verifiedCurrent,
       limitation,
@@ -393,8 +435,129 @@ export function normalizeEvidenceReference(raw, { activeRevision = '' } = {}) {
   });
 }
 
-export function normalizeEvidenceReferences(evidenceRefs = [], { activeRevision = '' } = {}) {
-  const byRef = new Map();
+function mergeDuplicateEvidenceGroup(entries, cleanActiveRev) {
+  if (entries.length === 1) return entries[0];
+
+  // Respect explicit authorized version order when every record in the group carries one.
+  let candidates = entries;
+  if (entries.every((e) => Number.isSafeInteger(e.authorized_version) && e.authorized_version > 0)) {
+    let maxVersion = 0;
+    for (const e of entries) {
+      if (e.authorized_version > maxVersion) maxVersion = e.authorized_version;
+    }
+    candidates = entries.filter((e) => e.authorized_version === maxVersion);
+    if (candidates.length === 1) return candidates[0];
+  }
+
+  const resSet = new Set(candidates.map((e) => e.resolution_status));
+  const nonUnknownResults = new Set(candidates.map((e) => e.result_status).filter((r) => r !== 'unknown'));
+  const revs = new Set(candidates.map((e) => e.evidence_revision).filter(Boolean));
+  const repos = new Set(candidates.map((e) => e.repo_id).filter(Boolean));
+  const attempts = new Set(candidates.map((e) => e.attempt_id).filter(Boolean));
+
+  const anyDenied = resSet.has('denied');
+  const anyInaccessible = anyDenied || resSet.has('inaccessible') || candidates.some((e) => e.accessible === false);
+  const conflictingResults = nonUnknownResults.size > 1 || candidates.some((e) => e.result_status === 'contradicted');
+  const conflictingRevisions = revs.size > 1;
+  const conflictingRepos = repos.size > 1;
+  const conflictingAttempts = attempts.size > 1;
+  const hasScopeConflict = conflictingRevisions || conflictingRepos || conflictingAttempts;
+
+  const nonStringKinds = [...new Set(candidates.map((e) => e.kind).filter((k) => k !== 'string_ref'))].sort();
+  const mergedKind = nonStringKinds[0] || 'string_ref';
+  const sortedRevs = [...revs].sort();
+  const mergedRev = revs.size === 1 ? sortedRevs[0] : '';
+  const mergedRevMatch = mergedRev && cleanActiveRev ? mergedRev === cleanActiveRev : null;
+  const sortedRepos = [...repos].sort();
+  const mergedRepo = repos.size === 1 ? sortedRepos[0] : '';
+  const mergedRepoMatch = candidates.some((e) => e.repo_match === false) ? false : (candidates.some((e) => e.repo_match === true) ? true : null);
+  const sortedAttempts = [...attempts].sort();
+  const mergedAttempt = attempts.size === 1 ? sortedAttempts[0] : '';
+  const mergedAttemptMatch = candidates.some((e) => e.attempt_match === false) ? false : (candidates.some((e) => e.attempt_match === true) ? true : null);
+  const mergedScopeMatch = !hasScopeConflict && candidates.every((e) => e.scope_match !== false);
+  const authVersions = new Set(candidates.map((e) => e.authorized_version).filter((v) => v !== null));
+  const mergedAuthVersion = authVersions.size === 1 && candidates.every((e) => e.authorized_version !== null)
+    ? [...authVersions][0]
+    : null;
+
+  let mergedRes;
+  let mergedResult;
+  let mergedAccessible;
+  let mergedVerified = false;
+  let mergedLimitation = null;
+
+  if (anyInaccessible) {
+    mergedRes = anyDenied ? 'denied' : 'inaccessible';
+    mergedResult = 'unknown';
+    mergedAccessible = false;
+    mergedVerified = false;
+    mergedLimitation = anyDenied ? 'denied_evidence_reference' : 'inaccessible_evidence_reference';
+  } else if (
+    resSet.has('contradicted')
+    || conflictingResults
+    || hasScopeConflict
+    || (resSet.size > 1 && resSet.has('resolved'))
+  ) {
+    mergedRes = 'contradicted';
+    mergedResult = 'contradicted';
+    mergedAccessible = candidates.every((e) => e.accessible === true) ? true : null;
+    mergedVerified = false;
+    mergedLimitation = 'contradicted_evidence_reference';
+  } else if (resSet.size > 1) {
+    if (resSet.has('missing')) {
+      mergedRes = 'missing';
+      mergedLimitation = 'missing_evidence_reference';
+    } else if (resSet.has('unavailable')) {
+      mergedRes = 'unavailable';
+      mergedLimitation = 'unavailable_evidence_reference';
+    } else if (resSet.has('stale')) {
+      mergedRes = 'stale';
+      mergedLimitation = 'stale_evidence_reference';
+    } else {
+      mergedRes = 'unresolved';
+      mergedLimitation = [...new Set(candidates.map((e) => e.limitation).filter(Boolean))].sort()[0] || null;
+    }
+    mergedResult = nonUnknownResults.size === 1 ? [...nonUnknownResults][0] : 'unknown';
+    mergedAccessible = candidates.some((e) => e.accessible === true) ? true : null;
+    mergedVerified = false;
+  } else {
+    mergedRes = [...resSet][0];
+    mergedResult = nonUnknownResults.size === 1 ? [...nonUnknownResults][0] : 'unknown';
+    mergedAccessible = candidates.some((e) => e.accessible === true) ? true : null;
+    mergedVerified = Boolean(
+      mergedRes === 'resolved'
+      && mergedAccessible !== false
+      && mergedScopeMatch
+      && mergedResult === 'passed'
+      && cleanActiveRev
+      && mergedRev
+      && mergedRevMatch === true
+    );
+    mergedLimitation = [...new Set(candidates.map((e) => e.limitation).filter(Boolean))].sort()[0] || null;
+  }
+
+  return Object.freeze({
+    ref: candidates[0].ref,
+    kind: mergedKind,
+    resolution_status: mergedRes,
+    result_status: mergedResult,
+    evidence_revision: mergedAccessible === false ? '' : mergedRev,
+    revision_match: mergedAccessible === false ? null : mergedRevMatch,
+    repo_id: mergedAccessible === false ? '' : mergedRepo,
+    repo_match: mergedAccessible === false ? null : mergedRepoMatch,
+    attempt_id: mergedAccessible === false ? '' : mergedAttempt,
+    attempt_match: mergedAccessible === false ? null : mergedAttemptMatch,
+    scope_match: mergedScopeMatch,
+    authorized_version: mergedAuthVersion,
+    accessible: mergedAccessible,
+    verified_current: mergedVerified,
+    limitation: mergedLimitation,
+  });
+}
+
+export function normalizeEvidenceReferences(evidenceRefs = [], { activeRevision = '', activeRepo = '', activeAttempt = '' } = {}) {
+  const cleanActiveRev = sanitizeNonEmptyString(activeRevision);
+  const groups = new Map();
   const order = [];
   const rejectedReasons = [];
   let rejectedCount = 0;
@@ -402,57 +565,35 @@ export function normalizeEvidenceReferences(evidenceRefs = [], { activeRevision 
 
   if (Array.isArray(evidenceRefs)) {
     for (const raw of evidenceRefs) {
-      const parsed = normalizeEvidenceReference(raw, { activeRevision });
+      const parsed = normalizeEvidenceReference(raw, {
+        activeRevision: cleanActiveRev,
+        activeRepo,
+        activeAttempt,
+      });
       if (!parsed.ok) {
         rejectedCount += 1;
         rejectedReasons.push(parsed.reason);
         continue;
       }
       const next = parsed.entry;
-      if (!byRef.has(next.ref)) {
-        byRef.set(next.ref, next);
+      if (!groups.has(next.ref)) {
+        groups.set(next.ref, [next]);
         order.push(next.ref);
-        continue;
-      }
-      duplicateCount += 1;
-      const prev = byRef.get(next.ref);
-      const conflictingResults = (
-        (prev.result_status === 'passed' && next.result_status === 'failed')
-        || (prev.result_status === 'failed' && next.result_status === 'passed')
-      );
-      const conflictingRevisions = Boolean(
-        prev.evidence_revision
-        && next.evidence_revision
-        && prev.evidence_revision !== next.evidence_revision
-      );
-      const conflictingResolution = (
-        prev.resolution_status === 'contradicted'
-        || next.resolution_status === 'contradicted'
-        || (prev.resolution_status === 'resolved' && (next.resolution_status === 'missing' || next.resolution_status === 'inaccessible' || next.resolution_status === 'denied'))
-        || (next.resolution_status === 'resolved' && (prev.resolution_status === 'missing' || prev.resolution_status === 'inaccessible' || prev.resolution_status === 'denied'))
-      );
-      if (conflictingResults || conflictingRevisions || conflictingResolution) {
-        byRef.set(next.ref, Object.freeze({
-          ...prev,
-          kind: prev.kind === 'string_ref' ? next.kind : prev.kind,
-          resolution_status: 'contradicted',
-          result_status: 'contradicted',
-          verified_current: false,
-          limitation: 'contradicted_evidence_reference',
-        }));
-      } else if (prev.kind === 'string_ref' && next.kind !== 'string_ref') {
-        byRef.set(next.ref, next);
+      } else {
+        duplicateCount += 1;
+        groups.get(next.ref).push(next);
       }
     }
   }
 
-  const suppliedRefs = order.map((k) => byRef.get(k));
+  const suppliedRefs = order.map((k) => mergeDuplicateEvidenceGroup(groups.get(k), cleanActiveRev));
   const refIds = suppliedRefs.map((e) => e.ref);
   const resolvedRefs = suppliedRefs.filter((e) => e.resolution_status === 'resolved');
   const verifiedRefs = suppliedRefs.filter((e) => e.verified_current === true);
   const staleRefs = suppliedRefs.filter((e) => e.resolution_status === 'stale');
   const inaccessibleRefs = suppliedRefs.filter((e) => e.resolution_status === 'inaccessible' || e.resolution_status === 'denied');
   const contradictedRefs = suppliedRefs.filter((e) => e.resolution_status === 'contradicted');
+  const missingRefs = suppliedRefs.filter((e) => e.resolution_status === 'missing');
   const unresolvedRefs = suppliedRefs.filter((e) => (
     e.resolution_status === 'unresolved'
     || e.resolution_status === 'missing'
@@ -467,6 +608,7 @@ export function normalizeEvidenceReferences(evidenceRefs = [], { activeRevision 
     stale_refs: Object.freeze(staleRefs),
     inaccessible_refs: Object.freeze(inaccessibleRefs),
     contradicted_refs: Object.freeze(contradictedRefs),
+    missing_refs: Object.freeze(missingRefs),
     unresolved_refs: Object.freeze(unresolvedRefs),
     rejected_count: rejectedCount,
     rejected_reasons: Object.freeze(rejectedReasons),
@@ -2219,6 +2361,10 @@ function normalizeGovernanceTruth(rawCorpus, headSha, compById) {
   const knowledge = [];
   const riskZones = [];
   const actionWitnesses = [];
+  const requestDedupes = [];
+  const ruleRecords = Array.isArray(scene?.rules) ? [...scene.rules] : (Array.isArray(scene?.rule_versions) ? [...scene.rule_versions] : []);
+  const ruleObligations = Array.isArray(scene?.rule_obligations) ? [...scene.rule_obligations] : [];
+  const freshChecks = Array.isArray(scene?.fresh_checks) ? [...scene.fresh_checks] : (Array.isArray(scene?.rechecks) ? [...scene.rechecks] : []);
   const leases = [];
   const livingSpecs = [];
   const tasks = [];
@@ -2356,12 +2502,49 @@ function normalizeGovernanceTruth(rawCorpus, headSha, compById) {
         state: String(ent?.epistemic_state || 'active'),
       });
     } else if (kind === 'action_witness' || kind === 'request_dedupe') {
-      actionWitnesses.push({
-        id,
-        label: String(ent?.label || id),
-        action: String(fields.action || 'action'),
-        status: String(fields.status || ent?.epistemic_state || 'observed'),
-        receipt_id: String(fields.receipt_id || ''),
+      const isDedupeAck = Boolean(
+        kind === 'request_dedupe'
+        || fields.is_request_dedupe === true
+        || fields.acknowledgement_only === true
+        || String(fields.record_kind || '').trim().toLowerCase() === 'request_dedupe'
+        || String(fields.witness_authority || '').trim().toLowerCase() === 'request_dedupe_acknowledgement'
+      );
+      if (isDedupeAck) {
+        requestDedupes.push({
+          id,
+          kind: 'request_dedupe',
+          authorized_witness: false,
+          label: String(ent?.label || id),
+          action: String(fields.action || 'acknowledgement'),
+          status: String(fields.status || ent?.epistemic_state || 'acknowledged'),
+          receipt_id: String(fields.receipt_id || ''),
+          provenance: String(ent?.provenance?.source_location || 'request_dedupe'),
+        });
+      } else {
+        actionWitnesses.push({
+          id,
+          kind: 'action_witness',
+          authorized_witness: true,
+          label: String(ent?.label || id),
+          action: String(fields.action || 'action'),
+          status: String(fields.status || ent?.epistemic_state || 'observed'),
+          receipt_id: String(fields.receipt_id || ''),
+          provenance: String(ent?.provenance?.source_location || 'action_witness'),
+        });
+      }
+    } else if (kind === 'rule' || kind === 'policy_rule') {
+      ruleRecords.push({
+        rule_id: id,
+        domain: fields.domain || fields.scope || '',
+        version: fields.adopted_version ?? fields.active_version ?? fields.version ?? '',
+        rule_hash: fields.rule_hash || fields.digest || '',
+        status: fields.status || ent?.epistemic_state || 'adopted',
+        proposed_version: fields.proposed_version,
+        rolled_back_from: fields.rolled_back_from,
+        accessible: fields.accessible,
+        inaccessible: fields.inaccessible,
+        restricted: fields.restricted,
+        redacted: fields.redacted,
       });
     } else if (kind === 'authoring_binding') {
       const flags = Array.isArray(ent?.epistemic_flags) ? ent.epistemic_flags : [];
@@ -2538,6 +2721,16 @@ function normalizeGovernanceTruth(rawCorpus, headSha, compById) {
     ? activity.events.slice(0, 20)
     : (Array.isArray(scene?.events) ? scene.events.slice(-12) : []);
 
+  const decisionImpact = (ruleRecords.length > 0 || ruleObligations.length > 0)
+    ? projectRuleChangeReassessment({
+      rules: ruleRecords,
+      decisions: ruleObligations.length > 0 ? [] : decisions.filter((d) => Array.isArray(d.rule_dependencies)),
+      obligations: ruleObligations,
+      freshChecks,
+      activeRevision: normHead || observed || '',
+    })
+    : projectRuleChangeReassessment({ activeRevision: normHead || observed || '' });
+
   return {
     available: Boolean(scene),
     coverage: String(scene?.source?.coverage || (scene ? 'observed' : 'unobserved')),
@@ -2564,9 +2757,11 @@ function normalizeGovernanceTruth(rawCorpus, headSha, compById) {
     claims,
     trajectories,
     decisions,
+    decisionImpact,
     knowledge,
     riskZones,
     actionWitnesses,
+    requestDedupes,
     leases,
     livingSpecs,
     tasks,
@@ -4539,31 +4734,108 @@ function validInventoryPage(page, after) {
   return !page.next_path || page.next_path === page.files.at(-1)?.file_path;
 }
 
-export function comparisonAnchor({sha,treeSha,parentSha,path,offset,side,number,file}) {
+const HUNK_HEADER_RE = /^@@ -(\d+)(?:,\d+)? \+(\d+)(?:,\d+)? @@/;
+
+export function comparisonAnchor({sha,treeSha,parentSha,path,offset,side,number,file,repo,hunk}) {
   if (!FULL_SHA.test(sha) || !FULL_SHA.test(treeSha) || sha === parentSha ||
       !(parentSha === '' || FULL_SHA.test(parentSha)) || !Number.isSafeInteger(offset) ||
       offset < 0 || offset > 4 * 1024 * 1024 || offset%200 || !['old','new'].includes(side) ||
       !Number.isSafeInteger(number) || number < 1 || number > 10000000 ||
       (path !== '' && !comparisonPath(path)) || !comparisonPath(file)) throw Error('Invalid saved comparison.');
-  return {sha,treeSha,parentSha,path,offset,side,number,file};
+  const anchor = {sha,treeSha,parentSha,path,offset,side,number,file};
+  if (repo !== undefined) {
+    const cleanRepo = sanitizeNonEmptyString(repo);
+    if (!cleanRepo) throw Error('Invalid saved comparison.');
+    anchor.repo = cleanRepo;
+  }
+  if (hunk !== undefined) {
+    const cleanHunk = sanitizeNonEmptyString(hunk);
+    if (!cleanHunk || !HUNK_HEADER_RE.test(cleanHunk)) throw Error('Invalid saved comparison.');
+    anchor.hunk = cleanHunk;
+  }
+  return anchor;
+}
+
+export function resolveCustodyNavigationTarget({
+  repo = '',
+  sha = '',
+  parentSha = '',
+  treeSha = '',
+  path = '',
+  file = '',
+  hunk = '',
+  side = '',
+  number = null,
+  title = '',
+  contributor = '',
+} = {}) {
+  const cleanRepo = sanitizeNonEmptyString(repo);
+  const cleanSha = sanitizeNonEmptyString(sha).toLowerCase();
+  const cleanParent = typeof parentSha === 'string' ? parentSha.trim().toLowerCase() : null;
+  const cleanTree = sanitizeNonEmptyString(treeSha).toLowerCase();
+  const cleanPath = sanitizeNonEmptyString(path);
+  const cleanFile = sanitizeNonEmptyString(file) || cleanPath;
+  const cleanHunk = sanitizeNonEmptyString(hunk);
+
+  if (!cleanRepo) {
+    return Object.freeze({ ok: false, reason: 'missing_repository', error: 'Repository identity must be resolved before switching views.' });
+  }
+  if (!FULL_SHA.test(cleanSha)) {
+    return Object.freeze({ ok: false, reason: 'missing_full_commit', error: 'Full 40-character commit SHA is required before switching views.' });
+  }
+  if (cleanParent === null || cleanParent === cleanSha || !(cleanParent === '' || FULL_SHA.test(cleanParent))) {
+    return Object.freeze({ ok: false, reason: 'invalid_parent_commit', error: 'Parent commit identity must be resolved before switching views.' });
+  }
+  if (!cleanFile || !comparisonPath(cleanFile) || (cleanPath && !comparisonPath(cleanPath))) {
+    return Object.freeze({ ok: false, reason: 'missing_or_invalid_path', error: 'File path must be resolved before switching views.' });
+  }
+  if (!cleanHunk || !HUNK_HEADER_RE.test(cleanHunk)) {
+    return Object.freeze({ ok: false, reason: 'missing_hunk', error: 'Exact diff hunk header must be resolved before switching views.' });
+  }
+  if (cleanTree && !FULL_SHA.test(cleanTree)) {
+    return Object.freeze({ ok: false, reason: 'invalid_tree_sha', error: 'Tree SHA must be a full 40-character hash when supplied.' });
+  }
+  return Object.freeze({
+    ok: true,
+    matched_by_title_or_contributor_only: false,
+    target: Object.freeze({
+      repo: cleanRepo,
+      sha: cleanSha,
+      parentSha: cleanParent,
+      treeSha: cleanTree,
+      path: cleanPath || cleanFile,
+      file: cleanFile,
+      hunk: cleanHunk,
+      side: ['old', 'new'].includes(side) ? side : '',
+      number: Number.isSafeInteger(number) && number > 0 ? number : null,
+      title: sanitizeNonEmptyString(title),
+      contributor: sanitizeNonEmptyString(contributor),
+    }),
+  });
 }
 
 export function parseComparison(data) {
   let old = data.old_line || 0, next = data.new_line || 0;
   let oldPath = data.old_path || '', newPath = data.new_path || '';
   let hunk = Boolean(old || next);
+  let currentHunk = sanitizeNonEmptyString(data.hunk || '');
+  let hunkIndex = currentHunk ? 0 : -1;
   if (!data.diff) return [];
   return data.diff.split('\n').map(line => {
-    const header = line.match(/^@@ -(\d+)(?:,\d+)? \+(\d+)(?:,\d+)? @@/);
+    const header = line.match(HUNK_HEADER_RE);
     let style = '', gutter = '', side = '', number = 0;
     if (line.startsWith('@@@')) throw new Error('Combined comparisons are unsupported. Select one parent.');
     if (line.startsWith('diff --git ')) {
       hunk = false;
+      currentHunk = '';
       oldPath = newPath = '';
       style = 'diff-file';
     } else if (header) {
       old = Number(header[1]); next = Number(header[2]);
-      hunk = true; style = 'diff-hunk'; gutter = '@@';
+      hunk = true;
+      currentHunk = header[0];
+      hunkIndex += 1;
+      style = 'diff-hunk'; gutter = '@@';
     } else if (!hunk) {
       if (line.startsWith('--- a/')) oldPath = line.slice(6).split('\t')[0];
       if (line.startsWith('+++ b/')) newPath = line.slice(6).split('\t')[0];
@@ -4574,7 +4846,7 @@ export function parseComparison(data) {
     } else if (line.startsWith(' ')) {
       old++; gutter = String(next++);
     }
-    return {line, style, gutter, side, number, oldPath, newPath};
+    return {line, style, gutter, side, number, oldPath, newPath, hunk: currentHunk, hunkIndex};
   });
 }
 
@@ -4650,32 +4922,67 @@ export function verificationFact(check) {
 
 function executionInputs(milestones, scope, decision) {
   if (!Array.isArray(milestones)) return {checks:[], checks_status:'incomplete'};
-  const events = new Map();
+  const grouped = new Map();
   const problems = new Set();
   const present = v => typeof v === 'string' && v.trim().length > 0;
-
+  const compareKeys = ['proof_input_digest','proof_input_scope','proof_run_id','proof_output_hash',
+    'proof_outcome','proof_applicability','proof_state'];
 
   for (const m of milestones) {
     if (!m || m.attestation_id !== decision.attestation_id) continue;
-    const prior = events.get(m.event_id);
-    let problem;
-
-
-    if (m.redacted || m.withheld) problem = 'withheld';
-    else if (!m.proof_candidate || !m.proof_attempt) problem = 'incomplete';
-    else if (m.proof_candidate !== scope.revision_sha || m.proof_attempt !== decision.attempt_id) continue;
-    else if (!present(m.event_id) || !present(m.proof_input_digest)) problem = 'incomplete';
-    else if (contradictsExecution(m, scope, decision) || (prior &&
-        ['proof_input_digest','proof_input_scope','proof_run_id','proof_output_hash',
-          'proof_outcome','proof_applicability','proof_state'].some(k => prior[k] !== m[k]))) {
-      problem = 'conflicting';
+    const isDenied = Boolean(m.denied === true);
+    const isWithheld = Boolean(m.redacted || m.withheld);
+    if (!isDenied && !isWithheld) {
+      if (!m.proof_candidate || !m.proof_attempt) {
+        problems.add('incomplete');
+        if (present(m.event_id)) {
+          if (!grouped.has(m.event_id)) grouped.set(m.event_id, { rows: [], problems: new Set() });
+          grouped.get(m.event_id).problems.add('incomplete');
+        }
+        continue;
+      }
+      if (m.proof_candidate !== scope.revision_sha || m.proof_attempt !== decision.attempt_id) continue;
+      if (!present(m.event_id) || !present(m.proof_input_digest)) {
+        problems.add('incomplete');
+        if (present(m.event_id)) {
+          if (!grouped.has(m.event_id)) grouped.set(m.event_id, { rows: [], problems: new Set() });
+          grouped.get(m.event_id).problems.add('incomplete');
+        }
+        continue;
+      }
     }
-    if (problem) {
-      problems.add(problem);
-      events.set(m.event_id, null);
-    } else if (!events.has(m.event_id)) events.set(m.event_id,m);
+    const key = present(m.event_id) ? m.event_id : `__missing_event_${grouped.size}`;
+    if (!grouped.has(key)) grouped.set(key, { rows: [], problems: new Set() });
+    const bucket = grouped.get(key);
+    if (isDenied) {
+      bucket.problems.add('denied');
+    } else if (isWithheld) {
+      bucket.problems.add('withheld');
+    } else if (contradictsExecution(m, scope, decision)) {
+      bucket.problems.add('conflicting');
+    } else {
+      bucket.rows.push(m);
+    }
   }
-  const checks = [...events.values()].filter(Boolean);
+
+  const checks = [];
+  for (const bucket of grouped.values()) {
+    if (bucket.rows.length > 1) {
+      const first = bucket.rows[0];
+      for (let i = 1; i < bucket.rows.length; i++) {
+        if (compareKeys.some(k => first[k] !== bucket.rows[i][k])) {
+          bucket.problems.add('conflicting');
+          break;
+        }
+      }
+    }
+    if (bucket.problems.size > 0) {
+      for (const p of bucket.problems) problems.add(p);
+    } else if (bucket.rows.length > 0) {
+      checks.push(bucket.rows[0]);
+    }
+  }
+
   const limits = [...problems].sort();
   const status = limits.length > 1 ? 'partial' : limits[0] || (checks.length ? 'observed' : 'unobserved');
   return {checks, checks_status:status, checks_limits:limits};
@@ -4706,6 +5013,8 @@ export class WorkspaceStore {
     this.error = null;
     this.theme = options.theme === 'light' ? 'light' : 'dark';
     this.slices = [];
+    this._custodyVisits = new Map();
+    this._custodyVisitSeq = 0;
     this.panes = [
       {
         paneId: 'pane_1',
@@ -5722,6 +6031,7 @@ export class WorkspaceStore {
       if (signal?.aborted || generation !== this._loadSequence || repoId !== this.repoKey ||
           adapter !== this.adapter || this.loading) return {status:'stale'};
       if (!result) return {status:'unobserved'};
+      if (result.denied) return {status:'denied'};
       if (result.withheld || result.redacted) return {status:'withheld'};
       if (result.error === 'observation_mismatch') return {status:'mismatched'};
       if (!result.revision_sha) return {status:result.decision_coverage === 'unavailable' ? 'unavailable' : 'unsupported'};
@@ -5733,7 +6043,7 @@ export class WorkspaceStore {
       }
       const decisions = result.decision_trail;
       if (!Array.isArray(decisions) || result.decision_coverage !== 'observed') {
-        return {status:['withheld','ambiguous','partial','unavailable','unresolved','conflicting'].includes(result.decision_coverage)
+        return {status:['withheld','denied','ambiguous','partial','unavailable','unresolved','conflicting','missing_instruction'].includes(result.decision_coverage)
           ? result.decision_coverage : 'incomplete'};
       }
       if (!matches(result)) return {status:'incomplete'};
@@ -5742,7 +6052,9 @@ export class WorkspaceStore {
       const d = decisions[0];
       if (!matches(d) || 'task::'+d.task_id !== subjectId) return {status:'mismatched'};
       const eligibility = d.eligibility;
+      if (d.denied || eligibility?.denied) return {status:'denied'};
       if (d.redacted || d.withheld || eligibility?.redacted || eligibility?.withheld) return {status:'withheld'};
+      if (d.instruction_missing === true) return {status:'missing_instruction'};
       const issued = Date.parse(d.issued_at);
       const executed = Date.parse(d.executed_at);
       const active = (end, at) => end == null || Date.parse(end) > at;
@@ -5764,6 +6076,7 @@ export class WorkspaceStore {
             linked[0].fencing_generation !== d.fencing_generation || linked[0].producer !== d.agent_id) {
           return {status:'conflicting'};
         }
+        if (linked[0].denied) return {status:'denied'};
         if (linked[0].withheld || linked[0].redacted) return {status:'withheld'};
       }
       if (d.instruction_text != null) {
@@ -5774,7 +6087,32 @@ export class WorkspaceStore {
         const hex = Array.from(new Uint8Array(hash), byte => byte.toString(16).padStart(2,'0')).join('');
         if ('sha256:'+hex !== d.instruction_digest) return {status:'conflicting'};
       }
-      return {status:'observed', decision:d, ...executionInputs(result.milestones, scope, d)};
+      const custodySections = Object.freeze({
+        task_revision: Object.freeze({
+          task_id: d.task_id,
+          task_revision: d.task_revision,
+          fencing_generation: d.fencing_generation,
+        }),
+        original_intent: Object.freeze({
+          instruction_ref: d.instruction_ref,
+          instruction_version: d.instruction_version,
+          instruction_digest: d.instruction_digest,
+          instruction_text: d.instruction_text ?? null,
+          status: d.instruction_text != null ? 'observed' : 'text_withheld',
+        }),
+        execution: Object.freeze({
+          decision_id: d.decision_id,
+          issuer_id: d.issuer_id,
+          agent_id: d.agent_id,
+          assignee_id: d.assignee_id,
+          attempt_id: d.attempt_id,
+          attestation_id: d.attestation_id,
+          executed_at: d.executed_at,
+          operation: d.operation,
+          resource: d.resource,
+        }),
+      });
+      return {status:'observed', decision:d, custody_sections:custodySections, ...executionInputs(result.milestones, scope, d)};
     } catch (e) {
       return {status:signal?.aborted ? 'stale' : [401,403].includes(e.status) ? 'withheld' : 'retryable'};
     }
@@ -8249,6 +8587,149 @@ export class WorkspaceStore {
     }
   }
 
+  beginCustodyVisit({
+    paneId = this.activePaneId,
+    repo = this.repoKey,
+    sha = '',
+    parentSha = '',
+    treeSha = '',
+    path = '',
+    file = '',
+    hunk = '',
+    side = 'new',
+    number = 1,
+    offset = 0,
+    selection = null,
+    viewport = null,
+    focusId = '',
+    title = '',
+    contributor = '',
+    switchView = true,
+  } = {}) {
+    const pane = this.getPane(paneId);
+    if (!pane) return { ok: false, reason: 'missing_pane', error: 'Selected pane is unavailable.' };
+    const resolved = resolveCustodyNavigationTarget({
+      repo,
+      sha,
+      parentSha,
+      treeSha,
+      path,
+      file,
+      hunk,
+      side,
+      number,
+      title,
+      contributor,
+    });
+    if (!resolved.ok) return resolved;
+
+    const prior = this._custodyVisits.get(pane.paneId);
+    if (prior?.abortController) {
+      prior.abortController.abort();
+    }
+    const visitToken = ++this._custodyVisitSeq;
+    const abortController = new AbortController();
+    const safeViewport = viewport && typeof viewport === 'object'
+      ? Object.freeze({
+        scrollTop: Number.isFinite(viewport.scrollTop) ? viewport.scrollTop : 0,
+        scrollLeft: Number.isFinite(viewport.scrollLeft) ? viewport.scrollLeft : 0,
+      })
+      : Object.freeze({ scrollTop: 0, scrollLeft: 0 });
+    const anchor = resolved.target.treeSha
+      ? comparisonAnchor({
+        sha: resolved.target.sha,
+        treeSha: resolved.target.treeSha,
+        parentSha: resolved.target.parentSha,
+        path: sanitizeNonEmptyString(path),
+        offset: Number.isSafeInteger(offset) ? offset : 0,
+        side: ['old', 'new'].includes(side) ? side : 'new',
+        number: Number.isSafeInteger(number) && number > 0 ? number : 1,
+        file: resolved.target.file,
+        repo: resolved.target.repo,
+        hunk: resolved.target.hunk,
+      })
+      : null;
+
+    const visit = {
+      paneId: pane.paneId,
+      fromRepresentation: pane.representation,
+      target: resolved.target,
+      anchor,
+      selection: selection || this.selectedRecord || null,
+      viewport: safeViewport,
+      focusId: sanitizeNonEmptyString(focusId),
+      visitToken,
+      abortController,
+      active: true,
+    };
+    this._custodyVisits.set(pane.paneId, visit);
+    if (anchor) pane.comparison = anchor;
+    if (switchView) {
+      pane.representation = 'governance';
+      this.activePaneId = pane.paneId;
+      this._emit('pane_representation_changed', { paneId: pane.paneId, representation: 'governance', custodyVisit: true });
+    }
+    return {
+      ok: true,
+      paneId: pane.paneId,
+      visitToken,
+      signal: abortController.signal,
+      target: resolved.target,
+    };
+  }
+
+  getCustodyVisit(paneId = this.activePaneId) {
+    return this._custodyVisits.get(paneId) || null;
+  }
+
+  returnFromCustodyVisit(paneId = this.activePaneId) {
+    const pane = this.getPane(paneId);
+    const visit = this._custodyVisits.get(paneId);
+    if (!pane || !visit) {
+      return { ok: false, restored: false, reason: 'no_active_custody_visit' };
+    }
+    if (visit.abortController) {
+      visit.abortController.abort();
+    }
+    visit.active = false;
+    this._custodyVisitSeq += 1;
+    this._custodyVisits.delete(paneId);
+
+    pane.representation = visit.fromRepresentation || 'source';
+    if (visit.anchor) {
+      pane.comparison = visit.anchor;
+    }
+    this.activePaneId = pane.paneId;
+    if (visit.selection) {
+      this.selectedRecord = visit.selection;
+    }
+    this._emit('pane_representation_changed', {
+      paneId: pane.paneId,
+      representation: pane.representation,
+      custodyReturn: true,
+      restoredTarget: visit.target,
+      viewport: visit.viewport,
+      focusId: visit.focusId,
+    });
+    return {
+      ok: true,
+      restored: true,
+      paneId: pane.paneId,
+      representation: pane.representation,
+      file: visit.target.file,
+      path: visit.target.path,
+      hunk: visit.target.hunk,
+      side: visit.target.side,
+      number: visit.target.number,
+      sha: visit.target.sha,
+      parentSha: visit.target.parentSha,
+      selection: visit.selection,
+      viewport: visit.viewport,
+      focusId: visit.focusId,
+      cancelledVisitToken: visit.visitToken,
+    };
+  }
+
   getPaneSourceBasis(paneId) {
     if (this.loading) return null;
     const pane = this.getPane(paneId);
@@ -8846,6 +9327,8 @@ export function projectEvidenceAddressableOutcome({
   intentId = '',
   revisionSha = '',
   baselineSha = '',
+  repoId = '',
+  attemptId = '',
   affectedComponents = [],
   evidenceRefs = [],
   unresolvedLimitations = [],
@@ -8854,9 +9337,13 @@ export function projectEvidenceAddressableOutcome({
   const cleanIntentId = sanitizeNonEmptyString(intentId);
   const cleanRevisionSha = sanitizeNonEmptyString(revisionSha);
   const cleanBaselineSha = sanitizeNonEmptyString(baselineSha);
+  const cleanRepoId = sanitizeNonEmptyString(repoId);
+  const cleanAttemptId = sanitizeNonEmptyString(attemptId);
   const components = sanitizeNonEmptyStringList(affectedComponents);
   const normalizedEvidence = normalizeEvidenceReferences(evidenceRefs, {
     activeRevision: cleanRevisionSha,
+    activeRepo: cleanRepoId,
+    activeAttempt: cleanAttemptId,
   });
 
   const limitationSet = new Set();
@@ -8897,10 +9384,12 @@ export function projectEvidenceAddressableOutcome({
     evidenceStatus = 'current_verified';
   } else if (normalizedEvidence.resolved_refs.length > 0) {
     evidenceStatus = 'resolved_unverified';
-  } else if (normalizedEvidence.stale_refs.length > 0 && normalizedEvidence.unresolved_refs.length === 0 && normalizedEvidence.inaccessible_refs.length === 0) {
-    evidenceStatus = 'stale_evidence';
   } else if (normalizedEvidence.inaccessible_refs.length > 0 && normalizedEvidence.unresolved_refs.length === 0 && normalizedEvidence.stale_refs.length === 0) {
     evidenceStatus = 'inaccessible_evidence';
+  } else if (normalizedEvidence.stale_refs.length > 0 && normalizedEvidence.unresolved_refs.length === 0 && normalizedEvidence.inaccessible_refs.length === 0) {
+    evidenceStatus = 'stale_evidence';
+  } else if (normalizedEvidence.missing_refs.length > 0 && normalizedEvidence.missing_refs.length === normalizedEvidence.supplied_refs.length) {
+    evidenceStatus = 'missing_evidence';
   } else {
     evidenceStatus = 'unresolved_references';
   }
@@ -8910,6 +9399,8 @@ export function projectEvidenceAddressableOutcome({
     intent_id: cleanIntentId,
     revision_sha: cleanRevisionSha,
     baseline_sha: cleanBaselineSha,
+    repo_id: cleanRepoId,
+    attempt_id: cleanAttemptId,
     affected_components: Object.freeze(components),
     evidence_refs: normalizedEvidence.ref_ids,
     supplied_evidence_refs: normalizedEvidence.supplied_refs,
@@ -8919,6 +9410,7 @@ export function projectEvidenceAddressableOutcome({
     stale_evidence_refs: normalizedEvidence.stale_refs,
     inaccessible_evidence_refs: normalizedEvidence.inaccessible_refs,
     contradicted_evidence_refs: normalizedEvidence.contradicted_refs,
+    missing_evidence_refs: normalizedEvidence.missing_refs,
     rejected_evidence_count: normalizedEvidence.rejected_count,
     rejected_evidence_reasons: normalizedEvidence.rejected_reasons,
     duplicate_evidence_count: normalizedEvidence.duplicate_count,
@@ -8948,43 +9440,378 @@ export const KNOWLEDGE_ARTIFACT_KINDS = Object.freeze([
 export function projectInstitutionalLearningApplicability(entries = [], {
   componentId = '',
   activeRevision = '',
+  repoId = '',
+  attemptId = '',
 } = {}) {
   if (!Array.isArray(entries)) return Object.freeze([]);
   const cleanComponentId = sanitizeNonEmptyString(componentId);
   const cleanActiveRevision = sanitizeNonEmptyString(activeRevision);
+  const cleanRepoId = sanitizeNonEmptyString(repoId);
+  const cleanAttemptId = sanitizeNonEmptyString(attemptId);
   return Object.freeze(entries.map((entry) => {
     const safeEntry = entry && typeof entry === 'object' && !Array.isArray(entry) ? entry : {};
+    const id = sanitizeNonEmptyString(safeEntry.id);
     const rawKind = sanitizeNonEmptyString(safeEntry.kind);
     const kind = KNOWLEDGE_ARTIFACT_KINDS.includes(rawKind) ? rawKind : 'unknown';
     const supersededBy = sanitizeNonEmptyString(safeEntry.superseded_by) || null;
     const superseded = Boolean(supersededBy);
     const scopeComponents = sanitizeNonEmptyStringList(safeEntry.scope_components);
     const scopeMatches = !cleanComponentId || scopeComponents.length === 0 || scopeComponents.includes(cleanComponentId);
-    const normalizedEvidence = normalizeEvidenceReferences(safeEntry.evidence_refs, {
-      activeRevision: cleanActiveRevision,
+    const supportOutcome = projectEvidenceAddressableOutcome({
+      intentId: id,
+      revisionSha: cleanActiveRevision,
+      repoId: cleanRepoId,
+      attemptId: cleanAttemptId,
+      evidenceRefs: safeEntry.evidence_refs,
     });
     const contradictions = sanitizeNonEmptyStringList(safeEntry.contradictions);
+    const relevanceStatus = superseded
+      ? 'superseded'
+      : !scopeMatches
+        ? 'out_of_scope'
+        : 'applicable';
     const status = superseded
       ? 'superseded'
       : !scopeMatches
         ? 'out_of_scope'
-        : contradictions.length > 0 || normalizedEvidence.contradicted_refs.length > 0
+        : contradictions.length > 0 || supportOutcome.contradicted_evidence_refs.length > 0
           ? 'contradicted'
           : 'applicable';
     return Object.freeze({
-      id: sanitizeNonEmptyString(safeEntry.id),
+      id,
       kind,
       canonical_authority: sanitizeNonEmptyString(safeEntry.authority) || 'advisory',
       origin_revision: sanitizeNonEmptyString(safeEntry.origin_revision),
       active_revision: cleanActiveRevision,
-      evidence_refs: normalizedEvidence.ref_ids,
-      rejected_evidence_count: normalizedEvidence.rejected_count,
+      evidence_refs: supportOutcome.evidence_refs,
+      rejected_evidence_count: supportOutcome.rejected_evidence_count,
       superseded_by: supersededBy,
       contradictions: Object.freeze(contradictions),
+      relevance_status: relevanceStatus,
+      support_status: supportOutcome.evidence_status,
+      current_verified_support: supportOutcome.current_verified_proof,
+      support_limitations: supportOutcome.unresolved_limitations,
+      support_outcome: supportOutcome,
       applicability_status: status,
       inferred_from_prominence: false,
     });
   }));
+}
+
+export const RULE_CHANGE_REASSESSMENT_SCHEMA = 'darkmatter.rule_change_reassessment.v1';
+
+function isRestrictedRecord(rec) {
+  if (!rec || typeof rec !== 'object') return false;
+  return Boolean(
+    rec.accessible === false
+    || rec.inaccessible === true
+    || rec.restricted === true
+    || rec.redacted === true
+    || rec.denied === true
+  );
+}
+
+function normalizeRuleVersionToken(val) {
+  if (typeof val === 'number' && Number.isFinite(val)) return String(val);
+  return sanitizeNonEmptyString(val);
+}
+
+export function projectRuleChangeReassessment({
+  rules = [],
+  decisions = [],
+  obligations = [],
+  freshChecks = [],
+  activeRevision = '',
+} = {}) {
+  const cleanActiveRev = sanitizeNonEmptyString(activeRevision);
+  const adoptedByRuleId = new Map();
+  const proposalsByRuleId = new Map();
+
+  if (Array.isArray(rules)) {
+    for (const raw of rules) {
+      if (!raw || typeof raw !== 'object' || Array.isArray(raw)) continue;
+      const ruleId = sanitizeNonEmptyString(raw.rule_id !== undefined ? raw.rule_id : raw.id);
+      if (!ruleId) continue;
+      const status = sanitizeNonEmptyString(raw.status || 'adopted').toLowerCase();
+      const restricted = isRestrictedRecord(raw);
+      const version = restricted ? '' : normalizeRuleVersionToken(
+        raw.adopted_version !== undefined
+          ? raw.adopted_version
+          : (raw.active_version !== undefined ? raw.active_version : raw.version)
+      );
+      const ruleHash = restricted ? '' : sanitizeNonEmptyString(raw.rule_hash !== undefined ? raw.rule_hash : raw.digest);
+      const domain = restricted ? '' : sanitizeNonEmptyString(raw.domain !== undefined ? raw.domain : raw.scope);
+      const rolledBackFrom = restricted ? '' : normalizeRuleVersionToken(raw.rolled_back_from);
+
+      if (status === 'proposed' || status === 'draft' || status === 'candidate') {
+        const list = proposalsByRuleId.get(ruleId) || [];
+        list.push(Object.freeze({
+          rule_id: ruleId,
+          proposed_version: restricted ? '' : normalizeRuleVersionToken(raw.proposed_version !== undefined ? raw.proposed_version : raw.version),
+          status,
+          restricted,
+          affects_active_decision: false,
+        }));
+        proposalsByRuleId.set(ruleId, list);
+        continue;
+      }
+
+      adoptedByRuleId.set(ruleId, Object.freeze({
+        rule_id: ruleId,
+        domain,
+        version,
+        rule_hash: ruleHash,
+        status: status || 'adopted',
+        rolled_back: status === 'rolled_back' || Boolean(rolledBackFrom),
+        rolled_back_from: rolledBackFrom,
+        restricted,
+      }));
+
+      if (raw.proposed_version !== undefined && raw.proposed_version !== null && String(raw.proposed_version).trim() !== '') {
+        const list = proposalsByRuleId.get(ruleId) || [];
+        list.push(Object.freeze({
+          rule_id: ruleId,
+          proposed_version: restricted ? '' : normalizeRuleVersionToken(raw.proposed_version),
+          status: 'proposed',
+          restricted,
+          affects_active_decision: false,
+        }));
+        proposalsByRuleId.set(ruleId, list);
+      }
+    }
+  }
+
+  const freshByDecisionId = new Map();
+  if (Array.isArray(freshChecks)) {
+    for (const fc of freshChecks) {
+      if (!fc || typeof fc !== 'object' || Array.isArray(fc)) continue;
+      const did = sanitizeNonEmptyString(fc.decision_id !== undefined ? fc.decision_id : fc.obligation_id);
+      if (!did) continue;
+      const restricted = isRestrictedRecord(fc);
+      const rev = sanitizeNonEmptyString(fc.revision_sha !== undefined ? fc.revision_sha : fc.export_sha);
+      const checkId = sanitizeNonEmptyString(fc.check_id !== undefined ? fc.check_id : fc.id);
+      const result = restricted ? 'unknown' : normalizeVerificationResultToken(
+        fc.result !== undefined ? fc.result : fc.status
+      );
+      const ruleVersions = {};
+      if (!restricted && fc.rule_versions && typeof fc.rule_versions === 'object' && !Array.isArray(fc.rule_versions)) {
+        for (const [rk, rv] of Object.entries(fc.rule_versions)) {
+          const cleanRk = sanitizeNonEmptyString(rk);
+          const cleanRv = normalizeRuleVersionToken(rv);
+          if (cleanRk && cleanRv) ruleVersions[cleanRk] = cleanRv;
+        }
+      }
+      if (!restricted && sanitizeNonEmptyString(fc.rule_id) && normalizeRuleVersionToken(fc.rule_version)) {
+        ruleVersions[sanitizeNonEmptyString(fc.rule_id)] = normalizeRuleVersionToken(fc.rule_version);
+      }
+      const normEvidence = restricted
+        ? normalizeEvidenceReferences([], { activeRevision: rev || cleanActiveRev })
+        : normalizeEvidenceReferences(fc.evidence_refs, { activeRevision: rev || cleanActiveRev });
+      const list = freshByDecisionId.get(did) || [];
+      list.push(Object.freeze({
+        check_id: checkId,
+        decision_id: did,
+        revision_sha: rev,
+        result,
+        recorded_at: sanitizeNonEmptyString(fc.recorded_at),
+        rule_versions: Object.freeze(ruleVersions),
+        evidence_refs: normEvidence.ref_ids,
+        restricted,
+      }));
+      freshByDecisionId.set(did, list);
+    }
+  }
+
+  const combined = [
+    ...(Array.isArray(decisions) ? decisions : []),
+    ...(Array.isArray(obligations) ? obligations : []),
+  ];
+
+  const items = [];
+  let affectedCount = 0;
+  let unaffectedCount = 0;
+  let recheckedCount = 0;
+  let unknownCount = 0;
+  let inaccessibleCount = 0;
+
+  for (const raw of combined) {
+    if (!raw || typeof raw !== 'object' || Array.isArray(raw)) continue;
+    const id = sanitizeNonEmptyString(
+      raw.id !== undefined ? raw.id : (raw.decision_id !== undefined ? raw.decision_id : raw.obligation_id)
+    );
+    if (!id) continue;
+    const decisionRestricted = isRestrictedRecord(raw);
+    const label = decisionRestricted ? '' : sanitizeNonEmptyString(
+      raw.label !== undefined ? raw.label : (raw.title !== undefined ? raw.title : raw.question)
+    );
+    const origRev = sanitizeNonEmptyString(
+      raw.revision_sha !== undefined ? raw.revision_sha : (raw.export_sha !== undefined ? raw.export_sha : cleanActiveRev)
+    );
+    const origResult = decisionRestricted ? 'unknown' : (
+      sanitizeNonEmptyString(
+        raw.original_result !== undefined
+          ? raw.original_result
+          : (raw.result !== undefined ? raw.result : (raw.decision !== undefined ? raw.decision : raw.status))
+      ) || 'recorded'
+    );
+    const normOrigEvidence = decisionRestricted
+      ? normalizeEvidenceReferences([], { activeRevision: origRev })
+      : normalizeEvidenceReferences(raw.evidence_refs, { activeRevision: origRev });
+
+    const rawDeps = raw.rule_dependencies !== undefined
+      ? raw.rule_dependencies
+      : (raw.depends_on_rules !== undefined ? raw.depends_on_rules : raw.rule_refs);
+    const depCompleteness = sanitizeNonEmptyString(raw.dependency_completeness).toLowerCase();
+    const explicitIncomplete = Boolean(
+      raw.dependencies_incomplete === true
+      || depCompleteness === 'incomplete'
+      || depCompleteness === 'partial'
+      || depCompleteness === 'unknown'
+    );
+
+    const parsedDeps = [];
+    let hasMalformedOrMissingDep = explicitIncomplete || !Array.isArray(rawDeps) || rawDeps.length === 0;
+    let depRestricted = decisionRestricted;
+    const changedRules = [];
+    const adoptedRulesSnapshot = [];
+    const pendingProposals = [];
+
+    if (Array.isArray(rawDeps)) {
+      for (const dep of rawDeps) {
+        if (!dep || typeof dep !== 'object' || Array.isArray(dep)) {
+          hasMalformedOrMissingDep = true;
+          continue;
+        }
+        const depRuleId = sanitizeNonEmptyString(dep.rule_id !== undefined ? dep.rule_id : dep.id);
+        const depRuleVer = normalizeRuleVersionToken(dep.rule_version !== undefined ? dep.rule_version : dep.version);
+        const depRuleHash = sanitizeNonEmptyString(dep.rule_hash !== undefined ? dep.rule_hash : dep.digest);
+        if (isRestrictedRecord(dep)) depRestricted = true;
+        if (!depRuleId || !depRuleVer) {
+          hasMalformedOrMissingDep = true;
+          continue;
+        }
+        parsedDeps.push(Object.freeze({
+          rule_id: depRuleId,
+          rule_version: depRestricted ? '' : depRuleVer,
+          rule_hash: depRestricted ? '' : depRuleHash,
+        }));
+
+        const adopted = adoptedByRuleId.get(depRuleId);
+        const proposals = proposalsByRuleId.get(depRuleId) || [];
+        for (const p of proposals) pendingProposals.push(p);
+
+        if (!adopted) {
+          hasMalformedOrMissingDep = true;
+          continue;
+        }
+        if (adopted.restricted) {
+          depRestricted = true;
+          adoptedRulesSnapshot.push(Object.freeze({
+            rule_id: adopted.rule_id,
+            version: '',
+            status: 'restricted',
+            restricted: true,
+          }));
+          continue;
+        }
+        adoptedRulesSnapshot.push(adopted);
+
+        const versionChanged = adopted.version !== depRuleVer;
+        const hashChanged = Boolean(depRuleHash && adopted.rule_hash && depRuleHash !== adopted.rule_hash);
+        if (versionChanged || hashChanged) {
+          changedRules.push(Object.freeze({
+            rule_id: depRuleId,
+            domain: adopted.domain,
+            original_version: depRuleVer,
+            adopted_version: adopted.version,
+            original_hash: depRuleHash,
+            adopted_hash: adopted.rule_hash,
+          }));
+        }
+      }
+    }
+
+    const matchingFreshChecks = (freshByDecisionId.get(id) || []).filter((fc) => (
+      !fc.restricted
+      && (!origRev || !fc.revision_sha || fc.revision_sha === origRev)
+    ));
+    const currentRecheck = changedRules.length > 0
+      ? matchingFreshChecks.find((fc) => changedRules.every((cr) => fc.rule_versions[cr.rule_id] === cr.adopted_version)) || null
+      : null;
+
+    let reassessmentStatus = 'valid_under_adopted_rule';
+    let needsReassessment = false;
+    let reason = 'adopted_rule_matches_original_decision';
+
+    if (depRestricted) {
+      reassessmentStatus = 'inaccessible';
+      needsReassessment = true;
+      reason = 'inaccessible_decision_or_rule_details';
+      inaccessibleCount += 1;
+    } else if (hasMalformedOrMissingDep) {
+      reassessmentStatus = 'unknown';
+      needsReassessment = true;
+      reason = 'incomplete_rule_dependency_relationship';
+      unknownCount += 1;
+    } else if (changedRules.length > 0 && currentRecheck) {
+      reassessmentStatus = 'rechecked_under_adopted_rule';
+      needsReassessment = false;
+      reason = 'fresh_check_recorded_for_adopted_rule';
+      recheckedCount += 1;
+    } else if (changedRules.length > 0) {
+      reassessmentStatus = 'needs_recheck_changed_requirement';
+      needsReassessment = true;
+      reason = 'adopted_rule_changed_since_original_decision';
+      affectedCount += 1;
+    } else {
+      reassessmentStatus = 'valid_under_adopted_rule';
+      needsReassessment = false;
+      reason = pendingProposals.length > 0
+        ? 'proposal_only_active_decision_unchanged'
+        : 'adopted_rule_matches_original_decision';
+      unaffectedCount += 1;
+    }
+
+    items.push(Object.freeze({
+      id,
+      label: depRestricted ? '' : label,
+      original_decision: Object.freeze({
+        id,
+        result: depRestricted ? 'unknown' : origResult,
+        revision_sha: depRestricted ? '' : origRev,
+        evidence_refs: depRestricted ? Object.freeze([]) : normOrigEvidence.ref_ids,
+        evidence_status: depRestricted ? 'inaccessible_evidence' : (normOrigEvidence.verified_refs.length > 0 ? 'current_verified' : (normOrigEvidence.supplied_refs.length > 0 ? 'supplied' : 'no_evidence')),
+        rule_dependencies: Object.freeze(parsedDeps),
+      }),
+      adopted_rules: Object.freeze(adoptedRulesSnapshot),
+      pending_proposals: Object.freeze(pendingProposals),
+      changed_rules: depRestricted ? Object.freeze([]) : Object.freeze(changedRules),
+      fresh_checks: depRestricted ? Object.freeze([]) : Object.freeze(matchingFreshChecks),
+      latest_recheck: depRestricted ? null : currentRecheck,
+      original_result_preserved: true,
+      historical_result_still_describes_original_rule: !depRestricted,
+      reassessment_status: reassessmentStatus,
+      needs_reassessment: needsReassessment,
+      reason,
+      restricted: depRestricted,
+    }));
+  }
+
+  const totalProposals = [...proposalsByRuleId.values()].reduce((acc, list) => acc + list.length, 0);
+
+  return Object.freeze({
+    schema: RULE_CHANGE_REASSESSMENT_SCHEMA,
+    active_revision: cleanActiveRev,
+    affected_count: affectedCount,
+    unaffected_count: unaffectedCount,
+    rechecked_count: recheckedCount,
+    unknown_count: unknownCount,
+    inaccessible_count: inaccessibleCount,
+    pending_proposal_count: totalProposals,
+    proposal_only: totalProposals > 0 && affectedCount === 0,
+    items: Object.freeze(items),
+    governance_authority: 'read_only_observation',
+  });
 }
 
 

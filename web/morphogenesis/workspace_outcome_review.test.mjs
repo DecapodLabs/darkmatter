@@ -192,3 +192,221 @@ test('outcome projection preserves typed refs, separates supplied from resolved/
   assert.equal(partialFail.current_verified_proof, false);
   assert.equal(partialFail.evidence_status, 'failed_evidence');
 });
+
+test('issue #15: duplicate evidence resolution is 100% order-independent across all 28 state pairs, 3-row permutations, and identical repeats', () => {
+  const states = [
+    'resolved',
+    'unresolved',
+    'stale',
+    'inaccessible',
+    'denied',
+    'unavailable',
+    'missing',
+    'contradicted',
+  ];
+  const rev = 'a'.repeat(40);
+  const makeRec = (resolution) => ({
+    ref: 'receipt:shared_ref',
+    kind: 'proof_receipt',
+    resolution,
+    result: 'passed',
+    revision_sha: rev,
+    secret_token: 'SECRET_HIDDEN_DETAIL',
+  });
+
+  let pairCount = 0;
+  for (let i = 0; i < states.length; i++) {
+    for (let j = i + 1; j < states.length; j++) {
+      pairCount += 1;
+      const a = makeRec(states[i]);
+      const b = makeRec(states[j]);
+      const forward = projectEvidenceAddressableOutcome({
+        intentId: 'intent_pair',
+        revisionSha: rev,
+        evidenceRefs: [a, b],
+      });
+      const reverse = projectEvidenceAddressableOutcome({
+        intentId: 'intent_pair',
+        revisionSha: rev,
+        evidenceRefs: [b, a],
+      });
+      assert.equal(
+        forward.evidence_status,
+        reverse.evidence_status,
+        `evidence_status diverged for pair (${states[i]}, ${states[j]})`
+      );
+      assert.equal(
+        forward.current_verified_proof,
+        reverse.current_verified_proof,
+        `current_verified_proof diverged for pair (${states[i]}, ${states[j]})`
+      );
+      assert.equal(
+        forward.supplied_evidence_refs[0].resolution_status,
+        reverse.supplied_evidence_refs[0].resolution_status,
+        `merged resolution_status diverged for pair (${states[i]}, ${states[j]})`
+      );
+      // Without explicit authorized version order, disagreement NEVER grants current credit.
+      assert.equal(
+        forward.current_verified_proof,
+        false,
+        `unresolved disagreement (${states[i]}, ${states[j]}) must not grant current_verified_proof`
+      );
+      // Access restrictions must be preserved without leaking hidden details.
+      if (states[i] === 'inaccessible' || states[j] === 'inaccessible' || states[i] === 'denied' || states[j] === 'denied') {
+        assert.equal(forward.supplied_evidence_refs[0].accessible, false);
+        assert.equal(JSON.stringify(forward).includes('SECRET_HIDDEN_DETAIL'), false);
+      }
+    }
+  }
+  assert.equal(pairCount, 28);
+
+  // Identical repeats are idempotent.
+  for (const state of states) {
+    const single = projectEvidenceAddressableOutcome({
+      intentId: 'intent_repeat',
+      revisionSha: rev,
+      evidenceRefs: [makeRec(state)],
+    });
+    const pair = projectEvidenceAddressableOutcome({
+      intentId: 'intent_repeat',
+      revisionSha: rev,
+      evidenceRefs: [makeRec(state), makeRec(state)],
+    });
+    const triple = projectEvidenceAddressableOutcome({
+      intentId: 'intent_repeat',
+      revisionSha: rev,
+      evidenceRefs: [makeRec(state), makeRec(state), makeRec(state)],
+    });
+    assert.equal(pair.evidence_status, single.evidence_status);
+    assert.equal(triple.evidence_status, single.evidence_status);
+    assert.equal(pair.current_verified_proof, single.current_verified_proof);
+    assert.equal(triple.current_verified_proof, single.current_verified_proof);
+  }
+
+  // Three-row permutations (all 6 permutations of representative triples).
+  const triples = [
+    ['resolved', 'stale', 'inaccessible'],
+    ['resolved', 'missing', 'unavailable'],
+    ['denied', 'contradicted', 'resolved'],
+    ['stale', 'missing', 'unresolved'],
+  ];
+  const permute3 = ([x, y, z]) => [
+    [x, y, z], [x, z, y],
+    [y, x, z], [y, z, x],
+    [z, x, y], [z, y, x],
+  ];
+  for (const triple of triples) {
+    const perms = permute3(triple);
+    const baseline = projectEvidenceAddressableOutcome({
+      intentId: 'intent_triple',
+      revisionSha: rev,
+      evidenceRefs: perms[0].map(makeRec),
+    });
+    for (const perm of perms.slice(1)) {
+      const candidate = projectEvidenceAddressableOutcome({
+        intentId: 'intent_triple',
+        revisionSha: rev,
+        evidenceRefs: perm.map(makeRec),
+      });
+      assert.equal(candidate.evidence_status, baseline.evidence_status);
+      assert.equal(candidate.current_verified_proof, baseline.current_verified_proof);
+      assert.equal(
+        candidate.supplied_evidence_refs[0].resolution_status,
+        baseline.supplied_evidence_refs[0].resolution_status
+      );
+    }
+  }
+});
+
+test('issue #15: authorized version order, cross-scope isolation, valid siblings, and distinct passed/failed/stale/missing controls', () => {
+  const rev = 'b'.repeat(40);
+  const older = {
+    ref: 'receipt:versioned',
+    kind: 'proof_receipt',
+    resolution: 'stale',
+    result: 'passed',
+    revision_sha: rev,
+    authorized_version: 1,
+  };
+  const newer = {
+    ref: 'receipt:versioned',
+    kind: 'proof_receipt',
+    resolution: 'resolved',
+    result: 'passed',
+    revision_sha: rev,
+    authorized_version: 2,
+  };
+  const vFwd = projectEvidenceAddressableOutcome({ intentId: 'v', revisionSha: rev, evidenceRefs: [older, newer] });
+  const vRev = projectEvidenceAddressableOutcome({ intentId: 'v', revisionSha: rev, evidenceRefs: [newer, older] });
+  assert.equal(vFwd.current_verified_proof, true);
+  assert.equal(vFwd.evidence_status, 'current_verified');
+  assert.equal(vRev.current_verified_proof, true);
+  assert.equal(vRev.evidence_status, 'current_verified');
+
+  // Equal references in other repositories, revisions, or attempts cannot supply proof.
+  const foreignRepo = projectEvidenceAddressableOutcome({
+    intentId: 'scope_repo',
+    revisionSha: rev,
+    repoId: 'repo-a',
+    attemptId: 'att-1',
+    evidenceRefs: [{ ref: 'receipt:r1', kind: 'proof_receipt', resolution: 'resolved', result: 'passed', revision_sha: rev, repo_id: 'repo-b', attempt_id: 'att-1' }],
+  });
+  assert.equal(foreignRepo.current_verified_proof, false);
+
+  const foreignAttempt = projectEvidenceAddressableOutcome({
+    intentId: 'scope_attempt',
+    revisionSha: rev,
+    repoId: 'repo-a',
+    attemptId: 'att-1',
+    evidenceRefs: [{ ref: 'receipt:r1', kind: 'proof_receipt', resolution: 'resolved', result: 'passed', revision_sha: rev, repo_id: 'repo-a', attempt_id: 'att-2' }],
+  });
+  assert.equal(foreignAttempt.current_verified_proof, false);
+
+  const foreignRev = projectEvidenceAddressableOutcome({
+    intentId: 'scope_rev',
+    revisionSha: rev,
+    repoId: 'repo-a',
+    attemptId: 'att-1',
+    evidenceRefs: [{ ref: 'receipt:r1', kind: 'proof_receipt', resolution: 'resolved', result: 'passed', revision_sha: 'c'.repeat(40), repo_id: 'repo-a', attempt_id: 'att-1' }],
+  });
+  assert.equal(foreignRev.current_verified_proof, false);
+
+  // Independently valid sibling stays verified alongside a foreign ref.
+  const withValidSibling = projectEvidenceAddressableOutcome({
+    intentId: 'scope_sibling',
+    revisionSha: rev,
+    repoId: 'repo-a',
+    attemptId: 'att-1',
+    evidenceRefs: [
+      { ref: 'receipt:foreign', kind: 'proof_receipt', resolution: 'resolved', result: 'passed', revision_sha: rev, repo_id: 'repo-b', attempt_id: 'att-1' },
+      { ref: 'receipt:valid_sibling', kind: 'proof_receipt', resolution: 'resolved', result: 'passed', revision_sha: rev, repo_id: 'repo-a', attempt_id: 'att-1' },
+    ],
+  });
+  assert.equal(withValidSibling.current_verified_proof, true);
+  assert.equal(withValidSibling.verified_evidence_refs.length, 1);
+  assert.equal(withValidSibling.verified_evidence_refs[0].ref, 'receipt:valid_sibling');
+
+  // Positive control and distinct failed, stale, and missing outcomes.
+  const passedOut = projectEvidenceAddressableOutcome({
+    intentId: 'ctrl', revisionSha: rev,
+    evidenceRefs: [{ ref: 'r:pass', kind: 'proof_receipt', resolution: 'resolved', result: 'passed', revision_sha: rev }],
+  });
+  const failedOut = projectEvidenceAddressableOutcome({
+    intentId: 'ctrl', revisionSha: rev,
+    evidenceRefs: [{ ref: 'r:fail', kind: 'proof_receipt', resolution: 'resolved', result: 'failed', revision_sha: rev }],
+  });
+  const staleOut = projectEvidenceAddressableOutcome({
+    intentId: 'ctrl', revisionSha: rev,
+    evidenceRefs: [{ ref: 'r:stale', kind: 'proof_receipt', resolution: 'stale', result: 'passed', revision_sha: rev }],
+  });
+  const missingOut = projectEvidenceAddressableOutcome({
+    intentId: 'ctrl', revisionSha: rev,
+    evidenceRefs: [{ ref: 'r:missing', kind: 'proof_receipt', resolution: 'missing', result: 'passed', revision_sha: rev }],
+  });
+  assert.equal(passedOut.evidence_status, 'current_verified');
+  assert.equal(passedOut.current_verified_proof, true);
+  assert.equal(failedOut.evidence_status, 'failed_evidence');
+  assert.equal(staleOut.evidence_status, 'stale_evidence');
+  assert.equal(missingOut.evidence_status, 'missing_evidence');
+  assert.equal(new Set([passedOut.evidence_status, failedOut.evidence_status, staleOut.evidence_status, missingOut.evidence_status]).size, 4);
+});

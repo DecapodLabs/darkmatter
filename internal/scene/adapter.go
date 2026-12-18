@@ -3019,6 +3019,9 @@ func (a *AdapterV2) readActionWitnesses(
 		WHERE request_id LIKE 'action_execution_witness:%'
 		   OR request_id LIKE 'action_admission_decision:%'
 		   OR request_id LIKE 'action_reconcile_receipt:%'
+		   OR request_id LIKE 'request_dedupe:%'
+		   OR request_id LIKE 'ack:%'
+		   OR request_id LIKE 'dedupe:%'
 	`).Scan(&total)
 	if total == 0 {
 		recordCollection(buildCollectionCoverage("request_dedupe", repoScope, 0, 0, limit, offset))
@@ -3030,6 +3033,9 @@ func (a *AdapterV2) readActionWitnesses(
 		WHERE request_id LIKE 'action_execution_witness:%'
 		   OR request_id LIKE 'action_admission_decision:%'
 		   OR request_id LIKE 'action_reconcile_receipt:%'
+		   OR request_id LIKE 'request_dedupe:%'
+		   OR request_id LIKE 'ack:%'
+		   OR request_id LIKE 'dedupe:%'
 		ORDER BY request_id ASC
 		LIMIT ? OFFSET ?
 	`, limit, offset)
@@ -3045,6 +3051,47 @@ func (a *AdapterV2) readActionWitnesses(
 		}
 		returned++
 		env := parseJSONObject(envRaw)
+		if env == nil {
+			env = map[string]any{}
+		}
+		isWitnessPrefix := strings.HasPrefix(reqID, "action_execution_witness:") ||
+			strings.HasPrefix(reqID, "action_admission_decision:") ||
+			strings.HasPrefix(reqID, "action_reconcile_receipt:")
+		explicitAckOnly, _ := env["acknowledgement_only"].(bool)
+		explicitDedupeFlag, _ := env["is_request_dedupe"].(bool)
+		recKind := strings.ToLower(strings.TrimSpace(firstStr(env, "record_kind", "kind")))
+		authTag := strings.ToLower(strings.TrimSpace(firstStr(env, "witness_authority")))
+		isRequestDedupe := !isWitnessPrefix || explicitAckOnly || explicitDedupeFlag ||
+			recKind == "request_dedupe" || recKind == "acknowledgement" ||
+			authTag == "request_dedupe_acknowledgement"
+
+		if isRequestDedupe {
+			env["witness_authority"] = "request_dedupe_acknowledgement"
+			env["is_request_dedupe"] = true
+			env["acknowledgement_only"] = true
+			key := RecordKey{Kind: "request_dedupe", RepoScope: repoScope, ID: reqID}
+			addEntity(SceneEntity{
+				Key:            key,
+				Label:          reqID,
+				Subtitle:       fmt.Sprintf("request_dedupe acknowledgement status=%s (not an action witness)", status),
+				Stratum:        StratumGrowth,
+				Authority:      AuthorityImmutableHistory,
+				Coverage:       CoverageObserved,
+				EpistemicState: strings.ToLower(strings.TrimSpace(status)),
+				CreatedAt:      normalizeTimestamp(createdAt),
+				Provenance: ProvenanceRef{
+					Carrier:        "sqlite_table",
+					SourceLocation: "request_dedupe",
+					PrimaryKey:     reqID,
+				},
+				Fields: env,
+			})
+			continue
+		}
+
+		env["witness_authority"] = "authorized_action_witness"
+		env["is_request_dedupe"] = false
+		env["acknowledgement_only"] = false
 		key := RecordKey{Kind: "action_witness", RepoScope: repoScope, ID: reqID}
 		addEntity(SceneEntity{
 			Key:            key,

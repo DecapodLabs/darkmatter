@@ -10,6 +10,8 @@ TestHistoricalPinCannotFallThroughToCurrentHead warms the current cache, then tr
 
 `TestDiffPaging` covers bounded comparisons. The dependency coverage tests in `internal/manifold/export_test.go` bind projections to a committed tree, exercise trimming and reject complete coverage without examined code. The mounted tests in `workspace_webgl_fallback.test.mjs` check both ordinary and temporary perspectives.
 
+`web/morphogenesis/workspace_outcome_review.test.mjs` exercises all 28 unordered evidence-state pairs, 3-row permutations, identical repeats, explicit authorized version order, cross-scope isolation, valid siblings, and distinct passed/failed/stale/missing controls (#15). `web/morphogenesis/workspace_knowledge.test.mjs` verifies lesson relevance vs support separation (#15) and full rule-change reassessment including proposal-only, affected vs unaffected rules, fresh check preservation, incomplete dependencies, restricted redaction, unrelated changes, and rollback (#16). `web/morphogenesis/investigation.test.mjs` and `TestActionWitnessVsRequestDedupeSeparation` in `internal/scene/scene_test.go` verify `action_witness` vs `request_dedupe` separation, strict hunk target resolution, order-independent repeated event IDs, and B -> C -> B return with delayed-reply cancellation (#14).
+
 ## Promotion Gates
 
 `TestScaleBaselineAndEmpiricalBudgets` measures latency, allocations, retained heap and goroutines. Preserve all ceilings when investigating machine contention. Run full Decapod validation against the committed candidate and accepted main. Verify installation and runtime digests independently before promoting a binary.
@@ -30,7 +32,7 @@ Keep the approved plan, claims and spec reviews in the current governance record
 
 ## Codebase Attestation
 
-- Repository signal fingerprint: `630f7d44d8068c57074e679224bb49793b30943029f47b3759bad7fc32536172`
+- Repository signal fingerprint: `ca93f70d1a9eaccaa0c8768883033c632cfdc5eea18a2d844099787e71247f6b`
 - Significant implementation surfaces: `.github/` (1 files), `README.md/` (1 files), `cmd/` (3 files), `desktop/` (1 files), `go.mod/` (1 files), `go.sum/` (1 files), `internal/` (265 files), `tests/` (2 files), `web/` (61 files)
 - Refreshed from the current codebase by `decapod rpc --op specs.refresh`
 <!-- decapod:codebase-attestation:end -->
