@@ -52,6 +52,11 @@
       "id": "local-team-sharing-desktop-readme-reconcile",
       "summary": "merge: reconcile origin/main (3cdbf7bd657c) managed spec projections and governance journal",
       "input_digest": "sha256:5380b29d9155f8cc3f02630366882a82273625aeec0323ddc42d92d330d50b6a"
+    },
+    {
+      "id": "local-team-sharing-desktop-readme-reviews",
+      "summary": "Bind the current spec reviews to the accepted desktop documentation.",
+      "input_digest": "sha256:1e8c0cf1dc85f1a769c5035d060c6395f6c423b306d5cf7d45c53c654c056d5a"
     }
   ],
   "intents": {
@@ -99,25 +104,25 @@
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/ARCHITECTURE.md",
-          "reason": "The local adapter still owns the optional outbound destination and the dialog uses its built-in offline sample.",
-          "reviewed_code_fingerprint": "74ed16fb06abc3723e5a8cf010d6fc39decd2de88777d40fe3a9dde6cc32c56c",
-          "reviewed_diff_fingerprint": "d1eea36566baa948ae6fd16a35dc85e9dad828f7a9aab6913790148e83c35fe9",
+          "reason": "The local adapter owns the optional outbound destination and the dialog uses its built-in offline sample.",
+          "reviewed_code_fingerprint": "b88cf180381db9d8c3e9da9202ad58d05023701b429b646466ae9937038861cd",
+          "reviewed_diff_fingerprint": "e033c1193ff989e62f81b3b71f2f4bf9c5f34289b1269c07f9e8c70dd9553a47",
           "spec_material_hash": "c413f90051f64e9452bd08bead97e163de31702bf53969cea0f24f68c3d36a19"
         },
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/INTERFACES.md",
-          "reason": "The local navigation boundary and optional fixed destination match the preserved client behavior.",
-          "reviewed_code_fingerprint": "74ed16fb06abc3723e5a8cf010d6fc39decd2de88777d40fe3a9dde6cc32c56c",
-          "reviewed_diff_fingerprint": "d1eea36566baa948ae6fd16a35dc85e9dad828f7a9aab6913790148e83c35fe9",
+          "reason": "The local navigation boundary and optional fixed destination match the preserved client behavior and are consistent with the accepted desktop guide.",
+          "reviewed_code_fingerprint": "b88cf180381db9d8c3e9da9202ad58d05023701b429b646466ae9937038861cd",
+          "reviewed_diff_fingerprint": "e033c1193ff989e62f81b3b71f2f4bf9c5f34289b1269c07f9e8c70dd9553a47",
           "spec_material_hash": "8ae247b02c72fe5c1818f4dfeae9b9e3779f220f3f0fe663a326af724e24870d"
         },
         {
           "disposition": "unchanged_with_reason",
           "path": ".decapod/managed/specs/SECURITY.md",
-          "reason": "The local adapter uses the fixed public link without selected context or credentials. The inherited guide and screenshot changes do not modify execution or sharing.",
-          "reviewed_code_fingerprint": "74ed16fb06abc3723e5a8cf010d6fc39decd2de88777d40fe3a9dde6cc32c56c",
-          "reviewed_diff_fingerprint": "d1eea36566baa948ae6fd16a35dc85e9dad828f7a9aab6913790148e83c35fe9",
+          "reason": "The local adapter uses a fixed public link without selected context or credentials. The accepted documentation does not change execution or sharing authority.",
+          "reviewed_code_fingerprint": "b88cf180381db9d8c3e9da9202ad58d05023701b429b646466ae9937038861cd",
+          "reviewed_diff_fingerprint": "e033c1193ff989e62f81b3b71f2f4bf9c5f34289b1269c07f9e8c70dd9553a47",
           "spec_material_hash": "c07ba6bb45b32e2647ecb3fc173c756a484cdaa6056dd4eded2e8fb181b8c9a2"
         }
       ],
@@ -129,7 +134,7 @@
       ],
       "unknowns": [],
       "unresolved_contradictions": [],
-      "updated_at": "1797599371Z"
+      "updated_at": "1797600611Z"
     },
     "trajectory": {
       "active_boundaries": [
