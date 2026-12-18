@@ -627,13 +627,22 @@ export function mountWorkspace({
 
   function visibleHostMenuActions() {
 
-    return currentHostMenuActions.some((a) => a.id !== 'sign_in') ? currentHostMenuActions : [];
+    if (currentHostMenuActions.some((a) => a.id !== 'sign_in')) return currentHostMenuActions;
+    if (surface !== 'local_desktop') return [];
+    return [
+      { id: 'local_theme', label: store.theme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme',
+        onSelect: () => store.toggleTheme() },
+      { id: 'local_labels', label: 'Mesh labels', detail: 'Current mode · ' + store.getViewFilters('mesh').labelMode,
+        onSelect: () => store.cycleLabelMode('mesh') },
+      { id: 'local_shortcuts', label: 'Keyboard shortcuts', onSelect: () => openShortcuts(true) },
+    ];
   }
 
   function syncHostMenuTrigger() {
     const actions = visibleHostMenuActions();
     if (btnHostMenu) {
       btnHostMenu.classList.toggle('hidden', actions.length === 0);
+      btnHostMenu.setAttribute('aria-haspopup', 'dialog');
     }
     if (actions.length === 0 && uiState.hostMenuOpen) {
       uiState.hostMenuOpen = false;
@@ -3790,10 +3799,7 @@ export function mountWorkspace({
     const close = el('button', 'pop-close', '\u00d7');
     close.type = 'button';
     close.setAttribute('aria-label', 'Close settings menu');
-    close.addEventListener('click', () => {
-      uiState.hostMenuOpen = false;
-      syncOverlayVisibility();
-    });
+    close.addEventListener('click', () => openHostMenu(false));
     head.appendChild(close);
     popoverHostMenu.appendChild(head);
 
@@ -3817,8 +3823,7 @@ export function mountWorkspace({
       }
       btn.addEventListener('click', () => {
         if (act.disabled) return;
-        uiState.hostMenuOpen = false;
-        syncOverlayVisibility();
+        openHostMenu(false);
         if (typeof act.onSelect === 'function') act.onSelect();
       });
       return btn;
@@ -3826,7 +3831,7 @@ export function mountWorkspace({
 
     if (manageActions.length > 0) {
       const sec = el('div', 'pop-section');
-      sec.appendChild(el('div', 'pop-label', 'Organization, Repos & Billing'));
+      sec.appendChild(el('div', 'pop-label', surface === 'local_desktop' ? 'Local workspace' : 'Organization, Repos & Billing'));
       const listWrap = el('div', 'host-menu-list');
       const ordered = [
         ...manageActions.filter((a) => a.id === 'open_settings'),
@@ -9392,8 +9397,19 @@ export function mountWorkspace({
     closeAllPopovers(canOpen ? 'hostMenu' : null);
     uiState.hostMenuOpen = canOpen;
     syncOverlayVisibility();
-    if (uiState.hostMenuOpen) renderHostMenuPopover();
+    if (canOpen) {
+      renderHostMenuPopover();
+      popoverHostMenu.querySelector('.pop-close')?.focus();
+    } else {
+      btnHostMenu?.focus();
+    }
   }
+
+  listen(win, 'darkmatter:settings', () => {
+    if (surface === 'local_desktop' && appRoot.isConnected && !appRoot.closest?.('[hidden]') && !hasOpenHostModal()) {
+      if (!uiState.hostMenuOpen) btnHostMenu.click();
+    }
+  });
 
   function openTree(open) {
     const restoreFocus = !open && drawerTree.contains(doc.activeElement);
@@ -9589,6 +9605,10 @@ export function mountWorkspace({
     }
 
     if (e.key === 'Escape') {
+      if (uiState.hostMenuOpen) {
+        openHostMenu(false);
+        return;
+      }
       if (uiState.treeOpen) {
         openTree(false);
       } else if (uiState.extensionsOpen) {

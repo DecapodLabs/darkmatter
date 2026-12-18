@@ -118,12 +118,18 @@ final class DarkmatterAppDelegate: NSObject, NSApplicationDelegate, WKNavigation
         stdinEOFSource = src
     }
 
+    @objc private func openSettings() {
+        webView?.evaluateJavaScript("window.dispatchEvent(new Event('darkmatter:settings'))", completionHandler: nil)
+    }
+
     private func setupMenu() {
         let mainMenu = NSMenu()
 
         let appItem = NSMenuItem()
         let appMenu = NSMenu(title: "Darkmatter")
         appMenu.addItem(withTitle: "About Darkmatter", action: #selector(NSApplication.orderFrontStandardAboutPanel(_:)), keyEquivalent: "")
+        appMenu.addItem(.separator())
+        appMenu.addItem(withTitle: "Settings…", action: #selector(openSettings), keyEquivalent: ",").target = self
         appMenu.addItem(.separator())
         appMenu.addItem(withTitle: "Hide Darkmatter", action: #selector(NSApplication.hide(_:)), keyEquivalent: "h")
         appMenu.addItem(withTitle: "Quit Darkmatter", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
