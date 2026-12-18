@@ -69,14 +69,15 @@ type ManifoldResponse struct {
 }
 
 type ExtractionCoverage struct {
-	EdgeStatus           string   `json:"edge_status"`
-	TotalFiles           int      `json:"total_files"`
-	ParsedFiles          int      `json:"parsed_files"`
-	SupportedLanguages   []string `json:"supported_languages"`
-	UnsupportedLanguages []string `json:"unsupported_languages,omitempty"`
-	RecordedEdgeCount    int      `json:"recorded_edge_count"`
-	CycleCount           int      `json:"cycle_count"`
-	Disclosure           string   `json:"disclosure"`
+	DependencyInputPartial bool     `json:"-"`
+	EdgeStatus             string   `json:"edge_status"`
+	TotalFiles             int      `json:"total_files"`
+	ParsedFiles            int      `json:"parsed_files"`
+	SupportedLanguages     []string `json:"supported_languages"`
+	UnsupportedLanguages   []string `json:"unsupported_languages,omitempty"`
+	RecordedEdgeCount      int      `json:"recorded_edge_count"`
+	CycleCount             int      `json:"cycle_count"`
+	Disclosure             string   `json:"disclosure"`
 }
 
 type SpatialCluster struct {
@@ -386,19 +387,20 @@ type MilestoneEpoch struct {
 }
 
 type OverviewProjectionV1 struct {
-	SchemaVersion   string                      `json:"schema_version"`
-	Unit            string                      `json:"unit"`
-	GeneratedAt     string                      `json:"generated_at"`
-	ReadOnly        bool                        `json:"read_only"`
-	RepoDigest      string                      `json:"repo_digest"`
-	DefaultBranch   string                      `json:"default_branch"`
-	HeadSHA         string                      `json:"head_sha"`
-	Window          TimelineWindow              `json:"window"`
-	MilestoneEpochs []MilestoneEpoch            `json:"milestone_epochs"`
-	Components      []ProjectionComponent       `json:"components"`
-	Edges           []ProjectionEdge            `json:"edges"`
-	Revisions       []ProjectionRevisionSummary `json:"revisions"`
-	ByteSize        int                         `json:"byte_size,omitempty"`
+	DependencyCoverage *ProjectionDependencyCoverage `json:"dependency_coverage,omitempty"`
+	SchemaVersion      string                        `json:"schema_version"`
+	Unit               string                        `json:"unit"`
+	GeneratedAt        string                        `json:"generated_at"`
+	ReadOnly           bool                          `json:"read_only"`
+	RepoDigest         string                        `json:"repo_digest"`
+	DefaultBranch      string                        `json:"default_branch"`
+	HeadSHA            string                        `json:"head_sha"`
+	Window             TimelineWindow                `json:"window"`
+	MilestoneEpochs    []MilestoneEpoch              `json:"milestone_epochs"`
+	Components         []ProjectionComponent         `json:"components"`
+	Edges              []ProjectionEdge              `json:"edges"`
+	Revisions          []ProjectionRevisionSummary   `json:"revisions"`
+	ByteSize           int                           `json:"byte_size,omitempty"`
 
 	RelationshipExtraction *RelationshipExtraction `json:"relationship_extraction,omitempty"`
 	NetworkLayoutRevision  string                  `json:"network_layout_revision,omitempty"`
@@ -584,4 +586,13 @@ type AssemblyContractEdge struct {
 	TargetAuthorized   bool     `json:"target_authorized"`
 	ConsumerEvidence   []string `json:"consumer_evidence,omitempty"`
 	ProviderEvidence   []string `json:"provider_evidence,omitempty"`
+}
+
+type ProjectionDependencyCoverage struct {
+	SchemaVersion     string `json:"schema_version"`
+	CommitSHA         string `json:"commit_sha"`
+	TreeSHA           string `json:"tree_sha"`
+	Status            string `json:"status"` // recorded | none_recorded | partial | unsupported | unavailable
+	RecordedEdgeCount int    `json:"recorded_edge_count"`
+	EmittedEdgeCount  int    `json:"emitted_edge_count"`
 }

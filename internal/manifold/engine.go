@@ -26,11 +26,11 @@ type Engine struct {
 	cache map[string]*windowCache
 	order []string
 
-	asmMu      sync.RWMutex
-	inspCache  map[string]*repoInspection
-	inspOrder  []string
-	asmCache   map[string]AssemblyResponse
-	asmOrder   []string
+	asmMu     sync.RWMutex
+	inspCache map[string]*repoInspection
+	inspOrder []string
+	asmCache  map[string]AssemblyResponse
+	asmOrder  []string
 }
 
 func NewEngine() *Engine {
@@ -42,13 +42,13 @@ func NewEngine() *Engine {
 }
 
 type revSnapshot struct {
-	Entries       []treeEntry
-	CompFiles     map[string][]treeEntry
-	CompLines     map[string]int
-	CompMass      map[string]float64
-	CompLang      map[string]string
-	Edges         []RelationshipEdge
-	SpecCitations map[string][]string
+	Entries                []treeEntry
+	CompFiles              map[string][]treeEntry
+	CompLines              map[string]int
+	CompMass               map[string]float64
+	CompLang               map[string]string
+	Edges                  []RelationshipEdge
+	SpecCitations          map[string][]string
 	Coverage               ExtractionCoverage
 	RelationshipExtraction RelationshipExtraction
 }
@@ -400,13 +400,13 @@ func buildRevSnapshot(ctx context.Context, gr *gitRunner, sha string) (*revSnaps
 
 	edges, specCites, cov, coverage := extractRecordedEdges(ctx, gr, sha, entries, compSet)
 	return &revSnapshot{
-		Entries:       entries,
-		CompFiles:     compFiles,
-		CompLines:     compLines,
-		CompMass:      compMass,
-		CompLang:      compLang,
-		Edges:         edges,
-		SpecCitations: specCites,
+		Entries:                entries,
+		CompFiles:              compFiles,
+		CompLines:              compLines,
+		CompMass:               compMass,
+		CompLang:               compLang,
+		Edges:                  edges,
+		SpecCitations:          specCites,
 		Coverage:               cov,
 		RelationshipExtraction: coverage,
 	}, nil
@@ -692,7 +692,7 @@ func (e *Engine) BuildManifold(ctx context.Context, opts ManifoldOptions) (Manif
 		ComputeMs:       math.Round(float64(time.Since(t0).Microseconds())/10.0) / 100.0,
 
 		RelationshipExtraction: &coverage,
-		NetworkLayoutRevision:   wc.revisions[len(wc.revisions)-1].SHA,
+		NetworkLayoutRevision:  wc.revisions[len(wc.revisions)-1].SHA,
 	}
 	if cmpIdx >= 0 {
 		resp.CompareRev = wc.revisions[cmpIdx].SHA
@@ -1422,14 +1422,15 @@ func (e *Engine) buildOverviewProjection(ctx context.Context, opts ProjectionOpt
 	if err != nil {
 		return OverviewProjectionV1{}, 0, err
 	}
-	wc, _, err := e.loadWindow(ctx, opts.RepoRoot, opts.Cursor, opts.Limit)
+	wc, gr, err := e.loadWindow(ctx, opts.RepoRoot, opts.Cursor, opts.Limit)
 	if err != nil {
 		return OverviewProjectionV1{}, 0, err
 	}
-	return buildOverviewProjectionFromManifold(wc, mf)
+	treeSHA, _ := resolveGitObjectHex(ctx, gr, mf.SelectedRev+"^{tree}")
+	return buildOverviewProjectionFromManifold(wc, mf, treeSHA)
 }
 
-func buildOverviewProjectionFromManifold(wc *windowCache, mf ManifoldResponse) (OverviewProjectionV1, int, error) {
+func buildOverviewProjectionFromManifold(wc *windowCache, mf ManifoldResponse, treeSHA string) (OverviewProjectionV1, int, error) {
 
 	pComps := make([]ProjectionComponent, 0, len(mf.Components))
 	for _, c := range mf.Components {
@@ -1465,16 +1466,11 @@ func buildOverviewProjectionFromManifold(wc *windowCache, mf ManifoldResponse) (
 		RelationshipExtraction: mf.RelationshipExtraction,
 	}
 
-	raw, _ := json.Marshal(proj)
-	for len(raw) > MaxProjectionUnitBytes && len(proj.Revisions) > 10 {
-		proj.Revisions = proj.Revisions[len(proj.Revisions)/4:]
-		raw, _ = json.Marshal(proj)
+	proj.DependencyCoverage = overviewDependencyCoverage(mf, &proj, treeSHA)
+	raw, err := boundOverviewRecords(&proj)
+	if err != nil {
+		return OverviewProjectionV1{}, 0, err
 	}
-	for len(raw) > MaxProjectionUnitBytes && len(proj.Edges) > 32 {
-		proj.Edges = proj.Edges[:len(proj.Edges)/2]
-		raw, _ = json.Marshal(proj)
-	}
-
 	proj.NetworkLayoutRevision = mf.NetworkLayoutRevision
 	for i := range pComps {
 		pComps[i].NetworkPosition = mf.Components[i].NetworkPosition
@@ -1651,7 +1647,6 @@ func toProjComp(c ComponentNode) ProjectionComponent {
 		Y:              c.Y,
 		W:              c.W,
 		H:              c.H,
-
 	}
 }
 
@@ -1744,4 +1739,101 @@ func maxInt(a, b int) int {
 		return a
 	}
 	return b
+}
+
+func isProjectionDependency(edge ProjectionEdge) bool {
+	if !edge.Recorded {
+		return false
+	}
+	switch edge.Kind {
+	case "import", "contract", "schema", "governance_boundary":
+		return true
+	default:
+		return false
+	}
+}
+
+func projectionDependencyCount(edges []ProjectionEdge) int {
+	count := 0
+	for _, edge := range edges {
+		if isProjectionDependency(edge) {
+			count++
+		}
+	}
+	return count
+}
+
+func overviewDependencyCoverage(mf ManifoldResponse, proj *OverviewProjectionV1, treeSHA string) *ProjectionDependencyCoverage {
+	count := projectionDependencyCount(proj.Edges)
+	result := &ProjectionDependencyCoverage{
+		SchemaVersion:     "darkmatter.dependency_coverage.v1",
+		CommitSHA:         mf.SelectedRev,
+		TreeSHA:           treeSHA,
+		Status:            "unavailable",
+		RecordedEdgeCount: count,
+		EmittedEdgeCount:  count,
+	}
+	source := mf.RelationshipExtraction
+	if !full40HexPattern.MatchString(mf.SelectedRev) || !full40HexPattern.MatchString(treeSHA) ||
+		mf.Extraction == nil || source == nil || !source.Available {
+		return result
+	}
+	ids := make(map[string]bool, len(proj.Components))
+	for _, component := range proj.Components {
+		if _, exists := ids[component.ID]; component.ID == "" || exists {
+			return result
+		}
+		ids[component.ID] = component.FileCount > 0
+	}
+	for _, edge := range proj.Edges {
+		if !edge.Recorded || edge.Kind == "spec_ref" {
+			continue
+		}
+		if !isProjectionDependency(edge) || !ids[edge.From] || !ids[edge.To] {
+			return result
+		}
+	}
+	if source.SelectedFiles < source.EligibleFiles || source.ExaminedFiles < source.SelectedFiles ||
+		source.OversizeFiles > 0 || mf.Extraction.DependencyInputPartial || source.RecordedEdges != len(proj.Edges) {
+		result.Status = "partial"
+		return result
+	}
+	for _, language := range mf.Extraction.SupportedLanguages {
+		switch language {
+		case "go", "rust", "typescript", "javascript", "python", "sql":
+			result.Status = "none_recorded"
+			if count > 0 {
+				result.Status = "recorded"
+			}
+			return result
+		}
+	}
+	result.Status = "unsupported"
+	return result
+}
+
+// Reserve room for byte_size, which is added after measuring the encoded unit.
+func boundOverviewRecords(proj *OverviewProjectionV1) ([]byte, error) {
+	const budget = MaxProjectionUnitBytes - 32
+	raw, err := json.Marshal(proj)
+	for err == nil && len(raw) > budget && len(proj.Revisions) > 10 {
+		proj.Revisions = proj.Revisions[len(proj.Revisions)/4:]
+		raw, err = json.Marshal(proj)
+	}
+	for err == nil && len(raw) > budget && len(proj.Edges) > 32 {
+		proj.Edges = proj.Edges[:len(proj.Edges)/2]
+		coverage := proj.DependencyCoverage
+		coverage.EmittedEdgeCount = projectionDependencyCount(proj.Edges)
+		if coverage.Status == "recorded" && coverage.EmittedEdgeCount < coverage.RecordedEdgeCount {
+			coverage.Status = "partial"
+		}
+		raw, err = json.Marshal(proj)
+	}
+	if err != nil {
+		return nil, fmt.Errorf("encode overview projection: %w", err)
+	}
+	if len(raw) > budget {
+		return nil, fmt.Errorf("overview projection exceeds %d-byte unit ceiling", MaxProjectionUnitBytes)
+	}
+	return raw, nil
 }

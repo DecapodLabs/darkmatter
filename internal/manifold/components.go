@@ -313,9 +313,13 @@ func extractRecordedEdges(ctx context.Context, gr *gitRunner, revSHA string, ent
 	langSupportedSeen := map[string]bool{}
 	langUnsupportedSeen := map[string]bool{}
 	var coverage RelationshipExtraction
+	dependencyInputPartial := false
 
 	for _, e := range entries {
 		lang := DetectLanguage(e.Path)
+		if strings.HasSuffix(e.Path, "/go.mod") && !strings.Contains(e.Path, "vendor/") && !strings.Contains(e.Path, "node_modules/") && !strings.Contains(e.Path, "/dist/") {
+			dependencyInputPartial = true
+		}
 		_, isInfraOrCI := isInfraOrWorkflowEdgeFile(e.Path)
 		supported := e.Path == "go.mod" || e.Path == "Cargo.toml" || lang == "go" || lang == "rust" || lang == "typescript" ||
 			lang == "javascript" || lang == "python" || lang == "sql" || IsSpecFile(e.Path) || isInfraOrCI
@@ -428,6 +432,14 @@ func extractRecordedEdges(ctx context.Context, gr *gitRunner, revSHA string, ent
 		}
 	}
 
+	dependencyMatches := func(pattern *regexp.Regexp, source string, limit int) [][]string {
+		matches := pattern.FindAllStringSubmatch(source, limit+1)
+		if len(matches) > limit {
+			dependencyInputPartial = true
+			return matches[:limit]
+		}
+		return matches
+	}
 	sqlTableOwner := map[string]string{}
 	for _, e := range toRead {
 		if DetectLanguage(e.Path) != "sql" {
@@ -438,9 +450,9 @@ func extractRecordedEdges(ctx context.Context, gr *gitRunner, revSHA string, ent
 			continue
 		}
 		ownerComp := ComponentIDForPath(e.Path)
-		for _, m := range sqlTableDeclRe.FindAllSubmatch(raw, 40) {
+		for _, m := range dependencyMatches(sqlTableDeclRe, string(raw), 40) {
 			if len(m) == 2 {
-				tbl := strings.ToLower(string(m[1]))
+				tbl := strings.ToLower(m[1])
 				if len(tbl) >= 5 {
 					sqlTableOwner[tbl] = ownerComp
 				}
@@ -511,9 +523,11 @@ func extractRecordedEdges(ctx context.Context, gr *gitRunner, revSHA string, ent
 				}
 			}
 
-		case lang == "go" && goModule != "":
+		case lang == "go" && goModule == "":
+			dependencyInputPartial = true
+		case lang == "go":
 			prefix := goModule + "/"
-			for _, m := range goImportLineRe.FindAllStringSubmatch(src, 80) {
+			for _, m := range dependencyMatches(goImportLineRe, src, 80) {
 				if len(m) == 2 && strings.HasPrefix(m[1], prefix) {
 					relPkg := strings.TrimPrefix(m[1], prefix)
 					target := ComponentIDForPath(relPkg + "/pkg.go")
@@ -554,7 +568,7 @@ func extractRecordedEdges(ctx context.Context, gr *gitRunner, revSHA string, ent
 				}
 				return ""
 			}
-			for _, m := range rustUseCrateRe.FindAllStringSubmatch(src, 80) {
+			for _, m := range dependencyMatches(rustUseCrateRe, src, 80) {
 				if len(m) >= 2 {
 					mod2 := ""
 					if len(m) >= 3 {
@@ -565,7 +579,7 @@ func extractRecordedEdges(ctx context.Context, gr *gitRunner, revSHA string, ent
 					}
 				}
 			}
-			for _, m := range rustModDeclRe.FindAllStringSubmatch(src, 40) {
+			for _, m := range dependencyMatches(rustModDeclRe, src, 40) {
 				if len(m) == 2 {
 					if target := resolveRustTarget(m[1], ""); target != "" && target != fromComp {
 						addEdge(fromComp, target, classifyImportEdgeKind(target), e.Path)
@@ -573,7 +587,7 @@ func extractRecordedEdges(ctx context.Context, gr *gitRunner, revSHA string, ent
 				}
 			}
 			if rustPkgUseRe != nil {
-				for _, m := range rustPkgUseRe.FindAllStringSubmatch(src, 80) {
+				for _, m := range dependencyMatches(rustPkgUseRe, src, 80) {
 					if len(m) >= 2 {
 						mod2 := ""
 						if len(m) >= 3 {
@@ -591,7 +605,7 @@ func extractRecordedEdges(ctx context.Context, gr *gitRunner, revSHA string, ent
 			}
 
 		case lang == "python":
-			for _, m := range pyImportRe.FindAllStringSubmatch(src, 80) {
+			for _, m := range dependencyMatches(pyImportRe, src, 80) {
 				rawMod := m[1]
 				if rawMod == "" {
 					rawMod = m[2]
@@ -608,7 +622,7 @@ func extractRecordedEdges(ctx context.Context, gr *gitRunner, revSHA string, ent
 
 		case lang == "javascript" || lang == "typescript":
 			dir := path.Dir(e.Path)
-			for _, m := range jsImportRe.FindAllStringSubmatch(src, 80) {
+			for _, m := range dependencyMatches(jsImportRe, src, 80) {
 				if len(m) == 2 {
 					imp := m[1]
 					if strings.HasPrefix(imp, ".") {
@@ -623,7 +637,9 @@ func extractRecordedEdges(ctx context.Context, gr *gitRunner, revSHA string, ent
 		}
 
 		if lang == "go" || lang == "rust" || lang == "typescript" || lang == "javascript" {
-			if len(sqlTableOwner) > 0 && len(sqlTableOwner) <= 200 {
+			if len(sqlTableOwner) > 200 {
+				dependencyInputPartial = true
+			} else if len(sqlTableOwner) > 0 {
 				lowSrc := strings.ToLower(src)
 				for tbl, ownerComp := range sqlTableOwner {
 					if ownerComp == fromComp {
@@ -695,6 +711,7 @@ func extractRecordedEdges(ctx context.Context, gr *gitRunner, revSHA string, ent
 	for k := range specCitations {
 		sort.Strings(specCitations[k])
 	}
+	cov.DependencyInputPartial = dependencyInputPartial
 	cov.RecordedEdgeCount = len(edges)
 	switch {
 	case len(edges) > 0:
@@ -761,7 +778,7 @@ func fileInspectPriority(p string) int {
 }
 
 type territoryRect struct {
-	X, Y, W, H         float64
+	X, Y, W, H           float64
 	CentroidX, CentroidY float64
 }
 

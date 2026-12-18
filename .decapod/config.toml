@@ -38,6 +38,7 @@ required = true
 [[proof.commands]]
 args = [
     "test",
+    "-p=1",
     "-count=1",
     "./...",
 ]
@@ -61,9 +62,82 @@ architecture_direction = "A pure Go loopback server in cmd/darkmatter and intern
 backend = "local"
 base_branch = "main"
 container_workspaces = true
+done_criteria = "Build and test the client, verify a read-only demonstration, and inspect the published file set for private material."
 external_tracker = false
 product_name = "darkmatter"
 product_summary = "Darkmatter lets engineers inspect local Git history, dependencies, decisions and verification evidence at the selected revision without requiring an account."
 
 [tracker]
 provider = "decapod"
+
+[proof.required_profile]
+id = "repo.pr-readiness.v1"
+reviewed_sources_digest = "sha256:073b20b6dbbe4959b61012b7534ed4f05ff78a8661b87d7aee431c7beb1cbf3a"
+
+[proof.repository_contract]
+reviewed_commands_digest = "sha256:a333c88e9e7853da3b16394eaa28dbb4de3f505d76c12f0932c4a45de069cf53"
+
+[[proof.repository_contract.source_coverage]]
+source = ".github/workflows/decapod-validate.yml"
+commands = ["build", "go-test", "ui-test"]
+
+[proof.repository_contract.executions.build]
+directory = "."
+program = "/opt/homebrew/Cellar/go/1.27.3/libexec/bin/go"
+timeout_seconds = 600
+
+[proof.repository_contract.executions.build.environment]
+CGO_ENABLED = "0"
+GOCACHE = "/opt/homebrew/var/darkmatter-proof/build"
+GOMODCACHE = "/opt/homebrew/var/darkmatter-proof/modules"
+GOPROXY = "off"
+GOROOT = "/opt/homebrew/Cellar/go/1.27.3/libexec"
+GOSUMDB = "off"
+GOTOOLCHAIN = "local"
+
+[proof.repository_contract.executions.build.toolchain_files]
+asm = "/opt/homebrew/Cellar/go/1.27.3/libexec/pkg/tool/darwin_arm64/asm"
+cgo = "/opt/homebrew/Cellar/go/1.27.3/libexec/pkg/tool/darwin_arm64/cgo"
+compile = "/opt/homebrew/Cellar/go/1.27.3/libexec/pkg/tool/darwin_arm64/compile"
+go = "/opt/homebrew/Cellar/go/1.27.3/libexec/bin/go"
+link = "/opt/homebrew/Cellar/go/1.27.3/libexec/pkg/tool/darwin_arm64/link"
+version = "/opt/homebrew/Cellar/go/1.27.3/libexec/VERSION"
+vet = "/opt/homebrew/Cellar/go/1.27.3/libexec/pkg/tool/darwin_arm64/vet"
+
+[proof.repository_contract.executions.go-test]
+directory = "."
+program = "/opt/homebrew/Cellar/go/1.27.3/libexec/bin/go"
+timeout_seconds = 600
+
+[proof.repository_contract.executions.go-test.environment]
+CGO_ENABLED = "0"
+GOCACHE = "/opt/homebrew/var/darkmatter-proof/build"
+GOMODCACHE = "/opt/homebrew/var/darkmatter-proof/modules"
+GOPROXY = "off"
+GOROOT = "/opt/homebrew/Cellar/go/1.27.3/libexec"
+GOSUMDB = "off"
+GOTOOLCHAIN = "local"
+PATH = "/opt/homebrew/var/darkmatter-proof/git-bin"
+
+[proof.repository_contract.executions.go-test.toolchain_files]
+asm = "/opt/homebrew/Cellar/go/1.27.3/libexec/pkg/tool/darwin_arm64/asm"
+cgo = "/opt/homebrew/Cellar/go/1.27.3/libexec/pkg/tool/darwin_arm64/cgo"
+compile = "/opt/homebrew/Cellar/go/1.27.3/libexec/pkg/tool/darwin_arm64/compile"
+curl = "/usr/bin/curl"
+git = "/opt/homebrew/var/darkmatter-proof/git-bin/git"
+git_real = "/usr/bin/git"
+go = "/opt/homebrew/Cellar/go/1.27.3/libexec/bin/go"
+link = "/opt/homebrew/Cellar/go/1.27.3/libexec/pkg/tool/darwin_arm64/link"
+sh = "/bin/sh"
+version = "/opt/homebrew/Cellar/go/1.27.3/libexec/VERSION"
+vet = "/opt/homebrew/Cellar/go/1.27.3/libexec/pkg/tool/darwin_arm64/vet"
+
+[proof.repository_contract.executions.ui-test]
+directory = "."
+program = "/opt/homebrew/Cellar/node/26.11.1/bin/node"
+timeout_seconds = 120
+
+[proof.repository_contract.executions.ui-test.environment]
+
+[proof.repository_contract.executions.ui-test.toolchain_files]
+node = "/opt/homebrew/Cellar/node/26.11.1/bin/node"

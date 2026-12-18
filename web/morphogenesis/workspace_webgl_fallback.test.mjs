@@ -387,6 +387,67 @@ function withMockBrowser({ webgl2Factory }, fn) {
     .finally(cleanup);
 }
 
+test('temporary repository views do not expose, copy, or bookmark perspective links', async () => {
+  await withMockBrowser({ webgl2Factory: () => null }, async ({ doc, win }) => {
+    const rootEl = doc.createElement('div');
+    doc.body.appendChild(rootEl);
+    const preview = createPreviewAdapter();
+    let transientRepository = false;
+    const adapter = {
+      ...preview,
+      getCapabilities: () => ({ ...preview.getCapabilities(), surface: 'local_desktop', transientRepository }),
+    };
+    const clipboard = [];
+    const history = [];
+    const navigatorDescriptor = Object.getOwnPropertyDescriptor(globalThis, 'navigator');
+    Object.defineProperty(globalThis, 'navigator', {
+      configurable: true,
+      value: { clipboard: { writeText: async (text) => { clipboard.push(text); } } },
+    });
+    win.history = { replaceState: (...args) => history.push(args.at(-1)) };
+    const app = mountWorkspace({ rootEl, adapter, initialRepoId: 'ref-observatory-core' });
+    try {
+      await app.booted;
+      const permalink = app.getPermalink();
+      assert.match(permalink.canonical_hash, /ref-observatory-core/);
+      app.openRoleMenu(true);
+      assert.equal(rootEl.querySelector('#popover-role-perspective').querySelector('.permalink-code').textContent, permalink.canonical_hash);
+      rootEl.querySelector('[data-perspective-action="copy_permalink"]').click();
+      await Promise.resolve();
+      assert.deepEqual(clipboard, [permalink.canonical_hash]);
+      assert.deepEqual(history, [permalink.canonical_hash]);
+      const roleCopy = rootEl.querySelector('[data-perspective-action="copy_permalink"]');
+      const bookmark = rootEl.querySelector('[data-perspective-action="bookmark_perspective"]');
+      bookmark.click();
+      assert.equal(app.store.savedPerspectives.length, 1);
+      app.openAmnion(true);
+      const paletteCopy = rootEl.querySelector('[data-cmdk-action="copy_permalink"]');
+      paletteCopy.click();
+      await Promise.resolve();
+      assert.deepEqual(clipboard, [permalink.canonical_hash, permalink.canonical_hash]);
+
+      transientRepository = true;
+      roleCopy.click();
+      bookmark.click();
+      paletteCopy.click();
+      await Promise.resolve();
+      assert.equal(app.getPermalink(), null);
+      assert.equal(app.store.savedPerspectives.length, 1);
+      assert.equal(clipboard.length, 2);
+      assert.equal(history.length, 1);
+      app.openRoleMenu(true);
+      assert.equal(rootEl.querySelector('#popover-role-perspective').querySelector('.permalink-code'), null);
+      assert.equal(rootEl.querySelector('[data-perspective-action="bookmark_perspective"]'), null);
+      app.openAmnion(true);
+      assert.equal(rootEl.querySelector('[data-cmdk-action="copy_permalink"]'), null);
+    } finally {
+      app.destroy();
+      if (navigatorDescriptor) Object.defineProperty(globalThis, 'navigator', navigatorDescriptor);
+      else delete globalThis.navigator;
+    }
+  });
+});
+
 test('WebGL2 fallback: working WebGL2 context keeps primary 3D renderer active with no fallback banner', async () => {
   await withMockBrowser({ webgl2Factory: () => createFakeWebGL2Context({ linkOk: true }) }, async ({ doc }) => {
     const rootEl = doc.createElement('div');

@@ -6,6 +6,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
+	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -19,24 +20,7 @@ func initTempGitRepoForExport(t *testing.T) (repoDir string, commit1 string, com
 	t.Helper()
 	dir := t.TempDir()
 
-	runGit := func(args ...string) string {
-		t.Helper()
-		cmd := exec.Command("git", append([]string{"-C", dir}, args...)...)
-		cmd.Env = append(os.Environ(),
-			"GIT_AUTHOR_NAME=Darkmatter Test",
-			"GIT_AUTHOR_EMAIL=test@example.invalid",
-			"GIT_COMMITTER_NAME=Darkmatter Test",
-			"GIT_COMMITTER_EMAIL=test@example.invalid",
-			"GIT_AUTHOR_DATE=2026-12-01T10:00:00Z",
-			"GIT_COMMITTER_DATE=2026-12-01T10:00:00Z",
-		)
-		out, err := cmd.CombinedOutput()
-		if err != nil {
-			t.Fatalf("git %v failed: %v\n%s", args, err, string(out))
-		}
-		return strings.TrimSpace(string(out))
-	}
-
+	runGit := func(args ...string) string { return runProjectionGit(t, dir, args...) }
 	runGit("init", "-b", "main")
 	writeFixtureFile(t, filepath.Join(dir, "go.mod"), "module example.com/sample\n\ngo 1.24\n")
 	writeFixtureFile(t, filepath.Join(dir, "cmd/app/main.go"), "package main\n\nimport \"example.com/sample/internal/core\"\n\nfunc main() { _ = core.Sentinel() }\n")
@@ -576,5 +560,156 @@ func TestValidateProjectionBundleRejectsUnsupportedSchemasAndTampering(t *testin
 	raw, _ = MarshalProjectionBundle(leaked)
 	if _, err := ValidateProjectionBundle(raw); err == nil || !strings.Contains(err.Error(), "forbidden source/secret key") {
 		t.Fatalf("expected forbidden raw_source key rejection, got err=%v", err)
+	}
+}
+
+func runProjectionGit(t *testing.T, dir string, args ...string) string {
+	t.Helper()
+	cmd := exec.Command("git", append([]string{"-C", dir}, args...)...)
+	cmd.Env = append(os.Environ(),
+		"GIT_AUTHOR_NAME=Darkmatter Test",
+		"GIT_AUTHOR_EMAIL=test@example.invalid",
+		"GIT_COMMITTER_NAME=Darkmatter Test",
+		"GIT_COMMITTER_EMAIL=test@example.invalid",
+		"GIT_AUTHOR_DATE=2026-12-01T10:00:00Z",
+		"GIT_COMMITTER_DATE=2026-12-01T10:00:00Z",
+	)
+	out, err := cmd.CombinedOutput()
+	if err != nil {
+		t.Fatalf("git %v failed: %v\n%s", args, err, string(out))
+	}
+	return strings.TrimSpace(string(out))
+}
+
+func TestOverviewDependencyCoverageBindsSelectedGitTree(t *testing.T) {
+	dir, first, second := initTempGitRepoForExport(t)
+	writeFixtureFile(t, filepath.Join(dir, "cmd/app/main.go"), "package main\n\nfunc main() {}\n")
+	writeFixtureFile(t, filepath.Join(dir, "internal/api/api.go"), "package api\n\nfunc Route() {}\n")
+	runProjectionGit(t, dir, "add", ".")
+	runProjectionGit(t, dir, "commit", "-m", "Remove cross-component imports")
+	third := runProjectionGit(t, dir, "rev-parse", "HEAD")
+
+	var imports strings.Builder
+	imports.WriteString("package main\n\nimport (\n")
+	for i := 0; i < 80; i++ {
+		fmt.Fprintf(&imports, "\t_ %q\n", fmt.Sprintf("example.net/dependency%d", i))
+	}
+	imports.WriteString("\t_ \"example.com/sample/internal/core\"\n)\n\nfunc main() {}\n")
+	writeFixtureFile(t, filepath.Join(dir, "cmd/app/main.go"), imports.String())
+	runProjectionGit(t, dir, "add", ".")
+	runProjectionGit(t, dir, "commit", "-m", "Place a local import beyond the static match limit")
+	fourth := runProjectionGit(t, dir, "rev-parse", "HEAD")
+
+	eng := NewEngine()
+	for _, tc := range []struct {
+		rev, status string
+		count       int
+	}{
+		{first, "recorded", 1},
+		{second, "recorded", 2},
+		{third, "none_recorded", 0},
+		{fourth, "partial", 0},
+	} {
+		t.Run(tc.rev, func(t *testing.T) {
+			bundle, err := eng.ExportProjectionBundle(context.Background(), ExportProjectionOptions{
+				RepoRoot: dir,
+				Rev:      tc.rev,
+			})
+			if err != nil {
+				t.Fatal(err)
+			}
+			unit := bundle.Units[0]
+			var overview OverviewProjectionV1
+			if err := json.Unmarshal(unit.Payload, &overview); err != nil {
+				t.Fatal(err)
+			}
+			tree := runProjectionGit(t, dir, "rev-parse", tc.rev+"^{tree}")
+			want := ProjectionDependencyCoverage{
+				SchemaVersion:     "darkmatter.dependency_coverage.v1",
+				CommitSHA:         tc.rev,
+				TreeSHA:           tree,
+				Status:            tc.status,
+				RecordedEdgeCount: tc.count,
+				EmittedEdgeCount:  tc.count,
+			}
+			if coverage := overview.DependencyCoverage; coverage == nil || *coverage != want {
+				t.Fatalf("dependency coverage = %+v, want %+v", coverage, want)
+			}
+			if unit.CommitSHA != tc.rev || unit.TreeSHA != tree || projectionDependencyCount(overview.Edges) != tc.count {
+				t.Fatalf("overview coverage diverges from selected unit or emitted edges")
+			}
+		})
+	}
+}
+
+func TestOverviewDependencyCoverageDisclosesByteTrimming(t *testing.T) {
+	var proj OverviewProjectionV1
+	for i := 0; i < 80; i++ {
+		proj.Components = append(proj.Components, ProjectionComponent{ID: fmt.Sprintf("internal/component_%d", i), FileCount: 1})
+	}
+	for _, from := range proj.Components {
+		for _, to := range proj.Components {
+			if to.ID != from.ID {
+				proj.Edges = append(proj.Edges, ProjectionEdge{
+					From: from.ID, To: to.ID, Kind: "import", Recorded: true, EvidenceCount: 1,
+				})
+			}
+		}
+	}
+	initialCount := len(proj.Edges)
+	mf := ManifoldResponse{
+		SelectedRev: strings.Repeat("a", 40),
+		Extraction:  &ExtractionCoverage{SupportedLanguages: []string{"go"}},
+		RelationshipExtraction: &RelationshipExtraction{
+			Available: true, EligibleFiles: 80, SelectedFiles: 80, ExaminedFiles: 80, RecordedEdges: initialCount,
+		},
+	}
+	proj.DependencyCoverage = overviewDependencyCoverage(mf, &proj, strings.Repeat("b", 40))
+	if proj.DependencyCoverage.Status != "recorded" {
+		t.Fatalf("untrimmed coverage = %+v, want recorded", proj.DependencyCoverage)
+	}
+	raw, err := boundOverviewRecords(&proj)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var decoded OverviewProjectionV1
+	if err := json.Unmarshal(raw, &decoded); err != nil {
+		t.Fatal(err)
+	}
+	emitted := projectionDependencyCount(decoded.Edges)
+	coverage := decoded.DependencyCoverage
+	if len(raw) > MaxProjectionUnitBytes || coverage == nil || coverage.Status != "partial" ||
+		coverage.RecordedEdgeCount != initialCount || coverage.EmittedEdgeCount != emitted || emitted <= 0 || emitted >= initialCount {
+		t.Fatalf("bounded overview = %d bytes with %d edges and coverage %+v", len(raw), emitted, coverage)
+	}
+}
+
+func TestOverviewDependencyCoverageRequiresExaminedCode(t *testing.T) {
+	for _, tc := range []struct {
+		name, language, want         string
+		eligible, selected, examined int
+		oversize                     int
+		available                    bool
+	}{
+		{"bounded input", "go", "partial", 321, 320, 320, 0, true},
+		{"missing blob", "go", "partial", 10, 10, 9, 0, true},
+		{"oversize blob", "go", "partial", 10, 10, 10, 1, true},
+		{"specs only", "specs", "unsupported", 1, 1, 1, 0, true},
+		{"unavailable blob batch", "go", "unavailable", 1, 1, 0, 0, false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			mf := ManifoldResponse{
+				SelectedRev: strings.Repeat("a", 40),
+				Extraction:  &ExtractionCoverage{SupportedLanguages: []string{tc.language}},
+				RelationshipExtraction: &RelationshipExtraction{
+					Available: tc.available, EligibleFiles: tc.eligible, SelectedFiles: tc.selected,
+					ExaminedFiles: tc.examined, OversizeFiles: tc.oversize,
+				},
+			}
+			coverage := overviewDependencyCoverage(mf, &OverviewProjectionV1{}, strings.Repeat("b", 40))
+			if coverage.Status != tc.want {
+				t.Fatalf("dependency coverage = %+v, want status %q", coverage, tc.want)
+			}
+		})
 	}
 }

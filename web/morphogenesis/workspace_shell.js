@@ -5720,14 +5720,23 @@ export function mountWorkspace({
     return spec;
   }
 
+  function canCreatePerspectivePermalink() {
+    return store.adapter?.transientRepository !== true &&
+      store.adapter?.getCapabilities?.()?.transientRepository !== true;
+  }
+
+  function getCurrentPerspectivePermalink() {
+    return canCreatePerspectivePermalink() ? store.buildCurrentPermalink() : null;
+  }
+
   function renderRolePerspectivePopover() {
     if (!popoverRolePerspective || !uiState.roleMenuOpen) return;
     popoverRolePerspective.replaceChildren();
     const activeRoleId = store.activeRolePerspective || 'engineer';
-    const currentLink = store.buildCurrentPermalink();
+    const currentLink = getCurrentPerspectivePermalink();
 
     const head = el('div', 'pop-header');
-    head.appendChild(el('span', 'pop-title', 'Role Perspectives & Permalinks'));
+    head.appendChild(el('span', 'pop-title', currentLink ? 'Role Perspectives & Permalinks' : 'Role Perspectives'));
     const closeBtn = el('button', 'pop-close', '\u00d7');
     closeBtn.type = 'button';
     closeBtn.setAttribute('aria-label', 'Close role perspectives');
@@ -5794,6 +5803,9 @@ export function mountWorkspace({
     savedSec.appendChild(chipWrap);
 
 
+    popoverRolePerspective.appendChild(savedSec);
+    if (!currentLink) return;
+
     const linkRow = el('div', 'permalink-bar');
     linkRow.setAttribute('data-secret-free', 'true');
     linkRow.appendChild(el('code', 'permalink-code mono', currentLink.canonical_hash));
@@ -5801,16 +5813,19 @@ export function mountWorkspace({
     copyBtn.type = 'button';
     copyBtn.dataset.perspectiveAction = 'copy_permalink';
     copyBtn.addEventListener('click', async () => {
+      if (!canCreatePerspectivePermalink()) return;
       try {
         if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
           await navigator.clipboard.writeText(currentLink.canonical_hash);
         }
+        if (!canCreatePerspectivePermalink()) return;
         if (win?.history?.replaceState) {
           try { win.history.replaceState(null, '', currentLink.canonical_hash); } catch {}
         }
         uiState.permalinkNotice = 'Copied secret-free perspective permalink.';
         renderRolePerspectivePopover();
       } catch {
+        if (!canCreatePerspectivePermalink()) return;
         uiState.permalinkNotice = currentLink.canonical_hash;
         renderRolePerspectivePopover();
       }
@@ -5821,6 +5836,7 @@ export function mountWorkspace({
     saveBtn.type = 'button';
     saveBtn.dataset.perspectiveAction = 'bookmark_perspective';
     saveBtn.addEventListener('click', () => {
+      if (!canCreatePerspectivePermalink()) return;
       store.saveCustomPerspective(`${store.getActiveRolePerspective().label} View`);
       uiState.permalinkNotice = 'Saved perspective bookmark (session memory, zero local storage).';
       renderRolePerspectivePopover();
@@ -5831,7 +5847,6 @@ export function mountWorkspace({
     if (uiState.permalinkNotice) {
       savedSec.appendChild(el('div', 'gov-subline', uiState.permalinkNotice));
     }
-    popoverRolePerspective.appendChild(savedSec);
   }
 
   function openRoleMenu(open) {
@@ -8980,19 +8995,22 @@ export function mountWorkspace({
       });
       perspRow.appendChild(chip);
     }
-    const copyLinkBtn = el('button', 'amnion-chip mono', 'Copy Permalink');
-    copyLinkBtn.type = 'button';
-    copyLinkBtn.dataset.cmdkAction = 'copy_permalink';
-    copyLinkBtn.addEventListener('click', async () => {
-      const hash = store.buildCurrentPermalink().canonical_hash;
-      try {
-        if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
-          await navigator.clipboard.writeText(hash);
-        }
-      } catch {}
-      copyLinkBtn.textContent = 'Permalink Copied';
-    });
-    perspRow.appendChild(copyLinkBtn);
+    if (canCreatePerspectivePermalink()) {
+      const copyLinkBtn = el('button', 'amnion-chip mono', 'Copy Permalink');
+      copyLinkBtn.type = 'button';
+      copyLinkBtn.dataset.cmdkAction = 'copy_permalink';
+      copyLinkBtn.addEventListener('click', async () => {
+        const link = getCurrentPerspectivePermalink();
+        if (!link) return;
+        try {
+          if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
+            await navigator.clipboard.writeText(link.canonical_hash);
+          }
+        } catch {}
+        copyLinkBtn.textContent = 'Permalink Copied';
+      });
+      perspRow.appendChild(copyLinkBtn);
+    }
     perspSec.appendChild(perspRow);
     amnionHorizon.appendChild(perspSec);
 
@@ -9980,7 +9998,7 @@ export function mountWorkspace({
       if (uiState.amnionOpen) renderAmnionHorizon(String(query || ''));
       return plan;
     },
-    getPermalink: () => store.buildCurrentPermalink(),
+    getPermalink: getCurrentPerspectivePermalink,
     applyPermalink: (hashStr) => store.applyPerspectivePermalink(hashStr),
     toggleSDLCOverlay: (id) => store.toggleSDLCOverlay(id),
     getSDLCOverlays: () => store.getSDLCOverlays(),
