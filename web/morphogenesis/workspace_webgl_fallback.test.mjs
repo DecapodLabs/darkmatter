@@ -1174,32 +1174,37 @@ test('desktop settings work without an account and preserve the hosted settings 
       const app = mountWorkspace({ rootEl, adapter: { ...createPreviewAdapter(), surface } });
       try {
         await app.booted;
-        const gear = rootEl.querySelector('#btn-host-menu');
+        const avatarBtn = rootEl.querySelector('#btn-host-menu');
         const menu = rootEl.querySelector('#popover-host-menu');
+        const settingsBackdrop = rootEl.querySelector('#settings-backdrop');
         const local = surface === 'local_desktop';
-        assert.equal(gear.classList.contains('hidden'), !local);
+        assert.equal(avatarBtn.classList.contains('hidden'), !local);
         win.dispatchEvent({ type: 'darkmatter:settings' });
-        assert.equal(menu.classList.contains('hidden'), !local);
+        assert.equal(settingsBackdrop.classList.contains('hidden'), !local);
         if (local) {
-          const theme = app.store.theme;
-          const labels = app.store.getViewFilters('mesh').labelMode;
-          menu.querySelectorAll('.host-menu-item')[0].click();
-          assert.notEqual(app.store.theme, theme);
-          gear.click();
-          menu.querySelectorAll('.host-menu-item')[1].click();
-          assert.notEqual(app.store.getViewFilters('mesh').labelMode, labels);
-          gear.click();
           let returned = false;
-          gear.focus = () => { returned = true; };
+          avatarBtn.focus = () => { returned = true; };
           win.dispatchEvent({ type: 'keydown', key: 'Escape' });
           assert.ok(returned);
-          assert.ok(menu.classList.contains('hidden'));
+          assert.ok(settingsBackdrop.classList.contains('hidden'));
           assert.equal(app.store.scaleMode, 'galaxy');
+
+          avatarBtn.click();
+          assert.ok(!menu.classList.contains('hidden'));
+          const theme = app.store.theme;
+          const nextTheme = theme === 'dark' ? 'light' : 'dark';
+          menu.querySelector(`[data-theme-choice="${nextTheme}"]`).click();
+          assert.equal(app.store.theme, nextTheme);
+
+          const labels = app.store.getViewFilters('mesh').labelMode;
+          menu.querySelector('[data-host-action="local_labels"]').click();
+          assert.notEqual(app.store.getViewFilters('mesh').labelMode, labels);
+
           const messages = [];
           win.webkit = { messageHandlers: { chooseProjectFolder: { postMessage: (v) => messages.push(v) } } };
-          gear.click();
-          const choose = menu.querySelectorAll('.host-menu-item')[0];
-          assert.equal(choose.getAttribute('data-host-action'), 'local_scan_root');
+          avatarBtn.click();
+          const choose = menu.querySelector('[data-host-action="local_scan_root"]');
+          assert.ok(choose);
           choose.click();
           assert.deepEqual(messages, [null], 'no page-supplied path');
         } else {
@@ -1207,7 +1212,9 @@ test('desktop settings work without an account and preserve the hosted settings 
           app.setHostMenuActions([{ id: 'open_settings', label: 'Settings', onSelect: () => count++ }]);
           win.dispatchEvent({ type: 'darkmatter:settings' });
           assert.equal(count, 0);
-          gear.click();
+          avatarBtn.click();
+          assert.ok(!menu.classList.contains('hidden'));
+          menu.querySelector('[data-settings-action="open-workspace"]').click();
           assert.equal(count, 1);
         }
       } finally { app.destroy(); }
@@ -1583,4 +1590,152 @@ test('Top-right bar omits ? button (keybindings live in Settings) and Loading ve
       }
     },
   );
+});
+
+test('Top-right bar places View Guide (i) next to User Avatar (no cog, no theme toggle) and overhauls Settings with 4 sections and zero unsolicited billing calls', async () => {
+  await withMockBrowser({ webgl2Factory: () => createFakeWebGL2Context() }, async ({ doc, win }) => {
+    let schemeMatches = false;
+    const schemeListeners = [];
+    win.matchMedia = (query) => {
+      if (query === '(prefers-color-scheme: light)') {
+        return {
+          get matches() { return schemeMatches; },
+          addEventListener(type, fn) { if (type === 'change') schemeListeners.push(fn); },
+          removeEventListener() {},
+        };
+      }
+      return { matches: false, addEventListener() {}, removeEventListener() {} };
+    };
+
+    let cloudStatusCalls = 0;
+    let billingPortalCalls = 0;
+    const rootEl = doc.createElement('div');
+    doc.body.appendChild(rootEl);
+    const adapter = {
+      ...createPreviewAdapter(),
+      surface: 'local_desktop',
+      getCapabilities: () => ({
+        account: 'octocat',
+        avatarUrl: 'https://avatars.githubusercontent.com/u/583231?v=4',
+        role: 'contributor',
+        roleVerified: true,
+        repository: 'DecapodLabs/darkmatter',
+      }),
+      fetchCloudStatus: async () => {
+        cloudStatusCalls += 1;
+        return { authenticated: true, account: 'octocat', repo_backend: 'local', enrolled_repos: [] };
+      },
+      openCloudBillingPortal: async () => {
+        billingPortalCalls += 1;
+        return { url: 'https://billing.stripe.com/p/session/test' };
+      },
+    };
+    const app = mountWorkspace({ rootEl, adapter, theme: 'dark' });
+    await app.booted;
+    try {
+      const topRight = rootEl.querySelector('.pill-top-right');
+      const dock = rootEl.querySelector('#view-guide-dock');
+      const guideBtn = rootEl.querySelector('#btn-view-guide');
+      const guidePop = rootEl.querySelector('#popover-view-guide');
+      const avatarBtn = rootEl.querySelector('#btn-host-menu');
+
+      // 1. Top-right bar layout: no #btn-theme, no cog icon, #btn-view-guide immediately left of #btn-host-menu
+      assert.equal(rootEl.querySelector('#btn-theme'), null, 'no standalone moon/sun theme button in .pill-top-right');
+      assert.equal(guideBtn.parentNode, topRight, '#btn-view-guide is inside .pill-top-right');
+      assert.notEqual(guideBtn.parentNode, dock, '#btn-view-guide is no longer in bottom-right #view-guide-dock');
+      assert.notEqual(guidePop.parentNode, dock, '#popover-view-guide is anchored outside bottom-right dock');
+      const topRightChildren = topRight.children;
+      const guideIdx = topRightChildren.indexOf(guideBtn);
+      const avatarIdx = topRightChildren.indexOf(avatarBtn);
+      assert.ok(guideIdx >= 0 && avatarIdx === guideIdx + 1, '#btn-view-guide is immediately to the left of #btn-host-menu');
+      assert.equal(avatarIdx, topRightChildren.length - 1, '#btn-host-menu user avatar is rightmost slot of .pill-top-right');
+
+      // 2. User avatar button shows GitHub avatar image (never cog)
+      const avatarImg = avatarBtn.querySelector('.dm-user-avatar-img');
+      assert.ok(avatarImg, 'signed-in user avatar renders <img>');
+      assert.equal(avatarImg.src, 'https://avatars.githubusercontent.com/u/583231?v=4');
+
+      // 3. Clicking #btn-host-menu opens User & Settings popup with identity, Light/Dark/System, and Settings button
+      avatarBtn.click();
+      const pop = rootEl.querySelector('#popover-host-menu');
+      assert.equal(pop.classList.contains('hidden'), false, 'User & Settings popup opens');
+      assert.equal(pop.querySelector('.dm-account-pop-name')?.textContent, '@octocat', 'popup displays GitHub handle');
+      const popupAppearance = pop.querySelector('[data-appearance-control="popup"]');
+      assert.ok(popupAppearance, 'popup renders Appearance segmented control');
+
+      // Light / Dark / System switching + prefers-color-scheme listener
+      popupAppearance.querySelector('[data-theme-choice="light"]').click();
+      assert.equal(app.store.theme, 'light');
+      assert.equal(app.store.themePreference, 'light');
+      popupAppearance.querySelector('[data-theme-choice="system"]').click();
+      assert.equal(app.store.themePreference, 'system');
+      assert.equal(app.store.theme, 'dark');
+      schemeMatches = true;
+      for (const fn of schemeListeners) fn({ matches: true });
+      assert.equal(app.store.theme, 'light', 'System preference follows prefers-color-scheme changes');
+
+      // T keyboard shortcut still works cleanly
+      win.dispatchEvent({ type: 'keydown', key: 'Escape' });
+      win.dispatchEvent({ type: 'keydown', key: 't' });
+      assert.equal(app.store.theme, 'dark', 'T keyboard shortcut toggles theme');
+
+      // 4. Open Overhauled Settings Workspace from popup & verify all 4 sections + zero unsolicited billing calls
+      avatarBtn.click();
+      pop.querySelector('[data-settings-action="open-workspace"]').click();
+      const backdrop = rootEl.querySelector('#settings-backdrop');
+      const modal = rootEl.querySelector('#settings-modal');
+      assert.equal(backdrop.classList.contains('hidden'), false, 'Settings workspace modal opens');
+      assert.equal(cloudStatusCalls, 0, 'zero unsolicited cloud status calls on opening Settings');
+      assert.equal(billingPortalCalls, 0, 'zero unsolicited billing calls on opening Settings');
+
+      // Section 1: Account & Profile
+      assert.ok(modal.querySelector('[data-settings-panel="account"]'));
+      assert.ok(modal.querySelector('[data-settings-role-section="true"]'));
+
+      // Section 2: Appearance & Theme
+      modal.querySelector('[data-settings-tab="appearance"]').click();
+      assert.ok(modal.querySelector('[data-settings-panel="appearance"]'));
+      assert.ok(modal.querySelector('[data-appearance-control="settings"]'));
+      modal.querySelector('[data-theme-swatch="light"]').click();
+      assert.equal(app.store.theme, 'light');
+
+      // Section 3: Workspace & Controls
+      modal.querySelector('[data-settings-tab="workspace"]').click();
+      assert.ok(modal.querySelector('[data-settings-panel="workspace"]'));
+      assert.ok(modal.querySelector('[data-settings-action="keybindings"]'));
+
+      // Section 4: Darkmatter Pro, Seats & Billing
+      modal.querySelector('[data-settings-tab="billing"]').click();
+      assert.ok(modal.querySelector('[data-settings-panel="billing"]'));
+      assert.ok(modal.querySelector('[data-pro-panel="true"]'));
+      assert.ok(modal.querySelector('[data-pro-boundary="true"]'));
+      assert.equal(cloudStatusCalls, 0, 'still zero unsolicited network calls after visiting Billing tab');
+
+      // Escape closes Settings and restores focus to #btn-host-menu
+      let restored = false;
+      avatarBtn.focus = () => { restored = true; };
+      win.dispatchEvent({ type: 'keydown', key: 'Escape' });
+      assert.equal(backdrop.classList.contains('hidden'), true, 'Escape closes Settings modal');
+      assert.equal(restored, true, 'Escape restores focus to user avatar button');
+    } finally {
+      app.destroy();
+    }
+
+    // 5. Host adapter openSettingsOnAvatarClick: true opens Settings directly on avatar click
+    const rootEl2 = doc.createElement('div');
+    doc.body.appendChild(rootEl2);
+    let directCount = 0;
+    const app2 = mountWorkspace({
+      rootEl: rootEl2,
+      adapter: { ...createPreviewAdapter(), surface: 'cloud_hosted', openSettingsOnAvatarClick: true },
+      hostMenuActions: [{ id: 'open_settings', label: 'Settings', onSelect: () => { directCount += 1; } }],
+    });
+    await app2.booted;
+    try {
+      rootEl2.querySelector('#btn-host-menu').click();
+      assert.equal(directCount, 1, 'openSettingsOnAvatarClick invokes Settings directly');
+    } finally {
+      app2.destroy();
+    }
+  });
 });

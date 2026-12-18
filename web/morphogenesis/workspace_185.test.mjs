@@ -1089,8 +1089,8 @@ test('Pass 3b craft: zero WebGL2 black flash on resize/inspector, icon-only top-
   assert.match(shellSrc, /id: 'drawer-tree', className: 'glass-drawer drawer-right hidden'/, 'Outline drawer anchors on the right');
   assert.match(cssSrc, /\.glass-drawer\s*\{[\s\S]*right:\s*16px;/, 'Outline drawer CSS positions on the right');
 
-  assert.match(shellSrc, /id: 'btn-host-menu', className: 'util-btn util-icon-btn hidden'[\s\S]*mkSvg\(ICONS\.cog\)/, 'Settings button renders a cog icon');
-  assert.match(shellSrc, /id: 'btn-theme', className: 'util-btn util-icon-btn'[\s\S]*mkSvg\(ICONS\.sun\)/, 'Theme toggle renders sun/moon icons');
+  assert.match(shellSrc, /id: 'btn-host-menu',\s*className: 'util-btn util-icon-btn user-avatar-btn hidden'[\s\S]*id: 'dm-user-avatar'/, 'Top-right rightmost button renders circular user avatar instead of cog icon');
+  assert.doesNotMatch(shellSrc, /id: 'btn-theme'/, 'Top-right bar omits standalone moon/sun theme toggle');
   assert.match(shellSrc, /a\.id !== 'connect_repositories'/, 'host menu omits Connect repositories so repository connection lives inside Settings');
 
   assert.match(shellSrc, /if \(d\.closest\?\.\('\[hidden\]'\) \|\| d\.classList\?\.contains\('hidden'\)\) continue;/, 'hasOpenHostModal ignores hidden ancestor and class-hidden dialogs');

@@ -96,7 +96,13 @@ History uses the same file-to-component classifier as the selected tree. A strea
 
 `web/morphogenesis/workspace_shell.js` implements a generation-guarded shared-access state machine (`createSharedAccessControllerState`, `reconcileSharedAccessContext`, `evaluateObserverBanner`, `evaluateUnavailableActionGuidance`, `createSharedAccessCoordinator`) mounted alongside `#observer-access-banner` and `#popover-action-guidance`. Every repository, account, role, source, or organization transition increments `contextGeneration`, closes stale guidance popovers, resets obsolete request controls, and discards any late-arriving async replies from prior contexts.
 
-A single `sharedAccessCoordinator` instance feeds the persistent Observer banner, the Workspace Access & Role section in Settings (`renderHostMenuPopover`), and contextual unavailable-action popovers (`openActionGuidancePopover`). Concurrent Contributor request submissions are deduplicated in-flight and while `pending` or `provisioning`. Blocked write attempts record only the action identifier and never store or auto-replay write callbacks when Contributor access becomes active; revoking verified access back to `observer` immediately restores the persistent banner and read-only boundary. `web/morphogenesis/workspace.css` enforces responsive touch targets (`min-height: 44px` at `max-width: 640px`), keyboard focus rings, dark/light theme compatibility, and `@media (prefers-reduced-motion: reduce)`.
+A single `sharedAccessCoordinator` instance feeds the persistent Observer banner, the Workspace Access & Role section in Settings (`renderSettingsRoleCard` inside `renderSettingsModal`), and contextual unavailable-action popovers (`openActionGuidancePopover`). Concurrent Contributor request submissions are deduplicated in-flight and while `pending` or `provisioning`. Blocked write attempts record only the action identifier and never store or auto-replay write callbacks when Contributor access becomes active; revoking verified access back to `observer` immediately restores the persistent banner and read-only boundary. `web/morphogenesis/workspace.css` enforces responsive touch targets (`min-height: 44px` at `max-width: 640px`), keyboard focus rings, dark/light theme compatibility, and `@media (prefers-reduced-motion: reduce)`.
+
+## Top-Right Bar, Theme Preference & Settings Modal Architecture
+
+- `WorkspaceStore` (`web/morphogenesis/workspace_substrate.js`) tracks `themePreference` (`light | dark | system`) alongside resolved `theme` (`light | dark`) via `setThemePreference(pref, systemTheme)` and `applySystemTheme(systemTheme)`, with zero `localStorage` usage. `web/morphogenesis/workspace_shell.js` subscribes to `matchMedia('(prefers-color-scheme: light)')` with lifecycle abort cleanup so `System` mode tracks OS theme changes live and stays synced with the `T` shortcut.
+- `buildWorkspaceSkeleton` mounts `#btn-view-guide` inside `.pill-top-right` immediately before `#btn-host-menu` (`.user-avatar-btn` with `#dm-user-avatar`), anchors `#popover-view-guide` at the top-right (`top: 62px; right: 16px`), and mounts `#settings-backdrop` / `#settings-modal` alongside `#shortcuts-backdrop`.
+- `renderHostMenuPopover` renders the compact account popup (identity header, `buildAppearanceSegmentedControl('popup')`, one-click Settings launcher, shortcuts, and sign-out), while `renderSettingsModal` renders the 4-tab Settings workspace (`account`, `appearance`, `workspace`, `billing`) sharing `syncAccountSurfaces()` across Pro status, shared access role, and theme updates without triggering any unsolicited network calls on open.
 
 <!-- decapod:codebase-contract:start -->
 
@@ -111,7 +117,7 @@ A single `sharedAccessCoordinator` instance feeds the persistent Observer banner
 
 ## Codebase Attestation
 
-- Repository signal fingerprint: `89703250d68a791c60fa51434b581372894a2123ef59c9c21775b96ae701fc96`
+- Repository signal fingerprint: `9350a3a2cc19f80bdd217530e8b0bd317b8d1783e7ebb8b945c0632512faf88a`
 - Significant implementation surfaces: `.github/` (1 files), `README.md/` (1 files), `cmd/` (3 files), `desktop/` (1 files), `go.mod/` (1 files), `go.sum/` (1 files), `internal/` (268 files), `tests/` (2 files), `web/` (63 files)
 - Refreshed from the current codebase by `decapod rpc --op specs.refresh`
 <!-- decapod:codebase-attestation:end -->
