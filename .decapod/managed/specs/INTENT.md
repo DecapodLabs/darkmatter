@@ -15,6 +15,14 @@ The fixture labels synthetic evidence. A read-only view cannot trigger local act
 ## First exploration
 The README uses a synthetic architecture and a fixture-based command to teach the difference between local evidence and example data. A new user can inspect a checkout or a saved snapshot without uploading data. When a repository exceeds the relationship extraction budget, the overview must disclose missing coverage even if zero dependency edges remain.
 
+## Historical investigation
+
+An engineer comparing historical changes can distinguish a measured zero from missing line statistics. A partial list of paths must remain useful even when the provider cannot establish the total.
+
+The engineer needs to identify a historical observation even when several revisions share a date. Spacetime names the selected commit and keeps an incomplete dependency inventory distinct from an observation of no edges.
+
+The historical investigation reader lets an engineer test whether the selected change has supporting proof. A later receipt cannot qualify an earlier revision. A displayed instruction requires an observed scope and a matching execution. Git contributions are discovery hints and cannot establish authorization. Unsupported historical reads leave the source visible with an explicit limit.
+
 <!-- decapod:codebase-contract:start -->
 
 ## Codebase Contract Snapshot
@@ -27,7 +35,7 @@ The README uses a synthetic architecture and a fixture-based command to teach th
 
 ## Codebase Attestation
 
-- Repository signal fingerprint: `420a315249d20e4bd03cd83e5194bac9803b8a6c307053d6a4d883c9e76f1caa`
+- Repository signal fingerprint: `eed10aa3bfc3c59fdf0bfbb4c5687181ab4399f88bf7b8ab6d6ceb680f68666d`
 - Significant implementation surfaces: `.github/` (1 files), `README.md/` (1 files), `cmd/` (2 files), `desktop/` (1 files), `go.mod/` (1 files), `go.sum/` (1 files), `internal/` (259 files), `tests/` (2 files), `web/` (59 files)
 - Refreshed from the current codebase by `decapod rpc --op specs.refresh`
 <!-- decapod:codebase-attestation:end -->

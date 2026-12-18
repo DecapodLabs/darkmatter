@@ -1,85 +1,20 @@
 # Semantics
 
-## Project Purpose
-Darkmatter lets engineers inspect local Git history, dependencies, decisions and verification evidence at the selected revision without requiring an account.
+## Investigation boundaries
 
-## Authoring Scope and Evidence
-Project: darkmatter. This is an initial authoring scaffold, not an implementation attestation.
+A proof row qualifies the selected target only if its full candidate matches and the producer has not denied, retired or contradicted its binding. A partial task verification collection cannot certify the whole selection. JavaScript import observations use anchored static syntax. String mentions cannot establish a dependency. Import topology is separate from all-link matrix weights. A build link remaining between two endpoints does not mean an import survived.
 
-Describe the configured project from purpose to architecture to implementation depth. Start with the whole product: its users, problem, outcomes, and boundaries; then explain the system and its components, interfaces, state, operations, security, and proof. Ground factual prose in the repository's config, README/product documentation, source paths and symbols, contracts, and tests. Distinguish implemented behavior, intended behavior, assumptions, and unresolved gaps. A narrow task changes the relevant part of this whole-project account; it must not replace project-wide identity with the latest task, release workflow, or tooling. Record task-specific scope and evidence in the current change's governance record. Templates and declared capabilities are authoring/proof obligations, not evidence that a runtime guarantee exists. Preserve authored prose during generated refreshes. If configured metadata and explicit project-level sections are absent, leave project identity unknown and ask for or author grounded context rather than promoting an arbitrary legacy/task line.
+Structural edge endpoints resolve through identities explicitly declared by the observed repository projection. Ambiguous or foreign endpoint identities are omitted.
 
-Use the seeded context below as a starting point to verify against repository sources. Replace example diagrams, suggested controls, targets, tables, and blank fields with source-grounded prose; mark non-applicable topics with a reason. Do not adopt a store, queue, server, CI provider, replay guarantee, or service level merely because it appears in a template.
+A hypothetical severance is evaluated against the exact graph revision in the source pane. Each selected endpoint pair must correspond to an observed code dependency within that slice. The server result must bind to the same revision, and any local fallback uses the already observed graph. A dated pane with unavailable topology discloses that limit. Stale in-flight evaluations cannot populate a different investigation.
 
-## State Machines
-Describe the project's actual entities, states, transitions, and externally
-observable behavior. Cite implementation symbols and tests; do not substitute
-the agent's task lifecycle for the product's state model.
+## State machines
+
+A selection starts a new observation. While it loads, a prior result may describe only its original revision. On completion, apply it only to the matching repository and revision. A denied, partial or missing read retains its limit through export and replay.
 
 ## Invariants
-| Invariant | Scope | Implementation Source | Proof or Gap |
-|---|---|---|---|
-| Identify a project-specific invariant | | | |
 
-## Event Sourcing Schema
-Only applicable if the repository actually implements event sourcing. Otherwise
-record that it is not applicable; this example is not a replay guarantee.
-| Field | Type | Description |
-|---|---|---|
-| event_id | string | globally unique event id |
-| aggregate_id | string | entity/workflow id |
-| event_type | string | semantic transition |
-| payload | object | transition data |
-| recorded_at | timestamp | append time |
-
-## Replay Semantics
-- Replay order:
-- Conflict resolution:
-- Snapshot cadence:
-- Determinism proof strategy:
-
-## Error Code Semantics
-- Namespace:
-- Stable compatibility window:
-- Mapping to retry/degrade behavior:
-
-## Domain Rules
-- Business rule 1:
-- Business rule 2:
-- Business rule 3:
-
-## Idempotency Contracts
-| Operation | Idempotency Key | Duplicate Behavior |
-|---|---|---|
-| Actual operation and source | Declared key, if any | Observed duplicate behavior and proof |
-
-## Transition Contract
-| Current State | Trigger | Preconditions | State Mutation | Emitted Evidence | Next State |
-|---|---|---|---|---|---|
-| | | | | | |
-
-## Invariant Violation Response
-- Which invariant is checked before mutation?
-- Which invariant is checked after persistence?
-- Is the failed operation retried, rejected, compensated, or escalated?
-- What evidence distinguishes a rejected operation from an incomplete one?
-- Which state remains canonical if derived state disagrees?
-
-## Determinism and Replay Boundary
-- Inputs included in a replay:
-- Inputs deliberately excluded (wall clock, randomness, external state):
-- Ordering and conflict resolution:
-- Snapshot/checkpoint policy:
-- Proof that replay is equivalent to the original outcome:
-
-## Backward-Compatibility Semantics
-- Legacy states accepted:
-- Legacy states rewritten:
-- States that require a migration:
-- Agent instruction emitted before a breaking transition:
-- Rollback behavior if migration or replay fails:
-
-## Language Note
-- Primary language inferred: go
+A zero dependency count requires examined code and a complete observation. Compare emitted relationships with recorded relationships and preserve byte and file bounds through `internal/manifold/export.go`. A simulation changes the inspected graph in memory and leaves the checkout untouched.
 
 <!-- decapod:codebase-contract:start -->
 
@@ -92,7 +27,7 @@ record that it is not applicable; this example is not a replay guarantee.
 
 ## Codebase Attestation
 
-- Repository signal fingerprint: `420a315249d20e4bd03cd83e5194bac9803b8a6c307053d6a4d883c9e76f1caa`
+- Repository signal fingerprint: `eed10aa3bfc3c59fdf0bfbb4c5687181ab4399f88bf7b8ab6d6ceb680f68666d`
 - Significant implementation surfaces: `.github/` (1 files), `README.md/` (1 files), `cmd/` (2 files), `desktop/` (1 files), `go.mod/` (1 files), `go.sum/` (1 files), `internal/` (259 files), `tests/` (2 files), `web/` (59 files)
 - Refreshed from the current codebase by `decapod rpc --op specs.refresh`
 <!-- decapod:codebase-attestation:end -->

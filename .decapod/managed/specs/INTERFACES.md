@@ -6,6 +6,9 @@ The cmd/darkmatter entrypoint accepts a local repository through `--repo`, a JSO
 ## Outbound Dependencies
 web/embed.go packages the interface. Local Git and SQLite readers inspect the selected checkout. Optional remote views require explicit configuration and independent service authorization.
 
+## Temporary workspaces
+In web/morphogenesis/workspace_shell.js, a transientRepository flag on the adapter or its capabilities prevents perspective link creation, copying and bookmarking. Check the current capability again when an action runs, including inside an already open menu. Persistent views retain link support.
+
 ## Data Ownership
 The user retains the repository and local database. The client owns display state. Server-side grants remain with the issuing service. Shared URLs must not embed credentials or grant authority.
 
@@ -15,6 +18,12 @@ Show a missing checkout, unavailable snapshot or denied remote operation without
 ## Dependency coverage in overview projections
 
 The optional `dependency_coverage` field describes recorded dependency edges for the selected commit and Git tree. The recorded count covers the extracted graph before output limits. The emitted count covers only edges carried in the overview. The client distinguishes partial, unavailable and unsupported extraction from a completed scan with no recorded dependency. A missing field from an older producer is not evidence of a complete scan.
+
+## Spatial component inspection
+
+A spatial pane can move and rotate a component for inspection with Option-drag and Shift-Option-drag. Option-scroll brings a selected form closer or pushes it away. The focused mesh also accepts Option-arrow keys and Option-Page Up or Page Down for depth. Shift adds rotation and Option-Backspace returns a selected component to its place. The original layout, architectural edges, and all engineering state remain authoritative. A tether connects a displaced visualization to its observed anchor.
+
+Inspection frames in `web/morphogenesis/workspace_substrate.js` belong to a repository, full Git revision, slice and component. Restore a frame only when all four still match.
 
 <!-- decapod:codebase-contract:start -->
 
@@ -28,7 +37,7 @@ The optional `dependency_coverage` field describes recorded dependency edges for
 
 ## Codebase Attestation
 
-- Repository signal fingerprint: `420a315249d20e4bd03cd83e5194bac9803b8a6c307053d6a4d883c9e76f1caa`
+- Repository signal fingerprint: `eed10aa3bfc3c59fdf0bfbb4c5687181ab4399f88bf7b8ab6d6ceb680f68666d`
 - Significant implementation surfaces: `.github/` (1 files), `README.md/` (1 files), `cmd/` (2 files), `desktop/` (1 files), `go.mod/` (1 files), `go.sum/` (1 files), `internal/` (259 files), `tests/` (2 files), `web/` (59 files)
 - Refreshed from the current codebase by `decapod rpc --op specs.refresh`
 <!-- decapod:codebase-attestation:end -->

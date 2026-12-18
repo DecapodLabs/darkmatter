@@ -13,6 +13,11 @@
       "statement": "Preserve required client commands and verify revision-specific inspection, MIT notices, and local-only documentation using a reference preview.",
       "falsifier": "Any failed command, missing required coverage, private payload or misrepresented preview",
       "status": "open"
+    },
+    "transient-links": {
+      "statement": "Temporary repository workspaces suppress perspective links and bookmarks.",
+      "falsifier": "A temporary view copies, saves or returns a perspective link.",
+      "status": "open"
     }
   },
   "checkpoints": [
@@ -40,6 +45,11 @@
       "id": "refresh-v5",
       "summary": "Refresh the generated manifest after toolchain review.",
       "input_digest": "sha256:a4c310a578abe5f1653d9d7ddcc404ed24df87756e988633e4a8712870e78696"
+    },
+    {
+      "id": "temporary-workspaces",
+      "summary": "Protect temporary repository perspectives across role controls, bookmarks and clipboard actions.",
+      "input_digest": "sha256:b4d04e47a0233345f9d4fd63d7c02094b5e205f948fca80e26551d1af0988551"
     }
   ],
   "intents": {
@@ -73,10 +83,10 @@
       },
       "deferred_questions": [],
       "human_questions": [],
-      "intent": "Make the public Darkmatter client easy to run and understand through a visual README, reconcile earlier pending behavior against accepted source, and prove local build, tests, and disclosure boundaries.",
+      "intent": "Restore applicable client specifications and deliver the public Darkmatter client with a visual walkthrough, dependency coverage and private temporary views. Qualify the release, bundled runtimes and shared browser renderer.",
       "phases": [],
       "proof_hooks": [
-        "Full Decapod validation and independent README verification with synthetic data"
+        "Temporary views never copy a repository permalink. Persistent workspace links still work."
       ],
       "schema_version": "1.1.0",
       "spec_reviews": [
@@ -84,36 +94,36 @@
           "disposition": "updated",
           "path": ".decapod/managed/specs/ARCHITECTURE.md",
           "reason": "Checked that the engine reports incomplete dependency extraction to both the overview and the exported projection.",
-          "reviewed_code_fingerprint": "420a315249d20e4bd03cd83e5194bac9803b8a6c307053d6a4d883c9e76f1caa",
-          "reviewed_diff_fingerprint": "2364cb4a61342149edabe446da58bbb207c221aa2af2eb5dc7dfc3faecfa0a18",
-          "spec_material_hash": "b1b2eefdbe62ccba80c8dca73bb9655eeb3a5a1e63403a35e677de530cb08efa"
+          "reviewed_code_fingerprint": "eed10aa3bfc3c59fdf0bfbb4c5687181ab4399f88bf7b8ab6d6ceb680f68666d",
+          "reviewed_diff_fingerprint": "42196fd114d55eb2e2b6c7fafb7031114f62dd071d6103b23d871cf7a0c4da1f",
+          "spec_material_hash": "e66ab5868158a1a0a33f43044901b4e6b8fc59227954bca550b58c987b41a184"
         },
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/INTERFACES.md",
-          "reason": "Checked cmd/darkmatter flags, the public snapshot reader and partial coverage fields in internal/manifold/types.go.",
-          "reviewed_code_fingerprint": "420a315249d20e4bd03cd83e5194bac9803b8a6c307053d6a4d883c9e76f1caa",
-          "reviewed_diff_fingerprint": "2364cb4a61342149edabe446da58bbb207c221aa2af2eb5dc7dfc3faecfa0a18",
-          "spec_material_hash": "7212d7a02bfa7cc10ba18517515c9ced8fa078ea82e8f04063db81e0a7a15b69"
+          "reason": "Checked temporary link suppression, cmd/darkmatter flags, the public snapshot reader and partial coverage fields in internal/manifold/types.go.",
+          "reviewed_code_fingerprint": "eed10aa3bfc3c59fdf0bfbb4c5687181ab4399f88bf7b8ab6d6ceb680f68666d",
+          "reviewed_diff_fingerprint": "42196fd114d55eb2e2b6c7fafb7031114f62dd071d6103b23d871cf7a0c4da1f",
+          "spec_material_hash": "08be60e2c5dbc0bba7e1fc8c14bfe029240e9d8ae169157345a18b7e77bd34ed"
         },
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/OPERATIONS.md",
           "reason": "Checked loopback startup and fixture instructions against cmd/darkmatter. Distribution packaging is independent of serving a checkout.",
-          "reviewed_code_fingerprint": "420a315249d20e4bd03cd83e5194bac9803b8a6c307053d6a4d883c9e76f1caa",
-          "reviewed_diff_fingerprint": "2364cb4a61342149edabe446da58bbb207c221aa2af2eb5dc7dfc3faecfa0a18",
-          "spec_material_hash": "70ffda704ba2d92183d56649e6b9c09913e033da280e786a832324be03e66e0b"
+          "reviewed_code_fingerprint": "eed10aa3bfc3c59fdf0bfbb4c5687181ab4399f88bf7b8ab6d6ceb680f68666d",
+          "reviewed_diff_fingerprint": "42196fd114d55eb2e2b6c7fafb7031114f62dd071d6103b23d871cf7a0c4da1f",
+          "spec_material_hash": "ab696df19086903471f58a2424c0ff3d982fa1b877bcced122e17fb292837bbd"
         },
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/SECURITY.md",
-          "reason": "Verified local read-only usage and synthetic preview data. The dependency count changes do not introduce network calls.",
-          "reviewed_code_fingerprint": "420a315249d20e4bd03cd83e5194bac9803b8a6c307053d6a4d883c9e76f1caa",
-          "reviewed_diff_fingerprint": "2364cb4a61342149edabe446da58bbb207c221aa2af2eb5dc7dfc3faecfa0a18",
-          "spec_material_hash": "8bd055183f07afd6f552c79ce70cb1c452f17a28d3a0fd0f3a354fc0dc232fb9"
+          "reason": "Verified temporary clipboard controls, local read-only usage and synthetic preview data. The dependency count changes do not introduce network calls.",
+          "reviewed_code_fingerprint": "eed10aa3bfc3c59fdf0bfbb4c5687181ab4399f88bf7b8ab6d6ceb680f68666d",
+          "reviewed_diff_fingerprint": "42196fd114d55eb2e2b6c7fafb7031114f62dd071d6103b23d871cf7a0c4da1f",
+          "spec_material_hash": "b8afca14bab835decde0081b364621f8e4f6120d132348442c5ce7721e2bf259"
         }
       ],
-      "state": "APPROVED",
+      "state": "DRAFT",
       "stop_conditions": [],
       "title": "Darkmatter client reconciliation",
       "todo_ids": [
@@ -121,13 +131,13 @@
       ],
       "unknowns": [],
       "unresolved_contradictions": [],
-      "updated_at": "1797593686Z"
+      "updated_at": "1797594483Z"
     },
     "trajectory": {
       "active_boundaries": [
         "Current claimed task and isolated work branch"
       ],
-      "artifact_hash": "sha256:dd3176bdb59a35e531be67999e3c72c8e5528c5cd9e338d6f182bf37ce4476ac",
+      "artifact_hash": "sha256:b57fec2587f8526162c5a527c9d049546b90bc05c9e9e29be3e76b1dc297a559",
       "checks": [
         {
           "name": "browser-tests",
@@ -139,6 +149,10 @@
         },
         {
           "name": "projection-coverage",
+          "status": "passed"
+        },
+        {
+          "name": "temporary-workspace-tests",
           "status": "passed"
         }
       ],
@@ -170,10 +184,17 @@
             "intent_id": "intent:change_01MA4E79XEQEQGRP0BB1FAZEQ3",
             "kind": "trajectory_step_recorded",
             "sequence": 5
+          },
+          {
+            "detail": "trajectory:branch_01MA4E7AD4P7H8DTM43DKF0F7T",
+            "event_id": "event:6",
+            "intent_id": "intent:change_01MA4E79XEQEQGRP0BB1FAZEQ3",
+            "kind": "trajectory_step_recorded",
+            "sequence": 6
           }
         ],
         "knowledge_candidates": [],
-        "next_sequence": 5,
+        "next_sequence": 6,
         "schema_version": "1.1.0",
         "trajectories": {
           "branch_01MA4E7AD4P7H8DTM43DKF0F7T": {
@@ -213,6 +234,21 @@
                 ],
                 "sequence": 5,
                 "validation_findings": []
+              },
+              {
+                "action": "trajectory.record",
+                "custody_event_id": "event:6",
+                "observations": [
+                  "Restored public investigation contracts and reviewed local proof requirements. Serialize package scheduling without changing assertions or budgets. Verified the two source files from codex-client-link-custody byte for byte and ran the shared renderer tests. Recheck release behavior after rebuilding."
+                ],
+                "proof_refs": [
+                  "temporary-workspace-tests"
+                ],
+                "scope": [
+                  "root"
+                ],
+                "sequence": 6,
+                "validation_findings": []
               }
             ]
           }
@@ -222,6 +258,7 @@
       "destination": "pull request",
       "evidence": [
         "All 212 morphogenesis tests passed. Initial validation generated additional managed specs and requested container custody. Workspace preparation reported snapshot policy opt-in disabled.",
+        "Restored public investigation contracts and reviewed local proof requirements. Serialize package scheduling without changing assertions or budgets. Verified the two source files from codex-client-link-custody byte for byte and ran the shared renderer tests. Recheck release behavior after rebuilding.",
         "The fixture-based projection tests passed for tree identity, bounded extraction, output trimming and incomplete records. Verified the synthetic preview with a headless browser. Reviewed build, Go tests and Node tests against the validation workflow."
       ],
       "inspected_files": [

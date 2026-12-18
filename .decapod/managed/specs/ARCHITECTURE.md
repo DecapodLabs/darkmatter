@@ -60,6 +60,14 @@ Reject sensitive annotations and private runtime state during export.
 ## Overview evidence
 The overview builder in internal/manifold/engine.go receives the selected tree identity from the export or interactive path. It counts recorded dependency edges separately from references to specifications. Input limits in components.go and output truncation in the overview builder make coverage partial. Network layout is optional and cannot displace required evidence. Tests in export_test.go compare the selected tree and commit, bound serialized size, and check the difference between incomplete data and an empty result.
 
+## Historical investigation
+
+In the shared workspace, `contributionActivity` in `workspace_substrate.js` formats the same contribution for Mesh, Source and Custody. A missing or unsafe operand makes only its own component total unknown throughout the loaded window. Manifold reads revision statistics independently and scores line churn only for complete pairs.
+
+The Spacetime timeline exposes each historical endpoint in the button tooltip and repeats it in the selected banner. The shared reader validates the endpoint against the epoch detail and mesh. A source-free edge set requires explicit completeness and matching tree evidence. Missing statistics stay unknown even when some epochs are visible.
+
+History uses the same file-to-component classifier as the selected tree. A streaming first-parent scan reads zero-terminated names, counting a change once per component. A rename can affect two components. The newest twelve entries form the preview, independently of the total or whether any original file remains today.
+
 <!-- decapod:codebase-contract:start -->
 
 ## Codebase Contract Snapshot
@@ -73,7 +81,7 @@ The overview builder in internal/manifold/engine.go receives the selected tree i
 
 ## Codebase Attestation
 
-- Repository signal fingerprint: `420a315249d20e4bd03cd83e5194bac9803b8a6c307053d6a4d883c9e76f1caa`
+- Repository signal fingerprint: `eed10aa3bfc3c59fdf0bfbb4c5687181ab4399f88bf7b8ab6d6ceb680f68666d`
 - Significant implementation surfaces: `.github/` (1 files), `README.md/` (1 files), `cmd/` (2 files), `desktop/` (1 files), `go.mod/` (1 files), `go.sum/` (1 files), `internal/` (259 files), `tests/` (2 files), `web/` (59 files)
 - Refreshed from the current codebase by `decapod rpc --op specs.refresh`
 <!-- decapod:codebase-attestation:end -->

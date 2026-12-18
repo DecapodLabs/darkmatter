@@ -38,6 +38,7 @@ required = true
 [[proof.commands]]
 args = [
     "test",
+    "-p=1",
     "-count=1",
     "./...",
 ]
@@ -74,7 +75,7 @@ id = "repo.pr-readiness.v1"
 reviewed_sources_digest = "sha256:073b20b6dbbe4959b61012b7534ed4f05ff78a8661b87d7aee431c7beb1cbf3a"
 
 [proof.repository_contract]
-reviewed_commands_digest = "sha256:7318741304c9b01058890dac21ead453813c25a2397f243b576efc9759e5c30e"
+reviewed_commands_digest = "sha256:a333c88e9e7853da3b16394eaa28dbb4de3f505d76c12f0932c4a45de069cf53"
 
 [[proof.repository_contract.source_coverage]]
 source = ".github/workflows/decapod-validate.yml"

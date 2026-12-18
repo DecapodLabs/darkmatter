@@ -1,119 +1,22 @@
 # Security
 
-## Project Purpose
-Darkmatter lets engineers inspect local Git history, dependencies, decisions and verification evidence at the selected revision without requiring an account.
-
-## Authoring Scope and Evidence
-Project: darkmatter. This is an initial authoring scaffold, not an implementation attestation.
-
-Describe the configured project from purpose to architecture to implementation depth. Start with the whole product: its users, problem, outcomes, and boundaries; then explain the system and its components, interfaces, state, operations, security, and proof. Ground factual prose in the repository's config, README/product documentation, source paths and symbols, contracts, and tests. Distinguish implemented behavior, intended behavior, assumptions, and unresolved gaps. A narrow task changes the relevant part of this whole-project account; it must not replace project-wide identity with the latest task, release workflow, or tooling. Record task-specific scope and evidence in the current change's governance record. Templates and declared capabilities are authoring/proof obligations, not evidence that a runtime guarantee exists. Preserve authored prose during generated refreshes. If configured metadata and explicit project-level sections are absent, leave project identity unknown and ask for or author grounded context rather than promoting an arbitrary legacy/task line.
-
-Use the seeded context below as a starting point to verify against repository sources. Replace example diagrams, suggested controls, targets, tables, and blank fields with source-grounded prose; mark non-applicable topics with a reason. Do not adopt a store, queue, server, CI provider, replay guarantee, or service level merely because it appears in a template.
-
 ## Threat Model
-```mermaid
-flowchart LR
-   U[User/Client] --> A[Application Boundary]
-   A --> D[(Data Stores)]
-   A --> X[External Dependencies]
-   I[Identity Provider] --> A
-   A --> L[Audit Logs]
-```
 
-## STRIDE Table
-| Threat | Surface | Mitigation | Verification |
-|---|---|---|---|
-| Spoofing | Auth boundary | strong auth + token validation | auth tests |
-| Tampering | State mutation APIs | integrity checks + RBAC | integration tests |
-| Repudiation | Critical actions | immutable audit logs | log review |
-| Information disclosure | Data at rest/in transit | encryption + classification | security scans |
-| Denial of service | Hot paths | rate limit + backpressure | load tests |
-| Elevation of privilege | Admin interfaces | least privilege + policy checks | authz tests |
+Opening an untrusted repository can expose source, paths and private work records. Treat repository text as data. The loopback server checks request origin through `internal/loopback`. Keep local action controls disabled during read-only inspection.
 
-## Authentication
-- Identity source:
-- Token/session lifetime:
-- Rotation and revocation:
+## Authentication and authorization
 
-## Authorization
-- Role model:
-- Resource-level policy:
-- Privilege escalation controls:
+Local viewing requires no service login. A shared locator identifies a view. Receiving one grants no access to files, service data or agent actions. Recheck permissions before resolving an external source.
 
-## Data Classification
-| Data Class | Examples | Storage Rules | Access Rules |
-|---|---|---|---|
-| Public | docs, non-sensitive metadata | standard | unrestricted |
-| Internal | operational telemetry | controlled | team access |
-| Sensitive | tokens, PII, secrets | encrypted | least privilege |
+## Investigation boundaries
 
-## Sensitive Data Handling
-- Encryption at rest:
-- Encryption in transit:
-- Redaction in logs:
-- Retention + deletion policy:
+Use literal pathspecs for history and follow operations. On return from All Workspaces, re-read repository access and carry view locators only when identity, scope and the observed revision still agree. A prior decision card is never evidence for the new observation.
 
-## Supply Chain Security
-- Recommended scanners: `govulncheck`, `gosec`, `nancy`
-- Dependency update cadence:
-- Signed artifact/provenance strategy:
+An inventory with a missing selected tree, an out-of-order path or an invalid cursor cannot extend scope for a source read. Static targets outside the preview must still occur in the eligible committed path set.
 
-## Secrets Management
-| Secret | Source | Rotation | Consumer |
-|---|---|---|---|
-| External service auth material | managed runtime configuration | periodic | runtime services |
-| Artifact signing material | managed signing service/local secure store | periodic | release pipeline |
+## Data classification
 
-## Security Testing
-| Test Type | Cadence | Tooling |
-|---|---|---|
-| SAST | each PR | language linters/scanners |
-| Dependency scan | each PR + weekly | supply-chain tools |
-| DAST/pentest | scheduled | external/internal |
-
-## Trust-Boundary Inventory
-| Boundary | Principal/Input | Authority Granted | Validation | Audit Evidence | Failure Default |
-|---|---|---|---|---|---|
-| User/agent -> entrypoint | | | | | deny/reject |
-| Entrypoint -> core | | | | | deny/reject |
-| Core -> persistence | | | | | fail closed/transaction rollback |
-| Runtime -> external dependency | | | | | timeout/degrade |
-
-## Agent and Automation Safety
-- Prompt/configuration text is treated as untrusted input until evaluated by
-  the repository's policy gate.
-- Automation must not infer authorization, ownership, or a migration approval
-  that is not present in the governed context.
-- Sensitive artifacts, credentials, and untrusted attachments are not executed
-  or imported as instructions.
-- Every privileged mutation has an actor, scope, and durable evidence trail.
-
-## Security Change Review
-- [ ] New inputs and outputs are classified.
-- [ ] Trust boundaries and privilege changes are documented.
-- [ ] Abuse cases cover spoofing, tampering, disclosure, denial of service, and
-  privilege escalation as applicable.
-- [ ] Secret handling, redaction, retention, and deletion were re-checked.
-- [ ] Supply-chain and provenance implications are recorded.
-
-## Compliance and Audit
-- Regulatory scope:
-- Audit evidence location:
-- Exception process:
-
-## Pre-Promotion Security Checklist
-- [ ] Threat model updated for changed surfaces.
-- [ ] Auth/authz tests pass.
-- [ ] Dependency vulnerability scan reviewed.
-- [ ] No unresolved critical/high security findings.
-
-## Strongest Security Primitives
-Describe the security primitives and security controls implemented in this repository.
-
-## Security Practices
-- **Least Privilege**: Ensure minimal access permissions for all subsystems and roles.
-- **Input Validation**: Strictly validate all inputs at trust boundaries.
-- **Secure Storage**: Encrypt sensitive data at rest and in transit.
+Keep credentials, session files, local databases and private proofs outside Git. In temporary views the role menu, Amnion and programmatic link API must withhold links containing repository identity, revision or focus. Verify this behavior after switching repositories with a menu open.
 
 <!-- decapod:codebase-contract:start -->
 
@@ -126,7 +29,7 @@ Describe the security primitives and security controls implemented in this repos
 
 ## Codebase Attestation
 
-- Repository signal fingerprint: `420a315249d20e4bd03cd83e5194bac9803b8a6c307053d6a4d883c9e76f1caa`
+- Repository signal fingerprint: `eed10aa3bfc3c59fdf0bfbb4c5687181ab4399f88bf7b8ab6d6ceb680f68666d`
 - Significant implementation surfaces: `.github/` (1 files), `README.md/` (1 files), `cmd/` (2 files), `desktop/` (1 files), `go.mod/` (1 files), `go.sum/` (1 files), `internal/` (259 files), `tests/` (2 files), `web/` (59 files)
 - Refreshed from the current codebase by `decapod rpc --op specs.refresh`
 <!-- decapod:codebase-attestation:end -->
