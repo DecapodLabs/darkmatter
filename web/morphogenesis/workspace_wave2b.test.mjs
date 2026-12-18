@@ -432,6 +432,14 @@ test('Wave 2B #252 & #13: Extensions Drawer renders 19 connectors, 5-state Vault
   const desktopHandle = mountWorkspace({ rootEl: desktopEnv.rootEl, adapter: desktopAdapter, doc: desktopEnv.doc, win: desktopEnv.win, exposeDiagnostics: false });
   try {
     await desktopHandle.booted;
+    assert.equal(desktopHandle.store.scaleMode, 'galaxy');
+    desktopHandle.openExtensionsDrawer(true);
+    const emptyDrawer = desktopEnv.rootEl.querySelector('#drawer-extensions');
+    assert.match(emptyDrawer.textContent, /Load a repository/);
+    assert.equal(emptyDrawer.querySelectorAll('[data-connector-id]').length, 0);
+    desktopHandle.openExtensionsDrawer(false);
+    await desktopHandle.store.loadRepo(desktopHandle.store.estate[0].repo_key);
+    assert.equal(desktopHandle.store.scaleMode, 'repo');
     desktopHandle.openExtensionsDrawer(true);
     const drawer = desktopEnv.rootEl.querySelector('#drawer-extensions');
     assert.ok(drawer && !drawer.classList.contains('hidden'), 'Extensions drawer opens');

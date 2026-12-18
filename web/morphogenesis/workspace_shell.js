@@ -415,10 +415,15 @@ export function mountWorkspace({
   }
 
   const initialRepo = String(initialRepoId || '');
+  const surface = adapter?.surface || adapter?.getCapabilities?.()?.surface;
+  const workspaceLaunch = ['local_desktop', 'cloud_hosted', 'browser_github'].includes(surface);
+  const hasPerspective = String(win?.location?.hash || '').startsWith('#dm=');
+  const startInGalaxy = !initialRepo && !hasPerspective &&
+    (initialView === 'galaxy' || (!initialView && workspaceLaunch));
   const store = new WorkspaceStore({
     adapter,
     initialRepo,
-    initialView: initialView === 'galaxy' ? 'galaxy' : 'repo',
+    initialView: startInGalaxy ? 'galaxy' : 'repo',
     theme: theme === 'light' ? 'light' : 'dark',
   });
 
@@ -769,7 +774,7 @@ export function mountWorkspace({
     if (store.scaleMode === 'galaxy') {
       estatePulse.classList.add('is-live');
       const repos = store.getConstellationRepos();
-      const orgs = store.constellation.organizations.length || 1;
+      const orgs = store.constellation.organizations.length || (repos.length ? 1 : 0);
       btnEstate.title = `${orgs} ${orgs === 1 ? 'organization' : 'organizations'} · ${repos.length} repositories`;
       return;
     }
@@ -1116,7 +1121,7 @@ export function mountWorkspace({
 
     if (viewKey === 'galaxy') {
       const repos = store.getConstellationRepos();
-      const orgs = store.constellation.organizations.length || 1;
+      const orgs = store.constellation.organizations.length || (repos.length ? 1 : 0);
       const liveCount = store.constellation.livePulses?.size || 0;
       return {
         title: 'All Workspaces',
@@ -3498,7 +3503,7 @@ export function mountWorkspace({
 
     if (isGalaxy) {
       const repos = store.getConstellationRepos();
-      const orgs = store.constellation.organizations.length || 1;
+      const orgs = store.constellation.organizations.length || (repos.length ? 1 : 0);
       estateLabel.textContent = 'All Workspaces';
       estateRev.textContent = `${orgs} ${orgs === 1 ? 'org' : 'orgs'} · ${repos.length} ${repos.length === 1 ? 'repo' : 'repos'}`;
       estateRev.classList.remove('hidden');
@@ -10043,7 +10048,7 @@ export function mountWorkspace({
     },
     get ready() {
       const s = store.getState();
-      return Boolean(s.model && s.panes.length > 0 && mountedPanes.size > 0);
+      return Boolean((s.scaleMode === 'galaxy' || s.model) && s.panes.length > 0 && mountedPanes.size > 0);
     },
   };
 
@@ -10065,16 +10070,7 @@ export function mountWorkspace({
     if (lifecycle.signal.aborted) return;
     await store.loadConstellation();
     if (lifecycle.signal.aborted) return;
-    if (store.scaleMode === 'galaxy' && !initialRepo && store.getConstellationRepos().length >= 2) {
-      renderChromePills();
-      renderTelemetryPulse();
-      syncStagePanes({ type: 'scale_mode_changed' });
-      renderViewGuide();
-      renderViewLayers();
-      renderCameraPresets();
-      return;
-    }
-    if (store.scaleMode === 'galaxy' && !initialRepo && store.getConstellationRepos().length === 0) {
+    if (store.scaleMode === 'galaxy' && !initialRepo) {
       renderChromePills();
       renderTelemetryPulse();
       syncStagePanes({ type: 'scale_mode_changed' });
@@ -10103,6 +10099,7 @@ export function mountWorkspace({
 
   return {
     ...api,
+    get ready() { return api.ready; },
     booted,
     setVisible(visible) {
       appRoot.hidden = !visible;

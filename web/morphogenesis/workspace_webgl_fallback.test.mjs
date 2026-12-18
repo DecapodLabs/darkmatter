@@ -1111,3 +1111,56 @@ test('All Workspaces replaces Source with one constellation and restores the sam
     } finally { app.destroy(); }
   });
 });
+
+test('ordinary desktop and web launches render All Workspaces without choosing a project', async () => {
+  await withMockBrowser({ webgl2Factory: () => createFakeWebGL2Context() }, async ({ doc }) => {
+    const source = createPreviewAdapter();
+    const estate = await source.fetchRepositories();
+    const fleet = await source.fetchEcosystem();
+    for (const surface of ['local_desktop', 'cloud_hosted', 'browser_github']) {
+      for (const count of [1, 2, 0]) {
+        const rootEl = doc.createElement('div');
+        doc.body.appendChild(rootEl);
+        let reads = 0;
+        const adapter = {
+          ...source, surface,
+          async fetchRepositories() { return { repositories: estate.repositories.slice(0, count) }; },
+          async fetchEcosystem() { return { repositories: fleet.repositories.slice(0, count) }; },
+          async fetchCodebaseMesh(options) { reads++; return source.fetchCodebaseMesh(options); },
+        };
+        const app = mountWorkspace({ rootEl, adapter, exposeDiagnostics: true });
+        try {
+          await app.booted;
+          const {store} = app;
+          assert.equal(reads, 0, surface);
+          assert.equal(app.ready, true, 'galaxy readiness does not require a project mesh');
+          assert.equal(store.getConstellationRepos().length, count);
+          assert.equal(rootEl.querySelector('#estate-label').textContent, 'All Workspaces');
+          assert.equal(app.getPaneMetrics()[store.activePaneId].mode, 'galaxy_constellation');
+          assert.equal(rootEl.querySelectorAll('.mesh-gl-canvas').length, 1);
+          if (count === 1) {
+            await store.loadRepo(estate.repositories[0].id);
+            assert.equal(store.scaleMode, 'repo');
+            assert.ok(app.enterGalaxyView(), 'return to a one-repository galaxy');
+          }
+        } finally { app.destroy(); }
+      }
+    }
+  });
+});
+
+test('an explicit desktop project still opens its own mesh', async () => {
+  await withMockBrowser({ webgl2Factory: () => createFakeWebGL2Context() }, async ({ doc }) => {
+    const rootEl = doc.createElement('div');
+    doc.body.appendChild(rootEl);
+    const adapter = { ...createPreviewAdapter(), surface: 'local_desktop' };
+    const initialRepoId = (await adapter.fetchRepositories()).repositories[1].id;
+    const app = mountWorkspace({ rootEl, adapter, initialRepoId });
+    try {
+      await app.booted;
+      assert.equal(app.store.scaleMode, 'repo');
+      assert.equal(app.store.repoKey, initialRepoId);
+      assert.ok(app.store.model);
+    } finally { app.destroy(); }
+  });
+});

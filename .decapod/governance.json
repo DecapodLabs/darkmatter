@@ -72,6 +72,11 @@
       "id": "local-team-sharing-terminal-reviews",
       "summary": "Bind the local disclosure reviews to the accepted terminal workspace update.",
       "input_digest": "sha256:f55aa6d486ebae83fa06e3308cb579560f1263d2d5fe3aa6d54465b3306e4543"
+    },
+    {
+      "id": "local-team-sharing-all-workspaces-reconcile",
+      "summary": "merge: reconcile origin/main (c44f092728b2) managed spec projections and governance journal",
+      "input_digest": "sha256:ce8f01372be98c9e0999db5be1daa5a2b461cb5dc398130d0e2ea569b6d2a0c7"
     }
   ],
   "intents": {

@@ -6555,7 +6555,7 @@ export class WorkspaceStore {
   }
 
   canEnterGalaxyView() {
-    return this.getConstellationRepos().length >= 2 || Boolean(this.fleetConstellation?.repos?.length >= 1) || this.scaleMode === 'galaxy';
+    return this.getConstellationRepos().length >= 1 || Boolean(this.fleetConstellation?.repos?.length >= 1) || this.scaleMode === 'galaxy';
   }
 
   setScaleMode(mode) {
