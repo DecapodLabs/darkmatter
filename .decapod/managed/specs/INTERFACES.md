@@ -3,6 +3,10 @@
 ## Inbound Contracts
 The cmd/darkmatter entrypoint accepts a local repository through `--repo`, a JSON file through `--snapshot` or a synthetic demonstration through `--fixture`. The default listener uses 127.0.0.1:3000. Selecting `--read-only` disables the local action boundary.
 
+## Desktop settings
+
+The local workspace exposes its settings gear even without account actions. DarkmatterApp.swift sends the Settings menu command (Command-comma) to the visible workspace through `darkmatter:settings`. The same panel controls theme, mesh label density and shortcuts. Escape returns focus to the trigger. No account state is inferred from local repositories. The native folder picker remembers a single project parent in Application Support. A normal launch scans its immediate children. Explicit source arguments take precedence. The web view can request the picker from the local main frame but cannot supply or receive the path. Hosted adapters retain control of their settings and sign-in surfaces.
+
 ## Terminal workspace
 
 `darkmatter tui` uses Bubble Tea and Lip Gloss in `internal/tui/screen.go` when both input and output are terminals. The six views reuse the read-only snapshot projection. Arrow keys change the view and selected record. The slash key filters the current view. Enter opens the evidence inspector and Escape returns to the same row. A narrow terminal switches from split panes to a single pane. Quitting and interrupting must restore the terminal. The `--once` flag keeps deterministic output for scripts without starting an interactive session.
@@ -45,7 +49,7 @@ Inspection frames in `web/morphogenesis/workspace_substrate.js` belong to a repo
 
 ## Codebase Attestation
 
-- Repository signal fingerprint: `3708e1bea994bedc903b66c6e8d7c1284986f7ba44cc4e7c6d3ce221445be4d4`
+- Repository signal fingerprint: `7075826839eabc7383b743195c2a6957bcda215eb3ae83563862a0faf557eafd`
 - Significant implementation surfaces: `.github/` (1 files), `README.md/` (1 files), `cmd/` (2 files), `desktop/` (1 files), `examples/` (5 files), `go.mod/` (1 files), `go.sum/` (1 files), `internal/` (262 files), `tests/` (2 files), `web/` (59 files)
 - Refreshed from the current codebase by `decapod rpc --op specs.refresh`
 <!-- decapod:codebase-attestation:end -->

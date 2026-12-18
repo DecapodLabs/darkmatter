@@ -35,6 +35,11 @@
       "id": "flight-study",
       "summary": "Add a standalone keyboard flight study with synthetic handoffs",
       "input_digest": "sha256:c81d7ae78b0f68b103897ac1b89b536ae460d9011d4e4cae026d9b901b2c1d97"
+    },
+    {
+      "id": "flight-reconcile",
+      "summary": "merge: reconcile origin/main (a8fca10bf2c8) managed spec projections and governance journal",
+      "input_digest": "sha256:e8f7ccd4bac4addce91821ec4294648c4bb0ac177560096f2da148b6e52773f0"
     }
   ],
   "intents": {
