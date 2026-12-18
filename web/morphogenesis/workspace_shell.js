@@ -626,7 +626,7 @@ export function mountWorkspace({
   let currentHostMenuActions = normalizeHostActions(hostMenuActions);
 
   function visibleHostMenuActions() {
-    const hostActions = currentHostMenuActions.some((action) => action.id !== 'sign_in')
+    const hostActions = currentHostMenuActions.some((a) => a.id !== 'sign_in')
       ? currentHostMenuActions
       : [];
     if (surface !== 'local_desktop') return hostActions;
