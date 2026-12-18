@@ -37,6 +37,11 @@
       "id": "local-team-sharing-navigation-boundary",
       "summary": "Keep deliberate outbound navigation in the local-only host adapter and preserve the offline renderer gate.",
       "input_digest": "sha256:df35694bcefb558b19e182e0857f4e3a9d04ad45158e142ac1d3108239a10360"
+    },
+    {
+      "id": "local-team-sharing-readme-reconcile",
+      "summary": "merge: reconcile origin/main (39db203266bd) managed spec projections and governance journal",
+      "input_digest": "sha256:9fd20e22873708d280ae1e6439bcbe18b5c536b5b2de2b33f9bbdb608b79ad77"
     }
   ],
   "intents": {

@@ -1,82 +1,92 @@
-# Darkmatter
+<h1 align="center"><img src="docs/images/darkmatter.png" width="100%" alt="Darkmatter · Code × Time × Proof"></h1>
 
-**See how your code fits together, what changed, and which checks still apply.**
+<p align="center"><strong>Map your codebase in 3D. Rewind a change. See what your agents proved.</strong></p>
 
-Darkmatter turns a Git checkout into an interactive map. Follow a dependency from one module to another, step back through revisions, then open the source that explains the change. If you use [Decapod](https://github.com/DecapodLabs/decapod), you can also inspect agent work, decisions, and verification records alongside the code.
+<p align="center">
+  <a href="https://decapodlabs.ai/darkmatter/"><strong>Open in your browser</strong></a> ·
+  <a href="https://decapodlabs.ai/#darkmatter-film">Watch the film</a> ·
+  <a href="https://github.com/DecapodLabs/darkmatter-releases/releases/latest">Download for Mac</a> ·
+  <a href="LICENSE">MIT</a>
+</p>
 
-[Quick start](#quick-start) · [Explore a change](#explore-a-change) · [Local repositories](#local-repositories) · [Terminal](#terminal) · [Contributing](#contributing)
+## Install with Homebrew
 
-![Darkmatter showing the Observatory Core reference architecture. The dependency map marks a cycle between domain modules and shows the revision, detected languages, and verification controls.](docs/images/observatory.png)
-
-*Observatory Core is a synthetic preview. The two red cycle markers are a good place to start an investigation.*
-
-## Quick start
-
-You need Git and Go 1.27.3 or newer. The [Go module](go.mod) selects Go 1.27.4. The executable embeds the browser interface, so you can run the demo without Node, a cloud account, or a local Decapod database.
-
-```sh
-git clone https://github.com/DecapodLabs/darkmatter.git
-cd darkmatter
-CGO_ENABLED=0 go build -o darkmatter ./cmd/darkmatter
-./darkmatter --fixture --browser
-```
-
-Open [127.0.0.1:3000](http://127.0.0.1:3000) if the browser does not open automatically. The demo uses built-in sample data. Press **Ctrl+C** in the terminal to stop the server.
-
-## Explore a change
-
-Imagine you changed a shared module and want to know which callers deserve a closer look.
-
-1. **Find the module in Mesh.** Check the repository and commit at the top of the workspace. Select a component to inspect the relationships Darkmatter found.
-2. **Follow a caller in Matrix.** Look for a dependency that crosses a component boundary. Open **Source** to check the import or declaration behind it.
-3. **Compare revisions in Spacetime.** Move to an earlier revision and look for when the relationship appeared.
-4. **Check Custody.** Compare the revision attached to a verification record with the code you are reviewing. A passing check from an earlier commit may no longer apply.
-
-A missing edge can mean the extractor did not examine a file or support its language. Check the source before you conclude two components are independent.
-
-## Local repositories
-
-Start with one checkout in read-only mode. The server listens on loopback by default.
+**Mac · Apple silicon · macOS 14+** &nbsp; · &nbsp; Free to use offline. No account required.
 
 ```sh
-./darkmatter --repo /path/to/checkout --read-only --browser
+brew install decapodlabs/tap/darkmatter
+darkmatter
 ```
 
-| What you want to inspect | Command |
+Already installed? Run `brew upgrade decapodlabs/tap/darkmatter`. The [Homebrew formula](https://github.com/DecapodLabs/homebrew-tap/blob/main/Formula/darkmatter.rb) installs the native app, CLI and bundled runtimes.
+
+[![Darkmatter Mesh showing Observatory Core, with two modules highlighted in a dependency cycle](docs/images/observatory.png)](https://decapodlabs.ai/darkmatter/)
+
+<p align="center"><em>Observatory Core · A synthetic project with 12 modules, 18 links and one circular dependency.</em></p>
+
+## Why did a metrics change break the graph?
+
+Start with the two highlighted modules. Follow the arrow from `domain/graph` to `domain/metrics`. Now look for the arrow back.
+
+| **Matrix** · Which modules depend on each other? | **Spacetime** · When did that relationship appear? |
 | --- | --- |
-| Two local repositories | `./darkmatter --repos /path/to/api,/path/to/web --read-only` |
-| Decapod repositories directly under a directory | `./darkmatter --scan ~/src --read-only` |
-| A saved JSON snapshot | `./darkmatter --snapshot ./snapshot.json --read-only` |
-| A server with no window or browser launch | `./darkmatter --repo . --read-only --no-open` |
+| [![Matrix highlighting the two reciprocal imports between graph and metrics](docs/images/matrix.png)](docs/images/matrix.png) | [![Spacetime displaying successive revisions of the Observatory Core dependency graph](docs/images/spacetime.gif)](docs/images/spacetime.png) |
+| Select **Matrix** or press <kbd>2</kbd>. The two red cells sit on opposite sides of the diagonal. Each module imports the other. | Select **Spacetime** or press <kbd>3</kbd>. Step through earlier commits and compare the same pair of modules. [Still frame](docs/images/spacetime.png) |
 
-Git supplies the source and revision history. Decapod records live in each checkout’s `.decapod/data/decapod.db`. Cloning a repository does not bring another engineer’s local database with it. A saved snapshot shows the state at capture time.
+On your own checkout, open **Source** to inspect the import and the patch that introduced it. Then open **Custody** to see which task and checks apply to that commit. A passing check for a later revision leaves the earlier change unverified.
 
-**Keep local data local.** Read-only mode disables local agent actions. Keep credentials, snapshots, databases, and private work records out of Git.
+Darkmatter shows when an analysis is incomplete. If a scan reached a file or byte limit, a missing edge alone cannot tell you that two modules are independent.
 
-## Terminal
+## Open a workspace
 
-Print a single frame of the sample proofs view, or run the interactive terminal interface against your own checkout.
+Darkmatter looks for repositories under `~/src` by default. To inspect the current project without enabling local agent actions, run this from its directory.
 
 ```sh
-./darkmatter tui --fixture --view proofs --once
-./darkmatter tui --repo /path/to/checkout
+darkmatter --repo . --read-only
 ```
 
-The terminal views are `overview`, `capsules`, `agents`, `blockers`, `specs`, and `proofs`. Run `./darkmatter --help` or `./darkmatter tui --help` for the full option list.
+| Start with | Command |
+| --- | --- |
+| Built-in demo, no project required | `darkmatter --fixture --browser` |
+| A checkout in your browser | `darkmatter --repo . --read-only --browser` |
+| Two projects in the repository chooser | `darkmatter --repos ../api,../web --read-only` |
+| A directory of Decapod repositories | `darkmatter --scan ~/projects --read-only` |
+| A saved snapshot | `darkmatter --snapshot ./snapshot.json --read-only` |
+| A local server without a window | `darkmatter --repo . --read-only --no-open` |
+
+Browser mode uses the local server at [127.0.0.1:3000](http://127.0.0.1:3000) by default. Press <kbd>Ctrl</kbd> + <kbd>C</kbd> in the terminal to stop it.
+
+### What Git and Decapod each show you
+
+Git provides the files, commits and changes behind the map. [Decapod](https://github.com/DecapodLabs/decapod) adds the work behind those changes, including the original intent, agent activity, decisions and verification records.
+
+Each checkout keeps its local records in `.decapod/data/decapod.db`. Pushing a Git branch leaves that database on your machine. Keep snapshots, credentials and local work records out of version control.
+
+### Stay in the terminal
+
+```sh
+darkmatter tui --repo .
+darkmatter tui --fixture --view proofs --once
+```
+
+Use `overview`, `capsules`, `agents`, `blockers`, `specs` or `proofs` with `--view`. The `--once` option prints a single frame and exits.
+
+<details>
+<summary><strong>Verify your installation</strong></summary>
+
+```sh
+darkmatter --version
+darkmatter components --json
+```
+
+Check that Pincher, Amnion and Decapod each report `available` and `verified`. The [binary releases](https://github.com/DecapodLabs/darkmatter-releases/releases) include the archive checksums and a manifest identifying the source revision and bundled components.
+
+</details>
 
 ## Contributing
 
-Start with the [CLI](cmd/darkmatter/main.go), [HTTP server](internal/server), [repository analysis](internal/manifold), or [browser workspace](web/morphogenesis). The [embedded asset list](web/embed.go) connects the frontend to the Go executable.
+Read the [client specifications](.decapod/managed/specs/README.md) for the product boundaries and verification requirements. Start with the [CLI](cmd/darkmatter/main.go), [repository analysis](internal/manifold), [HTTP server](internal/server) or [browser workspace](web/morphogenesis).
 
-Run the Go and JavaScript tests from the repository root with Go and a current Node.js installation.
+[Report a bug](https://github.com/DecapodLabs/darkmatter/issues/new) with your version, view, viewport size and a reproducible example using synthetic data.
 
-```sh
-go test -count=1 ./...
-node --test web/darkmatter-ui.test.mjs web/morphogenesis/*.test.mjs
-```
-
-Use synthetic repositories in tests and screenshots. For a rendering bug, include the view, viewport size, and steps to reproduce it.
-
-## License
-
-Darkmatter is released under the [MIT License](LICENSE). See [third-party notices](THIRD_PARTY_NOTICES.md) for bundled components and dependencies.
+Darkmatter is [MIT licensed](LICENSE). See [third-party notices](THIRD_PARTY_NOTICES.md) for bundled components.

@@ -2,7 +2,7 @@
 
 ## Build, packaging and runtime
 
-Build `./cmd/darkmatter` with CGO disabled. Start `darkmatter --fixture --browser` to check loopback startup with synthetic data. For local review, use `--repo` and `--read-only`. Stop the process with Ctrl+C.
+On Apple silicon with macOS 14 or newer, install the release using `brew install decapodlabs/tap/darkmatter` and launch `darkmatter`. The default scan root is `~/src`. The formula installs the native app alongside the command-line executable. Check the client version and bundled runtime integrity with `darkmatter --version` and `darkmatter components --json`. For development, build `./cmd/darkmatter` with CGO disabled. Start `darkmatter --fixture --browser` to check loopback startup with synthetic data. For local review, use `--repo` and `--read-only`. Stop the process with Ctrl+C.
 
 The release pipeline uses `scripts/build-release.sh` to embed pinned Pincher, Amnion and Decapod binaries. Packaging a native macOS distribution also requires the Swift launcher and Info.plist from `desktop/macos`, the client license and third-party notices. Verify the final archive digest, app signature and `darkmatter components --json` after extraction.
 
@@ -33,7 +33,7 @@ When a comparison looks stale, check the selected repository, commit and tree be
 
 ## Codebase Attestation
 
-- Repository signal fingerprint: `b80a5624cda5062456124915f7f347893ae55ed2a177355ed0467269f52ad484`
+- Repository signal fingerprint: `74ed16fb06abc3723e5a8cf010d6fc39decd2de88777d40fe3a9dde6cc32c56c`
 - Significant implementation surfaces: `.github/` (1 files), `README.md/` (1 files), `cmd/` (2 files), `desktop/` (1 files), `go.mod/` (1 files), `go.sum/` (1 files), `internal/` (259 files), `tests/` (2 files), `web/` (60 files)
 - Refreshed from the current codebase by `decapod rpc --op specs.refresh`
 <!-- decapod:codebase-attestation:end -->
