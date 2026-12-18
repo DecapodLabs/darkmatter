@@ -1,7 +1,7 @@
 {
   "schema_version": "1.0.0",
   "baseline": {
-    "accepted_commit": "c44f092728b2ef3f1d5d2af019a41bea6ccc6405",
+    "accepted_commit": "a8fca10bf2c8f224779fdeb0326e67fb5c8fcd13",
     "unresolved": {
       "claim:client-readiness": {
         "falsifier": "Any failed command, missing required coverage, private payload or misrepresented preview",
@@ -16,42 +16,29 @@
     }
   },
   "change": {
-    "id": "change_01MA4SRFD9MBN0T01EP3Y1S0GJ",
-    "base_commit": "c44f092728b2ef3f1d5d2af019a41bea6ccc6405",
+    "id": "change_01MA4VN0RZW1S6QM975HJTBM5E",
+    "base_commit": "a8fca10bf2c8f224779fdeb0326e67fb5c8fcd13",
     "target_base": "origin/main"
   },
   "claims": {
-    "folder": {
-      "statement": "The desktop user can choose a project root for future default discovery without receiving a path from the page",
-      "falsifier": "A page supplies a directory, a saved path splits at commas or an explicit source loses priority",
+    "evidence": {
+      "statement": "Governance reveals check outcomes and missing inspection records only for local current observations",
+      "falsifier": "Historical, hosted or mismatched observations expose run paths or imply verification",
       "status": "supported",
       "proof_refs": [
-        "internal/sqliteadapter/scanner_test.go"
-      ]
-    },
-    "settings": {
-      "statement": "Local settings are reachable without host actions and preserve hosted settings",
-      "falsifier": "Hidden desktop gear, synthetic login, broken theme or intercepted host settings",
-      "status": "supported",
-      "proof_refs": [
-        "web/morphogenesis/workspace_webgl_fallback.test.mjs"
+        "web/morphogenesis/workspace_run_evidence.test.mjs"
       ]
     }
   },
   "checkpoints": [
     {
-      "id": "local-settings",
-      "summary": "Make desktop settings available from the gear and Command-comma",
-      "input_digest": "sha256:2bc66262f2a640c999c4ab0fed294a9cd7230cbc4e4bccd997bd45ee1f736a78"
-    },
-    {
-      "id": "project-folder",
-      "summary": "Choose the default project folder from Mac Settings",
-      "input_digest": "sha256:bf5a259746e067e20bde29ba3509957b349afc4b8c9215042990a80700db8372"
+      "id": "run-evidence",
+      "summary": "Show changed files and recorded checks in local Governance",
+      "input_digest": "sha256:2fc8818b928758663f2c6bfa132567ef339b717c6a22e7aaa4a27e28fa5394cb"
     }
   ],
   "intents": {
-    "intent:change_01MA4SRFD9MBN0T01EP3Y1S0GJ": {
+    "intent:change_01MA4VN0RZW1S6QM975HJTBM5E": {
       "acceptance_criteria": [],
       "assumptions": [],
       "boundaries": [
@@ -61,14 +48,14 @@
         "root"
       ],
       "created_sequence": 1,
-      "id": "intent:change_01MA4SRFD9MBN0T01EP3Y1S0GJ",
+      "id": "intent:change_01MA4VN0RZW1S6QM975HJTBM5E",
       "instruction_origin": {
         "source_ref": "caller:unverified"
       },
       "out_of_scope": [],
       "proof_requirements": [],
-      "raw_intent": "Expose real desktop workspace settings and Mac shortcut\n\nExpose local settings via gear and Mac Settings menu. Verify local controls, focus, and hosted separation. No synthetic accounts or model connections.",
-      "refined_intent": "Expose real desktop workspace settings and Mac shortcut\n\nExpose local settings via gear and Mac Settings menu. Verify local controls, focus, and hosted separation. No synthetic accounts or model connections.",
+      "raw_intent": "Show recorded run checks and inspection gaps in Governance\n\nUse existing local trajectory observations to show which files were edited without recorded inspection, check outcomes and assumptions. Keep receipt credit separate, withhold from historical and source-free views. Only planar view, isolated tests and specifications.",
+      "refined_intent": "Show recorded run checks and inspection gaps in Governance\n\nUse existing local trajectory observations to show which files were edited without recorded inspection, check outcomes and assumptions. Keep receipt credit separate, withhold from historical and source-free views. Only planar view, isolated tests and specifications.",
       "status": "refined",
       "updated_sequence": 3
     }
@@ -81,7 +68,7 @@
       },
       "deferred_questions": [],
       "human_questions": [],
-      "intent": "Expose real local workspace controls from desktop settings and native Command-comma without account or network changes",
+      "intent": "Give engineers a way to see inspection gaps, check outcomes and unresolved assumptions without implying verification or fetching more data",
       "phases": [],
       "proof_hooks": [],
       "schema_version": "1.1.0",
@@ -89,66 +76,58 @@
         {
           "disposition": "unchanged_with_reason",
           "path": ".decapod/managed/specs/ARCHITECTURE.md",
-          "reason": "The existing workspace menu and store own the controls. The native application forwards only a request to open the panel.",
-          "reviewed_code_fingerprint": "9ebe72f41d4105647590378b9e03bfaba4eeeedda56c6e2ccbb7630b2e7cc40e",
-          "reviewed_diff_fingerprint": "6bd5e7d3c68bf11a66e53975abdb7c83b6bc5a195e36f20c0b1ef45d86168f3d",
+          "reason": "Governance reuses the normalized journal sample in the existing planar renderer.",
+          "reviewed_code_fingerprint": "b194cf16b06321b49a0b833c9ba67abd68a73e7be05a6e0edfd904ef387e2c77",
+          "reviewed_diff_fingerprint": "6cdc617c95ef17360f1c9154904af3c6984fce2b880011b5a9718730c6c8c4c6",
           "spec_material_hash": "e66ab5868158a1a0a33f43044901b4e6b8fc59227954bca550b58c987b41a184"
         },
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/INTERFACES.md",
-          "reason": "Specified the desktop settings menu event, focus return, visible gear and hosted separation.",
-          "reviewed_code_fingerprint": "9ebe72f41d4105647590378b9e03bfaba4eeeedda56c6e2ccbb7630b2e7cc40e",
-          "reviewed_diff_fingerprint": "6bd5e7d3c68bf11a66e53975abdb7c83b6bc5a195e36f20c0b1ef45d86168f3d",
-          "spec_material_hash": "4bd66d5cd8d4ff1ef63cd7484345f38ba504827d8d92a6beec62e7875c83dacb"
+          "reason": "Described the inspection meter, recorded outcomes, scope and limits of sampled data.",
+          "reviewed_code_fingerprint": "b194cf16b06321b49a0b833c9ba67abd68a73e7be05a6e0edfd904ef387e2c77",
+          "reviewed_diff_fingerprint": "6cdc617c95ef17360f1c9154904af3c6984fce2b880011b5a9718730c6c8c4c6",
+          "spec_material_hash": "9a10b95a2ce24e16323a103ac8ff8624607af149114454b13594de43af6f4b6b"
         },
         {
-          "disposition": "updated",
+          "disposition": "unchanged_with_reason",
           "path": ".decapod/managed/specs/OPERATIONS.md",
-          "reason": "Specified folder choice and launch precedence and disconnected volumes.",
-          "reviewed_code_fingerprint": "9ebe72f41d4105647590378b9e03bfaba4eeeedda56c6e2ccbb7630b2e7cc40e",
-          "reviewed_diff_fingerprint": "6bd5e7d3c68bf11a66e53975abdb7c83b6bc5a195e36f20c0b1ef45d86168f3d",
+          "reason": "This adds no launcher arguments, build tools or services.",
+          "reviewed_code_fingerprint": "b194cf16b06321b49a0b833c9ba67abd68a73e7be05a6e0edfd904ef387e2c77",
+          "reviewed_diff_fingerprint": "6cdc617c95ef17360f1c9154904af3c6984fce2b880011b5a9718730c6c8c4c6",
           "spec_material_hash": "d1dac66c5672abcd276e0cbf71f000ab0b4a2e39968d3d94076c216768bd8713"
         },
         {
-          "disposition": "updated",
+          "disposition": "unchanged_with_reason",
           "path": ".decapod/managed/specs/SECURITY.md",
-          "reason": "Specified exact main frame origin, native picker confirmation and private previous preference.",
-          "reviewed_code_fingerprint": "9ebe72f41d4105647590378b9e03bfaba4eeeedda56c6e2ccbb7630b2e7cc40e",
-          "reviewed_diff_fingerprint": "6bd5e7d3c68bf11a66e53975abdb7c83b6bc5a195e36f20c0b1ef45d86168f3d",
+          "reason": "Local-only text rendering uses the active repository scope and revision with no new reads or transport.",
+          "reviewed_code_fingerprint": "b194cf16b06321b49a0b833c9ba67abd68a73e7be05a6e0edfd904ef387e2c77",
+          "reviewed_diff_fingerprint": "6cdc617c95ef17360f1c9154904af3c6984fce2b880011b5a9718730c6c8c4c6",
           "spec_material_hash": "b6e817a36c922d3236c296cff210c606173b6a166f5439dbeb136fd9545fbd29"
         }
       ],
       "state": "APPROVED",
       "stop_conditions": [],
-      "title": "Local settings",
+      "title": "Recorded run evidence",
       "todo_ids": [
-        "fend_01ma4sqg2dry4rnr"
+        "test_01ma4vmd1qz7y8sb"
       ],
       "unknowns": [],
       "unresolved_contradictions": [],
-      "updated_at": "1797605474Z"
+      "updated_at": "1797607817Z"
     },
     "trajectory": {
       "active_boundaries": [
         "Current claimed task and isolated work branch"
       ],
-      "artifact_hash": "sha256:cc9598e617a67f43df25844c8e3b9afd97c690a0b85c4743c23f0c952b8a31be",
+      "artifact_hash": "sha256:e59c55b637f9838e5780d9bd4a17fa4bd504ac071f33fc6b9f0a2f384a764f4c",
       "checks": [
         {
-          "name": "initial-validation",
-          "status": "failed"
-        },
-        {
-          "name": "native-picker-storage",
+          "name": "browser",
           "status": "passed"
         },
         {
           "name": "renderer",
-          "status": "passed"
-        },
-        {
-          "name": "swift-typecheck",
           "status": "passed"
         }
       ],
@@ -157,75 +136,50 @@
         "events": [
           {
             "event_id": "event:2",
-            "intent_id": "intent:change_01MA4SRFD9MBN0T01EP3Y1S0GJ",
+            "intent_id": "intent:change_01MA4VN0RZW1S6QM975HJTBM5E",
             "kind": "created",
             "sequence": 2
           },
           {
             "event_id": "event:3",
-            "intent_id": "intent:change_01MA4SRFD9MBN0T01EP3Y1S0GJ",
+            "intent_id": "intent:change_01MA4VN0RZW1S6QM975HJTBM5E",
             "kind": "refined",
             "sequence": 3
           },
           {
-            "detail": "trajectory:branch_01MA4SRFH490CK2BW0DZNCNWWM",
+            "detail": "trajectory:branch_01MA4VN0X55G5JZQEYJGWKTXYE",
             "event_id": "event:4",
-            "intent_id": "intent:change_01MA4SRFD9MBN0T01EP3Y1S0GJ",
+            "intent_id": "intent:change_01MA4VN0RZW1S6QM975HJTBM5E",
             "kind": "trajectory_step_recorded",
             "sequence": 4
-          },
-          {
-            "detail": "trajectory:branch_01MA4SRFH490CK2BW0DZNCNWWM",
-            "event_id": "event:5",
-            "intent_id": "intent:change_01MA4SRFD9MBN0T01EP3Y1S0GJ",
-            "kind": "trajectory_step_recorded",
-            "sequence": 5
           }
         ],
         "knowledge_candidates": [],
-        "next_sequence": 5,
+        "next_sequence": 4,
         "schema_version": "1.1.0",
         "trajectories": {
-          "branch_01MA4SRFH490CK2BW0DZNCNWWM": {
+          "branch_01MA4VN0X55G5JZQEYJGWKTXYE": {
             "evidence_only": true,
-            "id": "branch_01MA4SRFH490CK2BW0DZNCNWWM",
-            "intent_id": "intent:change_01MA4SRFD9MBN0T01EP3Y1S0GJ",
+            "id": "branch_01MA4VN0X55G5JZQEYJGWKTXYE",
+            "intent_id": "intent:change_01MA4VN0RZW1S6QM975HJTBM5E",
             "steps": [
               {
                 "action": "trajectory.record",
                 "custody_event_id": "event:4",
                 "observations": [
-                  "web/morphogenesis/local_http_adapter.js",
-                  "web/morphogenesis/workspace_shell.js",
-                  "desktop/macos/DarkmatterApp.swift",
-                  "216 renderer tests passed. WebKit and Chromium exercised gear, Escape focus return, native event and theme with a local synthetic adapter. Swift arm64 macOS 14 typecheck passed."
+                  "web/morphogenesis/workspace_planar.js",
+                  "web/morphogenesis/workspace_substrate.js",
+                  "internal/scene/adapter.go",
+                  "219 renderer tests passed. A narrow layout initially hid the scrolling area. Scoped grid sizing restored disclosure activation at 390 and 1280 pixels in WebKit and Chromium. Synthetic observation only."
                 ],
                 "proof_refs": [
                   "renderer",
-                  "swift-typecheck"
+                  "browser"
                 ],
                 "scope": [
                   "root"
                 ],
                 "sequence": 4,
-                "validation_findings": []
-              },
-              {
-                "action": "trajectory.record",
-                "custody_event_id": "event:5",
-                "observations": [
-                  "internal/sqliteadapter/scanner.go",
-                  "cmd/darkmatter/main.go",
-                  "Initial native check failed during temporary Git history creation in TestObserveSourceRevisionBindsCommittedTopology. Retain all checks on new candidate. Confirmed native save, backup, Command-comma delivery and 216 renderer tests with path-free native request."
-                ],
-                "proof_refs": [
-                  "native-picker-storage",
-                  "initial-validation"
-                ],
-                "scope": [
-                  "root"
-                ],
-                "sequence": 5,
                 "validation_findings": []
               }
             ]
@@ -235,17 +189,14 @@
       "declared_commands": [],
       "destination": "pull request",
       "evidence": [
-        "216 renderer tests passed. WebKit and Chromium exercised gear, Escape focus return, native event and theme with a local synthetic adapter. Swift arm64 macOS 14 typecheck passed.",
-        "Initial native check failed during temporary Git history creation in TestObserveSourceRevisionBindsCommittedTopology. Retain all checks on new candidate. Confirmed native save, backup, Command-comma delivery and 216 renderer tests with path-free native request."
+        "219 renderer tests passed. A narrow layout initially hid the scrolling area. Scoped grid sizing restored disclosure activation at 390 and 1280 pixels in WebKit and Chromium. Synthetic observation only."
       ],
       "inspected_files": [
-        "cmd/darkmatter/main.go",
-        "desktop/macos/DarkmatterApp.swift",
-        "internal/sqliteadapter/scanner.go",
-        "web/morphogenesis/local_http_adapter.js",
-        "web/morphogenesis/workspace_shell.js"
+        "internal/scene/adapter.go",
+        "web/morphogenesis/workspace_planar.js",
+        "web/morphogenesis/workspace_substrate.js"
       ],
-      "intent_id": "intent:change_01MA4SRFD9MBN0T01EP3Y1S0GJ",
+      "intent_id": "intent:change_01MA4VN0RZW1S6QM975HJTBM5E",
       "modified_files": [],
       "next_transitions": [
         "Refine plan and declare falsifiable checks"
@@ -253,10 +204,10 @@
       "repo_scope": [
         "root"
       ],
-      "run_id": "branch_01MA4SRFH490CK2BW0DZNCNWWM",
+      "run_id": "branch_01MA4VN0X55G5JZQEYJGWKTXYE",
       "schema_version": "1.1.0",
       "shortcut_risk_signals": [],
-      "task_id": "fend_01ma4sqg2dry4rnr",
+      "task_id": "test_01ma4vmd1qz7y8sb",
       "tool_calls": [],
       "unresolved_assumptions": []
     }
