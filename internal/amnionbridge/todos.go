@@ -91,6 +91,11 @@ func (b *boundedBuffer) Bytes() []byte {
 	return b.buf.Bytes()
 }
 
+// DetectRepoBackend reads the repository's elected [repo].backend from .decapod/config.toml.
+func DetectRepoBackend(repoRoot string) BackendMetadata {
+	return detectRepoBackend(repoRoot)
+}
+
 func detectRepoBackend(repoRoot string) BackendMetadata {
 	meta := BackendMetadata{
 		Elected:     "local",

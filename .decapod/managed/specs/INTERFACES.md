@@ -75,11 +75,18 @@ Inspection frames in `web/morphogenesis/workspace_substrate.js` belong to a repo
 - `projectRuleChangeReassessment` and `governanceTruth.decisionImpact` expose side-by-side original decisions, adopted rules, pending proposals, fresh checks, and per-item `reassessment_status` (`needs_recheck_changed_requirement`, `valid_under_adopted_rule`, `rechecked_under_adopted_rule`, `unknown`, `inaccessible`), rendered in `web/morphogenesis/workspace_shell.js` (#16).
 - `governanceTruth.actionWitnesses` and `governanceTruth.requestDedupes` keep authorized witnesses separate from dedupe acknowledgements across `internal/scene/adapter.go`, `workspace_substrate.js`, and `workspace_shell.js`; `resolveCustodyNavigationTarget`, `WorkspaceStore.beginCustodyVisit`, and `returnFromCustodyVisit` enforce exact hunk identity and cancel stale visit replies on return (#14).
 
+## Darkmatter Pro Enrollment and Backend Activation Interfaces (#52, #29)
+
+- `GET /api/v1/cloud/status` (`internal/server/cloud_connect.go`, blocked in `AirGapMode`) returns `repo_backend`, `repo_backend_is_cloud`, `detected_repo`, `enrolled_repos`, and `detected_repo_enrolled` alongside verified sign-in status.
+- `POST /api/v1/cloud/init-backend` (`internal/server/cloud_connect.go`, loopback-guarded and blocked in `AirGapMode`) accepts `{ "repository": "owner/repo", "confirm": true }`, refuses `403 entitlement_unverified` unless `decapod cloud status` and `decapod cloud projects` confirm active entitlement matching the local repository remote, and runs `decapod init --backend darkmatter` before returning `{ "ok": true, "backend": "darkmatter", "repository", "verified_entitlement": true }`.
+- `POST /api/v1/cloud/login` and `POST /api/v1/cloud/billing` sanitize returned external URLs through `sanitizePortalURL`.
+- `web/morphogenesis/local_http_adapter.js` exposes `fetchCloudStatus`, `startCloudLogin`, `openCloudBillingPortal`, and `initCloudBackend`; `web/morphogenesis/workspace_shell.js` exports `isAllowedDarkmatterExternalUrl`, `validateDarkmatterProSeatPlan`, `buildDarkmatterProCheckoutUrl`, `shouldShowLocalProDiscovery`, `createDarkmatterProControllerState`, and `reconcileDarkmatterProStatus` and wires Settings -> Darkmatter Pro and dismissible local contextual discovery without automatic network calls on open.
+
 <!-- decapod:codebase-contract:start -->
 
 ## Codebase Contract Snapshot
 
-- CLI/RPC/protocol surfaces (54): `internal/server/activity_handlers.go`, `internal/server/activity_handlers_test.go`, `internal/server/adapter_evidence_handlers.go`, `internal/server/adapter_evidence_handlers_test.go`, `internal/server/capsules_handler_test.go`, `internal/server/cloud_connect.go`, `internal/server/cockpit_handlers.go`, `internal/server/cockpit_handlers_test.go`, `internal/server/codebase_handlers.go`, `internal/server/codebase_handlers_test.go`, `internal/server/connectors_delivery_handlers.go`, `internal/server/connectors_delivery_handlers_test.go`, `internal/server/controlplane_handlers.go`, `internal/server/controlplane_handlers_test.go`, `internal/server/delivery_handlers_test.go`, `internal/server/discovery_handlers.go`, (+38 more)
+- CLI/RPC/protocol surfaces (55): `internal/server/activity_handlers.go`, `internal/server/activity_handlers_test.go`, `internal/server/adapter_evidence_handlers.go`, `internal/server/adapter_evidence_handlers_test.go`, `internal/server/capsules_handler_test.go`, `internal/server/cloud_connect.go`, `internal/server/cloud_connect_test.go`, `internal/server/cockpit_handlers.go`, `internal/server/cockpit_handlers_test.go`, `internal/server/codebase_handlers.go`, `internal/server/codebase_handlers_test.go`, `internal/server/connectors_delivery_handlers.go`, `internal/server/connectors_delivery_handlers_test.go`, `internal/server/controlplane_handlers.go`, `internal/server/controlplane_handlers_test.go`, `internal/server/delivery_handlers_test.go`, (+39 more)
 - Manifest authority path: `.decapod/managed/.manifest.json`
 <!-- decapod:codebase-contract:end -->
 
@@ -87,8 +94,8 @@ Inspection frames in `web/morphogenesis/workspace_substrate.js` belong to a repo
 
 ## Codebase Attestation
 
-- Repository signal fingerprint: `ca93f70d1a9eaccaa0c8768883033c632cfdc5eea18a2d844099787e71247f6b`
-- Significant implementation surfaces: `.github/` (1 files), `README.md/` (1 files), `cmd/` (3 files), `desktop/` (1 files), `go.mod/` (1 files), `go.sum/` (1 files), `internal/` (265 files), `tests/` (2 files), `web/` (61 files)
+- Repository signal fingerprint: `753b17ec93c2699310afb81cf959f569c383c78eb31b9575be30f660b48b23d5`
+- Significant implementation surfaces: `.github/` (1 files), `README.md/` (1 files), `cmd/` (3 files), `desktop/` (1 files), `go.mod/` (1 files), `go.sum/` (1 files), `internal/` (266 files), `tests/` (2 files), `web/` (61 files)
 - Refreshed from the current codebase by `decapod rpc --op specs.refresh`
 <!-- decapod:codebase-attestation:end -->
 

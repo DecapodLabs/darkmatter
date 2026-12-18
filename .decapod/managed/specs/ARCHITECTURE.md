@@ -84,6 +84,14 @@ History uses the same file-to-component classifier as the selected tree. A strea
 
 `internal/scene/adapter.go`, `normalizeGovernanceTruth` in `web/morphogenesis/workspace_substrate.js`, and `web/morphogenesis/workspace_shell.js` separate authorized `action_witness` entities from `request_dedupe` acknowledgements (#14). `WorkspaceStore.beginCustodyVisit` / `returnFromCustodyVisit` and `web/morphogenesis/workspace_planar.js` validate full `{repo, sha, parentSha, path, hunk}` identity via `resolveCustodyNavigationTarget`, abort prior visit requests on return, and restore the exact pane, hunk, selection, viewport, and focus.
 
+## Darkmatter Pro Enrollment and Backend Activation Architecture (#52, #29)
+
+`internal/amnionbridge/todos.go` (`DetectRepoBackend`) and `internal/controlplane/controlplane.go` (`IsHostedRepoBackend`) treat `[repo].backend = "darkmatter"` and `"cloud"` identically as the hosted Decapod backend with zero local SQLite fallback. `internal/localgit/metadata.go` (`ReadGitHubRemoteSlug`, `ParseGitHubRemoteSlug`) reads local `.git/config` read-only with zero network calls and strips credentials before returning an `owner/repo` slug.
+
+`internal/server/cloud_connect.go` and `internal/server/server.go` block all `/api/v1/cloud/*` routes fail-closed in `AirGapMode`, preserve strict URL allowlisting via `sanitizePortalURL` (`decapodlabs.ai`, `*.decapodlabs.ai`, `checkout.stripe.com`, `billing.stripe.com`), enrich `GET /api/v1/cloud/status` with local `repo_backend` and `detected_repo`, and gate `POST /api/v1/cloud/init-backend` behind server-verified `decapod cloud status` and `decapod cloud projects` entitlement checks before invoking `decapod init --backend darkmatter`.
+
+`web/morphogenesis/workspace_shell.js` and `web/morphogenesis/local_http_adapter.js` render the click-gated Settings -> Darkmatter Pro panel and dismissible local contextual discovery controls for both macOS WKWebView and browser mode, preserving seat selections across cancellation/errors and clearing pending state on account switch or sign-out.
+
 <!-- decapod:codebase-contract:start -->
 
 ## Codebase Contract Snapshot
@@ -97,8 +105,8 @@ History uses the same file-to-component classifier as the selected tree. A strea
 
 ## Codebase Attestation
 
-- Repository signal fingerprint: `ca93f70d1a9eaccaa0c8768883033c632cfdc5eea18a2d844099787e71247f6b`
-- Significant implementation surfaces: `.github/` (1 files), `README.md/` (1 files), `cmd/` (3 files), `desktop/` (1 files), `go.mod/` (1 files), `go.sum/` (1 files), `internal/` (265 files), `tests/` (2 files), `web/` (61 files)
+- Repository signal fingerprint: `753b17ec93c2699310afb81cf959f569c383c78eb31b9575be30f660b48b23d5`
+- Significant implementation surfaces: `.github/` (1 files), `README.md/` (1 files), `cmd/` (3 files), `desktop/` (1 files), `go.mod/` (1 files), `go.sum/` (1 files), `internal/` (266 files), `tests/` (2 files), `web/` (61 files)
 - Refreshed from the current codebase by `decapod rpc --op specs.refresh`
 <!-- decapod:codebase-attestation:end -->
 

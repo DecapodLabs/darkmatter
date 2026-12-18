@@ -838,6 +838,14 @@ func NewHandler(opts Options) http.Handler {
 					}
 					opts.CloudConnector.handleAddMember(w, r)
 					return
+				case "/api/v1/cloud/init-backend":
+					if r.Method != http.MethodPost {
+						w.Header().Set("Allow", "POST")
+						writeJSONError(w, http.StatusMethodNotAllowed, "method_not_allowed", "Use POST for /api/v1/cloud/init-backend.")
+						return
+					}
+					opts.CloudConnector.handleInitBackend(w, r)
+					return
 				}
 			}
 

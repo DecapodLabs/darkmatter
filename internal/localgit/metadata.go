@@ -77,6 +77,164 @@ func ReadCheckoutConfig(repoRoot string) []byte {
 	return raw
 }
 
+// ReadGitHubRemoteSlug parses the local GitHub owner/repo slug read-only from git config.
+// It performs zero network calls and never returns credentials or remote URLs.
+func ReadGitHubRemoteSlug(repoRoot string) string {
+	if strings.TrimSpace(repoRoot) == "" {
+		return ""
+	}
+	var raw []byte
+	checkout, err := os.OpenRoot(repoRoot)
+	if err != nil {
+		return ""
+	}
+	defer checkout.Close()
+	gitDir, common := checkoutGitDirs(checkout, repoRoot)
+	if gitDir != nil {
+		defer gitDir.Close()
+		if common != nil && common != gitDir {
+			defer common.Close()
+		}
+		if common != nil {
+			raw, _ = readGitMetadata(common, "config", maxGitConfigBytes)
+		}
+		if len(raw) == 0 {
+			raw, _ = readGitMetadata(gitDir, "config", maxGitConfigBytes)
+		}
+	}
+	if len(raw) == 0 {
+		raw, _ = readGitMetadata(checkout, filepath.Join(".git", "config"), maxGitConfigBytes)
+	}
+	if len(raw) == 0 {
+		return ""
+	}
+	var originURL, firstRemoteURL string
+	inRemote := false
+	isOrigin := false
+	scanner := bufio.NewScanner(bytes.NewReader(raw))
+	for scanner.Scan() {
+		line := strings.TrimSpace(scanner.Text())
+		if line == "" || strings.HasPrefix(line, "#") || strings.HasPrefix(line, ";") {
+			continue
+		}
+		if strings.HasPrefix(line, "[") && strings.HasSuffix(line, "]") {
+			sec := strings.TrimSpace(line[1 : len(line)-1])
+			low := strings.ToLower(sec)
+			if strings.HasPrefix(low, "remote ") {
+				inRemote = true
+				name := strings.TrimSpace(sec[len("remote "):])
+				name = strings.Trim(name, "\"")
+				isOrigin = strings.EqualFold(name, "origin")
+			} else {
+				inRemote = false
+				isOrigin = false
+			}
+			continue
+		}
+		if !inRemote {
+			continue
+		}
+		eq := strings.IndexByte(line, '=')
+		if eq <= 0 {
+			continue
+		}
+		key := strings.ToLower(strings.TrimSpace(line[:eq]))
+		if key != "url" {
+			continue
+		}
+		val := strings.TrimSpace(line[eq+1:])
+		if val == "" {
+			continue
+		}
+		if isOrigin && originURL == "" {
+			originURL = val
+		}
+		if firstRemoteURL == "" {
+			firstRemoteURL = val
+		}
+	}
+	if originURL != "" {
+		if slug := ParseGitHubRemoteSlug(originURL); slug != "" {
+			return slug
+		}
+	}
+	return ParseGitHubRemoteSlug(firstRemoteURL)
+}
+
+// ParseGitHubRemoteSlug extracts a clean owner/repo slug from a GitHub git remote URL.
+func ParseGitHubRemoteSlug(rawURL string) string {
+	s := strings.TrimSpace(rawURL)
+	if s == "" {
+		return ""
+	}
+	var pathPart string
+	low := strings.ToLower(s)
+	switch {
+	case strings.HasPrefix(low, "git@github.com:"):
+		pathPart = s[len("git@github.com:"):]
+	case strings.HasPrefix(low, "ssh://"):
+		rest := s[len("ssh://"):]
+		if at := strings.IndexByte(rest, '@'); at >= 0 {
+			rest = rest[at+1:]
+		}
+		slash := strings.IndexByte(rest, '/')
+		if slash < 0 {
+			return ""
+		}
+		host := strings.ToLower(strings.Split(rest[:slash], ":")[0])
+		if host != "github.com" {
+			return ""
+		}
+		pathPart = rest[slash+1:]
+	case strings.HasPrefix(low, "https://") || strings.HasPrefix(low, "http://"):
+		idx := strings.Index(s, "://")
+		rest := s[idx+3:]
+		slash := strings.IndexByte(rest, '/')
+		if slash < 0 {
+			return ""
+		}
+		authority := rest[:slash]
+		if at := strings.LastIndexByte(authority, '@'); at >= 0 {
+			authority = authority[at+1:]
+		}
+		host := strings.ToLower(strings.Split(authority, ":")[0])
+		if host != "github.com" {
+			return ""
+		}
+		pathPart = rest[slash+1:]
+	default:
+		return ""
+	}
+	if q := strings.IndexAny(pathPart, "?#"); q >= 0 {
+		pathPart = pathPart[:q]
+	}
+	pathPart = strings.Trim(pathPart, "/")
+	pathPart = strings.TrimSuffix(pathPart, ".git")
+	parts := strings.Split(pathPart, "/")
+	if len(parts) != 2 {
+		return ""
+	}
+	owner, repo := parts[0], parts[1]
+	if !isSafeGitHubSlugPart(owner) || !isSafeGitHubSlugPart(repo) {
+		return ""
+	}
+	return owner + "/" + repo
+}
+
+func isSafeGitHubSlugPart(s string) bool {
+	if s == "" || len(s) > 100 || s == "." || s == ".." || strings.Contains(s, "..") || strings.HasPrefix(s, "-") {
+		return false
+	}
+	for i := 0; i < len(s); i++ {
+		c := s[i]
+		ok := (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || c == '-' || c == '_' || c == '.'
+		if !ok {
+			return false
+		}
+	}
+	return true
+}
+
 func ReadHead(repoRoot string) (string, string) {
 	checkout, err := os.OpenRoot(repoRoot)
 	if err != nil {

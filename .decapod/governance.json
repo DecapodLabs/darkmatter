@@ -1,7 +1,7 @@
 {
   "schema_version": "1.0.0",
   "baseline": {
-    "accepted_commit": "9f46624cb7897cce2861b28ce92eb7531b240f55",
+    "accepted_commit": "bfc2dbc03074454674a2d8a77f3d4d8e201575f6",
     "unresolved": {
       "claim:client-readiness": {
         "falsifier": "Any failed command, missing required coverage, private payload or misrepresented preview",
@@ -17,67 +17,62 @@
     }
   },
   "change": {
-    "id": "pr-issues-14-15-16",
-    "base_commit": "9f46624cb7897cce2861b28ce92eb7531b240f55",
+    "id": "pr_darkmatter_pro_enrollment",
+    "base_commit": "bfc2dbc03074454674a2d8a77f3d4d8e201575f6",
     "target_base": "origin/main"
   },
   "claims": {
-    "claim-issue-14-custody-hunk-return": {
-      "statement": "action_witness and request_dedupe remain separated across adapter.go, workspace_substrate.js, and workspace_shell.js; custody navigation resolves full commit, parent, path, and hunk; repeated event IDs are order-independent; B -> C -> B restores exact hunk, pane, selection, viewport, and focus while cancelling delayed replies (#14)",
-      "falsifier": "A request_dedupe ack appears as action_witness, title-only navigation succeeds, repeated event IDs depend on order, or a delayed reply survives return to B",
+    "claim_entitlement_gate": {
+      "statement": "POST /api/v1/cloud/init-backend refuses (403 entitlement_unverified) unless decapod cloud status and decapod cloud projects confirm authenticated server-verified entitlement for the exact requested owner/repo, and blocks fail-closed in AirGapMode.",
+      "falsifier": "Any unauthenticated, mismatched-repo, unenrolled-repo, or air-gapped call to POST /api/v1/cloud/init-backend writes .decapod/config.toml or returns 200.",
       "status": "supported",
       "proof_refs": [
-        "go test ./internal/scene/... && node --test web/morphogenesis/investigation.test.mjs"
+        "internal/server/cloud_connect_test.go"
       ]
     },
-    "claim-issue-15-order-independent": {
-      "statement": "Duplicate evidence resolution in projectEvidenceAddressableOutcome is order-independent across all 28 state pairs, 3-row permutations, and repeats, and separates lesson relevance from support state (#15)",
-      "falsifier": "Any reversed pair, 3-row permutation, foreign-scope ref, or lesson support disagreement diverges or grants current_verified_proof",
+    "claim_seat_planner_and_backend": {
+      "statement": "The per-repo seat planner rejects contributors < 1 fail-closed, preserves selection across cancel/error, clears pending state on account switch/sign-out, states Pro vs model/provider spend separation, hides local upgrade prompts for verified Pro repos without imposing repo count limits, and backend detection treats darkmatter and cloud identically.",
+      "falsifier": "Checkout activates with contributors < 1, pending state leaks across account switch/sign-out, upgrade prompts show for verified Pro repos, or backend=darkmatter is not recognized as hosted cloud backend.",
       "status": "supported",
       "proof_refs": [
-        "node --test web/morphogenesis/workspace_outcome_review.test.mjs web/morphogenesis/workspace_knowledge.test.mjs"
+        "web/darkmatter-ui.test.mjs"
       ]
     },
-    "claim-issue-16-rule-reassessment": {
-      "statement": "Rule-change reassessment exposes original decision, evidence, and revision beside adopted rules, leaves proposals non-disruptive, marks only affected rules for recheck, preserves original results on fresh check, marks incomplete deps unknown, and redacts inaccessible details (#16)",
-      "falsifier": "A proposal alters active decisions, an unaffected book rule is marked affected, a fresh check erases the original result, incomplete deps appear unaffected, or restricted text leaks",
+    "claim_settings_no_auto_net": {
+      "statement": "Opening Settings -> Darkmatter Pro and contextual Pro discovery surfaces perform zero external network calls and transmit zero repo/account identifiers; all sign-in, status refresh, checkout, billing portal, and backend activation actions require explicit user clicks and work in both WKWebView and browser mode.",
+      "falsifier": "Opening the Settings popover or rendering contextual Pro discovery triggers /api/v1/cloud/status, /api/v1/cloud/login, /api/v1/cloud/init-backend, /api/v1/cloud/billing, or window.open/postMessage without an explicit user click.",
       "status": "supported",
       "proof_refs": [
-        "node --test web/morphogenesis/workspace_knowledge.test.mjs"
+        "web/darkmatter-ui.test.mjs"
       ]
     }
   },
   "checkpoints": [
     {
-      "id": "cp-issues-14-15-16",
-      "summary": "Implemented order-independent duplicate evidence resolution (#15), rule-change decision reassessment (#16), and action_witness/request_dedupe separation plus exact custody hunk return (#14) with adversarial tests and living spec updates",
-      "input_digest": "sha256:a7258c16a5a0b55f482bb7fda654e7fbd067b84a32b54f4df7a3d693f41d9af2"
-    },
-    {
-      "id": "cp-bind-task",
-      "summary": "Bind trajectory to claimed task bugs_01ma52kv6tzkw1r6",
-      "input_digest": "sha256:14a6191bcec82f44122a5b64964205e3d4d8048707cbf8da5be558dd58a3ff2a"
+      "id": "chk_darkmatter_pro_v1",
+      "summary": "Implemented local Darkmatter Pro purchase, repository enrollment, contextual Pro discovery, and server-verified [repo].backend = darkmatter activation flow with adversarial Go and Node UI tests (Refs #52, #29)",
+      "input_digest": "sha256:008239a5992a39164d9190278a1d5269a0221327186cae4be916e0ba77711bd8"
     }
   ],
   "intents": {
-    "intent:run-issues-14-15-16": {
+    "intent:run_darkmatter_pro_flow": {
       "acceptance_criteria": [],
       "assumptions": [],
       "boundaries": [
-        "Isolated worktree on origin/main; public-only terminology and synthetic fixtures"
+        "Public DecapodLabs/darkmatter only; zero auto network calls on Settings open; fail-closed in AirGapMode and without server-verified entitlement"
       ],
       "constraints": [
-        "root"
+        "internal/server/cloud_connect.go,internal/server/server.go,internal/server/cloud_connect_test.go,internal/localgit/metadata.go,internal/amnionbridge/todos.go,internal/controlplane/controlplane.go,web/morphogenesis/local_http_adapter.js,web/morphogenesis/workspace_shell.js,web/morphogenesis/workspace.css,web/darkmatter-ui.test.mjs,.decapod/managed/specs/"
       ],
       "created_sequence": 1,
-      "id": "intent:run-issues-14-15-16",
+      "id": "intent:run_darkmatter_pro_flow",
       "instruction_origin": {
         "source_ref": "caller:unverified"
       },
       "out_of_scope": [],
       "proof_requirements": [],
-      "raw_intent": "Fix public Darkmatter issues #14, #15, and #16",
-      "refined_intent": "Implement order-independent duplicate evidence resolution (#15), rule-change decision reassessment (#16), and action_witness/request_dedupe separation plus exact custody hunk return (#14)",
+      "raw_intent": "Implement local Darkmatter Pro purchase, repository enrollment, contextual Pro discovery, and [repo].backend = darkmatter activation flow",
+      "refined_intent": "Add server-verified /api/v1/cloud/init-backend, enrich /api/v1/cloud/status, unify darkmatter/cloud backend parsing, build click-gated Settings -> Darkmatter Pro UI and local contextual discovery, and add adversarial Go and Node tests",
       "status": "refined",
       "updated_sequence": 3
     }
@@ -90,7 +85,7 @@
       },
       "deferred_questions": [],
       "human_questions": [],
-      "intent": "Implement and test fixes for public Darkmatter issues #14, #15, and #16",
+      "intent": "Implement local Darkmatter Pro purchase, repository enrollment, contextual Pro discovery, and [repo].backend = darkmatter activation flow",
       "phases": [],
       "proof_hooks": [],
       "schema_version": "1.1.0",
@@ -98,58 +93,58 @@
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/ARCHITECTURE.md",
-          "reason": "Documented evidence reducer, rule reassessment projection, and custody visit architecture",
-          "reviewed_code_fingerprint": "ca93f70d1a9eaccaa0c8768883033c632cfdc5eea18a2d844099787e71247f6b",
-          "reviewed_diff_fingerprint": "17ec0d05a31fe845cf4f13cdb9bd2b8922e92aca26b5f1e43419397417dd92ff",
-          "spec_material_hash": "18829a98485e6e930707983ab795c556a17485f4a9d331ec92d90374553b40cd"
+          "reason": "Documented server-verified /api/v1/cloud/init-backend, read-only local git remote slug parsing, unified backend detection, and click-gated UI architecture (#52, #29)",
+          "reviewed_code_fingerprint": "753b17ec93c2699310afb81cf959f569c383c78eb31b9575be30f660b48b23d5",
+          "reviewed_diff_fingerprint": "9c970b0cbf88eba1230a49a39f0bb803b351142e65f6114b714cb8a8b6d35d71",
+          "spec_material_hash": "1db7051c9f151b1c9bacbe04b1be3b38d9dd10cf4c93ff498bc8d5152054aac5"
         },
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/INTERFACES.md",
-          "reason": "Documented public JS and Go interfaces for #14, #15, and #16",
-          "reviewed_code_fingerprint": "ca93f70d1a9eaccaa0c8768883033c632cfdc5eea18a2d844099787e71247f6b",
-          "reviewed_diff_fingerprint": "17ec0d05a31fe845cf4f13cdb9bd2b8922e92aca26b5f1e43419397417dd92ff",
-          "spec_material_hash": "8e7786d75d89c95677ff341a8a3b9df1e50c175bd39447502c1d6b0ae467846f"
+          "reason": "Documented /api/v1/cloud/status, /api/v1/cloud/init-backend, local_http_adapter.js methods, and workspace_shell.js Darkmatter Pro helpers (#52, #29)",
+          "reviewed_code_fingerprint": "753b17ec93c2699310afb81cf959f569c383c78eb31b9575be30f660b48b23d5",
+          "reviewed_diff_fingerprint": "9c970b0cbf88eba1230a49a39f0bb803b351142e65f6114b714cb8a8b6d35d71",
+          "spec_material_hash": "b3931d05250f8282b440ba9b7c1eff3377f9aee5a74d5161812c093306a669c2"
         },
         {
           "disposition": "unchanged_with_reason",
           "path": ".decapod/managed/specs/OPERATIONS.md",
-          "reason": "No runtime listener, deployment, or operational topology changes",
-          "reviewed_code_fingerprint": "ca93f70d1a9eaccaa0c8768883033c632cfdc5eea18a2d844099787e71247f6b",
-          "reviewed_diff_fingerprint": "17ec0d05a31fe845cf4f13cdb9bd2b8922e92aca26b5f1e43419397417dd92ff",
+          "reason": "No deployment, packaging, or runtime operational procedure changes; backend activation uses existing decapod init --backend darkmatter CLI contract",
+          "reviewed_code_fingerprint": "753b17ec93c2699310afb81cf959f569c383c78eb31b9575be30f660b48b23d5",
+          "reviewed_diff_fingerprint": "9c970b0cbf88eba1230a49a39f0bb803b351142e65f6114b714cb8a8b6d35d71",
           "spec_material_hash": "7e323c18717ca73ac31abb269d31dde138c465c64308ee2523120db8dd9c5e4c"
         },
         {
           "disposition": "unchanged_with_reason",
           "path": ".decapod/managed/specs/SECURITY.md",
-          "reason": "Restricted evidence redaction preserves existing read-only security boundary without changing trust posture",
-          "reviewed_code_fingerprint": "ca93f70d1a9eaccaa0c8768883033c632cfdc5eea18a2d844099787e71247f6b",
-          "reviewed_diff_fingerprint": "17ec0d05a31fe845cf4f13cdb9bd2b8922e92aca26b5f1e43419397417dd92ff",
+          "reason": "All new /api/v1/cloud/* endpoints preserve existing loopback, AirGapMode fail-closed, strict URL allowlist, and server-verified entitlement security invariants without altering trust boundaries",
+          "reviewed_code_fingerprint": "753b17ec93c2699310afb81cf959f569c383c78eb31b9575be30f660b48b23d5",
+          "reviewed_diff_fingerprint": "9c970b0cbf88eba1230a49a39f0bb803b351142e65f6114b714cb8a8b6d35d71",
           "spec_material_hash": "7dc61dc96a51fb40960b17c8494ae4f9f085d62865d7c8d8f19d3f7c7d3e5ce4"
         }
       ],
       "state": "APPROVED",
       "stop_conditions": [],
-      "title": "Fix evidence resolution, rule-change reassessment, and custody hunk return (#14, #15, #16)",
+      "title": "Local Darkmatter Pro purchase, repository enrollment, and backend=darkmatter activation flow",
       "todo_ids": [
-        "bugs_01ma52kv6tzkw1r6"
+        "feat_01ma53zj3q1bdewx"
       ],
       "unknowns": [],
       "unresolved_contradictions": [],
-      "updated_at": "1797615469Z"
+      "updated_at": "1797617860Z"
     },
     "trajectory": {
       "active_boundaries": [
-        "Isolated worktree on origin/main; public-only terminology and synthetic fixtures"
+        "Public DecapodLabs/darkmatter only; zero auto network calls on Settings open; fail-closed in AirGapMode and without server-verified entitlement"
       ],
-      "artifact_hash": "sha256:647b20b605355905c6da7656ab4aa3ff8d38d2c62832b1ab6b5c579f6c5ee5ee",
+      "artifact_hash": "sha256:dedf93bb3a9f4b7d609271b0838407677343f390a8d3f0c5bfc2f7fcdd713866",
       "checks": [
         {
-          "name": "go-scene-test",
+          "name": "go_cloud_connect_tests",
           "status": "passed"
         },
         {
-          "name": "node-ui-test",
+          "name": "node_ui_tests",
           "status": "passed"
         }
       ],
@@ -157,20 +152,20 @@
         "events": [
           {
             "event_id": "event:2",
-            "intent_id": "intent:run-issues-14-15-16",
+            "intent_id": "intent:run_darkmatter_pro_flow",
             "kind": "created",
             "sequence": 2
           },
           {
             "event_id": "event:3",
-            "intent_id": "intent:run-issues-14-15-16",
+            "intent_id": "intent:run_darkmatter_pro_flow",
             "kind": "refined",
             "sequence": 3
           },
           {
-            "detail": "trajectory:run-issues-14-15-16",
+            "detail": "trajectory:run_darkmatter_pro_flow",
             "event_id": "event:4",
-            "intent_id": "intent:run-issues-14-15-16",
+            "intent_id": "intent:run_darkmatter_pro_flow",
             "kind": "trajectory_step_recorded",
             "sequence": 4
           }
@@ -179,34 +174,36 @@
         "next_sequence": 4,
         "schema_version": "1.1.0",
         "trajectories": {
-          "run-issues-14-15-16": {
+          "run_darkmatter_pro_flow": {
             "evidence_only": true,
-            "id": "run-issues-14-15-16",
-            "intent_id": "intent:run-issues-14-15-16",
+            "id": "run_darkmatter_pro_flow",
+            "intent_id": "intent:run_darkmatter_pro_flow",
             "steps": [
               {
                 "action": "trajectory.record",
                 "custody_event_id": "event:4",
                 "observations": [
-                  "web/morphogenesis/workspace_substrate.js",
+                  "internal/server/cloud_connect.go",
+                  "internal/server/server.go",
+                  "internal/localgit/metadata.go",
                   "web/morphogenesis/workspace_shell.js",
-                  "web/morphogenesis/workspace_planar.js",
-                  "internal/scene/adapter.go",
-                  "web/morphogenesis/workspace_substrate.js",
+                  "internal/server/cloud_connect.go",
+                  "internal/server/cloud_connect_test.go",
+                  "internal/server/server.go",
+                  "internal/localgit/metadata.go",
+                  "internal/amnionbridge/todos.go",
+                  "internal/controlplane/controlplane.go",
+                  "web/morphogenesis/local_http_adapter.js",
                   "web/morphogenesis/workspace_shell.js",
-                  "web/morphogenesis/workspace_planar.js",
-                  "internal/scene/adapter.go",
-                  "web/morphogenesis/workspace_outcome_review.test.mjs",
-                  "web/morphogenesis/workspace_knowledge.test.mjs",
-                  "web/morphogenesis/investigation.test.mjs",
-                  "internal/scene/scene_test.go"
+                  "web/morphogenesis/workspace.css",
+                  "web/darkmatter-ui.test.mjs"
                 ],
                 "proof_refs": [
-                  "node-ui-test",
-                  "go-scene-test"
+                  "go_cloud_connect_tests",
+                  "node_ui_tests"
                 ],
                 "scope": [
-                  "root"
+                  "internal/server/cloud_connect.go,internal/server/server.go,internal/server/cloud_connect_test.go,internal/localgit/metadata.go,internal/amnionbridge/todos.go,internal/controlplane/controlplane.go,web/morphogenesis/local_http_adapter.js,web/morphogenesis/workspace_shell.js,web/morphogenesis/workspace.css,web/darkmatter-ui.test.mjs,.decapod/managed/specs/"
                 ],
                 "sequence": 4,
                 "validation_findings": []
@@ -218,29 +215,31 @@
       "declared_commands": [],
       "evidence": [],
       "inspected_files": [
-        "internal/scene/adapter.go",
-        "web/morphogenesis/workspace_planar.js",
-        "web/morphogenesis/workspace_shell.js",
-        "web/morphogenesis/workspace_substrate.js"
+        "internal/localgit/metadata.go",
+        "internal/server/cloud_connect.go",
+        "internal/server/server.go",
+        "web/morphogenesis/workspace_shell.js"
       ],
-      "intent_id": "intent:run-issues-14-15-16",
+      "intent_id": "intent:run_darkmatter_pro_flow",
       "modified_files": [
-        "internal/scene/adapter.go",
-        "internal/scene/scene_test.go",
-        "web/morphogenesis/investigation.test.mjs",
-        "web/morphogenesis/workspace_knowledge.test.mjs",
-        "web/morphogenesis/workspace_outcome_review.test.mjs",
-        "web/morphogenesis/workspace_planar.js",
-        "web/morphogenesis/workspace_shell.js",
-        "web/morphogenesis/workspace_substrate.js"
+        "internal/amnionbridge/todos.go",
+        "internal/controlplane/controlplane.go",
+        "internal/localgit/metadata.go",
+        "internal/server/cloud_connect.go",
+        "internal/server/cloud_connect_test.go",
+        "internal/server/server.go",
+        "web/darkmatter-ui.test.mjs",
+        "web/morphogenesis/local_http_adapter.js",
+        "web/morphogenesis/workspace.css",
+        "web/morphogenesis/workspace_shell.js"
       ],
       "repo_scope": [
-        "root"
+        "internal/server/cloud_connect.go,internal/server/server.go,internal/server/cloud_connect_test.go,internal/localgit/metadata.go,internal/amnionbridge/todos.go,internal/controlplane/controlplane.go,web/morphogenesis/local_http_adapter.js,web/morphogenesis/workspace_shell.js,web/morphogenesis/workspace.css,web/darkmatter-ui.test.mjs,.decapod/managed/specs/"
       ],
-      "run_id": "run-issues-14-15-16",
+      "run_id": "run_darkmatter_pro_flow",
       "schema_version": "1.1.0",
       "shortcut_risk_signals": [],
-      "task_id": "bugs_01ma52kv6tzkw1r6",
+      "task_id": "feat_01ma53zj3q1bdewx",
       "tool_calls": [],
       "unresolved_assumptions": []
     }
