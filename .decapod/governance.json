@@ -77,6 +77,11 @@
       "id": "local-team-sharing-all-workspaces-reconcile",
       "summary": "merge: reconcile origin/main (c44f092728b2) managed spec projections and governance journal",
       "input_digest": "sha256:ce8f01372be98c9e0999db5be1daa5a2b461cb5dc398130d0e2ea569b6d2a0c7"
+    },
+    {
+      "id": "local-team-sharing-all-workspaces-reviews",
+      "summary": "Bind the local team sharing reviews to the accepted workspace startup update.",
+      "input_digest": "sha256:3a5d123daf023ad761400dbfecec3772b81e04a96eed51b082fd4e872bbab70e"
     }
   ],
   "intents": {
@@ -124,25 +129,25 @@
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/ARCHITECTURE.md",
-          "reason": "The local disclosure keeps its own presentation and shares no terminal behavior. The accepted terminal client architecture is preserved.",
-          "reviewed_code_fingerprint": "e0297d6bc1136b0a24c80da5744d9cb126594a57fd930557972ac9350fd26649",
-          "reviewed_diff_fingerprint": "715b3b23dc4ca11e0b7088f23425d673e762fa463bd2637e97e5963c4d5c7ee5",
+          "reason": "The local sharing dialog and its adapter remain unchanged from the reviewed candidate. The accepted workspace startup behavior remains intact.",
+          "reviewed_code_fingerprint": "c75f7b9c70ab7a2860ba2759561314e86ebc09763e680b6898a6006c98c22e14",
+          "reviewed_diff_fingerprint": "f2b859c5e8de6922d5161a464ded4926b21e04894adb7cda1210bf62db82982d",
           "spec_material_hash": "c413f90051f64e9452bd08bead97e163de31702bf53969cea0f24f68c3d36a19"
         },
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/INTERFACES.md",
-          "reason": "The paid hosted workspace explanation changes copy only. The optional external interaction and terminal interfaces are preserved.",
-          "reviewed_code_fingerprint": "e0297d6bc1136b0a24c80da5744d9cb126594a57fd930557972ac9350fd26649",
-          "reviewed_diff_fingerprint": "715b3b23dc4ca11e0b7088f23425d673e762fa463bd2637e97e5963c4d5c7ee5",
-          "spec_material_hash": "3bd9572c848b67bed5388add2465e812aaa9c1c76ef24d653532ffac8ab4538e"
+          "reason": "The hosted workspace copy and explicit external link keep their prior behavior after startup begins in All Workspaces.",
+          "reviewed_code_fingerprint": "c75f7b9c70ab7a2860ba2759561314e86ebc09763e680b6898a6006c98c22e14",
+          "reviewed_diff_fingerprint": "f2b859c5e8de6922d5161a464ded4926b21e04894adb7cda1210bf62db82982d",
+          "spec_material_hash": "4ae21171fd3cf3dde1600ba5218d8772776df6a815d115a7de97e5ed6fb611eb"
         },
         {
           "disposition": "unchanged_with_reason",
           "path": ".decapod/managed/specs/SECURITY.md",
-          "reason": "The local copy does not change link scope, account conditions, terminal boundaries or repository disclosure.",
-          "reviewed_code_fingerprint": "e0297d6bc1136b0a24c80da5744d9cb126594a57fd930557972ac9350fd26649",
-          "reviewed_diff_fingerprint": "715b3b23dc4ca11e0b7088f23425d673e762fa463bd2637e97e5963c4d5c7ee5",
+          "reason": "The local disclosure and accepted startup retain their separate privacy boundaries. The fixed optional destination uses no selected workspace or account context.",
+          "reviewed_code_fingerprint": "c75f7b9c70ab7a2860ba2759561314e86ebc09763e680b6898a6006c98c22e14",
+          "reviewed_diff_fingerprint": "f2b859c5e8de6922d5161a464ded4926b21e04894adb7cda1210bf62db82982d",
           "spec_material_hash": "c07ba6bb45b32e2647ecb3fc173c756a484cdaa6056dd4eded2e8fb181b8c9a2"
         }
       ],
@@ -154,7 +159,7 @@
       ],
       "unknowns": [],
       "unresolved_contradictions": [],
-      "updated_at": "1797601564Z"
+      "updated_at": "1797604022Z"
     },
     "trajectory": {
       "active_boundaries": [
