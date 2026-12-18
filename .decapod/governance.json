@@ -42,6 +42,11 @@
       "id": "local-team-sharing-readme-reconcile",
       "summary": "merge: reconcile origin/main (39db203266bd) managed spec projections and governance journal",
       "input_digest": "sha256:9fd20e22873708d280ae1e6439bcbe18b5c536b5b2de2b33f9bbdb608b79ad77"
+    },
+    {
+      "id": "local-team-sharing-readme-reviews",
+      "summary": "Record current spec reviews against the accepted README and screenshot update.",
+      "input_digest": "sha256:bdc49c824882a9919d3060fdce3a1dd884d8acb922e26eeda7f3f1a256daef36"
     }
   ],
   "intents": {
@@ -89,25 +94,25 @@
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/ARCHITECTURE.md",
-          "reason": "The local HTTP adapter owns the fixed outbound destination; the renderer can still present the offline sample without it.",
-          "reviewed_code_fingerprint": "b80a5624cda5062456124915f7f347893ae55ed2a177355ed0467269f52ad484",
-          "reviewed_diff_fingerprint": "770677b8547fbb4ad1954bf930b45e90326875774ae15c3c54099ca8e6639f66",
+          "reason": "The local adapter still owns the optional outbound destination and the dialog uses its built-in offline sample.",
+          "reviewed_code_fingerprint": "74ed16fb06abc3723e5a8cf010d6fc39decd2de88777d40fe3a9dde6cc32c56c",
+          "reviewed_diff_fingerprint": "d1eea36566baa948ae6fd16a35dc85e9dad828f7a9aab6913790148e83c35fe9",
           "spec_material_hash": "c413f90051f64e9452bd08bead97e163de31702bf53969cea0f24f68c3d36a19"
         },
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/INTERFACES.md",
-          "reason": "The explicit navigation boundary and optional destination are covered by adapter-present and adapter-absent tests.",
-          "reviewed_code_fingerprint": "b80a5624cda5062456124915f7f347893ae55ed2a177355ed0467269f52ad484",
-          "reviewed_diff_fingerprint": "770677b8547fbb4ad1954bf930b45e90326875774ae15c3c54099ca8e6639f66",
+          "reason": "The local navigation boundary and optional fixed destination match the preserved client behavior.",
+          "reviewed_code_fingerprint": "74ed16fb06abc3723e5a8cf010d6fc39decd2de88777d40fe3a9dde6cc32c56c",
+          "reviewed_diff_fingerprint": "d1eea36566baa948ae6fd16a35dc85e9dad828f7a9aab6913790148e83c35fe9",
           "spec_material_hash": "8ae247b02c72fe5c1818f4dfeae9b9e3779f220f3f0fe663a326af724e24870d"
         },
         {
           "disposition": "unchanged_with_reason",
           "path": ".decapod/managed/specs/SECURITY.md",
-          "reason": "The local adapter supplies a constant public destination without using credentials or selected repository context. The offline renderer audit is unchanged.",
-          "reviewed_code_fingerprint": "b80a5624cda5062456124915f7f347893ae55ed2a177355ed0467269f52ad484",
-          "reviewed_diff_fingerprint": "770677b8547fbb4ad1954bf930b45e90326875774ae15c3c54099ca8e6639f66",
+          "reason": "The local adapter uses the fixed public link without selected context or credentials. The inherited guide and screenshot changes do not modify execution or sharing.",
+          "reviewed_code_fingerprint": "74ed16fb06abc3723e5a8cf010d6fc39decd2de88777d40fe3a9dde6cc32c56c",
+          "reviewed_diff_fingerprint": "d1eea36566baa948ae6fd16a35dc85e9dad828f7a9aab6913790148e83c35fe9",
           "spec_material_hash": "c07ba6bb45b32e2647ecb3fc173c756a484cdaa6056dd4eded2e8fb181b8c9a2"
         }
       ],
@@ -119,7 +124,7 @@
       ],
       "unknowns": [],
       "unresolved_contradictions": [],
-      "updated_at": "1797595675Z"
+      "updated_at": "1797599371Z"
     },
     "trajectory": {
       "active_boundaries": [
