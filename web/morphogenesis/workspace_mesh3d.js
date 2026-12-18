@@ -8167,6 +8167,41 @@ export function mountMesh3DView(containerEl, store, paneId, options = {}) {
     hudCtx.restore();
   }
 
+  let flightOrigin = null;
+  function flightScope() {
+    const pane = store.getPane(paneId);
+    return JSON.stringify([store.model?.repoKey, store.model?.headSha, pane?.sliceId, pane?.epochId, currentMode]);
+  }
+  function returnFromFlight() {
+    if (!flightOrigin || flightOrigin.scope !== flightScope()) return;
+    restoreCameraPose(flightOrigin.pose);
+    notifyCameraPreset(flightOrigin.preset);
+    flightOrigin = null;
+  }
+  function flyCamera(keys, dt) {
+    if (!keys || destroyed || inspectionDrag) return;
+    const held = key => Number(keys.has(key));
+    const x = held('right') - held('left'), y = held('up') - held('down');
+    const turn = held('cw') - held('ccw'), zoom = held('out') - held('in');
+    if (!(x || y || turn || zoom)) return;
+    const scope = flightScope();
+    if (flightOrigin?.scope !== scope) flightOrigin = { scope, pose: getCameraPose(), preset: activeCameraPresetId };
+    notifyCameraPreset(null);
+    const step = dt * (held('z') ? 0.22 : held('shift') ? 2.4 : 1);
+    const speed = cam.dist * 0.56 * step / Math.max(1, Math.hypot(x, y));
+    const c = Math.cos(cam.yaw), s = Math.sin(cam.yaw), q = Math.sin(cam.pitch);
+    cam.tTarget[0] += speed * (x * c - y * s * q);
+    cam.tTarget[1] += speed * y * Math.cos(cam.pitch);
+    cam.tTarget[2] -= speed * (x * s + y * c * q);
+    cam.tYaw += step * turn * 1.3;
+    if (zoom) {
+      const galaxy = currentMode === 'galaxy_constellation';
+      const far = galaxy ? Math.max(190, (galaxyLayout?.bounds?.radius || 40) * 4.4) : 135;
+      cam.tDist = clamp(cam.tDist * Math.exp(step * zoom * 1.35), galaxy ? 2 : 1.5, Math.max(far, cam.tDist));
+    }
+    if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) snapCamera();
+  }
+
   function renderFrame(ts) {
     if (destroyed) return;
     const dtRaw = lastRafTs > 0 ? (ts - lastRafTs) * 0.001 : 0.016;
@@ -8176,6 +8211,7 @@ export function mountMesh3DView(containerEl, store, paneId, options = {}) {
       fpsSmoothed = fpsSmoothed * 0.9 + (1 / dtRaw) * 0.1;
     }
 
+    flyCamera(options.flightInput?.(paneId), dt);
     updateCameraMatrices(dt);
     const timeSec = (ts - startTs) * 0.001;
     renderWebGL(timeSec, dt);
@@ -8965,6 +9001,7 @@ export function mountMesh3DView(containerEl, store, paneId, options = {}) {
   }
 
   function resetCamera() {
+    flightOrigin = null;
     if (destroyed) return;
     applyAutoFrame(false);
   }
@@ -9140,6 +9177,8 @@ export function mountMesh3DView(containerEl, store, paneId, options = {}) {
     focusGalaxyOrg,
     focusGalaxyStar,
     focusPrimitiveById,
+    flyCamera,
+    returnFromFlight,
     getCameraPose,
     restoreCameraPose,
     canFocusComponent: (record) => Boolean(componentFocusAnchor(record)),

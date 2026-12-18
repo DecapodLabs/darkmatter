@@ -112,6 +112,11 @@
       "id": "local-team-sharing-run-evidence-reviews",
       "summary": "Bind the local sharing reviews to the accepted run evidence rendering update.",
       "input_digest": "sha256:b3b58fb4cb6bfa7c7d68b01e864a2cb14d187e12ed2d410979e8ec4d1c7aa1a4"
+    },
+    {
+      "id": "local-team-sharing-flight-reconcile",
+      "summary": "merge: reconcile origin/main (8f64d04063f7) managed spec projections and governance journal",
+      "input_digest": "sha256:5d4056deddbf49809553438b205ea628ae9fe1ed58cead4b6be3a06f0ca0fd6b"
     }
   ],
   "intents": {

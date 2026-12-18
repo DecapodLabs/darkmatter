@@ -1232,3 +1232,43 @@ test('desktop settings work without an account and preserve the hosted settings 
     }
   });
 });
+
+test('flight pans instead of opening Amnion and restores the starting camera', async () => {
+  await withMockBrowser({ webgl2Factory: () => createFakeWebGL2Context() }, async ({ doc, win }) => {
+    win.matchMedia = () => ({ matches: true });
+    win.darkmatterDesktopBuild = '524';
+    const rootEl = doc.createElement('div');
+    doc.body.appendChild(rootEl);
+    const adapter = { ...createPreviewAdapter(), surface: 'local_desktop' };
+    const app = mountWorkspace({ rootEl, adapter });
+    try {
+      await app.booted;
+      const pose = () => app.getPaneMetrics().pane_1.cameraPose;
+      const key = (key, options = {}) => {
+        win.dispatchEvent({ type: 'keydown', key, ...options });
+        win.dispatchEvent({ type: 'keyup', key });
+      };
+      const initial = pose();
+      const panel = rootEl.querySelector('#amnion-backdrop');
+      key('a');
+      assert.ok(panel.classList.contains('hidden'));
+      assert.notDeepEqual(pose().target, initial.target);
+      key('q');
+      assert.notEqual(pose().yaw, initial.yaw);
+      key('ArrowUp');
+      assert.ok(pose().dist < initial.dist);
+      key('R', { shiftKey: true });
+      assert.deepEqual(pose(), initial);
+      doc.activeElement = doc.createElement('textarea');
+      key('a', { metaKey: true, preventDefault: () => assert.fail('Select All belongs to the editor') });
+      key('w');
+      assert.deepEqual(pose(), initial);
+      doc.activeElement = doc.body;
+      key('?');
+      assert.equal(rootEl.querySelector('.dm-build-label').textContent, 'Build 524');
+      key('Escape');
+      key('a', { metaKey: true });
+      assert.ok(!panel.classList.contains('hidden'));
+    } finally { app.destroy(); }
+  });
+});

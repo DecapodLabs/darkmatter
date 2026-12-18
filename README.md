@@ -26,6 +26,12 @@ Prefer the web? [Open Darkmatter](https://decapodlabs.ai/darkmatter/) and choose
 
 <p align="center"><em>Observatory Core · A synthetic project with 12 modules, 18 links and one circular dependency.</em></p>
 
+## Fly through the workspace
+
+Use **WASD** to pan, **Q / E** to orbit and **↑ / ↓** to zoom. Hold **Shift** for speed or **Z** for precision. **Shift + R** takes you back to the camera position where you started. Press **R** to frame the whole view.
+
+Press **⌘A** on the canvas to ask Amnion. In a text field, **⌘A** still selects all text. **?** shows the keyboard guide and the available build identifier.
+
 ## Why did a metrics change break the graph?
 
 Start with the two highlighted modules. Follow the arrow from `domain/graph` to `domain/metrics`. Now look for the arrow back.
