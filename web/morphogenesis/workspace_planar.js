@@ -1,4 +1,4 @@
-import { parseComparison, comparisonAnchor, matrixCellRecord, verificationFact } from './workspace_substrate.js';
+import { parseComparison, comparisonAnchor, resolveCustodyNavigationTarget, matrixCellRecord, verificationFact } from './workspace_substrate.js';
 
 
 
@@ -3482,17 +3482,50 @@ function createSourceView(containerEl, store, paneId) {
     }
   }
 
-  async function inspectComparison(data, row, button, panel) {
+  async function inspectComparison(data, row, button, panel, codeScroll = null, visitController = new AbortController()) {
     const token = loadingToken;
     const basis = store.getPaneSourceBasis(paneId);
     const source = store.model.raw.governance_scene?.source || {};
+    const cancelVisit = () => {
+      if (visitController && !visitController.signal.aborted) {
+        visitController.abort();
+      }
+    };
+    const savedViewport = {
+      scrollTop: codeScroll ? codeScroll.scrollTop : 0,
+      scrollLeft: codeScroll ? codeScroll.scrollLeft : 0,
+    };
     const candidates = [...(basis?.epoch?.contributions || []), ...store.model.contributions]
       .filter(c => c.source_rev === data.sha);
     const tasks = new Set(candidates.flatMap(c => [c.task_id,...(Array.isArray(c.task_ids) ? c.task_ids : [])]).filter(Boolean));
     const back = el('button','planar-pill-btn','Return to Source');
     back.type = 'button';
-    back.addEventListener('click',()=>{ panel.replaceChildren(); button.focus(); });
+    back.addEventListener('click',()=>{
+      cancelVisit();
+      panel.replaceChildren();
+      if (codeScroll) {
+        codeScroll.scrollTop = savedViewport.scrollTop;
+        codeScroll.scrollLeft = savedViewport.scrollLeft;
+      }
+      if (row) row.classList.add('focus-line');
+      button.focus();
+    });
+    const navCheck = resolveCustodyNavigationTarget({
+      repo: data.repository || data.repo_id || store.repoKey || '',
+      sha: data.sha || '',
+      parentSha: data.parent_sha ?? '',
+      treeSha: data.tree_sha || '',
+      path: data.path || '',
+      file: row?.dataset?.path || '',
+      hunk: row?.dataset?.hunk || '',
+      side: row?.dataset?.side || '',
+      number: Number(row?.dataset?.line || 0),
+    });
     panel.replaceChildren(back,el('span','source-reader-meta','Commit associations · line authorship unestablished'));
+    if (!navCheck.ok) {
+      panel.appendChild(el('p','gov-item-body',navCheck.error));
+      return;
+    }
     if (!tasks.size) panel.appendChild(el('p','gov-item-body','No recorded task association.'));
     for (const task of tasks) {
       const open = el('button','planar-pill-btn',task);
@@ -3503,22 +3536,25 @@ function createSourceView(containerEl, store, paneId) {
       let latest = 0;
       const read = async () => {
         const request = ++latest;
+        const activeController = visitController;
+        if (!activeController || activeController.signal.aborted) return;
         body.replaceChildren(el('span','gov-item-body','Reading historical custody…'));
         const result = await store.fetchGovernanceTrajectory('task::'+task,{
           source_rev:data.sha, parent_sha:data.parent_sha, tree_sha:data.tree_sha,
           organization_id:source.organization_id, governance_watermark:source.watermark || source.governance_watermark,
-          signal:diffRequest?.signal,
+          signal:activeController.signal,
         });
-        if (request !== latest || token !== loadingToken || !owns(basis) || !canReadSource() || !body.isConnected) return;
+        if (activeController.signal.aborted || request !== latest || token !== loadingToken || !owns(basis) || !canReadSource() || !body.isConnected) return;
         body.replaceChildren();
         const fact = (key,value) => body.appendChild(el('p','gov-item-body',key+' · '+value));
         if (result.status !== 'observed') { fact('Historical decision',result.status); return; }
         const d = result.decision;
+        fact('Task revision',`task ${d.task_id} · rev ${d.task_revision} · fence gen ${d.fencing_generation}`);
+        fact('Original intent',`v${d.instruction_version} · ${d.instruction_text || 'Text withheld · '+d.instruction_digest}`);
+        fact('Execution',`${d.agent_id} · attempt ${d.attempt_id} · ${d.executed_at}`);
         fact('Decision',d.decision_id+' · '+d.issued_at);
-        fact('Original instruction v'+d.instruction_version,d.instruction_text || 'Text withheld · '+d.instruction_digest);
         fact('Scope',d.operation+' · '+d.resource);
         fact('Granting Contributor',d.issuer_id);
-        fact('Executing agent',d.agent_id+' · '+d.attempt_id);
         if (d.reviewer_id) fact('Reviewer',d.reviewer_id);
         if (d.committer_id) fact('Committer',d.committer_id);
         if (d.revoked_at) fact('Revoked',d.revoked_at);
@@ -3530,6 +3566,7 @@ function createSourceView(containerEl, store, paneId) {
       open.addEventListener('click',read);
       if (tasks.size === 1) await read();
     }
+    return cancelVisit;
   }
 
   function renderDiffContent(data, title) {
@@ -3576,29 +3613,39 @@ function createSourceView(containerEl, store, paneId) {
     const panel = el('div','comparison-custody');
     reader.appendChild(panel);
     const pane = store.getPane(paneId);
+    let cancelActiveVisit = null;
     let restored;
-    for (const {line,style,gutter:gutterText,side,number,oldPath,newPath} of parseComparison(data)) {
+    for (const {line,style,gutter:gutterText,side,number,oldPath,newPath,hunk} of parseComparison(data)) {
       const row = el('div', 'code-line ' + style);
       if (side && number && (side === 'old' ? oldPath : newPath)) {
         row.dataset.side = side;
         row.dataset.line = String(number);
         row.dataset.path = side === 'old' ? oldPath : newPath;
+        if (hunk) row.dataset.hunk = hunk;
         const file = row.dataset.path;
         const button = el('button','planar-pill-btn comparison-open','Custody');
         button.type = 'button';
         const select = () => {
-          pane.comparison = comparisonAnchor({sha:data.sha,treeSha:data.tree_sha,parentSha:data.parent_sha,path:data.path || '',offset,side,number,file});
+          pane.comparison = comparisonAnchor({
+            sha:data.sha,treeSha:data.tree_sha,parentSha:data.parent_sha,
+            path:data.path || '',offset,side,number,file,
+            ...(hunk ? {hunk} : {}),
+          });
           for (const other of codeScroll.querySelectorAll('.focus-line')) other.classList.remove('focus-line');
           row.classList.add('focus-line');
         };
         row.addEventListener('click',() => {
+          if (cancelActiveVisit) { cancelActiveVisit(); cancelActiveVisit = null; }
           panel.replaceChildren();
           select();
         });
         button.addEventListener('click',event=>{
           event.stopPropagation();
+          if (cancelActiveVisit) { cancelActiveVisit(); cancelActiveVisit = null; }
           select();
-          inspectComparison(data,row,button,panel);
+          const controller = new AbortController();
+          cancelActiveVisit = () => controller.abort();
+          inspectComparison(data,row,button,panel,codeScroll,controller);
         });
         const saved = pane.comparison;
         if (saved && saved.side === side && saved.number === number && saved.file === file) {

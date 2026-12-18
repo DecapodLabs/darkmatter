@@ -5524,13 +5524,15 @@ export function mountWorkspace({
     }
 
 
-    if (gt.decisions.length > 0 || gt.knowledge.length > 0 || gt.riskZones.length > 0 || gt.actionWitnesses.length > 0) {
+    const reqDedupes = Array.isArray(gt.requestDedupes) ? gt.requestDedupes : [];
+    const impactItems = Array.isArray(gt.decisionImpact?.items) ? gt.decisionImpact.items : [];
+    if (gt.decisions.length > 0 || gt.knowledge.length > 0 || gt.riskZones.length > 0 || gt.actionWitnesses.length > 0 || reqDedupes.length > 0 || impactItems.length > 0) {
       const dDet = el('details', 'gov-mini-details');
-      dDet.open = Boolean(rec.primitive_kind === 'governance_decision');
+      dDet.open = Boolean(rec.primitive_kind === 'governance_decision' || gt.decisionImpact?.affected_count > 0);
       dDet.appendChild(el(
         'summary',
         'gov-mini-summary',
-        `Decisions & Memory (${gt.decisions.length} decisions · ${gt.knowledge.length} advisory · ${gt.actionWitnesses.length} witnesses)`,
+        `Decisions & Memory (${gt.decisions.length} decisions · ${gt.knowledge.length} advisory · ${gt.actionWitnesses.length} witnesses${reqDedupes.length > 0 ? ` · ${reqDedupes.length} dedupe acks` : ''})`,
       ));
       for (const dec of gt.decisions.slice(0, 5)) {
         const card = el('div', 'gov-item-card');
@@ -5543,6 +5545,54 @@ export function mountWorkspace({
         if (dec.rationale) card.appendChild(el('p', 'gov-item-body', dec.rationale));
         dDet.appendChild(card);
       }
+      if (impactItems.length > 0) {
+        const impactWrap = el('div', 'gov-item-card');
+        impactWrap.setAttribute('data-gov-decision-impact', 'true');
+        const di = gt.decisionImpact;
+        impactWrap.appendChild(el(
+          'div',
+          'gov-subline',
+          `Rule-Change Reassessment (${di.affected_count} needs recheck · ${di.unaffected_count} valid · ${di.rechecked_count} rechecked · ${di.unknown_count} unknown${di.inaccessible_count > 0 ? ` · ${di.inaccessible_count} inaccessible` : ''})`,
+        ));
+        for (const item of impactItems.slice(0, 6)) {
+          const row = el('div', 'gov-item-card');
+          row.setAttribute('data-reassessment-id', item.id);
+          row.setAttribute('data-reassessment-status', item.reassessment_status);
+          const top = el('div', 'gov-item-top');
+          top.appendChild(el('span', 'gov-item-title', item.restricted ? `${item.id} (restricted)` : (item.label || item.id)));
+          const pillCls = item.reassessment_status === 'needs_recheck_changed_requirement'
+            ? 'is-warn'
+            : (item.reassessment_status === 'inaccessible' || item.reassessment_status === 'unknown'
+              ? 'is-danger'
+              : 'is-ok');
+          top.appendChild(el('span', `gov-pill ${pillCls}`, item.reassessment_status));
+          row.appendChild(top);
+          if (!item.restricted) {
+            const orig = item.original_decision;
+            const revShort = orig.revision_sha ? orig.revision_sha.slice(0, 8) : 'unpinned';
+            row.appendChild(el(
+              'div',
+              'gov-subline mono',
+              `Original: ${orig.result} @ ${revShort} (${orig.evidence_refs.length} evidence ref${orig.evidence_refs.length === 1 ? '' : 's'})`,
+            ));
+            if (item.adopted_rules.length > 0) {
+              const ruleText = item.adopted_rules.map((r) => `${r.rule_id}@${r.version || 'restricted'}`).join(', ');
+              row.appendChild(el('div', 'gov-subline mono', `Adopted rule: ${ruleText}`));
+            }
+            if (item.latest_recheck) {
+              row.appendChild(el(
+                'div',
+                'gov-subline mono',
+                `Fresh check: ${item.latest_recheck.result} (original result preserved)`,
+              ));
+            }
+          } else {
+            row.appendChild(el('div', 'gov-subline', 'Details protected: inaccessible rule or decision record.'));
+          }
+          impactWrap.appendChild(row);
+        }
+        dDet.appendChild(impactWrap);
+      }
       for (const kn of gt.knowledge.slice(0, 3)) {
         dDet.appendChild(el('div', 'gov-subline', `Advisory (${kn.authority}): ${kn.title}`));
       }
@@ -5550,7 +5600,14 @@ export function mountWorkspace({
         dDet.appendChild(el('div', 'gov-subline warn', `Risk Zone: ${rz.label}${rz.subtitle ? ` (${rz.subtitle})` : ''}`));
       }
       for (const aw of gt.actionWitnesses.slice(0, 3)) {
-        dDet.appendChild(el('div', 'gov-subline mono', `Action Witness: ${aw.action} · ${aw.status}${aw.receipt_id ? ` · ${aw.receipt_id}` : ''}`));
+        const awLine = el('div', 'gov-subline mono', `Action Witness: ${aw.action} · ${aw.status}${aw.receipt_id ? ` · ${aw.receipt_id}` : ''}`);
+        awLine.setAttribute('data-witness-kind', 'action_witness');
+        dDet.appendChild(awLine);
+      }
+      for (const rd of reqDedupes.slice(0, 3)) {
+        const rdLine = el('div', 'gov-subline mono', `Request Dedupe (acknowledgement only, not an action witness): ${rd.action} · ${rd.status}${rd.receipt_id ? ` · ${rd.receipt_id}` : ''}`);
+        rdLine.setAttribute('data-witness-kind', 'request_dedupe');
+        dDet.appendChild(rdLine);
       }
       sec.appendChild(dDet);
     }
