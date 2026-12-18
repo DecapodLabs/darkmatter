@@ -139,10 +139,60 @@ export function createLocalHttpAdapter({ baseUrl = '', fetchImpl = null } = {}) 
       }, signal);
     },
 
-    async fetchCommitDiff({ repoId, sha, path, offset, signal } = {}) {
+    async fetchCommitDiff({ repoId, sha, parentSha = '', path, offset, signal } = {}) {
       return getJSON('/api/codebase/v1/diff', {
         repo: repoParam(repoId),
-        sha, path, offset,
+        sha, parent: parentSha || undefined, path, offset,
+      }, signal);
+    },
+
+    async fetchGitRefs({ repoId, signal } = {}) {
+      return getJSON('/api/codebase/v1/git/refs', {
+        repo: repoParam(repoId),
+      }, signal);
+    },
+
+    async fetchRepoHead({ repoId, signal } = {}) {
+      const refs = await getJSON('/api/codebase/v1/git/refs', {
+        repo: repoParam(repoId),
+      }, signal);
+      if (!refs || refs.error) return refs;
+      return {
+        sha: refs.head_sha || '',
+        short_sha: refs.head_short_sha || '',
+        branch: refs.default_branch || '',
+      };
+    },
+
+    async fetchGitCommits({ repoId, ref = '', page = 1, perPage = 25, signal } = {}) {
+      return getJSON('/api/codebase/v1/git/commits', {
+        repo: repoParam(repoId),
+        ref: ref || undefined,
+        page,
+        per_page: perPage,
+      }, signal);
+    },
+
+    async fetchGitCommit({ repoId, ref = '', signal } = {}) {
+      return getJSON('/api/codebase/v1/git/commit', {
+        repo: repoParam(repoId),
+        ref,
+      }, signal);
+    },
+
+    async fetchGitTree({ repoId, rev = '', path = '', signal } = {}) {
+      return getJSON('/api/codebase/v1/git/tree', {
+        repo: repoParam(repoId),
+        rev: rev || undefined,
+        path: path || undefined,
+      }, signal);
+    },
+
+    async fetchTrackedContext({ repoId, rev = '', parentSha = '', signal } = {}) {
+      return getJSON('/api/codebase/v1/tracked-context', {
+        repo: repoParam(repoId),
+        rev: rev || undefined,
+        parent: parentSha || undefined,
       }, signal);
     },
 

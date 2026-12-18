@@ -2,6 +2,7 @@
   "schema_version": "1.0.0",
   "baseline": {
     "accepted_commit": "020b8328e2ec1cd86e66bf043cae4f01ccd30cf3",
+    "release": "v5.2.5",
     "unresolved": {
       "claim:client-readiness": {
         "falsifier": "Any failed command, missing required coverage, private payload or misrepresented preview",
@@ -17,43 +18,29 @@
     }
   },
   "change": {
-    "id": "change_01MA518QHTZ0AX0S923QDWQ0X9",
+    "id": "change_01MA51RSEWKQEVPY9XD8TXV6W1",
     "base_commit": "020b8328e2ec1cd86e66bf043cae4f01ccd30cf3",
     "target_base": "origin/main"
   },
-  "claims": {
-    "guide-release": {
-      "statement": "Desktop info indicates a pending upgrade with a brief summary and the requested button, without allowing an unattended web install",
-      "falsifier": "Hosted control, unsolicited request, missing badge or incorrect button",
-      "status": "supported",
-      "proof_refs": [
-        "web/morphogenesis/workspace_webgl_fallback.test.mjs"
-      ]
-    },
-    "mac-update": {
-      "statement": "Only a newer verified Homebrew release is eligible and restart is explicit",
-      "falsifier": "Unsolicited launch, stale version, lost launch options, uncontrolled download or interruption of an unrelated process",
-      "status": "supported",
-      "proof_refs": [
-        "cmd/darkmatter/desktop_resume_test.go",
-        "desktop/macos/test-updates.sh"
-      ]
-    }
-  },
   "checkpoints": [
     {
-      "id": "mac-update",
-      "summary": "Fetch compatible Homebrew releases and restart the Mac workspace on Command-R",
-      "input_digest": "sha256:5a667a8302bbfcaa32e9d1094ac3cad3281be17dbcdff6697afe1d94f8632e9c"
+      "id": "cp_dm_17_18",
+      "summary": "Implement Darkmatter #17 (header revision to Source + consolidated Git controls) and #18 (tracked .decapod historical context)",
+      "input_digest": "sha256:bdfdbbe4251a3adace0435dea4cfa50810695355247f5dbcef7ce7d2f35bb8d3"
     },
     {
-      "id": "guide-release",
-      "summary": "Show release notes and the restart shortcut in the information guide",
-      "input_digest": "sha256:576857181de10857d7aff032aaafc1007f5cc586cef1a1fef89c38c8155db26a"
+      "id": "cp_dm_17_18_merge",
+      "summary": "Merge origin/main (#55) and refresh specs for Darkmatter #17 and #18",
+      "input_digest": "sha256:794653ed8c1f5eb7ae4b08271bc457d95e84da7706edf079337282873afd8b5d"
+    },
+    {
+      "id": "cp_dm_17_18_reviews",
+      "summary": "Bind canonical spec reviews to merged diff fingerprint for Darkmatter #17 and #18",
+      "input_digest": "sha256:c05830baef3a51fd9df41a04d99b431519855fbaa2edba3995ae9a2e29401768"
     }
   ],
   "intents": {
-    "intent:change_01MA518QHTZ0AX0S923QDWQ0X9": {
+    "intent:change_01MA51RSEWKQEVPY9XD8TXV6W1": {
       "acceptance_criteria": [],
       "assumptions": [],
       "boundaries": [
@@ -63,14 +50,14 @@
         "root"
       ],
       "created_sequence": 1,
-      "id": "intent:change_01MA518QHTZ0AX0S923QDWQ0X9",
+      "id": "intent:change_01MA51RSEWKQEVPY9XD8TXV6W1",
       "instruction_origin": {
         "source_ref": "caller:unverified"
       },
       "out_of_scope": [],
       "proof_requirements": [],
-      "raw_intent": "Check for Homebrew updates and relaunch Darkmatter from Command-R",
-      "refined_intent": "Check for Homebrew updates and relaunch Darkmatter from Command-R",
+      "raw_intent": "Implement Darkmatter #17 (header commit to Source) and #18 (tracked Decapod context at selected revision)",
+      "refined_intent": "Implement Darkmatter #17 (header commit to Source) and #18 (tracked Decapod context at selected revision)",
       "status": "refined",
       "updated_sequence": 3
     }
@@ -83,229 +70,101 @@
       },
       "deferred_questions": [],
       "human_questions": [],
-      "intent": "Fetch compatible Homebrew releases, keep a persistent badge on the desktop information guide with a brief change summary and ⌘+R button, and launch the verified replacement on explicit approval. Preserve air gap and session scope.",
+      "intent": "Promote #estate-rev into a standalone interactive Source button, consolidate Git ref/SHA/history/tree/multi-parent diff/refresh/recovery controls in Source, and render tracked .decapod historical governance context at the selected revision in Spacetime and Custody without treating untracked DBs as proof.",
       "phases": [],
-      "proof_hooks": [],
+      "proof_hooks": [
+        "decapod validate"
+      ],
       "schema_version": "1.1.0",
       "spec_reviews": [
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/ARCHITECTURE.md",
-          "reason": "The desktop and CLI coordinate a separate, version checked replacement process.",
-          "reviewed_code_fingerprint": "967bcfb96d97231a8f4299e2070f5c1f097e19ece3ac1320674abd32d065f821",
-          "reviewed_diff_fingerprint": "ef808d342b98a99fb67d7450d782caf2a8c60b63feb3072d52d5a9483c614519",
-          "spec_material_hash": "2a82ef4694b7d32b197111f6c1ced64bf003425ffc424dbd66cdd4d7d2073804"
+          "reason": "Documented git_browser.go, tracked_context.go, and multi-parent diff support in workspace_inspect.go.",
+          "reviewed_code_fingerprint": "630f7d44d8068c57074e679224bb49793b30943029f47b3759bad7fc32536172",
+          "reviewed_diff_fingerprint": "6f874a6472c8d2a8daa0432ff93bcf5fb8737ac8461d909ab546df5343f504df",
+          "spec_material_hash": "3835e6f095bff07d5299bf75d530a2143edf3425461e0da26c5fed799a82b544"
         },
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/INTERFACES.md",
-          "reason": "Describe the update menu, information guide, queued Command-R and session transition.",
-          "reviewed_code_fingerprint": "967bcfb96d97231a8f4299e2070f5c1f097e19ece3ac1320674abd32d065f821",
-          "reviewed_diff_fingerprint": "ef808d342b98a99fb67d7450d782caf2a8c60b63feb3072d52d5a9483c614519",
-          "spec_material_hash": "fed0c3bb1a2e3fdfecae2bef2d659d62e7c5bbb42419d8fae145f0a0d2b833c4"
+          "reason": "Documented /api/codebase/v1/git/* and /api/codebase/v1/tracked-context endpoints, #estate-rev button, and Source/Spacetime/Custody UI.",
+          "reviewed_code_fingerprint": "630f7d44d8068c57074e679224bb49793b30943029f47b3759bad7fc32536172",
+          "reviewed_diff_fingerprint": "6f874a6472c8d2a8daa0432ff93bcf5fb8737ac8461d909ab546df5343f504df",
+          "spec_material_hash": "a6dbbe09f941011db2e4039ef5342d4d2b6d3bb02d5f14b0d37504db72b56fee"
         },
         {
-          "disposition": "updated",
+          "disposition": "unchanged_with_reason",
           "path": ".decapod/managed/specs/OPERATIONS.md",
-          "reason": "Specify eligibility, test commands and failure recovery through the existing installation.",
-          "reviewed_code_fingerprint": "967bcfb96d97231a8f4299e2070f5c1f097e19ece3ac1320674abd32d065f821",
-          "reviewed_diff_fingerprint": "ef808d342b98a99fb67d7450d782caf2a8c60b63feb3072d52d5a9483c614519",
+          "reason": "No deployment, packaging, or runtime service boundary changes.",
+          "reviewed_code_fingerprint": "630f7d44d8068c57074e679224bb49793b30943029f47b3759bad7fc32536172",
+          "reviewed_diff_fingerprint": "6f874a6472c8d2a8daa0432ff93bcf5fb8737ac8461d909ab546df5343f504df",
           "spec_material_hash": "7e323c18717ca73ac31abb269d31dde138c465c64308ee2523120db8dd9c5e4c"
         },
         {
-          "disposition": "updated",
+          "disposition": "unchanged_with_reason",
           "path": ".decapod/managed/specs/SECURITY.md",
-          "reason": "Isolate package manager environment, require a compatible recipe and suppress automatic checks in restricted launch contexts.",
-          "reviewed_code_fingerprint": "967bcfb96d97231a8f4299e2070f5c1f097e19ece3ac1320674abd32d065f821",
-          "reviewed_diff_fingerprint": "ef808d342b98a99fb67d7450d782caf2a8c60b63feb3072d52d5a9483c614519",
+          "reason": "All new Git and tracked-context reads are strictly read-only, reject ambiguous revisions and invalid parents, exclude untracked DBs, and never infer authorization.",
+          "reviewed_code_fingerprint": "630f7d44d8068c57074e679224bb49793b30943029f47b3759bad7fc32536172",
+          "reviewed_diff_fingerprint": "6f874a6472c8d2a8daa0432ff93bcf5fb8737ac8461d909ab546df5343f504df",
           "spec_material_hash": "7dc61dc96a51fb40960b17c8494ae4f9f085d62865d7c8d8f19d3f7c7d3e5ce4"
         }
       ],
       "state": "APPROVED",
       "stop_conditions": [],
-      "title": "Mac release handoff",
+      "title": "Implement Darkmatter #17 (header commit to Source) and #18 (tracked Decapod context at selected revision)",
       "todo_ids": [
-        "code_01ma5180q08sqp0z"
+        "feat_01ma51qcmn4rgchc"
       ],
       "unknowns": [],
       "unresolved_contradictions": [],
-      "updated_at": "1797613722Z"
+      "updated_at": "1797614293Z"
     },
     "trajectory": {
       "active_boundaries": [
-        "Apple silicon Homebrew and verified local network policy only. No arbitrary install paths or untrusted web commands.",
-        "Current claimed task and isolated work branch",
-        "Fetch only from the existing clean official Homebrew tap for compatible releases. Do not replace the running app until explicit user action."
+        "Current claimed task and isolated work branch"
       ],
-      "artifact_hash": "sha256:7e85d0d880e847a66a2406349f5b5babaeab3a4d1559e82df6d1617b0b6988f2",
-      "checks": [
-        {
-          "name": "browser",
-          "status": "passed"
-        },
-        {
-          "name": "mac-selection",
-          "status": "passed"
-        },
-        {
-          "name": "release-selection",
-          "status": "passed"
-        },
-        {
-          "name": "swift-typecheck",
-          "status": "passed"
-        }
-      ],
+      "artifact_hash": "sha256:c54ca89b971f978db5eb886b15d7aacef3fe6accc987a9e5945d9c8f6eeae396",
+      "checks": [],
       "current_phase": "intent",
       "custody": {
         "events": [
           {
             "event_id": "event:2",
-            "intent_id": "intent:change_01MA518QHTZ0AX0S923QDWQ0X9",
+            "intent_id": "intent:change_01MA51RSEWKQEVPY9XD8TXV6W1",
             "kind": "created",
             "sequence": 2
           },
           {
             "event_id": "event:3",
-            "intent_id": "intent:change_01MA518QHTZ0AX0S923QDWQ0X9",
+            "intent_id": "intent:change_01MA51RSEWKQEVPY9XD8TXV6W1",
             "kind": "refined",
             "sequence": 3
-          },
-          {
-            "detail": "trajectory:branch_01MA518QNK71YC6EN1PPY8YCZX",
-            "event_id": "event:4",
-            "intent_id": "intent:change_01MA518QHTZ0AX0S923QDWQ0X9",
-            "kind": "trajectory_step_recorded",
-            "sequence": 4
-          },
-          {
-            "detail": "trajectory:branch_01MA518QNK71YC6EN1PPY8YCZX",
-            "event_id": "event:5",
-            "intent_id": "intent:change_01MA518QHTZ0AX0S923QDWQ0X9",
-            "kind": "trajectory_step_recorded",
-            "sequence": 5
-          },
-          {
-            "detail": "trajectory:branch_01MA518QNK71YC6EN1PPY8YCZX",
-            "event_id": "event:6",
-            "intent_id": "intent:change_01MA518QHTZ0AX0S923QDWQ0X9",
-            "kind": "trajectory_step_recorded",
-            "sequence": 6
           }
         ],
         "knowledge_candidates": [],
-        "next_sequence": 6,
+        "next_sequence": 3,
         "schema_version": "1.1.0",
-        "trajectories": {
-          "branch_01MA518QNK71YC6EN1PPY8YCZX": {
-            "evidence_only": true,
-            "id": "branch_01MA518QNK71YC6EN1PPY8YCZX",
-            "intent_id": "intent:change_01MA518QHTZ0AX0S923QDWQ0X9",
-            "steps": [
-              {
-                "action": "trajectory.record",
-                "custody_event_id": "event:4",
-                "observations": [
-                  "desktop/macos/DarkmatterApp.swift",
-                  "cmd/darkmatter/main.go"
-                ],
-                "proof_refs": [],
-                "scope": [
-                  "root"
-                ],
-                "sequence": 4,
-                "validation_findings": []
-              },
-              {
-                "action": "trajectory.record",
-                "custody_event_id": "event:5",
-                "observations": [
-                  "README.md",
-                  "desktop/macos/DarkmatterApp.swift",
-                  "desktop/macos/test-updates.sh",
-                  "cmd/darkmatter/main.go",
-                  "cmd/darkmatter/desktop_resume_test.go",
-                  "Swift type checking and offline selection tests passed for stable version ordering, recipe mutation, unchanged digest, unsupported flags and air gap. Exact package handoff is a separate release check."
-                ],
-                "proof_refs": [
-                  "mac-selection",
-                  "swift-typecheck"
-                ],
-                "scope": [
-                  "Also allowlist desktop launch options in cmd/darkmatter/startDesktopPresentation to preserve selected paths and read-only mode without copying arbitrary process arguments. No credential or login changes.",
-                  "Mac desktop, tests and release documentation",
-                  "root"
-                ],
-                "sequence": 5,
-                "validation_findings": [
-                  "Future package availability and active user state are outside offline selection coverage."
-                ]
-              },
-              {
-                "action": "trajectory.record",
-                "custody_event_id": "event:6",
-                "observations": [
-                  "desktop/macos/DarkmatterApp.swift",
-                  "web/morphogenesis/workspace_shell.js",
-                  "web/morphogenesis/workspace.css",
-                  "web/morphogenesis/workspace_webgl_fallback.test.mjs",
-                  "Eight WebKit and Chromium cases, 222 Node tests, Swift typecheck and modeled tap upgrade passed. First candidate stale at recheck. Revalidate guide revision independently."
-                ],
-                "proof_refs": [
-                  "browser",
-                  "release-selection"
-                ],
-                "scope": [
-                  "Add desktop-only update state to the existing view guide in workspace_shell.js, workspace.css and mounted regression tests. Independent web actions cannot install releases.",
-                  "Also allowlist desktop launch options in cmd/darkmatter/startDesktopPresentation to preserve selected paths and read-only mode without copying arbitrary process arguments. No credential or login changes.",
-                  "Mac desktop, tests and release documentation",
-                  "root"
-                ],
-                "sequence": 6,
-                "validation_findings": []
-              }
-            ]
-          }
-        }
+        "trajectories": {}
       },
       "declared_commands": [],
       "destination": "pull request",
-      "evidence": [
-        "Eight WebKit and Chromium cases, 222 Node tests, Swift typecheck and modeled tap upgrade passed. First candidate stale at recheck. Revalidate guide revision independently.",
-        "Swift type checking and offline selection tests passed for stable version ordering, recipe mutation, unchanged digest, unsupported flags and air gap. Exact package handoff is a separate release check."
-      ],
-      "inspected_files": [
-        "cmd/darkmatter/main.go",
-        "desktop/macos/DarkmatterApp.swift"
-      ],
-      "intent_id": "intent:change_01MA518QHTZ0AX0S923QDWQ0X9",
-      "modified_files": [
-        "README.md",
-        "cmd/darkmatter/desktop_resume_test.go",
-        "cmd/darkmatter/main.go",
-        "desktop/macos/DarkmatterApp.swift",
-        "desktop/macos/test-updates.sh",
-        "web/morphogenesis/workspace.css",
-        "web/morphogenesis/workspace_shell.js",
-        "web/morphogenesis/workspace_webgl_fallback.test.mjs"
-      ],
+      "evidence": [],
+      "inspected_files": [],
+      "intent_id": "intent:change_01MA51RSEWKQEVPY9XD8TXV6W1",
+      "modified_files": [],
       "next_transitions": [
         "Refine plan and declare falsifiable checks"
       ],
       "repo_scope": [
-        "Add desktop-only update state to the existing view guide in workspace_shell.js, workspace.css and mounted regression tests. Independent web actions cannot install releases.",
-        "Also allowlist desktop launch options in cmd/darkmatter/startDesktopPresentation to preserve selected paths and read-only mode without copying arbitrary process arguments. No credential or login changes.",
-        "Mac desktop, tests and release documentation",
         "root"
       ],
-      "run_id": "branch_01MA518QNK71YC6EN1PPY8YCZX",
+      "run_id": "branch_01MA51RSKR7ME60K3GRQM86B11",
       "schema_version": "1.1.0",
       "shortcut_risk_signals": [],
-      "task_id": "code_01ma5180q08sqp0z",
+      "task_id": "feat_01ma51qcmn4rgchc",
       "tool_calls": [],
-      "unresolved_assumptions": [
-        "Future package availability and active user state are outside offline selection coverage."
-      ]
+      "unresolved_assumptions": []
     }
   }
 }

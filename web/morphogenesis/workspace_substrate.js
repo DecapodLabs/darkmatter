@@ -4723,9 +4723,11 @@ export class WorkspaceStore {
     this._epochRequests = new WeakMap();
     this.sourceCache = new Map();
     this._sourceVisits = new Map();
+    this._sourceRevisionFocus = new Map();
     this._experimentVisits = new Map();
     this._sourceReplay = null;
     this.diffCache = new Map();
+    this.trackedContextCache = new Map();
     this.symbolCache = new Map();
     this.savedInvestigations = [];
     this.amnionHistory = [];
@@ -7107,6 +7109,8 @@ export class WorkspaceStore {
       this.sourceCache.clear();
       this.symbolCache.clear();
       this.diffCache.clear();
+      this.trackedContextCache.clear();
+      this._sourceRevisionFocus.clear();
       this.hoveredSubject = null;
       this.selectedRecord = null;
       this.selectedSubject = null;
@@ -8051,6 +8055,200 @@ export class WorkspaceStore {
     return this._sourceVisits.get(paneId) || null;
   }
 
+  openSourceRevision({ rev = '', branch = '', path = '', line = 1, parentSha = '', fromPaneId = null, mode = '' } = {}) {
+    if (!this.model) return { error: 'No repository loaded.' };
+    const cleanRev = String(rev || '').trim();
+    const cleanBranch = String(branch || '').trim();
+    const cleanPath = String(path || '').trim();
+    const cleanParent = String(parentSha || '').trim();
+    const cleanLine = Math.max(1, Number(line) || 1);
+    const originPane = this.getPane(fromPaneId || this.activePaneId) || this.panes[0];
+    if (!originPane) return { error: 'No active workspace pane.' };
+
+    const existingSource = this.panes.find((p) => p.representation === 'source');
+    let targetPaneId = existingSource?.paneId || null;
+    let openedNew = false;
+
+    if (!targetPaneId) {
+      const freeId = ['pane_1', 'pane_2', 'pane_3'].find((id) => !this.getPane(id));
+      if (freeId) {
+        targetPaneId = freeId;
+        this.panes = [...this.panes, {
+          paneId: freeId,
+          sliceId: originPane.sliceId,
+          epochId: originPane.epochId,
+          fieldId: originPane.fieldId,
+          representation: 'source',
+        }];
+        openedNew = true;
+      } else {
+        targetPaneId = originPane.paneId;
+        this.setPaneRepresentation(targetPaneId, 'source');
+      }
+    }
+
+    const focus = {
+      rev: cleanRev || this.getPaneSourceBasis(targetPaneId)?.revision || this.model.headSha || '',
+      branch: cleanBranch || this.model.defaultBranch || '',
+      path: cleanPath,
+      line: cleanLine,
+      parentSha: cleanParent,
+      mode: mode || (cleanPath ? 'files' : 'diffs'),
+      ts: Date.now(),
+    };
+    this._sourceRevisionFocus.set(targetPaneId, focus);
+    this.activePaneId = targetPaneId;
+    if (openedNew) this._emit('pane_split', { paneId: targetPaneId });
+    this._emit('source_revision_focus', { paneId: targetPaneId, focus });
+    return { paneId: targetPaneId, focus, openedNew };
+  }
+
+  getSourceRevisionFocus(paneId) {
+    return this._sourceRevisionFocus.get(paneId) || null;
+  }
+
+  clearSourceRevisionFocus(paneId) {
+    this._sourceRevisionFocus.delete(paneId);
+  }
+
+  async fetchGitRefs({ signal } = {}) {
+    const repoId = this.repoKey;
+    const sequence = this._loadSequence;
+    const fn = this._adapterMethod('fetchGitRefs');
+    if (this.loading || !fn) return { error: 'Git ref browsing is unavailable for this workspace.' };
+    try {
+      const data = await fn({ repoId, signal });
+      if (signal?.aborted || sequence !== this._loadSequence || this.repoKey !== repoId) {
+        return { error: 'Ref list superseded.' };
+      }
+      return data || { error: 'Git refs unavailable.' };
+    } catch (err) {
+      return { error: err?.message || 'Unable to load Git refs.' };
+    }
+  }
+
+  async fetchRepoHead({ signal } = {}) {
+    const repoId = this.repoKey;
+    const sequence = this._loadSequence;
+    const fn = this._adapterMethod('fetchRepoHead');
+    if (this.loading || !fn) return { error: 'Live head refresh is unavailable for this workspace.' };
+    try {
+      const data = await fn({ repoId, signal });
+      if (signal?.aborted || sequence !== this._loadSequence || this.repoKey !== repoId) {
+        return { error: 'Head refresh superseded.' };
+      }
+      return data || { error: 'Live head unavailable.' };
+    } catch (err) {
+      return { error: err?.message || 'Unable to refresh repository head.' };
+    }
+  }
+
+  async fetchGitCommits({ ref = '', page = 1, perPage = 25, signal } = {}) {
+    const repoId = this.repoKey;
+    const sequence = this._loadSequence;
+    const fn = this._adapterMethod('fetchGitCommits');
+    if (this.loading || !fn) return { error: 'Git commit history is unavailable for this workspace.' };
+    try {
+      const data = await fn({ repoId, ref, page, perPage, signal });
+      if (signal?.aborted || sequence !== this._loadSequence || this.repoKey !== repoId) {
+        return { error: 'Commit list superseded.' };
+      }
+      return data || { error: 'Commit history unavailable.' };
+    } catch (err) {
+      return { error: err?.message || 'Unable to load Git commits.' };
+    }
+  }
+
+  async fetchGitCommit({ ref = '', signal } = {}) {
+    const repoId = this.repoKey;
+    const sequence = this._loadSequence;
+    const cleanRef = String(ref || '').trim();
+    if (!cleanRef) return { error: 'Enter a commit SHA, branch, or tag to inspect.' };
+    const fn = this._adapterMethod('fetchGitCommit');
+    if (this.loading || !fn) return { error: 'Commit lookup is unavailable for this workspace.' };
+    try {
+      const data = await fn({ repoId, ref: cleanRef, signal });
+      if (signal?.aborted || sequence !== this._loadSequence || this.repoKey !== repoId) {
+        return { error: 'Commit lookup superseded.' };
+      }
+      if (data?.error) return { error: data.error, code: data.code || '' };
+      if (!data?.sha || !FULL_SHA.test(data.sha)) {
+        return { error: 'Requested revision could not be resolved to an exact commit.' };
+      }
+      return data;
+    } catch (err) {
+      return { error: err?.message || 'Unable to resolve requested revision.' };
+    }
+  }
+
+  async fetchGitTree({ rev = '', path = '', signal } = {}) {
+    const repoId = this.repoKey;
+    const sequence = this._loadSequence;
+    const fn = this._adapterMethod('fetchGitTree');
+    if (this.loading || !fn) return { error: 'Tree browsing is unavailable for this workspace.' };
+    try {
+      const data = await fn({ repoId, rev, path, signal });
+      if (signal?.aborted || sequence !== this._loadSequence || this.repoKey !== repoId) {
+        return { error: 'Tree listing superseded.' };
+      }
+      return data || { error: 'Tree listing unavailable.' };
+    } catch (err) {
+      return { error: err?.message || 'Unable to load repository tree.' };
+    }
+  }
+
+  async resetGitAccess() {
+    this.sourceCache.clear();
+    this.diffCache.clear();
+    this.trackedContextCache.clear();
+    const fn = this._adapterMethod('resetGitAccess');
+    if (!fn) return { ok: false, error: 'Access recovery is unavailable in this workspace.' };
+    try {
+      const res = await fn({ repoId: this.repoKey });
+      this._emit('git_access_reset', { repoId: this.repoKey });
+      return res || { ok: true };
+    } catch (err) {
+      return { ok: false, error: err?.message || 'Unable to reset Git access.' };
+    }
+  }
+
+  async fetchTrackedContext(rev = '', { parentSha = '', signal } = {}) {
+    const repoId = this.repoKey;
+    const sequence = this._loadSequence;
+    const targetRev = String(rev || this.pinnedRevision || this.model?.headSha || '').trim();
+    const cleanParent = String(parentSha || '').trim();
+    const fn = this._adapterMethod('fetchTrackedContext');
+    if (this.loading || !fn) {
+      return {
+        unavailable: true,
+        error: 'Tracked historical context is unavailable in this workspace.',
+        untracked_db_excluded: true,
+        authoritative_for_authorization: false,
+      };
+    }
+    const key = `${repoId}:${sequence}:${targetRev}:${cleanParent}`;
+    if (this.trackedContextCache.has(key)) return this.trackedContextCache.get(key);
+    try {
+      const data = await fn({ repoId, rev: targetRev, parentSha: cleanParent, signal });
+      if (signal?.aborted || sequence !== this._loadSequence || this.repoKey !== repoId) {
+        return { error: 'Tracked context superseded.' };
+      }
+      if (!data || data.error) return data || { error: 'Unable to load tracked context.' };
+      const normalized = Object.freeze({
+        ...data,
+        untracked_db_excluded: data.untracked_db_excluded !== false,
+        authoritative_for_authorization: false,
+      });
+      if (this.trackedContextCache.size >= 16) {
+        this.trackedContextCache.delete(this.trackedContextCache.keys().next().value);
+      }
+      this.trackedContextCache.set(key, normalized);
+      return normalized;
+    } catch (err) {
+      return { error: err?.message || 'Unable to load tracked context.' };
+    }
+  }
+
   getPaneSourceBasis(paneId) {
     if (this.loading) return null;
     const pane = this.getPane(paneId);
@@ -8219,7 +8417,7 @@ export class WorkspaceStore {
     }
     if (data?.error) return {error:data.error};
     const root = data?.comparison === 'root' && data.parent_sha === '';
-    const first = data?.comparison === 'first_parent' && FULL_SHA.test(data.parent_sha) && data.parent_sha !== sha;
+    const first = (data?.comparison === 'first_parent' || data?.comparison === 'selected_parent') && FULL_SHA.test(data.parent_sha) && data.parent_sha !== sha;
     if (data?.sha !== sha || data.repo_id !== repoId || (!root && !first) ||
         (data.repository && this.model?.repository && data.repository !== this.model.repository) ||
         !FULL_SHA.test(data.tree_sha) || (tree != null && data.tree_sha !== tree) ||

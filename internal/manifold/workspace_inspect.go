@@ -294,9 +294,10 @@ type WorkspaceSourceResponse struct {
 }
 
 type WorkspaceDiffResponse struct {
-	RepoID        string `json:"repo_id"`
-	ParentSHA     string `json:"parent_sha"`
-	TreeSHA       string `json:"tree_sha"`
+	RepoID        string   `json:"repo_id"`
+	ParentSHA     string   `json:"parent_sha"`
+	Parents       []string `json:"parents,omitempty"`
+	TreeSHA       string   `json:"tree_sha"`
 	Comparison    string `json:"comparison"`
 	Path          string `json:"path"`
 	Offset        int    `json:"offset"`
@@ -1612,9 +1613,18 @@ func focusedRename(ctx context.Context, gr *gitRunner, parent, commit, path stri
 }
 
 func ReadWorkspaceDiffPage(ctx context.Context, repoRoot, sha, path string, offset int) (WorkspaceDiffResponse, error) {
+	return ReadWorkspaceDiffPageWithParent(ctx, repoRoot, sha, "", path, offset)
+}
+
+func ReadWorkspaceDiffPageWithParent(ctx context.Context, repoRoot, sha, parentSha, path string, offset int) (WorkspaceDiffResponse, error) {
 	var result WorkspaceDiffResponse
 	if err := ValidateWorkspaceSHA(sha); err != nil {
 		return result, err
+	}
+	if parentSha != "" {
+		if err := ValidateWorkspaceSHA(parentSha); err != nil {
+			return result, err
+		}
 	}
 	if path != "" {
 		if err := ValidateWorkspacePath(path); err != nil {
@@ -1637,12 +1647,31 @@ func ReadWorkspaceDiffPage(ctx context.Context, repoRoot, sha, path string, offs
 	if err != nil || len(fields) == 0 {
 		return result, ErrWorkspaceNotFound
 	}
-	result = WorkspaceDiffResponse{SchemaVersion: WorkspaceDiffSchemaVersion, Repository: gr.detectRepoName(ctx), SHA: id, TreeSHA: fields[0], Comparison: "root", Path: path, Offset: offset}
+	parents := fields[1:]
+	result = WorkspaceDiffResponse{SchemaVersion: WorkspaceDiffSchemaVersion, Repository: gr.detectRepoName(ctx), SHA: id, TreeSHA: fields[0], Parents: parents, Comparison: "root", Path: path, Offset: offset}
 	args := []string{"-c", "core.quotePath=false", "diff-tree", "--root", "--no-commit-id", "-r", "--find-renames", "--unified=2", "--patch", "--no-ext-diff", "--no-textconv", "--no-color"}
-	if len(fields) > 1 {
-		result.ParentSHA = fields[1]
+	if parentSha != "" {
+		matchedParent := ""
+		for _, candidate := range parents {
+			if candidate == parentSha {
+				matchedParent = candidate
+				break
+			}
+		}
+		if matchedParent == "" {
+			return WorkspaceDiffResponse{}, ErrWorkspaceNotFound
+		}
+		result.ParentSHA = matchedParent
+		if len(parents) > 0 && matchedParent == parents[0] {
+			result.Comparison = "first_parent"
+		} else {
+			result.Comparison = "selected_parent"
+		}
+		args = append(args, matchedParent)
+	} else if len(parents) > 0 {
+		result.ParentSHA = parents[0]
 		result.Comparison = "first_parent"
-		args = append(args, fields[1])
+		args = append(args, parents[0])
 	}
 	args = append(args, id, "--")
 	if path != "" {
