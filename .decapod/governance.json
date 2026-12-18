@@ -41,6 +41,11 @@
       "id": "native-desktop-docs",
       "summary": "merge: reconcile origin/main (3cdbf7bd657c) managed spec projections and governance journal",
       "input_digest": "sha256:69bcccc48833d4b37916487e0df68892b9ba8672f91c2eb432476dfd8d641282"
+    },
+    {
+      "id": "terminal-guide",
+      "summary": "Document keyboard investigation in the terminal workspace",
+      "input_digest": "sha256:8bcb1dc374ef3678ae7ddb06b7f29ebb0a36882842ad7ad67b7953bdd98211f7"
     }
   ],
   "intents": {
@@ -83,32 +88,32 @@
           "disposition": "unchanged_with_reason",
           "path": ".decapod/managed/specs/ARCHITECTURE.md",
           "reason": "The terminal renderer uses the existing read-only Model and projection. No new source or authority boundary.",
-          "reviewed_code_fingerprint": "0dc791c22b9b23cccd6286316bebdac48ff538feb986444a4d86b44110300d47",
-          "reviewed_diff_fingerprint": "5792f655e997ee291b57f680b244726e122e69a09b39e8c2388eead660173f6b",
+          "reviewed_code_fingerprint": "57fd8f82adce9f6608c62c4e471f113265288ad630319c2fce06fc2e05f11585",
+          "reviewed_diff_fingerprint": "a6e81a75e3f2b8871a5f2c780541a1c117ec72736c2dbf14b5824e6285152449",
           "spec_material_hash": "e66ab5868158a1a0a33f43044901b4e6b8fc59227954bca550b58c987b41a184"
         },
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/INTERFACES.md",
           "reason": "Described keyboard controls, interactive terminal detection, narrow layout and the deterministic output boundary.",
-          "reviewed_code_fingerprint": "0dc791c22b9b23cccd6286316bebdac48ff538feb986444a4d86b44110300d47",
-          "reviewed_diff_fingerprint": "5792f655e997ee291b57f680b244726e122e69a09b39e8c2388eead660173f6b",
+          "reviewed_code_fingerprint": "57fd8f82adce9f6608c62c4e471f113265288ad630319c2fce06fc2e05f11585",
+          "reviewed_diff_fingerprint": "a6e81a75e3f2b8871a5f2c780541a1c117ec72736c2dbf14b5824e6285152449",
           "spec_material_hash": "28de245aeceedc4481ee319839feca7f172149727980d9932bd323568754f313"
         },
         {
           "disposition": "unchanged_with_reason",
           "path": ".decapod/managed/specs/OPERATIONS.md",
           "reason": "Go module dependencies and licenses are pinned with existing build and launch procedures. No new service or environment is required.",
-          "reviewed_code_fingerprint": "0dc791c22b9b23cccd6286316bebdac48ff538feb986444a4d86b44110300d47",
-          "reviewed_diff_fingerprint": "5792f655e997ee291b57f680b244726e122e69a09b39e8c2388eead660173f6b",
-          "spec_material_hash": "e48de13494766b0cd8959514dc4dc7f44043803473f766e3f79887f38d55e056"
+          "reviewed_code_fingerprint": "57fd8f82adce9f6608c62c4e471f113265288ad630319c2fce06fc2e05f11585",
+          "reviewed_diff_fingerprint": "a6e81a75e3f2b8871a5f2c780541a1c117ec72736c2dbf14b5824e6285152449",
+          "spec_material_hash": "efea9597f3c20d82f40697b040632e7e5d53f458c41f76fa8475742f3181f97d"
         },
         {
           "disposition": "unchanged_with_reason",
           "path": ".decapod/managed/specs/SECURITY.md",
           "reason": "Sanitize repository text before styling and constrain displayed widths. Terminal actions remain read-only. Tests include terminal escape input.",
-          "reviewed_code_fingerprint": "0dc791c22b9b23cccd6286316bebdac48ff538feb986444a4d86b44110300d47",
-          "reviewed_diff_fingerprint": "5792f655e997ee291b57f680b244726e122e69a09b39e8c2388eead660173f6b",
+          "reviewed_code_fingerprint": "57fd8f82adce9f6608c62c4e471f113265288ad630319c2fce06fc2e05f11585",
+          "reviewed_diff_fingerprint": "a6e81a75e3f2b8871a5f2c780541a1c117ec72736c2dbf14b5824e6285152449",
           "spec_material_hash": "c07ba6bb45b32e2647ecb3fc173c756a484cdaa6056dd4eded2e8fb181b8c9a2"
         }
       ],
@@ -120,7 +125,7 @@
       ],
       "unknowns": [],
       "unresolved_contradictions": [],
-      "updated_at": "1797600556Z"
+      "updated_at": "1797600594Z"
     },
     "trajectory": {
       "active_boundaries": [
