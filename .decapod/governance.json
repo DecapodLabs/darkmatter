@@ -35,6 +35,11 @@
       "id": "path-review",
       "summary": "Restrict Go test lookup to a dedicated directory of verified standalone tools.",
       "input_digest": "sha256:ebf398ca919c3a694f1254f0fe24e71f3367c4c26fce5f759326d0d8d3419468"
+    },
+    {
+      "id": "refresh-v5",
+      "summary": "Refresh the generated manifest after toolchain review.",
+      "input_digest": "sha256:a4c310a578abe5f1653d9d7ddcc404ed24df87756e988633e4a8712870e78696"
     }
   ],
   "intents": {
