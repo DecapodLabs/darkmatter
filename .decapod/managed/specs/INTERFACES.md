@@ -100,7 +100,7 @@ Inspection frames in `web/morphogenesis/workspace_substrate.js` belong to a repo
 
 ## Codebase Attestation
 
-- Repository signal fingerprint: `0254f06435f842a255d0fb7d03cf7034b034a32084c904bfa7eac05d6e5980de`
+- Repository signal fingerprint: `89703250d68a791c60fa51434b581372894a2123ef59c9c21775b96ae701fc96`
 - Significant implementation surfaces: `.github/` (1 files), `README.md/` (1 files), `cmd/` (3 files), `desktop/` (1 files), `go.mod/` (1 files), `go.sum/` (1 files), `internal/` (268 files), `tests/` (2 files), `web/` (63 files)
 - Refreshed from the current codebase by `decapod rpc --op specs.refresh`
 <!-- decapod:codebase-attestation:end -->
@@ -124,3 +124,9 @@ The desktop Settings panel groups local folder and appearance actions, session f
   - `GET /api/amnion/v1/stashed?repo=<optional>` -> `{ items: StashedIntent[] }`.
 - **DOM & Keyboard Contracts (`web/morphogenesis/workspace_shell.js`):** `#dm-amnion-route-btn`, `#dm-amnion-route-panel`, `#dm-route-harness-select`, `#dm-route-model-select`, `#dm-route-apply-btn`, `#dm-route-reset-btn`, `#dm-amnion-minimize-btn`, `#dm-stashed-tray`, `#btn-stashed-tray`, `#stashed-tray-count`, `#popover-stashed-tray`, and global `Alt+Space` voice hotkey.
 - **Permanent Regression Proof:** `internal/amnionbridge/routing_test.go` and `web/morphogenesis/workspace_webgl_fallback.test.mjs` (23/23 passing, enforcing zero `localStorage` and zero U+2014 em-dashes).
+
+## Top-Right Keybindings Removal & `loadingRepoKey` Contract
+
+- **`WorkspaceStore.getState()`:** Exposes `loadingRepoKey: string | null`.
+- **Settings DOM contract:** `[data-settings-action="keybindings"]` opens `#shortcuts-backdrop`; `#btn-shortcuts` is no longer rendered in `pill-top-right`.
+- **Regression test:** `web/morphogenesis/workspace_webgl_fallback.test.mjs` asserts `#btn-shortcuts` absence, Settings keybindings launcher, and exact `Loading DecapodLabs/beta…` text while loading a second repo.

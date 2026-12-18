@@ -1043,7 +1043,6 @@ function buildWorkspaceSkeleton(doc, rootEl) {
       mk('button', { id: 'btn-pro-discovery-dismiss', className: 'dm-pro-pill-dismiss', type: 'button', 'aria-label': 'Dismiss Darkmatter Pro notice', text: '\u00d7' }),
     ]),
     mk('button', { id: 'btn-host-menu', className: 'util-btn util-icon-btn hidden', type: 'button', 'aria-label': 'Settings', 'data-tip': 'Settings' }, [mkSvg(ICONS.cog)]),
-    mk('button', { id: 'btn-shortcuts', className: 'util-btn util-icon-btn', type: 'button', 'aria-haspopup': 'dialog', 'aria-expanded': 'false', 'aria-label': 'Keyboard shortcuts', 'data-tip': 'Shortcuts (?)' }, [mkSvg(ICONS.help)]),
   ]));
 
   app.appendChild(mk('div', { className: 'float-pill pill-bottom-center', role: 'toolbar', 'aria-label': 'View Switcher and Amnion' }, [
@@ -6014,6 +6013,18 @@ export function mountWorkspace({
       popoverHostMenu.appendChild(team);
       }
     }
+    const kbSec = el('div', 'pop-section');
+    kbSec.appendChild(el('div', 'pop-label', 'Controls'));
+    const kbBtn = el('button', 'host-menu-item', 'Keybindings & Shortcuts (?)');
+    kbBtn.type = 'button';
+    kbBtn.setAttribute('data-settings-action', 'keybindings');
+    kbBtn.addEventListener('click', () => {
+      openHostMenu(false);
+      openShortcuts(true);
+    });
+    kbSec.appendChild(kbBtn);
+    popoverHostMenu.appendChild(kbSec);
+
     if (orgActions.length > 0) {
       const orgSec = el('div', 'pop-section');
       orgSec.appendChild(el('div', 'pop-label', 'Organizations'));
@@ -12571,7 +12582,19 @@ export function mountWorkspace({
 
     loadingVeil.classList.toggle('hidden', !snap.loading);
     if (snap.loading) {
-      const repoName = store.estate.find((r) => r.repo_key === snap.repoKey)?.repository || snap.repoKey || 'repository';
+      const targetKey = String(meta?.repoKey || snap.loadingRepoKey || snap.repoKey || '').trim();
+      const constellationRepos = typeof store.getConstellationRepos === 'function' ? store.getConstellationRepos() : [];
+      const estateRepos = Array.isArray(store.estate) ? store.estate : [];
+      const matchRepo = (list) => list.find((r) => r && (
+        r.repo_key === targetKey ||
+        r.id === targetKey ||
+        r.repo_id === targetKey ||
+        r.project_id === targetKey ||
+        r.repository === targetKey ||
+        r.github_slug === targetKey
+      ));
+      const matched = matchRepo(constellationRepos) || matchRepo(estateRepos);
+      const repoName = matched?.repository || matched?.github_slug || matched?.label || matched?.name || targetKey || 'repository';
       loadingText.textContent = `Loading ${repoName}\u2026`;
     }
 
