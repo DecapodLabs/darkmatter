@@ -219,3 +219,27 @@ func TestSQLiteAdapterRealLocalScanBenchmark13Repos(t *testing.T) {
 	}
 	t.Logf("Scanned and verified %d real local Decapod repositories strictly read-only with 0 errors.", len(repos))
 }
+
+func TestMacScanPreference(t *testing.T) {
+	home := t.TempDir()
+	pref := filepath.Join(home, "Library", "Application Support", "Darkmatter", "scan-root")
+	if err := os.MkdirAll(filepath.Dir(pref), 0700); err != nil {
+		t.Fatal(err)
+	}
+	fallback := filepath.Join(home, "src")
+	if got := macScanDir(home); got != fallback {
+		t.Fatal(got)
+	}
+	for _, value := range []string{"", "../relative", "/broken\x00value", "/Volumes/Work, Projects"} {
+		if err := os.WriteFile(pref, []byte(value), 0600); err != nil {
+			t.Fatal(err)
+		}
+		want := fallback
+		if value == "/Volumes/Work, Projects" {
+			want = value
+		}
+		if got := macScanDir(home); got != want {
+			t.Fatalf("got %q, want %q", got, want)
+		}
+	}
+}

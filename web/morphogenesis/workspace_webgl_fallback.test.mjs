@@ -1164,3 +1164,52 @@ test('an explicit desktop project still opens its own mesh', async () => {
     } finally { app.destroy(); }
   });
 });
+
+test('desktop settings work without an account and preserve the hosted settings handler', async () => {
+  await withMockBrowser({ webgl2Factory: () => createFakeWebGL2Context() }, async ({ doc, win }) => {
+    for (const surface of ['local_desktop', 'cloud_hosted']) {
+      const rootEl = doc.createElement('div');
+      doc.body.appendChild(rootEl);
+      const app = mountWorkspace({ rootEl, adapter: { ...createPreviewAdapter(), surface } });
+      try {
+        await app.booted;
+        const gear = rootEl.querySelector('#btn-host-menu');
+        const menu = rootEl.querySelector('#popover-host-menu');
+        const local = surface === 'local_desktop';
+        assert.equal(gear.classList.contains('hidden'), !local);
+        win.dispatchEvent({ type: 'darkmatter:settings' });
+        assert.equal(menu.classList.contains('hidden'), !local);
+        if (local) {
+          const theme = app.store.theme;
+          const labels = app.store.getViewFilters('mesh').labelMode;
+          menu.querySelectorAll('.host-menu-item')[0].click();
+          assert.notEqual(app.store.theme, theme);
+          gear.click();
+          menu.querySelectorAll('.host-menu-item')[1].click();
+          assert.notEqual(app.store.getViewFilters('mesh').labelMode, labels);
+          gear.click();
+          let returned = false;
+          gear.focus = () => { returned = true; };
+          win.dispatchEvent({ type: 'keydown', key: 'Escape' });
+          assert.ok(returned);
+          assert.ok(menu.classList.contains('hidden'));
+          assert.equal(app.store.scaleMode, 'galaxy');
+          const messages = [];
+          win.webkit = { messageHandlers: { chooseProjectFolder: { postMessage: (v) => messages.push(v) } } };
+          gear.click();
+          const choose = menu.querySelectorAll('.host-menu-item')[0];
+          assert.equal(choose.getAttribute('data-host-action'), 'local_scan_root');
+          choose.click();
+          assert.deepEqual(messages, [null], 'no page-supplied path');
+        } else {
+          let count = 0;
+          app.setHostMenuActions([{ id: 'open_settings', label: 'Settings', onSelect: () => count++ }]);
+          win.dispatchEvent({ type: 'darkmatter:settings' });
+          assert.equal(count, 0);
+          gear.click();
+          assert.equal(count, 1);
+        }
+      } finally { app.destroy(); }
+    }
+  });
+});

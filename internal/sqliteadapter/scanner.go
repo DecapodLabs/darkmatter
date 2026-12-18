@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"runtime"
 	"sort"
 	"strings"
 )
@@ -21,6 +22,22 @@ func DefaultScanDir() string {
 	home, err := os.UserHomeDir()
 	if err != nil || strings.TrimSpace(home) == "" {
 		return ""
+	}
+	if runtime.GOOS == "darwin" {
+		return macScanDir(home)
+	}
+	return filepath.Join(home, "src")
+}
+
+// Keep a saved root as one path, including commas. A disconnected drive
+// must not silently cause a different folder to be scanned.
+func macScanDir(home string) string {
+	pref := filepath.Join(home, "Library", "Application Support", "Darkmatter", "scan-root")
+	info, err := os.Lstat(pref)
+	if err == nil && info.Mode().IsRegular() && info.Size() <= 4096 {
+		if raw, err := os.ReadFile(pref); err == nil && filepath.IsAbs(string(raw)) && !strings.ContainsRune(string(raw), 0) {
+			return string(raw)
+		}
 	}
 	return filepath.Join(home, "src")
 }

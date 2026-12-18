@@ -82,6 +82,11 @@
       "id": "local-team-sharing-all-workspaces-reviews",
       "summary": "Bind the local team sharing reviews to the accepted workspace startup update.",
       "input_digest": "sha256:3a5d123daf023ad761400dbfecec3772b81e04a96eed51b082fd4e872bbab70e"
+    },
+    {
+      "id": "local-team-sharing-settings-reconcile",
+      "summary": "merge: reconcile origin/main (a8fca10bf2c8) managed spec projections and governance journal",
+      "input_digest": "sha256:b676da373cdc46c8947b7e5699b9e13143ebc5a58433812cd3ac509d65e0a3c4"
     }
   ],
   "intents": {
