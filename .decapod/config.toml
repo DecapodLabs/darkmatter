@@ -4,7 +4,7 @@ schema_version = "1.0.0"
 declared_sources = []
 
 [custody]
-isolation = "container"
+isolation = "worktree"
 
 [governance]
 approval_categories = ["destructive_operations"]
@@ -64,7 +64,7 @@ required = true
 architecture_direction = "A pure Go loopback server in cmd/darkmatter and internal/server embeds the browser workspace from web/embed.go. Keep inspection read-only, retain revision identity across views and enforce hosted permissions at the service boundary."
 backend = "local"
 base_branch = "main"
-container_workspaces = true
+container_workspaces = false
 done_criteria = "Build and test the client, verify a read-only demonstration, and inspect the published file set for private material."
 external_tracker = false
 product_name = "darkmatter"
