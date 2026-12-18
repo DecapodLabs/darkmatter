@@ -1525,3 +1525,62 @@ test('#62 Streamlined Amnion routing override (4 canonical harnesses), Alt+Space
     },
   );
 });
+
+test('Top-right bar omits ? button (keybindings live in Settings) and Loading veil displays exact clicked target project name', async () => {
+  await withMockBrowser(
+    { webgl2Factory: () => createFakeWebGL2Context({ linkOk: true }) },
+    async ({ doc, win }) => {
+      const rootEl = doc.createElement('div');
+      doc.body.appendChild(rootEl);
+      const testRepos = [
+        { id: 'repo-alpha', repo_key: 'repo-alpha', repository: 'DecapodLabs/alpha', name: 'DecapodLabs/alpha' },
+        { id: 'repo-beta', repo_key: 'repo-beta', repository: 'DecapodLabs/beta', name: 'DecapodLabs/beta' },
+      ];
+      const adapter = {
+        ...createPreviewAdapter(),
+        surface: 'local_desktop',
+        fetchRepositories: async () => ({ repositories: testRepos }),
+        fetchEstate: async () => ({ repositories: testRepos }),
+      };
+      const origLoad = adapter.fetchManifold?.bind(adapter);
+      let releaseSecondLoad = null;
+      if (origLoad) {
+        adapter.fetchManifold = async (arg) => {
+          const repoId = typeof arg === 'string' ? arg : (arg?.repoId || arg?.repoKey || '');
+          if (repoId === 'repo-beta') {
+            await new Promise((r) => { releaseSecondLoad = r; });
+          }
+          return origLoad(arg);
+        };
+      }
+      const app = await mountWorkspace({
+        rootEl,
+        adapter,
+        theme: 'dark',
+        repositories: testRepos,
+      });
+      await app.booted;
+      try {
+        // 1. Top-right bar omits #btn-shortcuts; Settings exposes Keybindings & Shortcuts
+        assert.equal(rootEl.querySelector('#btn-shortcuts'), null, 'top-right bar does not render standalone ? button');
+        const btnHost = rootEl.querySelector('#btn-host-menu');
+        btnHost.click();
+        const kbBtn = rootEl.querySelector('[data-settings-action="keybindings"]');
+        assert.ok(kbBtn, 'Settings menu exposes Keybindings & Shortcuts action');
+        kbBtn.click();
+        assert.ok(!rootEl.querySelector('#shortcuts-backdrop').classList.contains('hidden'), 'Keybindings action opens shortcuts dialog');
+        win.dispatchEvent({ type: 'keydown', key: 'Escape' });
+
+        // 2. Loading a second project displays the clicked target repo name (NEVER the previous repo)
+        const loadPromise = app.store.loadRepo('repo-beta');
+        const loadingText = rootEl.querySelector('#loading-text');
+        assert.equal(loadingText.textContent, 'Loading DecapodLabs/beta\u2026', 'Loading veil shows clicked target project name instead of previous repo');
+        if (releaseSecondLoad) releaseSecondLoad();
+        await loadPromise.catch(() => {});
+      } finally {
+        if (releaseSecondLoad) releaseSecondLoad();
+        app.destroy();
+      }
+    },
+  );
+});

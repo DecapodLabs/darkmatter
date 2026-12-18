@@ -64,7 +64,7 @@ When an Observer or a user lacking a required capability activates a restricted 
 
 ## Codebase Attestation
 
-- Repository signal fingerprint: `0254f06435f842a255d0fb7d03cf7034b034a32084c904bfa7eac05d6e5980de`
+- Repository signal fingerprint: `89703250d68a791c60fa51434b581372894a2123ef59c9c21775b96ae701fc96`
 - Significant implementation surfaces: `.github/` (1 files), `README.md/` (1 files), `cmd/` (3 files), `desktop/` (1 files), `go.mod/` (1 files), `go.sum/` (1 files), `internal/` (268 files), `tests/` (2 files), `web/` (63 files)
 - Refreshed from the current codebase by `decapod rpc --op specs.refresh`
 <!-- decapod:codebase-attestation:end -->
@@ -81,3 +81,8 @@ When an Observer or a user lacking a required capability activates a restricted 
 - **Intelligence-first primary routing (zero keyword heuristics):** Every spoken or typed prompt is dispatched straight to the repository's primary orchestrator inside a structured `darkmatter.orchestration_envelope.v1` containing raw `user_prompt`, `fallback_chain` (`primary -> secondary -> tertiary` from `.decapod/config.toml` `[agent.routing]`), `available_harnesses` (`antigravity`, `claude`, `codex`, `pincher` for NVIDIA NIM & OSS), and ordered `recent_intents` so inference itself handles inline harness requests (`"with antigravity"`) and natural follow-ups (`"following up on 3 prompts ago"`).
 - **Streamlined Amnion prompt + `Alt+Space` global voice hotkey:** Replaces crowded chat-log clutter with a focused prompt launcher, inline active route pill with local per-repo override (persisted loopback-only, zero `localStorage`), and `Alt+Space` hands-free voice dispatch without opening the popup.
 - **macOS-dock-style Stashed Activity Tray (`#dm-stashed-tray`):** Surfaces concise `prompt -> ack -> (question) -> result` cards with one-click `Status`, `Wrap up / Hand off`, and safe inline auth / API-key recovery prompts when a provider returns `401`/`403`.
+
+## Top-Right Bar Simplification & Accurate Project Loading Label
+
+- **Drop standalone `?` from top-right bar:** Removes `#btn-shortcuts` from the top-right utility bar in `web/morphogenesis/workspace_shell.js` and exposes `Keybindings & Shortcuts (?)` inside Settings (`popoverHostMenu`) while preserving the `?` keyboard shortcut.
+- **Accurate `"Loading <project>…"` veil label:** `WorkspaceStore` (`web/morphogenesis/workspace_substrate.js`) tracks `loadingRepoKey` when `loadRepo(key)` begins, and `workspace_shell.js` resolves the target repository display name from `meta.repoKey || snap.loadingRepoKey` across both `store.getConstellationRepos()` and `store.estate` so zooming into and clicking a project always displays the exact clicked project name instead of the previously active repository.

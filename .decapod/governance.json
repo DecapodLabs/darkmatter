@@ -1,7 +1,7 @@
 {
   "schema_version": "1.0.0",
   "baseline": {
-    "accepted_commit": "5b73b9cc9aad4f5d249752a59faba1a3a989b697",
+    "accepted_commit": "03591e602a8e7986ae6f85de51da2dbd72fdf96b",
     "unresolved": {
       "claim:client-readiness": {
         "falsifier": "Any failed command, missing required coverage, private payload or misrepresented preview",
@@ -17,35 +17,29 @@
     }
   },
   "change": {
-    "id": "change_01MA5G9X69NDWZ9NHSC4MA9BYQ",
-    "base_commit": "5b73b9cc9aad4f5d249752a59faba1a3a989b697",
+    "id": "change_01MA5JF2DFJN9PE7WCV1KA90BB",
+    "base_commit": "03591e602a8e7986ae6f85de51da2dbd72fdf96b",
     "target_base": "origin/main"
   },
   "claims": {
-    "darkmatter-universal-layer-62": {
-      "statement": "Darkmatter ships intelligence-first primary-orchestrator dispatch (/api/amnion/v1/{routing,dispatch,stashed}) reading .decapod/config.toml [agent.routing], streamlined Amnion popup with 4-harness local override (antigravity/claude/codex/pincher), Alt+Space hands-free voice hotkey, macOS-dock stashed activity tray with Status/Hand-off/inline auth recovery, and zero keyword-scraping heuristics.",
-      "falsifier": "Any failure in internal/amnionbridge/routing_test.go or web/morphogenesis/workspace_webgl_fallback.test.mjs.",
+    "darkmatter-ui-loading-keybindings-fix": {
+      "statement": "Top-right bar omits standalone ? button (Keybindings & Shortcuts moved into Settings) and Loading veil displays the exact clicked target repository name via loadingRepoKey.",
+      "falsifier": "Any failure in web/morphogenesis/workspace_webgl_fallback.test.mjs or shared frontend audit.",
       "status": "supported",
       "proof_refs": [
-        "internal/amnionbridge/routing_test.go",
         "web/morphogenesis/workspace_webgl_fallback.test.mjs"
       ]
     }
   },
   "checkpoints": [
     {
-      "id": "chk-darkmatter-62-1",
-      "summary": "Implemented #62 primary-orchestrator routing, streamlined Amnion popup, Alt+Space voice hotkey, stashed activity tray, and regression tests.",
-      "input_digest": "sha256:5d16e793374db9f719ece461ad1429734668fcac91a6a7e1d8685ad1811e6a5d"
-    },
-    {
-      "id": "chk-darkmatter-62-2",
-      "summary": "Moved Amnion routing/dispatch/provider calls into local_http_adapter.js; 581/581 web Node tests + Go tests passing.",
-      "input_digest": "sha256:15f5463a96c4efa529b31cae0d2145941ee62809c05b294719ad41a6fbdc6932"
+      "id": "chk-ui-fix-1",
+      "summary": "Dropped top-right ? button into Settings keybindings and fixed Loading project name via loadingRepoKey.",
+      "input_digest": "sha256:780510f6e351df461c5fd98926dbb543841fe5fa9150d8eba1eaa2752df6dfa8"
     }
   ],
   "intents": {
-    "intent:change_01MA5G9X69NDWZ9NHSC4MA9BYQ": {
+    "intent:change_01MA5JF2DFJN9PE7WCV1KA90BB": {
       "acceptance_criteria": [],
       "assumptions": [],
       "boundaries": [
@@ -55,14 +49,14 @@
         "root"
       ],
       "created_sequence": 1,
-      "id": "intent:change_01MA5G9X69NDWZ9NHSC4MA9BYQ",
+      "id": "intent:change_01MA5JF2DFJN9PE7WCV1KA90BB",
       "instruction_origin": {
         "source_ref": "caller:unverified"
       },
       "out_of_scope": [],
       "proof_requirements": [],
-      "raw_intent": "Streamlined Darkmatter Amnion voice hotkey, primary-orchestrator routing, and stashed activity tray (#62)",
-      "refined_intent": "Streamlined Darkmatter Amnion voice hotkey, primary-orchestrator routing, and stashed activity tray (#62)",
+      "raw_intent": "Drop top-right ? button into Settings keybindings and fix Loading project name label",
+      "refined_intent": "Drop top-right ? button into Settings keybindings and fix Loading project name label",
       "status": "refined",
       "updated_sequence": 3
     }
@@ -75,7 +69,7 @@
       },
       "deferred_questions": [],
       "human_questions": [],
-      "intent": "Streamlined Darkmatter Amnion voice hotkey, primary-orchestrator routing, and stashed activity tray (#62)",
+      "intent": "Drop top-right ? button into Settings keybindings and fix Loading project name label",
       "phases": [],
       "proof_hooks": [
         "decapod validate"
@@ -85,64 +79,64 @@
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/ARCHITECTURE.md",
-          "reason": "Moved /api/amnion/v1/* bridge calls strictly into local_http_adapter.js so workspace_shell.js passes fail-closed shared frontend audit (#62).",
-          "reviewed_code_fingerprint": "0254f06435f842a255d0fb7d03cf7034b034a32084c904bfa7eac05d6e5980de",
-          "reviewed_diff_fingerprint": "b554fc2f55634ef9fd7b2511a729b5d8777539798029e5416c6f436c65efe952",
-          "spec_material_hash": "ad6e95d682d70c8e98fbea737f6e35e24a2c9ef4eb1331f995da0d2b4c0fdfa4"
+          "reason": "Documented loadingRepoKey tracking and moving Keybindings into Settings.",
+          "reviewed_code_fingerprint": "89703250d68a791c60fa51434b581372894a2123ef59c9c21775b96ae701fc96",
+          "reviewed_diff_fingerprint": "40959e65a5842c4bb14ddd710c2b002e0a7e4d779fb475d8da0ae1b0b8400647",
+          "spec_material_hash": "a13a761dc3df93018f492ae64ab3f30d7274aa39301bee386df757c4bffdd2d5"
         },
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/INTERFACES.md",
-          "reason": "Bound to adapter-injected Amnion routing/dispatch/provider methods with 581/581 web tests passing (#62).",
-          "reviewed_code_fingerprint": "0254f06435f842a255d0fb7d03cf7034b034a32084c904bfa7eac05d6e5980de",
-          "reviewed_diff_fingerprint": "b554fc2f55634ef9fd7b2511a729b5d8777539798029e5416c6f436c65efe952",
-          "spec_material_hash": "f1593e23a53db3cf7ff71a6e55add491c699d5039f083cad64f35a0300178782"
+          "reason": "Documented WorkspaceStore.getState().loadingRepoKey and [data-settings-action=keybindings] DOM contract.",
+          "reviewed_code_fingerprint": "89703250d68a791c60fa51434b581372894a2123ef59c9c21775b96ae701fc96",
+          "reviewed_diff_fingerprint": "40959e65a5842c4bb14ddd710c2b002e0a7e4d779fb475d8da0ae1b0b8400647",
+          "spec_material_hash": "96ea0bbdda641cd089695a70259382a3887f6a12d4f59ba2e27485f03bd05dee"
         },
         {
           "disposition": "unchanged_with_reason",
           "path": ".decapod/managed/specs/OPERATIONS.md",
-          "reason": "No deployment topology or runbook changes.",
-          "reviewed_code_fingerprint": "0254f06435f842a255d0fb7d03cf7034b034a32084c904bfa7eac05d6e5980de",
-          "reviewed_diff_fingerprint": "b554fc2f55634ef9fd7b2511a729b5d8777539798029e5416c6f436c65efe952",
+          "reason": "UI-only change; no operational or deployment changes.",
+          "reviewed_code_fingerprint": "89703250d68a791c60fa51434b581372894a2123ef59c9c21775b96ae701fc96",
+          "reviewed_diff_fingerprint": "40959e65a5842c4bb14ddd710c2b002e0a7e4d779fb475d8da0ae1b0b8400647",
           "spec_material_hash": "7e323c18717ca73ac31abb269d31dde138c465c64308ee2523120db8dd9c5e4c"
         },
         {
           "disposition": "unchanged_with_reason",
           "path": ".decapod/managed/specs/SECURITY.md",
-          "reason": "Adapter boundary preserves zero hardcoded API routes in shared frontend bundle and loopback-only X-Amnion-Token auth.",
-          "reviewed_code_fingerprint": "0254f06435f842a255d0fb7d03cf7034b034a32084c904bfa7eac05d6e5980de",
-          "reviewed_diff_fingerprint": "b554fc2f55634ef9fd7b2511a729b5d8777539798029e5416c6f436c65efe952",
+          "reason": "UI-only loading label fix and Settings menu placement; zero security boundary changes.",
+          "reviewed_code_fingerprint": "89703250d68a791c60fa51434b581372894a2123ef59c9c21775b96ae701fc96",
+          "reviewed_diff_fingerprint": "40959e65a5842c4bb14ddd710c2b002e0a7e4d779fb475d8da0ae1b0b8400647",
           "spec_material_hash": "7dc61dc96a51fb40960b17c8494ae4f9f085d62865d7c8d8f19d3f7c7d3e5ce4"
         }
       ],
       "state": "APPROVED",
       "stop_conditions": [],
-      "title": "Streamlined Darkmatter Amnion voice hotkey, primary-orchestrator routing, and stashed activity tray (#62)",
+      "title": "Drop top-right ? button into Settings keybindings and fix Loading project name label",
       "todo_ids": [
-        "code_01ma5g8e41bnr5n8"
+        "bugs_01ma5jc8p953y225"
       ],
       "unknowns": [],
       "unresolved_contradictions": [],
-      "updated_at": "1797629549Z"
+      "updated_at": "1797631285Z"
     },
     "trajectory": {
       "active_boundaries": [
         "Current claimed task and isolated work branch"
       ],
-      "artifact_hash": "sha256:17d88afaa4fd61ad64c7f26d4cb6c8c06e3f69c5f34a5c333c414371c181b8e8",
+      "artifact_hash": "sha256:18327717064f3aa766c57083270905b5b8c41992afd0873a9f07e3df2fc54bf7",
       "checks": [],
       "current_phase": "intent",
       "custody": {
         "events": [
           {
             "event_id": "event:2",
-            "intent_id": "intent:change_01MA5G9X69NDWZ9NHSC4MA9BYQ",
+            "intent_id": "intent:change_01MA5JF2DFJN9PE7WCV1KA90BB",
             "kind": "created",
             "sequence": 2
           },
           {
             "event_id": "event:3",
-            "intent_id": "intent:change_01MA5G9X69NDWZ9NHSC4MA9BYQ",
+            "intent_id": "intent:change_01MA5JF2DFJN9PE7WCV1KA90BB",
             "kind": "refined",
             "sequence": 3
           }
@@ -156,7 +150,7 @@
       "destination": "pull request",
       "evidence": [],
       "inspected_files": [],
-      "intent_id": "intent:change_01MA5G9X69NDWZ9NHSC4MA9BYQ",
+      "intent_id": "intent:change_01MA5JF2DFJN9PE7WCV1KA90BB",
       "modified_files": [],
       "next_transitions": [
         "Refine plan and declare falsifiable checks"
@@ -164,10 +158,10 @@
       "repo_scope": [
         "root"
       ],
-      "run_id": "branch_01MA5G9XA9YT5EMAM62SJBPNC2",
+      "run_id": "branch_01MA5JF3088FXYJQ5QYFSJA1HW",
       "schema_version": "1.1.0",
       "shortcut_risk_signals": [],
-      "task_id": "code_01ma5g8e41bnr5n8",
+      "task_id": "bugs_01ma5jc8p953y225",
       "tool_calls": [],
       "unresolved_assumptions": []
     }
