@@ -6335,3 +6335,193 @@
     animation: none;
   }
 }
+
+/* Streamlined Amnion Route Pill, Local Override Panel & macOS-Dock Stashed Activity Tray (#62) */
+.amnion-head-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.dm-amnion-route-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 24px;
+  padding: 0 10px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: rgba(255, 255, 255, 0.05);
+  color: inherit;
+  font-size: 11px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.dm-amnion-route-pill:hover {
+  background: rgba(255, 255, 255, 0.12);
+}
+.dm-amnion-route-pill.is-override {
+  border-color: rgba(240, 91, 55, 0.55);
+  background: rgba(240, 91, 55, 0.14);
+  color: #ffc5b3;
+}
+.dm-amnion-route-panel {
+  margin: 6px 0 8px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: rgba(18, 16, 26, 0.72);
+  display: grid;
+  gap: 8px;
+}
+.dm-amnion-route-chain {
+  font-size: 11px;
+  opacity: 0.76;
+}
+.dm-amnion-route-controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+}
+.dm-route-select {
+  height: 28px;
+  padding: 0 8px;
+  border-radius: 7px;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  background: rgba(255, 255, 255, 0.06);
+  color: inherit;
+  font-size: 12px;
+}
+.dm-stashed-tray {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+}
+.dm-stashed-tray-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 28px;
+  padding: 0 10px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: rgba(255, 255, 255, 0.05);
+  color: inherit;
+  font-size: 11.5px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.dm-stashed-tray-btn:hover {
+  background: rgba(255, 255, 255, 0.12);
+}
+.dm-stashed-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #10b981;
+}
+.dm-stashed-dot[data-state="ack"] {
+  background: #f59e0b;
+}
+.dm-stashed-dot[data-state="question"] {
+  background: #f05b37;
+}
+.dm-stashed-count {
+  font-size: 11px;
+  opacity: 0.85;
+}
+.dm-stashed-popover {
+  position: absolute;
+  bottom: calc(100% + 10px);
+  right: 0;
+  width: 340px;
+  max-height: 360px;
+  overflow-y: auto;
+  padding: 10px;
+  z-index: 95;
+  display: grid;
+  gap: 8px;
+}
+.dm-stashed-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.dm-stashed-title {
+  font-size: 12px;
+  font-weight: 600;
+}
+.dm-stashed-list {
+  display: grid;
+  gap: 6px;
+}
+.dm-stashed-card {
+  padding: 8px 10px;
+  border-radius: 9px;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  background: rgba(255, 255, 255, 0.04);
+  display: grid;
+  gap: 4px;
+}
+.dm-stashed-card-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+.dm-stashed-state {
+  font-size: 10px;
+  font-weight: 700;
+  padding: 1px 6px;
+  border-radius: 999px;
+  letter-spacing: 0.04em;
+}
+.dm-stashed-state.is-ack {
+  background: rgba(245, 158, 11, 0.18);
+  color: #fcd34d;
+}
+.dm-stashed-state.is-question {
+  background: rgba(240, 91, 55, 0.2);
+  color: #ffb49e;
+}
+.dm-stashed-state.is-result {
+  background: rgba(16, 185, 129, 0.18);
+  color: #6ee7b7;
+}
+.dm-stashed-state.is-failed {
+  background: rgba(239, 68, 68, 0.2);
+  color: #fca5a5;
+}
+.dm-stashed-route {
+  font-size: 10.5px;
+  opacity: 0.7;
+}
+.dm-stashed-prompt {
+  font-size: 12px;
+  font-weight: 500;
+}
+.dm-stashed-summary {
+  font-size: 11.5px;
+  opacity: 0.78;
+}
+.dm-stashed-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 2px;
+}
+.dm-stashed-act-btn {
+  font-size: 11px;
+  padding: 2px 8px;
+}
+.dm-stashed-auth-form {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  margin-top: 4px;
+}
+.dm-stashed-auth-form input {
+  flex: 1;
+  min-width: 0;
+}

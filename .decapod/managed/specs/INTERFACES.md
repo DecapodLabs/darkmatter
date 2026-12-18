@@ -100,8 +100,8 @@ Inspection frames in `web/morphogenesis/workspace_substrate.js` belong to a repo
 
 ## Codebase Attestation
 
-- Repository signal fingerprint: `b6450c34541f9acde077a57aa6d5712030efa393b9e6d68da30ad48b314bc0c6`
-- Significant implementation surfaces: `.github/` (1 files), `README.md/` (1 files), `cmd/` (3 files), `desktop/` (1 files), `go.mod/` (1 files), `go.sum/` (1 files), `internal/` (266 files), `tests/` (2 files), `web/` (63 files)
+- Repository signal fingerprint: `0254f06435f842a255d0fb7d03cf7034b034a32084c904bfa7eac05d6e5980de`
+- Significant implementation surfaces: `.github/` (1 files), `README.md/` (1 files), `cmd/` (3 files), `desktop/` (1 files), `go.mod/` (1 files), `go.sum/` (1 files), `internal/` (268 files), `tests/` (2 files), `web/` (63 files)
 - Refreshed from the current codebase by `decapod rpc --op specs.refresh`
 <!-- decapod:codebase-attestation:end -->
 
@@ -115,3 +115,12 @@ The desktop Settings panel groups local folder and appearance actions, session f
 - **`mountWorkspace` options (`web/morphogenesis/workspace_shell.js`):** Accepts optional `onAddRepositories`, `onReorderRepositories(orderedKeys)`, and `onRemoveRepository(repo)` callbacks alongside `hostMenuActions.onAddRepositories`.
 - **DOM contracts:** `[data-workspace-action="add_repositories"]`, `[data-workspace-action="toggle_estate_edit"]`, `[data-access-tier="admin|contributor|observer|free"]`, `#btn-amnion-mic`, and `#amnion-voice-whisper`.
 - **Regression tests:** `web/morphogenesis/workspace_webgl_fallback.test.mjs` covers multi-org hover-focus, click-filter & unclick restore, Workspace dropdown Edit/Add/Tier pills, and hands-free spoken Amnion execution with popup closed.
+
+## Amnion Routing, Dispatch, Stashed Tray & Voice Hotkey Contracts (`#62`)
+
+- **Loopback HTTP Endpoints (`internal/amnionbridge`):**
+  - `GET /api/amnion/v1/routing?repo=<id>` and `PUT /api/amnion/v1/routing` (`{ repo, harness, model, reset }`).
+  - `POST /api/amnion/v1/dispatch` (`{ repo, prompt, source, harness?, model? }`) -> `202 Accepted` `{ status: "ack", intent, envelope }` (`schema_version: "darkmatter.orchestration_envelope.v1"`).
+  - `GET /api/amnion/v1/stashed?repo=<optional>` -> `{ items: StashedIntent[] }`.
+- **DOM & Keyboard Contracts (`web/morphogenesis/workspace_shell.js`):** `#dm-amnion-route-btn`, `#dm-amnion-route-panel`, `#dm-route-harness-select`, `#dm-route-model-select`, `#dm-route-apply-btn`, `#dm-route-reset-btn`, `#dm-amnion-minimize-btn`, `#dm-stashed-tray`, `#btn-stashed-tray`, `#stashed-tray-count`, `#popover-stashed-tray`, and global `Alt+Space` voice hotkey.
+- **Permanent Regression Proof:** `internal/amnionbridge/routing_test.go` and `web/morphogenesis/workspace_webgl_fallback.test.mjs` (23/23 passing, enforcing zero `localStorage` and zero U+2014 em-dashes).

@@ -1054,11 +1054,20 @@ function buildWorkspaceSkeleton(doc, rootEl) {
       mk('span', { text: 'Ask Amnion' }),
       mk('kbd', { className: 'kbd-hint', text: '⌘A' }),
     ]),
-    mk('button', { id: 'btn-amnion-mic', className: 'amnion-mic-trigger', type: 'button', 'aria-label': 'Talk to Amnion without opening chat', title: 'Talk to Amnion verbally (no popup)' }, [
+    mk('button', { id: 'btn-amnion-mic', className: 'amnion-mic-trigger', type: 'button', 'aria-label': 'Talk to Amnion without opening chat', title: 'Talk to Amnion verbally (Alt+Space, no popup)' }, [
       mk('span', { className: 'amnion-mic-dot', 'aria-hidden': 'true' }),
       mk('span', { id: 'amnion-mic-label', text: 'Speak' }),
+      mk('kbd', { className: 'kbd-hint', text: '⌥␣' }),
     ]),
     mk('span', { id: 'amnion-voice-whisper', className: 'amnion-voice-whisper hidden', role: 'status', 'aria-live': 'polite' }),
+    mk('div', { id: 'dm-stashed-tray', className: 'dm-stashed-tray hidden' }, [
+      mk('button', { id: 'btn-stashed-tray', className: 'dm-stashed-tray-btn', type: 'button', 'aria-haspopup': 'dialog', 'aria-expanded': 'false', 'aria-label': 'Stashed agent intents', title: 'Hover or click to inspect stashed intents' }, [
+        mk('span', { id: 'stashed-tray-dot', className: 'dm-stashed-dot', 'aria-hidden': 'true' }),
+        mk('span', { text: 'Stashed' }),
+        mk('span', { id: 'stashed-tray-count', className: 'dm-stashed-count mono', text: '0' }),
+      ]),
+      mk('section', { id: 'popover-stashed-tray', className: 'glass-popover dm-stashed-popover hidden', role: 'dialog', 'aria-label': 'Stashed Agent Intents' }),
+    ]),
   ]));
 
   app.appendChild(mk('section', { id: 'popover-lens-explorer', className: 'lens-explorer-popover hidden', role: 'dialog', 'aria-label': 'Lens Telemetry Explorer' }));
@@ -1326,6 +1335,11 @@ export function mountWorkspace({
   const btnAmnionMic = $id('btn-amnion-mic');
   const amnionMicLabel = $id('amnion-mic-label');
   const amnionVoiceWhisper = $id('amnion-voice-whisper');
+  const stashedTrayWrap = $id('dm-stashed-tray');
+  const btnStashedTray = $id('btn-stashed-tray');
+  const stashedTrayDot = $id('stashed-tray-dot');
+  const stashedTrayCount = $id('stashed-tray-count');
+  const popoverStashedTray = $id('popover-stashed-tray');
   const viewGuideDock = $id('view-guide-dock');
   const popoverLensExplorer = $id('popover-lens-explorer');
   const popoverCockpits = $id('popover-cockpits');
@@ -2004,6 +2018,29 @@ export function mountWorkspace({
     permalinkNotice: '',
     lastInquisition: null,
     amnionOpen: false,
+    amnionRouteMenuOpen: false,
+    stashedTrayOpen: false,
+    stashedTrayPinned: false,
+    stashedIntents: [],
+    amnionRouting: {
+      repo_id: '',
+      orchestrator_policy: 'primary_first',
+      repo_defaults: {
+        orchestrator_policy: 'primary_first',
+        primary: { harness: 'antigravity', model: 'gemini-3-pro' },
+        secondary: { harness: 'claude', model: 'claude-sonnet-4-6' },
+        tertiary: { harness: 'codex', model: 'gpt-5.4' },
+      },
+      local_override: null,
+      effective: { harness: 'antigravity', model: 'gemini-3-pro' },
+      effective_source: 'default',
+      available_harnesses: [
+        { id: 'antigravity', label: 'Antigravity', models: ['gemini-3-pro', 'gemini-3-flash', 'claude-opus-4-6', 'claude-sonnet-4-6'] },
+        { id: 'claude', label: 'Claude Code', models: ['claude-sonnet-4-6', 'claude-opus-4-6', 'claude-haiku-4-5'] },
+        { id: 'codex', label: 'Codex', models: ['gpt-5.4', 'gpt-5.3-codex', 'o3'] },
+        { id: 'pincher', label: 'Pincher Direct (NVIDIA NIM & OSS)', models: ['nvidia/nemotron-ultra-253b', 'deepseek-ai/deepseek-r1', 'qwen/qwen3-coder-480b'] },
+      ],
+    },
     spotlightOpen: false,
     spotlightQuery: '',
     spotlightIndex: 0,
@@ -11036,18 +11073,230 @@ export function mountWorkspace({
     Promise.resolve(store.loadEstate?.()).catch(() => {});
   }
 
+  function currentRoutingRepoKey() {
+    return String(store.activeRepoId || store.model?.repoId || 'workspace').trim() || 'workspace';
+  }
+
+  function formatRouteLabel(slot) {
+    const h = String(slot?.harness || 'antigravity').trim();
+    const m = String(slot?.model || '').trim();
+    const match = (uiState.amnionRouting.available_harnesses || []).find((x) => x.id === h);
+    const hLabel = match ? match.label : h;
+    return m ? `${hLabel} · ${m}` : hLabel;
+  }
+
+  async function loadAmnionRouting(repoId) {
+    const key = String(repoId || currentRoutingRepoKey());
+    const remote = await Promise.resolve(store.adapter?.fetchAmnionRouting?.(key)).catch(() => null);
+    if (remote && remote.effective && remote.effective.harness) {
+      uiState.amnionRouting = {
+        ...uiState.amnionRouting,
+        ...remote,
+      };
+    }
+    if (uiState.amnionOpen) renderAmnionHorizon();
+  }
+
+  async function saveAmnionRoutingOverride(harness, model, reset = false) {
+    const key = currentRoutingRepoKey();
+    if (reset || !harness) {
+      const fallbackPrimary = uiState.amnionRouting.repo_defaults?.primary || { harness: 'antigravity', model: 'gemini-3-pro' };
+      uiState.amnionRouting = {
+        ...uiState.amnionRouting,
+        repo_id: key,
+        local_override: null,
+        effective: { ...fallbackPrimary },
+        effective_source: 'repo_config',
+      };
+      const remote = await Promise.resolve(store.adapter?.saveAmnionRouting?.({ repo: key, reset: true })).catch(() => null);
+      if (remote && remote.effective) uiState.amnionRouting = { ...uiState.amnionRouting, ...remote };
+    } else {
+      const ov = { harness: String(harness).trim(), model: String(model || '').trim() };
+      uiState.amnionRouting = {
+        ...uiState.amnionRouting,
+        repo_id: key,
+        local_override: ov,
+        effective: { ...ov },
+        effective_source: 'local_override',
+      };
+      const remote = await Promise.resolve(store.adapter?.saveAmnionRouting?.({ repo: key, harness: ov.harness, model: ov.model })).catch(() => null);
+      if (remote && remote.effective) uiState.amnionRouting = { ...uiState.amnionRouting, ...remote };
+    }
+    uiState.amnionRouteMenuOpen = false;
+    renderAmnionHorizon();
+  }
+
+  function renderStashedTray() {
+    if (!stashedTrayWrap || !btnStashedTray || !stashedTrayCount || !popoverStashedTray) return;
+    const items = uiState.stashedIntents || [];
+    stashedTrayWrap.classList.toggle('hidden', items.length === 0);
+    stashedTrayCount.textContent = String(items.length);
+    const hasQuestion = items.some((it) => it.state === 'question');
+    const hasActive = items.some((it) => it.state === 'ack');
+    if (stashedTrayDot) {
+      stashedTrayDot.dataset.state = hasQuestion ? 'question' : (hasActive ? 'ack' : 'result');
+    }
+    btnStashedTray.setAttribute('aria-expanded', String(Boolean(uiState.stashedTrayOpen)));
+    popoverStashedTray.classList.toggle('hidden', !uiState.stashedTrayOpen || items.length === 0);
+    if (!uiState.stashedTrayOpen || items.length === 0) return;
+
+    popoverStashedTray.replaceChildren();
+    const head = el('div', 'dm-stashed-head');
+    head.appendChild(el('span', 'dm-stashed-title', `Stashed Intents (${items.length})`));
+    const clearBtn = el('button', 'ghost-btn dm-stashed-clear', 'Clear');
+    clearBtn.type = 'button';
+    clearBtn.addEventListener('click', () => {
+      uiState.stashedIntents = [];
+      uiState.stashedTrayOpen = false;
+      uiState.stashedTrayPinned = false;
+      renderStashedTray();
+    });
+    head.appendChild(clearBtn);
+    popoverStashedTray.appendChild(head);
+
+    const list = el('div', 'dm-stashed-list');
+    for (const item of items.slice(0, 10)) {
+      const card = el('div', 'dm-stashed-card');
+      card.dataset.intentState = item.state;
+      const top = el('div', 'dm-stashed-card-top');
+      const stateBadge = el('span', `dm-stashed-state is-${item.state}`, item.state.toUpperCase());
+      const routeMeta = el('span', 'dm-stashed-route mono', item.routeLabel || formatRouteLabel(uiState.amnionRouting.effective));
+      top.appendChild(stateBadge);
+      top.appendChild(routeMeta);
+      card.appendChild(top);
+      card.appendChild(el('div', 'dm-stashed-prompt', item.prompt));
+      const detailText = item.state === 'question'
+        ? (item.question || item.summary || 'Needs clarification')
+        : (item.result || item.summary || 'Ack');
+      card.appendChild(el('div', 'dm-stashed-summary', detailText));
+      if (item.state === 'question' && item.authAction === 'api_key') {
+        const keyForm = el('form', 'dm-stashed-auth-form');
+        const keyInput = el('input', 'dm-route-select');
+        keyInput.type = 'password';
+        keyInput.autocomplete = 'off';
+        keyInput.placeholder = `Paste ${item.authProvider || 'provider'} API key...`;
+        keyInput.setAttribute('aria-label', `${item.authProvider || 'Provider'} API key`);
+        const saveKeyBtn = el('button', 'primary-btn dm-stashed-act-btn', 'Save & retry');
+        saveKeyBtn.type = 'submit';
+        keyForm.appendChild(keyInput);
+        keyForm.appendChild(saveKeyBtn);
+        keyForm.addEventListener('submit', async (ev) => {
+          ev.preventDefault();
+          const secretVal = keyInput.value.trim();
+          if (!secretVal) return;
+          keyInput.value = '';
+          await Promise.resolve(store.adapter?.saveAmnionProviderKey?.({
+            provider: item.authProvider || 'nvidia',
+            api_key: secretVal,
+          })).catch(() => null);
+          dispatchAmnionIntent(item.prompt, item.source || 'text');
+        });
+        card.appendChild(keyForm);
+      }
+      const cardActions = el('div', 'dm-stashed-actions');
+      if (item.state === 'question') {
+        const replyBtn = el('button', 'ghost-btn dm-stashed-reply-btn', 'Answer');
+        replyBtn.type = 'button';
+        replyBtn.addEventListener('click', () => {
+          uiState.stashedTrayOpen = false;
+          uiState.stashedTrayPinned = false;
+          renderStashedTray();
+          openAmnion(true, `Following up on "${item.prompt.slice(0, 48)}": `);
+        });
+        cardActions.appendChild(replyBtn);
+      }
+      const statusBtn = el('button', 'ghost-btn dm-stashed-act-btn', 'Status');
+      statusBtn.type = 'button';
+      statusBtn.title = 'Ask orchestrator for a concise status update on this workstream';
+      statusBtn.addEventListener('click', () => {
+        dispatchAmnionIntent(`Give a concise status update on "${item.prompt.slice(0, 64)}"`, 'text');
+      });
+      cardActions.appendChild(statusBtn);
+
+      const handoffBtn = el('button', 'ghost-btn dm-stashed-act-btn', 'Wrap up / Hand off');
+      handoffBtn.type = 'button';
+      handoffBtn.title = 'Checkpoint current work and hand off to the next route in primary -> secondary -> tertiary';
+      handoffBtn.addEventListener('click', () => {
+        dispatchAmnionIntent(`Wrap up and checkpoint "${item.prompt.slice(0, 64)}" cleanly and hand off remaining work to the next available route`, 'text');
+      });
+      cardActions.appendChild(handoffBtn);
+      card.appendChild(cardActions);
+      list.appendChild(card);
+    }
+    popoverStashedTray.appendChild(list);
+  }
+
+  async function dispatchAmnionIntent(text, source = 'text') {
+    const prompt = String(text || '').trim();
+    if (!prompt) return null;
+    const repoKey = currentRoutingRepoKey();
+    const eff = uiState.amnionRouting.effective || { harness: 'antigravity', model: 'gemini-3-pro' };
+    const routeLabel = formatRouteLabel(eff);
+    const localId = `intent_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`;
+    const stashedItem = {
+      id: localId,
+      repoId: repoKey,
+      prompt,
+      source,
+      routeLabel,
+      state: 'ack',
+      summary: `Ack · routed to ${routeLabel}`,
+      question: '',
+      result: '',
+      createdAt: new Date().toISOString(),
+    };
+    uiState.stashedIntents = [stashedItem, ...(uiState.stashedIntents || [])].slice(0, 20);
+    renderStashedTray();
+
+    // Forward raw prompt to local primary-orchestrator bridge if available (zero keyword heuristics)
+    Promise.resolve(store.adapter?.dispatchAmnionIntent?.({
+      repo: repoKey,
+      prompt,
+      source,
+    })).then((res) => {
+      if (res && res.intent && res.intent.id) {
+        stashedItem.id = res.intent.id;
+        if (res.intent.summary) stashedItem.summary = res.intent.summary;
+        renderStashedTray();
+      }
+    }).catch(() => {});
+
+    try {
+      const reply = await executeAmnionDirective(store, prompt);
+      uiState.lastAmnionReply = { input: prompt, reply };
+      const answer = [reply?.title, reply?.summary].filter(Boolean).join('. ') || 'Done.';
+      if (reply?.needsClarification || reply?.state === 'question') {
+        stashedItem.state = 'question';
+        stashedItem.question = reply.question || answer;
+        stashedItem.summary = 'Needs your input';
+      } else if (reply?.ok === false) {
+        stashedItem.state = 'failed';
+        stashedItem.summary = answer;
+      } else {
+        stashedItem.state = 'result';
+        stashedItem.result = answer;
+        stashedItem.summary = answer;
+      }
+      if (reply?.ok && reply.intent === 'decapod_todo_created') {
+        refreshWorkspaceAfterTodo();
+      }
+      renderStashedTray();
+      return reply;
+    } catch {
+      stashedItem.state = 'failed';
+      stashedItem.summary = 'Could not complete intent right now.';
+      renderStashedTray();
+      return null;
+    }
+  }
+
   async function runAmnionPrompt(text) {
     const prompt = String(text || '').trim();
     if (!prompt || uiState.amnionBusy) return null;
     uiState.amnionBusy = true;
     renderAmnionHorizon();
     try {
-      const reply = await executeAmnionDirective(store, prompt);
-      uiState.lastAmnionReply = { input: prompt, reply };
-      if (reply?.ok && reply.intent === 'decapod_todo_created') {
-        refreshWorkspaceAfterTodo();
-      }
-      return reply;
+      return await dispatchAmnionIntent(prompt, 'text');
     } finally {
       uiState.amnionBusy = false;
       renderAmnionHorizon();
@@ -11082,20 +11331,106 @@ export function mountWorkspace({
     amnionHorizon.replaceChildren();
 
     const head = el('div', 'pop-header');
-    head.appendChild(el('span', 'pop-title', 'Amnion · Command Palette & Inquisition'));
+    head.appendChild(el('span', 'pop-title', 'Amnion'));
+    const headActions = el('div', 'amnion-head-actions');
+    const routeBtn = el('button', `dm-amnion-route-pill${uiState.amnionRouting.effective_source === 'local_override' ? ' is-override' : ''}`);
+    routeBtn.id = 'dm-amnion-route-btn';
+    routeBtn.type = 'button';
+    routeBtn.title = 'Primary orchestrator route (.decapod/config.toml default; click to override locally)';
+    routeBtn.textContent = formatRouteLabel(uiState.amnionRouting.effective);
+    routeBtn.addEventListener('click', () => {
+      uiState.amnionRouteMenuOpen = !uiState.amnionRouteMenuOpen;
+      renderAmnionHorizon(input.value);
+    });
+    headActions.appendChild(routeBtn);
+
+    const minBtn = el('button', 'pop-close', '\u2013');
+    minBtn.id = 'dm-amnion-minimize-btn';
+    minBtn.type = 'button';
+    minBtn.title = 'Stash to tray';
+    minBtn.setAttribute('aria-label', 'Minimize Amnion to stashed tray');
+    minBtn.addEventListener('click', () => {
+      openAmnion(false);
+      if ((uiState.stashedIntents || []).length > 0) {
+        uiState.stashedTrayOpen = true;
+        renderStashedTray();
+      }
+    });
+    headActions.appendChild(minBtn);
+
     const close = el('button', 'pop-close', '×');
     close.type = 'button';
     close.addEventListener('click', () => openAmnion(false));
-    head.appendChild(close);
+    headActions.appendChild(close);
+    head.appendChild(headActions);
     amnionHorizon.appendChild(head);
 
+    if (uiState.amnionRouteMenuOpen) {
+      const routePanel = el('div', 'dm-amnion-route-panel');
+      routePanel.id = 'dm-amnion-route-panel';
+      const rd = uiState.amnionRouting.repo_defaults || {};
+      const chainText = [rd.primary, rd.secondary, rd.tertiary]
+        .filter((s) => s && s.harness)
+        .map((s) => (s.model ? `${s.harness}/${s.model}` : s.harness))
+        .join(' -> ');
+      routePanel.appendChild(el('div', 'dm-amnion-route-chain', `Repo default (.decapod/config.toml): ${chainText || 'antigravity/gemini-3-pro'}`));
+
+      const controls = el('div', 'dm-amnion-route-controls');
+      const harnesses = uiState.amnionRouting.available_harnesses || [];
+      const hSelect = el('select', 'dm-route-select');
+      hSelect.id = 'dm-route-harness-select';
+      hSelect.setAttribute('aria-label', 'Agent harness');
+      const curH = uiState.amnionRouting.effective?.harness || 'antigravity';
+      for (const hOpt of harnesses) {
+        const opt = doc.createElement('option');
+        opt.value = hOpt.id;
+        opt.textContent = hOpt.label;
+        if (hOpt.id === curH) opt.selected = true;
+        hSelect.appendChild(opt);
+      }
+
+      const mSelect = el('select', 'dm-route-select');
+      mSelect.id = 'dm-route-model-select';
+      mSelect.setAttribute('aria-label', 'Agent model');
+      const populateModels = (harnessId, preferredModel) => {
+        mSelect.replaceChildren();
+        const found = harnesses.find((x) => x.id === harnessId) || harnesses[0];
+        const models = found ? found.models : ['gemini-3-pro'];
+        for (const mName of models) {
+          const opt = doc.createElement('option');
+          opt.value = mName;
+          opt.textContent = mName;
+          if (mName === preferredModel) opt.selected = true;
+          mSelect.appendChild(opt);
+        }
+      };
+      populateModels(curH, uiState.amnionRouting.effective?.model || '');
+      hSelect.addEventListener('change', () => populateModels(hSelect.value, ''));
+
+      const applyBtn = el('button', 'primary-btn', 'Apply');
+      applyBtn.id = 'dm-route-apply-btn';
+      applyBtn.type = 'button';
+      applyBtn.addEventListener('click', () => saveAmnionRoutingOverride(hSelect.value, mSelect.value, false));
+
+      const resetBtn = el('button', 'ghost-btn', 'Repo default');
+      resetBtn.id = 'dm-route-reset-btn';
+      resetBtn.type = 'button';
+      resetBtn.addEventListener('click', () => saveAmnionRoutingOverride('', '', true));
+
+      controls.appendChild(hSelect);
+      controls.appendChild(mSelect);
+      controls.appendChild(applyBtn);
+      controls.appendChild(resetBtn);
+      routePanel.appendChild(controls);
+      amnionHorizon.appendChild(routePanel);
+    }
 
     const form = el('form', 'amnion-input-row');
     form.appendChild(el('span', 'amnion-orb'));
     const input = el('input', 'amnion-input');
     input.type = 'text';
     input.value = currentVal;
-    input.placeholder = 'Search commits, modules, claims, IaC, services or ask an inquisition question...';
+    input.placeholder = 'Drop an intent or say "with antigravity" (Alt+Space to speak)...';
     input.setAttribute('aria-label', 'Ask Amnion');
     const submit = el('button', 'primary-btn', uiState.amnionBusy ? 'Running\u2026' : 'Run');
     submit.type = 'submit';
@@ -11646,7 +11981,10 @@ export function mountWorkspace({
     closeAllPopovers(open ? 'amnion' : null);
     uiState.amnionOpen = Boolean(open);
     syncOverlayVisibility();
-    if (uiState.amnionOpen) renderAmnionHorizon(prefill);
+    if (uiState.amnionOpen) {
+      loadAmnionRouting(currentRoutingRepoKey()).catch(() => {});
+      renderAmnionHorizon(prefill);
+    }
   }
 
 
@@ -11698,6 +12036,27 @@ export function mountWorkspace({
   if (btnShortcuts) btnShortcuts.addEventListener('click', () => openShortcuts(!uiState.shortcutsOpen));
   btnAmnion.addEventListener('click', () => openAmnion(!uiState.amnionOpen));
 
+  if (stashedTrayWrap && btnStashedTray) {
+    btnStashedTray.addEventListener('click', (ev) => {
+      ev.stopPropagation();
+      uiState.stashedTrayPinned = !uiState.stashedTrayPinned;
+      uiState.stashedTrayOpen = uiState.stashedTrayPinned;
+      renderStashedTray();
+    });
+    stashedTrayWrap.addEventListener('mouseenter', () => {
+      if ((uiState.stashedIntents || []).length > 0) {
+        uiState.stashedTrayOpen = true;
+        renderStashedTray();
+      }
+    });
+    stashedTrayWrap.addEventListener('mouseleave', () => {
+      if (!uiState.stashedTrayPinned) {
+        uiState.stashedTrayOpen = false;
+        renderStashedTray();
+      }
+    });
+  }
+
   if (btnAmnionMic) {
     const setWhisper = (msg) => {
       if (!amnionVoiceWhisper) return;
@@ -11718,8 +12077,7 @@ export function mountWorkspace({
       }
       setWhisper(`Ack: ${clean.slice(0, 64)}`);
       try {
-        const reply = await executeAmnionDirective(store, clean);
-        uiState.lastAmnionReply = { input: clean, reply };
+        const reply = await dispatchAmnionIntent(clean, 'voice');
         const answer = [reply?.title, reply?.summary].filter(Boolean).join('. ') || 'Done.';
         setWhisper(answer.slice(0, 96));
         const synth = win.speechSynthesis;
@@ -12010,6 +12368,12 @@ export function mountWorkspace({
         camera.flyCamera(flightKeys, 1 / 40);
         return;
       }
+    }
+
+    if (e.altKey && (e.code === 'Space' || e.key === ' ') && btnAmnionMic) {
+      e.preventDefault();
+      btnAmnionMic.click();
+      return;
     }
 
     if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {

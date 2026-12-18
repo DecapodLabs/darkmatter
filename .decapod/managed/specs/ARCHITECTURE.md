@@ -111,8 +111,8 @@ A single `sharedAccessCoordinator` instance feeds the persistent Observer banner
 
 ## Codebase Attestation
 
-- Repository signal fingerprint: `b6450c34541f9acde077a57aa6d5712030efa393b9e6d68da30ad48b314bc0c6`
-- Significant implementation surfaces: `.github/` (1 files), `README.md/` (1 files), `cmd/` (3 files), `desktop/` (1 files), `go.mod/` (1 files), `go.sum/` (1 files), `internal/` (266 files), `tests/` (2 files), `web/` (63 files)
+- Repository signal fingerprint: `0254f06435f842a255d0fb7d03cf7034b034a32084c904bfa7eac05d6e5980de`
+- Significant implementation surfaces: `.github/` (1 files), `README.md/` (1 files), `cmd/` (3 files), `desktop/` (1 files), `go.mod/` (1 files), `go.sum/` (1 files), `internal/` (268 files), `tests/` (2 files), `web/` (63 files)
 - Refreshed from the current codebase by `decapod rpc --op specs.refresh`
 <!-- decapod:codebase-attestation:end -->
 
@@ -127,3 +127,13 @@ The shell delegates target cycling to the active mesh controller. It ranks proje
 - **`renderPaneLensBar` (`scaleMode === 'galaxy'`):** Builds `buildOrgsSpec()` with `onHover` -> `controller.focusGalaxyOrg` and toggleable `onSelect` (`keepOpen: true`) that updates `uiState.galaxyOrgFilter`, refreshes `galaxy_repos` and `galaxy_live` counts/lists to `scopedRepos`, and resets view when unclicked.
 - **`renderEstatePopover`:** Wires optional host callbacks (`onAddRepositories`, `onReorderRepositories`, `onRemoveRepository`) on `mountWorkspace`, renders `resolveRepoTier(r)` badges (`data-access-tier`), and toggles inline reorder/remove controls in `Edit` mode.
 - **Hands-free voice (`#btn-amnion-mic`, `#amnion-voice-whisper`):** Dispatches spoken transcripts straight to `executeAmnionDirective(store, clean)` and speaks concise output without toggling `uiState.amnionOpen`.
+
+## Primary-Orchestrator Bridge Routing & Stashed Activity Architecture (`#62`)
+
+- **Go Loopback Bridge (`internal/amnionbridge/routing.go`, `internal/amnionbridge/bridge.go`):**
+  - `ParseRepoAgentRouting(repoRoot)` reads optional `[agent.routing]`, `[agent.routing.primary]`, `[agent.routing.secondary]`, and `[agent.routing.tertiary]` from `<repoRoot>/.decapod/config.toml` on top of sensible defaults (`antigravity/gemini-3-pro -> claude/claude-sonnet-4-6 -> codex/gpt-5.4`).
+  - `GET/PUT /api/amnion/v1/routing` merges repo defaults with per-user local overrides in `~/.config/darkmatter/routing-overrides.json` (or `Options.RoutingOverridePath`).
+  - `POST /api/amnion/v1/dispatch` constructs `darkmatter.orchestration_envelope.v1` with zero keyword-scraping heuristics, records an immediate `ack` item in `Bridge.stashed`, forwards asynchronously to Pincher `/v1/intents`, and transitions `401`/`403` provider failures into safe inline `question` (`auth_action: "login" | "api_key"`) prompts.
+  - `GET /api/amnion/v1/stashed` returns newest-first stashed intent cards.
+- **Workspace Shell UI (`web/morphogenesis/workspace_shell.js`, `web/morphogenesis/workspace.css`):**
+  - Renders `#dm-amnion-route-btn` / `#dm-amnion-route-panel` (canonical 4-harness selector: `antigravity`, `claude`, `codex`, `pincher`), `#dm-amnion-minimize-btn`, `#dm-stashed-tray` / `#popover-stashed-tray` with `Status`, `Wrap up / Hand off`, and safe masked password input for `api_key` auth recovery, plus `Alt+Space` global hands-free voice hotkey.

@@ -976,6 +976,60 @@ export function createLocalHttpAdapter({ baseUrl = '', fetchImpl = null } = {}) 
       }, signal);
     },
 
+    async fetchAmnionRouting(repoId) {
+      const amn = getSharedAmnionAdapter();
+      const token = amn?.ensureSession ? await amn.ensureSession().catch(() => '') : '';
+      if (!token) return null;
+      const resp = await fetch(buildUrl(`/api/amnion/v1/routing?repo=${encodeURIComponent(repoParam(repoId) || '')}`), {
+        cache: 'no-store',
+        headers: { 'X-Amnion-Token': token },
+      });
+      if (!resp.ok) return null;
+      return resp.json().catch(() => null);
+    },
+
+    async saveAmnionRouting(payload = {}) {
+      const amn = getSharedAmnionAdapter();
+      const token = amn?.ensureSession ? await amn.ensureSession().catch(() => '') : '';
+      if (!token) return null;
+      const resp = await fetch(buildUrl('/api/amnion/v1/routing'), {
+        method: 'PUT',
+        cache: 'no-store',
+        headers: { 'Content-Type': 'application/json', 'X-Amnion-Token': token },
+        body: JSON.stringify(payload),
+      });
+      if (!resp.ok) return null;
+      return resp.json().catch(() => null);
+    },
+
+    async dispatchAmnionIntent(payload = {}) {
+      const amn = getSharedAmnionAdapter();
+      const token = amn?.ensureSession ? await amn.ensureSession().catch(() => '') : '';
+      if (!token) return null;
+      const resp = await fetch(buildUrl('/api/amnion/v1/dispatch'), {
+        method: 'POST',
+        cache: 'no-store',
+        headers: { 'Content-Type': 'application/json', 'X-Amnion-Token': token },
+        body: JSON.stringify(payload),
+      });
+      if (!resp.ok) return null;
+      return resp.json().catch(() => null);
+    },
+
+    async saveAmnionProviderKey(payload = {}) {
+      const amn = getSharedAmnionAdapter();
+      const token = amn?.ensureSession ? await amn.ensureSession().catch(() => '') : '';
+      if (!token) return null;
+      const resp = await fetch(buildUrl('/api/amnion/v1/provider'), {
+        method: 'POST',
+        cache: 'no-store',
+        headers: { 'Content-Type': 'application/json', 'X-Amnion-Token': token },
+        body: JSON.stringify(payload),
+      });
+      if (!resp.ok) return null;
+      return resp.json().catch(() => null);
+    },
+
     investigations: {
       mode: 'local_durable',
       async list({ signal } = {}) {

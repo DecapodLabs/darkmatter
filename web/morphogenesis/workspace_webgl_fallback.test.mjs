@@ -1450,3 +1450,78 @@ test('hands-free Amnion voice button executes spoken intent and speaks reply wit
     }
   });
 });
+
+test('#62 Streamlined Amnion routing override (4 canonical harnesses), Alt+Space hands-free voice hotkey, and macOS-dock stashed activity tray', async () => {
+  await withMockBrowser(
+    { webgl2Factory: () => createFakeWebGL2Context({ linkOk: true }) },
+    async ({ doc, win }) => {
+      const rootEl = doc.createElement('div');
+      doc.body.appendChild(rootEl);
+      const adapter = createPreviewAdapter();
+      const app = await mountWorkspace({ rootEl, adapter, theme: 'dark' });
+      await app.booted;
+      try {
+        // 1. Stashed tray starts hidden before any intent is dispatched
+        const trayWrap = rootEl.querySelector('#dm-stashed-tray');
+        const trayBtn = rootEl.querySelector('#btn-stashed-tray');
+        const trayCount = rootEl.querySelector('#stashed-tray-count');
+        const trayPop = rootEl.querySelector('#popover-stashed-tray');
+        assert.ok(trayWrap && trayBtn && trayCount && trayPop, 'stashed activity tray mounts cleanly');
+        assert.ok(trayWrap.classList.contains('hidden'), 'stashed tray starts hidden when empty');
+
+        // 2. Open streamlined Amnion prompt -> inspect route pill & canonical 4-harness selector
+        const btnAmnion = rootEl.querySelector('#btn-amnion');
+        btnAmnion.click();
+        const routeBtn = rootEl.querySelector('#dm-amnion-route-btn');
+        assert.ok(routeBtn, 'Amnion header renders inline primary route pill');
+        assert.match(routeBtn.textContent, /Antigravity/i, 'route pill defaults to Antigravity primary');
+
+        routeBtn.click();
+        const routePanel = rootEl.querySelector('#dm-amnion-route-panel');
+        const harnessSelect = rootEl.querySelector('#dm-route-harness-select');
+        const modelSelect = rootEl.querySelector('#dm-route-model-select');
+        assert.ok(routePanel && harnessSelect && modelSelect, 'clicking route pill reveals local override controls');
+        const harnessIds = (harnessSelect.children || []).map((o) => o.value);
+        assert.deepEqual(harnessIds, ['antigravity', 'claude', 'codex', 'pincher'], 'exposes exact canonical 4-harness lineup without bloat');
+
+        // Apply local override -> route pill updates with is-override
+        harnessSelect.value = 'claude';
+        harnessSelect.dispatchEvent({ type: 'change' });
+        modelSelect.value = 'claude-opus-4-6';
+        rootEl.querySelector('#dm-route-apply-btn').click();
+        await new Promise((r) => setTimeout(r, 10));
+        const updatedRouteBtn = rootEl.querySelector('#dm-amnion-route-btn');
+        assert.match(updatedRouteBtn.textContent, /Claude Code.*claude-opus-4-6/, 'local override updates route pill');
+        assert.ok(updatedRouteBtn.classList.contains('is-override'), 'route pill highlights local override');
+
+        // 3. Submit a prompt -> stashes concise intent card into tray with Status & Wrap up / Hand off controls
+        const input = rootEl.querySelector('.amnion-input');
+        input.value = 'summarize architecture';
+        const form = rootEl.querySelector('.amnion-input-row');
+        form.dispatchEvent({ type: 'submit', preventDefault() {} });
+        await new Promise((r) => setTimeout(r, 25));
+
+        assert.ok(!trayWrap.classList.contains('hidden'), 'stashed tray appears after dispatching intent');
+        assert.equal(trayCount.textContent, '1', 'stashed count increments to 1');
+
+        // Hover / click stashed tray -> fans out concise card with steering actions
+        trayBtn.click();
+        assert.ok(!trayPop.classList.contains('hidden'), 'clicking stashed tray opens fan-out popover');
+        const cards = trayPop.querySelectorAll('.dm-stashed-card');
+        assert.equal(cards.length, 1, 'renders 1 concise stashed intent card');
+        const actBtns = trayPop.querySelectorAll('.dm-stashed-act-btn');
+        assert.ok(actBtns.length >= 2, 'stashed card provides Status and Wrap up / Hand off steering buttons');
+
+        // 4. Alt+Space global voice hotkey triggers #btn-amnion-mic without opening popup
+        rootEl.querySelector('#dm-amnion-minimize-btn')?.click();
+        let micClicked = 0;
+        const micBtn = rootEl.querySelector('#btn-amnion-mic');
+        micBtn.addEventListener('click', () => { micClicked++; });
+        win.dispatchEvent({ type: 'keydown', key: ' ', code: 'Space', altKey: true, preventDefault() {} });
+        assert.equal(micClicked, 1, 'Alt+Space triggers hands-free Speak button directly');
+      } finally {
+        app.destroy();
+      }
+    },
+  );
+});
