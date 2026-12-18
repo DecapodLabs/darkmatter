@@ -74,6 +74,9 @@ type Options struct {
 	OnTodoCreated func(repoID string)
 
 	CommandBuilder func(binPath string, args []string) *exec.Cmd
+
+	// Optional override file path for per-user local agent routing overrides (defaults to UserConfigDir/darkmatter/routing-overrides.json).
+	RoutingOverridePath string
 }
 
 type pincherHealthResponse struct {
@@ -103,6 +106,8 @@ type Bridge struct {
 	httpClient   *http.Client
 	streamClient *http.Client
 	providerMu   sync.Mutex
+	routingMu    sync.Mutex
+	stashed      stashedStore
 
 	mu     sync.Mutex
 	closed bool
@@ -272,6 +277,37 @@ func (b *Bridge) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		b.handleCreateIntent(w, r)
+		return
+
+	case subpath == "/routing":
+		if r.Method == http.MethodGet {
+			b.handleGetRouting(w, r)
+			return
+		}
+		if r.Method == http.MethodPut || r.Method == http.MethodPost {
+			b.handlePutRouting(w, r)
+			return
+		}
+		w.Header().Set("Allow", "GET, PUT, POST")
+		writeJSONError(w, http.StatusMethodNotAllowed, "method_not_allowed", "Use GET or PUT for /api/amnion/v1/routing.")
+		return
+
+	case subpath == "/dispatch":
+		if r.Method != http.MethodPost {
+			w.Header().Set("Allow", "POST")
+			writeJSONError(w, http.StatusMethodNotAllowed, "method_not_allowed", "Use POST for /api/amnion/v1/dispatch.")
+			return
+		}
+		b.handleDispatch(w, r)
+		return
+
+	case subpath == "/stashed":
+		if r.Method != http.MethodGet {
+			w.Header().Set("Allow", "GET")
+			writeJSONError(w, http.StatusMethodNotAllowed, "method_not_allowed", "Use GET for /api/amnion/v1/stashed.")
+			return
+		}
+		b.handleListStashed(w, r)
 		return
 
 	case strings.HasPrefix(subpath, "/runs/"):

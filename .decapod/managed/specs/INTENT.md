@@ -56,7 +56,7 @@ When an Observer or a user lacking a required capability activates a restricted 
 
 ## Codebase Contract Snapshot
 
-- Tracked significant codebase files: 339 across `.github/` (1), `README.md/` (1), `cmd/` (3), `desktop/` (1), `go.mod/` (1), `go.sum/` (1), `internal/` (266), `tests/` (2), `web/` (63)
+- Tracked significant codebase files: 341 across `.github/` (1), `README.md/` (1), `cmd/` (3), `desktop/` (1), `go.mod/` (1), `go.sum/` (1), `internal/` (268), `tests/` (2), `web/` (63)
 - Core modules: 0 | Workflows: 1 | Integration targets: 0
 <!-- decapod:codebase-contract:end -->
 
@@ -64,8 +64,8 @@ When an Observer or a user lacking a required capability activates a restricted 
 
 ## Codebase Attestation
 
-- Repository signal fingerprint: `b6450c34541f9acde077a57aa6d5712030efa393b9e6d68da30ad48b314bc0c6`
-- Significant implementation surfaces: `.github/` (1 files), `README.md/` (1 files), `cmd/` (3 files), `desktop/` (1 files), `go.mod/` (1 files), `go.sum/` (1 files), `internal/` (266 files), `tests/` (2 files), `web/` (63 files)
+- Repository signal fingerprint: `0896b7af2d1234aba35bae15c148207c7381ec8af45fc895bba3c307a537f563`
+- Significant implementation surfaces: `.github/` (1 files), `README.md/` (1 files), `cmd/` (3 files), `desktop/` (1 files), `go.mod/` (1 files), `go.sum/` (1 files), `internal/` (268 files), `tests/` (2 files), `web/` (63 files)
 - Refreshed from the current codebase by `decapod rpc --op specs.refresh`
 <!-- decapod:codebase-attestation:end -->
 
@@ -75,3 +75,9 @@ When an Observer or a user lacking a required capability activates a restricted 
 - **Bottom Organizations & Repositories navigation:** In `All Workspaces` constellation mode (`web/morphogenesis/workspace_shell.js`), hovering an organization in the `Organizations` explorer smoothly focuses the camera on that organization's cluster (`controller.focusGalaxyOrg`), clicking an organization toggles an active org filter that narrows the bottom `REPOS` count and `Repositories` explorer list to that organization, and clicking the selected organization again unclicks it back to All Organizations.
 - **Workspace dropdown consolidation & Access Tier visibility:** The `All Workspaces` dropdown (`popoverEstate`) houses `+ Add repo` (when wired by the host via `onAddRepositories`), an `Edit` mode for reordering (`↑`/`↓`) and removing (`×`) repositories, and explicit per-repository access tier pills (`Admin`, `Contributor`, `Observer`, `Free`).
 - **Hands-free Amnion voice:** A compact `#btn-amnion-mic` (`Speak`) trigger beside `Ask Amnion` runs `SpeechRecognition` / native macOS dictation directly into `executeAmnionDirective` and speaks the concise answer back via `speechSynthesis` with an inline whisper status pill — without opening the Amnion popup.
+
+## Universal SDLC Operating Layer: Streamlined Amnion Prompt, Voice Hotkey, Primary-Orchestrator Routing & Stashed Activity Tray (`#62`)
+
+- **Intelligence-first primary routing (zero keyword heuristics):** Every spoken or typed prompt is dispatched straight to the repository's primary orchestrator inside a structured `darkmatter.orchestration_envelope.v1` containing raw `user_prompt`, `fallback_chain` (`primary -> secondary -> tertiary` from `.decapod/config.toml` `[agent.routing]`), `available_harnesses` (`antigravity`, `claude`, `codex`, `pincher` for NVIDIA NIM & OSS), and ordered `recent_intents` so inference itself handles inline harness requests (`"with antigravity"`) and natural follow-ups (`"following up on 3 prompts ago"`).
+- **Streamlined Amnion prompt + `Alt+Space` global voice hotkey:** Replaces crowded chat-log clutter with a focused prompt launcher, inline active route pill with local per-repo override (persisted loopback-only, zero `localStorage`), and `Alt+Space` hands-free voice dispatch without opening the popup.
+- **macOS-dock-style Stashed Activity Tray (`#dm-stashed-tray`):** Surfaces concise `prompt -> ack -> (question) -> result` cards with one-click `Status`, `Wrap up / Hand off`, and safe inline auth / API-key recovery prompts when a provider returns `401`/`403`.
