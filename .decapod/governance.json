@@ -1,7 +1,7 @@
 {
   "schema_version": "1.0.0",
   "baseline": {
-    "accepted_commit": "b622dc2f7f49d7cff5054342c380d6f43ef859d7",
+    "accepted_commit": "39db203266bd14fdc5dd567069d45ed6bd57b44c",
     "unresolved": {
       "claim:client-readiness": {
         "falsifier": "Any failed command, missing required coverage, private payload or misrepresented preview",
@@ -16,35 +16,30 @@
     }
   },
   "change": {
-    "id": "change_01MA4JDHZYFJ8SSR0Q6YA062MR",
-    "base_commit": "b622dc2f7f49d7cff5054342c380d6f43ef859d7",
+    "id": "change_01MA4MK265Z8JY17W3GNP98STZ",
+    "base_commit": "39db203266bd14fdc5dd567069d45ed6bd57b44c",
     "target_base": "origin/main"
   },
   "claims": {
-    "brew-start": {
-      "statement": "The first command installs the published Darkmatter Homebrew formula and every example invokes the installed binary.",
-      "falsifier": "The first command needs a checkout, the tap is missing, or an example invokes a repository-relative executable.",
+    "desktop-entry": {
+      "statement": "README leads with the native Mac app and separates the hosted GitHub sign-in path.",
+      "falsifier": "The quick start requires manual server management or asserts unverified desktop sign-in.",
       "status": "supported",
       "proof_refs": [
         "README.md",
-        "https://github.com/DecapodLabs/homebrew-tap/blob/9cca72653e45693741d15e5105efc9da63d03f07/Formula/darkmatter.rb"
+        "cmd/darkmatter/main.go"
       ]
     }
   },
   "checkpoints": [
     {
-      "id": "brew-quick-start",
-      "summary": "Lead with the Homebrew install and show a circular dependency in Matrix and Spacetime.",
-      "input_digest": "sha256:8a7da862b537d8b9baa2c65e2a18d2887bd67e6e186642a2560cd94702c61c56"
-    },
-    {
-      "id": "motion-walkthrough",
-      "summary": "Introduce the project with original cover art and show all five preview revisions in the Spacetime walkthrough.",
-      "input_digest": "sha256:e6b97856fb3a3c4419118d90e01c9a142523b0da1c067a52d1fef6cbebbdfc75"
+      "id": "desktop-launch",
+      "summary": "Make native launch the default path and explain the value of a shared repository for teams and their agents.",
+      "input_digest": "sha256:4c702d2323dd52fa42918529639b8b0cbd399e8d8938c120c8df880172f1ff22"
     }
   ],
   "intents": {
-    "intent:change_01MA4JDHZYFJ8SSR0Q6YA062MR": {
+    "intent:change_01MA4MK265Z8JY17W3GNP98STZ": {
       "acceptance_criteria": [],
       "assumptions": [],
       "boundaries": [
@@ -54,14 +49,14 @@
         "root"
       ],
       "created_sequence": 1,
-      "id": "intent:change_01MA4JDHZYFJ8SSR0Q6YA062MR",
+      "id": "intent:change_01MA4MK265Z8JY17W3GNP98STZ",
       "instruction_origin": {
         "source_ref": "caller:unverified"
       },
       "out_of_scope": [],
       "proof_requirements": [],
-      "raw_intent": "Lead the Darkmatter README with Homebrew installation\n\nUse the published tap for first launch and upgrade, verify supported platform and commands, and retain source build instructions for contributors.",
-      "refined_intent": "Lead the Darkmatter README with Homebrew installation\n\nUse the published tap for first launch and upgrade, verify supported platform and commands, and retain source build instructions for contributors.",
+      "raw_intent": "Document the native Mac launch and browser workspace\n\nREADME and operations spec only. Lead with the installed desktop window and separate the hosted browser path. Remove server management and avoid unverified access claims.",
+      "refined_intent": "Document the native Mac launch and browser workspace\n\nREADME and operations spec only. Lead with the installed desktop window and separate the hosted browser path. Remove server management and avoid unverified access claims.",
       "status": "refined",
       "updated_sequence": 3
     }
@@ -74,68 +69,66 @@
       },
       "deferred_questions": [],
       "human_questions": [],
-      "intent": "Give macOS readers the published install and launch commands immediately. Use real synthetic workspace views to show how to investigate code and evidence. Remove source installation from the user path.",
+      "intent": "Make the native macOS app the default installed experience. Show the browser sign-in path. Exclude server instructions and unshipped claims.",
       "phases": [],
-      "proof_hooks": [
-        "Verify the published Homebrew formula, local executable, README anchors, image assets and all example options."
-      ],
+      "proof_hooks": [],
       "schema_version": "1.1.0",
       "spec_reviews": [
         {
           "disposition": "unchanged_with_reason",
           "path": ".decapod/managed/specs/ARCHITECTURE.md",
           "reason": "The walkthrough follows the existing local launcher and embedded renderer without changing module boundaries.",
-          "reviewed_code_fingerprint": "57e1207f7d568a89a5261f1963635de977bdf86b3e3d68f1ed955523a7cf8603",
-          "reviewed_diff_fingerprint": "0d728da33ed0b29938b02e439561c4d110a5e9413cdcf5e8827aceb40afde600",
+          "reviewed_code_fingerprint": "7bed65fcb61b654d35a72c650144bf0be37d77771001a6ead8574a952026e1dd",
+          "reviewed_diff_fingerprint": "ca4349b8a8de67a06c5db0d5ec77c8d496a3a5ccbd3d1ca0ffa1a45772345437",
           "spec_material_hash": "e66ab5868158a1a0a33f43044901b4e6b8fc59227954bca550b58c987b41a184"
         },
         {
           "disposition": "unchanged_with_reason",
           "path": ".decapod/managed/specs/INTERFACES.md",
           "reason": "Checked CLI flags and TUI view names against cmd/darkmatter/main.go. The documented examples use existing commands.",
-          "reviewed_code_fingerprint": "57e1207f7d568a89a5261f1963635de977bdf86b3e3d68f1ed955523a7cf8603",
-          "reviewed_diff_fingerprint": "0d728da33ed0b29938b02e439561c4d110a5e9413cdcf5e8827aceb40afde600",
+          "reviewed_code_fingerprint": "7bed65fcb61b654d35a72c650144bf0be37d77771001a6ead8574a952026e1dd",
+          "reviewed_diff_fingerprint": "ca4349b8a8de67a06c5db0d5ec77c8d496a3a5ccbd3d1ca0ffa1a45772345437",
           "spec_material_hash": "08be60e2c5dbc0bba7e1fc8c14bfe029240e9d8ae169157345a18b7e77bd34ed"
         },
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/OPERATIONS.md",
-          "reason": "Recorded the released Homebrew tap, supported platform, default scan root and bundle verification steps.",
-          "reviewed_code_fingerprint": "57e1207f7d568a89a5261f1963635de977bdf86b3e3d68f1ed955523a7cf8603",
-          "reviewed_diff_fingerprint": "0d728da33ed0b29938b02e439561c4d110a5e9413cdcf5e8827aceb40afde600",
-          "spec_material_hash": "e48de13494766b0cd8959514dc4dc7f44043803473f766e3f79887f38d55e056"
+          "reason": "Recorded native Mac launch behavior and separated browser sign-in from shared repository access.",
+          "reviewed_code_fingerprint": "7bed65fcb61b654d35a72c650144bf0be37d77771001a6ead8574a952026e1dd",
+          "reviewed_diff_fingerprint": "ca4349b8a8de67a06c5db0d5ec77c8d496a3a5ccbd3d1ca0ffa1a45772345437",
+          "spec_material_hash": "efea9597f3c20d82f40697b040632e7e5d53f458c41f76fa8475742f3181f97d"
         },
         {
           "disposition": "unchanged_with_reason",
           "path": ".decapod/managed/specs/SECURITY.md",
           "reason": "All product captures use synthetic data. Local read-only invocation and bundle verification preserve existing trust boundaries.",
-          "reviewed_code_fingerprint": "57e1207f7d568a89a5261f1963635de977bdf86b3e3d68f1ed955523a7cf8603",
-          "reviewed_diff_fingerprint": "0d728da33ed0b29938b02e439561c4d110a5e9413cdcf5e8827aceb40afde600",
+          "reviewed_code_fingerprint": "7bed65fcb61b654d35a72c650144bf0be37d77771001a6ead8574a952026e1dd",
+          "reviewed_diff_fingerprint": "ca4349b8a8de67a06c5db0d5ec77c8d496a3a5ccbd3d1ca0ffa1a45772345437",
           "spec_material_hash": "c07ba6bb45b32e2647ecb3fc173c756a484cdaa6056dd4eded2e8fb181b8c9a2"
         }
       ],
       "state": "APPROVED",
       "stop_conditions": [],
-      "title": "Homebrew-first Darkmatter walkthrough",
+      "title": "Desktop and web entry points",
       "todo_ids": [
-        "docs_01ma4jd0rba5sx19"
+        "docs_01ma4mj0cmcq55wd"
       ],
       "unknowns": [],
       "unresolved_contradictions": [],
-      "updated_at": "1797598437Z"
+      "updated_at": "1797599772Z"
     },
     "trajectory": {
       "active_boundaries": [
         "Current claimed task and isolated work branch"
       ],
-      "artifact_hash": "sha256:3ed09799aa19f0b0bbca497da2fe7c4ab095e21b8fd6c7c34e4d4abaf644f314",
+      "artifact_hash": "sha256:a7dbd7ffd20705671c0b0c0721ee13547a435b1757552589a3a0e35347613792",
       "checks": [
         {
-          "name": "homebrew-walkthrough",
+          "name": "README-install-boundaries",
           "status": "passed"
         },
         {
-          "name": "preview-revision-playback",
+          "name": "native-default",
           "status": "passed"
         }
       ],
@@ -144,68 +137,49 @@
         "events": [
           {
             "event_id": "event:2",
-            "intent_id": "intent:change_01MA4JDHZYFJ8SSR0Q6YA062MR",
+            "intent_id": "intent:change_01MA4MK265Z8JY17W3GNP98STZ",
             "kind": "created",
             "sequence": 2
           },
           {
             "event_id": "event:3",
-            "intent_id": "intent:change_01MA4JDHZYFJ8SSR0Q6YA062MR",
+            "intent_id": "intent:change_01MA4MK265Z8JY17W3GNP98STZ",
             "kind": "refined",
             "sequence": 3
           },
           {
-            "detail": "trajectory:branch_01MA4JDJ3KWF6MWMB8FW8BV0AX",
+            "detail": "trajectory:branch_01MA4MK2D1W525P8X8WWC6QAZ7",
             "event_id": "event:4",
-            "intent_id": "intent:change_01MA4JDHZYFJ8SSR0Q6YA062MR",
+            "intent_id": "intent:change_01MA4MK265Z8JY17W3GNP98STZ",
             "kind": "trajectory_step_recorded",
             "sequence": 4
-          },
-          {
-            "detail": "trajectory:branch_01MA4JDJ3KWF6MWMB8FW8BV0AX",
-            "event_id": "event:5",
-            "intent_id": "intent:change_01MA4JDHZYFJ8SSR0Q6YA062MR",
-            "kind": "trajectory_step_recorded",
-            "sequence": 5
           }
         ],
         "knowledge_candidates": [],
-        "next_sequence": 5,
+        "next_sequence": 4,
         "schema_version": "1.1.0",
         "trajectories": {
-          "branch_01MA4JDJ3KWF6MWMB8FW8BV0AX": {
+          "branch_01MA4MK2D1W525P8X8WWC6QAZ7": {
             "evidence_only": true,
-            "id": "branch_01MA4JDJ3KWF6MWMB8FW8BV0AX",
-            "intent_id": "intent:change_01MA4JDHZYFJ8SSR0Q6YA062MR",
+            "id": "branch_01MA4MK2D1W525P8X8WWC6QAZ7",
+            "intent_id": "intent:change_01MA4MK265Z8JY17W3GNP98STZ",
             "steps": [
               {
                 "action": "trajectory.record",
                 "custody_event_id": "event:4",
                 "observations": [
-                  "Read back the published Homebrew formula and verified its release archive and executable. Checked the first install block, options, links, sample TUI and synthetic Matrix and Spacetime captures."
+                  "cmd/darkmatter/main.go",
+                  "desktop/macos/DarkmatterApp.swift",
+                  "Checked the formula, interactive default and Swift window lifecycle. No server management commands, source install or anonymous account promise remain. Hosted sign-in is identified separately."
                 ],
                 "proof_refs": [
-                  "homebrew-walkthrough"
+                  "native-default",
+                  "README-install-boundaries"
                 ],
                 "scope": [
                   "root"
                 ],
                 "sequence": 4,
-                "validation_findings": []
-              },
-              {
-                "action": "trajectory.record",
-                "custody_event_id": "event:5",
-                "observations": [
-                  "Captured the synthetic Observatory Core renderer at E01, E02, E03, E04 and HEAD and checked each active timeline selection. Reviewed the original banner at reading width."
-                ],
-                "proof_refs": [
-                  "preview-revision-playback"
-                ],
-                "scope": [
-                  "root"
-                ],
-                "sequence": 5,
                 "validation_findings": []
               }
             ]
@@ -215,11 +189,13 @@
       "declared_commands": [],
       "destination": "pull request",
       "evidence": [
-        "Captured the synthetic Observatory Core renderer at E01, E02, E03, E04 and HEAD and checked each active timeline selection. Reviewed the original banner at reading width.",
-        "Read back the published Homebrew formula and verified its release archive and executable. Checked the first install block, options, links, sample TUI and synthetic Matrix and Spacetime captures."
+        "Checked the formula, interactive default and Swift window lifecycle. No server management commands, source install or anonymous account promise remain. Hosted sign-in is identified separately."
       ],
-      "inspected_files": [],
-      "intent_id": "intent:change_01MA4JDHZYFJ8SSR0Q6YA062MR",
+      "inspected_files": [
+        "cmd/darkmatter/main.go",
+        "desktop/macos/DarkmatterApp.swift"
+      ],
+      "intent_id": "intent:change_01MA4MK265Z8JY17W3GNP98STZ",
       "modified_files": [],
       "next_transitions": [
         "Refine plan and declare falsifiable checks"
@@ -227,10 +203,10 @@
       "repo_scope": [
         "root"
       ],
-      "run_id": "branch_01MA4JDJ3KWF6MWMB8FW8BV0AX",
+      "run_id": "branch_01MA4MK2D1W525P8X8WWC6QAZ7",
       "schema_version": "1.1.0",
       "shortcut_risk_signals": [],
-      "task_id": "docs_01ma4jd0rba5sx19",
+      "task_id": "docs_01ma4mj0cmcq55wd",
       "tool_calls": [],
       "unresolved_assumptions": []
     }
