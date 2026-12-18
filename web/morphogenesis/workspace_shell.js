@@ -176,9 +176,9 @@ function buildWorkspaceSkeleton(doc, rootEl) {
     mk('button', { id: 'btn-estate', className: 'crumb-btn', type: 'button', 'aria-haspopup': 'dialog', 'aria-expanded': 'false' }, [
       mk('span', { id: 'estate-pulse', className: 'dm-telemetry-dot is-loading', 'aria-hidden': 'true' }),
       mk('span', { id: 'estate-label', className: 'crumb-primary', text: 'Loading\u2026' }),
-      mk('span', { id: 'estate-rev', className: 'crumb-rev mono' }),
       mk('span', { className: 'crumb-caret', 'aria-hidden': 'true', text: '\u25be' }),
     ]),
+    mk('button', { id: 'estate-rev', className: 'crumb-btn crumb-rev-btn mono hidden', type: 'button', 'aria-label': 'Inspect revision in Source' }),
     sep(),
     mk('button', { id: 'btn-slice', className: 'crumb-btn', type: 'button', 'aria-haspopup': 'dialog', 'aria-expanded': 'false' }, [
       mk('span', { id: 'slice-label', className: 'crumb-primary', text: 'Full Architecture' }),
@@ -3748,16 +3748,48 @@ export function mountWorkspace({
       const orgs = store.constellation.organizations.length || (repos.length ? 1 : 0);
       estateLabel.textContent = 'All Workspaces';
       estateRev.textContent = `${orgs} ${orgs === 1 ? 'org' : 'orgs'} · ${repos.length} ${repos.length === 1 ? 'repo' : 'repos'}`;
+      estateRev.disabled = true;
+      estateRev.removeAttribute('data-full-sha');
+      estateRev.removeAttribute('data-branch');
+      estateRev.removeAttribute('data-tip');
+      estateRev.title = '';
+      estateRev.setAttribute('aria-label', estateRev.textContent);
       estateRev.classList.remove('hidden');
     } else if (model) {
       estateLabel.textContent = model.repository;
-      const revText = model.sourceFree ? estateRevisionLabel({ repo_key: model.repoKey }, model) : model.headShort;
+      const activePane = store.getPane(store.activePaneId) || store.panes[0];
+      const paneBasis = activePane ? store.getPaneSourceBasis(activePane.paneId) : null;
+      const revText = model.sourceFree
+        ? estateRevisionLabel({ repo_key: model.repoKey }, model)
+        : (paneBasis?.revision ? paneBasis.revision.slice(0, 8) : model.headShort);
+      const fullSha = paneBasis?.revision || model.headSha || '';
+      const branch = model.defaultBranch || 'HEAD';
       const showRev = Boolean(revText && revText !== 'Revision unavailable');
       estateRev.textContent = showRev ? revText : '';
+      estateRev.disabled = !showRev;
       estateRev.classList.toggle('hidden', !showRev);
+      if (showRev) {
+        const provenance = model.sourceFree ? 'published snapshot' : (paneBasis?.epoch ? `epoch ${paneBasis.epoch.label}` : 'observed revision');
+        const tip = `${branch} · ${fullSha || revText} (${provenance}) · Open Source`;
+        estateRev.dataset.fullSha = fullSha;
+        estateRev.dataset.branch = branch;
+        estateRev.setAttribute('data-tip', tip);
+        estateRev.title = tip;
+        estateRev.setAttribute('aria-label', `Revision ${revText} on ${branch}, full SHA ${fullSha || revText}. Activate to open Source.`);
+      } else {
+        estateRev.removeAttribute('data-full-sha');
+        estateRev.removeAttribute('data-branch');
+        estateRev.removeAttribute('data-tip');
+        estateRev.title = '';
+        estateRev.setAttribute('aria-label', 'Revision unavailable');
+      }
     } else {
       estateLabel.textContent = 'Loading…';
       estateRev.textContent = '';
+      estateRev.disabled = true;
+      estateRev.removeAttribute('data-full-sha');
+      estateRev.removeAttribute('data-branch');
+      estateRev.removeAttribute('data-tip');
       estateRev.classList.add('hidden');
     }
 
@@ -9723,6 +9755,12 @@ export function mountWorkspace({
   const toggleEstateMenu = () => openEstateMenu(!uiState.estateOpen);
   listen(btnBrand, 'click', toggleEstateMenu);
   listen(btnEstate, 'click', toggleEstateMenu);
+  listen(estateRev, 'click', () => {
+    if (estateRev.disabled || !store.model || store.isGalaxyMode()) return;
+    const rev = estateRev.dataset.fullSha || store.model.headSha || '';
+    const branch = estateRev.dataset.branch || store.model.defaultBranch || '';
+    store.openSourceRevision({ rev, branch, fromPaneId: store.activePaneId });
+  });
   if (btnConstellation) {
     btnConstellation.addEventListener('click', () => {
       closeAllPopovers(null);

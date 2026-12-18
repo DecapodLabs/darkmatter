@@ -48,8 +48,8 @@ When a comparison looks stale, check the selected repository, commit and tree be
 
 ## Codebase Attestation
 
-- Repository signal fingerprint: `a96b8e6eccc2b0e3ee3d93be54cfdbdde1eeea6677ed78ca422fb1891ea49f82`
-- Significant implementation surfaces: `.github/` (1 files), `README.md/` (1 files), `cmd/` (3 files), `desktop/` (1 files), `go.mod/` (1 files), `go.sum/` (1 files), `internal/` (262 files), `tests/` (2 files), `web/` (61 files)
+- Repository signal fingerprint: `9e970bfb489471e49e42d71f5f1a05508ca59299796278db3294750170604802`
+- Significant implementation surfaces: `.github/` (1 files), `README.md/` (1 files), `cmd/` (3 files), `desktop/` (1 files), `go.mod/` (1 files), `go.sum/` (1 files), `internal/` (265 files), `tests/` (2 files), `web/` (62 files)
 - Refreshed from the current codebase by `decapod rpc --op specs.refresh`
 <!-- decapod:codebase-attestation:end -->
 

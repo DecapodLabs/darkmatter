@@ -201,7 +201,14 @@ func serveCodebaseDiff(w http.ResponseWriter, r *http.Request, provider Snapshot
 		}
 		offset = value
 	}
-	resp, err := manifold.ReadWorkspaceDiffPage(r.Context(), repoRoot, sha, r.URL.Query().Get("path"), offset)
+	parentSha := strings.TrimSpace(r.URL.Query().Get("parent"))
+	if parentSha != "" {
+		if err := manifold.ValidateWorkspaceSHA(parentSha); err != nil {
+			workspaceInspectErrorStatus(w, err, "", "")
+			return
+		}
+	}
+	resp, err := manifold.ReadWorkspaceDiffPageWithParent(r.Context(), repoRoot, sha, parentSha, r.URL.Query().Get("path"), offset)
 
 	resp.RepoID = strings.TrimSpace(r.URL.Query().Get("repo"))
 	if resp.RepoID == "" {
@@ -403,4 +410,204 @@ func fixtureWorkspaceSymbols(filePath string) (manifold.WorkspaceSymbolsResponse
 		SchemaVersion: manifold.WorkspaceSymbolsSchemaVersion, Repository: "fixture/demo", Revision: fixtureWorkspaceHeadSHA,
 		Path: filePath, LOC: d.LOC, Symbols: d.Symbols,
 	}, true
+}
+
+func serveCodebaseGitRefs(w http.ResponseWriter, r *http.Request, provider SnapshotProvider) {
+	if !workspaceRequireGET(w, r) {
+		return
+	}
+	repoRoot, isFixture, status, errCode, errMsg := resolveCodebaseRepoRoot(r, provider)
+	if status != http.StatusOK {
+		writeJSONError(w, status, errCode, errMsg)
+		return
+	}
+	if isFixture {
+		writeJSON(w, http.StatusOK, manifold.WorkspaceGitRefsResponse{
+			SchemaVersion: manifold.WorkspaceGitRefsSchemaVersion,
+			ReadOnly:      true,
+			Repository:    "fixture/demo",
+			DefaultBranch: "main",
+			HeadSHA:       fixtureWorkspaceHeadSHA,
+			HeadShortSHA:  fixtureWorkspaceHeadSHA[:8],
+			Branches: []manifold.WorkspaceGitRefItem{
+				{Name: "main", SHA: fixtureWorkspaceHeadSHA, ShortSHA: fixtureWorkspaceHeadSHA[:8], IsDefault: true},
+			},
+			Tags: []manifold.WorkspaceGitRefItem{},
+		})
+		return
+	}
+	resp, err := manifold.ReadWorkspaceGitRefs(r.Context(), repoRoot)
+	if err != nil {
+		workspaceInspectErrorStatus(w, err, "workspace_git_refs_error", "Unable to read Git refs.")
+		return
+	}
+	writeJSON(w, http.StatusOK, resp)
+}
+
+func serveCodebaseGitCommits(w http.ResponseWriter, r *http.Request, provider SnapshotProvider) {
+	if !workspaceRequireGET(w, r) {
+		return
+	}
+	repoRoot, isFixture, status, errCode, errMsg := resolveCodebaseRepoRoot(r, provider)
+	if status != http.StatusOK {
+		writeJSONError(w, status, errCode, errMsg)
+		return
+	}
+	q := r.URL.Query()
+	ref := strings.TrimSpace(q.Get("ref"))
+	page, _ := strconv.Atoi(strings.TrimSpace(q.Get("page")))
+	perPage, _ := strconv.Atoi(strings.TrimSpace(q.Get("per_page")))
+	if isFixture {
+		writeJSON(w, http.StatusOK, manifold.WorkspaceGitCommitsResponse{
+			SchemaVersion: manifold.WorkspaceGitCommitsSchemaVersion,
+			ReadOnly:      true,
+			Repository:    "fixture/demo",
+			Ref:           "main",
+			ResolvedSHA:   fixtureWorkspaceHeadSHA,
+			Page:          1,
+			PerPage:       25,
+			Commits: []manifold.WorkspaceGitCommitSummary{
+				{SHA: fixtureWorkspaceHeadSHA, ShortSHA: fixtureWorkspaceHeadSHA[:8], Parents: []string{fixtureWorkspaceAnchorSHA}, Author: "fixture", Timestamp: "2026-11-01T00:00:00Z", Subject: "Expand domain adapters"},
+				{SHA: fixtureWorkspaceAnchorSHA, ShortSHA: fixtureWorkspaceAnchorSHA[:8], Parents: []string{}, Author: "fixture", Timestamp: "2026-10-01T00:00:00Z", Subject: "Initialize Decapod governance"},
+			},
+		})
+		return
+	}
+	resp, err := manifold.ReadWorkspaceGitCommits(r.Context(), repoRoot, ref, page, perPage)
+	if err != nil {
+		if errors.Is(err, manifold.ErrWorkspaceAmbiguousRevision) {
+			writeJSONError(w, http.StatusConflict, "ambiguous_revision", "Revision abbreviation matches multiple commits. Provide a longer or full 40-hex SHA.")
+			return
+		}
+		workspaceInspectErrorStatus(w, err, "workspace_git_commits_error", "Unable to read Git commits.")
+		return
+	}
+	writeJSON(w, http.StatusOK, resp)
+}
+
+func serveCodebaseGitCommit(w http.ResponseWriter, r *http.Request, provider SnapshotProvider) {
+	if !workspaceRequireGET(w, r) {
+		return
+	}
+	repoRoot, isFixture, status, errCode, errMsg := resolveCodebaseRepoRoot(r, provider)
+	if status != http.StatusOK {
+		writeJSONError(w, status, errCode, errMsg)
+		return
+	}
+	ref := strings.TrimSpace(r.URL.Query().Get("ref"))
+	if isFixture {
+		if ref != "" && !strings.HasPrefix(fixtureWorkspaceHeadSHA, ref) && ref != "main" && ref != "HEAD" {
+			writeJSONError(w, http.StatusNotFound, "not_found", "Requested revision was not found.")
+			return
+		}
+		writeJSON(w, http.StatusOK, manifold.WorkspaceGitCommitDetailResponse{
+			SchemaVersion: manifold.WorkspaceGitCommitSchemaVersion,
+			ReadOnly:      true,
+			Repository:    "fixture/demo",
+			SHA:           fixtureWorkspaceHeadSHA,
+			ShortSHA:      fixtureWorkspaceHeadSHA[:8],
+			Parents:       []string{fixtureWorkspaceAnchorSHA},
+			Author:        "fixture",
+			Timestamp:     "2026-11-01T00:00:00Z",
+			Subject:       "Expand domain adapters",
+			Files:         []manifold.WorkspaceGitCommitFile{{Path: fixtureWorkspaceFile, Status: "M"}},
+		})
+		return
+	}
+	resp, err := manifold.ReadWorkspaceGitCommit(r.Context(), repoRoot, ref)
+	if err != nil {
+		if errors.Is(err, manifold.ErrWorkspaceAmbiguousRevision) {
+			writeJSONError(w, http.StatusConflict, "ambiguous_revision", "Revision abbreviation matches multiple commits. Provide a longer or full 40-hex SHA.")
+			return
+		}
+		workspaceInspectErrorStatus(w, err, "workspace_git_commit_error", "Unable to resolve requested revision.")
+		return
+	}
+	writeJSON(w, http.StatusOK, resp)
+}
+
+func serveCodebaseGitTree(w http.ResponseWriter, r *http.Request, provider SnapshotProvider) {
+	if !workspaceRequireGET(w, r) {
+		return
+	}
+	repoRoot, isFixture, status, errCode, errMsg := resolveCodebaseRepoRoot(r, provider)
+	if status != http.StatusOK {
+		writeJSONError(w, status, errCode, errMsg)
+		return
+	}
+	q := r.URL.Query()
+	rev := strings.TrimSpace(q.Get("rev"))
+	treePath := strings.TrimSpace(q.Get("path"))
+	if isFixture {
+		writeJSON(w, http.StatusOK, manifold.WorkspaceGitTreeResponse{
+			SchemaVersion: manifold.WorkspaceGitTreeSchemaVersion,
+			ReadOnly:      true,
+			Repository:    "fixture/demo",
+			SHA:           fixtureWorkspaceHeadSHA,
+			Path:          treePath,
+			Entries:       []manifold.WorkspaceGitTreeEntry{{Name: "engine.go", Path: fixtureWorkspaceFile, Type: "blob", Size: int64(len(fixtureWorkspaceSourceTxt))}},
+		})
+		return
+	}
+	resp, err := manifold.ReadWorkspaceGitTree(r.Context(), repoRoot, rev, treePath)
+	if err != nil {
+		if errors.Is(err, manifold.ErrWorkspaceAmbiguousRevision) {
+			writeJSONError(w, http.StatusConflict, "ambiguous_revision", "Revision abbreviation matches multiple commits. Provide a longer or full 40-hex SHA.")
+			return
+		}
+		workspaceInspectErrorStatus(w, err, "workspace_git_tree_error", "Unable to read Git tree.")
+		return
+	}
+	writeJSON(w, http.StatusOK, resp)
+}
+
+func serveCodebaseTrackedContext(w http.ResponseWriter, r *http.Request, provider SnapshotProvider) {
+	if !workspaceRequireGET(w, r) {
+		return
+	}
+	repoRoot, isFixture, status, errCode, errMsg := resolveCodebaseRepoRoot(r, provider)
+	if status != http.StatusOK {
+		writeJSONError(w, status, errCode, errMsg)
+		return
+	}
+	q := r.URL.Query()
+	rev := strings.TrimSpace(q.Get("rev"))
+	parentSha := strings.TrimSpace(q.Get("parent"))
+	if isFixture {
+		writeJSON(w, http.StatusOK, manifold.TrackedDecapodContextResponse{
+			SchemaVersion:                 manifold.TrackedDecapodContextSchemaVersion,
+			ReadOnly:                      true,
+			SourceBasis:                   "tracked_git_tree",
+			UntrackedDBExcluded:           true,
+			AuthoritativeForAuthorization: false,
+			Repository:                    "fixture/demo",
+			SHA:                           fixtureWorkspaceHeadSHA,
+			ShortSHA:                      fixtureWorkspaceHeadSHA[:8],
+			ParentSHA:                     fixtureWorkspaceAnchorSHA,
+			Parents:                       []string{fixtureWorkspaceAnchorSHA},
+			Comparison:                    "first_parent",
+			HistoryCompleteness:           "complete",
+			HasTrackedContext:             true,
+			TrackedFilesCount:             2,
+			Disclosure:                    "Fixture tracked .decapod context; untracked databases excluded.",
+			Plan:                          manifold.TrackedContextPlanSummary{Present: true, Title: "Fixture governance plan", State: "approved", Intent: "Expand domain adapters", Changed: true},
+			Claims:                        []manifold.TrackedContextClaimDelta{{ID: "clm_fixture", Summary: "Adapter boundary verified", Status: "verified", Change: "added"}},
+			Checkpoints:                   []manifold.TrackedContextCheckpointDelta{{ID: "cp_fixture", Summary: "Fixture checkpoint", Change: "added"}},
+			ChangedFiles:                  []manifold.TrackedContextChange{{Path: ".decapod/governance.json", Status: "M", Category: "governance"}},
+			TrackedFiles:                  []string{".decapod/config.toml", ".decapod/governance.json"},
+			ResolvedPaths:                 []manifold.TrackedContextResolvedPath{{Path: fixtureWorkspaceFile, Role: "modified", ExistsAtRev: true, ComponentID: "src/core"}},
+			Diagnostics:                   []manifold.TrackedContextDiagnostic{},
+		})
+		return
+	}
+	resp, err := manifold.ReadTrackedDecapodContext(r.Context(), repoRoot, rev, parentSha)
+	if err != nil {
+		if errors.Is(err, manifold.ErrWorkspaceAmbiguousRevision) {
+			writeJSONError(w, http.StatusConflict, "ambiguous_revision", "Revision abbreviation matches multiple commits. Provide a longer or full 40-hex SHA.")
+			return
+		}
+		workspaceInspectErrorStatus(w, err, "workspace_tracked_context_error", "Unable to read tracked Decapod context at the selected revision.")
+		return
+	}
+	writeJSON(w, http.StatusOK, resp)
 }

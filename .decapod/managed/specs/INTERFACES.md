@@ -8,6 +8,18 @@ The Mac app menu offers Check for Updates and Fetch Updates Automatically on eli
 ## Inbound Contracts
 The cmd/darkmatter entrypoint accepts a local repository through `--repo`, a JSON file through `--snapshot` or a synthetic demonstration through `--fixture`. The default listener uses 127.0.0.1:3000. Selecting `--read-only` disables the local action boundary.
 
+## Revision browser and tracked Decapod context endpoints (#17, #18)
+
+`internal/server/server.go` and `internal/server/workspace_handlers.go` expose read-only loopback endpoints wired through `web/morphogenesis/local_http_adapter.js` and `WorkspaceStore` in `web/morphogenesis/workspace_substrate.js`:
+- `GET /api/codebase/v1/git/refs` (`fetchGitRefs`, `fetchRepoHead`)
+- `GET /api/codebase/v1/git/commits` (`fetchGitCommits`)
+- `GET /api/codebase/v1/git/commit` (`fetchGitCommit`; returns HTTP 409 `ambiguous_revision` on ambiguous abbreviations)
+- `GET /api/codebase/v1/git/tree` (`fetchGitTree`; browses repository trees including `.decapod/*`)
+- `GET /api/codebase/v1/diff` accepts optional `parent=<40-hex>` for multi-parent merge diffs (`comparison: "selected_parent"`)
+- `GET /api/codebase/v1/tracked-context` (`fetchTrackedContext`; returns tracked `.decapod/` plan, claims, checkpoints, changed specs, resolved paths at `rev`, diagnostics, `untracked_db_excluded: true`, and `authoritative_for_authorization: false`)
+
+In the shared frontend (`web/morphogenesis/workspace_shell.js`, `web/morphogenesis/workspace_planar.js`, `web/morphogenesis/workspace.css`), `#estate-rev` is a standalone sibling button of `#btn-estate` that activates `store.openSourceRevision(...)`, while `createSourceView`, `createSpacetimeView`, and `createGovernanceView` surface the consolidated Source revision toolbar, multi-parent merge selector, and tracked `.decapod` historical context card.
+
 ## Repository runs in Governance
 
 The Verification column in `web/morphogenesis/workspace_planar.js` compares distinct changed paths with the inspection paths supplied by the local journal. Expand the matching or missing records, checks, assumptions and shortcut warnings to investigate. Counts describe the repository sample even on a narrower slice. The adapter limits each file list to 48 and checks to 24, so absence cannot establish that an action never happened. A passing run cannot upgrade receipt credit.
@@ -72,8 +84,8 @@ Inspection frames in `web/morphogenesis/workspace_substrate.js` belong to a repo
 
 ## Codebase Attestation
 
-- Repository signal fingerprint: `a96b8e6eccc2b0e3ee3d93be54cfdbdde1eeea6677ed78ca422fb1891ea49f82`
-- Significant implementation surfaces: `.github/` (1 files), `README.md/` (1 files), `cmd/` (3 files), `desktop/` (1 files), `go.mod/` (1 files), `go.sum/` (1 files), `internal/` (262 files), `tests/` (2 files), `web/` (61 files)
+- Repository signal fingerprint: `9e970bfb489471e49e42d71f5f1a05508ca59299796278db3294750170604802`
+- Significant implementation surfaces: `.github/` (1 files), `README.md/` (1 files), `cmd/` (3 files), `desktop/` (1 files), `go.mod/` (1 files), `go.sum/` (1 files), `internal/` (265 files), `tests/` (2 files), `web/` (62 files)
 - Refreshed from the current codebase by `decapod rpc --op specs.refresh`
 <!-- decapod:codebase-attestation:end -->
 

@@ -1559,6 +1559,26 @@ func NewHandler(opts Options) http.Handler {
 			serveCodebaseDiff(w, r, activeProvider)
 			return
 
+		case "/api/codebase/v1/git/refs":
+			serveCodebaseGitRefs(w, r, activeProvider)
+			return
+
+		case "/api/codebase/v1/git/commits":
+			serveCodebaseGitCommits(w, r, activeProvider)
+			return
+
+		case "/api/codebase/v1/git/commit":
+			serveCodebaseGitCommit(w, r, activeProvider)
+			return
+
+		case "/api/codebase/v1/git/tree":
+			serveCodebaseGitTree(w, r, activeProvider)
+			return
+
+		case "/api/codebase/v1/tracked-context":
+			serveCodebaseTrackedContext(w, r, activeProvider)
+			return
+
 		case "/api/codebase/v1/symbols":
 			serveCodebaseSymbols(w, r, activeProvider)
 			return

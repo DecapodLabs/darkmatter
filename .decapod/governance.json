@@ -145,6 +145,11 @@
         "web/morphogenesis/local_team_sharing.test.mjs",
         "web/morphogenesis/workspace_webgl_fallback.test.mjs"
       ]
+    },
+    {
+      "id": "local-team-sharing-source-context-reconcile",
+      "summary": "merge: reconcile origin/main (9f46624cb789) managed spec projections and governance journal",
+      "input_digest": "sha256:526694833c586ee0151cfe7b1273c0061eec0aa8f1320869fa12c0b1d9faeddf"
     }
   ],
   "intents": {

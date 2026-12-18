@@ -32,11 +32,17 @@ The engineer needs to identify a historical observation even when several revisi
 
 The historical investigation reader lets an engineer test whether the selected change has supporting proof. A later receipt cannot qualify an earlier revision. A displayed instruction requires an observed scope and a matching execution. Git contributions are discovery hints and cannot establish authorization. Unsupported historical reads leave the source visible with an explicit limit.
 
+## Header revision navigation and tracked historical context (#17, #18)
+
+Reviewers move directly from the workspace header revision pill (`#estate-rev`) into Source without losing their active investigation. Full SHA, branch, and provenance remain inspectable for both keyboard and pointer users, while denied reads or ambiguous abbreviations fail explicitly rather than displaying another revision. Branch/tag selection, full SHA lookup, paged history, arbitrary `.decapod/*` tree browsing, multi-parent merge comparisons, non-destructive head refresh, and access recovery live together in Source.
+
+When inspecting any selected Git revision in Spacetime or Custody, Darkmatter compares tracked `.decapod/` governance and specification files against the selected parent using tracked Git blobs only. Untracked local databases are excluded from historical proof, tracked statements never grant authorization, malformed files and partial/root histories emit explicit diagnostics, and resolved paths follow into Source and Custody at that exact revision.
+
 <!-- decapod:codebase-contract:start -->
 
 ## Codebase Contract Snapshot
 
-- Tracked significant codebase files: 333 across `.github/` (1), `README.md/` (1), `cmd/` (3), `desktop/` (1), `go.mod/` (1), `go.sum/` (1), `internal/` (262), `tests/` (2), `web/` (61)
+- Tracked significant codebase files: 337 across `.github/` (1), `README.md/` (1), `cmd/` (3), `desktop/` (1), `go.mod/` (1), `go.sum/` (1), `internal/` (265), `tests/` (2), `web/` (62)
 - Core modules: 0 | Workflows: 1 | Integration targets: 0
 <!-- decapod:codebase-contract:end -->
 
@@ -44,7 +50,7 @@ The historical investigation reader lets an engineer test whether the selected c
 
 ## Codebase Attestation
 
-- Repository signal fingerprint: `a96b8e6eccc2b0e3ee3d93be54cfdbdde1eeea6677ed78ca422fb1891ea49f82`
-- Significant implementation surfaces: `.github/` (1 files), `README.md/` (1 files), `cmd/` (3 files), `desktop/` (1 files), `go.mod/` (1 files), `go.sum/` (1 files), `internal/` (262 files), `tests/` (2 files), `web/` (61 files)
+- Repository signal fingerprint: `9e970bfb489471e49e42d71f5f1a05508ca59299796278db3294750170604802`
+- Significant implementation surfaces: `.github/` (1 files), `README.md/` (1 files), `cmd/` (3 files), `desktop/` (1 files), `go.mod/` (1 files), `go.sum/` (1 files), `internal/` (265 files), `tests/` (2 files), `web/` (62 files)
 - Refreshed from the current codebase by `decapod rpc --op specs.refresh`
 <!-- decapod:codebase-attestation:end -->
