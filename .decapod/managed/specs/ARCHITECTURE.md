@@ -2,7 +2,7 @@
 
 ## Mac updates
 
-The Go launcher supplies a workspace-resume marker and canonical replayable flags to the desktop. HomebrewUpdate checks the active keg, recipe and tap on a background queue. DesktopRelease compares numeric versions. The replacement app starts a separate loopback server and replies on a private pipe after page load and a matching health response. Only then may the old app exit.
+The Go launcher supplies a workspace-resume marker and canonical replayable flags to the desktop. HomebrewUpdate checks the active keg, recipe and tap on a background queue. DesktopRelease compares numeric versions. The native host delivers version and summary to web/morphogenesis/workspace_shell.js via darkmatter:release so late mounts and open guides can both show an update. The replacement app starts a separate loopback server and replies on a private pipe after page load and a matching health response. Only then may the old app exit.
 
 
 ## Direction
@@ -86,7 +86,7 @@ History uses the same file-to-component classifier as the selected tree. A strea
 
 ## Codebase Attestation
 
-- Repository signal fingerprint: `e7ac49935e93054978df72d5391db3e416e772f230b27fe952a66bf34934eb52`
+- Repository signal fingerprint: `967bcfb96d97231a8f4299e2070f5c1f097e19ece3ac1320674abd32d065f821`
 - Significant implementation surfaces: `.github/` (1 files), `README.md/` (1 files), `cmd/` (3 files), `desktop/` (1 files), `go.mod/` (1 files), `go.sum/` (1 files), `internal/` (262 files), `tests/` (2 files), `web/` (60 files)
 - Refreshed from the current codebase by `decapod rpc --op specs.refresh`
 <!-- decapod:codebase-attestation:end -->

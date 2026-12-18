@@ -129,6 +129,17 @@ struct HomebrewUpdate {
         return next.version
     }
 
+    // The tap publishes one concise subject per release. Ignore unrelated
+    // subjects and never display unbounded commit contents in the workspace.
+    func summary(for version: String) -> String {
+        let prefix = "Publish Darkmatter \(version) with "
+        guard let subject = try? git("log", "-1", "--format=%s", "--", "Formula/darkmatter.rb"),
+              subject.hasPrefix(prefix), subject.count <= 165 else { return "A new desktop release is ready." }
+        let text = subject.dropFirst(prefix.count).trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !text.isEmpty, text.rangeOfCharacter(from: .controlCharacters) == nil else { return "A new desktop release is ready." }
+        return text.prefix(1).uppercased() + text.dropFirst()
+    }
+
     func fetch() throws -> String? {
         if let version = installed() { return version }
         try checkTap()
@@ -444,6 +455,19 @@ final class DarkmatterAppDelegate: NSObject, NSApplicationDelegate, WKNavigation
         switch message.name {
         case "chooseProjectFolder":
             chooseProjectFolder()
+        case "restartDarkmatter":
+            guard let version = updateVersion, !installing, window.attachedSheet == nil,
+                  message.body as? String == version else { return }
+            // Web content can request this sheet, never approve installation.
+            let alert = NSAlert()
+            alert.messageText = "Restart with Darkmatter \(version)?"
+            alert.informativeText = "Finish any unsaved drafts first. A new workspace session will open."
+            alert.addButton(withTitle: "Restart")
+            alert.addButton(withTitle: "Cancel")
+            alert.beginSheetModal(for: window) { [weak self] response in
+                guard response == .alertFirstButtonReturn, self?.updateVersion == version else { return }
+                self?.reloadWebView()
+            }
         case "openDarkmatterAccount":
             // Never accept a destination, account or workspace from the page.
             if let destination = URL(string: "https://decapodlabs.ai/darkmatter/") {
@@ -572,6 +596,7 @@ final class DarkmatterAppDelegate: NSObject, NSApplicationDelegate, WKNavigation
         cfg.userContentController.addScriptMessageHandler(dictation, contentWorld: .page, name: "workspaceDictation")
         cfg.userContentController.add(self, name: "chooseProjectFolder")
         cfg.userContentController.add(self, name: "openDarkmatterAccount")
+        if updater != nil { cfg.userContentController.add(self, name: "restartDarkmatter") }
         if let build = Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String,
            build.range(of: #"^[0-9]+(\.[0-9]+)*$"#, options: .regularExpression) != nil {
             let script = WKUserScript(source: "window.darkmatterDesktopBuild = '\(build)'",
@@ -592,6 +617,16 @@ final class DarkmatterAppDelegate: NSObject, NSApplicationDelegate, WKNavigation
 
     private let updater = HomebrewUpdate()
     private var updateVersion: String?
+    private var updateSummary = ""
+
+    private func notifyGuide() {
+        guard let version = updateVersion, let url = webView.url, isSameExactOrigin(url) else { return }
+        webView.callAsyncJavaScript("""
+            window.darkmatterRelease = { version, summary };
+            window.dispatchEvent(new Event('darkmatter:release'));
+            """, arguments: ["version": version, "summary": updateSummary], in: nil, in: .page, completionHandler: nil)
+    }
+
     private var checking = false
     private var installing = false
     private var pendingReload = false
@@ -602,7 +637,7 @@ final class DarkmatterAppDelegate: NSObject, NSApplicationDelegate, WKNavigation
     private var sentReady = false
     private let automaticKey = "CheckForDarkmatterUpdates"
 
-    private func showUpdate(_ title: String, enabled: Bool = false) {
+    private func showUpdate(_ title: String) {
         guard let content = window.contentView else { return }
         let button = updateButton ?? NSButton(title: "", target: self, action: #selector(reloadWebView))
         if updateButton == nil {
@@ -617,7 +652,7 @@ final class DarkmatterAppDelegate: NSObject, NSApplicationDelegate, WKNavigation
             updateButton = button
         }
         button.title = title
-        button.isEnabled = enabled
+        button.isEnabled = false
         button.isHidden = false
     }
 
@@ -644,8 +679,10 @@ final class DarkmatterAppDelegate: NSObject, NSApplicationDelegate, WKNavigation
         if manual { showUpdate("Checking for updates…") }
         DispatchQueue.global(qos: .utility).async {
             let result = Result { try updater.fetch() }
+            let summary = (try? result.get()).map { updater.summary(for: $0) }
             DispatchQueue.main.async {
                 self.checking = false
+                if let summary { self.updateSummary = summary }
                 if self.pendingReload {
                     self.pendingReload = false
                     if case .success(let version?) = result { self.updateVersion = version }
@@ -653,21 +690,18 @@ final class DarkmatterAppDelegate: NSObject, NSApplicationDelegate, WKNavigation
                     self.reloadWebView()
                     return
                 }
-                let failed: Bool
-                if case .failure = result { failed = true } else { failed = false }
-                switch result {
-                case .success(let version?):
-                    self.updateVersion = version
+                if case .success(let version?) = result { self.updateVersion = version }
+                if self.updateVersion != nil {
                     self.updateMenu?.title = "Update and Restart…"
-                    self.showUpdate("Darkmatter \(version) ready   ·   Restart  ⌘R", enabled: true)
-                default:
-                    if let version = self.updateVersion {
-                        self.showUpdate("Darkmatter \(version) ready   ·   Restart  ⌘R", enabled: true)
-                    } else if manual {
-                        self.showUpdate(failed ? "Update check unavailable" : "Darkmatter is up to date")
-                        DispatchQueue.main.asyncAfter(deadline: .now() + 4) {
-                            if self.updateVersion == nil && !self.checking { self.updateButton?.isHidden = true }
-                        }
+                    self.updateButton?.isHidden = true
+                    self.notifyGuide()
+                } else if manual {
+                    switch result {
+                    case .failure: self.showUpdate("Update check unavailable")
+                    case .success: self.showUpdate("Darkmatter is up to date")
+                    }
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 4) {
+                        if self.updateVersion == nil && !self.checking { self.updateButton?.isHidden = true }
                     }
                 }
             }
@@ -700,7 +734,9 @@ final class DarkmatterAppDelegate: NSObject, NSApplicationDelegate, WKNavigation
     private func updateFailed() {
         installing = false
         replacement = nil
-        showUpdate("Update failed   ·   Retry  ⌘R", enabled: true)
+        updateButton?.isHidden = true
+        updateSummary = "Restart failed. Your current window is still open. Try again."
+        notifyGuide()
     }
 
     private func launchReplacement(_ executable: URL, flags: [String], version: String) {
@@ -743,7 +779,8 @@ final class DarkmatterAppDelegate: NSObject, NSApplicationDelegate, WKNavigation
     }
 
     func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
-        guard let url = webView.url, isSameExactOrigin(url), !sentReady else { return }
+        guard let url = webView.url, isSameExactOrigin(url) else { return }
+        if sentReady { notifyGuide(); return }
         sentReady = true
         if let expected = ProcessInfo.processInfo.environment["DARKMATTER_RESTART_VERSION"],
            expected == Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String {

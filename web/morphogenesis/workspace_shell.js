@@ -1494,17 +1494,31 @@ export function mountWorkspace({
     };
   }
 
+  function desktopRelease() {
+    if (surface !== 'local_desktop' || typeof win.webkit?.messageHandlers?.restartDarkmatter?.postMessage !== 'function') return null;
+    const release = win.darkmatterRelease;
+    if (!release || typeof release.version !== 'string' || !/^\d+\.\d+\.\d+$/.test(release.version) ||
+        typeof release.summary !== 'string') return null;
+    return { version: release.version, summary: release.summary.slice(0, 165) };
+  }
+
+  listen(win, 'darkmatter:release', () => {
+    if (desktopRelease()) renderViewGuide();
+  });
+
   function renderViewGuide() {
     if (!viewGuideDock || !btnViewGuide || !popoverViewGuide) return;
     const viewKey = activeViewGuideKey();
     const updateState = store.getViewUpdateState?.(viewKey) || { unread: false, count: 0, items: [] };
 
+    const release = desktopRelease();
+    const unread = Boolean(release || updateState.unread);
     btnViewGuide.dataset.viewKey = viewKey;
-    btnViewGuide.classList.toggle('is-beaconing', Boolean(updateState.unread));
-    if (viewGuideDot) viewGuideDot.classList.toggle('hidden', !updateState.unread);
+    btnViewGuide.classList.toggle('is-beaconing', unread);
+    if (viewGuideDot) viewGuideDot.classList.toggle('hidden', !unread);
     btnViewGuide.setAttribute(
       'aria-label',
-      updateState.unread
+      release ? 'View guide and legend · Darkmatter ' + release.version + ' ready to restart' : updateState.unread
         ? `View guide and legend (${updateState.latestText || 'recent update'})`
         : 'View guide and legend',
     );
@@ -1525,6 +1539,20 @@ export function mountWorkspace({
     closeBtn.addEventListener('click', () => openViewGuide(false));
     head.appendChild(closeBtn);
     popoverViewGuide.appendChild(head);
+
+    if (release) {
+      const card = el('div', 'vg-release');
+      const copy = el('div');
+      copy.appendChild(el('strong', '', 'Restart for Darkmatter ' + release.version));
+      copy.appendChild(el('div', 'vg-release-summary', release.summary));
+      const restart = el('button', 'primary-btn', '⌘+R');
+      restart.type = 'button';
+      restart.setAttribute('aria-label', 'Restart with Darkmatter ' + release.version);
+      restart.addEventListener('click', () => win.webkit.messageHandlers.restartDarkmatter.postMessage(release.version));
+      card.appendChild(copy);
+      card.appendChild(restart);
+      popoverViewGuide.appendChild(card);
+    }
 
     popoverViewGuide.appendChild(el('p', 'vg-summary', spec.summary));
 

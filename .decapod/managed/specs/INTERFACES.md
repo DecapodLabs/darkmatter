@@ -2,7 +2,7 @@
 
 ## Mac updates
 
-The Mac app menu offers Check for Updates and Fetch Updates Automatically on eligible installs. A ready banner and Command-R invoke the same install and restart action. With no update, Command-R reloads. An in-progress check queues one reload. Restart begins a fresh session and does not move drafts, authentication state or the current camera.
+The Mac app menu offers Check for Updates and Fetch Updates Automatically on eligible installs. The ⓘ guide shows the version, a short change summary and a ⌘+R button that requests native confirmation. Command-R invokes the restart directly. With no update, Command-R reloads. An in-progress check queues one reload. Restart begins a fresh session and does not move drafts, authentication state or the current camera.
 
 
 ## Inbound Contracts
@@ -68,7 +68,7 @@ Inspection frames in `web/morphogenesis/workspace_substrate.js` belong to a repo
 
 ## Codebase Attestation
 
-- Repository signal fingerprint: `e7ac49935e93054978df72d5391db3e416e772f230b27fe952a66bf34934eb52`
+- Repository signal fingerprint: `967bcfb96d97231a8f4299e2070f5c1f097e19ece3ac1320674abd32d065f821`
 - Significant implementation surfaces: `.github/` (1 files), `README.md/` (1 files), `cmd/` (3 files), `desktop/` (1 files), `go.mod/` (1 files), `go.sum/` (1 files), `internal/` (262 files), `tests/` (2 files), `web/` (60 files)
 - Refreshed from the current codebase by `decapod rpc --op specs.refresh`
 <!-- decapod:codebase-attestation:end -->

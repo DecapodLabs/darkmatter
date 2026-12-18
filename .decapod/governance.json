@@ -22,6 +22,14 @@
     "target_base": "origin/main"
   },
   "claims": {
+    "guide-release": {
+      "statement": "Desktop info indicates a pending upgrade with a brief summary and the requested button, without allowing an unattended web install",
+      "falsifier": "Hosted control, unsolicited request, missing badge or incorrect button",
+      "status": "supported",
+      "proof_refs": [
+        "web/morphogenesis/workspace_webgl_fallback.test.mjs"
+      ]
+    },
     "mac-update": {
       "statement": "Only a newer verified Homebrew release is eligible and restart is explicit",
       "falsifier": "Unsolicited launch, stale version, lost launch options, uncontrolled download or interruption of an unrelated process",
@@ -37,6 +45,11 @@
       "id": "mac-update",
       "summary": "Fetch compatible Homebrew releases and restart the Mac workspace on Command-R",
       "input_digest": "sha256:5a667a8302bbfcaa32e9d1094ac3cad3281be17dbcdff6697afe1d94f8632e9c"
+    },
+    {
+      "id": "guide-release",
+      "summary": "Show release notes and the restart shortcut in the information guide",
+      "input_digest": "sha256:576857181de10857d7aff032aaafc1007f5cc586cef1a1fef89c38c8155db26a"
     }
   ],
   "intents": {
@@ -70,7 +83,7 @@
       },
       "deferred_questions": [],
       "human_questions": [],
-      "intent": "Fetch scoped updates on eligible Macs. Notify in app and launch the updated desktop and server with Command-R. Preserve ordinary reload, explicit arguments, air gap and previous window on failure.",
+      "intent": "Fetch compatible Homebrew releases, keep a persistent badge on the desktop information guide with a brief change summary and ⌘+R button, and launch the verified replacement on explicit approval. Preserve air gap and session scope.",
       "phases": [],
       "proof_hooks": [],
       "schema_version": "1.1.0",
@@ -79,33 +92,33 @@
           "disposition": "updated",
           "path": ".decapod/managed/specs/ARCHITECTURE.md",
           "reason": "The desktop and CLI coordinate a separate, version checked replacement process.",
-          "reviewed_code_fingerprint": "e7ac49935e93054978df72d5391db3e416e772f230b27fe952a66bf34934eb52",
-          "reviewed_diff_fingerprint": "88e6d6bd0318800479a9b7b4ab75869a502ceb953b2e3a6535932a9b803bc571",
-          "spec_material_hash": "3a73eb21dee6a97b12d28a4df237e23cd79f5cba7e0056f504b0c4c6d80b5b13"
+          "reviewed_code_fingerprint": "967bcfb96d97231a8f4299e2070f5c1f097e19ece3ac1320674abd32d065f821",
+          "reviewed_diff_fingerprint": "ef808d342b98a99fb67d7450d782caf2a8c60b63feb3072d52d5a9483c614519",
+          "spec_material_hash": "2a82ef4694b7d32b197111f6c1ced64bf003425ffc424dbd66cdd4d7d2073804"
         },
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/INTERFACES.md",
-          "reason": "Describe the update menu, ready banner, queued Command-R and session transition.",
-          "reviewed_code_fingerprint": "e7ac49935e93054978df72d5391db3e416e772f230b27fe952a66bf34934eb52",
-          "reviewed_diff_fingerprint": "88e6d6bd0318800479a9b7b4ab75869a502ceb953b2e3a6535932a9b803bc571",
-          "spec_material_hash": "0c114c25438c224e4df22a63de255012420989d27bdd737916d3e6e0364b37f4"
+          "reason": "Describe the update menu, information guide, queued Command-R and session transition.",
+          "reviewed_code_fingerprint": "967bcfb96d97231a8f4299e2070f5c1f097e19ece3ac1320674abd32d065f821",
+          "reviewed_diff_fingerprint": "ef808d342b98a99fb67d7450d782caf2a8c60b63feb3072d52d5a9483c614519",
+          "spec_material_hash": "fed0c3bb1a2e3fdfecae2bef2d659d62e7c5bbb42419d8fae145f0a0d2b833c4"
         },
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/OPERATIONS.md",
           "reason": "Specify eligibility, test commands and failure recovery through the existing installation.",
-          "reviewed_code_fingerprint": "e7ac49935e93054978df72d5391db3e416e772f230b27fe952a66bf34934eb52",
-          "reviewed_diff_fingerprint": "88e6d6bd0318800479a9b7b4ab75869a502ceb953b2e3a6535932a9b803bc571",
+          "reviewed_code_fingerprint": "967bcfb96d97231a8f4299e2070f5c1f097e19ece3ac1320674abd32d065f821",
+          "reviewed_diff_fingerprint": "ef808d342b98a99fb67d7450d782caf2a8c60b63feb3072d52d5a9483c614519",
           "spec_material_hash": "7e323c18717ca73ac31abb269d31dde138c465c64308ee2523120db8dd9c5e4c"
         },
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/SECURITY.md",
           "reason": "Isolate package manager environment, require a compatible recipe and suppress automatic checks in restricted launch contexts.",
-          "reviewed_code_fingerprint": "e7ac49935e93054978df72d5391db3e416e772f230b27fe952a66bf34934eb52",
-          "reviewed_diff_fingerprint": "88e6d6bd0318800479a9b7b4ab75869a502ceb953b2e3a6535932a9b803bc571",
-          "spec_material_hash": "34b663ff4b1d1096d6853256a18d07cf756c68f7b700ef176f19bbb738f928b1"
+          "reviewed_code_fingerprint": "967bcfb96d97231a8f4299e2070f5c1f097e19ece3ac1320674abd32d065f821",
+          "reviewed_diff_fingerprint": "ef808d342b98a99fb67d7450d782caf2a8c60b63feb3072d52d5a9483c614519",
+          "spec_material_hash": "7dc61dc96a51fb40960b17c8494ae4f9f085d62865d7c8d8f19d3f7c7d3e5ce4"
         }
       ],
       "state": "APPROVED",
@@ -116,7 +129,7 @@
       ],
       "unknowns": [],
       "unresolved_contradictions": [],
-      "updated_at": "1797613327Z"
+      "updated_at": "1797613722Z"
     },
     "trajectory": {
       "active_boundaries": [
@@ -124,10 +137,18 @@
         "Current claimed task and isolated work branch",
         "Fetch only from the existing clean official Homebrew tap for compatible releases. Do not replace the running app until explicit user action."
       ],
-      "artifact_hash": "sha256:9b8f07dfcf9da66f680184df9469e3e742104d7a7dcf8c5f8a218bc8cefb4137",
+      "artifact_hash": "sha256:7e85d0d880e847a66a2406349f5b5babaeab3a4d1559e82df6d1617b0b6988f2",
       "checks": [
         {
+          "name": "browser",
+          "status": "passed"
+        },
+        {
           "name": "mac-selection",
+          "status": "passed"
+        },
+        {
+          "name": "release-selection",
           "status": "passed"
         },
         {
@@ -163,10 +184,17 @@
             "intent_id": "intent:change_01MA518QHTZ0AX0S923QDWQ0X9",
             "kind": "trajectory_step_recorded",
             "sequence": 5
+          },
+          {
+            "detail": "trajectory:branch_01MA518QNK71YC6EN1PPY8YCZX",
+            "event_id": "event:6",
+            "intent_id": "intent:change_01MA518QHTZ0AX0S923QDWQ0X9",
+            "kind": "trajectory_step_recorded",
+            "sequence": 6
           }
         ],
         "knowledge_candidates": [],
-        "next_sequence": 5,
+        "next_sequence": 6,
         "schema_version": "1.1.0",
         "trajectories": {
           "branch_01MA518QNK71YC6EN1PPY8YCZX": {
@@ -212,6 +240,29 @@
                 "validation_findings": [
                   "Future package availability and active user state are outside offline selection coverage."
                 ]
+              },
+              {
+                "action": "trajectory.record",
+                "custody_event_id": "event:6",
+                "observations": [
+                  "desktop/macos/DarkmatterApp.swift",
+                  "web/morphogenesis/workspace_shell.js",
+                  "web/morphogenesis/workspace.css",
+                  "web/morphogenesis/workspace_webgl_fallback.test.mjs",
+                  "Eight WebKit and Chromium cases, 222 Node tests, Swift typecheck and modeled tap upgrade passed. First candidate stale at recheck. Revalidate guide revision independently."
+                ],
+                "proof_refs": [
+                  "browser",
+                  "release-selection"
+                ],
+                "scope": [
+                  "Add desktop-only update state to the existing view guide in workspace_shell.js, workspace.css and mounted regression tests. Independent web actions cannot install releases.",
+                  "Also allowlist desktop launch options in cmd/darkmatter/startDesktopPresentation to preserve selected paths and read-only mode without copying arbitrary process arguments. No credential or login changes.",
+                  "Mac desktop, tests and release documentation",
+                  "root"
+                ],
+                "sequence": 6,
+                "validation_findings": []
               }
             ]
           }
@@ -220,6 +271,7 @@
       "declared_commands": [],
       "destination": "pull request",
       "evidence": [
+        "Eight WebKit and Chromium cases, 222 Node tests, Swift typecheck and modeled tap upgrade passed. First candidate stale at recheck. Revalidate guide revision independently.",
         "Swift type checking and offline selection tests passed for stable version ordering, recipe mutation, unchanged digest, unsupported flags and air gap. Exact package handoff is a separate release check."
       ],
       "inspected_files": [
@@ -232,12 +284,16 @@
         "cmd/darkmatter/desktop_resume_test.go",
         "cmd/darkmatter/main.go",
         "desktop/macos/DarkmatterApp.swift",
-        "desktop/macos/test-updates.sh"
+        "desktop/macos/test-updates.sh",
+        "web/morphogenesis/workspace.css",
+        "web/morphogenesis/workspace_shell.js",
+        "web/morphogenesis/workspace_webgl_fallback.test.mjs"
       ],
       "next_transitions": [
         "Refine plan and declare falsifiable checks"
       ],
       "repo_scope": [
+        "Add desktop-only update state to the existing view guide in workspace_shell.js, workspace.css and mounted regression tests. Independent web actions cannot install releases.",
         "Also allowlist desktop launch options in cmd/darkmatter/startDesktopPresentation to preserve selected paths and read-only mode without copying arbitrary process arguments. No credential or login changes.",
         "Mac desktop, tests and release documentation",
         "root"
