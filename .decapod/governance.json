@@ -16,30 +16,50 @@
     }
   },
   "change": {
-    "id": "change_01MA4MK265Z8JY17W3GNP98STZ",
+    "id": "change_01MA4N7H5G2TXRW3M4Y4X01WSG",
     "base_commit": "39db203266bd14fdc5dd567069d45ed6bd57b44c",
     "target_base": "origin/main"
   },
   "claims": {
-    "desktop-entry": {
-      "statement": "README leads with the native Mac app and separates the hosted GitHub sign-in path.",
-      "falsifier": "The quick start requires manual server management or asserts unverified desktop sign-in.",
+    "terminal": {
+      "statement": "The interactive renderer navigates and inspects a fixture and restores terminal modes after resizing, quit and interruption.",
+      "falsifier": "Failure to update on key or window changes, or altered terminal state after exit.",
       "status": "supported",
       "proof_refs": [
-        "README.md",
-        "cmd/darkmatter/main.go"
+        "internal/tui/screen_test.go",
+        "internal/tui/terminal_unix_test.go"
       ]
     }
   },
   "checkpoints": [
     {
-      "id": "desktop-launch",
-      "summary": "Make native launch the default path and explain the value of a shared repository for teams and their agents.",
-      "input_digest": "sha256:4c702d2323dd52fa42918529639b8b0cbd399e8d8938c120c8df880172f1ff22"
+      "id": "interactive-screen",
+      "summary": "Build a full-screen read-only terminal workspace with search and evidence inspection",
+      "input_digest": "sha256:95a401447787aab25ab8f35fcc57175c86ef636d2c2295a0d3b466f31f69bcef"
+    },
+    {
+      "id": "native-desktop-docs",
+      "summary": "merge: reconcile origin/main (3cdbf7bd657c) managed spec projections and governance journal",
+      "input_digest": "sha256:69bcccc48833d4b37916487e0df68892b9ba8672f91c2eb432476dfd8d641282"
+    },
+    {
+      "id": "terminal-guide",
+      "summary": "Document keyboard investigation in the terminal workspace",
+      "input_digest": "sha256:8bcb1dc374ef3678ae7ddb06b7f29ebb0a36882842ad7ad67b7953bdd98211f7"
+    },
+    {
+      "id": "terminal-modules",
+      "summary": "Record reviewed terminal dependencies in the build inventory",
+      "input_digest": "sha256:e5959d0eb4d4ccbdb8cca96bd64a9a9b354cd5d88d879310ee2bacc20d21a6fb"
+    },
+    {
+      "id": "terminal-proof",
+      "summary": "Explain offline dependency preparation and required terminal checks",
+      "input_digest": "sha256:1d744e446be162e394faea138459bf5d14bcbe8969ad7d8b318758c056f0c00a"
     }
   ],
   "intents": {
-    "intent:change_01MA4MK265Z8JY17W3GNP98STZ": {
+    "intent:change_01MA4N7H5G2TXRW3M4Y4X01WSG": {
       "acceptance_criteria": [],
       "assumptions": [],
       "boundaries": [
@@ -49,14 +69,14 @@
         "root"
       ],
       "created_sequence": 1,
-      "id": "intent:change_01MA4MK265Z8JY17W3GNP98STZ",
+      "id": "intent:change_01MA4N7H5G2TXRW3M4Y4X01WSG",
       "instruction_origin": {
         "source_ref": "caller:unverified"
       },
       "out_of_scope": [],
       "proof_requirements": [],
-      "raw_intent": "Document the native Mac launch and browser workspace\n\nREADME and operations spec only. Lead with the installed desktop window and separate the hosted browser path. Remove server management and avoid unverified access claims.",
-      "refined_intent": "Document the native Mac launch and browser workspace\n\nREADME and operations spec only. Lead with the installed desktop window and separate the hosted browser path. Remove server management and avoid unverified access claims.",
+      "raw_intent": "Build an interactive full-screen terminal workspace for issue 28\n\nScope internal/tui, Go module dependencies and terminal specs. Preserve deterministic output and read-only boundaries. Prove real keyboard, resize, search, detail and exit behavior.",
+      "refined_intent": "Build an interactive full-screen terminal workspace for issue 28\n\nScope internal/tui, Go module dependencies and terminal specs. Preserve deterministic output and read-only boundaries. Prove real keyboard, resize, search, detail and exit behavior.",
       "status": "refined",
       "updated_sequence": 3
     }
@@ -69,7 +89,7 @@
       },
       "deferred_questions": [],
       "human_questions": [],
-      "intent": "Make the native macOS app the default installed experience. Show the browser sign-in path. Exclude server instructions and unshipped claims.",
+      "intent": "Use an alternate screen, responsive two-pane layout, live filtering and direct keyboard inspection while retaining deterministic read-only pipelines.",
       "phases": [],
       "proof_hooks": [],
       "schema_version": "1.1.0",
@@ -77,58 +97,62 @@
         {
           "disposition": "unchanged_with_reason",
           "path": ".decapod/managed/specs/ARCHITECTURE.md",
-          "reason": "The walkthrough follows the existing local launcher and embedded renderer without changing module boundaries.",
-          "reviewed_code_fingerprint": "7bed65fcb61b654d35a72c650144bf0be37d77771001a6ead8574a952026e1dd",
-          "reviewed_diff_fingerprint": "ca4349b8a8de67a06c5db0d5ec77c8d496a3a5ccbd3d1ca0ffa1a45772345437",
+          "reason": "The terminal renderer uses the existing read-only Model and projection. No new source or authority boundary.",
+          "reviewed_code_fingerprint": "57fd8f82adce9f6608c62c4e471f113265288ad630319c2fce06fc2e05f11585",
+          "reviewed_diff_fingerprint": "f848668347eac59153c485913addd60a217bc44166c91c2ba8a82253bda47c7e",
           "spec_material_hash": "e66ab5868158a1a0a33f43044901b4e6b8fc59227954bca550b58c987b41a184"
         },
         {
-          "disposition": "unchanged_with_reason",
+          "disposition": "updated",
           "path": ".decapod/managed/specs/INTERFACES.md",
-          "reason": "Checked CLI flags and TUI view names against cmd/darkmatter/main.go. The documented examples use existing commands.",
-          "reviewed_code_fingerprint": "7bed65fcb61b654d35a72c650144bf0be37d77771001a6ead8574a952026e1dd",
-          "reviewed_diff_fingerprint": "ca4349b8a8de67a06c5db0d5ec77c8d496a3a5ccbd3d1ca0ffa1a45772345437",
-          "spec_material_hash": "08be60e2c5dbc0bba7e1fc8c14bfe029240e9d8ae169157345a18b7e77bd34ed"
+          "reason": "Described keyboard controls, interactive terminal detection, narrow layout and the deterministic output boundary.",
+          "reviewed_code_fingerprint": "57fd8f82adce9f6608c62c4e471f113265288ad630319c2fce06fc2e05f11585",
+          "reviewed_diff_fingerprint": "f848668347eac59153c485913addd60a217bc44166c91c2ba8a82253bda47c7e",
+          "spec_material_hash": "28de245aeceedc4481ee319839feca7f172149727980d9932bd323568754f313"
         },
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/OPERATIONS.md",
-          "reason": "Recorded native Mac launch behavior and separated browser sign-in from shared repository access.",
-          "reviewed_code_fingerprint": "7bed65fcb61b654d35a72c650144bf0be37d77771001a6ead8574a952026e1dd",
-          "reviewed_diff_fingerprint": "ca4349b8a8de67a06c5db0d5ec77c8d496a3a5ccbd3d1ca0ffa1a45772345437",
-          "spec_material_hash": "efea9597f3c20d82f40697b040632e7e5d53f458c41f76fa8475742f3181f97d"
+          "reason": "Documented the reviewed inventory, offline module cache and terminal release checks.",
+          "reviewed_code_fingerprint": "57fd8f82adce9f6608c62c4e471f113265288ad630319c2fce06fc2e05f11585",
+          "reviewed_diff_fingerprint": "f848668347eac59153c485913addd60a217bc44166c91c2ba8a82253bda47c7e",
+          "spec_material_hash": "fcdc40e7c40f6dbb42b385f4f2ca013d2d9271744802791eaccc6e6e7153c4c3"
         },
         {
           "disposition": "unchanged_with_reason",
           "path": ".decapod/managed/specs/SECURITY.md",
-          "reason": "All product captures use synthetic data. Local read-only invocation and bundle verification preserve existing trust boundaries.",
-          "reviewed_code_fingerprint": "7bed65fcb61b654d35a72c650144bf0be37d77771001a6ead8574a952026e1dd",
-          "reviewed_diff_fingerprint": "ca4349b8a8de67a06c5db0d5ec77c8d496a3a5ccbd3d1ca0ffa1a45772345437",
+          "reason": "Sanitize repository text before styling and constrain displayed widths. Terminal actions remain read-only. Tests include terminal escape input.",
+          "reviewed_code_fingerprint": "57fd8f82adce9f6608c62c4e471f113265288ad630319c2fce06fc2e05f11585",
+          "reviewed_diff_fingerprint": "f848668347eac59153c485913addd60a217bc44166c91c2ba8a82253bda47c7e",
           "spec_material_hash": "c07ba6bb45b32e2647ecb3fc173c756a484cdaa6056dd4eded2e8fb181b8c9a2"
         }
       ],
       "state": "APPROVED",
       "stop_conditions": [],
-      "title": "Desktop and web entry points",
+      "title": "Interactive terminal investigation",
       "todo_ids": [
-        "docs_01ma4mj0cmcq55wd"
+        "bugs_01ma4n6y3m9270yt"
       ],
       "unknowns": [],
       "unresolved_contradictions": [],
-      "updated_at": "1797599772Z"
+      "updated_at": "1797601167Z"
     },
     "trajectory": {
       "active_boundaries": [
         "Current claimed task and isolated work branch"
       ],
-      "artifact_hash": "sha256:a7dbd7ffd20705671c0b0c0721ee13547a435b1757552589a3a0e35347613792",
+      "artifact_hash": "sha256:da0590289c6b50465de7f1a336ac51058d8e800efdd3d28c386f74642dd551e1",
       "checks": [
         {
-          "name": "README-install-boundaries",
+          "name": "interactive-pty",
           "status": "passed"
         },
         {
-          "name": "native-default",
+          "name": "module-verification",
+          "status": "passed"
+        },
+        {
+          "name": "read-only-tui-package",
           "status": "passed"
         }
       ],
@@ -137,49 +161,91 @@
         "events": [
           {
             "event_id": "event:2",
-            "intent_id": "intent:change_01MA4MK265Z8JY17W3GNP98STZ",
+            "intent_id": "intent:change_01MA4N7H5G2TXRW3M4Y4X01WSG",
             "kind": "created",
             "sequence": 2
           },
           {
             "event_id": "event:3",
-            "intent_id": "intent:change_01MA4MK265Z8JY17W3GNP98STZ",
+            "intent_id": "intent:change_01MA4N7H5G2TXRW3M4Y4X01WSG",
             "kind": "refined",
             "sequence": 3
           },
           {
-            "detail": "trajectory:branch_01MA4MK2D1W525P8X8WWC6QAZ7",
+            "detail": "trajectory:branch_01MA4N7H94PRANM1V5B9AP0WN4",
             "event_id": "event:4",
-            "intent_id": "intent:change_01MA4MK265Z8JY17W3GNP98STZ",
+            "intent_id": "intent:change_01MA4N7H5G2TXRW3M4Y4X01WSG",
             "kind": "trajectory_step_recorded",
             "sequence": 4
+          },
+          {
+            "detail": "trajectory:branch_01MA4N7H94PRANM1V5B9AP0WN4",
+            "event_id": "event:5",
+            "intent_id": "intent:change_01MA4N7H5G2TXRW3M4Y4X01WSG",
+            "kind": "trajectory_step_recorded",
+            "sequence": 5
+          },
+          {
+            "detail": "trajectory:branch_01MA4N7H94PRANM1V5B9AP0WN4",
+            "event_id": "event:6",
+            "intent_id": "intent:change_01MA4N7H5G2TXRW3M4Y4X01WSG",
+            "kind": "trajectory_step_recorded",
+            "sequence": 6
           }
         ],
         "knowledge_candidates": [],
-        "next_sequence": 4,
+        "next_sequence": 6,
         "schema_version": "1.1.0",
         "trajectories": {
-          "branch_01MA4MK2D1W525P8X8WWC6QAZ7": {
+          "branch_01MA4N7H94PRANM1V5B9AP0WN4": {
             "evidence_only": true,
-            "id": "branch_01MA4MK2D1W525P8X8WWC6QAZ7",
-            "intent_id": "intent:change_01MA4MK265Z8JY17W3GNP98STZ",
+            "id": "branch_01MA4N7H94PRANM1V5B9AP0WN4",
+            "intent_id": "intent:change_01MA4N7H5G2TXRW3M4Y4X01WSG",
             "steps": [
               {
                 "action": "trajectory.record",
                 "custody_event_id": "event:4",
                 "observations": [
-                  "cmd/darkmatter/main.go",
-                  "desktop/macos/DarkmatterApp.swift",
-                  "Checked the formula, interactive default and Swift window lifecycle. No server management commands, source install or anonymous account promise remain. Hosted sign-in is identified separately."
+                  "internal/tui/tui.go",
+                  "internal/tui/projection.go",
+                  "CGO_ENABLED=0 go test ./internal/tui -count=1 passed including two pseudo-terminal exits, SIGWINCH, search, inspect, fixture, interrupted and ordinary mode restoration, Unicode, SQLite invariance and deterministic output."
                 ],
                 "proof_refs": [
-                  "native-default",
-                  "README-install-boundaries"
+                  "interactive-pty",
+                  "read-only-tui-package"
                 ],
                 "scope": [
                   "root"
                 ],
                 "sequence": 4,
+                "validation_findings": []
+              },
+              {
+                "action": "trajectory.record",
+                "custody_event_id": "event:5",
+                "observations": [
+                  "Decapod required source inventory reconciliation after adding terminal dependencies. Reviewed workflow, packaging script and both module files. go mod verify passed. Only the source digest changed. Command contract and proof obligations remain identical."
+                ],
+                "proof_refs": [
+                  "module-verification"
+                ],
+                "scope": [
+                  "root"
+                ],
+                "sequence": 5,
+                "validation_findings": []
+              },
+              {
+                "action": "trajectory.record",
+                "custody_event_id": "event:6",
+                "observations": [
+                  "The inventory update requires operational guidance. Documented offline cache preparation, the four reviewed inputs and the real terminal test requirements."
+                ],
+                "proof_refs": [],
+                "scope": [
+                  "root"
+                ],
+                "sequence": 6,
                 "validation_findings": []
               }
             ]
@@ -189,13 +255,15 @@
       "declared_commands": [],
       "destination": "pull request",
       "evidence": [
-        "Checked the formula, interactive default and Swift window lifecycle. No server management commands, source install or anonymous account promise remain. Hosted sign-in is identified separately."
+        "CGO_ENABLED=0 go test ./internal/tui -count=1 passed including two pseudo-terminal exits, SIGWINCH, search, inspect, fixture, interrupted and ordinary mode restoration, Unicode, SQLite invariance and deterministic output.",
+        "Decapod required source inventory reconciliation after adding terminal dependencies. Reviewed workflow, packaging script and both module files. go mod verify passed. Only the source digest changed. Command contract and proof obligations remain identical.",
+        "The inventory update requires operational guidance. Documented offline cache preparation, the four reviewed inputs and the real terminal test requirements."
       ],
       "inspected_files": [
-        "cmd/darkmatter/main.go",
-        "desktop/macos/DarkmatterApp.swift"
+        "internal/tui/projection.go",
+        "internal/tui/tui.go"
       ],
-      "intent_id": "intent:change_01MA4MK265Z8JY17W3GNP98STZ",
+      "intent_id": "intent:change_01MA4N7H5G2TXRW3M4Y4X01WSG",
       "modified_files": [],
       "next_transitions": [
         "Refine plan and declare falsifiable checks"
@@ -203,10 +271,10 @@
       "repo_scope": [
         "root"
       ],
-      "run_id": "branch_01MA4MK2D1W525P8X8WWC6QAZ7",
+      "run_id": "branch_01MA4N7H94PRANM1V5B9AP0WN4",
       "schema_version": "1.1.0",
       "shortcut_risk_signals": [],
-      "task_id": "docs_01ma4mj0cmcq55wd",
+      "task_id": "bugs_01ma4n6y3m9270yt",
       "tool_calls": [],
       "unresolved_assumptions": []
     }

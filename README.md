@@ -57,18 +57,19 @@ Git provides the files, commits and changes behind the map. [Decapod](https://gi
 
 Each checkout keeps its local records in `.decapod/data/decapod.db`. Pushing a Git branch leaves that database on your machine. Keep snapshots, credentials and local work records out of version control.
 
-<details>
-<summary><strong>Terminal shortcuts</strong></summary>
+## Investigate in the terminal
 
+Run `darkmatter tui --repo .` in a project to open a read-only terminal workspace. Try `darkmatter tui --fixture` to explore sample data.
 
-```sh
-darkmatter tui --repo .
-darkmatter tui --fixture --view proofs --once
-```
+On the main branch, the terminal shows a record list and an evidence inspector side by side. Narrow the window and the inspector opens over the list.
 
-Use `overview`, `capsules`, `agents`, `blockers`, `specs` or `proofs` with `--view`. The `--once` option prints a single frame and exits.
-
-</details>
+| To | Press |
+| --- | --- |
+| Move between Overview, Capsules, Agents, Blockers, Specs and Proofs | <kbd>←</kbd> <kbd>→</kbd> or <kbd>1</kbd>–<kbd>6</kbd> |
+| Select a record | <kbd>↑</kbd> <kbd>↓</kbd> |
+| Filter the current list | <kbd>/</kbd> then type |
+| Inspect evidence or return to the list | <kbd>Enter</kbd> or <kbd>Esc</kbd> |
+| Refresh or quit | <kbd>r</kbd> or <kbd>q</kbd> |
 
 <details>
 <summary><strong>Update and verify your installation</strong></summary>
