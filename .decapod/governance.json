@@ -55,6 +55,11 @@
       "id": "flight-run-review",
       "summary": "Review study isolation alongside recorded evidence",
       "input_digest": "sha256:6155fdd16b858010b5bb987e9b538abf05e4a5ab0edcc7df8e2c8629f387c4fb"
+    },
+    {
+      "id": "flight-controls",
+      "summary": "merge: reconcile origin/main (8f64d04063f7) managed spec projections and governance journal",
+      "input_digest": "sha256:f7d6f4ef4fe539d8dcb0611ab12b47b9a3881e6a970171cb6ad83485ffdcc7bd"
     }
   ],
   "intents": {

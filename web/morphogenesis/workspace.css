@@ -319,12 +319,8 @@
   transform: translateX(-50%);
   height: 42px;
   padding: 4px 6px;
-  transition: left 180ms ease;
 }
 
-.workspace-app:has(.stage-grid.inspector-open) .pill-bottom-center {
-  left: calc(50% - 194px);
-}
 
 
 .mesh-lens-bar {
@@ -344,7 +340,6 @@
   backdrop-filter: blur(22px) saturate(150%);
   -webkit-backdrop-filter: blur(22px) saturate(150%);
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.11), var(--shadow-glass);
-  transition: left 180ms ease;
 }
 
 .mesh-lens-bar[hidden] {
@@ -355,9 +350,6 @@
   bottom: 12px;
 }
 
-.stage-grid.inspector-open:not(.is-split) .mesh-lens-bar {
-  left: calc(50% - 194px);
-}
 
 .mesh-lens-group {
   display: inline-flex;
@@ -1178,7 +1170,7 @@
   position: fixed;
   top: 62px;
   right: 16px;
-  bottom: 72px;
+  bottom: 112px;
   width: 372px;
   z-index: 42;
   padding: 18px;
@@ -3230,22 +3222,26 @@
 
 
 
+.workspace-app .dm-build-label {
+  display: block;
+  margin: 8px 12px;
+  color: var(--text-muted);
+  font: 11px ui-monospace, monospace;
+  overflow-wrap: anywhere;
+}
+
 .workspace-app .view-guide-dock {
   position: fixed;
   right: 16px;
   bottom: 16px;
-  z-index: 41;
+  z-index: 43;
   display: flex;
   flex-direction: column;
   align-items: flex-end;
   gap: 10px;
   pointer-events: none;
-  transition: right 180ms cubic-bezier(0.16, 1, 0.3, 1);
 }
 
-.workspace-app .view-guide-dock.inspector-shifted {
-  right: 404px;
-}
 
 .workspace-app .view-dock-actions {
   display: inline-flex;
@@ -3648,11 +3644,11 @@
 @keyframes dmViewGuidePop {
   from {
     opacity: 0;
-    transform: translateY(6px) scale(0.985);
+    translate: 0 6px;
   }
   to {
     opacity: 1;
-    transform: translateY(0) scale(1);
+    translate: 0 0;
   }
 }
 
@@ -4399,13 +4395,9 @@
   display: flex;
   flex-direction: column;
   overflow: hidden;
-  transition: left 180ms ease;
   animation: dmViewGuidePop 150ms cubic-bezier(0.16, 1, 0.3, 1);
 }
 
-.workspace-app .lens-explorer-popover.inspector-shifted {
-  left: calc(50% - 194px);
-}
 
 .workspace-app .le-head {
   display: flex;
@@ -4585,18 +4577,6 @@
   font-size: 11px;
   color: var(--text-faint);
   text-align: center;
-}
-
-@media (max-width: 960px) {
-  .workspace-app .stage-grid.inspector-open ~ .pill-bottom-center,
-  .workspace-app .stage-grid.inspector-open ~ .mesh-lens-bar,
-  .workspace-app .lens-explorer-popover.inspector-shifted {
-    left: 50%;
-  }
-
-  .workspace-app .view-guide-dock.inspector-shifted {
-    right: 16px;
-  }
 }
 
 @media (max-width: 680px) {

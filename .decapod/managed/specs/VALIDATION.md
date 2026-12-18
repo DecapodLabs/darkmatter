@@ -34,7 +34,7 @@ Keep the approved plan, claims and spec reviews in the current governance record
 
 ## Codebase Attestation
 
-- Repository signal fingerprint: `7e77cedab598b33726b3647264da7d99b764e6b6f796a7e208bcf146268560a9`
+- Repository signal fingerprint: `788233d3a3a62801f7cae2564244c468f0523efdce9333dee89f4b689d0fbac1`
 - Significant implementation surfaces: `.github/` (1 files), `README.md/` (1 files), `cmd/` (2 files), `desktop/` (1 files), `examples/` (5 files), `go.mod/` (1 files), `go.sum/` (1 files), `internal/` (262 files), `tests/` (2 files), `web/` (60 files)
 - Refreshed from the current codebase by `decapod rpc --op specs.refresh`
 <!-- decapod:codebase-attestation:end -->
