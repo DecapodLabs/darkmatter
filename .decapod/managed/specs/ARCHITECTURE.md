@@ -1,5 +1,10 @@
 # Architecture
 
+## Mac updates
+
+The Go launcher supplies a workspace-resume marker and canonical replayable flags to the desktop. HomebrewUpdate checks the active keg, recipe and tap on a background queue. DesktopRelease compares numeric versions. The native host delivers version and summary to web/morphogenesis/workspace_shell.js via darkmatter:release so late mounts and open guides can both show an update. The replacement app starts a separate loopback server and replies on a private pipe after page load and a matching health response. Only then may the old app exit.
+
+
 ## Direction
 Serve a local-first view of code and engineering evidence.
 Keep rendering separate from the authority to run actions.
@@ -85,7 +90,11 @@ History uses the same file-to-component classifier as the selected tree. A strea
 
 ## Codebase Attestation
 
-- Repository signal fingerprint: `44dad2c870ce5b7c98de05260daa75929d7b00323a177ea4c5067bcae8f4b5ae`
-- Significant implementation surfaces: `.github/` (1 files), `README.md/` (1 files), `cmd/` (2 files), `desktop/` (1 files), `go.mod/` (1 files), `go.sum/` (1 files), `internal/` (262 files), `tests/` (2 files), `web/` (61 files)
+- Repository signal fingerprint: `a96b8e6eccc2b0e3ee3d93be54cfdbdde1eeea6677ed78ca422fb1891ea49f82`
+- Significant implementation surfaces: `.github/` (1 files), `README.md/` (1 files), `cmd/` (3 files), `desktop/` (1 files), `go.mod/` (1 files), `go.sum/` (1 files), `internal/` (262 files), `tests/` (2 files), `web/` (61 files)
 - Refreshed from the current codebase by `decapod rpc --op specs.refresh`
 <!-- decapod:codebase-attestation:end -->
+
+## Active pane interaction
+
+The shell delegates target cycling to the active mesh controller. It ranks projected centers of rendered stars or component geometry by distance from the center, without a depth occlusion test. Preview remains separate from committed selection. Activation rechecks scope and reuses the existing repository or record handler. WorkspaceDictation owns one native speech request and rejects callbacks from cancelled generations. The shell pairs voice playback with a single recorded Amnion exchange.

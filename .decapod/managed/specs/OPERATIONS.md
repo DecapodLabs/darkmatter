@@ -1,5 +1,10 @@
 # Operations
 
+## Mac updates
+
+Test the Mac release selection rules with bash desktop/macos/test-updates.sh. Qualify the package through the normal release process. Check launch flags, recipe drift, failures, version order and air-gap suppression. The updater uses scoped Homebrew fetch and upgrade with automatic global updates and cleanup disabled. If replacement fails or times out, keep the previous window and use its retry action. A changed recipe requires a manual Homebrew update.
+
+
 ## Mac discovery
 
 Choose Project Folder in the application menu also works when no workspace is loaded. Choose the parent of local repositories and relaunch. The scan is one level deep. Explicit source options override the preference. A configured drive that is offline stays selected so a missing volume cannot redirect discovery to unrelated repositories.
@@ -43,7 +48,11 @@ When a comparison looks stale, check the selected repository, commit and tree be
 
 ## Codebase Attestation
 
-- Repository signal fingerprint: `44dad2c870ce5b7c98de05260daa75929d7b00323a177ea4c5067bcae8f4b5ae`
-- Significant implementation surfaces: `.github/` (1 files), `README.md/` (1 files), `cmd/` (2 files), `desktop/` (1 files), `go.mod/` (1 files), `go.sum/` (1 files), `internal/` (262 files), `tests/` (2 files), `web/` (61 files)
+- Repository signal fingerprint: `a96b8e6eccc2b0e3ee3d93be54cfdbdde1eeea6677ed78ca422fb1891ea49f82`
+- Significant implementation surfaces: `.github/` (1 files), `README.md/` (1 files), `cmd/` (3 files), `desktop/` (1 files), `go.mod/` (1 files), `go.sum/` (1 files), `internal/` (262 files), `tests/` (2 files), `web/` (61 files)
 - Refreshed from the current codebase by `decapod rpc --op specs.refresh`
 <!-- decapod:codebase-attestation:end -->
+
+## Mac voice qualification
+
+The app bundle needs both microphone and speech recognition usage descriptions. Verify the built property list and check permission denial and cancellation before claiming hardware coverage. Automated speech doubles verify ordering and review behavior only. On a Mac without on-device language support, keep keyboard input available.

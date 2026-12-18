@@ -4,8 +4,332 @@
 import AppKit
 import Foundation
 import WebKit
+import AVFoundation
+import Speech
+
+// Only the official Apple silicon Homebrew installation participates.
+// A release may change the version and archive checksum, never the recipe.
+struct DesktopRelease {
+    let version: String
+    let checksum: String
+
+    static func newer(_ candidate: String, than current: String) -> Bool {
+        func numbers(_ value: String) -> [Int]? {
+            guard value.range(of: #"^[0-9]+\.[0-9]+\.[0-9]+$"#, options: .regularExpression) != nil else { return nil }
+            let parts = value.split(separator: ".").compactMap { Int($0) }
+            return parts.count == 3 ? parts : nil
+        }
+        guard let old = numbers(current), let new = numbers(candidate) else { return false }
+        return old.lexicographicallyPrecedes(new)
+    }
+
+    static func parse(_ formula: String) -> DesktopRelease? {
+        func field(_ key: String) -> String? {
+            let lines = formula.split(separator: "\n").map { $0.trimmingCharacters(in: .whitespaces) }
+                .filter { $0.hasPrefix(key + " \"") && $0.hasSuffix("\"") }
+            guard lines.count == 1 else { return nil }
+            return String(lines[0].dropFirst(key.count + 2).dropLast())
+        }
+        guard let version = field("version"), let checksum = field("sha256"),
+              checksum.range(of: #"^[0-9a-f]{64}$"#, options: .regularExpression) != nil else { return nil }
+        return DesktopRelease(version: version, checksum: checksum)
+    }
+
+    static func upgrade(from base: String, to candidate: String, running: String) -> DesktopRelease? {
+        guard let old = parse(base), let next = parse(candidate), old.version == running,
+              newer(next.version, than: running), old.checksum != next.checksum else { return nil }
+        let expected = base.replacingOccurrences(of: "version \"\(running)\"", with: "version \"\(next.version)\"")
+            .replacingOccurrences(of: old.checksum, with: next.checksum)
+        return expected == candidate ? next : nil
+    }
+
+    static func arguments(_ args: [String], environment: [String: String]) -> [String]? {
+        guard environment["DARKMATTER_BIN"] == nil,
+              !["true","1"].contains(environment["DARKMATTER_AIR_GAP"]?.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() ?? "") else { return nil }
+        var options = args
+        if args.first == "--url" {
+            guard args.count >= 5, args[2] == "--parent-pid", args[4] == "--workspace-resume" else { return nil }
+            options = Array(args.dropFirst(5))
+        }
+        let keys = ["repo", "repos", "scan", "scan-dirs", "snapshot", "group", "fixture", "read-only"]
+        return options.allSatisfy { arg in keys.contains { arg.hasPrefix("--" + $0 + "=") } } ? options : nil
+    }
+}
+
+struct HomebrewUpdate {
+    static let prefix = "/opt/homebrew"
+    static let tap = prefix + "/Library/Taps/decapodlabs/homebrew-tap"
+    static let formula = "decapodlabs/tap/darkmatter"
+    static let opt = prefix + "/opt/darkmatter"
+    static let cellar = prefix + "/Cellar/darkmatter/"
+    static let app = "/libexec/Darkmatter.app"
+    let running: String
+    let recipe: String
+    let arguments: [String]
+
+    init?() {
+        guard let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String,
+              Bundle.main.bundleURL.resolvingSymlinksInPath().path == Self.cellar + version + Self.app,
+              let original = try? String(contentsOfFile: Self.cellar + version + "/.brew/darkmatter.rb", encoding: .utf8),
+              DesktopRelease.parse(original)?.version == version,
+              let flags = DesktopRelease.arguments(Array(CommandLine.arguments.dropFirst()), environment: ProcessInfo.processInfo.environment)
+        else { return nil }
+        running = version
+        recipe = original
+        arguments = flags
+    }
+
+    enum Failure: Error { case unavailable }
+
+    // Background worker only. Never invoke a shell, prompt for Git credentials
+    // or pass the workspace environment to a package-manager command.
+    private func run(_ path: String, _ arguments: [String]) throws -> String {
+        let process = Process()
+        process.executableURL = URL(fileURLWithPath: path)
+        process.currentDirectoryURL = URL(fileURLWithPath: Self.tap)
+        process.arguments = arguments
+        process.environment = [
+            "HOME": NSHomeDirectory(), "PATH": "/opt/homebrew/bin:/usr/bin:/bin:/usr/sbin:/sbin",
+            "GIT_TERMINAL_PROMPT": "0", "HOMEBREW_NO_AUTO_UPDATE": "1",
+            "HOMEBREW_NO_INSTALL_CLEANUP": "1", "HOMEBREW_NO_ANALYTICS": "1",
+            "HOMEBREW_NO_ENV_HINTS": "1", "NONINTERACTIVE": "1"
+        ]
+        process.standardInput = FileHandle.nullDevice
+        process.standardError = FileHandle.nullDevice
+        let output = Pipe()
+        process.standardOutput = output
+        try process.run()
+        let timeout = DispatchWorkItem { if process.isRunning { process.terminate() } }
+        DispatchQueue.global().asyncAfter(deadline: .now() + 180, execute: timeout)
+        defer { timeout.cancel() }
+        let data = output.fileHandleForReading.readDataToEndOfFile()
+        process.waitUntilExit()
+        guard process.terminationStatus == 0 else { throw Failure.unavailable }
+        return String(decoding: data, as: UTF8.self)
+    }
+
+    private func git(_ args: String...) throws -> String {
+        try run("/usr/bin/git", args)
+    }
+
+    private func checkTap() throws {
+        let origin = try git("remote", "get-url", "origin").trimmingCharacters(in: .newlines).lowercased()
+        guard ["https://github.com/decapodlabs/homebrew-tap", "https://github.com/decapodlabs/homebrew-tap.git"].contains(origin),
+              try git("branch", "--show-current") == "main\n",
+              try git("status", "--porcelain").isEmpty else { throw Failure.unavailable }
+    }
+
+    func installed() -> String? {
+        let keg = URL(fileURLWithPath: Self.opt).resolvingSymlinksInPath().path
+        guard let local = try? String(contentsOfFile: keg + "/.brew/darkmatter.rb", encoding: .utf8),
+              let next = DesktopRelease.upgrade(from: recipe, to: local, running: running),
+              keg == Self.cellar + next.version,
+              let plist = NSDictionary(contentsOfFile: keg + Self.app + "/Contents/Info.plist"),
+              plist["CFBundleShortVersionString"] as? String == next.version else { return nil }
+        return next.version
+    }
+
+    // The tap publishes one concise subject per release. Ignore unrelated
+    // subjects and never display unbounded commit contents in the workspace.
+    func summary(for version: String) -> String {
+        let prefix = "Publish Darkmatter \(version) with "
+        guard let subject = try? git("log", "-1", "--format=%s", "--", "Formula/darkmatter.rb"),
+              subject.hasPrefix(prefix), subject.count <= 165 else { return "A new desktop release is ready." }
+        let text = subject.dropFirst(prefix.count).trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !text.isEmpty, text.rangeOfCharacter(from: .controlCharacters) == nil else { return "A new desktop release is ready." }
+        return text.prefix(1).uppercased() + text.dropFirst()
+    }
+
+    func fetch() throws -> String? {
+        if let version = installed() { return version }
+        try checkTap()
+        _ = try git("fetch", "--quiet", "--no-tags", "--no-recurse-submodules", "origin", "refs/heads/main:refs/remotes/origin/main")
+        let revision = try git("rev-parse", "origin/main").trimmingCharacters(in: .newlines)
+        guard try git("ls-tree", revision, "Formula/darkmatter.rb").hasPrefix("100644 blob ") else {
+            throw Failure.unavailable
+        }
+        let proposed = try git("show", revision + ":Formula/darkmatter.rb")
+        if proposed == recipe { return nil }
+        guard let next = DesktopRelease.upgrade(from: recipe, to: proposed, running: running) else { throw Failure.unavailable }
+        try checkTap()
+        let changes = try git("diff", "--name-only", "HEAD", revision).split(separator: "\n")
+        guard changes.allSatisfy({ ["Formula/darkmatter.rb", "README.md"].contains($0) }) else { throw Failure.unavailable }
+        _ = try git("merge", "--ff-only", "--quiet", revision)
+        try verifyFormula(next.version)
+        _ = try run(Self.prefix + "/bin/brew", ["fetch", "--formula", Self.formula])
+        return next.version
+    }
+
+    private func verifyFormula(_ version: String) throws {
+        try checkTap()
+        let file = try String(contentsOfFile: Self.tap + "/Formula/darkmatter.rb", encoding: .utf8)
+        guard DesktopRelease.upgrade(from: recipe, to: file, running: running)?.version == version else { throw Failure.unavailable }
+    }
+
+    func install(_ version: String) throws -> URL {
+        if installed() != version {
+            try verifyFormula(version)
+            _ = try run(Self.prefix + "/bin/brew", ["upgrade", "--formula", Self.formula])
+        }
+        guard installed() == version else { throw Failure.unavailable }
+        let root = Self.cellar + version
+        _ = try run("/usr/bin/codesign", ["--verify", "--deep", "--strict", root + Self.app])
+        let report = try run(root + "/bin/darkmatter", ["--version"])
+        guard report.hasPrefix("darkmatter " + version + " (DecapodLabs)\n") else { throw Failure.unavailable }
+        return URL(fileURLWithPath: root + Self.app + "/Contents/MacOS/DarkmatterDesktop")
+    }
+}
+
+// One reviewed, on-device dictation per foreground workspace. A page message
+// alone cannot start the microphone, even if macOS permission already exists.
+final class WorkspaceDictation: NSObject, WKScriptMessageHandlerWithReply {
+    private var generation = UUID()
+    private var reply: ((Any?, String?) -> Void)?
+    private var engine: AVAudioEngine?
+    private var request: SFSpeechAudioBufferRecognitionRequest?
+    private var task: SFSpeechRecognitionTask?
+    private var recognizer: SFSpeechRecognizer?
+    private var transcript = ""
+    private var sheet: NSAlert?
+    var accepts: ((WKScriptMessage) -> Bool)?
+
+    func userContentController(_ controller: WKUserContentController, didReceive message: WKScriptMessage,
+                               replyHandler: @escaping (Any?, String?) -> Void) {
+        guard accepts?(message) == true, let window = message.webView?.window,
+              let action = message.body as? String else { replyHandler(nil, "Unavailable"); return }
+        if action == "cancel" || action == "finish" {
+            if action == "finish", engine != nil {
+                // Drain the last syllables before returning the draft.
+                stopAudio()
+                let token = generation
+                DispatchQueue.main.asyncAfter(deadline: .now() + 2) { [weak self] in
+                    guard let self, self.generation == token else { return }
+                    self.end(self.transcript)
+                }
+            } else { end("") }
+            replyHandler(nil, nil)
+            return
+        }
+        guard action == "start", reply == nil, window.isKeyWindow, window.attachedSheet == nil,
+              let speech = SFSpeechRecognizer(), speech.supportsOnDeviceRecognition else {
+            replyHandler(nil, "Use system Dictation")
+            return
+        }
+        let token = generation
+        reply = replyHandler
+        recognizer = speech
+        let alert = NSAlert()
+        sheet = alert
+        alert.messageText = "Dictate a question to Amnion?"
+        alert.informativeText = "Use this Mac’s microphone for up to 45 seconds. Speech is recognized on this device. Review the draft before running it."
+        alert.addButton(withTitle: "Start dictation")
+        alert.addButton(withTitle: "Cancel")
+        alert.beginSheetModal(for: window) { [weak self] result in
+            guard let self, token == self.generation else { return }
+            self.sheet = nil
+            guard result == .alertFirstButtonReturn else { self.end(""); return }
+            SFSpeechRecognizer.requestAuthorization { state in
+                DispatchQueue.main.async {
+                    guard token == self.generation else { return }
+                    guard state == .authorized else { self.end(nil); return }
+                    AVCaptureDevice.requestAccess(for: .audio) { granted in
+                        DispatchQueue.main.async {
+                            guard token == self.generation else { return }
+                            guard granted, window.isKeyWindow, NSApp.isActive else { self.end(nil); return }
+                            self.listen(token)
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    private func listen(_ token: UUID) {
+        guard let speech = recognizer, speech.isAvailable, speech.supportsOnDeviceRecognition else {
+            end(nil); return
+        }
+        let audio = AVAudioEngine()
+        let node = audio.inputNode
+        let format = node.outputFormat(forBus: 0)
+        guard format.channelCount > 0, format.sampleRate > 0 else { end(nil); return }
+        let buffer = SFSpeechAudioBufferRecognitionRequest()
+        buffer.requiresOnDeviceRecognition = true
+        buffer.shouldReportPartialResults = true
+        engine = audio
+        request = buffer
+        node.installTap(onBus: 0, bufferSize: 1024, format: format) { samples, _ in buffer.append(samples) }
+        task = speech.recognitionTask(with: buffer) { [weak self] result, error in
+            DispatchQueue.main.async {
+                guard let self, self.generation == token else { return }
+                if let result { self.transcript = result.bestTranscription.formattedString }
+                if result?.isFinal == true { self.end(self.transcript) }
+                else if error != nil { self.end(nil) }
+            }
+        }
+        do { try audio.start() } catch { end(nil); return }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 45) { [weak self] in
+            guard let self, self.generation == token else { return }
+            self.end(self.transcript)
+        }
+    }
+
+    private func stopAudio() {
+        engine?.stop()
+        engine?.inputNode.removeTap(onBus: 0)
+        engine = nil
+        request?.endAudio()
+        request = nil
+    }
+
+    func cancelRecording() {
+        if task != nil { end("") }
+    }
+
+    func end(_ text: String?) {
+        guard let callback = reply else { return }
+        generation = UUID()
+        reply = nil
+        if let panel = sheet?.window, let parent = panel.sheetParent { parent.endSheet(panel) }
+        sheet = nil
+        stopAudio()
+        task?.cancel()
+        task = nil
+        recognizer = nil
+        transcript = ""
+        callback(text, text == nil ? "Dictation unavailable" : nil)
+    }
+}
+
+
+
+// AppKit normally uses bare Escape to leave full screen. Keep it inside
+// the workspace, without taking keys from a sheet or an input method.
+final class WorkspaceWindow: NSWindow {
+    override func sendEvent(_ event: NSEvent) {
+        if event.type == .keyDown, event.keyCode == 53, styleMask.contains(.fullScreen),
+           event.modifierFlags.intersection([.command, .option, .control, .shift]).isEmpty,
+           attachedSheet == nil, let web = contentView as? WKWebView,
+           let view = firstResponder as? NSView, view === web || view.isDescendant(of: web),
+           (view as? NSTextInputClient)?.hasMarkedText() != true {
+            if !event.isARepeat {
+                web.evaluateJavaScript("""
+                    (document.activeElement || document).dispatchEvent(
+                      new KeyboardEvent('keydown', {key:'Escape', code:'Escape', bubbles:true, cancelable:true}))
+                    """, completionHandler: nil)
+            }
+            return
+        }
+        super.sendEvent(event)
+    }
+}
 
 final class DarkmatterAppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKUIDelegate, WKScriptMessageHandler {
+    private let dictation = WorkspaceDictation()
+
+    func applicationWillResignActive(_ notification: Notification) {
+        dictation.cancelRecording()
+    }
+
     private var window: NSWindow!
     private var webView: WKWebView!
     private var serverProcess: Process?
@@ -32,6 +356,7 @@ final class DarkmatterAppDelegate: NSObject, NSApplicationDelegate, WKNavigation
     }
 
     func applicationWillTerminate(_ notification: Notification) {
+        dictation.end("")
         parentWatchTimer?.invalidate()
         parentWatchTimer = nil
         stdinEOFSource?.cancel()
@@ -124,10 +449,33 @@ final class DarkmatterAppDelegate: NSObject, NSApplicationDelegate, WKNavigation
 
     // Web content can request a picker, never supply or retrieve a filesystem path.
     func userContentController(_ controller: WKUserContentController, didReceive message: WKScriptMessage) {
-        guard message.name == "chooseProjectFolder", message.frameInfo.isMainFrame,
+        guard message.frameInfo.isMainFrame,
               message.webView === webView, let url = message.frameInfo.request.url,
               isSameExactOrigin(url) else { return }
-        chooseProjectFolder()
+        switch message.name {
+        case "chooseProjectFolder":
+            chooseProjectFolder()
+        case "restartDarkmatter":
+            guard let version = updateVersion, !installing, window.attachedSheet == nil,
+                  message.body as? String == version else { return }
+            // Web content can request this sheet, never approve installation.
+            let alert = NSAlert()
+            alert.messageText = "Restart with Darkmatter \(version)?"
+            alert.informativeText = "Finish any unsaved drafts first. A new workspace session will open."
+            alert.addButton(withTitle: "Restart")
+            alert.addButton(withTitle: "Cancel")
+            alert.beginSheetModal(for: window) { [weak self] response in
+                guard response == .alertFirstButtonReturn, self?.updateVersion == version else { return }
+                self?.reloadWebView()
+            }
+        case "openDarkmatterAccount":
+            // Never accept a destination, account or workspace from the page.
+            if let destination = URL(string: "https://decapodlabs.ai/darkmatter/") {
+                NSWorkspace.shared.open(destination)
+            }
+        default:
+            return
+        }
     }
 
     static func saveProjectFolder(_ folder: URL, preference: URL) throws {
@@ -184,6 +532,14 @@ final class DarkmatterAppDelegate: NSObject, NSApplicationDelegate, WKNavigation
         let appMenu = NSMenu(title: "Darkmatter")
         appMenu.addItem(withTitle: "About Darkmatter", action: #selector(NSApplication.orderFrontStandardAboutPanel(_:)), keyEquivalent: "")
         appMenu.addItem(.separator())
+        UserDefaults.standard.register(defaults: [automaticKey: true])
+        if updater != nil {
+            appMenu.addItem(withTitle: "Check for Updates…", action: #selector(manualCheck), keyEquivalent: "").target = self
+            let automatic = appMenu.addItem(withTitle: "Fetch Updates Automatically", action: #selector(toggleAutomaticUpdates(_:)), keyEquivalent: "")
+            automatic.target = self
+            automatic.state = UserDefaults.standard.bool(forKey: automaticKey) ? .on : .off
+            appMenu.addItem(.separator())
+        }
         appMenu.addItem(withTitle: "Settings…", action: #selector(openSettings), keyEquivalent: ",").target = self
         appMenu.addItem(.separator())
         appMenu.addItem(withTitle: "Choose Project Folder…", action: #selector(chooseProjectFolder), keyEquivalent: "").target = self
@@ -206,7 +562,9 @@ final class DarkmatterAppDelegate: NSObject, NSApplicationDelegate, WKNavigation
 
         let viewItem = NSMenuItem()
         let viewMenu = NSMenu(title: "View")
-        viewMenu.addItem(withTitle: "Reload", action: #selector(reloadWebView), keyEquivalent: "r")
+        updateMenu = viewMenu.addItem(withTitle: "Reload", action: #selector(reloadWebView), keyEquivalent: "r")
+        viewMenu.addItem(withTitle: "Toggle Full Screen", action: #selector(NSWindow.toggleFullScreen(_:)), keyEquivalent: "f")
+            .keyEquivalentModifierMask = [.control, .command]
         viewItem.submenu = viewMenu
         mainMenu.addItem(viewItem)
 
@@ -215,7 +573,7 @@ final class DarkmatterAppDelegate: NSObject, NSApplicationDelegate, WKNavigation
 
     private func setupWindow() {
         let rect = NSRect(x: 0, y: 0, width: 1440, height: 920)
-        window = NSWindow(
+        window = WorkspaceWindow(
             contentRect: rect,
             styleMask: [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView],
             backing: .buffered,
@@ -230,7 +588,15 @@ final class DarkmatterAppDelegate: NSObject, NSApplicationDelegate, WKNavigation
         let cfg = WKWebViewConfiguration()
 
         cfg.websiteDataStore = .nonPersistent()
+        dictation.accepts = { [weak self] message in
+            guard let self, message.frameInfo.isMainFrame, message.webView === self.webView,
+                  let url = message.frameInfo.request.url else { return false }
+            return self.isSameExactOrigin(url)
+        }
+        cfg.userContentController.addScriptMessageHandler(dictation, contentWorld: .page, name: "workspaceDictation")
         cfg.userContentController.add(self, name: "chooseProjectFolder")
+        cfg.userContentController.add(self, name: "openDarkmatterAccount")
+        if updater != nil { cfg.userContentController.add(self, name: "restartDarkmatter") }
         if let build = Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String,
            build.range(of: #"^[0-9]+(\.[0-9]+)*$"#, options: .regularExpression) != nil {
             let script = WKUserScript(source: "window.darkmatterDesktopBuild = '\(build)'",
@@ -249,9 +615,188 @@ final class DarkmatterAppDelegate: NSObject, NSApplicationDelegate, WKNavigation
         NSApp.activate(ignoringOtherApps: true)
     }
 
-    @objc private func reloadWebView() {
-        webView.reload()
+    private let updater = HomebrewUpdate()
+    private var updateVersion: String?
+    private var updateSummary = ""
+
+    private func notifyGuide() {
+        guard let version = updateVersion, let url = webView.url, isSameExactOrigin(url) else { return }
+        webView.callAsyncJavaScript("""
+            window.darkmatterRelease = { version, summary };
+            window.dispatchEvent(new Event('darkmatter:release'));
+            """, arguments: ["version": version, "summary": updateSummary], in: nil, in: .page, completionHandler: nil)
     }
+
+    private var checking = false
+    private var installing = false
+    private var pendingReload = false
+    private var checkTimer: Timer?
+    private var updateButton: NSButton?
+    private var updateMenu: NSMenuItem?
+    private var replacement: Process?
+    private var sentReady = false
+    private let automaticKey = "CheckForDarkmatterUpdates"
+
+    private func showUpdate(_ title: String) {
+        guard let content = window.contentView else { return }
+        let button = updateButton ?? NSButton(title: "", target: self, action: #selector(reloadWebView))
+        if updateButton == nil {
+            button.bezelStyle = .rounded
+            button.translatesAutoresizingMaskIntoConstraints = false
+            content.addSubview(button)
+            NSLayoutConstraint.activate([
+                button.centerXAnchor.constraint(equalTo: content.centerXAnchor),
+                button.topAnchor.constraint(equalTo: content.topAnchor, constant: 52),
+                button.widthAnchor.constraint(lessThanOrEqualTo: content.widthAnchor, constant: -20)
+            ])
+            updateButton = button
+        }
+        button.title = title
+        button.isEnabled = false
+        button.isHidden = false
+    }
+
+    @objc private func toggleAutomaticUpdates(_ sender: NSMenuItem) {
+        sender.state = sender.state == .on ? .off : .on
+        UserDefaults.standard.set(sender.state == .on, forKey: automaticKey)
+        scheduleUpdates()
+    }
+
+    private func scheduleUpdates() {
+        checkTimer?.invalidate()
+        guard updater != nil, UserDefaults.standard.bool(forKey: automaticKey) else { return }
+        checkForUpdate()
+        checkTimer = Timer.scheduledTimer(withTimeInterval: 3600, repeats: true) { [weak self] _ in
+            self?.checkForUpdate()
+        }
+    }
+
+    @objc private func manualCheck() { checkForUpdate(manual: true) }
+
+    private func checkForUpdate(manual: Bool = false) {
+        guard let updater, !checking, !installing else { return }
+        checking = true
+        if manual { showUpdate("Checking for updates…") }
+        DispatchQueue.global(qos: .utility).async {
+            let result = Result { try updater.fetch() }
+            let summary = (try? result.get()).map { updater.summary(for: $0) }
+            DispatchQueue.main.async {
+                self.checking = false
+                if let summary { self.updateSummary = summary }
+                if self.pendingReload {
+                    self.pendingReload = false
+                    if case .success(let version?) = result { self.updateVersion = version }
+                    self.updateButton?.isHidden = true
+                    self.reloadWebView()
+                    return
+                }
+                if case .success(let version?) = result { self.updateVersion = version }
+                if self.updateVersion != nil {
+                    self.updateMenu?.title = "Update and Restart…"
+                    self.updateButton?.isHidden = true
+                    self.notifyGuide()
+                } else if manual {
+                    switch result {
+                    case .failure: self.showUpdate("Update check unavailable")
+                    case .success: self.showUpdate("Darkmatter is up to date")
+                    }
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 4) {
+                        if self.updateVersion == nil && !self.checking { self.updateButton?.isHidden = true }
+                    }
+                }
+            }
+        }
+    }
+
+    @objc private func reloadWebView() {
+        guard !installing, window.attachedSheet == nil else { return }
+        if checking {
+            pendingReload = true
+            showUpdate("Finishing the update check…")
+            return
+        }
+        guard let updater, let version = updater.installed() ?? updateVersion else {
+            webView.reload()
+            return
+        }
+        installing = true
+        updateVersion = version
+        showUpdate("Preparing Darkmatter \(version)…")
+        DispatchQueue.global(qos: .userInitiated).async {
+            let executable = try? updater.install(version)
+            DispatchQueue.main.async {
+                guard let executable else { self.updateFailed(); return }
+                self.launchReplacement(executable, flags: updater.arguments, version: version)
+            }
+        }
+    }
+
+    private func updateFailed() {
+        installing = false
+        replacement = nil
+        updateButton?.isHidden = true
+        updateSummary = "Restart failed. Your current window is still open. Try again."
+        notifyGuide()
+    }
+
+    private func launchReplacement(_ executable: URL, flags: [String], version: String) {
+        let child = Process()
+        child.executableURL = executable
+        child.arguments = flags
+        child.standardInput = FileHandle.nullDevice
+        child.standardError = FileHandle.nullDevice
+        let ready = Pipe()
+        child.standardOutput = ready
+        var environment = ProcessInfo.processInfo.environment
+        environment["DARKMATTER_RESTART_VERSION"] = version
+        child.environment = environment
+        replacement = child
+        ready.fileHandleForReading.readabilityHandler = { [weak self] handle in
+            let data = handle.availableData
+            handle.readabilityHandler = nil
+            DispatchQueue.main.async {
+                guard let self, self.replacement === child else { return }
+                if child.isRunning && data == Data("ready \(version)\n".utf8) {
+                    self.replacement = nil
+                    NSApp.terminate(nil)
+                } else {
+                    if child.isRunning { child.terminate() }
+                    self.updateFailed()
+                }
+            }
+        }
+        do { try child.run() } catch {
+            ready.fileHandleForReading.readabilityHandler = nil
+            updateFailed()
+            return
+        }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 45) {
+            guard self.replacement === child else { return }
+            ready.fileHandleForReading.readabilityHandler = nil
+            if child.isRunning { child.terminate() }
+            self.updateFailed()
+        }
+    }
+
+    func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
+        guard let url = webView.url, isSameExactOrigin(url) else { return }
+        if sentReady { notifyGuide(); return }
+        sentReady = true
+        if let expected = ProcessInfo.processInfo.environment["DARKMATTER_RESTART_VERSION"],
+           expected == Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String {
+            webView.callAsyncJavaScript("""
+                const response = await fetch('/api/v1/health', {cache:'no-store', redirect:'error'});
+                const health = await response.json();
+                return response.ok && health.status === 'ok' && health.version === expected;
+                """, arguments: ["expected": expected], in: nil, in: .defaultClient) { result in
+                if (try? result.get() as? Bool) == true {
+                    FileHandle.standardOutput.write(Data("ready \(expected)\n".utf8))
+                }
+            }
+        }
+        scheduleUpdates()
+    }
+
 
     private func resolveDarkmatterBinary() -> String {
         if let envBin = ProcessInfo.processInfo.environment["DARKMATTER_BIN"], !envBin.isEmpty, FileManager.default.isExecutableFile(atPath: envBin) {
@@ -292,6 +837,9 @@ final class DarkmatterAppDelegate: NSObject, NSApplicationDelegate, WKNavigation
             args.append(contentsOf: extraArgs)
         }
         proc.arguments = args
+        var environment = ProcessInfo.processInfo.environment
+        environment.removeValue(forKey: "DARKMATTER_RESTART_VERSION")
+        proc.environment = environment
 
         let inPipe = Pipe()
         proc.standardInput = inPipe
@@ -375,6 +923,7 @@ final class DarkmatterAppDelegate: NSObject, NSApplicationDelegate, WKNavigation
             decisionHandler(.cancel)
             return
         }
+        if navigationAction.targetFrame?.isMainFrame == true { dictation.end("") }
         if url.absoluteString == "about:blank" {
             decisionHandler(.allow)
             return

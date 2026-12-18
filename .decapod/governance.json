@@ -12,7 +12,8 @@
         "falsifier": "A temporary view copies, saves or returns a perspective link.",
         "statement": "Temporary repository workspaces suppress perspective links and bookmarks.",
         "status": "open"
-      }
+      },
+      "trajectory:1afe136dd08473c7": "Physical input, system permissions and user-specific voice availability require separate qualification."
     }
   },
   "change": {
@@ -130,6 +131,11 @@
       "proof_refs": [
         "web/morphogenesis/local_team_sharing.test.mjs"
       ]
+    },
+    {
+      "id": "local-team-sharing-release-controls-reconcile",
+      "summary": "merge: reconcile origin/main (604e349188d7) managed spec projections and governance journal",
+      "input_digest": "sha256:f39046d62f6c489c5a585b412de143d135dbd02d1aa057eb355893bdf5268797"
     }
   ],
   "intents": {

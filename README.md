@@ -30,6 +30,12 @@ Prefer the web? [Open Darkmatter](https://decapodlabs.ai/darkmatter/) and choose
 
 Use **WASD** to pan, **Q / E** to orbit and **↑ / ↓** to zoom. Hold **Shift** for speed or **Z** for precision. **Shift + R** takes you back to the camera position where you started. Press **R** to frame the whole view.
 
+Press **]** or **[** to highlight a target near the center, then cycle forward or back through projected stars or components. **Enter** opens the highlighted repository or inspects the component. **Esc** dismisses the current overlay or target. In the full-screen Mac app, use **Control + Command + F** to leave full screen. Scroll sideways with two fingers to orbit and vertically to zoom.
+
+**Listen back.** Open Amnion with **⌘A** on the canvas. Choose **Dictate** and review the words before pressing **Run**. Choose **Play both** to hear your question followed by Amnion’s answer summary. **Stop** interrupts playback. The Mac app requires on-device recognition. A browser may send speech to its own service and asks first. Playback needs a local voice.
+
+Use **Settings** to set flight and reading speeds for this session or open the web workspace for account management.
+
 Press **⌘A** on the canvas to ask Amnion. In a text field, **⌘A** still selects all text. **?** shows the keyboard guide and the available build identifier.
 
 ## Why did a metrics change break the graph?
@@ -79,6 +85,12 @@ On the main branch, the terminal shows a record list and an evidence inspector s
 
 <details>
 <summary><strong>Update and verify your installation</strong></summary>
+
+Starting with 5.2.6, the Apple silicon Homebrew app checks at launch and hourly. When a compatible release is ready, open **ⓘ** for a short changelog and choose **⌘+R**, or press **Command-R** to install it and restart. Finish any unsaved drafts first. The new window starts a fresh session with your supported launch options. With no update ready, **⌘R** reloads the current window.
+
+Use **Darkmatter → Check for Updates** for a manual check or turn off **Fetch Updates Automatically**. Automatic checks contact the official Homebrew tap, fast-forward compatible release metadata and cache the archive. Air-gapped, custom and fixed-port launches skip these checks.
+
+To update manually or upgrade from an older version:
 
 ```sh
 brew upgrade decapodlabs/tap/darkmatter

@@ -1,5 +1,10 @@
 # Interfaces
 
+## Mac updates
+
+The Mac app menu offers Check for Updates and Fetch Updates Automatically on eligible installs. The ⓘ guide shows the version, a short change summary and a ⌘+R button that requests native confirmation. Command-R invokes the restart directly. With no update, Command-R reloads. An in-progress check queues one reload. Restart begins a fresh session and does not move drafts, authentication state or the current camera.
+
+
 ## Inbound Contracts
 The cmd/darkmatter entrypoint accepts a local repository through `--repo`, a JSON file through `--snapshot` or a synthetic demonstration through `--fixture`. The default listener uses 127.0.0.1:3000. Selecting `--read-only` disables the local action boundary.
 
@@ -12,6 +17,8 @@ The card requires a current local repository observation with matching scope and
 ## Camera flight and workspace controls
 
 The shared shell routes WASD, Q/E and arrow or plus/minus zoom controls to the active 3D pane. Holding Shift accelerates movement and Z reduces it. Shift+R restores the starting pose for the same repository, revision, slice, epoch and camera mode. R resets framing. Blur, editing and pointer interaction release held movement. Plain A pans left. Command-A on the canvas opens Amnion while text controls retain Select All.
+
+Press **]** or **[** to highlight a target near the center, then cycle forward or back through projected stars or components. **Enter** opens the highlighted repository or inspects the component. **Esc** dismisses the current overlay or target. In the full-screen Mac app, use **Control + Command + F** to leave full screen. Scroll sideways with two fingers to orbit and vertically to zoom.
 
 The inspector leaves the lower toolbar and guide anchored. Opening a lens keeps its horizontal center throughout the animation. Keyboard help displays the local package build or the hosted release metadata when available. Desktop Settings also shows the native bundle build. These labels require no extra request and convey no account state.
 
@@ -65,7 +72,11 @@ Inspection frames in `web/morphogenesis/workspace_substrate.js` belong to a repo
 
 ## Codebase Attestation
 
-- Repository signal fingerprint: `44dad2c870ce5b7c98de05260daa75929d7b00323a177ea4c5067bcae8f4b5ae`
-- Significant implementation surfaces: `.github/` (1 files), `README.md/` (1 files), `cmd/` (2 files), `desktop/` (1 files), `go.mod/` (1 files), `go.sum/` (1 files), `internal/` (262 files), `tests/` (2 files), `web/` (61 files)
+- Repository signal fingerprint: `a96b8e6eccc2b0e3ee3d93be54cfdbdde1eeea6677ed78ca422fb1891ea49f82`
+- Significant implementation surfaces: `.github/` (1 files), `README.md/` (1 files), `cmd/` (3 files), `desktop/` (1 files), `go.mod/` (1 files), `go.sum/` (1 files), `internal/` (262 files), `tests/` (2 files), `web/` (61 files)
 - Refreshed from the current codebase by `decapod rpc --op specs.refresh`
 <!-- decapod:codebase-attestation:end -->
+
+## Voice and account controls
+
+The desktop Settings panel groups local folder and appearance actions, session flight and reading speeds, and a link to the web workspace. Account administration remains subject to the host’s available controls. No purchase starts here. In Amnion, review a dictated draft before Run. Read draft uses current input. Play both uses the question and reply title and summary from one history entry. Stop or Escape interrupts playback before closing the panel.

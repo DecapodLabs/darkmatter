@@ -623,6 +623,179 @@ export function mountWorkspace({
     return Array.isArray(src) ? src.filter((a) => a && typeof a === 'object' && typeof a.label === 'string' && a.label.trim()) : [];
   }
 
+  // Speech belongs to one open palette. Discard callbacks from older turns.
+  let listening = null;
+  let speaking = null;
+  let speechRate = 1;
+  let flightSpeed = 1;
+  function stopVoice() {
+    const mic = listening;
+    listening = null;
+    if (mic) {
+      try { mic.abort(); } catch {}
+    }
+    if (speaking) {
+      speaking = null;
+      win.speechSynthesis.cancel();
+    }
+  }
+
+  function voiceControls(input, exchange) {
+    const bar = el('div', 'dm-voice');
+    const status = el('span', 'dm-voice-status');
+    status.setAttribute('role', 'status');
+    const add = (name, handler) => {
+      const btn = el('button', 'ghost-btn', name);
+      btn.type = 'button';
+      btn.addEventListener('click', handler);
+      bar.appendChild(btn);
+      return btn;
+    };
+    const synth = win.speechSynthesis;
+    synth?.getVoices?.(); // Prime asynchronous system voice lists before the first click.
+    const Recognition = win.SpeechRecognition || win.webkitSpeechRecognition;
+    const nativeMic = surface === 'local_desktop' && win.webkit?.messageHandlers?.workspaceDictation;
+    const systemDictation = surface === 'local_desktop' && win.webkit?.messageHandlers?.chooseProjectFolder;
+    function idle(message) {
+      status.textContent = message;
+      input.readOnly = false;
+      dictate.textContent = dictationLabel;
+      stop.hidden = true;
+    }
+    function cancel() {
+      stopVoice();
+      idle('Stopped');
+    }
+    const dictationLabel = systemDictation ? 'Mac Dictation' : 'Dictate';
+    const dictate = add(dictationLabel, () => {
+      if (listening) {
+        try { listening.stop(); } catch { cancel(); }
+        return;
+      }
+      cancel();
+      input.focus();
+      if (nativeMic) {
+        const mic = {
+          native: true,
+          stop: () => nativeMic.postMessage('finish'),
+          abort: () => nativeMic.postMessage('cancel'),
+        };
+        listening = mic;
+        input.readOnly = true;
+        dictate.textContent = 'Finish';
+        stop.hidden = false;
+        status.textContent = 'Mac dictation · Finish to review';
+        nativeMic.postMessage('start').then(words => {
+          if (mic !== listening) return;
+          listening = null;
+          idle(words ? 'Review before Run' : 'No speech added');
+          if (words) {
+            input.value = [input.value, words].filter(Boolean).join(' ');
+            input.dispatchEvent(new Event('input', { bubbles: true }));
+          }
+          input.focus();
+        }).catch(() => {
+          if (mic !== listening) return;
+          listening = null;
+          idle('On-device speech unavailable. Use your keyboard’s Dictation shortcut or type.');
+        });
+        return;
+      }
+      if (surface === 'local_desktop' || !Recognition) {
+        idle('Use your keyboard’s Dictation shortcut here. Review the text before Run.');
+        return;
+      }
+      if (!win.confirm('Your browser may send audio to its speech service. Start dictation?')) return;
+      try {
+        const mic = new Recognition();
+        listening = mic;
+        const draft = input.value;
+        input.readOnly = true;
+        stop.hidden = false;
+        dictate.textContent = 'Finish';
+        status.textContent = 'Listening…';
+        mic.interimResults = true;
+        let words = '';
+        mic.onresult = event => {
+          if (listening !== mic) return;
+          words = Array.from(event.results, result => result[0].transcript).join(' ').trim();
+          status.textContent = words || 'Listening…';
+        };
+        mic.onerror = () => {
+          if (listening !== mic) return;
+          listening = null;
+          idle('Speech unavailable. Type your question instead.');
+        };
+        mic.onend = () => {
+          if (listening !== mic) return;
+          listening = null;
+          idle(words ? 'Review before Run' : 'No speech detected');
+          if (words) {
+            input.value = [draft, words].filter(Boolean).join(' ');
+            input.dispatchEvent(new Event('input', { bubbles: true }));
+          }
+          input.focus();
+        };
+        mic.start();
+      } catch {
+        stopVoice();
+        idle('Dictation unavailable. Type your question instead.');
+      }
+    });
+
+    function play(turns) {
+      stopVoice();
+      idle('');
+      const voices = synth?.getVoices?.().filter(v => v.localService) || [];
+      if (!voices.length || !win.SpeechSynthesisUtterance) {
+        idle('No local speech voice available. Check your device’s voice settings.');
+        return;
+      }
+      const voice = voices.find(v => v.default) || voices[0];
+      const next = index => {
+        if (index === turns.length) return idle('Playback complete');
+        const [speaker, text] = turns[index];
+        const line = new win.SpeechSynthesisUtterance(text);
+        line.voice = voice;
+        line.rate = speechRate;
+        speaking = line;
+        status.textContent = speaker + ' · ' + (index + 1) + ' / ' + turns.length;
+        stop.hidden = false;
+        line.onend = () => {
+          if (speaking !== line) return;
+          speaking = null;
+          next(index + 1);
+        };
+        line.onerror = () => {
+          if (speaking !== line) return;
+          speaking = null;
+          idle('Playback unavailable');
+        };
+        try { synth.speak(line); } catch {
+          speaking = null;
+          idle('Playback unavailable');
+        }
+      };
+      next(0);
+    }
+    add('Read draft', () => {
+      if (input.value.trim()) play([['You', input.value.trim()]]);
+      else status.textContent = 'Enter a question first';
+    });
+    if (exchange?.reply) {
+      const answer = [exchange.reply.title, exchange.reply.summary].filter(Boolean).join('. ');
+      if (answer) {
+        add('Read reply', () => play([['Amnion', answer]]));
+        if (exchange.input) add('Play both', () => play([['You', exchange.input], ['Amnion', answer]]));
+      }
+    }
+    const stop = add('Stop', cancel);
+    stop.hidden = true;
+    bar.appendChild(status);
+    bar.addEventListener('darkmatter:stop-voice', cancel);
+    return bar;
+  }
+
   let currentHostMenuActions = normalizeHostActions(hostMenuActions);
 
   function visibleHostMenuActions() {
@@ -687,7 +860,10 @@ export function mountWorkspace({
     if (except !== 'controlPlane') uiState.controlPlaneOpen = false;
     if (except !== 'companyMatrix') uiState.companyMatrixOpen = false;
     if (except !== 'cockpitsMenu') uiState.cockpitsMenuOpen = false;
-    if (except !== 'amnion') uiState.amnionOpen = false;
+    if (except !== 'amnion') {
+      stopVoice();
+      uiState.amnionOpen = false;
+    }
     if (except !== 'spotlight') uiState.spotlightOpen = false;
     if (except !== 'shortcuts') uiState.shortcutsOpen = false;
     if (except !== 'viewGuide') {
@@ -1082,7 +1258,9 @@ export function mountWorkspace({
       ['/', 'Quick-jump to any module or workspace'],
       ['⌘A / ⌘K', 'Open Amnion from the canvas'],
       ['W A S D', 'Fly up, left, down or right'],
-      ['Q / E', 'Orbit left or right'],
+      ['Q / E', 'Orbit left or right, or scroll sideways'],
+      ['[ / ]', 'Browse targets from the center outward'],
+      ['Enter / Esc', 'Select target / dismiss'],
       ['↑ / ↓ or + / −', 'Zoom in or out'],
       ['Shift / Z', 'Fly faster or move precisely'],
       ['Shift + R', 'Return to where you started flying'],
@@ -1320,17 +1498,31 @@ export function mountWorkspace({
     };
   }
 
+  function desktopRelease() {
+    if (surface !== 'local_desktop' || typeof win.webkit?.messageHandlers?.restartDarkmatter?.postMessage !== 'function') return null;
+    const release = win.darkmatterRelease;
+    if (!release || typeof release.version !== 'string' || !/^\d+\.\d+\.\d+$/.test(release.version) ||
+        typeof release.summary !== 'string') return null;
+    return { version: release.version, summary: release.summary.slice(0, 165) };
+  }
+
+  listen(win, 'darkmatter:release', () => {
+    if (desktopRelease()) renderViewGuide();
+  });
+
   function renderViewGuide() {
     if (!viewGuideDock || !btnViewGuide || !popoverViewGuide) return;
     const viewKey = activeViewGuideKey();
     const updateState = store.getViewUpdateState?.(viewKey) || { unread: false, count: 0, items: [] };
 
+    const release = desktopRelease();
+    const unread = Boolean(release || updateState.unread);
     btnViewGuide.dataset.viewKey = viewKey;
-    btnViewGuide.classList.toggle('is-beaconing', Boolean(updateState.unread));
-    if (viewGuideDot) viewGuideDot.classList.toggle('hidden', !updateState.unread);
+    btnViewGuide.classList.toggle('is-beaconing', unread);
+    if (viewGuideDot) viewGuideDot.classList.toggle('hidden', !unread);
     btnViewGuide.setAttribute(
       'aria-label',
-      updateState.unread
+      release ? 'View guide and legend · Darkmatter ' + release.version + ' ready to restart' : updateState.unread
         ? `View guide and legend (${updateState.latestText || 'recent update'})`
         : 'View guide and legend',
     );
@@ -1351,6 +1543,20 @@ export function mountWorkspace({
     closeBtn.addEventListener('click', () => openViewGuide(false));
     head.appendChild(closeBtn);
     popoverViewGuide.appendChild(head);
+
+    if (release) {
+      const card = el('div', 'vg-release');
+      const copy = el('div');
+      copy.appendChild(el('strong', '', 'Restart for Darkmatter ' + release.version));
+      copy.appendChild(el('div', 'vg-release-summary', release.summary));
+      const restart = el('button', 'primary-btn', '⌘+R');
+      restart.type = 'button';
+      restart.setAttribute('aria-label', 'Restart with Darkmatter ' + release.version);
+      restart.addEventListener('click', () => win.webkit.messageHandlers.restartDarkmatter.postMessage(release.version));
+      card.appendChild(copy);
+      card.appendChild(restart);
+      popoverViewGuide.appendChild(card);
+    }
 
     popoverViewGuide.appendChild(el('p', 'vg-summary', spec.summary));
 
@@ -2179,6 +2385,7 @@ export function mountWorkspace({
 
     meshCtrl = mountMesh3DView(meshHost, store, pane.paneId, {
       flightInput,
+      flightSpeed: () => flightSpeed,
       onRenderStateChange,
       onCameraPresetChange: () => {
         if (!destroyed) renderCameraPresets();
@@ -2213,6 +2420,9 @@ export function mountWorkspace({
         tearDownFallback();
         activateFallback(prevReason, prevDetail, keepMeshForRestore);
       },
+      browseTarget: direction => !fallbackCtrl && meshCtrl?.browseTarget?.(direction),
+      activateTarget: () => !fallbackCtrl && meshCtrl?.activateTarget?.(),
+      clearTarget: () => !fallbackCtrl && meshCtrl?.clearTarget?.(),
       flyCamera: (keys, dt) => !fallbackCtrl && meshCtrl?.flyCamera?.(keys, dt),
       returnFromFlight: () => !fallbackCtrl && meshCtrl?.returnFromFlight?.(),
       snapCamera: () => meshCtrl?.snapCamera?.(),
@@ -3831,7 +4041,7 @@ export function mountWorkspace({
     const signOutAction = actions.find((a) => a.id === 'sign_out');
 
     const manageActions = actions.filter(
-      (a) => a !== signOutAction && !orgActions.includes(a) && a.id !== 'connect_repositories',
+      (a) => a !== signOutAction && !orgActions.includes(a)
     );
 
     const makeActionBtn = (act, extraCls = '') => {
@@ -3868,6 +4078,53 @@ export function mountWorkspace({
       popoverHostMenu.appendChild(sec);
     }
 
+    if (surface === 'local_desktop') {
+      const prefs = el('div', 'pop-section dm-preferences');
+      prefs.appendChild(el('div', 'pop-label', 'Navigation & voice · This session'));
+      function choice(label, values, current, update) {
+        const row = el('label', 'dm-choice', label);
+        const select = el('select', 'dm-setting-select');
+        select.setAttribute('aria-label', label);
+        for (const [name, value] of values) {
+          const option = el('option', '', name);
+          option.value = String(value);
+          option.selected = current === value;
+          select.appendChild(option);
+        }
+        select.addEventListener('change', () => update(Number(select.value)));
+        row.appendChild(select);
+        prefs.appendChild(row);
+      }
+      choice('Flight speed', [['Precise', 0.5], ['Standard', 1], ['Fast', 1.75]], flightSpeed, value => { flightSpeed = value; });
+      choice('Reading speed', [['0.8×', 0.8], ['1×', 1], ['1.25×', 1.25], ['1.5×', 1.5]], speechRate, value => { speechRate = value; });
+      prefs.appendChild(el('div', 'host-menu-detail', 'Scroll sideways to orbit. Use [ and ] to browse, then Enter to select. Open Amnion with ⌘A to dictate or play an exchange.'));
+      popoverHostMenu.appendChild(prefs);
+
+      const team = el('div', 'pop-section dm-pro-settings');
+      team.appendChild(el('div', 'pop-label', 'Darkmatter Pro'));
+      team.appendChild(el('strong', '', 'One workspace for your team and its agents'));
+      team.appendChild(el('p', '', 'Personal work stays free. Pro gives your team shared decisions, tasks and evidence. Observers read and Contributors can write. Seats apply per repository.'));
+      team.appendChild(el('p', '', 'Sign in on the web and open Settings to see the repositories and billing controls available to your account.'));
+      const account = win.webkit?.messageHandlers?.openDarkmatterAccount;
+      if (typeof account?.postMessage === 'function') {
+        const availability = el('div', 'host-menu-detail', 'Checking local network policy…');
+        team.appendChild(availability);
+        Promise.resolve().then(() => adapter.fetchHealth({ signal: lifecycle.signal })).catch(() => null)
+          .then(health => {
+            if (!team.isConnected || !uiState.hostMenuOpen || lifecycle.signal.aborted) return;
+            if (health?.status !== 'ok' || health.air_gap_enforced !== false || health.remote_view_enabled) {
+              availability.textContent = 'Web access unavailable in this workspace.';
+              return;
+            }
+            availability.textContent = '';
+            team.appendChild(makeActionBtn({
+              id: 'local_account', label: 'Open Darkmatter on the web ↗',
+              onSelect: () => account.postMessage(null),
+            }, 'is-primary'));
+          });
+      }
+      popoverHostMenu.appendChild(team);
+    }
     if (orgActions.length > 0) {
       const orgSec = el('div', 'pop-section');
       orgSec.appendChild(el('div', 'pop-label', 'Organizations'));
@@ -8893,6 +9150,7 @@ export function mountWorkspace({
     const prevInput = amnionHorizon.querySelector('.amnion-input');
     const currentVal = prefillText !== null ? prefillText : (prevInput ? prevInput.value : '');
 
+    stopVoice();
     amnionHorizon.replaceChildren();
 
     const head = el('div', 'pop-header');
@@ -8945,6 +9203,7 @@ export function mountWorkspace({
     form.appendChild(submit);
     form.addEventListener('submit', async (e) => {
       e.preventDefault();
+      if (listening) return;
       const val = input.value.trim();
       if (!val) return;
       uiState.lastInquisition = parseInquisitionQuery(val, store);
@@ -8957,6 +9216,7 @@ export function mountWorkspace({
       }
     });
     amnionHorizon.appendChild(form);
+    amnionHorizon.appendChild(voiceControls(input, uiState.lastAmnionReply || store.amnionHistory[0]));
 
 
     const searchSec = el('div', 'cmdk-universal-results');
@@ -9429,6 +9689,9 @@ export function mountWorkspace({
     }
   }
 
+  listen(win, 'blur', () => {
+    if ((listening && !listening.native) || speaking) amnionHorizon.querySelector('.dm-voice')?.dispatchEvent(new Event('darkmatter:stop-voice'));
+  });
   listen(win, 'darkmatter:settings', () => {
     if (surface === 'local_desktop' && appRoot.isConnected && !appRoot.closest?.('[hidden]') && !hasOpenHostModal()) {
       if (!uiState.hostMenuOpen) btnHostMenu.click();
@@ -9484,7 +9747,7 @@ export function mountWorkspace({
     btnHostMenu.addEventListener('click', () => {
       const actions = visibleHostMenuActions();
       const directSettings = actions.find((a) => a.id === 'open_settings');
-      if (directSettings && typeof directSettings.onSelect === 'function') {
+      if (directSettings && !directSettings.disabled && typeof directSettings.onSelect === 'function') {
         closeAllPopovers(null);
         syncOverlayVisibility();
         directSettings.onSelect();
@@ -9676,6 +9939,15 @@ export function mountWorkspace({
     if (e.metaKey || e.ctrlKey || e.altKey || key === 'escape' || key === 'r') stopFlight();
     if (!inInput && !e.metaKey && !e.ctrlKey && !e.altKey && canvasActive()) {
       const camera = mountedPanes.get(store.activePaneId)?.controller;
+      if (!e.shiftKey && camera?.browseTarget && !doc.activeElement?.closest?.('button, a, [role="button"]') &&
+          (key === '[' || key === ']' || key === 'enter')) {
+        e.preventDefault();
+        stopFlight();
+        if (key === 'enter') {
+          if (!e.repeat) camera.activateTarget();
+        } else camera.browseTarget(key === ']' ? 1 : -1);
+        return;
+      }
       if (e.shiftKey && key === 'r' && camera?.returnFromFlight) {
         e.preventDefault();
         stopFlight();
@@ -9701,6 +9973,10 @@ export function mountWorkspace({
     }
 
     if (e.key === 'Escape') {
+      if (listening || speaking) {
+        amnionHorizon.querySelector('.dm-voice')?.dispatchEvent(new Event('darkmatter:stop-voice'));
+        return;
+      }
       if (uiState.hostMenuOpen) {
         openHostMenu(false);
         return;
@@ -9761,6 +10037,8 @@ export function mountWorkspace({
           const p = store.getPane(entry.paneEl?.dataset?.paneId);
           if (p) renderPaneLensBar(entry.lensBarEl, p, entry.controller);
         }
+      } else if (mountedPanes.get(store.activePaneId)?.controller?.clearTarget?.()) {
+        return;
       } else if (mountedPanes.get(store.activePaneId)?.controller?.returnFromComponentFocus?.()) {
         const restoreFocus = doc.activeElement?.classList.contains('camera-focus-action');
         renderInspector();
@@ -10218,6 +10496,7 @@ export function mountWorkspace({
       }
     },
     destroy() {
+      stopVoice();
       stopSpacetimePlayback();
       lifecycle.abort();
       for (const entry of mountedPanes.values()) {
