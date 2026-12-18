@@ -87,6 +87,11 @@
       "id": "local-team-sharing-settings-reconcile",
       "summary": "merge: reconcile origin/main (a8fca10bf2c8) managed spec projections and governance journal",
       "input_digest": "sha256:b676da373cdc46c8947b7e5699b9e13143ebc5a58433812cd3ac509d65e0a3c4"
+    },
+    {
+      "id": "local-team-sharing-settings-reviews",
+      "summary": "Bind the local team sharing reviews to the accepted Settings update.",
+      "input_digest": "sha256:ef5ac558a013691ca578490e043511fae50ea436759bab5eee23cbba635d07ac"
     }
   ],
   "intents": {
@@ -134,26 +139,26 @@
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/ARCHITECTURE.md",
-          "reason": "The local sharing dialog and its adapter remain unchanged from the reviewed candidate. The accepted workspace startup behavior remains intact.",
-          "reviewed_code_fingerprint": "c75f7b9c70ab7a2860ba2759561314e86ebc09763e680b6898a6006c98c22e14",
-          "reviewed_diff_fingerprint": "f2b859c5e8de6922d5161a464ded4926b21e04894adb7cda1210bf62db82982d",
+          "reason": "The local sharing dialog and adapter retain their existing structure. The accepted Settings implementation remains intact.",
+          "reviewed_code_fingerprint": "810786362a35d8bbe8fe7f55cae135f4914b01e7f9a1e27f18387991d3ab44aa",
+          "reviewed_diff_fingerprint": "d7acf95682eef20f3cb762b7f61618dfa6781d1bfe3655b3546c231f66e9d575",
           "spec_material_hash": "c413f90051f64e9452bd08bead97e163de31702bf53969cea0f24f68c3d36a19"
         },
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/INTERFACES.md",
-          "reason": "The hosted workspace copy and explicit external link keep their prior behavior after startup begins in All Workspaces.",
-          "reviewed_code_fingerprint": "c75f7b9c70ab7a2860ba2759561314e86ebc09763e680b6898a6006c98c22e14",
-          "reviewed_diff_fingerprint": "f2b859c5e8de6922d5161a464ded4926b21e04894adb7cda1210bf62db82982d",
-          "spec_material_hash": "4ae21171fd3cf3dde1600ba5218d8772776df6a815d115a7de97e5ed6fb611eb"
+          "reason": "The local disclosure copy and explicit external link retain their reviewed behavior alongside the accepted Settings controls.",
+          "reviewed_code_fingerprint": "810786362a35d8bbe8fe7f55cae135f4914b01e7f9a1e27f18387991d3ab44aa",
+          "reviewed_diff_fingerprint": "d7acf95682eef20f3cb762b7f61618dfa6781d1bfe3655b3546c231f66e9d575",
+          "spec_material_hash": "cac69b341c5fa970e6f3bd38e041023b0f3a2dddde2fb3ba2752870384e78cde"
         },
         {
           "disposition": "unchanged_with_reason",
           "path": ".decapod/managed/specs/SECURITY.md",
-          "reason": "The local disclosure and accepted startup retain their separate privacy boundaries. The fixed optional destination uses no selected workspace or account context.",
-          "reviewed_code_fingerprint": "c75f7b9c70ab7a2860ba2759561314e86ebc09763e680b6898a6006c98c22e14",
-          "reviewed_diff_fingerprint": "f2b859c5e8de6922d5161a464ded4926b21e04894adb7cda1210bf62db82982d",
-          "spec_material_hash": "c07ba6bb45b32e2647ecb3fc173c756a484cdaa6056dd4eded2e8fb181b8c9a2"
+          "reason": "The dialog uses a fixed public link without selected workspace or account context, independently of Settings.",
+          "reviewed_code_fingerprint": "810786362a35d8bbe8fe7f55cae135f4914b01e7f9a1e27f18387991d3ab44aa",
+          "reviewed_diff_fingerprint": "d7acf95682eef20f3cb762b7f61618dfa6781d1bfe3655b3546c231f66e9d575",
+          "spec_material_hash": "b6e817a36c922d3236c296cff210c606173b6a166f5439dbeb136fd9545fbd29"
         }
       ],
       "state": "APPROVED",
@@ -164,7 +169,7 @@
       ],
       "unknowns": [],
       "unresolved_contradictions": [],
-      "updated_at": "1797604022Z"
+      "updated_at": "1797605964Z"
     },
     "trajectory": {
       "active_boundaries": [
