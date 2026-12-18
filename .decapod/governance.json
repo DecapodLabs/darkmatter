@@ -36,6 +36,11 @@
       "id": "interactive-screen",
       "summary": "Build a full-screen read-only terminal workspace with search and evidence inspection",
       "input_digest": "sha256:95a401447787aab25ab8f35fcc57175c86ef636d2c2295a0d3b466f31f69bcef"
+    },
+    {
+      "id": "native-desktop-docs",
+      "summary": "merge: reconcile origin/main (3cdbf7bd657c) managed spec projections and governance journal",
+      "input_digest": "sha256:69bcccc48833d4b37916487e0df68892b9ba8672f91c2eb432476dfd8d641282"
     }
   ],
   "intents": {

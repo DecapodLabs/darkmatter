@@ -11,14 +11,16 @@
 
 ## Install with Homebrew
 
-**Mac · Apple silicon · macOS 14+** &nbsp; · &nbsp; Free to use offline. No account required.
+**Mac · Apple silicon · macOS 14+**
 
 ```sh
 brew install decapodlabs/tap/darkmatter
 darkmatter
 ```
 
-Already installed? Run `brew upgrade decapodlabs/tap/darkmatter`. The [Homebrew formula](https://github.com/DecapodLabs/homebrew-tap/blob/main/Formula/darkmatter.rb) installs the native app, CLI and bundled runtimes.
+Run `darkmatter` to open the Mac app. It looks for projects in `~/src`. To open a specific checkout, run `darkmatter --repo .` from that directory.
+
+Prefer the web? [Open Darkmatter](https://decapodlabs.ai/darkmatter/) and choose **Continue with GitHub**.
 
 [![Darkmatter Mesh showing Observatory Core, with two modules highlighted in a dependency cycle](docs/images/observatory.png)](https://decapodlabs.ai/darkmatter/)
 
@@ -37,24 +39,17 @@ On your own checkout, open **Source** to inspect the import and the patch that i
 
 Darkmatter shows when an analysis is incomplete. If a scan reached a file or byte limit, a missing edge alone cannot tell you that two modules are independent.
 
-## Open a workspace
+## What does your teammate’s agent know?
 
-Darkmatter looks for repositories under `~/src` by default. To inspect the current project without enabling local agent actions, run this from its directory.
+Your agent traces the cycle, records why it exists and verifies a fix. You push the commit. Your teammate pulls the code, but the investigation stays in your local Decapod database.
 
-```sh
-darkmatter --repo . --read-only
-```
+**Darkmatter Pro** is designed to give your team and its Decapod-powered agents one shared knowledge base per repository. An agent picking up the next task can find the decision, see which revision passed and check what still needs work.
 
-| Start with | Command |
-| --- | --- |
-| Built-in demo, no project required | `darkmatter --fixture --browser` |
-| A checkout in your browser | `darkmatter --repo . --read-only --browser` |
-| Two projects in the repository chooser | `darkmatter --repos ../api,../web --read-only` |
-| A directory of Decapod repositories | `darkmatter --scan ~/projects --read-only` |
-| A saved snapshot | `darkmatter --snapshot ./snapshot.json --read-only` |
-| A local server without a window | `darkmatter --repo . --read-only --no-open` |
+Local Git and Decapod work is free. Paid seats cover the shared repository. **Observers** can read the team’s work. **Contributors** can also record tasks, decisions and evidence.
 
-Browser mode uses the local server at [127.0.0.1:3000](http://127.0.0.1:3000) by default. Press <kbd>Ctrl</kbd> + <kbd>C</kbd> in the terminal to stop it.
+## Explore your own project
+
+To inspect a checkout without enabling local agent actions, run `darkmatter --repo . --read-only`. To explore a sample project, run `darkmatter --fixture`.
 
 ### What Git and Decapod each show you
 
@@ -62,7 +57,9 @@ Git provides the files, commits and changes behind the map. [Decapod](https://gi
 
 Each checkout keeps its local records in `.decapod/data/decapod.db`. Pushing a Git branch leaves that database on your machine. Keep snapshots, credentials and local work records out of version control.
 
-### Stay in the terminal
+<details>
+<summary><strong>Terminal shortcuts</strong></summary>
+
 
 ```sh
 darkmatter tui --repo .
@@ -71,10 +68,13 @@ darkmatter tui --fixture --view proofs --once
 
 Use `overview`, `capsules`, `agents`, `blockers`, `specs` or `proofs` with `--view`. The `--once` option prints a single frame and exits.
 
+</details>
+
 <details>
-<summary><strong>Verify your installation</strong></summary>
+<summary><strong>Update and verify your installation</strong></summary>
 
 ```sh
+brew upgrade decapodlabs/tap/darkmatter
 darkmatter --version
 darkmatter components --json
 ```
