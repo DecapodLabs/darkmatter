@@ -48,7 +48,7 @@ def exercise(page):
     press("Escape")
     expect(element("#name")).to_have_text("domain/metrics")
 
-    press("Meta+k")
+    press("Meta+a")
     expect(element("#act")).to_have_value("Steer")
     element("#input").fill("Only for metrics")
     press("Escape")

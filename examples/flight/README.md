@@ -13,7 +13,7 @@ Open the generated `dist/Darkmatter-Flight.html` at the repository root in a des
 
 - Pan with WASD. Hold Shift to move quickly or Z for precision. Orbit with Q/E and zoom with the up and down arrows.
 - Press F to lock onto the module nearest the reticle. The study ranks projected module centers and does not test depth occlusion. Use left and right to follow callers and imports. Escape returns to the preceding view. R resets.
-- Press B, choose a report, then K. Type an instruction, check the target and save a demo draft. Revisit it in Activity. The sample resolver matches a small vocabulary of names and report numbers.
+- Press B, choose a report, then K or ⌘A. Type an instruction, check the target and save a demo draft. Revisit it in Activity. The sample resolver matches a small vocabulary of names and report numbers.
 - Press comma to configure simulated endpoints and agent preferences. Never enter credentials or private URLs.
 - Press P, then Enter. Select another model while text is streaming and choose Switch now. The scripted run should keep its ID and completed steps. Partial text remains marked as cancelled. This exercise cannot prove provider cancellation or safe replay of external actions.
 

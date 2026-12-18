@@ -1032,7 +1032,7 @@ function help() {
         ['F / Esc', 'Snap / return'],
         ['← →', 'Callers / imports'],
         ['B', 'Activity and drafts'],
-        ['K / ⌘K', 'Open Amnion'],
+        ['K / ⌘A / ⌘K', 'Open Amnion'],
         ['Space', 'Hold to talk · tap to latch'],
         ['P', 'Pincher run and model switch'],
         [',', 'Settings'],
@@ -1102,7 +1102,7 @@ function setup() {
         return;
       }
       if (edit(e.target)) return;
-      if ((e.metaKey || e.ctrlKey) && e.code === 'KeyK') {
+      if ((e.metaKey && !e.shiftKey && !e.altKey && e.code === 'KeyA') || ((e.metaKey || e.ctrlKey) && e.code === 'KeyK')) {
         e.preventDefault();
         if (!rec) compose();
         return;
