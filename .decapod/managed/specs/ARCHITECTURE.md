@@ -92,6 +92,12 @@ History uses the same file-to-component classifier as the selected tree. A strea
 
 `web/morphogenesis/workspace_shell.js` and `web/morphogenesis/local_http_adapter.js` render the click-gated Settings -> Darkmatter Pro panel and dismissible local contextual discovery controls for both macOS WKWebView and browser mode, preserving seat selections across cancellation/errors and clearing pending state on account switch or sign-out.
 
+## Observer Access Banner, Request Lifecycle, and Unavailable-Action Guidance Architecture (#58, #23)
+
+`web/morphogenesis/workspace_shell.js` implements a generation-guarded shared-access state machine (`createSharedAccessControllerState`, `reconcileSharedAccessContext`, `evaluateObserverBanner`, `evaluateUnavailableActionGuidance`, `createSharedAccessCoordinator`) mounted alongside `#observer-access-banner` and `#popover-action-guidance`. Every repository, account, role, source, or organization transition increments `contextGeneration`, closes stale guidance popovers, resets obsolete request controls, and discards any late-arriving async replies from prior contexts.
+
+A single `sharedAccessCoordinator` instance feeds the persistent Observer banner, the Workspace Access & Role section in Settings (`renderHostMenuPopover`), and contextual unavailable-action popovers (`openActionGuidancePopover`). Concurrent Contributor request submissions are deduplicated in-flight and while `pending` or `provisioning`. Blocked write attempts record only the action identifier and never store or auto-replay write callbacks when Contributor access becomes active; revoking verified access back to `observer` immediately restores the persistent banner and read-only boundary. `web/morphogenesis/workspace.css` enforces responsive touch targets (`min-height: 44px` at `max-width: 640px`), keyboard focus rings, dark/light theme compatibility, and `@media (prefers-reduced-motion: reduce)`.
+
 <!-- decapod:codebase-contract:start -->
 
 ## Codebase Contract Snapshot
@@ -105,8 +111,8 @@ History uses the same file-to-component classifier as the selected tree. A strea
 
 ## Codebase Attestation
 
-- Repository signal fingerprint: `a4e3446dd2ab2042fbaf831d94fd6930409cf28edd3e43ec456b2a3d367247ac`
-- Significant implementation surfaces: `.github/` (1 files), `README.md/` (1 files), `cmd/` (3 files), `desktop/` (1 files), `go.mod/` (1 files), `go.sum/` (1 files), `internal/` (266 files), `tests/` (2 files), `web/` (62 files)
+- Repository signal fingerprint: `b6450c34541f9acde077a57aa6d5712030efa393b9e6d68da30ad48b314bc0c6`
+- Significant implementation surfaces: `.github/` (1 files), `README.md/` (1 files), `cmd/` (3 files), `desktop/` (1 files), `go.mod/` (1 files), `go.sum/` (1 files), `internal/` (266 files), `tests/` (2 files), `web/` (63 files)
 - Refreshed from the current codebase by `decapod rpc --op specs.refresh`
 <!-- decapod:codebase-attestation:end -->
 

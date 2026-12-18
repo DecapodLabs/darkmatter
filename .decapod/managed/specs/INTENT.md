@@ -46,11 +46,17 @@ Following a selected diff hunk into Custody requires resolving repository, full 
 
 Personal local repositories remain free with no repository count limit, and opening Settings or contextual workspace discovery surfaces must never sign in, start checkout, or transmit repository or account identifiers without an explicit user click (#52). Engineers on a local repository (`[repo].backend = "local"`) can explicitly sign in with GitHub, plan per-repository Contributor (`>= 1`) and Observer (`>= 0`) seats and billing cadence (`month` / `year`), review final confirmed price, tax, and renewal terms on the official Stripe-backed checkout at `decapodlabs.ai`, and activate `[repo].backend = "darkmatter"` only after server-verified entitlement confirms the exact repository (#29). Darkmatter Pro covers shared repository seats only, stays strictly separate from model/provider spend, and remains disabled fail-closed in Sovereign Air-Gap mode.
 
+## Observer Read-Only Workspace Access and Contextual Unavailable-Action Guidance (#58, #23)
+
+When a user holds a verified Observer role on a shared repository (including organization-funded Observers and prior purchasers regardless of promotional suppression), Darkmatter shows a compact, persistent, keyboard- and touch-accessible role banner naming the selected repository and explaining that shared work is reviewable while agent writes require Contributor access (#58). The banner offers "Request Contributor access" for Observers or "Review seats" for authorized administrators, mirrors the verified role in Settings (#52), never implies the Observer role restricts local checkouts or GitHub permissions, never shows promotional sales pitches to Observers on shared workspaces, and never interrupts launch, hover, or navigation with a modal.
+
+When an Observer or a user lacking a required capability activates a restricted action (such as claiming a shared task, recording a shared decision, publishing shared proof, or continuing another agent's work), Darkmatter opens a single short, dismissible contextual popover at the trigger that explains the exact missing capability while preserving selection, file, revision, viewport, and Escape focus return (#23). Outages, offline state, missing evidence, loading, stale status, and policy or GitHub authorization denials remain distinct from role restrictions and never recommend a seat. Opening or dismissing an explanation triggers no protected data fetch, code upload, shared write, or purchase. Contributor access requests require an explicit human click, deduplicate concurrent clicks, distinguish request (`pending`), approval (`provisioning`), and effective verified access (`active`), never fabricate confirmations on error, discard stale replies on repository/account/role/source/organization switch, and never automatically replay a blocked write after approval.
+
 <!-- decapod:codebase-contract:start -->
 
 ## Codebase Contract Snapshot
 
-- Tracked significant codebase files: 338 across `.github/` (1), `README.md/` (1), `cmd/` (3), `desktop/` (1), `go.mod/` (1), `go.sum/` (1), `internal/` (266), `tests/` (2), `web/` (62)
+- Tracked significant codebase files: 339 across `.github/` (1), `README.md/` (1), `cmd/` (3), `desktop/` (1), `go.mod/` (1), `go.sum/` (1), `internal/` (266), `tests/` (2), `web/` (63)
 - Core modules: 0 | Workflows: 1 | Integration targets: 0
 <!-- decapod:codebase-contract:end -->
 
@@ -58,8 +64,8 @@ Personal local repositories remain free with no repository count limit, and open
 
 ## Codebase Attestation
 
-- Repository signal fingerprint: `a4e3446dd2ab2042fbaf831d94fd6930409cf28edd3e43ec456b2a3d367247ac`
-- Significant implementation surfaces: `.github/` (1 files), `README.md/` (1 files), `cmd/` (3 files), `desktop/` (1 files), `go.mod/` (1 files), `go.sum/` (1 files), `internal/` (266 files), `tests/` (2 files), `web/` (62 files)
+- Repository signal fingerprint: `b6450c34541f9acde077a57aa6d5712030efa393b9e6d68da30ad48b314bc0c6`
+- Significant implementation surfaces: `.github/` (1 files), `README.md/` (1 files), `cmd/` (3 files), `desktop/` (1 files), `go.mod/` (1 files), `go.sum/` (1 files), `internal/` (266 files), `tests/` (2 files), `web/` (63 files)
 - Refreshed from the current codebase by `decapod rpc --op specs.refresh`
 <!-- decapod:codebase-attestation:end -->
 

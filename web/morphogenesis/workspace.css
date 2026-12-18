@@ -6162,3 +6162,176 @@
   line-height: 1.45;
 }
 .workspace-app .vg-release button { flex: none; white-space: nowrap; }
+
+/* Shared Workspace Observer Role Banner (#58) & Unavailable Action Guidance (#23) */
+.workspace-app .observer-access-banner {
+  position: fixed;
+  top: 58px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 38;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  max-width: min(920px, calc(100vw - 24px));
+  padding: 8px 12px;
+  border-radius: 12px;
+  border: 1px solid var(--accent-border);
+  background: var(--glass-bg, var(--surface));
+  color: var(--text);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.22);
+  backdrop-filter: blur(14px);
+  font-size: 12.5px;
+  line-height: 1.4;
+}
+.workspace-app .observer-access-banner.hidden { display: none; }
+.workspace-app .observer-banner-copy {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 8px;
+  min-width: 0;
+}
+.workspace-app .observer-banner-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  border-radius: 999px;
+  border: 1px solid var(--accent-border);
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-size: 11px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.workspace-app .observer-banner-repo {
+  font-size: 11.5px;
+  color: var(--text-muted);
+}
+.workspace-app .observer-banner-text {
+  color: var(--text);
+}
+.workspace-app .observer-banner-detail {
+  width: 100%;
+  font-size: 11.5px;
+  color: var(--text-muted);
+}
+.workspace-app .observer-banner-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: none;
+}
+.workspace-app .observer-banner-btn {
+  min-height: 34px;
+  padding: 6px 12px;
+  border-radius: 8px;
+  border: 1px solid var(--accent-border);
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.workspace-app .observer-banner-btn:hover:not(:disabled) {
+  background: var(--accent);
+  color: #ffffff;
+}
+.workspace-app .observer-banner-btn:focus-visible,
+.workspace-app .action-guidance-popover button:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.workspace-app .observer-banner-btn:disabled {
+  opacity: 0.65;
+  cursor: default;
+}
+
+.workspace-app .dm-pro-status-pill.is-observer {
+  border-color: var(--accent-border);
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+.workspace-app .action-guidance-popover {
+  position: fixed;
+  z-index: 60;
+  width: min(360px, calc(100vw - 24px));
+  max-height: min(70vh, 420px);
+  overflow-y: auto;
+  border-radius: 12px;
+  border: 1px solid var(--border);
+  background: var(--glass-bg, var(--surface));
+  color: var(--text);
+  box-shadow: 0 14px 36px rgba(0, 0, 0, 0.34);
+  backdrop-filter: blur(16px);
+}
+.workspace-app .action-guidance-popover.hidden { display: none; }
+.workspace-app .action-guidance-body {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 12px 12px;
+}
+.workspace-app .action-guidance-text {
+  margin: 0;
+  font-size: 12.5px;
+  line-height: 1.45;
+  color: var(--text);
+}
+.workspace-app .action-guidance-local-note {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.4;
+  color: var(--text-muted);
+}
+.workspace-app .action-guidance-meta,
+.workspace-app .action-guidance-status {
+  font-size: 11.5px;
+  color: var(--text-muted);
+  padding: 6px 8px;
+  border-radius: 8px;
+  background: var(--accent-soft);
+}
+.workspace-app .action-guidance-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 2px;
+}
+.workspace-app .action-guidance-actions button {
+  min-height: 36px;
+}
+
+@media (max-width: 640px) {
+  .workspace-app .observer-access-banner {
+    top: 54px;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 8px;
+    padding: 10px 12px;
+  }
+  .workspace-app .observer-banner-btn,
+  .workspace-app .action-guidance-actions button {
+    min-height: 44px;
+    width: 100%;
+    justify-content: center;
+  }
+  .workspace-app .action-guidance-popover {
+    left: 12px !important;
+    right: 12px;
+    width: calc(100vw - 24px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .workspace-app .observer-access-banner,
+  .workspace-app .observer-banner-btn,
+  .workspace-app .action-guidance-popover,
+  .workspace-app .action-guidance-actions button {
+    transition: none;
+    animation: none;
+  }
+}

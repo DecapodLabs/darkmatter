@@ -10532,3 +10532,140 @@ test('Settings -> Darkmatter Pro UI: zero auto network calls, WKWebView + browse
   // Focus listener only refreshes when awaiting browser return from explicit click
   assert.ok(shellSrc.includes('proState.awaitingBrowserReturn && !proState.loading && !proState.airGapBlocked'), 'window focus refresh gated on explicit click');
 });
+
+test('Observer read-only banner (#58), contextual unavailable-action guidance (#23), and shared Contributor request lifecycle', async () => {
+  const {
+    OBSERVER_BANNER_COPY,
+    shouldShowLocalProDiscovery,
+    createSharedAccessControllerState,
+    reconcileSharedAccessContext,
+    evaluateObserverBanner,
+    evaluateUnavailableActionGuidance,
+    createSharedAccessCoordinator,
+  } = await import('./morphogenesis/workspace_shell.js');
+  const { createLocalHttpAdapter } = await import('./morphogenesis/local_http_adapter.js');
+
+  // 1. Verified Observer (including org-funded and prior purchaser with promotions suppressed) sees persistent banner, zero sales pitch
+  const obs = createSharedAccessControllerState({
+    repository: 'example-org/sample-repo',
+    organization: 'example-org',
+    account: 'alice',
+    source: 'shared',
+    role: 'observer',
+    roleVerified: true,
+    orgFunded: true,
+    priorPurchaser: true,
+    promotionalSuppressed: true,
+  });
+  const obsBanner = evaluateObserverBanner(obs);
+  assert.equal(obsBanner.visible, true);
+  assert.equal(obsBanner.text, OBSERVER_BANNER_COPY);
+  assert.equal(obsBanner.actionKind, 'request_contributor');
+  assert.equal(obsBanner.actionLabel, 'Request Contributor access');
+  assert.equal(obsBanner.suppressPromotions, true);
+  assert.equal(shouldShowLocalProDiscovery({ surface: 'local_desktop', repoBackend: 'local', verifiedRole: 'observer' }), false);
+
+  // 2. Authorized administrator sees Review seats
+  const adminBanner = evaluateObserverBanner({ ...obs, isAdmin: true, canManageSeats: true });
+  assert.equal(adminBanner.visible, true);
+  assert.equal(adminBanner.actionKind, 'review_seats');
+  assert.equal(adminBanner.actionLabel, 'Review seats');
+
+  // 3. Contributor sees no Observer banner
+  const contribState = reconcileSharedAccessContext(obs, { role: 'contributor', roleVerified: true });
+  assert.equal(evaluateObserverBanner(contribState).visible, false);
+
+  // 4. Contextual unavailable-action explanations distinguish Observer role vs outage/missing_data/policy/stale/github_authority
+  const obsGuidance = evaluateUnavailableActionGuidance({
+    actionId: 'claim_task',
+    surface: 'local_desktop',
+    accessState: obs,
+    hasLocalCheckout: true,
+  });
+  assert.equal(obsGuidance.blocked, true);
+  assert.equal(obsGuidance.reason, 'observer_read_only');
+  assert.equal(obsGuidance.recommendsSeat, true);
+  assert.equal(obsGuidance.ctaKind, 'request_contributor');
+  assert.equal(obsGuidance.sideEffectsOnOpen, false);
+  assert.match(obsGuidance.localNote, /local checkout and GitHub permissions are unaffected/i);
+
+  for (const nonSeatReason of ['outage', 'offline', 'missing_data', 'loading', 'stale_status', 'policy_denied', 'github_authority']) {
+    const g = evaluateUnavailableActionGuidance({
+      actionId: 'record_decision',
+      surface: 'local_desktop',
+      accessState: obs,
+      reasonOverride: nonSeatReason,
+      hasLocalCheckout: true,
+    });
+    assert.equal(g.recommendsSeat, false, `${nonSeatReason} must never recommend a seat`);
+    assert.notEqual(g.ctaKind, 'request_contributor');
+  }
+
+  // 5. Request lifecycle: dedupe concurrent clicks, pending -> declined -> error (no fabricated pending) -> provisioning -> active (no auto-replay) -> revoked
+  let reqCount = 0;
+  let resolveSlow;
+  const coord = createSharedAccessCoordinator({
+    initialState: obs,
+    requestContributorAccess: async (req) => {
+      reqCount += 1;
+      assert.equal(req.requestedRole, 'contributor');
+      if (reqCount === 1) {
+        return new Promise((r) => { resolveSlow = r; });
+      }
+      if (reqCount === 2) {
+        return { ok: false, status: 'error', message: 'Network error' };
+      }
+      return { ok: true, status: 'provisioning', request_id: 'req-2', verified_effective_access: false };
+    },
+  });
+
+  const c1 = coord.submitContributorRequest({ explicitHumanClick: true });
+  const c2 = coord.submitContributorRequest({ explicitHumanClick: true });
+  assert.equal((await c2).reason, 'deduplicated');
+  assert.equal(reqCount, 1);
+  resolveSlow({ ok: true, status: 'pending', request_id: 'req-1' });
+  assert.equal((await c1).submitted, true);
+  assert.equal(coord.getState().requestStatus, 'pending');
+
+  coord.reconcile({ requestStatus: 'declined', requestMessage: 'Declined by admin' });
+  assert.equal(coord.getState().requestStatus, 'declined');
+
+  const errRes = await coord.submitContributorRequest({ explicitHumanClick: true });
+  assert.equal(errRes.submitted, false);
+  assert.equal(coord.getState().requestStatus, 'error');
+
+  const provRes = await coord.submitContributorRequest({ explicitHumanClick: true });
+  assert.equal(provRes.submitted, true);
+  assert.equal(coord.getState().requestStatus, 'provisioning');
+  assert.equal(evaluateObserverBanner(coord.getState()).visible, true, 'provisioning still shows banner until effective verified access');
+
+  coord.reconcile({ role: 'contributor', roleVerified: true, requestStatus: 'active' });
+  assert.equal(evaluateObserverBanner(coord.getState()).visible, false);
+  coord.reconcile({ role: 'observer', roleVerified: true });
+  assert.equal(evaluateObserverBanner(coord.getState()).visible, true, 'revocation immediately restores Observer banner');
+
+  // 6. Late response discarded on repo switch
+  let resolveLate;
+  const lateCoord = createSharedAccessCoordinator({
+    initialState: obs,
+    requestContributorAccess: async () => new Promise((r) => { resolveLate = r; }),
+  });
+  const lateP = lateCoord.submitContributorRequest({ explicitHumanClick: true });
+  lateCoord.reconcile({ repository: 'example-org/other-repo', role: 'observer', roleVerified: true });
+  resolveLate({ ok: true, status: 'pending', request_id: 'stale-1' });
+  assert.equal((await lateP).discardedStale, true);
+  assert.equal(lateCoord.getState().requestStatus, 'idle');
+
+  // 7. Local HTTP adapter wires requestContributorAccess
+  const calls = [];
+  const adapter = createLocalHttpAdapter({
+    baseUrl: 'http://127.0.0.1:8787',
+    fetchImpl: async (url, init) => {
+      calls.push({ url, method: init?.method, body: init?.body });
+      return { ok: true, status: 200, async json() { return { ok: true, status: 'pending' }; } };
+    },
+  });
+  await adapter.requestContributorAccess({ repoId: 'sample', repository: 'example-org/sample-repo', requestedRole: 'contributor' });
+  assert.equal(calls.length, 1);
+  assert.ok(calls[0].url.includes('/api/v1/cloud/access-request'));
+});

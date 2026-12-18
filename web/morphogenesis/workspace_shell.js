@@ -112,6 +112,9 @@ export const WORKSPACE_SHELL_CONTRACT = Object.freeze({
     'startCloudLogin',
     'openCloudBillingPortal',
     'initCloudBackend',
+    'fetchSharedAccessStatus',
+    'requestContributorAccess',
+    'openSeatManagement',
   ]),
 });
 
@@ -225,9 +228,12 @@ export function shouldShowLocalProDiscovery({
   verifiedEnrolled = false,
   airGapEnforced = false,
   dismissed = false,
+  verifiedRole = '',
 } = {}) {
   if (surface !== 'local_desktop') return false;
   if (airGapEnforced || dismissed || verifiedEnrolled) return false;
+  const role = String(verifiedRole || '').toLowerCase().trim();
+  if (role === 'observer') return false;
   const backend = String(repoBackend || 'local').toLowerCase().trim();
   return backend !== 'darkmatter' && backend !== 'cloud' && backend !== 'dactyl';
 }
@@ -299,6 +305,633 @@ export function reconcileDarkmatterProStatus(prevState, statusPayload) {
     next.selectedRepo = detectedRepo;
   }
   return next;
+}
+
+export const OBSERVER_BANNER_COPY =
+  "Observer · You can review shared work here. Your agents need Contributor access to write to this repository's shared workspace.";
+
+const VALID_SHARED_ROLES = new Set(['observer', 'contributor', 'admin', 'owner', 'none']);
+const VALID_REQUEST_STATUSES = new Set([
+  'idle',
+  'submitting',
+  'pending',
+  'declined',
+  'provisioning',
+  'active',
+  'unavailable',
+  'error',
+]);
+
+export function normalizeSharedAccessRole(rawRole) {
+  const r = String(rawRole || '').toLowerCase().trim();
+  return VALID_SHARED_ROLES.has(r) ? r : 'none';
+}
+
+function normalizeRequestStatus(rawStatus) {
+  const s = String(rawStatus || '').toLowerCase().trim();
+  return VALID_REQUEST_STATUSES.has(s) ? s : 'idle';
+}
+
+export function createSharedAccessControllerState({
+  repository = '',
+  organization = '',
+  account = '',
+  source = 'local',
+  role = 'none',
+  roleVerified = false,
+  canManageSeats = false,
+  isAdmin = false,
+  orgFunded = false,
+  priorPurchaser = false,
+  promotionalSuppressed = false,
+  airGapEnforced = false,
+  offline = false,
+  requestDestination = '',
+  requestStatus = 'idle',
+  requestId = '',
+  requestMessage = '',
+  requestAvailable = true,
+  stale = false,
+  loading = false,
+} = {}) {
+  const normRole = normalizeSharedAccessRole(role);
+  const normSource = String(source || 'local').toLowerCase().trim() || 'local';
+  const adminFlag = Boolean(isAdmin || canManageSeats || normRole === 'admin' || normRole === 'owner');
+  const effectiveRepo = String(repository || '').trim();
+  const effectiveOrg = String(organization || '').trim();
+  return {
+    contextGeneration: 1,
+    repository: effectiveRepo,
+    organization: effectiveOrg,
+    account: String(account || '').trim(),
+    source: normSource,
+    role: normRole,
+    roleVerified: Boolean(roleVerified && normRole !== 'none'),
+    canManageSeats: adminFlag,
+    isAdmin: adminFlag,
+    orgFunded: Boolean(orgFunded),
+    priorPurchaser: Boolean(priorPurchaser),
+    promotionalSuppressed: Boolean(promotionalSuppressed),
+    airGapEnforced: Boolean(airGapEnforced),
+    offline: Boolean(offline),
+    requestDestination: String(requestDestination || '').trim() || (effectiveOrg ? `${effectiveOrg} workspace administrators` : (effectiveRepo ? `${effectiveRepo} administrators` : 'repository administrators')),
+    requestStatus: normalizeRequestStatus(requestStatus),
+    requestId: String(requestId || '').trim(),
+    requestMessage: String(requestMessage || '').trim(),
+    requestAvailable: Boolean(requestAvailable && !airGapEnforced),
+    stale: Boolean(stale),
+    loading: Boolean(loading),
+    lastBlockedAction: null,
+  };
+}
+
+function sharedContextChanged(prev, next) {
+  return (
+    String(prev.repository || '').toLowerCase() !== String(next.repository || '').toLowerCase() ||
+    String(prev.organization || '').toLowerCase() !== String(next.organization || '').toLowerCase() ||
+    String(prev.account || '').toLowerCase() !== String(next.account || '').toLowerCase() ||
+    String(prev.source || '').toLowerCase() !== String(next.source || '').toLowerCase() ||
+    String(prev.role || '').toLowerCase() !== String(next.role || '').toLowerCase() ||
+    Boolean(prev.roleVerified) !== Boolean(next.roleVerified)
+  );
+}
+
+export function reconcileSharedAccessContext(prevState, payload) {
+  const prev = prevState || createSharedAccessControllerState();
+  const p = payload && typeof payload === 'object' ? payload : {};
+
+  const repository = p.repository !== undefined ? String(p.repository || '').trim() : prev.repository;
+  const organization = p.organization !== undefined ? String(p.organization || '').trim() : prev.organization;
+  const account = p.account !== undefined ? String(p.account || '').trim() : prev.account;
+  const source = p.source !== undefined
+    ? (String(p.source || 'local').toLowerCase().trim() || 'local')
+    : (p.repo_backend_is_cloud ? 'shared' : prev.source);
+
+  const rawRole = p.role !== undefined
+    ? p.role
+    : (p.verified_role !== undefined ? p.verified_role : (p.workspace_role !== undefined ? p.workspace_role : prev.role));
+  const role = normalizeSharedAccessRole(rawRole);
+  const roleVerified = p.roleVerified !== undefined
+    ? Boolean(p.roleVerified && role !== 'none')
+    : (p.role_verified !== undefined ? Boolean(p.role_verified && role !== 'none') : (p.verified_role !== undefined ? role !== 'none' : prev.roleVerified));
+
+  const adminFlag = Boolean(
+    (p.isAdmin !== undefined ? p.isAdmin : (p.is_admin !== undefined ? p.is_admin : prev.isAdmin)) ||
+    (p.canManageSeats !== undefined ? p.canManageSeats : (p.can_manage_seats !== undefined ? p.can_manage_seats : prev.canManageSeats)) ||
+    role === 'admin' ||
+    role === 'owner'
+  );
+  const airGapEnforced = p.airGapEnforced !== undefined ? Boolean(p.airGapEnforced) : prev.airGapEnforced;
+  const offline = p.offline !== undefined ? Boolean(p.offline) : prev.offline;
+  const requestAvailable = p.requestAvailable !== undefined
+    ? Boolean(p.requestAvailable && !airGapEnforced)
+    : (p.request_available !== undefined ? Boolean(p.request_available && !airGapEnforced) : !airGapEnforced);
+
+  const candidate = {
+    ...prev,
+    repository,
+    organization,
+    account,
+    source,
+    role,
+    roleVerified,
+    canManageSeats: adminFlag,
+    isAdmin: adminFlag,
+    orgFunded: p.orgFunded !== undefined ? Boolean(p.orgFunded) : (p.org_funded !== undefined ? Boolean(p.org_funded) : prev.orgFunded),
+    priorPurchaser: p.priorPurchaser !== undefined ? Boolean(p.priorPurchaser) : (p.prior_purchaser !== undefined ? Boolean(p.prior_purchaser) : prev.priorPurchaser),
+    promotionalSuppressed: p.promotionalSuppressed !== undefined ? Boolean(p.promotionalSuppressed) : (p.promotional_suppressed !== undefined ? Boolean(p.promotional_suppressed) : prev.promotionalSuppressed),
+    airGapEnforced,
+    offline,
+    requestAvailable,
+    stale: p.stale !== undefined ? Boolean(p.stale) : false,
+    loading: p.loading !== undefined ? Boolean(p.loading) : false,
+    requestDestination: String(
+      p.requestDestination ?? p.request_destination ?? ''
+    ).trim() || (organization ? `${organization} workspace administrators` : (repository ? `${repository} administrators` : 'repository administrators')),
+  };
+
+  const switched = sharedContextChanged(prev, candidate);
+  if (switched) {
+    candidate.contextGeneration = Number(prev.contextGeneration || 1) + 1;
+    candidate.lastBlockedAction = null;
+    if (p.requestStatus !== undefined || p.request_status !== undefined) {
+      candidate.requestStatus = normalizeRequestStatus(p.requestStatus ?? p.request_status);
+      candidate.requestId = String(p.requestId ?? p.request_id ?? '').trim();
+      candidate.requestMessage = String(p.requestMessage ?? p.request_message ?? '').trim();
+    } else if (roleVerified && (role === 'contributor' || role === 'admin' || role === 'owner')) {
+      candidate.requestStatus = 'active';
+      candidate.requestId = '';
+      candidate.requestMessage = 'Effective Contributor access is active for this repository.';
+    } else {
+      candidate.requestStatus = 'idle';
+      candidate.requestId = '';
+      candidate.requestMessage = '';
+    }
+  } else {
+    if (p.requestStatus !== undefined || p.request_status !== undefined) {
+      candidate.requestStatus = normalizeRequestStatus(p.requestStatus ?? p.request_status);
+    }
+    if (p.requestId !== undefined || p.request_id !== undefined) {
+      candidate.requestId = String(p.requestId ?? p.request_id ?? '').trim();
+    }
+    if (p.requestMessage !== undefined || p.request_message !== undefined) {
+      candidate.requestMessage = String(p.requestMessage ?? p.request_message ?? '').trim();
+    }
+  }
+
+  return candidate;
+}
+
+export function evaluateObserverBanner(accessState) {
+  const st = accessState || createSharedAccessControllerState();
+  const isShared = st.source === 'shared' || st.source === 'darkmatter' || st.source === 'cloud' || st.source === 'hosted_web';
+  const isVerifiedObserver = Boolean(isShared && st.roleVerified && st.role === 'observer');
+  if (!isVerifiedObserver) {
+    return Object.freeze({
+      visible: false,
+      role: st.role,
+      repository: st.repository,
+      text: '',
+      actionKind: 'none',
+      actionLabel: '',
+      actionDisabled: false,
+      statusBadge: '',
+      statusDetail: '',
+      destination: st.requestDestination,
+      suppressPromotions: false,
+    });
+  }
+
+  const isAdmin = Boolean(st.canManageSeats || st.isAdmin);
+  let actionKind = isAdmin ? 'review_seats' : 'request_contributor';
+  let actionLabel = isAdmin ? 'Review seats' : 'Request Contributor access';
+  let actionDisabled = false;
+  let statusBadge = 'Observer';
+  let statusDetail = '';
+
+  if (!isAdmin) {
+    if (st.requestStatus === 'submitting') {
+      actionLabel = 'Sending request…';
+      actionDisabled = true;
+      statusDetail = `Sending Contributor access request to ${st.requestDestination}.`;
+    } else if (st.requestStatus === 'pending') {
+      actionLabel = 'Contributor request pending';
+      actionDisabled = true;
+      statusBadge = 'Observer · Pending';
+      statusDetail = st.requestMessage || `Request sent to ${st.requestDestination}. Shared writes stay disabled until Contributor access is verified.`;
+    } else if (st.requestStatus === 'provisioning') {
+      actionLabel = 'Contributor access provisioning';
+      actionDisabled = true;
+      statusBadge = 'Observer · Provisioning';
+      statusDetail = st.requestMessage || 'Request approved. Waiting for verified Contributor access to take effect. Retry your action manually once active.';
+    } else if (st.requestStatus === 'declined') {
+      actionLabel = 'Request Contributor access';
+      statusBadge = 'Observer · Declined';
+      statusDetail = st.requestMessage || `Contributor request was declined by ${st.requestDestination}.`;
+    } else if (st.requestStatus === 'unavailable' || st.offline || !st.requestAvailable) {
+      actionLabel = 'Request unavailable';
+      actionDisabled = true;
+      statusBadge = 'Observer · Offline';
+      statusDetail = st.requestMessage || `Access requests are currently unavailable for ${st.repository || 'this repository'}. Local checkout inspection and GitHub access remain available.`;
+    } else if (st.requestStatus === 'error') {
+      actionLabel = 'Retry Contributor request';
+      statusDetail = st.requestMessage || 'Request could not be sent. No request was recorded.';
+    }
+  } else {
+    statusDetail = `You can manage Contributor and Observer seats for ${st.repository || 'this repository'}.`;
+  }
+
+  return Object.freeze({
+    visible: true,
+    role: 'observer',
+    repository: st.repository,
+    text: OBSERVER_BANNER_COPY,
+    actionKind,
+    actionLabel,
+    actionDisabled,
+    statusBadge,
+    statusDetail,
+    destination: st.requestDestination,
+    suppressPromotions: true,
+  });
+}
+
+const RESTRICTED_ACTION_LABELS = Object.freeze({
+  claim_task: 'Claim shared task',
+  record_decision: 'Record shared decision',
+  publish_proof: 'Publish shared proof',
+  continue_agent_work: "Continue another agent's work",
+  create_todo: 'Create shared task',
+  share_local_work: 'Share local work with teammates',
+  web_commit_context: 'View shared task and verification for commit',
+});
+
+export function evaluateUnavailableActionGuidance({
+  actionId = '',
+  actionLabel = '',
+  surface = 'local_desktop',
+  accessState = null,
+  reasonOverride = '',
+  hasLocalCheckout = true,
+} = {}) {
+  const st = accessState || createSharedAccessControllerState();
+  const id = String(actionId || '').trim() || 'shared_action';
+  const label = String(actionLabel || '').trim() || RESTRICTED_ACTION_LABELS[id] || 'Perform shared workspace action';
+  const isShared = st.source === 'shared' || st.source === 'darkmatter' || st.source === 'cloud' || st.source === 'hosted_web';
+
+  let reason = String(reasonOverride || '').toLowerCase().trim();
+  if (!reason) {
+    if (st.offline) reason = 'offline';
+    else if (st.loading) reason = 'loading';
+    else if (st.stale) reason = 'stale_status';
+    else if (st.airGapEnforced) reason = 'policy_denied';
+    else if (isShared && st.roleVerified && st.role === 'observer') reason = 'observer_read_only';
+    else if (!isShared && id === 'share_local_work') reason = 'local_share_guidance';
+    else if (id === 'web_commit_context') reason = 'web_commit_guidance';
+    else if (isShared && st.roleVerified && (st.role === 'contributor' || st.role === 'admin' || st.role === 'owner')) reason = 'permitted';
+    else reason = 'missing_data';
+  }
+
+  if (reason === 'permitted') {
+    return Object.freeze({
+      blocked: false,
+      reason: 'permitted',
+      actionId: id,
+      actionLabel: label,
+      title: label,
+      explanation: 'Permitted with your verified workspace access.',
+      localNote: '',
+      recommendsSeat: false,
+      ctaKind: 'none',
+      ctaLabel: '',
+      ctaDisabled: false,
+      destination: '',
+      statusLine: '',
+      sideEffectsOnOpen: false,
+    });
+  }
+
+  if (reason === 'observer_read_only') {
+    const banner = evaluateObserverBanner(st);
+    const localNote = hasLocalCheckout
+      ? 'Your local checkout and GitHub permissions are unaffected by your Observer role.'
+      : 'Your GitHub repository permissions are unaffected by your Observer role.';
+    return Object.freeze({
+      blocked: true,
+      reason: 'observer_read_only',
+      actionId: id,
+      actionLabel: label,
+      title: `${label} requires Contributor access`,
+      explanation: `You have Observer access to ${st.repository || 'this shared repository'}. You can inspect shared work, decisions, and proofs here, while writing to the shared workspace requires Contributor access.`,
+      localNote,
+      recommendsSeat: true,
+      ctaKind: banner.actionKind,
+      ctaLabel: banner.actionLabel,
+      ctaDisabled: banner.actionDisabled,
+      destination: st.requestDestination,
+      statusLine: banner.statusDetail,
+      sideEffectsOnOpen: false,
+    });
+  }
+
+  if (reason === 'offline' || reason === 'outage') {
+    return Object.freeze({
+      blocked: true,
+      reason,
+      actionId: id,
+      actionLabel: label,
+      title: `${label} is temporarily unavailable`,
+      explanation: 'The shared workspace service is currently unreachable. This is a connectivity or service outage, not a seat restriction.',
+      localNote: hasLocalCheckout ? 'Local checkout inspection and local tasks remain available offline.' : 'Retry once connectivity returns.',
+      recommendsSeat: false,
+      ctaKind: 'none',
+      ctaLabel: '',
+      ctaDisabled: false,
+      destination: '',
+      statusLine: 'Service unreachable · no shared write was attempted.',
+      sideEffectsOnOpen: false,
+    });
+  }
+
+  if (reason === 'missing_data') {
+    return Object.freeze({
+      blocked: true,
+      reason: 'missing_data',
+      actionId: id,
+      actionLabel: label,
+      title: `No shared record available for ${label.toLowerCase()}`,
+      explanation: 'No verified shared record exists for this selection at the current revision. Darkmatter will not fabricate missing records.',
+      localNote: surface === 'hosted_web' ? 'A web browser cannot inspect your local database directly.' : 'Local checkout files remain inspectable.',
+      recommendsSeat: false,
+      ctaKind: 'none',
+      ctaLabel: '',
+      ctaDisabled: false,
+      destination: '',
+      statusLine: 'Missing evidence at selected revision.',
+      sideEffectsOnOpen: false,
+    });
+  }
+
+  if (reason === 'loading') {
+    return Object.freeze({
+      blocked: true,
+      reason: 'loading',
+      actionId: id,
+      actionLabel: label,
+      title: `Checking access for ${label.toLowerCase()}`,
+      explanation: 'Workspace access status is still loading. Wait for verification to finish before attempting a shared write.',
+      localNote: hasLocalCheckout ? 'Local inspection remains usable while status loads.' : '',
+      recommendsSeat: false,
+      ctaKind: 'none',
+      ctaLabel: '',
+      ctaDisabled: false,
+      destination: '',
+      statusLine: 'Verification in progress.',
+      sideEffectsOnOpen: false,
+    });
+  }
+
+  if (reason === 'stale_status') {
+    return Object.freeze({
+      blocked: true,
+      reason: 'stale_status',
+      actionId: id,
+      actionLabel: label,
+      title: `Refresh access status before ${label.toLowerCase()}`,
+      explanation: 'Your workspace access snapshot may be stale after a session or permission change. Refresh status to verify current permissions.',
+      localNote: hasLocalCheckout ? 'Local inspection remains available without revalidating.' : '',
+      recommendsSeat: false,
+      ctaKind: 'refresh_status',
+      ctaLabel: 'Refresh status',
+      ctaDisabled: Boolean(st.loading || st.airGapEnforced),
+      destination: '',
+      statusLine: 'Access status needs revalidation.',
+      sideEffectsOnOpen: false,
+    });
+  }
+
+  if (reason === 'policy_denied' || reason === 'github_authority') {
+    return Object.freeze({
+      blocked: true,
+      reason,
+      actionId: id,
+      actionLabel: label,
+      title: `${label} is restricted by repository policy`,
+      explanation: reason === 'github_authority'
+        ? 'Your GitHub account does not have the required repository authority for this action.'
+        : 'This workspace is guarded by an active read-only, air-gap, or authorization policy.',
+      localNote: hasLocalCheckout ? 'Local read-only inspection remains available.' : '',
+      recommendsSeat: false,
+      ctaKind: 'none',
+      ctaLabel: '',
+      ctaDisabled: false,
+      destination: '',
+      statusLine: 'Policy or GitHub authorization boundary.',
+      sideEffectsOnOpen: false,
+    });
+  }
+
+  if (reason === 'local_share_guidance') {
+    return Object.freeze({
+      blocked: true,
+      reason: 'local_share_guidance',
+      actionId: id,
+      actionLabel: label,
+      title: 'Local task is only on this machine',
+      explanation: 'Team sharing lets teammates and their agents coordinate on the selected task, decision, or verification result. Local results are never treated as shared evidence.',
+      localNote: 'Your current local investigation stays usable with no interruption.',
+      recommendsSeat: false,
+      ctaKind: 'none',
+      ctaLabel: '',
+      ctaDisabled: false,
+      destination: '',
+      statusLine: 'Local-only workspace · no remote upload occurred.',
+      sideEffectsOnOpen: false,
+    });
+  }
+
+  return Object.freeze({
+    blocked: true,
+    reason: 'web_commit_guidance',
+    actionId: id,
+    actionLabel: label,
+    title: 'Shared task and verification context',
+    explanation: 'Linking this commit to a shared workspace records team tasks, decisions, and verification proofs alongside the revision without fabricating missing history.',
+    localNote: 'A web browser does not inspect your local database.',
+    recommendsSeat: false,
+    ctaKind: 'none',
+    ctaLabel: '',
+    ctaDisabled: false,
+    destination: '',
+    statusLine: 'Read-only commit inspection.',
+    sideEffectsOnOpen: false,
+  });
+}
+
+export function createSharedAccessCoordinator({
+  initialState = null,
+  requestContributorAccess = null,
+  onStateChange = null,
+} = {}) {
+  let state = initialState ? { ...initialState } : createSharedAccessControllerState();
+  let inFlightKey = '';
+
+  function emit() {
+    if (typeof onStateChange === 'function') onStateChange(state);
+  }
+
+  function contextKey(st) {
+    return [
+      st.contextGeneration,
+      String(st.repository || '').toLowerCase(),
+      String(st.organization || '').toLowerCase(),
+      String(st.account || '').toLowerCase(),
+      String(st.source || '').toLowerCase(),
+    ].join('|');
+  }
+
+  return {
+    getState() {
+      return state;
+    },
+
+    reconcile(payload) {
+      const prevGen = state.contextGeneration;
+      state = reconcileSharedAccessContext(state, payload);
+      if (state.contextGeneration !== prevGen) {
+        inFlightKey = '';
+      }
+      emit();
+      return state;
+    },
+
+    recordBlockedAttempt(actionId) {
+      // Explicitly never stores or auto-replays any write callback.
+      state = {
+        ...state,
+        lastBlockedAction: String(actionId || '').trim() || null,
+      };
+      emit();
+      return state;
+    },
+
+    async submitContributorRequest({ explicitHumanClick = false } = {}) {
+      if (!explicitHumanClick) {
+        return { submitted: false, reason: 'explicit_click_required', state };
+      }
+      const banner = evaluateObserverBanner(state);
+      if (!banner.visible || banner.actionKind !== 'request_contributor') {
+        return { submitted: false, reason: 'not_eligible', state };
+      }
+      if (state.requestStatus === 'submitting' || state.requestStatus === 'pending' || state.requestStatus === 'provisioning') {
+        return { submitted: false, reason: 'deduplicated', state };
+      }
+      if (state.offline || state.airGapEnforced || !state.requestAvailable || typeof requestContributorAccess !== 'function') {
+        state = {
+          ...state,
+          requestStatus: 'unavailable',
+          requestMessage: `Access requests are unavailable right now for ${state.repository || 'this repository'}. Contact ${state.requestDestination} directly.`,
+        };
+        emit();
+        return { submitted: false, reason: 'unavailable', state };
+      }
+
+      const key = contextKey(state);
+      if (inFlightKey === key) {
+        return { submitted: false, reason: 'deduplicated', state };
+      }
+
+      const capturedGen = state.contextGeneration;
+      const capturedRepo = state.repository;
+      const capturedAccount = state.account;
+      const capturedOrg = state.organization;
+      const capturedSource = state.source;
+      inFlightKey = key;
+
+      state = {
+        ...state,
+        requestStatus: 'submitting',
+        requestMessage: `Sending Contributor access request to ${state.requestDestination}…`,
+      };
+      emit();
+
+      try {
+        const res = await requestContributorAccess({
+          repository: capturedRepo,
+          requestedRole: 'contributor',
+          organization: capturedOrg,
+          account: capturedAccount,
+        });
+
+        // Discard late response if repository, account, role, source, or organization changed while in flight.
+        if (
+          state.contextGeneration !== capturedGen ||
+          state.repository !== capturedRepo ||
+          state.account !== capturedAccount ||
+          state.organization !== capturedOrg ||
+          state.source !== capturedSource
+        ) {
+          return { submitted: false, discardedStale: true, state };
+        }
+
+        inFlightKey = '';
+        const nextStatus = normalizeRequestStatus(res?.status || (res?.ok ? 'pending' : 'error'));
+        if (nextStatus === 'error' || (!res || (res.ok === false && !res.status))) {
+          state = {
+            ...state,
+            requestStatus: 'error',
+            requestId: '',
+            requestMessage: String(res?.message || res?.error || 'Request could not be sent. No request was recorded.').trim(),
+          };
+          emit();
+          return { submitted: false, reason: 'error', state };
+        }
+
+        const nextDest = String(res?.destination || '').trim() || state.requestDestination;
+        const nextRoleVerified = nextStatus === 'active' && Boolean(res?.verified_effective_access);
+        state = {
+          ...state,
+          requestDestination: nextDest,
+          requestStatus: nextStatus === 'active' && !nextRoleVerified ? 'provisioning' : nextStatus,
+          requestId: String(res?.request_id || res?.requestId || '').trim(),
+          requestMessage: String(res?.message || '').trim() || (
+            nextStatus === 'pending'
+              ? `Request sent to ${nextDest}.`
+              : (nextStatus === 'declined'
+                ? `Request declined by ${nextDest}.`
+                : (nextStatus === 'unavailable'
+                  ? `Requests are unavailable for ${capturedRepo}.`
+                  : (nextRoleVerified
+                    ? 'Contributor access is active. Retry your action manually when ready.'
+                    : 'Request approved. Waiting for effective Contributor access to finish provisioning.')))
+          ),
+          role: nextRoleVerified ? 'contributor' : state.role,
+        };
+        emit();
+        return { submitted: true, state };
+      } catch (err) {
+        if (
+          state.contextGeneration !== capturedGen ||
+          state.repository !== capturedRepo ||
+          state.account !== capturedAccount ||
+          state.organization !== capturedOrg ||
+          state.source !== capturedSource
+        ) {
+          return { submitted: false, discardedStale: true, state };
+        }
+        inFlightKey = '';
+        const isOffline = Boolean(err?.offline || err?.name === 'TypeError');
+        state = {
+          ...state,
+          requestStatus: isOffline ? 'unavailable' : 'error',
+          requestId: '',
+          requestMessage: String(err?.message || 'Unable to reach the access request service. No request was recorded.').trim(),
+        };
+        emit();
+        return { submitted: false, reason: isOffline ? 'unavailable' : 'error', state };
+      }
+    },
+  };
 }
 
 function buildWorkspaceSkeleton(doc, rootEl) {
@@ -389,6 +1022,13 @@ function buildWorkspaceSkeleton(doc, rootEl) {
   ]));
 
   app.appendChild(mk('div', { id: 'context-banner-wrap', className: 'context-banner-wrap hidden', role: 'status', 'aria-live': 'polite' }));
+  app.appendChild(mk('div', {
+    id: 'observer-access-banner',
+    className: 'observer-access-banner hidden',
+    role: 'region',
+    'aria-label': 'Shared workspace access role',
+    'data-observer-banner': 'true',
+  }));
 
   app.appendChild(mk('nav', { className: 'float-pill pill-top-right', 'aria-label': 'Workspace Controls' }, [
     mk('button', { id: 'btn-compare', className: 'util-btn util-icon-btn', type: 'button', 'aria-label': 'Compare side by side', 'data-tip': 'Compare (C)' }, [mkSvg(ICONS.compare)]),
@@ -478,6 +1118,15 @@ function buildWorkspaceSkeleton(doc, rootEl) {
   app.appendChild(mk('section', { id: 'popover-isolate', className: 'glass-popover dm-isolate-popover hidden', role: 'dialog', 'aria-label': 'Isolate Workspaces' }));
   app.appendChild(mk('section', { id: 'popover-investigations', className: 'glass-popover popover-right hidden', role: 'dialog', 'aria-label': 'Saved Views' }));
   app.appendChild(mk('section', { id: 'popover-host-menu', className: 'glass-popover popover-right hidden', role: 'dialog', 'aria-label': 'Settings and Account' }));
+  app.appendChild(mk('section', {
+    id: 'popover-action-guidance',
+    className: 'glass-popover action-guidance-popover hidden',
+    role: 'dialog',
+    'aria-modal': 'false',
+    'aria-label': 'Action availability',
+    tabindex: '-1',
+    'data-action-guidance-popover': 'true',
+  }));
   app.appendChild(mk('aside', { id: 'drawer-tree', className: 'glass-drawer drawer-right hidden', role: 'dialog', 'aria-label': 'Architecture Outline' }));
   app.appendChild(mk('aside', { id: 'drawer-extensions', className: 'glass-drawer drawer-right drawer-extensions hidden', role: 'dialog', 'aria-label': 'Extensions and Connectors' }));
   app.appendChild(mk('section', { id: 'popover-role-perspective', className: 'glass-popover popover-left popover-role hidden', role: 'dialog', 'aria-label': 'Role Perspectives and Permalinks' }));
@@ -657,6 +1306,8 @@ export function mountWorkspace({
   const btnRolePerspective = $id('btn-role-perspective');
   const rolePerspectiveLabel = $id('role-perspective-label');
   const contextBannerWrap = $id('context-banner-wrap');
+  const observerAccessBanner = $id('observer-access-banner');
+  const popoverActionGuidance = $id('popover-action-guidance');
 
   const btnCompare = $id('btn-compare');
   const btnAddPane = $id('btn-add-pane');
@@ -732,6 +1383,275 @@ export function mountWorkspace({
     airGapEnforced: Boolean(adapter?.getCapabilities?.()?.airGapEnforced || adapter?.airGapEnforced),
   });
 
+  let actionGuidanceOpen = false;
+  let actionGuidanceTriggerEl = null;
+  let actionGuidanceSpec = null;
+
+  const initialCaps = adapter?.getCapabilities?.() || {};
+  const sharedAccessCoordinator = createSharedAccessCoordinator({
+    initialState: createSharedAccessControllerState({
+      repository: initialCaps.repository || '',
+      organization: initialCaps.organization || '',
+      account: initialCaps.account || '',
+      source: surface === 'hosted_web' || surface === 'cloud_hosted' ? 'shared' : (initialCaps.cloudStatus === 'shared' ? 'shared' : 'local'),
+      role: initialCaps.verifiedRole || initialCaps.role || 'none',
+      roleVerified: Boolean(initialCaps.roleVerified || initialCaps.verifiedRole),
+      canManageSeats: Boolean(initialCaps.canManageSeats || initialCaps.isAdmin),
+      isAdmin: Boolean(initialCaps.isAdmin),
+      orgFunded: Boolean(initialCaps.orgFunded),
+      priorPurchaser: Boolean(initialCaps.priorPurchaser),
+      promotionalSuppressed: Boolean(initialCaps.promotionalSuppressed),
+      airGapEnforced: Boolean(initialCaps.airGapEnforced || adapter?.airGapEnforced),
+      offline: Boolean(initialCaps.offline),
+      requestDestination: initialCaps.requestDestination || '',
+      requestStatus: initialCaps.requestStatus || 'idle',
+      requestAvailable: initialCaps.requestAvailable !== false,
+    }),
+    requestContributorAccess: typeof adapter?.requestContributorAccess === 'function'
+      ? (req) => adapter.requestContributorAccess({ repoId: store.repoKey, ...req, signal: lifecycle.signal })
+      : null,
+    onStateChange() {
+      syncProDiscoveryPill();
+      renderObserverAccessBanner();
+      if (actionGuidanceOpen && actionGuidanceSpec) {
+        const refreshed = evaluateUnavailableActionGuidance({
+          actionId: actionGuidanceSpec.actionId,
+          actionLabel: actionGuidanceSpec.actionLabel,
+          surface,
+          accessState: sharedAccessCoordinator.getState(),
+          reasonOverride: actionGuidanceSpec.reasonOverride || '',
+          hasLocalCheckout: surface === 'local_desktop',
+        });
+        if (!refreshed.blocked) {
+          closeActionGuidancePopover({ restoreFocus: false });
+        } else {
+          renderActionGuidancePopover(refreshed);
+        }
+      }
+      if (uiState.hostMenuOpen) renderHostMenuPopover();
+    },
+  });
+
+  function renderObserverAccessBanner() {
+    if (!observerAccessBanner) return;
+    const st = sharedAccessCoordinator.getState();
+    const view = evaluateObserverBanner(st);
+    observerAccessBanner.replaceChildren();
+    if (!view.visible) {
+      observerAccessBanner.classList.add('hidden');
+      observerAccessBanner.removeAttribute('data-role');
+      observerAccessBanner.removeAttribute('data-request-status');
+      return;
+    }
+
+    observerAccessBanner.classList.remove('hidden');
+    observerAccessBanner.setAttribute('data-role', 'observer');
+    observerAccessBanner.setAttribute('data-request-status', st.requestStatus);
+
+    const copyWrap = el('div', 'observer-banner-copy');
+    const badge = el('span', 'observer-banner-badge', view.statusBadge || 'Observer');
+    badge.setAttribute('data-observer-badge', 'true');
+    copyWrap.appendChild(badge);
+
+    if (view.repository) {
+      const repoTag = el('span', 'observer-banner-repo mono', view.repository);
+      repoTag.setAttribute('data-observer-repo', view.repository);
+      copyWrap.appendChild(repoTag);
+    }
+
+    const msg = el('span', 'observer-banner-text', view.text);
+    msg.setAttribute('data-observer-text', 'true');
+    copyWrap.appendChild(msg);
+
+    if (view.statusDetail) {
+      const detail = el('span', 'observer-banner-detail', view.statusDetail);
+      detail.setAttribute('data-observer-detail', 'true');
+      copyWrap.appendChild(detail);
+    }
+    observerAccessBanner.appendChild(copyWrap);
+
+    const actionWrap = el('div', 'observer-banner-actions');
+    if (view.actionKind !== 'none' && view.actionLabel) {
+      const btn = el('button', 'observer-banner-btn', view.actionLabel);
+      btn.type = 'button';
+      btn.disabled = Boolean(view.actionDisabled);
+      btn.setAttribute('data-observer-action', view.actionKind);
+      btn.addEventListener('click', () => {
+        if (view.actionKind === 'review_seats') {
+          triggerSeatManagement();
+        } else {
+          triggerContributorAccessRequest({ explicitHumanClick: true });
+        }
+      });
+      actionWrap.appendChild(btn);
+    }
+    observerAccessBanner.appendChild(actionWrap);
+  }
+
+  function triggerSeatManagement() {
+    if (typeof adapter?.openSeatManagement === 'function') {
+      Promise.resolve(adapter.openSeatManagement({ repoId: store.repoKey, signal: lifecycle.signal }))
+        .then((res) => {
+          if (res?.url && isAllowedDarkmatterExternalUrl(res.url)) {
+            openExternalProUrl(res.url);
+          } else {
+            openHostMenu(true);
+          }
+        })
+        .catch(() => openHostMenu(true));
+      return;
+    }
+    openHostMenu(true);
+  }
+
+  function triggerContributorAccessRequest({ explicitHumanClick = true } = {}) {
+    return sharedAccessCoordinator.submitContributorRequest({ explicitHumanClick: Boolean(explicitHumanClick) });
+  }
+
+  function positionActionGuidancePopover(triggerEl) {
+    if (!popoverActionGuidance) return;
+    if (!triggerEl || typeof triggerEl.getBoundingClientRect !== 'function') {
+      popoverActionGuidance.style.top = '';
+      popoverActionGuidance.style.left = '';
+      return;
+    }
+    const rect = triggerEl.getBoundingClientRect();
+    const vw = Number(win?.innerWidth || 1024);
+    const vh = Number(win?.innerHeight || 768);
+    const maxW = Math.min(360, Math.max(240, vw - 24));
+    const left = Math.max(12, Math.min(rect.left, vw - maxW - 12));
+    const top = Math.max(56, Math.min(rect.bottom + 8, vh - 220));
+    popoverActionGuidance.style.left = `${Math.round(left)}px`;
+    popoverActionGuidance.style.top = `${Math.round(top)}px`;
+  }
+
+  function renderActionGuidancePopover(guidance) {
+    if (!popoverActionGuidance || !guidance) return;
+    popoverActionGuidance.replaceChildren();
+    popoverActionGuidance.setAttribute('data-guidance-reason', guidance.reason);
+    popoverActionGuidance.setAttribute('data-guidance-action', guidance.actionId);
+
+    const head = el('div', 'pop-header');
+    head.appendChild(el('span', 'pop-title', guidance.title));
+    const closeBtn = el('button', 'pop-close', '\u00d7');
+    closeBtn.type = 'button';
+    closeBtn.setAttribute('aria-label', 'Dismiss explanation');
+    closeBtn.setAttribute('data-guidance-close', 'true');
+    closeBtn.addEventListener('click', () => closeActionGuidancePopover({ restoreFocus: true }));
+    head.appendChild(closeBtn);
+    popoverActionGuidance.appendChild(head);
+
+    const body = el('div', 'action-guidance-body');
+    const exp = el('p', 'action-guidance-text', guidance.explanation);
+    exp.setAttribute('data-guidance-explanation', 'true');
+    body.appendChild(exp);
+
+    if (guidance.localNote) {
+      const localNote = el('p', 'action-guidance-local-note', guidance.localNote);
+      localNote.setAttribute('data-guidance-local-note', 'true');
+      body.appendChild(localNote);
+    }
+
+    if (guidance.destination && guidance.recommendsSeat) {
+      const dest = el('div', 'action-guidance-meta', `Destination: ${guidance.destination}`);
+      dest.setAttribute('data-guidance-destination', guidance.destination);
+      body.appendChild(dest);
+    }
+
+    if (guidance.statusLine) {
+      const stEl = el('div', 'action-guidance-status', guidance.statusLine);
+      stEl.setAttribute('data-guidance-status', 'true');
+      body.appendChild(stEl);
+    }
+
+    const footer = el('div', 'action-guidance-actions');
+    if (guidance.ctaKind && guidance.ctaKind !== 'none' && guidance.ctaLabel) {
+      const cta = el('button', 'host-menu-item is-primary action-guidance-cta', guidance.ctaLabel);
+      cta.type = 'button';
+      cta.disabled = Boolean(guidance.ctaDisabled);
+      cta.setAttribute('data-guidance-cta', guidance.ctaKind);
+      cta.addEventListener('click', () => {
+        if (guidance.ctaKind === 'request_contributor') {
+          triggerContributorAccessRequest({ explicitHumanClick: true });
+        } else if (guidance.ctaKind === 'review_seats') {
+          closeActionGuidancePopover({ restoreFocus: false });
+          triggerSeatManagement();
+        } else if (guidance.ctaKind === 'refresh_status') {
+          refreshProStatus();
+        }
+      });
+      footer.appendChild(cta);
+    }
+
+    const dismissBtn = el('button', 'host-menu-item action-guidance-dismiss', 'Dismiss');
+    dismissBtn.type = 'button';
+    dismissBtn.setAttribute('data-guidance-dismiss', 'true');
+    dismissBtn.addEventListener('click', () => closeActionGuidancePopover({ restoreFocus: true }));
+    footer.appendChild(dismissBtn);
+
+    body.appendChild(footer);
+    popoverActionGuidance.appendChild(body);
+  }
+
+  function openActionGuidancePopover({
+    triggerEl = null,
+    actionId = '',
+    actionLabel = '',
+    reasonOverride = '',
+  } = {}) {
+    const st = sharedAccessCoordinator.getState();
+    const guidance = evaluateUnavailableActionGuidance({
+      actionId,
+      actionLabel,
+      surface,
+      accessState: st,
+      reasonOverride,
+      hasLocalCheckout: surface === 'local_desktop',
+    });
+    if (!guidance.blocked) return guidance;
+
+    sharedAccessCoordinator.recordBlockedAttempt(guidance.actionId);
+    actionGuidanceTriggerEl = triggerEl || doc.activeElement || null;
+    actionGuidanceSpec = { actionId: guidance.actionId, actionLabel: guidance.actionLabel, reasonOverride };
+    actionGuidanceOpen = true;
+    renderActionGuidancePopover(guidance);
+    positionActionGuidancePopover(actionGuidanceTriggerEl);
+    popoverActionGuidance?.classList.remove('hidden');
+    if (actionGuidanceTriggerEl && typeof actionGuidanceTriggerEl.setAttribute === 'function') {
+      actionGuidanceTriggerEl.setAttribute('aria-expanded', 'true');
+      actionGuidanceTriggerEl.setAttribute('aria-controls', 'popover-action-guidance');
+    }
+    popoverActionGuidance?.focus?.({ preventScroll: true });
+    return guidance;
+  }
+
+  function closeActionGuidancePopover({ restoreFocus = true } = {}) {
+    if (!actionGuidanceOpen && popoverActionGuidance?.classList.contains('hidden')) return;
+    const prevTrigger = actionGuidanceTriggerEl;
+    actionGuidanceOpen = false;
+    actionGuidanceSpec = null;
+    actionGuidanceTriggerEl = null;
+    if (popoverActionGuidance) {
+      popoverActionGuidance.classList.add('hidden');
+      popoverActionGuidance.replaceChildren();
+    }
+    if (prevTrigger && typeof prevTrigger.setAttribute === 'function') {
+      prevTrigger.setAttribute('aria-expanded', 'false');
+    }
+    if (restoreFocus && prevTrigger && typeof prevTrigger.focus === 'function') {
+      prevTrigger.focus({ preventScroll: true });
+    }
+  }
+
+  function applySharedAccessPayload(payload) {
+    const prevGen = sharedAccessCoordinator.getState().contextGeneration;
+    const next = sharedAccessCoordinator.reconcile(payload);
+    if (next.contextGeneration !== prevGen) {
+      closeActionGuidancePopover({ restoreFocus: false });
+    }
+    return next;
+  }
+
   function isProTargetRepoEnrolled(targetRepo) {
     const slug = String(targetRepo || '').trim();
     if (!proState.authenticated || !isValidDarkmatterRepoSlug(slug)) return false;
@@ -740,12 +1660,14 @@ export function mountWorkspace({
 
   function syncProDiscoveryPill() {
     if (!proDiscoveryPill) return;
+    const accessState = sharedAccessCoordinator.getState();
     const show = shouldShowLocalProDiscovery({
       surface,
       repoBackend: proState.repoBackend,
       verifiedEnrolled: proState.detectedRepoEnrolled,
       airGapEnforced: proState.airGapBlocked,
       dismissed: proState.discoveryDismissed,
+      verifiedRole: accessState.roleVerified ? accessState.role : '',
     });
     proDiscoveryPill.classList.toggle('hidden', !show);
   }
@@ -816,6 +1738,29 @@ export function mountWorkspace({
       if (lifecycle.signal.aborted) return;
       proState = reconcileDarkmatterProStatus(proState, payload);
       proState.awaitingBrowserReturn = false;
+      if (payload && typeof payload === 'object') {
+        applySharedAccessPayload({
+          repository: payload.detected_repo || proState.detectedRepo,
+          organization: payload.organization || '',
+          account: payload.account || '',
+          source: payload.repo_backend_is_cloud ? 'shared' : 'local',
+          role: payload.verified_role ?? payload.workspace_role ?? payload.role,
+          roleVerified: payload.role_verified ?? Boolean(payload.verified_role),
+          isAdmin: payload.is_admin ?? payload.can_manage_seats,
+          canManageSeats: payload.can_manage_seats ?? payload.is_admin,
+          orgFunded: payload.org_funded,
+          priorPurchaser: payload.prior_purchaser,
+          promotionalSuppressed: payload.promotional_suppressed,
+          requestDestination: payload.request_destination,
+          requestStatus: payload.request_status,
+          requestId: payload.request_id,
+          requestMessage: payload.request_message,
+          requestAvailable: payload.request_available,
+          offline: false,
+          stale: false,
+          loading: false,
+        });
+      }
     } catch (err) {
       if (lifecycle.signal.aborted) return;
       proState.loading = false;
@@ -4761,6 +5706,59 @@ export function mountWorkspace({
       popoverHostMenu.appendChild(sec);
     }
 
+    const roleSec = el('div', 'pop-section dm-role-settings-card');
+    roleSec.setAttribute('data-settings-role-section', 'true');
+    const accessSt = sharedAccessCoordinator.getState();
+    const bannerView = evaluateObserverBanner(accessSt);
+    const roleHead = el('div', 'dm-pro-header-row');
+    roleHead.appendChild(el('div', 'pop-label', 'Workspace Access & Role'));
+    const roleLabelText = accessSt.roleVerified
+      ? (accessSt.role === 'observer' ? 'Observer (read-only)' : (accessSt.role === 'contributor' ? 'Contributor (read/write)' : (accessSt.role === 'admin' || accessSt.role === 'owner' ? 'Administrator' : 'Local checkout')))
+      : 'Local checkout';
+    const rolePill = el('span', `dm-pro-status-pill ${accessSt.role === 'observer' ? 'is-observer' : (accessSt.roleVerified ? 'is-pro' : 'is-local')}`, roleLabelText);
+    rolePill.setAttribute('data-settings-role-pill', accessSt.roleVerified ? accessSt.role : 'local');
+    roleHead.appendChild(rolePill);
+    roleSec.appendChild(roleHead);
+
+    const roleSummary = accessSt.roleVerified && accessSt.role === 'observer'
+      ? `Repository: ${accessSt.repository || 'shared workspace'}. You can review shared work here; your agents need Contributor access for shared writes. Local checkout and GitHub permissions are unaffected.`
+      : (accessSt.roleVerified && (accessSt.role === 'contributor' || accessSt.role === 'admin' || accessSt.role === 'owner')
+        ? `Repository: ${accessSt.repository || 'shared workspace'}. Verified ${roleLabelText} access is active.`
+        : 'Local checkout mode. Personal local repositories stay read/write locally without requiring an account.');
+    roleSec.appendChild(el('div', 'host-menu-detail', roleSummary));
+
+    if (bannerView.visible) {
+      if (bannerView.destination && bannerView.actionKind === 'request_contributor') {
+        roleSec.appendChild(el('div', 'host-menu-detail', `Request destination: ${bannerView.destination}`));
+      }
+      if (bannerView.statusDetail) {
+        const stLine = el('div', 'host-menu-detail dm-pro-notice', bannerView.statusDetail);
+        stLine.setAttribute('data-settings-access-status', accessSt.requestStatus);
+        roleSec.appendChild(stLine);
+      }
+      if (bannerView.actionKind !== 'none' && bannerView.actionLabel) {
+        const roleActBtn = el('button', 'host-menu-item is-primary', bannerView.actionLabel);
+        roleActBtn.type = 'button';
+        roleActBtn.disabled = Boolean(bannerView.actionDisabled);
+        roleActBtn.setAttribute('data-settings-access-action', bannerView.actionKind);
+        roleActBtn.addEventListener('click', () => {
+          if (bannerView.actionKind === 'review_seats') {
+            triggerSeatManagement();
+          } else {
+            triggerContributorAccessRequest({ explicitHumanClick: true });
+          }
+        });
+        roleSec.appendChild(roleActBtn);
+      }
+    } else if (accessSt.isAdmin && accessSt.roleVerified) {
+      const manageBtn = el('button', 'host-menu-item', 'Review seats');
+      manageBtn.type = 'button';
+      manageBtn.setAttribute('data-settings-access-action', 'review_seats');
+      manageBtn.addEventListener('click', () => triggerSeatManagement());
+      roleSec.appendChild(manageBtn);
+    }
+    popoverHostMenu.appendChild(roleSec);
+
     if (surface === 'local_desktop') {
       const prefs = el('div', 'pop-section dm-preferences');
       prefs.appendChild(el('div', 'pop-label', 'Navigation & voice · This session'));
@@ -4783,6 +5781,8 @@ export function mountWorkspace({
       prefs.appendChild(el('div', 'host-menu-detail', 'Scroll sideways to orbit. Use [ and ] to browse, then Enter to select. Open Amnion with ⌘A to dictate or play an exchange.'));
       popoverHostMenu.appendChild(prefs);
 
+      const isSharedObserver = bannerView.visible;
+      if (!isSharedObserver) {
       const team = el('div', 'pop-section dm-pro-settings');
       team.setAttribute('data-pro-panel', 'true');
 
@@ -4975,6 +5975,7 @@ export function mountWorkspace({
       team.appendChild(boundary);
 
       popoverHostMenu.appendChild(team);
+      }
     }
     if (orgActions.length > 0) {
       const orgSec = el('div', 'pop-section');
@@ -4994,6 +5995,18 @@ export function mountWorkspace({
         ...signOutAction,
         onSelect: () => {
           proState = createDarkmatterProControllerState({ airGapEnforced: proState.airGapBlocked });
+          applySharedAccessPayload({
+            account: '',
+            organization: '',
+            source: 'local',
+            role: 'none',
+            roleVerified: false,
+            isAdmin: false,
+            canManageSeats: false,
+            requestStatus: 'idle',
+            requestId: '',
+            requestMessage: '',
+          });
           syncProDiscoveryPill();
           if (typeof signOutAction.onSelect === 'function') signOutAction.onSelect();
         },
@@ -11006,6 +12019,11 @@ export function mountWorkspace({
     }
 
     if (e.key === 'Escape') {
+      if (actionGuidanceOpen) {
+        e.preventDefault?.();
+        closeActionGuidancePopover({ restoreFocus: true });
+        return;
+      }
       if (listening || speaking) {
         amnionHorizon.querySelector('.dm-voice')?.dispatchEvent(new Event('darkmatter:stop-voice'));
         return;
@@ -11432,6 +12450,11 @@ export function mountWorkspace({
     openInvestigations: (open) => openInvestigations(Boolean(open)),
     openHostMenu: (open) => openHostMenu(Boolean(open)),
     openEstateMenu: (open) => openEstateMenu(Boolean(open)),
+    getSharedAccessState: () => sharedAccessCoordinator.getState(),
+    reconcileSharedAccess: (payload) => applySharedAccessPayload(payload),
+    openActionGuidance: (opts) => openActionGuidancePopover(opts),
+    closeActionGuidance: (opts) => closeActionGuidancePopover(opts),
+    requestContributorAccess: (opts = { explicitHumanClick: true }) => triggerContributorAccessRequest(opts),
     setHostMenuActions: (nextActions) => {
       currentHostMenuActions = normalizeHostActions(nextActions);
       syncHostMenuTrigger();
@@ -11489,6 +12512,7 @@ export function mountWorkspace({
     renderCameraPresets();
     await store.loadEstate();
     if (lifecycle.signal.aborted) return;
+    renderObserverAccessBanner();
     await store.loadConstellation();
     if (lifecycle.signal.aborted) return;
     if (store.scaleMode === 'galaxy' && !initialRepo) {
