@@ -2245,6 +2245,82 @@ function createFieldView(containerEl, store, paneId) {
 
 
 
+// The journal describes repository activity. It cannot award verification to a slice.
+function localRunEvidence(store, pane) {
+  const model = store.model;
+  const truth = model.governanceTruth;
+  const source = model.raw?.governance_scene?.source;
+  if (pane.epochId || model.sourceFree || store.adapter?.surface !== 'local_desktop' ||
+      store.isRemoteReadOnly() || !truth?.available || truth.sourceMode !== 'local_sqlite' ||
+      !source || !truth.trajectories?.length || !/^(?:[a-f0-9]{40}|[a-f0-9]{64})$/i.test(model.headSha) ||
+      truth.observedHeadSha !== model.headSha.toLowerCase() ||
+      !source.repo_scope || source.repo_scope !== (model.repoScope || model.repository) ||
+      (source.repository_name && source.repository_name !== model.repository) ||
+      (source.repo_id && source.repo_id !== (model.raw.repo_id || model.repoKey)) ||
+      (source.observed_tree_sha && source.observed_tree_sha !== model.raw.mesh?.revision?.tree_sha)) return null;
+  return truth.trajectories;
+}
+
+function appendRecordedRun(list, run) {
+  const strings = values => values.filter(value => typeof value === 'string' && value.trim());
+  const inspected = new Set(strings(run.inspected_files));
+  const modified = [...new Set(strings(run.modified_files))];
+  const gaps = modified.filter(path => !inspected.has(path));
+  const checks = run.checks;
+  const failed = checks.filter(check => check.status === 'failed').length;
+  const passed = checks.filter(check => check.status === 'passed').length;
+  const card = el('div', 'gov-card');
+  card.style.overflowWrap = 'anywhere';
+  const top = el('div', 'gov-card-top');
+  top.appendChild(el('span', 'gov-card-title', 'Repository run'));
+  top.appendChild(el('span', 'gov-clock-chip', run.task_id || run.run_id));
+  card.appendChild(top);
+  const intent = run.derived_intent || run.original_intent;
+  if (intent) card.appendChild(el('div', 'gov-card-note', intent));
+
+  function group(label, rows) {
+    if (!rows.length) return;
+    const section = el('details', 'gov-mini-details');
+    const summary = el('summary', 'gov-mini-summary', label);
+    summary.style.listStyle = 'revert';
+    section.appendChild(summary);
+    for (const row of rows) section.appendChild(el('div', 'gov-subline mono', row));
+    card.appendChild(section);
+  }
+
+  if (modified.length) {
+    const matched = modified.length - gaps.length;
+    const label = 'Changed files with a recorded inspection';
+    const meter = el('meter');
+    meter.max = modified.length;
+    meter.value = matched;
+    meter.setAttribute('aria-label', label);
+    meter.style.width = '100%';
+    card.appendChild(el('div', 'gov-card-note', 'Inspection records · ' + matched + ' of ' + modified.length + ' changed files'));
+    card.appendChild(meter);
+    group('No matching inspection (' + gaps.length + ')', gaps);
+    group('Matching inspections (' + matched + ')', modified.filter(path => inspected.has(path)));
+  } else {
+    card.appendChild(el('div', 'gov-card-note', 'No changed files recorded'));
+  }
+
+  if (checks.length) {
+    const counts = el('div', 'gov-card-meta');
+    for (const [count, label, color] of [[failed, 'failed', 'warn'], [passed, 'passed', 'ok'],
+      [checks.length - failed - passed, 'other', 'cyan']]) {
+      if (count) counts.appendChild(el('span', 'gov-badge ' + color, count + ' ' + label));
+    }
+    card.appendChild(counts);
+    group('Recorded checks (' + checks.length + ')', checks.map(check => check.status + ' · ' + check.name));
+  } else {
+    card.appendChild(el('div', 'gov-card-note', 'No checks recorded'));
+  }
+  group('Unresolved assumptions', strings(run.unresolved_assumptions));
+  group('Shortcut warnings', strings(run.shortcut_risk_signals));
+  card.appendChild(el('p', 'gov-card-note', 'Journal sample across the repository. Lists may be incomplete. Only independent receipts establish verification.'));
+  list.appendChild(card);
+}
+
 function createGovernanceView(containerEl, store, paneId) {
   const root = el('div', 'planar-root planar-governance');
   const bar = el('div', 'planar-subbar');
@@ -2277,7 +2353,8 @@ function createGovernanceView(containerEl, store, paneId) {
     if (!slice) return;
 
     const epochDetail = pane.epochId ? store.getEpochDetail(pane.epochId) : null;
-    const renderKey = `${model.repoKey}:${model.headShort}:${slice.id}:${pane.epochId || 'HEAD'}:${epochDetail ? '1' : '0'}`;
+    const runs = localRunEvidence(store, pane);
+    const renderKey = `${model.repoKey}:${model.headSha}:${slice.id}:${pane.epochId || 'HEAD'}:${epochDetail ? '1' : '0'}:${Boolean(runs)}`;
     if (renderKey === lastKey && model === lastModel) {
       syncHighlight();
       return;
@@ -2576,6 +2653,7 @@ function createGovernanceView(containerEl, store, paneId) {
     col3.appendChild(frBox);
 
     const list3 = el('div', 'gov-card-list');
+    for (const run of runs || []) appendRecordedRun(list3, run);
     const allChannels = [
       {
         key: 'validation',

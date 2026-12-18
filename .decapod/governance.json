@@ -45,6 +45,11 @@
       "id": "flight-current",
       "summary": "Recheck study isolation against desktop Settings and folder selection",
       "input_digest": "sha256:b7feacf4017d7603063ce20aaf0b3e4f916d5a6772ce7d31496ce6966b999011"
+    },
+    {
+      "id": "flight-run-evidence",
+      "summary": "merge: reconcile origin/main (5424a635a6a3) managed spec projections and governance journal",
+      "input_digest": "sha256:b402dac64ca6496bd6fe390939ab6eee855b24482a514f1bfd0ec1ba1de643bb"
     }
   ],
   "intents": {
