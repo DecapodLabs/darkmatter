@@ -10,6 +10,9 @@ isolation = "container"
 approval_categories = ["destructive_operations"]
 protected_paths = []
 
+[governance.db_maintenance]
+enabled = true
+
 [init]
 ci = true
 diagram_style = "ascii"
