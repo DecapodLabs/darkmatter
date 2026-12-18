@@ -92,6 +92,11 @@
       "id": "local-team-sharing-settings-reviews",
       "summary": "Bind the local team sharing reviews to the accepted Settings update.",
       "input_digest": "sha256:ef5ac558a013691ca578490e043511fae50ea436759bab5eee23cbba635d07ac"
+    },
+    {
+      "id": "local-team-sharing-settings-composition",
+      "summary": "Retain local Settings defaults alongside supplied Sharing actions and preserve the hosted Settings contract.",
+      "input_digest": "sha256:fac0a3d4cc2e470cb4b212d66bba8b0854645090a139c5aa45db6ebff6b05345"
     }
   ],
   "intents": {
@@ -123,41 +128,41 @@
   "sections": {
     "plan": {
       "constraints": {
-        "file_touch_budget": 15,
+        "file_touch_budget": 17,
         "forbidden_paths": []
       },
       "deferred_questions": [],
       "human_questions": [],
-      "intent": "Keep local inspection available without an account. Explain the optional shared workspace in the local client and make clear that the paid plan covers access to the hosted team workspace. Keep the example and navigation behavior intact.",
+      "intent": "Keep local inspection available without an account. Explain the hosted team workspace in the local client. Keep local Settings actions available alongside the optional disclosure and preserve the hosted dispatch contract.",
       "phases": [],
       "proof_hooks": [
         "decapod validate",
-        "node --test web/morphogenesis/local_team_sharing.test.mjs"
+        "node --test web/morphogenesis/local_team_sharing.test.mjs web/morphogenesis/workspace_webgl_fallback.test.mjs"
       ],
       "schema_version": "1.1.0",
       "spec_reviews": [
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/ARCHITECTURE.md",
-          "reason": "The local sharing dialog and adapter retain their existing structure. The accepted Settings implementation remains intact.",
-          "reviewed_code_fingerprint": "810786362a35d8bbe8fe7f55cae135f4914b01e7f9a1e27f18387991d3ab44aa",
-          "reviewed_diff_fingerprint": "d7acf95682eef20f3cb762b7f61618dfa6781d1bfe3655b3546c231f66e9d575",
+          "reason": "Local Settings and the local sharing dialog remain separate actions in the menu, with stable defaults and optional host additions.",
+          "reviewed_code_fingerprint": "f0f3c3878386c682b129b91775b4f4c8955233397d070cc9275f239da58a5f8f",
+          "reviewed_diff_fingerprint": "788e6b9fca136a9bc7173dee57fea809a5d55ab95349efc5219769312515942b",
           "spec_material_hash": "c413f90051f64e9452bd08bead97e163de31702bf53969cea0f24f68c3d36a19"
         },
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/INTERFACES.md",
-          "reason": "The local disclosure copy and explicit external link retain their reviewed behavior alongside the accepted Settings controls.",
-          "reviewed_code_fingerprint": "810786362a35d8bbe8fe7f55cae135f4914b01e7f9a1e27f18387991d3ab44aa",
-          "reviewed_diff_fingerprint": "d7acf95682eef20f3cb762b7f61618dfa6781d1bfe3655b3546c231f66e9d575",
-          "spec_material_hash": "cac69b341c5fa970e6f3bd38e041023b0f3a2dddde2fb3ba2752870384e78cde"
+          "reason": "Local Settings retains built-in actions, with one override for each host-supplied identifier. Mounted browser checks verify focus and exact synthetic handoff.",
+          "reviewed_code_fingerprint": "f0f3c3878386c682b129b91775b4f4c8955233397d070cc9275f239da58a5f8f",
+          "reviewed_diff_fingerprint": "788e6b9fca136a9bc7173dee57fea809a5d55ab95349efc5219769312515942b",
+          "spec_material_hash": "966a261aeb3e0607d7f069e057a9616cf11c892cabbbf8314bad4d6ec707fef7"
         },
         {
           "disposition": "unchanged_with_reason",
           "path": ".decapod/managed/specs/SECURITY.md",
-          "reason": "The dialog uses a fixed public link without selected workspace or account context, independently of Settings.",
-          "reviewed_code_fingerprint": "810786362a35d8bbe8fe7f55cae135f4914b01e7f9a1e27f18387991d3ab44aa",
-          "reviewed_diff_fingerprint": "d7acf95682eef20f3cb762b7f61618dfa6781d1bfe3655b3546c231f66e9d575",
+          "reason": "The composition is local. The native chooser receives null and the fixed public link remains a user-initiated action without repository context.",
+          "reviewed_code_fingerprint": "f0f3c3878386c682b129b91775b4f4c8955233397d070cc9275f239da58a5f8f",
+          "reviewed_diff_fingerprint": "788e6b9fca136a9bc7173dee57fea809a5d55ab95349efc5219769312515942b",
           "spec_material_hash": "b6e817a36c922d3236c296cff210c606173b6a166f5439dbeb136fd9545fbd29"
         }
       ],
@@ -169,7 +174,7 @@
       ],
       "unknowns": [],
       "unresolved_contradictions": [],
-      "updated_at": "1797605964Z"
+      "updated_at": "1797606240Z"
     },
     "trajectory": {
       "active_boundaries": [
