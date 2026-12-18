@@ -1295,3 +1295,32 @@ test('speech previews the actual exchange and cancels obsolete playback', async 
     } finally { app.destroy(); }
   });
 });
+
+test('a desktop update survives view acknowledgement and never posts from a hosted pane', async () => {
+  await withMockBrowser({ webgl2Factory: () => createFakeWebGL2Context() }, async ({ doc, win }) => {
+    const requests = [];
+    win.webkit = { messageHandlers: { restartDarkmatter: { postMessage: value => requests.push(value) } } };
+    win.darkmatterRelease = { version: '5.3.1', summary: 'Fly through imports' };
+    for (const surface of ['cloud_hosted', 'local_desktop']) {
+      const rootEl = doc.createElement('div');
+      doc.body.appendChild(rootEl);
+      const app = mountWorkspace({ rootEl, adapter: { ...createPreviewAdapter(), surface } });
+      try {
+        await app.booted;
+        win.dispatchEvent({ type: 'darkmatter:release' });
+        win.dispatchEvent({ type: 'keydown', key: 'i' });
+        const card = rootEl.querySelector('.vg-release');
+        assert.deepEqual(requests, []);
+        if (surface === 'cloud_hosted') {
+          assert.equal(card, null);
+        } else {
+          assert.equal(card.querySelector('.vg-release-summary').textContent, 'Fly through imports');
+          assert.equal(card.querySelector('button').textContent, '⌘+R');
+          assert.equal(rootEl.querySelector('#view-guide-dot').classList.contains('hidden'), false);
+          card.querySelector('button').click();
+          assert.deepEqual(requests, ['5.3.1']);
+        }
+      } finally { app.destroy(); }
+    }
+  });
+});

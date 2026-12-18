@@ -1,5 +1,10 @@
 # Operations
 
+## Mac updates
+
+Test the Mac release selection rules with bash desktop/macos/test-updates.sh. Qualify the package through the normal release process. Check launch flags, recipe drift, failures, version order and air-gap suppression. The updater uses scoped Homebrew fetch and upgrade with automatic global updates and cleanup disabled. If replacement fails or times out, keep the previous window and use its retry action. A changed recipe requires a manual Homebrew update.
+
+
 ## Mac discovery
 
 Choose Project Folder in the application menu also works when no workspace is loaded. Choose the parent of local repositories and relaunch. The scan is one level deep. Explicit source options override the preference. A configured drive that is offline stays selected so a missing volume cannot redirect discovery to unrelated repositories.
@@ -43,8 +48,8 @@ When a comparison looks stale, check the selected repository, commit and tree be
 
 ## Codebase Attestation
 
-- Repository signal fingerprint: `775f0aebe6f425920a1e90e028b7b0b208da7ad6ecd040d92c10c39285a274e6`
-- Significant implementation surfaces: `.github/` (1 files), `README.md/` (1 files), `cmd/` (2 files), `desktop/` (1 files), `go.mod/` (1 files), `go.sum/` (1 files), `internal/` (265 files), `tests/` (2 files), `web/` (61 files)
+- Repository signal fingerprint: `630f7d44d8068c57074e679224bb49793b30943029f47b3759bad7fc32536172`
+- Significant implementation surfaces: `.github/` (1 files), `README.md/` (1 files), `cmd/` (3 files), `desktop/` (1 files), `go.mod/` (1 files), `go.sum/` (1 files), `internal/` (265 files), `tests/` (2 files), `web/` (61 files)
 - Refreshed from the current codebase by `decapod rpc --op specs.refresh`
 <!-- decapod:codebase-attestation:end -->
 

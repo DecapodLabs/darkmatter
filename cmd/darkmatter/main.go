@@ -455,7 +455,7 @@ func runWithIO(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 	if remoteViewEnabled {
 		fmt.Fprintf(stdout, "  Remote:  enabled (%s, strictly read-only)\n", server.RemoteViewSchemaVersion)
 	}
-	if desktopCmd, pipeW := startDesktopPresentation(ctx, cancel, loopbackURL, *noOpen, *openBrowser, stdout); desktopCmd != nil {
+	if desktopCmd, pipeW := startDesktopPresentation(ctx, cancel, loopbackURL, *noOpen, *openBrowser, stdout, desktopResume(fs, *airGapMode)...); desktopCmd != nil {
 		desktopStdinWriter.Store(pipeW)
 		fmt.Fprintf(stdout, "  Desktop: native macOS window launched (closing window exits server)\n")
 	} else {
@@ -531,6 +531,28 @@ func isInteractiveTerminal(w io.Writer) bool {
 	return (info.Mode() & os.ModeCharDevice) != 0
 }
 
+// Pass only replayable workspace options. Unknown flags (including fixed
+// listeners and authentication options) disable in-app replacement.
+func desktopResume(fs *flag.FlagSet, airGap bool) []string {
+	if airGap || fs.NArg() != 0 {
+		return nil
+	}
+	result := []string{"--workspace-resume"}
+	allowed := true
+	fs.Visit(func(f *flag.Flag) {
+		switch f.Name {
+		case "repo", "repos", "scan", "scan-dirs", "snapshot", "group", "fixture", "read-only":
+			result = append(result, "--"+f.Name+"="+f.Value.String())
+		default:
+			allowed = false
+		}
+	})
+	if !allowed {
+		return nil
+	}
+	return result
+}
+
 func startDesktopPresentation(
 	ctx context.Context,
 	cancel context.CancelFunc,
@@ -538,6 +560,7 @@ func startDesktopPresentation(
 	noOpen bool,
 	openBrowser bool,
 	stdout io.Writer,
+	resume ...string,
 ) (*exec.Cmd, *os.File) {
 	if runtime.GOOS != "darwin" || noOpen {
 		return nil, nil
@@ -561,6 +584,7 @@ func startDesktopPresentation(
 		return nil, nil
 	}
 	cmd := exec.CommandContext(ctx, desktopExe, "--url", loopbackURL, "--parent-pid", strconv.Itoa(os.Getpid()))
+	cmd.Args = append(cmd.Args, resume...)
 	cmd.Stdin = pr
 	if err := cmd.Start(); err != nil {
 		_ = pr.Close()

@@ -1,5 +1,10 @@
 # Interfaces
 
+## Mac updates
+
+The Mac app menu offers Check for Updates and Fetch Updates Automatically on eligible installs. The ⓘ guide shows the version, a short change summary and a ⌘+R button that requests native confirmation. Command-R invokes the restart directly. With no update, Command-R reloads. An in-progress check queues one reload. Restart begins a fresh session and does not move drafts, authentication state or the current camera.
+
+
 ## Inbound Contracts
 The cmd/darkmatter entrypoint accepts a local repository through `--repo`, a JSON file through `--snapshot` or a synthetic demonstration through `--fixture`. The default listener uses 127.0.0.1:3000. Selecting `--read-only` disables the local action boundary.
 
@@ -75,8 +80,8 @@ Inspection frames in `web/morphogenesis/workspace_substrate.js` belong to a repo
 
 ## Codebase Attestation
 
-- Repository signal fingerprint: `775f0aebe6f425920a1e90e028b7b0b208da7ad6ecd040d92c10c39285a274e6`
-- Significant implementation surfaces: `.github/` (1 files), `README.md/` (1 files), `cmd/` (2 files), `desktop/` (1 files), `go.mod/` (1 files), `go.sum/` (1 files), `internal/` (265 files), `tests/` (2 files), `web/` (61 files)
+- Repository signal fingerprint: `630f7d44d8068c57074e679224bb49793b30943029f47b3759bad7fc32536172`
+- Significant implementation surfaces: `.github/` (1 files), `README.md/` (1 files), `cmd/` (3 files), `desktop/` (1 files), `go.mod/` (1 files), `go.sum/` (1 files), `internal/` (265 files), `tests/` (2 files), `web/` (61 files)
 - Refreshed from the current codebase by `decapod rpc --op specs.refresh`
 <!-- decapod:codebase-attestation:end -->
 

@@ -27,6 +27,11 @@
       "id": "cp_dm_17_18",
       "summary": "Implement Darkmatter #17 (header revision to Source + consolidated Git controls) and #18 (tracked .decapod historical context)",
       "input_digest": "sha256:bdfdbbe4251a3adace0435dea4cfa50810695355247f5dbcef7ce7d2f35bb8d3"
+    },
+    {
+      "id": "cp_dm_17_18_merge",
+      "summary": "Merge origin/main (#55) and refresh specs for Darkmatter #17 and #18",
+      "input_digest": "sha256:794653ed8c1f5eb7ae4b08271bc457d95e84da7706edf079337282873afd8b5d"
     }
   ],
   "intents": {
@@ -71,33 +76,33 @@
           "disposition": "updated",
           "path": ".decapod/managed/specs/ARCHITECTURE.md",
           "reason": "Documented git_browser.go, tracked_context.go, and multi-parent diff support in workspace_inspect.go.",
-          "reviewed_code_fingerprint": "775f0aebe6f425920a1e90e028b7b0b208da7ad6ecd040d92c10c39285a274e6",
-          "reviewed_diff_fingerprint": "e26f248f0eb099dca38d7cfcecd8af96d7cde78ace65235facc6796946b3afbd",
-          "spec_material_hash": "7eb33a1ed5d4e78efab54755223cb390b0432ec4bb20905e630771606cbb19f1"
+          "reviewed_code_fingerprint": "630f7d44d8068c57074e679224bb49793b30943029f47b3759bad7fc32536172",
+          "reviewed_diff_fingerprint": "2d9bc47055888fb6d3852e3582c56cd3eb9c71d09e9122c12c2a0b1182049925",
+          "spec_material_hash": "3835e6f095bff07d5299bf75d530a2143edf3425461e0da26c5fed799a82b544"
         },
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/INTERFACES.md",
           "reason": "Documented /api/codebase/v1/git/* and /api/codebase/v1/tracked-context endpoints, #estate-rev button, and Source/Spacetime/Custody UI.",
-          "reviewed_code_fingerprint": "775f0aebe6f425920a1e90e028b7b0b208da7ad6ecd040d92c10c39285a274e6",
-          "reviewed_diff_fingerprint": "e26f248f0eb099dca38d7cfcecd8af96d7cde78ace65235facc6796946b3afbd",
-          "spec_material_hash": "44faf08319599ef7f6aee4d7525a2115c0b190c9e8124142ec7e02e277574bc6"
+          "reviewed_code_fingerprint": "630f7d44d8068c57074e679224bb49793b30943029f47b3759bad7fc32536172",
+          "reviewed_diff_fingerprint": "2d9bc47055888fb6d3852e3582c56cd3eb9c71d09e9122c12c2a0b1182049925",
+          "spec_material_hash": "a6dbbe09f941011db2e4039ef5342d4d2b6d3bb02d5f14b0d37504db72b56fee"
         },
         {
           "disposition": "unchanged_with_reason",
           "path": ".decapod/managed/specs/OPERATIONS.md",
           "reason": "No deployment, packaging, or runtime service boundary changes.",
-          "reviewed_code_fingerprint": "775f0aebe6f425920a1e90e028b7b0b208da7ad6ecd040d92c10c39285a274e6",
-          "reviewed_diff_fingerprint": "e26f248f0eb099dca38d7cfcecd8af96d7cde78ace65235facc6796946b3afbd",
-          "spec_material_hash": "fdc974930d4c81dbfac751201d37c607020e63a9c0b2f091983e01f8bc3a1ccf"
+          "reviewed_code_fingerprint": "630f7d44d8068c57074e679224bb49793b30943029f47b3759bad7fc32536172",
+          "reviewed_diff_fingerprint": "2d9bc47055888fb6d3852e3582c56cd3eb9c71d09e9122c12c2a0b1182049925",
+          "spec_material_hash": "7e323c18717ca73ac31abb269d31dde138c465c64308ee2523120db8dd9c5e4c"
         },
         {
           "disposition": "unchanged_with_reason",
           "path": ".decapod/managed/specs/SECURITY.md",
           "reason": "All new Git and tracked-context reads are strictly read-only, reject ambiguous revisions and invalid parents, exclude untracked DBs, and never infer authorization.",
-          "reviewed_code_fingerprint": "775f0aebe6f425920a1e90e028b7b0b208da7ad6ecd040d92c10c39285a274e6",
-          "reviewed_diff_fingerprint": "e26f248f0eb099dca38d7cfcecd8af96d7cde78ace65235facc6796946b3afbd",
-          "spec_material_hash": "f9d64a593e0bf956da5c7795740d524a0209f5d28a4b09b635f40e6839016cb8"
+          "reviewed_code_fingerprint": "630f7d44d8068c57074e679224bb49793b30943029f47b3759bad7fc32536172",
+          "reviewed_diff_fingerprint": "2d9bc47055888fb6d3852e3582c56cd3eb9c71d09e9122c12c2a0b1182049925",
+          "spec_material_hash": "7dc61dc96a51fb40960b17c8494ae4f9f085d62865d7c8d8f19d3f7c7d3e5ce4"
         }
       ],
       "state": "APPROVED",
@@ -108,7 +113,7 @@
       ],
       "unknowns": [],
       "unresolved_contradictions": [],
-      "updated_at": "1797614139Z"
+      "updated_at": "1797614240Z"
     },
     "trajectory": {
       "active_boundaries": [
