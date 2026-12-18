@@ -11073,35 +11073,6 @@ export function mountWorkspace({
     Promise.resolve(store.loadEstate?.()).catch(() => {});
   }
 
-  let amnionBridgeTokenCache = '';
-  let amnionBridgeChecked = false;
-  async function fetchAmnionBridgeJSON(path, opts = {}) {
-    if (surface !== 'local_desktop' && surface !== 'local_web' && surface !== 'local') return null;
-    if (typeof win.fetch !== 'function') return null;
-    try {
-      if (!amnionBridgeTokenCache && !amnionBridgeChecked) {
-        amnionBridgeChecked = true;
-        const sRes = await win.fetch('/api/amnion/v1/session');
-        if (sRes && sRes.ok) {
-          const sj = await sRes.json();
-          if (sj && typeof sj.token === 'string') amnionBridgeTokenCache = sj.token;
-        }
-      }
-      if (!amnionBridgeTokenCache) return null;
-      const headers = Object.assign({ 'X-Amnion-Token': amnionBridgeTokenCache }, opts.headers || {});
-      if (opts.body && !headers['Content-Type']) headers['Content-Type'] = 'application/json';
-      const res = await win.fetch(`/api/amnion/v1${path}`, {
-        method: opts.method || 'GET',
-        headers,
-        body: opts.body ? JSON.stringify(opts.body) : undefined,
-      });
-      if (!res || !res.ok) return null;
-      return await res.json();
-    } catch {
-      return null;
-    }
-  }
-
   function currentRoutingRepoKey() {
     return String(store.activeRepoId || store.model?.repoId || 'workspace').trim() || 'workspace';
   }
@@ -11116,7 +11087,7 @@ export function mountWorkspace({
 
   async function loadAmnionRouting(repoId) {
     const key = String(repoId || currentRoutingRepoKey());
-    const remote = await fetchAmnionBridgeJSON(`/routing?repo=${encodeURIComponent(key)}`);
+    const remote = await Promise.resolve(store.adapter?.fetchAmnionRouting?.(key)).catch(() => null);
     if (remote && remote.effective && remote.effective.harness) {
       uiState.amnionRouting = {
         ...uiState.amnionRouting,
@@ -11137,7 +11108,7 @@ export function mountWorkspace({
         effective: { ...fallbackPrimary },
         effective_source: 'repo_config',
       };
-      const remote = await fetchAmnionBridgeJSON('/routing', { method: 'PUT', body: { repo: key, reset: true } });
+      const remote = await Promise.resolve(store.adapter?.saveAmnionRouting?.({ repo: key, reset: true })).catch(() => null);
       if (remote && remote.effective) uiState.amnionRouting = { ...uiState.amnionRouting, ...remote };
     } else {
       const ov = { harness: String(harness).trim(), model: String(model || '').trim() };
@@ -11148,7 +11119,7 @@ export function mountWorkspace({
         effective: { ...ov },
         effective_source: 'local_override',
       };
-      const remote = await fetchAmnionBridgeJSON('/routing', { method: 'PUT', body: { repo: key, harness: ov.harness, model: ov.model } });
+      const remote = await Promise.resolve(store.adapter?.saveAmnionRouting?.({ repo: key, harness: ov.harness, model: ov.model })).catch(() => null);
       if (remote && remote.effective) uiState.amnionRouting = { ...uiState.amnionRouting, ...remote };
     }
     uiState.amnionRouteMenuOpen = false;
@@ -11214,10 +11185,10 @@ export function mountWorkspace({
           const secretVal = keyInput.value.trim();
           if (!secretVal) return;
           keyInput.value = '';
-          await fetchAmnionBridgeJSON('/provider', {
-            method: 'POST',
-            body: { provider: item.authProvider || 'nvidia', api_key: secretVal },
-          });
+          await Promise.resolve(store.adapter?.saveAmnionProviderKey?.({
+            provider: item.authProvider || 'nvidia',
+            api_key: secretVal,
+          })).catch(() => null);
           dispatchAmnionIntent(item.prompt, item.source || 'text');
         });
         card.appendChild(keyForm);
@@ -11278,10 +11249,11 @@ export function mountWorkspace({
     renderStashedTray();
 
     // Forward raw prompt to local primary-orchestrator bridge if available (zero keyword heuristics)
-    fetchAmnionBridgeJSON('/dispatch', {
-      method: 'POST',
-      body: { repo: repoKey, prompt, source },
-    }).then((res) => {
+    Promise.resolve(store.adapter?.dispatchAmnionIntent?.({
+      repo: repoKey,
+      prompt,
+      source,
+    })).then((res) => {
       if (res && res.intent && res.intent.id) {
         stashedItem.id = res.intent.id;
         if (res.intent.summary) stashedItem.summary = res.intent.summary;

@@ -37,6 +37,11 @@
       "id": "chk-darkmatter-62-1",
       "summary": "Implemented #62 primary-orchestrator routing, streamlined Amnion popup, Alt+Space voice hotkey, stashed activity tray, and regression tests.",
       "input_digest": "sha256:5d16e793374db9f719ece461ad1429734668fcac91a6a7e1d8685ad1811e6a5d"
+    },
+    {
+      "id": "chk-darkmatter-62-2",
+      "summary": "Moved Amnion routing/dispatch/provider calls into local_http_adapter.js; 581/581 web Node tests + Go tests passing.",
+      "input_digest": "sha256:15f5463a96c4efa529b31cae0d2145941ee62809c05b294719ad41a6fbdc6932"
     }
   ],
   "intents": {
@@ -80,33 +85,33 @@
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/ARCHITECTURE.md",
-          "reason": "Documented primary-orchestrator routing, stashed activity tray, and auth recovery (#62).",
-          "reviewed_code_fingerprint": "0896b7af2d1234aba35bae15c148207c7381ec8af45fc895bba3c307a537f563",
-          "reviewed_diff_fingerprint": "04686dfe493e23f6446a33d51ebe7e5d458b33fdbd26f37f0d986de5131f461b",
+          "reason": "Moved /api/amnion/v1/* bridge calls strictly into local_http_adapter.js so workspace_shell.js passes fail-closed shared frontend audit (#62).",
+          "reviewed_code_fingerprint": "0254f06435f842a255d0fb7d03cf7034b034a32084c904bfa7eac05d6e5980de",
+          "reviewed_diff_fingerprint": "b554fc2f55634ef9fd7b2511a729b5d8777539798029e5416c6f436c65efe952",
           "spec_material_hash": "ad6e95d682d70c8e98fbea737f6e35e24a2c9ef4eb1331f995da0d2b4c0fdfa4"
         },
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/INTERFACES.md",
-          "reason": "Documented /api/amnion/v1/{routing,dispatch,stashed} endpoints, DOM IDs, Alt+Space hotkey, and regression tests (#62).",
-          "reviewed_code_fingerprint": "0896b7af2d1234aba35bae15c148207c7381ec8af45fc895bba3c307a537f563",
-          "reviewed_diff_fingerprint": "04686dfe493e23f6446a33d51ebe7e5d458b33fdbd26f37f0d986de5131f461b",
+          "reason": "Bound to adapter-injected Amnion routing/dispatch/provider methods with 581/581 web tests passing (#62).",
+          "reviewed_code_fingerprint": "0254f06435f842a255d0fb7d03cf7034b034a32084c904bfa7eac05d6e5980de",
+          "reviewed_diff_fingerprint": "b554fc2f55634ef9fd7b2511a729b5d8777539798029e5416c6f436c65efe952",
           "spec_material_hash": "f1593e23a53db3cf7ff71a6e55add491c699d5039f083cad64f35a0300178782"
         },
         {
           "disposition": "unchanged_with_reason",
           "path": ".decapod/managed/specs/OPERATIONS.md",
-          "reason": "No deployment topology or operational runbook changes; extends existing loopback Amnion bridge and web shell.",
-          "reviewed_code_fingerprint": "0896b7af2d1234aba35bae15c148207c7381ec8af45fc895bba3c307a537f563",
-          "reviewed_diff_fingerprint": "04686dfe493e23f6446a33d51ebe7e5d458b33fdbd26f37f0d986de5131f461b",
+          "reason": "No deployment topology or runbook changes.",
+          "reviewed_code_fingerprint": "0254f06435f842a255d0fb7d03cf7034b034a32084c904bfa7eac05d6e5980de",
+          "reviewed_diff_fingerprint": "b554fc2f55634ef9fd7b2511a729b5d8777539798029e5416c6f436c65efe952",
           "spec_material_hash": "7e323c18717ca73ac31abb269d31dde138c465c64308ee2523120db8dd9c5e4c"
         },
         {
           "disposition": "unchanged_with_reason",
           "path": ".decapod/managed/specs/SECURITY.md",
-          "reason": "Loopback-only X-Amnion-Token auth, zero localStorage, zero secret logging, and safe masked auth recovery preserve all security boundaries.",
-          "reviewed_code_fingerprint": "0896b7af2d1234aba35bae15c148207c7381ec8af45fc895bba3c307a537f563",
-          "reviewed_diff_fingerprint": "04686dfe493e23f6446a33d51ebe7e5d458b33fdbd26f37f0d986de5131f461b",
+          "reason": "Adapter boundary preserves zero hardcoded API routes in shared frontend bundle and loopback-only X-Amnion-Token auth.",
+          "reviewed_code_fingerprint": "0254f06435f842a255d0fb7d03cf7034b034a32084c904bfa7eac05d6e5980de",
+          "reviewed_diff_fingerprint": "b554fc2f55634ef9fd7b2511a729b5d8777539798029e5416c6f436c65efe952",
           "spec_material_hash": "7dc61dc96a51fb40960b17c8494ae4f9f085d62865d7c8d8f19d3f7c7d3e5ce4"
         }
       ],
@@ -118,7 +123,7 @@
       ],
       "unknowns": [],
       "unresolved_contradictions": [],
-      "updated_at": "1797629222Z"
+      "updated_at": "1797629549Z"
     },
     "trajectory": {
       "active_boundaries": [
