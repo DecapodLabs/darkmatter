@@ -118,6 +118,24 @@ export function createLocalHttpAdapter({ baseUrl = '', fetchImpl = null } = {}) 
       }, signal);
     },
 
+    async fetchSharedAccessStatus({ repoId, repository = '', signal } = {}) {
+      return getJSON('/api/v1/cloud/status', {
+        repo: repoParam(repoId),
+        repository: String(repository || '').trim(),
+      }, signal);
+    },
+
+    async requestContributorAccess({ repoId, repository, requestedRole = 'contributor', signal } = {}) {
+      return postJSON('/api/v1/cloud/access-request', { repo: repoParam(repoId) }, {
+        repository: String(repository || '').trim(),
+        requested_role: String(requestedRole || 'contributor').trim() || 'contributor',
+      }, signal);
+    },
+
+    async openSeatManagement({ repoId, signal } = {}) {
+      return postJSON('/api/v1/cloud/billing', { repo: repoParam(repoId) }, {}, signal);
+    },
+
     async fetchCodebaseHistory({ repoId, pinnedHead, cursor, limit, signal } = {}) {
       return getJSON('/api/codebase/v1/history', {
         repo: repoParam(repoId),

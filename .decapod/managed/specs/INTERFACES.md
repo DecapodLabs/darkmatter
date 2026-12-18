@@ -82,11 +82,17 @@ Inspection frames in `web/morphogenesis/workspace_substrate.js` belong to a repo
 - `POST /api/v1/cloud/login` and `POST /api/v1/cloud/billing` sanitize returned external URLs through `sanitizePortalURL`.
 - `web/morphogenesis/local_http_adapter.js` exposes `fetchCloudStatus`, `startCloudLogin`, `openCloudBillingPortal`, and `initCloudBackend`; `web/morphogenesis/workspace_shell.js` exports `isAllowedDarkmatterExternalUrl`, `validateDarkmatterProSeatPlan`, `buildDarkmatterProCheckoutUrl`, `shouldShowLocalProDiscovery`, `createDarkmatterProControllerState`, and `reconcileDarkmatterProStatus` and wires Settings -> Darkmatter Pro and dismissible local contextual discovery without automatic network calls on open.
 
+## Observer Access Banner and Contextual Unavailable-Action Interfaces (#58, #23)
+
+- `WORKSPACE_SHELL_CONTRACT.optional_adapter_methods` declares `fetchSharedAccessStatus`, `requestContributorAccess`, and `openSeatManagement`, wired in `web/morphogenesis/local_http_adapter.js` (`POST /api/v1/cloud/access-request` bound to `{ repository, requested_role: "contributor" }`).
+- `web/morphogenesis/workspace_shell.js` exports `OBSERVER_BANNER_COPY`, `normalizeSharedAccessRole`, `createSharedAccessControllerState`, `reconcileSharedAccessContext`, `evaluateObserverBanner`, `evaluateUnavailableActionGuidance`, and `createSharedAccessCoordinator`, and exposes `getSharedAccessState`, `reconcileSharedAccess`, `openActionGuidance`, `closeActionGuidance`, and `requestContributorAccess` on the mounted workspace API.
+- `#observer-access-banner` renders the persistent Observer role banner with `"Request Contributor access"` or `"Review seats"` (for authorized administrators); `#popover-action-guidance` renders a single keyboard- and touch-dismissible explanation popover with Escape focus restoration and zero network or write side effects on open/dismiss; Settings (`#popover-host-menu`) renders `[data-settings-role-section]` showing the verified role and shared request status while suppressing promotional sales pitches for verified Observers.
+
 <!-- decapod:codebase-contract:start -->
 
 ## Codebase Contract Snapshot
 
-- CLI/RPC/protocol surfaces (55): `internal/server/activity_handlers.go`, `internal/server/activity_handlers_test.go`, `internal/server/adapter_evidence_handlers.go`, `internal/server/adapter_evidence_handlers_test.go`, `internal/server/capsules_handler_test.go`, `internal/server/cloud_connect.go`, `internal/server/cloud_connect_test.go`, `internal/server/cockpit_handlers.go`, `internal/server/cockpit_handlers_test.go`, `internal/server/codebase_handlers.go`, `internal/server/codebase_handlers_test.go`, `internal/server/connectors_delivery_handlers.go`, `internal/server/connectors_delivery_handlers_test.go`, `internal/server/controlplane_handlers.go`, `internal/server/controlplane_handlers_test.go`, `internal/server/delivery_handlers_test.go`, (+39 more)
+- CLI/RPC/protocol surfaces (56): `internal/server/activity_handlers.go`, `internal/server/activity_handlers_test.go`, `internal/server/adapter_evidence_handlers.go`, `internal/server/adapter_evidence_handlers_test.go`, `internal/server/capsules_handler_test.go`, `internal/server/cloud_connect.go`, `internal/server/cloud_connect_test.go`, `internal/server/cockpit_handlers.go`, `internal/server/cockpit_handlers_test.go`, `internal/server/codebase_handlers.go`, `internal/server/codebase_handlers_test.go`, `internal/server/connectors_delivery_handlers.go`, `internal/server/connectors_delivery_handlers_test.go`, `internal/server/controlplane_handlers.go`, `internal/server/controlplane_handlers_test.go`, `internal/server/delivery_handlers_test.go`, (+40 more)
 - Manifest authority path: `.decapod/managed/.manifest.json`
 <!-- decapod:codebase-contract:end -->
 
@@ -94,8 +100,8 @@ Inspection frames in `web/morphogenesis/workspace_substrate.js` belong to a repo
 
 ## Codebase Attestation
 
-- Repository signal fingerprint: `a4e3446dd2ab2042fbaf831d94fd6930409cf28edd3e43ec456b2a3d367247ac`
-- Significant implementation surfaces: `.github/` (1 files), `README.md/` (1 files), `cmd/` (3 files), `desktop/` (1 files), `go.mod/` (1 files), `go.sum/` (1 files), `internal/` (266 files), `tests/` (2 files), `web/` (62 files)
+- Repository signal fingerprint: `b6450c34541f9acde077a57aa6d5712030efa393b9e6d68da30ad48b314bc0c6`
+- Significant implementation surfaces: `.github/` (1 files), `README.md/` (1 files), `cmd/` (3 files), `desktop/` (1 files), `go.mod/` (1 files), `go.sum/` (1 files), `internal/` (266 files), `tests/` (2 files), `web/` (63 files)
 - Refreshed from the current codebase by `decapod rpc --op specs.refresh`
 <!-- decapod:codebase-attestation:end -->
 
