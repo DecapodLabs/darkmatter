@@ -74,7 +74,7 @@ id = "repo.pr-readiness.v1"
 reviewed_sources_digest = "sha256:073b20b6dbbe4959b61012b7534ed4f05ff78a8661b87d7aee431c7beb1cbf3a"
 
 [proof.repository_contract]
-reviewed_commands_digest = "sha256:5eb7289c3395ea5086d71f5a921acc3b8a80f8f8f8711091a66a8a7e399a9908"
+reviewed_commands_digest = "sha256:7318741304c9b01058890dac21ead453813c25a2397f243b576efc9759e5c30e"
 
 [[proof.repository_contract.source_coverage]]
 source = ".github/workflows/decapod-validate.yml"
@@ -116,14 +116,14 @@ GOPROXY = "off"
 GOROOT = "/opt/homebrew/Cellar/go/1.27.3/libexec"
 GOSUMDB = "off"
 GOTOOLCHAIN = "local"
-PATH = "/usr/bin:/bin"
+PATH = "/opt/homebrew/var/darkmatter-proof/git-bin"
 
 [proof.repository_contract.executions.go-test.toolchain_files]
 asm = "/opt/homebrew/Cellar/go/1.27.3/libexec/pkg/tool/darwin_arm64/asm"
 cgo = "/opt/homebrew/Cellar/go/1.27.3/libexec/pkg/tool/darwin_arm64/cgo"
 compile = "/opt/homebrew/Cellar/go/1.27.3/libexec/pkg/tool/darwin_arm64/compile"
 curl = "/usr/bin/curl"
-git = "/usr/bin/git"
+git = "/opt/homebrew/var/darkmatter-proof/git-bin/git"
 git_real = "/usr/bin/git"
 go = "/opt/homebrew/Cellar/go/1.27.3/libexec/bin/go"
 link = "/opt/homebrew/Cellar/go/1.27.3/libexec/pkg/tool/darwin_arm64/link"

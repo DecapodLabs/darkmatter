@@ -30,6 +30,11 @@
       "id": "client-reviewed",
       "summary": "Review client specifications against the public source and test coverage.",
       "input_digest": "sha256:b5f9b500ec2185ed397f18fbbd369bb0b09b1503d4bee352f242b82bd1ea9021"
+    },
+    {
+      "id": "path-review",
+      "summary": "Restrict Go test lookup to a dedicated directory of verified standalone tools.",
+      "input_digest": "sha256:ebf398ca919c3a694f1254f0fe24e71f3367c4c26fce5f759326d0d8d3419468"
     }
   ],
   "intents": {
@@ -75,7 +80,7 @@
           "path": ".decapod/managed/specs/ARCHITECTURE.md",
           "reason": "Checked that the engine reports incomplete dependency extraction to both the overview and the exported projection.",
           "reviewed_code_fingerprint": "420a315249d20e4bd03cd83e5194bac9803b8a6c307053d6a4d883c9e76f1caa",
-          "reviewed_diff_fingerprint": "d181c86730ed9cfa65b252e160bc5acf767398286a5883020d25144173206329",
+          "reviewed_diff_fingerprint": "2364cb4a61342149edabe446da58bbb207c221aa2af2eb5dc7dfc3faecfa0a18",
           "spec_material_hash": "b1b2eefdbe62ccba80c8dca73bb9655eeb3a5a1e63403a35e677de530cb08efa"
         },
         {
@@ -83,7 +88,7 @@
           "path": ".decapod/managed/specs/INTERFACES.md",
           "reason": "Checked cmd/darkmatter flags, the public snapshot reader and partial coverage fields in internal/manifold/types.go.",
           "reviewed_code_fingerprint": "420a315249d20e4bd03cd83e5194bac9803b8a6c307053d6a4d883c9e76f1caa",
-          "reviewed_diff_fingerprint": "d181c86730ed9cfa65b252e160bc5acf767398286a5883020d25144173206329",
+          "reviewed_diff_fingerprint": "2364cb4a61342149edabe446da58bbb207c221aa2af2eb5dc7dfc3faecfa0a18",
           "spec_material_hash": "7212d7a02bfa7cc10ba18517515c9ced8fa078ea82e8f04063db81e0a7a15b69"
         },
         {
@@ -91,7 +96,7 @@
           "path": ".decapod/managed/specs/OPERATIONS.md",
           "reason": "Checked loopback startup and fixture instructions against cmd/darkmatter. Distribution packaging is independent of serving a checkout.",
           "reviewed_code_fingerprint": "420a315249d20e4bd03cd83e5194bac9803b8a6c307053d6a4d883c9e76f1caa",
-          "reviewed_diff_fingerprint": "d181c86730ed9cfa65b252e160bc5acf767398286a5883020d25144173206329",
+          "reviewed_diff_fingerprint": "2364cb4a61342149edabe446da58bbb207c221aa2af2eb5dc7dfc3faecfa0a18",
           "spec_material_hash": "70ffda704ba2d92183d56649e6b9c09913e033da280e786a832324be03e66e0b"
         },
         {
@@ -99,7 +104,7 @@
           "path": ".decapod/managed/specs/SECURITY.md",
           "reason": "Verified local read-only usage and synthetic preview data. The dependency count changes do not introduce network calls.",
           "reviewed_code_fingerprint": "420a315249d20e4bd03cd83e5194bac9803b8a6c307053d6a4d883c9e76f1caa",
-          "reviewed_diff_fingerprint": "d181c86730ed9cfa65b252e160bc5acf767398286a5883020d25144173206329",
+          "reviewed_diff_fingerprint": "2364cb4a61342149edabe446da58bbb207c221aa2af2eb5dc7dfc3faecfa0a18",
           "spec_material_hash": "8bd055183f07afd6f552c79ce70cb1c452f17a28d3a0fd0f3a354fc0dc232fb9"
         }
       ],
@@ -111,7 +116,7 @@
       ],
       "unknowns": [],
       "unresolved_contradictions": [],
-      "updated_at": "1797593540Z"
+      "updated_at": "1797593686Z"
     },
     "trajectory": {
       "active_boundaries": [
