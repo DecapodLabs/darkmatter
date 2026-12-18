@@ -50,6 +50,11 @@
       "id": "flight-run-evidence",
       "summary": "merge: reconcile origin/main (5424a635a6a3) managed spec projections and governance journal",
       "input_digest": "sha256:b402dac64ca6496bd6fe390939ab6eee855b24482a514f1bfd0ec1ba1de643bb"
+    },
+    {
+      "id": "flight-run-review",
+      "summary": "Review study isolation alongside recorded evidence",
+      "input_digest": "sha256:6155fdd16b858010b5bb987e9b538abf05e4a5ab0edcc7df8e2c8629f387c4fb"
     }
   ],
   "intents": {
@@ -92,32 +97,32 @@
           "disposition": "unchanged_with_reason",
           "path": ".decapod/managed/specs/ARCHITECTURE.md",
           "reason": "The study adapts an in-memory renderer copy. The shipped embed, server and desktop application remain unchanged.",
-          "reviewed_code_fingerprint": "7075826839eabc7383b743195c2a6957bcda215eb3ae83563862a0faf557eafd",
-          "reviewed_diff_fingerprint": "1657bafa31188ef3d63cbaa725f5f7fbd75c246233b6b652231eeeea71888a43",
+          "reviewed_code_fingerprint": "7e77cedab598b33726b3647264da7d99b764e6b6f796a7e208bcf146268560a9",
+          "reviewed_diff_fingerprint": "e587fb09e8d71bdd69b3f1c1e151895a297f1609475439aae6a02ec259421ea2",
           "spec_material_hash": "e66ab5868158a1a0a33f43044901b4e6b8fc59227954bca550b58c987b41a184"
         },
         {
           "disposition": "unchanged_with_reason",
           "path": ".decapod/managed/specs/INTERFACES.md",
           "reason": "Controls are scoped to a standalone example with no changes to shipped shortcuts or APIs.",
-          "reviewed_code_fingerprint": "7075826839eabc7383b743195c2a6957bcda215eb3ae83563862a0faf557eafd",
-          "reviewed_diff_fingerprint": "1657bafa31188ef3d63cbaa725f5f7fbd75c246233b6b652231eeeea71888a43",
-          "spec_material_hash": "4bd66d5cd8d4ff1ef63cd7484345f38ba504827d8d92a6beec62e7875c83dacb"
+          "reviewed_code_fingerprint": "7e77cedab598b33726b3647264da7d99b764e6b6f796a7e208bcf146268560a9",
+          "reviewed_diff_fingerprint": "e587fb09e8d71bdd69b3f1c1e151895a297f1609475439aae6a02ec259421ea2",
+          "spec_material_hash": "9a10b95a2ce24e16323a103ac8ff8624607af149114454b13594de43af6f4b6b"
         },
         {
           "disposition": "unchanged_with_reason",
           "path": ".decapod/managed/specs/OPERATIONS.md",
           "reason": "The optional example has independent build instructions and creates no release input.",
-          "reviewed_code_fingerprint": "7075826839eabc7383b743195c2a6957bcda215eb3ae83563862a0faf557eafd",
-          "reviewed_diff_fingerprint": "1657bafa31188ef3d63cbaa725f5f7fbd75c246233b6b652231eeeea71888a43",
+          "reviewed_code_fingerprint": "7e77cedab598b33726b3647264da7d99b764e6b6f796a7e208bcf146268560a9",
+          "reviewed_diff_fingerprint": "e587fb09e8d71bdd69b3f1c1e151895a297f1609475439aae6a02ec259421ea2",
           "spec_material_hash": "d1dac66c5672abcd276e0cbf71f000ab0b4a2e39968d3d94076c216768bd8713"
         },
         {
           "disposition": "unchanged_with_reason",
           "path": ".decapod/managed/specs/SECURITY.md",
           "reason": "Fixture data stays in memory with no provider or account connection. Browser speech is opt-in with a warning and mocked in regression.",
-          "reviewed_code_fingerprint": "7075826839eabc7383b743195c2a6957bcda215eb3ae83563862a0faf557eafd",
-          "reviewed_diff_fingerprint": "1657bafa31188ef3d63cbaa725f5f7fbd75c246233b6b652231eeeea71888a43",
+          "reviewed_code_fingerprint": "7e77cedab598b33726b3647264da7d99b764e6b6f796a7e208bcf146268560a9",
+          "reviewed_diff_fingerprint": "e587fb09e8d71bdd69b3f1c1e151895a297f1609475439aae6a02ec259421ea2",
           "spec_material_hash": "b6e817a36c922d3236c296cff210c606173b6a166f5439dbeb136fd9545fbd29"
         }
       ],
@@ -129,7 +134,7 @@
       ],
       "unknowns": [],
       "unresolved_contradictions": [],
-      "updated_at": "1797605893Z"
+      "updated_at": "1797608542Z"
     },
     "trajectory": {
       "active_boundaries": [
