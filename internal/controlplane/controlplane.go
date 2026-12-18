@@ -1123,6 +1123,27 @@ func ReadLocalDecapodConfig(repoRoot string) LocalDecapodConfigSummary {
 	return out
 }
 
+// IsHostedRepoBackend reports whether the configured [repo].backend elects the hosted Decapod backend.
+func IsHostedRepoBackend(raw string) bool {
+	switch strings.ToLower(strings.TrimSpace(raw)) {
+	case "darkmatter", "cloud", "dactyl":
+		return true
+	default:
+		return false
+	}
+}
+
+func normalizeRepoBackend(raw string) string {
+	switch strings.ToLower(strings.TrimSpace(raw)) {
+	case "darkmatter":
+		return "darkmatter"
+	case "cloud", "dactyl":
+		return "cloud"
+	default:
+		return "local"
+	}
+}
+
 func unquoteTOMLString(raw string) string {
 	s := strings.TrimSpace(raw)
 	if len(s) >= 2 && s[0] == '"' && s[len(s)-1] == '"' {
@@ -1365,10 +1386,13 @@ func (s *Store) BuildAgentEffectiveConfig(ctx context.Context, in BuildInput) Ag
 		}
 	}
 
+	repoBackend := normalizeRepoBackend(cfgSummary.Backend)
 	repoInfo := map[string]any{
 		"repo_id":                         caller.RepoID,
 		"product_name":                    nonEmpty(cfgSummary.ProductName, caller.RepoID),
 		"base_branch":                     nonEmpty(cfgSummary.BaseBranch, "main"),
+		"repo_backend":                    repoBackend,
+		"is_hosted_backend":               IsHostedRepoBackend(cfgSummary.Backend),
 		"config_toml_present":             cfgSummary.Present,
 		"required_profile_id":             nonEmpty(cfgSummary.RequiredProfileID, "unobserved"),
 		"proof_commands":                  cfgSummary.ProofCommands,

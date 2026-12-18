@@ -34,6 +34,34 @@ export function createLocalHttpAdapter({ baseUrl = '', fetchImpl = null } = {}) 
     return resp.json();
   }
 
+  async function postJSON(path, params = null, body = null, signal = undefined) {
+    const init = {
+      method: 'POST',
+      cache: 'no-store',
+      headers: { 'Content-Type': 'application/json' },
+      signal,
+    };
+    if (body !== null && body !== undefined) {
+      init.body = JSON.stringify(body);
+    }
+    const resp = await doFetch(buildUrl(path, params), init);
+    let payload = null;
+    try {
+      payload = await resp.json();
+    } catch (_) {
+      payload = null;
+    }
+    if (!resp.ok) {
+      const msg = payload?.error?.message || payload?.message || `HTTP ${resp.status} on ${path}`;
+      const err = new Error(msg);
+      err.status = resp.status;
+      err.code = payload?.error?.code || payload?.code || '';
+      err.payload = payload;
+      throw err;
+    }
+    return payload;
+  }
+
   function repoParam(repoId) {
     return repoId && repoId !== 'default' ? repoId : '';
   }
@@ -73,6 +101,21 @@ export function createLocalHttpAdapter({ baseUrl = '', fetchImpl = null } = {}) 
 
     async fetchCloudStatus({ repoId, signal } = {}) {
       return getJSON('/api/v1/cloud/status', { repo: repoParam(repoId) }, signal);
+    },
+
+    async startCloudLogin({ repoId, signal } = {}) {
+      return postJSON('/api/v1/cloud/login', { repo: repoParam(repoId) }, {}, signal);
+    },
+
+    async openCloudBillingPortal({ repoId, signal } = {}) {
+      return postJSON('/api/v1/cloud/billing', { repo: repoParam(repoId) }, {}, signal);
+    },
+
+    async initCloudBackend({ repoId, repository, confirm = true, signal } = {}) {
+      return postJSON('/api/v1/cloud/init-backend', { repo: repoParam(repoId) }, {
+        repository: String(repository || '').trim(),
+        confirm: Boolean(confirm),
+      }, signal);
     },
 
     async fetchCodebaseHistory({ repoId, pinnedHead, cursor, limit, signal } = {}) {

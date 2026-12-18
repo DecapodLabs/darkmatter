@@ -11,6 +11,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/DecapodLabs/darkmatter/internal/amnionbridge"
 	"github.com/DecapodLabs/darkmatter/internal/localgit"
 	"github.com/DecapodLabs/darkmatter/internal/loopback"
 	"github.com/DecapodLabs/darkmatter/internal/snapshot"
@@ -25,12 +26,151 @@ type CloudConnector struct {
 var (
 	cloudAuthURLRe        = regexp.MustCompile(`https://(?:api\.)?decapodlabs\.ai/[^\s"'<>]+`)
 	safeCloudParamPattern = regexp.MustCompile(`^[a-zA-Z0-9._:-]{1,128}$`)
+	githubRepoSlugPattern = regexp.MustCompile(`^[A-Za-z0-9_.-]{1,100}/[A-Za-z0-9_.-]{1,100}$`)
 )
 
 const maxCloudMemberBodyBytes = 64 * 1024
 
 func isSafeCloudParam(s string) bool {
 	return safeCloudParamPattern.MatchString(s) && !strings.HasPrefix(s, "-")
+}
+
+func isValidGitHubRepoSlug(s string) bool {
+	s = strings.TrimSpace(s)
+	if !githubRepoSlugPattern.MatchString(s) {
+		return false
+	}
+	parts := strings.Split(s, "/")
+	if len(parts) != 2 {
+		return false
+	}
+	for _, p := range parts {
+		if p == "" || p == "." || p == ".." || strings.Contains(p, "..") || strings.HasPrefix(p, "-") {
+			return false
+		}
+	}
+	return true
+}
+
+func parseCloudStatusPayload(stdout []byte) (map[string]any, bool) {
+	if len(stdout) == 0 {
+		return nil, false
+	}
+	var parsed map[string]any
+	if json.Unmarshal(stdout, &parsed) != nil || parsed == nil {
+		return nil, false
+	}
+	authenticated := false
+	if sess, ok := parsed["session_present"].(bool); ok && sess {
+		authenticated = true
+	}
+	if auth, ok := parsed["authenticated"].(bool); ok && auth {
+		authenticated = true
+	}
+	if st, ok := parsed["status"].(string); ok && (st == "authenticated" || st == "ready" || st == "ok") {
+		authenticated = true
+	}
+	return parsed, authenticated
+}
+
+func parseCloudProjectsPayload(stdout []byte) []any {
+	if len(stdout) == 0 {
+		return nil
+	}
+	var parsed any
+	if json.Unmarshal(stdout, &parsed) != nil || parsed == nil {
+		return nil
+	}
+	switch v := parsed.(type) {
+	case map[string]any:
+		if arr, ok := v["projects"].([]any); ok {
+			return arr
+		}
+		if arr, ok := v["repositories"].([]any); ok {
+			return arr
+		}
+	case []any:
+		return v
+	}
+	return nil
+}
+
+func isProjectEntitled(m map[string]any) bool {
+	for _, boolKey := range []string{"entitled", "pro_active", "active", "authorized", "verified_entitlement"} {
+		if b, ok := m[boolKey].(bool); ok && !b {
+			return false
+		}
+	}
+	for _, stKey := range []string{"status", "entitlement_status", "subscription_status"} {
+		if s, ok := m[stKey].(string); ok {
+			low := strings.ToLower(strings.TrimSpace(s))
+			switch low {
+			case "revoked", "suspended", "inactive", "canceled", "cancelled", "unpaid", "expired", "denied", "unverified", "pending":
+				return false
+			}
+		}
+	}
+	return true
+}
+
+func parseEnrolledRepos(projects []any) []string {
+	if len(projects) == 0 {
+		return []string{}
+	}
+	seen := map[string]bool{}
+	out := make([]string, 0, len(projects))
+	addSlug := func(raw string) {
+		slug := strings.TrimSuffix(strings.TrimSpace(raw), ".git")
+		if !isValidGitHubRepoSlug(slug) {
+			return
+		}
+		key := strings.ToLower(slug)
+		if seen[key] {
+			return
+		}
+		seen[key] = true
+		out = append(out, slug)
+	}
+	for _, item := range projects {
+		switch v := item.(type) {
+		case string:
+			addSlug(v)
+		case map[string]any:
+			if !isProjectEntitled(v) {
+				continue
+			}
+			for _, k := range []string{"repository", "repo", "github_repo", "repo_slug", "full_name", "slug", "name"} {
+				if s, ok := v[k].(string); ok && isValidGitHubRepoSlug(s) {
+					addSlug(s)
+					break
+				}
+			}
+		}
+	}
+	return out
+}
+
+func hasVerifiedRepoEntitlement(enrolled []string, targetRepo string) bool {
+	target := strings.TrimSpace(targetRepo)
+	if !isValidGitHubRepoSlug(target) {
+		return false
+	}
+	for _, slug := range enrolled {
+		if strings.EqualFold(slug, target) {
+			return true
+		}
+	}
+	return false
+}
+
+func repoBackendLabelValue(meta amnionbridge.BackendMetadata) string {
+	if !meta.IsCloud {
+		return "local"
+	}
+	if strings.EqualFold(strings.TrimSpace(meta.ConfigValue), "cloud") {
+		return "cloud"
+	}
+	return "darkmatter"
 }
 
 func hasJSONContentType(r *http.Request, allowEmptyBodyless bool) bool {
@@ -98,28 +238,32 @@ func (c *CloudConnector) handleStatus(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	repoRoot := c.resolveRepoRoot(repoID)
+	backendMeta := amnionbridge.DetectRepoBackend(repoRoot)
+	detectedRepo := localgit.ReadGitHubRemoteSlug(repoRoot)
 
 	resp := map[string]any{
-		"available":            true,
-		"authenticated":        false,
-		"device_key_present":   false,
-		"cloud_origin":         "https://api.decapodlabs.ai",
-		"signup_url":           "https://decapodlabs.ai/signup/",
-		"darkmatter_cloud_url": "https://decapodlabs.ai/darkmatter/",
-		"projects":             []any{},
+		"available":              true,
+		"authenticated":          false,
+		"device_key_present":     false,
+		"cloud_origin":           "https://api.decapodlabs.ai",
+		"signup_url":             "https://decapodlabs.ai/signup/",
+		"darkmatter_cloud_url":   "https://decapodlabs.ai/darkmatter/",
+		"repo_backend":           repoBackendLabelValue(backendMeta),
+		"repo_backend_is_cloud":  backendMeta.IsCloud,
+		"repo_backend_label":     backendMeta.Label,
+		"detected_repo":          detectedRepo,
+		"enrolled_repos":         []string{},
+		"detected_repo_enrolled": false,
+		"projects":               []any{},
 	}
 
 	stdout, _, err := c.runDecapod(r.Context(), repoRoot, "cloud", "status", "--format", "json")
 	if err == nil && len(stdout) > 0 {
-		var parsed map[string]any
-		if json.Unmarshal(stdout, &parsed) == nil && parsed != nil {
+		if parsed, authed := parseCloudStatusPayload(stdout); parsed != nil {
 			if dk, ok := parsed["device_key_present"].(bool); ok {
 				resp["device_key_present"] = dk
 			}
-			if sess, ok := parsed["session_present"].(bool); ok && sess {
-				resp["authenticated"] = true
-			}
-			if st, ok := parsed["status"].(string); ok && (st == "authenticated" || st == "ready" || st == "ok") {
+			if authed {
 				resp["authenticated"] = true
 			}
 			if acct, ok := parsed["account_email"].(string); ok && acct != "" {
@@ -143,15 +287,12 @@ func (c *CloudConnector) handleStatus(w http.ResponseWriter, r *http.Request) {
 
 	if resp["authenticated"] == true {
 		if pOut, _, pErr := c.runDecapod(r.Context(), repoRoot, "cloud", "projects", "--format", "json"); pErr == nil && len(pOut) > 0 {
-			var parsed any
-			if json.Unmarshal(pOut, &parsed) == nil {
-				switch v := parsed.(type) {
-				case map[string]any:
-					if arr, ok := v["projects"].([]any); ok {
-						resp["projects"] = arr
-					}
-				case []any:
-					resp["projects"] = v
+			if projects := parseCloudProjectsPayload(pOut); projects != nil {
+				resp["projects"] = projects
+				enrolled := parseEnrolledRepos(projects)
+				resp["enrolled_repos"] = enrolled
+				if detectedRepo != "" {
+					resp["detected_repo_enrolled"] = hasVerifiedRepoEntitlement(enrolled, detectedRepo)
 				}
 			}
 		}
@@ -318,7 +459,7 @@ func (c *CloudConnector) handleLogin(w http.ResponseWriter, r *http.Request) {
 	repoRoot := c.resolveRepoRoot(repoID)
 	stdout, stderr, err := c.runDecapod(r.Context(), repoRoot, "cloud", "login")
 	combined := string(stdout) + "\n" + string(stderr)
-	authURL := cloudAuthURLRe.FindString(combined)
+	authURL := sanitizePortalURL(cloudAuthURLRe.FindString(combined), "")
 
 	status := "started"
 	if err == nil && authURL == "" {
@@ -331,6 +472,97 @@ func (c *CloudConnector) handleLogin(w http.ResponseWriter, r *http.Request) {
 		"authorize_url": authURL,
 		"signup_url":    "https://decapodlabs.ai/signup/",
 		"notice":        "Authorize Decapod Cloud in your browser; credentials stay in OS Keychain with DPoP device custody.",
+	})
+}
+
+func (c *CloudConnector) handleInitBackend(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set("Cache-Control", "no-store")
+	if rej := loopback.RequestRejection(r); rej != "" {
+		writeJSONError(w, http.StatusForbidden, "origin_forbidden", rej)
+		return
+	}
+	if !hasJSONContentType(r, false) {
+		writeJSONError(w, http.StatusUnsupportedMediaType, "unsupported_media_type", "Content-Type must be application/json.")
+		return
+	}
+	repoID := strings.TrimSpace(r.URL.Query().Get("repo"))
+	if repoID != "" && !safeRepoIDPattern.MatchString(repoID) {
+		writeJSONError(w, http.StatusBadRequest, "invalid_repository_id", "Invalid repository identifier.")
+		return
+	}
+	if r.Body == nil {
+		writeJSONError(w, http.StatusBadRequest, "invalid_json", "Invalid backend initialization payload.")
+		return
+	}
+	rawBody, readErr := io.ReadAll(io.LimitReader(r.Body, maxCloudMemberBodyBytes+1))
+	if readErr != nil || len(rawBody) > maxCloudMemberBodyBytes {
+		writeJSONError(w, http.StatusBadRequest, "invalid_json", "Backend initialization payload must be <= 64 KiB.")
+		return
+	}
+	var body struct {
+		Repository string `json:"repository"`
+		Confirm    bool   `json:"confirm"`
+	}
+	if err := json.Unmarshal(rawBody, &body); err != nil {
+		writeJSONError(w, http.StatusBadRequest, "invalid_json", "Invalid backend initialization payload.")
+		return
+	}
+	if !body.Confirm {
+		writeJSONError(w, http.StatusBadRequest, "confirmation_required", "Explicit user confirmation is required to switch repository backend to darkmatter.")
+		return
+	}
+	targetRepo := strings.TrimSpace(body.Repository)
+	if !isValidGitHubRepoSlug(targetRepo) {
+		writeJSONError(w, http.StatusBadRequest, "invalid_repository", "Repository must be a valid GitHub owner/repo slug.")
+		return
+	}
+	repoRoot := c.resolveRepoRoot(repoID)
+	if repoRoot == "" {
+		writeJSONError(w, http.StatusNotFound, "repository_not_found", "Select a discovered repository before activating Darkmatter Pro.")
+		return
+	}
+
+	if detectedRepo := localgit.ReadGitHubRemoteSlug(repoRoot); detectedRepo != "" && !strings.EqualFold(detectedRepo, targetRepo) {
+		writeJSONError(w, http.StatusForbidden, "entitlement_unverified", "Requested repository does not match the selected local repository remote.")
+		return
+	}
+
+	statusOut, _, statusErr := c.runDecapod(r.Context(), repoRoot, "cloud", "status", "--format", "json")
+	if statusErr != nil {
+		writeJSONError(w, http.StatusForbidden, "entitlement_unverified", "Sign in to Decapod Cloud and verify repository entitlement before enabling Darkmatter Pro.")
+		return
+	}
+	_, authenticated := parseCloudStatusPayload(statusOut)
+	if !authenticated {
+		writeJSONError(w, http.StatusForbidden, "entitlement_unverified", "Sign in to Decapod Cloud and verify repository entitlement before enabling Darkmatter Pro.")
+		return
+	}
+
+	projOut, _, projErr := c.runDecapod(r.Context(), repoRoot, "cloud", "projects", "--format", "json")
+	if projErr != nil {
+		writeJSONError(w, http.StatusForbidden, "entitlement_unverified", "Unable to verify enrolled repositories from Decapod Cloud.")
+		return
+	}
+	enrolled := parseEnrolledRepos(parseCloudProjectsPayload(projOut))
+	if !hasVerifiedRepoEntitlement(enrolled, targetRepo) {
+		writeJSONError(w, http.StatusForbidden, "entitlement_unverified", "Repository is not enrolled with a verified Darkmatter Pro entitlement.")
+		return
+	}
+
+	if _, _, initErr := c.runDecapod(r.Context(), repoRoot, "init", "--backend", "darkmatter"); initErr != nil {
+		writeJSONError(w, http.StatusBadGateway, "init_backend_failed", "Decapod CLI failed to initialize [repo].backend = \"darkmatter\".")
+		return
+	}
+	if after := amnionbridge.DetectRepoBackend(repoRoot); !after.IsCloud {
+		writeJSONError(w, http.StatusBadGateway, "init_backend_failed", "Repository .decapod/config.toml did not confirm [repo].backend = \"darkmatter\".")
+		return
+	}
+
+	writeJSON(w, http.StatusOK, map[string]any{
+		"ok":                   true,
+		"backend":              "darkmatter",
+		"repository":           targetRepo,
+		"verified_entitlement": true,
 	})
 }
 

@@ -10375,3 +10375,160 @@ test('Historical activity in the revision drawer preserves independently missing
     cockpit.unmount();
   }
 });
+
+test('Darkmatter Pro seat planner, URL allowlist, contextual discovery, and state transitions', async () => {
+  const {
+    WORKSPACE_SHELL_CONTRACT,
+    isAllowedDarkmatterExternalUrl,
+    validateDarkmatterProSeatPlan,
+    buildDarkmatterProCheckoutUrl,
+    shouldShowLocalProDiscovery,
+    createDarkmatterProControllerState,
+    reconcileDarkmatterProStatus,
+  } = await import('./morphogenesis/workspace_shell.js');
+  const { createLocalHttpAdapter } = await import('./morphogenesis/local_http_adapter.js');
+
+  for (const m of ['fetchCloudStatus', 'startCloudLogin', 'openCloudBillingPortal', 'initCloudBackend']) {
+    assert.ok(WORKSPACE_SHELL_CONTRACT.optional_adapter_methods.includes(m), `contract declares ${m}`);
+  }
+
+  // Strict URL allowlisting
+  assert.equal(isAllowedDarkmatterExternalUrl('https://decapodlabs.ai/darkmatter/'), true);
+  assert.equal(isAllowedDarkmatterExternalUrl('https://api.decapodlabs.ai/auth/github/start'), true);
+  assert.equal(isAllowedDarkmatterExternalUrl('https://checkout.stripe.com/c/pay/cs_test'), true);
+  assert.equal(isAllowedDarkmatterExternalUrl('https://billing.stripe.com/p/session/bps_test'), true);
+  assert.equal(isAllowedDarkmatterExternalUrl('http://decapodlabs.ai/darkmatter/'), false);
+  assert.equal(isAllowedDarkmatterExternalUrl('https://evil.example/darkmatter/'), false);
+  assert.equal(isAllowedDarkmatterExternalUrl('https://user:pass@decapodlabs.ai/darkmatter/'), false);
+
+  // Contributors < 1 rejected fail-closed before checkout URL activates
+  assert.equal(validateDarkmatterProSeatPlan({ repository: 'example-org/sample-repo', contributors: 0, observers: 2, cadence: 'month' }).valid, false);
+  assert.equal(buildDarkmatterProCheckoutUrl({ repository: 'example-org/sample-repo', contributors: 0, observers: 2, cadence: 'month' }), '');
+  assert.equal(buildDarkmatterProCheckoutUrl({ repository: 'example-org/sample-repo', contributors: -1, observers: 0, cadence: 'year' }), '');
+  assert.equal(buildDarkmatterProCheckoutUrl({ repository: '../escape', contributors: 2, observers: 0, cadence: 'month' }), '');
+
+  const checkoutUrl = buildDarkmatterProCheckoutUrl({
+    repository: 'example-org/sample-repo',
+    contributors: 3,
+    observers: 2,
+    cadence: 'year',
+  });
+  const parsed = new URL(checkoutUrl);
+  assert.equal(parsed.origin, 'https://decapodlabs.ai');
+  assert.equal(parsed.pathname, '/darkmatter/');
+  assert.equal(parsed.searchParams.get('repo'), 'example-org/sample-repo');
+  assert.equal(parsed.searchParams.get('contributors'), '3');
+  assert.equal(parsed.searchParams.get('observers'), '2');
+  assert.equal(parsed.searchParams.get('cadence'), 'year');
+  assert.equal(parsed.searchParams.get('source'), 'desktop');
+
+  // Contextual Pro discovery hides for verified Pro repos, air-gap, remote surface, or dismissed
+  assert.equal(shouldShowLocalProDiscovery({ surface: 'local_desktop', repoBackend: 'local', verifiedEnrolled: false, airGapEnforced: false, dismissed: false }), true);
+  assert.equal(shouldShowLocalProDiscovery({ surface: 'local_desktop', repoBackend: 'darkmatter', verifiedEnrolled: true, airGapEnforced: false, dismissed: false }), false);
+  assert.equal(shouldShowLocalProDiscovery({ surface: 'local_desktop', repoBackend: 'cloud', verifiedEnrolled: false, airGapEnforced: false, dismissed: false }), false);
+  assert.equal(shouldShowLocalProDiscovery({ surface: 'local_desktop', repoBackend: 'local', verifiedEnrolled: true, airGapEnforced: false, dismissed: false }), false);
+  assert.equal(shouldShowLocalProDiscovery({ surface: 'local_desktop', repoBackend: 'local', verifiedEnrolled: false, airGapEnforced: true, dismissed: false }), false);
+  assert.equal(shouldShowLocalProDiscovery({ surface: 'local_desktop', repoBackend: 'local', verifiedEnrolled: false, airGapEnforced: false, dismissed: true }), false);
+  assert.equal(shouldShowLocalProDiscovery({ surface: 'hosted_web', repoBackend: 'local', verifiedEnrolled: false, airGapEnforced: false, dismissed: false }), false);
+
+  // Preserves selected repo/seats/cadence across refresh/cancel, clears pending state on account switch or sign-out
+  let st = createDarkmatterProControllerState({ airGapEnforced: false });
+  st.selectedRepo = 'example-org/sample-repo';
+  st.contributors = 4;
+  st.observers = 2;
+  st.cadence = 'year';
+
+  st = reconcileDarkmatterProStatus(st, {
+    authenticated: true,
+    account: 'alice',
+    repo_backend: 'local',
+    detected_repo: 'example-org/sample-repo',
+    enrolled_repos: [],
+    detected_repo_enrolled: false,
+  });
+  assert.equal(st.contributors, 4, 'contributors preserved when signing in');
+  assert.equal(st.observers, 2, 'observers preserved when signing in');
+  assert.equal(st.cadence, 'year', 'cadence preserved when signing in');
+  assert.equal(st.detectedRepoEnrolled, false, 'never claims Pro without verified server entitlement');
+
+  // Account switch clears pending seat selection
+  st = reconcileDarkmatterProStatus(st, {
+    authenticated: true,
+    account: 'bob',
+    repo_backend: 'local',
+    detected_repo: 'example-org/sample-repo',
+    enrolled_repos: ['example-org/sample-repo'],
+    detected_repo_enrolled: true,
+  });
+  assert.equal(st.contributors, 1, 'contributors reset on account switch');
+  assert.equal(st.observers, 0, 'observers reset on account switch');
+  assert.equal(st.cadence, 'month', 'cadence reset on account switch');
+  assert.equal(st.detectedRepoEnrolled, true, 'verified entitlement recognized');
+
+  // Sign-out clears pending state and enrolled repos
+  st.contributors = 5;
+  st = reconcileDarkmatterProStatus(st, {
+    authenticated: false,
+    repo_backend: 'local',
+    detected_repo: 'example-org/sample-repo',
+    enrolled_repos: [],
+    detected_repo_enrolled: false,
+  });
+  assert.equal(st.authenticated, false);
+  assert.equal(st.contributors, 1, 'contributors cleared on sign-out');
+  assert.deepEqual(st.enrolledRepos, [], 'enrolled repos cleared on sign-out');
+
+  // Local HTTP adapter wires /api/v1/cloud/init-backend, login, and billing
+  const calls = [];
+  const adapter = createLocalHttpAdapter({
+    baseUrl: 'http://127.0.0.1:8787',
+    fetchImpl: async (url, init) => {
+      calls.push({ url, method: init?.method || 'GET', body: init?.body || null });
+      return { ok: true, status: 200, async json() { return { ok: true, backend: 'darkmatter', verified_entitlement: true }; } };
+    },
+  });
+  await adapter.startCloudLogin({ repoId: 'sample' });
+  await adapter.openCloudBillingPortal({ repoId: 'sample' });
+  await adapter.initCloudBackend({ repoId: 'sample', repository: 'example-org/sample-repo', confirm: true });
+  assert.equal(calls.length, 3);
+  assert.equal(calls[0].method, 'POST');
+  assert.ok(calls[0].url.includes('/api/v1/cloud/login?repo=sample'));
+  assert.ok(calls[1].url.includes('/api/v1/cloud/billing?repo=sample'));
+  assert.ok(calls[2].url.includes('/api/v1/cloud/init-backend?repo=sample'));
+  assert.deepEqual(JSON.parse(calls[2].body), { repository: 'example-org/sample-repo', confirm: true });
+});
+
+test('Settings -> Darkmatter Pro UI: zero auto network calls, WKWebView + browser mode, air-gap fail-closed, boundary copy', async () => {
+  const { readFileSync } = await import('node:fs');
+  const shellSrc = readFileSync(new URL('./morphogenesis/workspace_shell.js', import.meta.url), 'utf8');
+
+  // Opening Settings popover must NOT auto-invoke fetchHealth, fetchCloudStatus, startCloudLogin, or initCloudBackend
+  const renderHostStart = shellSrc.indexOf('function renderHostMenuPopover()');
+  const renderHostEnd = shellSrc.indexOf('function renderSlicePopover()', renderHostStart);
+  assert.ok(renderHostStart > 0 && renderHostEnd > renderHostStart, 'located renderHostMenuPopover');
+  const renderHostBody = shellSrc.slice(renderHostStart, renderHostEnd);
+  assert.equal(renderHostBody.includes('adapter.fetchHealth'), false, 'opening Settings must not auto-call fetchHealth');
+  assert.equal(renderHostBody.includes('adapter.fetchCloudStatus'), false, 'opening Settings must not auto-call fetchCloudStatus');
+  assert.equal(renderHostBody.includes('adapter.startCloudLogin'), false, 'opening Settings must not auto-call startCloudLogin');
+  assert.equal(renderHostBody.includes('adapter.initCloudBackend'), false, 'opening Settings must not auto-call initCloudBackend');
+
+  // Required UI copy & controls present
+  assert.ok(renderHostBody.includes('Sign in with GitHub'), 'explicit Sign in with GitHub button');
+  assert.ok(renderHostBody.includes('Refresh Status'), 'explicit Refresh Status button');
+  assert.ok(renderHostBody.includes('Review Price & Purchase Pro'), 'explicit Checkout button');
+  assert.ok(renderHostBody.includes('Enable Pro in this repo (backend = darkmatter)'), 'explicit backend activation button');
+  assert.ok(renderHostBody.includes('Manage Billing & Usage'), 'explicit billing portal button');
+  assert.ok(
+    renderHostBody.includes('Darkmatter Pro covers shared repository seats only, stays strictly separate from model/provider spend, and never enables metered model routing.'),
+    'explicit Pro vs model/provider spend separation text present'
+  );
+  assert.ok(
+    renderHostBody.includes('Final confirmed price, tax, and renewal terms are reviewed and approved on the official Stripe-backed checkout at decapodlabs.ai.'),
+    'explicit Stripe checkout disclosure without invented local prices'
+  );
+  // Both WKWebView bridge and plain browser window.open supported
+  assert.ok(shellSrc.includes('win.webkit?.messageHandlers?.openDarkmatterAccount'), 'WKWebView bridge supported');
+  assert.ok(shellSrc.includes("win.open(url, '_blank', 'noopener,noreferrer')"), 'plain browser window.open supported');
+  // Focus listener only refreshes when awaiting browser return from explicit click
+  assert.ok(shellSrc.includes('proState.awaitingBrowserReturn && !proState.loading && !proState.airGapBlocked'), 'window focus refresh gated on explicit click');
+});
