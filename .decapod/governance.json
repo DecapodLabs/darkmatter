@@ -117,6 +117,11 @@
       "id": "local-team-sharing-flight-reconcile",
       "summary": "merge: reconcile origin/main (8f64d04063f7) managed spec projections and governance journal",
       "input_digest": "sha256:5d4056deddbf49809553438b205ea628ae9fe1ed58cead4b6be3a06f0ca0fd6b"
+    },
+    {
+      "id": "local-team-sharing-flight-reviews",
+      "summary": "Bind the local disclosure reviews to the accepted Flight workspace update.",
+      "input_digest": "sha256:50d3798cb6b4c5d2c286c01f304bc96a5505df2d76998933e5661e64d716665b"
     }
   ],
   "intents": {
@@ -164,25 +169,25 @@
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/ARCHITECTURE.md",
-          "reason": "The local Settings and sharing paths remain independent of the accepted run evidence renderer and its styles.",
-          "reviewed_code_fingerprint": "8efd67d35b3d18bf464beb86dda017671a29fb4a54f020fb5ce1b711598f658e",
-          "reviewed_diff_fingerprint": "897bc68e06c99f471a912d5c4bb02724b33b85fc35e2152d1dc872fe7e3433e9",
+          "reason": "The local disclosure and combined Settings menu preserve the accepted Flight camera and native window behavior.",
+          "reviewed_code_fingerprint": "bdb73e76b010841b5ee35e83667366e7e6b1b7068f99d0d54142788fd20bd209",
+          "reviewed_diff_fingerprint": "26ee2c5ed79f90587e1437cc5638dd5dc41448fc78145c2e6ae54c3e33d9ee72",
           "spec_material_hash": "c413f90051f64e9452bd08bead97e163de31702bf53969cea0f24f68c3d36a19"
         },
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/INTERFACES.md",
-          "reason": "Local Settings, the optional sharing action, and accepted run evidence retain their existing interfaces.",
-          "reviewed_code_fingerprint": "8efd67d35b3d18bf464beb86dda017671a29fb4a54f020fb5ce1b711598f658e",
-          "reviewed_diff_fingerprint": "897bc68e06c99f471a912d5c4bb02724b33b85fc35e2152d1dc872fe7e3433e9",
-          "spec_material_hash": "d06b6dc7642f45a9c3ff109cfc01d63b50215c3fa22f7c2850f9dee9f1cd41d8"
+          "reason": "The hosted workspace explanation, explicit link and local Settings actions retain their reviewed behavior alongside Flight controls.",
+          "reviewed_code_fingerprint": "bdb73e76b010841b5ee35e83667366e7e6b1b7068f99d0d54142788fd20bd209",
+          "reviewed_diff_fingerprint": "26ee2c5ed79f90587e1437cc5638dd5dc41448fc78145c2e6ae54c3e33d9ee72",
+          "spec_material_hash": "90c69b2f74f2ab10279a0a47adc427c94ada19fdf645774e1c9378249f96f1f4"
         },
         {
           "disposition": "unchanged_with_reason",
           "path": ".decapod/managed/specs/SECURITY.md",
-          "reason": "The existing local Settings and disclosure boundaries remain distinct from run evidence. No shared context is passed to the optional link.",
-          "reviewed_code_fingerprint": "8efd67d35b3d18bf464beb86dda017671a29fb4a54f020fb5ce1b711598f658e",
-          "reviewed_diff_fingerprint": "897bc68e06c99f471a912d5c4bb02724b33b85fc35e2152d1dc872fe7e3433e9",
+          "reason": "The local menu and disclosure retain their separate action boundaries. The public URL carries no workspace context, and Flight behavior is preserved.",
+          "reviewed_code_fingerprint": "bdb73e76b010841b5ee35e83667366e7e6b1b7068f99d0d54142788fd20bd209",
+          "reviewed_diff_fingerprint": "26ee2c5ed79f90587e1437cc5638dd5dc41448fc78145c2e6ae54c3e33d9ee72",
           "spec_material_hash": "b6e817a36c922d3236c296cff210c606173b6a166f5439dbeb136fd9545fbd29"
         }
       ],
@@ -194,7 +199,7 @@
       ],
       "unknowns": [],
       "unresolved_contradictions": [],
-      "updated_at": "1797608642Z"
+      "updated_at": "1797609627Z"
     },
     "trajectory": {
       "active_boundaries": [
