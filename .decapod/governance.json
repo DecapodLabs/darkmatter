@@ -62,6 +62,11 @@
       "id": "local-team-sharing-hosted-workspace-copy",
       "summary": "Clarify that the paid plan covers access to the hosted team workspace inside the expanded explanation.",
       "input_digest": "sha256:5f6c8d0710289b6ec6bd96301d69b466d0261dc1507b9cc900eb446e78aab383"
+    },
+    {
+      "id": "local-team-sharing-terminal-reconcile",
+      "summary": "merge: reconcile origin/main (4986792f0904) managed spec projections and governance journal",
+      "input_digest": "sha256:64e35ce8f904024ceed35b8d005d4d83d2891943f87b60522df317ae77822b72"
     }
   ],
   "intents": {

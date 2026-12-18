@@ -1,5 +1,11 @@
 # Operations
 
+## Terminal release checks
+
+Before accepting changes to the terminal dependencies, verify the module checksums with `go mod verify` and review both `go.mod` and `go.sum` alongside the release script and validation workflow. The native build and Go test jobs use an offline module cache. Populate it from the pinned module graph before invoking the controller. The reviewed source digest in `.decapod/config.toml` binds all four inputs. A module change requires a new inventory review even when the proof commands are unchanged.
+
+On macOS and Linux, `internal/tui/terminal_unix_test.go` runs the fixture inside a pseudo-terminal. Verify resize, search, inspection and terminal restoration after both normal quit and interrupt. A deterministic frame alone does not exercise those paths.
+
 ## Build, packaging and runtime
 
 On Apple silicon with macOS 14 or newer, install the release using `brew install decapodlabs/tap/darkmatter` and launch `darkmatter`. The default scan root is `~/src`. The formula installs the native app alongside the command-line executable. In an interactive terminal, `startDesktopPresentation` in `cmd/darkmatter/main.go` starts the packaged Swift window from `desktop/macos/DarkmatterApp.swift`. Closing that window ends the local session. The hosted browser entry offers GitHub sign-in. Inspect desktop authentication separately before claiming parity. A sign-in alone never grants access to shared repository data. Check the client version and bundled runtime integrity with `darkmatter --version` and `darkmatter components --json`. For development, build `./cmd/darkmatter` with CGO disabled. Start `darkmatter --fixture --browser` to check loopback startup with synthetic data. For local review, use `--repo` and `--read-only`. The browser flag is an optional development path.
@@ -33,7 +39,7 @@ When a comparison looks stale, check the selected repository, commit and tree be
 
 ## Codebase Attestation
 
-- Repository signal fingerprint: `d082140553d6c19efd5a34f25cfab691a251d94d2f68baec20d9ec4905eb8b85`
-- Significant implementation surfaces: `.github/` (1 files), `README.md/` (1 files), `cmd/` (2 files), `desktop/` (1 files), `go.mod/` (1 files), `go.sum/` (1 files), `internal/` (259 files), `tests/` (2 files), `web/` (60 files)
+- Repository signal fingerprint: `e0297d6bc1136b0a24c80da5744d9cb126594a57fd930557972ac9350fd26649`
+- Significant implementation surfaces: `.github/` (1 files), `README.md/` (1 files), `cmd/` (2 files), `desktop/` (1 files), `go.mod/` (1 files), `go.sum/` (1 files), `internal/` (262 files), `tests/` (2 files), `web/` (60 files)
 - Refreshed from the current codebase by `decapod rpc --op specs.refresh`
 <!-- decapod:codebase-attestation:end -->
