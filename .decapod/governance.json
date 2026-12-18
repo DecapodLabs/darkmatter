@@ -35,6 +35,11 @@
       "id": "galaxy-first",
       "summary": "Open All Workspaces on desktop and web, including a single repository",
       "input_digest": "sha256:70bae4003d9b61c2d943171506ca3731fb2cbb4c56a2d3987f09f59080ba8dd9"
+    },
+    {
+      "id": "galaxy-extension-scope",
+      "summary": "Check connector isolation before and after selecting a workspace",
+      "input_digest": "sha256:6d92687bbc86423864ef45c22fa27cd64ba470b615201b5efb746f6c221e8965"
     }
   ],
   "intents": {
@@ -77,32 +82,32 @@
           "disposition": "unchanged_with_reason",
           "path": ".decapod/managed/specs/ARCHITECTURE.md",
           "reason": "The existing workspace shell still mounts the constellation from the existing store and adapters.",
-          "reviewed_code_fingerprint": "9ec05f75225f91e2507619c0e48f9365f1788d8a63b5dae7052312da8378d8d2",
-          "reviewed_diff_fingerprint": "becfc5424be6e8289465e64ac47acfdc2d328465a416eed9aff574a9a218cf21",
+          "reviewed_code_fingerprint": "4ba52a2cff3eec4ce3416f2509f6cd21f8ca1682e08dffabd47a890a32b5062b",
+          "reviewed_diff_fingerprint": "8cd6f58cb57500029ac58f365eaa38c5486168e92c9d11d7df2dee612cf09586",
           "spec_material_hash": "e66ab5868158a1a0a33f43044901b4e6b8fc59227954bca550b58c987b41a184"
         },
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/INTERFACES.md",
           "reason": "Specified ordinary All Workspaces launch, explicit project and perspective handling, one-project return, empty state and mounted readiness.",
-          "reviewed_code_fingerprint": "9ec05f75225f91e2507619c0e48f9365f1788d8a63b5dae7052312da8378d8d2",
-          "reviewed_diff_fingerprint": "becfc5424be6e8289465e64ac47acfdc2d328465a416eed9aff574a9a218cf21",
+          "reviewed_code_fingerprint": "4ba52a2cff3eec4ce3416f2509f6cd21f8ca1682e08dffabd47a890a32b5062b",
+          "reviewed_diff_fingerprint": "8cd6f58cb57500029ac58f365eaa38c5486168e92c9d11d7df2dee612cf09586",
           "spec_material_hash": "4920651462aae08789106c63a2b201656cc8119599d3316909487a287e9b8111"
         },
         {
           "disposition": "unchanged_with_reason",
           "path": ".decapod/managed/specs/OPERATIONS.md",
           "reason": "The entry points and launcher commands remain unchanged. This changes the initial view inside the workspace.",
-          "reviewed_code_fingerprint": "9ec05f75225f91e2507619c0e48f9365f1788d8a63b5dae7052312da8378d8d2",
-          "reviewed_diff_fingerprint": "becfc5424be6e8289465e64ac47acfdc2d328465a416eed9aff574a9a218cf21",
+          "reviewed_code_fingerprint": "4ba52a2cff3eec4ce3416f2509f6cd21f8ca1682e08dffabd47a890a32b5062b",
+          "reviewed_diff_fingerprint": "8cd6f58cb57500029ac58f365eaa38c5486168e92c9d11d7df2dee612cf09586",
           "spec_material_hash": "fcdc40e7c40f6dbb42b385f4f2ca013d2d9271744802791eaccc6e6e7153c4c3"
         },
         {
           "disposition": "unchanged_with_reason",
           "path": ".decapod/managed/specs/SECURITY.md",
           "reason": "Startup uses the available estate without an implicit mesh read or changes to identity and repository authorization.",
-          "reviewed_code_fingerprint": "9ec05f75225f91e2507619c0e48f9365f1788d8a63b5dae7052312da8378d8d2",
-          "reviewed_diff_fingerprint": "becfc5424be6e8289465e64ac47acfdc2d328465a416eed9aff574a9a218cf21",
+          "reviewed_code_fingerprint": "4ba52a2cff3eec4ce3416f2509f6cd21f8ca1682e08dffabd47a890a32b5062b",
+          "reviewed_diff_fingerprint": "8cd6f58cb57500029ac58f365eaa38c5486168e92c9d11d7df2dee612cf09586",
           "spec_material_hash": "c07ba6bb45b32e2647ecb3fc173c756a484cdaa6056dd4eded2e8fb181b8c9a2"
         }
       ],
@@ -114,16 +119,20 @@
       ],
       "unknowns": [],
       "unresolved_contradictions": [],
-      "updated_at": "1797602275Z"
+      "updated_at": "1797602801Z"
     },
     "trajectory": {
       "active_boundaries": [
         "Current claimed task and isolated work branch"
       ],
-      "artifact_hash": "sha256:72e9d887a27c2ad6ee6b409ab91f788f382550a7d7b6d4c8dfac7e4f2aa1255d",
+      "artifact_hash": "sha256:8198167c5a88fd347273a5a3acd69cbbbaefb81b936a42134ba1fe27c4aac8bc",
       "checks": [
         {
           "name": "browser-viewports",
+          "status": "passed"
+        },
+        {
+          "name": "extension-scope",
           "status": "passed"
         },
         {
@@ -152,10 +161,17 @@
             "intent_id": "intent:change_01MA4PVJT9E6BQHK52FRNGCN84",
             "kind": "trajectory_step_recorded",
             "sequence": 4
+          },
+          {
+            "detail": "trajectory:branch_01MA4PVKCN0NF1CPZE39RG6DE4",
+            "event_id": "event:5",
+            "intent_id": "intent:change_01MA4PVJT9E6BQHK52FRNGCN84",
+            "kind": "trajectory_step_recorded",
+            "sequence": 5
           }
         ],
         "knowledge_candidates": [],
-        "next_sequence": 4,
+        "next_sequence": 5,
         "schema_version": "1.1.0",
         "trajectories": {
           "branch_01MA4PVKCN0NF1CPZE39RG6DE4": {
@@ -180,6 +196,22 @@
                 ],
                 "sequence": 4,
                 "validation_findings": []
+              },
+              {
+                "action": "trajectory.record",
+                "custody_event_id": "event:5",
+                "observations": [
+                  "web/morphogenesis/workspace_wave2b.test.mjs",
+                  "The first full check found a connector test assumed implicit project selection. Confirmed the galaxy drawer requests selection and exposes no connectors. Explicitly loaded a repository before all original connector, provider, adapter, read-only and secret assertions. All six Wave 2B checks passed."
+                ],
+                "proof_refs": [
+                  "extension-scope"
+                ],
+                "scope": [
+                  "root"
+                ],
+                "sequence": 5,
+                "validation_findings": []
               }
             ]
           }
@@ -188,11 +220,13 @@
       "declared_commands": [],
       "destination": "pull request",
       "evidence": [
+        "The first full check found a connector test assumed implicit project selection. Confirmed the galaxy drawer requests selection and exposes no connectors. Explicitly loaded a repository before all original connector, provider, adapter, read-only and secret assertions. All six Wave 2B checks passed.",
         "The old desktop startup read one implicit mesh. All 16 mounted tests passed after the change. Real Chromium with synthetic adapter responses at 1440 and 390 pixels rendered a single visible galaxy canvas with three and one projects, no mesh fetch, no errors or overflow."
       ],
       "inspected_files": [
         "web/morphogenesis/superstructure_controller.js",
-        "web/morphogenesis/workspace_shell.js"
+        "web/morphogenesis/workspace_shell.js",
+        "web/morphogenesis/workspace_wave2b.test.mjs"
       ],
       "intent_id": "intent:change_01MA4PVJT9E6BQHK52FRNGCN84",
       "modified_files": [],
