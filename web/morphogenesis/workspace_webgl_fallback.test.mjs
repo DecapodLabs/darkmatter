@@ -1852,3 +1852,59 @@ test('Top-right bar places View Guide (i) next to User Avatar (no cog, no theme 
     }
   });
 });
+
+test('Hover-to-open popovers across bottom Orgs/Repos and top-bar buttons + live select/deselect toggle in Orgs', async () => {
+  await withMockBrowser({ webgl2Factory: () => createFakeWebGL2Context({ linkOk: true }) }, async ({ doc, win }) => {
+    const rootEl = doc.createElement('div');
+    doc.body.appendChild(rootEl);
+    const orgRepos = [
+      { id: 'r1', repo_key: 'r1', repository: 'alpha/one', name: 'alpha/one', organization_slug: 'alpha', organization_id: 'alpha' },
+      { id: 'r2', repo_key: 'r2', repository: 'alpha/two', name: 'alpha/two', organization_slug: 'alpha', organization_id: 'alpha' },
+      { id: 'r3', repo_key: 'r3', repository: 'beta/three', name: 'beta/three', organization_slug: 'beta', organization_id: 'beta' },
+    ];
+    const adapter = {
+      ...createPreviewAdapter(),
+      surface: 'local_desktop',
+      fetchRepositories: async () => ({ repositories: orgRepos }),
+      fetchEstate: async () => ({
+        repositories: orgRepos,
+        organizations: [
+          { id: 'alpha', slug: 'alpha', label: 'alpha', repo_count: 2 },
+          { id: 'beta', slug: 'beta', label: 'beta', repo_count: 1 },
+        ],
+      }),
+    };
+    const app = await mountWorkspace({ rootEl, adapter, theme: 'dark', repositories: orgRepos });
+    await app.booted;
+    try {
+      // 1. Hovering All Workspaces opens estate popover
+      const btnEstate = rootEl.querySelector('#btn-estate');
+      const popEstate = rootEl.querySelector('#popover-estate');
+      btnEstate.dispatchEvent({ type: 'pointerenter', pointerType: 'mouse' });
+      assert.ok(!popEstate.classList.contains('hidden'), 'hovering All Workspaces opens estate popover');
+
+      // 2. Hovering bottom Orgs button opens Organizations lens explorer
+      const orgsBtn = rootEl.querySelector('[data-lens-stat="galaxy_orgs"]');
+      const initialReposLabel = rootEl.querySelector('[data-lens-stat="galaxy_repos"]')?.textContent;
+      const popLens = rootEl.querySelector('#popover-lens-explorer');
+      assert.ok(orgsBtn, 'bottom Orgs button exists');
+      orgsBtn.dispatchEvent({ type: 'pointerenter', pointerType: 'mouse' });
+      assert.ok(!popLens.classList.contains('hidden'), 'hovering bottom Orgs button opens Organizations explorer');
+
+      // 3. Clicking an org selects it immediately (badge updates to Selected ✓, Show all appears)
+      const firstRow = popLens.querySelector('.le-row');
+      firstRow.click();
+      assert.ok(popLens.querySelector('.le-row.is-active'), 'clicking org marks row active immediately');
+      assert.ok(popLens.querySelector('[data-lens-clear-filter="true"]'), 'Show all clear button appears when org filter is active');
+
+      // 4. Clicking the SAME org again immediately deselects it and restores full repos count
+      const activeRow = popLens.querySelector('.le-row.is-active');
+      activeRow.click();
+      assert.equal(popLens.querySelector('.le-row.is-active'), null, 'clicking active org again immediately deselects it');
+      assert.equal(popLens.querySelector('[data-lens-clear-filter="true"]'), null, 'Show all button clears on deselect');
+      assert.equal(rootEl.querySelector('[data-lens-stat="galaxy_repos"]')?.textContent, initialReposLabel, 'Repos count restores to full count');
+    } finally {
+      app.destroy();
+    }
+  });
+});

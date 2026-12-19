@@ -4121,8 +4121,25 @@ export function mountWorkspace({
     return true;
   }
 
-  function openLensExplorer(spec) {
+  let lensHoverCloseTimer = null;
+  let lensExplorerPinned = false;
+  let lensOpeningFromHover = false;
+  function cancelLensHoverClose() {
+    if (lensHoverCloseTimer) { clearTimeout(lensHoverCloseTimer); lensHoverCloseTimer = null; }
+  }
+  function scheduleLensHoverClose() {
+    if (lensExplorerPinned) return;
+    cancelLensHoverClose();
+    lensHoverCloseTimer = setTimeout(() => {
+      if (!lensExplorerPinned && uiState.lensExplorerOpen) openLensExplorer(null);
+    }, 240);
+  }
+
+  function openLensExplorer(spec, { fromHover = false } = {}) {
+    const hoverTrigger = Boolean(fromHover || lensOpeningFromHover);
+    cancelLensHoverClose();
     if (!spec) {
+      lensExplorerPinned = false;
       closeAllPopovers(null);
       syncOverlayVisibility();
       return;
@@ -4131,6 +4148,12 @@ export function mountWorkspace({
       uiState.lensExplorerSpec?.key === spec.key &&
       uiState.lensExplorerSpec?.paneId === spec.paneId;
     if (sameKey) {
+      if (hoverTrigger) return;
+      if (!lensExplorerPinned) {
+        lensExplorerPinned = true;
+        return;
+      }
+      lensExplorerPinned = false;
       uiState.lensExplorerOpen = false;
       uiState.lensExplorerSpec = null;
       uiState.lensExplorerQuery = '';
@@ -4142,6 +4165,7 @@ export function mountWorkspace({
       return;
     }
     closeAllPopovers('lensExplorer');
+    lensExplorerPinned = !hoverTrigger;
     uiState.lensExplorerOpen = true;
     uiState.lensExplorerSpec = spec;
     uiState.lensExplorerQuery = '';
@@ -4183,6 +4207,15 @@ export function mountWorkspace({
         renderLensExplorer();
       });
       actions.appendChild(qBtn);
+    }
+    if (spec.clearAction) {
+      const clrBtn = el('button', 'le-filter-btn is-active', spec.clearAction.label || 'Show All');
+      clrBtn.type = 'button';
+      clrBtn.dataset.lensClearFilter = 'true';
+      clrBtn.addEventListener('click', () => {
+        spec.clearAction.onClear?.();
+      });
+      actions.appendChild(clrBtn);
     }
     const closeBtn = el('button', 'pop-close', '\u00d7');
     closeBtn.type = 'button';
@@ -4271,9 +4304,23 @@ export function mountWorkspace({
     btn.title = title || `Explore ${label}`;
     btn.setAttribute('aria-haspopup', 'dialog');
     btn.setAttribute('aria-expanded', String(isOpen));
+    btn.addEventListener('pointerenter', (ev) => {
+      if (ev?.pointerType === 'touch') return;
+      cancelLensHoverClose();
+      lensOpeningFromHover = true;
+      try {
+        onOpen({ fromHover: true });
+      } finally {
+        lensOpeningFromHover = false;
+      }
+    });
+    btn.addEventListener('pointerleave', (ev) => {
+      if (ev?.pointerType === 'touch') return;
+      scheduleLensHoverClose();
+    });
     btn.addEventListener('click', (ev) => {
       ev?.stopPropagation?.();
-      onOpen();
+      onOpen({ fromHover: false });
     });
     lensBarEl.appendChild(btn);
     return btn;
@@ -4328,48 +4375,100 @@ export function mountWorkspace({
       const selectedOrgLabel = selectedOrgObj ? (selectedOrgObj.label || selectedOrgObj.slug || selectedOrgObj.id) : '';
       const scopedRepos = activeOrgFilter ? repos.filter((r) => matchesSelectedOrg(r, activeOrgFilter)) : repos;
 
-      const buildOrgsSpec = () => ({
-        key: 'galaxy_orgs',
-        paneId: pane.paneId,
-        title: 'Organizations',
-        tone: 'accent',
-        summary: activeOrgFilter
-          ? `Filtering by ${selectedOrgLabel}. Hover any org to preview; click ${selectedOrgLabel} again to show all organizations.`
-          : 'Hover any organization to move to its cluster. Click an organization to filter repositories (click again to clear).',
-        items: orgs.map((org) => {
-          const orgKey = normOrgKey(org.slug || org.id);
-          const count = repos.filter((r) => matchesSelectedOrg(r, orgKey)).length;
-          const isSelected = Boolean(activeOrgFilter && activeOrgFilter === orgKey);
-          return {
-            title: org.label || org.slug || org.id,
-            subtitle: `${count || org.repo_count || 0} ${(count || org.repo_count || 0) === 1 ? 'repository' : 'repositories'}`,
-            badge: isSelected ? 'Selected' : 'Focus',
-            tone: isSelected ? 'ok' : 'accent',
-            isActive: isSelected,
-            keepOpen: true,
+      const clearOrgFilter = () => {
+        uiState.galaxyOrgFilter = null;
+        controller?.resetView?.();
+        for (const entry of mountedPanes.values()) {
+          const p = store.getPane(entry.paneEl?.dataset?.paneId);
+          if (p) renderPaneLensBar(entry.lensBarEl, p, entry.controller);
+        }
+        if (uiState.lensExplorerOpen && uiState.lensExplorerSpec?.key === 'galaxy_orgs') {
+          uiState.lensExplorerSpec = buildOrgsSpec();
+          renderLensExplorer();
+        } else if (uiState.lensExplorerOpen && uiState.lensExplorerSpec?.key === 'galaxy_repos') {
+          uiState.lensExplorerSpec = buildReposSpec();
+          renderLensExplorer();
+        }
+      };
+
+      const buildOrgsSpec = () => {
+        const curFilter = uiState.galaxyOrgFilter;
+        const curOrgObj = curFilter
+          ? orgs.find((o) => normOrgKey(o.slug || o.id) === curFilter || normOrgKey(o.id) === curFilter) || null
+          : null;
+        const curLabel = curOrgObj ? (curOrgObj.label || curOrgObj.slug || curOrgObj.id) : '';
+        return {
+          key: 'galaxy_orgs',
+          paneId: pane.paneId,
+          title: 'Organizations',
+          tone: 'accent',
+          clearAction: curFilter ? { label: 'Show all', onClear: clearOrgFilter } : null,
+          summary: curFilter
+            ? `Filtering by ${curLabel}. Click ${curLabel} again or Show all to clear.`
+            : 'Hover any organization to preview its cluster. Click to filter repositories (click again to deselect).',
+          items: orgs.map((org) => {
+            const orgKey = normOrgKey(org.slug || org.id);
+            const count = repos.filter((r) => matchesSelectedOrg(r, orgKey)).length;
+            const isSelected = Boolean(curFilter && curFilter === orgKey);
+            return {
+              title: org.label || org.slug || org.id,
+              subtitle: `${count || org.repo_count || 0} ${(count || org.repo_count || 0) === 1 ? 'repository' : 'repositories'}`,
+              badge: isSelected ? 'Selected \u2713' : 'Focus',
+              tone: isSelected ? 'ok' : 'accent',
+              isActive: isSelected,
+              keepOpen: true,
+              onHover: (entering) => {
+                if (entering) controller?.focusGalaxyOrg?.(org.id || org.slug);
+              },
+              onSelect: () => {
+                if (uiState.galaxyOrgFilter === orgKey) {
+                  uiState.galaxyOrgFilter = null;
+                  controller?.resetView?.();
+                } else {
+                  uiState.galaxyOrgFilter = orgKey;
+                  controller?.focusGalaxyOrg?.(org.id || org.slug);
+                }
+                for (const entry of mountedPanes.values()) {
+                  const p = store.getPane(entry.paneEl?.dataset?.paneId);
+                  if (p) renderPaneLensBar(entry.lensBarEl, p, entry.controller);
+                }
+                if (uiState.lensExplorerOpen && uiState.lensExplorerSpec?.key === 'galaxy_orgs') {
+                  uiState.lensExplorerSpec = buildOrgsSpec();
+                  renderLensExplorer();
+                }
+              },
+            };
+          }),
+        };
+      };
+
+      const buildReposSpec = () => {
+        const curFilter = uiState.galaxyOrgFilter;
+        const curOrgObj = curFilter
+          ? orgs.find((o) => normOrgKey(o.slug || o.id) === curFilter || normOrgKey(o.id) === curFilter) || null
+          : null;
+        const curLabel = curOrgObj ? (curOrgObj.label || curOrgObj.slug || curOrgObj.id) : '';
+        const curRepos = curFilter ? repos.filter((r) => matchesSelectedOrg(r, curFilter)) : repos;
+        return {
+          key: 'galaxy_repos',
+          paneId: pane.paneId,
+          title: curFilter ? `Repositories · ${curLabel}` : 'Repositories',
+          clearAction: curFilter ? { label: 'Show all', onClear: clearOrgFilter } : null,
+          summary: curFilter
+            ? `Showing repositories in ${curLabel}. Click Show all to view every organization.`
+            : 'Hover to focus a repository or click to open its architecture workspace.',
+          items: curRepos.map((r) => ({
+            title: r.repository || r.repo_key,
+            subtitle: r.head_short ? `HEAD ${r.head_short}` : 'Ready',
+            badge: liveSet.has(r.repo_key) ? 'Live' : 'Open',
+            tone: liveSet.has(r.repo_key) ? 'ok' : '',
             onHover: (entering) => {
-              if (entering) controller?.focusGalaxyOrg?.(org.id || org.slug);
+              if (entering) controller?.focusGalaxyStar?.(r.repo_key);
             },
-            onSelect: () => {
-              if (uiState.galaxyOrgFilter === orgKey) {
-                uiState.galaxyOrgFilter = null;
-                controller?.resetView?.();
-              } else {
-                uiState.galaxyOrgFilter = orgKey;
-                controller?.focusGalaxyOrg?.(org.id || org.slug);
-              }
-              for (const entry of mountedPanes.values()) {
-                const p = store.getPane(entry.paneEl?.dataset?.paneId);
-                if (p) renderPaneLensBar(entry.lensBarEl, p, entry.controller);
-              }
-              if (uiState.lensExplorerOpen && uiState.lensExplorerSpec?.key === 'galaxy_orgs') {
-                uiState.lensExplorerSpec = buildOrgsSpec();
-                renderLensExplorer();
-              }
-            },
-          };
-        }),
-      });
+            onSelect: () => activateRepositorySelection(r.repo_key, r),
+          })),
+        };
+      };
 
       lensBarEl.replaceChildren();
       lensBarEl.dataset.lens = 'galaxy';
@@ -4380,9 +4479,9 @@ export function mountWorkspace({
         tone: activeOrgFilter ? 'ok' : 'accent',
         paneId: pane.paneId,
         title: activeOrgFilter
-          ? `Filtered to ${selectedOrgLabel}. Click to switch or unclick organization.`
+          ? `Filtered to ${selectedOrgLabel}. Hover or click to switch or deselect.`
           : 'Hover organizations to focus or click to filter repositories',
-        onOpen: () => openLensExplorer(buildOrgsSpec()),
+        onOpen: (opts) => openLensExplorer(buildOrgsSpec(), opts),
       });
 
       makeLensStatBtn(lensBarEl, {
@@ -4392,24 +4491,7 @@ export function mountWorkspace({
         title: activeOrgFilter
           ? `Browse ${scopedRepos.length} ${scopedRepos.length === 1 ? 'repository' : 'repositories'} in ${selectedOrgLabel}`
           : 'Browse and dive into any repository in this constellation',
-        onOpen: () => openLensExplorer({
-          key: 'galaxy_repos',
-          paneId: pane.paneId,
-          title: activeOrgFilter ? `Repositories · ${selectedOrgLabel}` : 'Repositories',
-          summary: activeOrgFilter
-            ? `Showing repositories in ${selectedOrgLabel}. Unclick ${selectedOrgLabel} in Organizations to show all.`
-            : 'Click any repository to open its architecture workspace.',
-          items: scopedRepos.map((r) => ({
-            title: r.repository || r.repo_key,
-            subtitle: r.head_short ? `HEAD ${r.head_short}` : 'Ready',
-            badge: liveSet.has(r.repo_key) ? 'Live' : 'Open',
-            tone: liveSet.has(r.repo_key) ? 'ok' : '',
-            onHover: (entering) => {
-              if (entering) controller?.focusGalaxyStar?.(r.repo_key);
-            },
-            onSelect: () => activateRepositorySelection(r.repo_key, r),
-          })),
-        }),
+        onOpen: (opts) => openLensExplorer(buildReposSpec(), opts),
       });
 
       const activeRepos = scopedRepos.filter((r) => liveSet.has(r.repo_key) || r.recently_updated);
@@ -12968,6 +13050,70 @@ export function mountWorkspace({
         openViewGuide(true, { pinned: true });
       }
     });
+  }
+
+  if (popoverLensExplorer) {
+    listen(popoverLensExplorer, 'pointerenter', () => cancelLensHoverClose());
+    listen(popoverLensExplorer, 'pointerleave', (ev) => {
+      if (ev?.pointerType === 'touch') return;
+      scheduleLensHoverClose();
+    });
+  }
+
+  function wireHoverPopover(triggerEl, popoverEl, isOpenFn, openFn, closeFn) {
+    if (!triggerEl || !popoverEl) return;
+    let hoverTimer = null;
+    let openedByHover = false;
+    const cancel = () => { if (hoverTimer) { clearTimeout(hoverTimer); hoverTimer = null; } };
+    const scheduleClose = () => {
+      if (!openedByHover) return;
+      cancel();
+      hoverTimer = setTimeout(() => {
+        if (openedByHover && isOpenFn()) {
+          openedByHover = false;
+          closeFn();
+        }
+      }, 240);
+    };
+    listen(triggerEl, 'pointerenter', (ev) => {
+      if (ev?.pointerType === 'touch') return;
+      cancel();
+      if (!isOpenFn()) {
+        openedByHover = true;
+        openFn();
+      }
+    });
+    listen(triggerEl, 'pointerleave', (ev) => {
+      if (ev?.pointerType === 'touch') return;
+      scheduleClose();
+    });
+    listen(triggerEl, 'click', () => {
+      cancel();
+      openedByHover = false;
+    });
+    listen(popoverEl, 'pointerenter', () => cancel());
+    listen(popoverEl, 'pointerleave', (ev) => {
+      if (ev?.pointerType === 'touch') return;
+      scheduleClose();
+    });
+  }
+
+  wireHoverPopover(btnEstate, popoverEstate, () => uiState.estateOpen, () => openEstateMenu(true), () => openEstateMenu(false));
+  wireHoverPopover(btnViewLayers, popoverViewLayers, () => uiState.viewLayersOpen, () => openViewLayers(true), () => openViewLayers(false));
+  wireHoverPopover(btnCameraPresets, popoverCameraPresets, () => uiState.cameraPresetsOpen, () => openCameraPresets(true), () => openCameraPresets(false));
+  if (btnStashedTray && popoverStashedTray) {
+    wireHoverPopover(btnStashedTray, popoverStashedTray, () => uiState.stashedTrayOpen, () => {
+      closeAllPopovers('stashedTray');
+      uiState.stashedTrayOpen = true;
+      renderStashedTray();
+      syncOverlayVisibility();
+    }, () => {
+      uiState.stashedTrayOpen = false;
+      syncOverlayVisibility();
+    });
+  }
+  if (btnHostMenu && popoverHostMenu && adapter?.openSettingsOnAvatarClick !== true) {
+    wireHoverPopover(btnHostMenu, popoverHostMenu, () => uiState.hostMenuOpen, () => openHostMenu(true), () => openHostMenu(false));
   }
 
 
