@@ -36,6 +36,11 @@
       "id": "cp-dm-77-pins",
       "summary": "Pin Pincher v0.5.0, Amnion v0.4.1, and Decapod v0.196.1 and verify packaged runtime (#77)",
       "input_digest": "sha256:6e92758946f2f632415600d0f5391818800bb053352eee2a98148dfe26a936af"
+    },
+    {
+      "id": "cp-dm-77-digest",
+      "summary": "Reconcile reviewed_sources_digest in .decapod/config.toml for scripts/build-release.sh #77 pin update",
+      "input_digest": "sha256:9be8355ad5ef75ad1ce58cb13820a015fa703d39bcc8485ba46cd6fb0f723d47"
     }
   ],
   "intents": {
@@ -79,33 +84,33 @@
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/ARCHITECTURE.md",
-          "reason": "Updated runtime bundle pin architecture for Pincher 0.5.0, Amnion 0.4.1, and Decapod 0.196.1 (#77)",
+          "reason": "Re-reviewed after reconciling reviewed_sources_digest for #77 release pin update",
           "reviewed_code_fingerprint": "54208f7615fcc0155b815a64ab7019c8cb19960f11319c541c4ff739bd89251d",
-          "reviewed_diff_fingerprint": "7825a4a7aa57a8f85fb9254f72a84abda7089ed24f805211c70eb7e0c009fb68",
+          "reviewed_diff_fingerprint": "85f445cbbd09fd17bdb5bf13049c1c046cf10d90a1f29a614b48023fb223a3c6",
           "spec_material_hash": "d601045c6532fbb52731a0a6b84eaf9eb8439d84aa6d413acc9030d40cf0808e"
         },
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/INTERFACES.md",
-          "reason": "Updated runtime freshness contract for Pincher 0.5.0, Amnion 0.4.1, and Decapod 0.196.1 (#77)",
+          "reason": "Re-reviewed after reconciling reviewed_sources_digest for #77 release pin update",
           "reviewed_code_fingerprint": "54208f7615fcc0155b815a64ab7019c8cb19960f11319c541c4ff739bd89251d",
-          "reviewed_diff_fingerprint": "7825a4a7aa57a8f85fb9254f72a84abda7089ed24f805211c70eb7e0c009fb68",
+          "reviewed_diff_fingerprint": "85f445cbbd09fd17bdb5bf13049c1c046cf10d90a1f29a614b48023fb223a3c6",
           "spec_material_hash": "24b912a0a8c7f8dc4e56589ab0cc3a6deaa74c4c8fd81432a757ffc704b46452"
         },
         {
           "disposition": "unchanged_with_reason",
           "path": ".decapod/managed/specs/OPERATIONS.md",
-          "reason": "Release packaging procedure unchanged with exact semver+SHA pins (#77)",
+          "reason": "No operational regression from #77 release pin digest reconciliation",
           "reviewed_code_fingerprint": "54208f7615fcc0155b815a64ab7019c8cb19960f11319c541c4ff739bd89251d",
-          "reviewed_diff_fingerprint": "7825a4a7aa57a8f85fb9254f72a84abda7089ed24f805211c70eb7e0c009fb68",
+          "reviewed_diff_fingerprint": "85f445cbbd09fd17bdb5bf13049c1c046cf10d90a1f29a614b48023fb223a3c6",
           "spec_material_hash": "7e323c18717ca73ac31abb269d31dde138c465c64308ee2523120db8dd9c5e4c"
         },
         {
           "disposition": "unchanged_with_reason",
           "path": ".decapod/managed/specs/SECURITY.md",
-          "reason": "Bundle SHA-256 verification and unauthorized repo fail-closed boundaries preserved (#77)",
+          "reason": "No security regression from #77 release pin digest reconciliation",
           "reviewed_code_fingerprint": "54208f7615fcc0155b815a64ab7019c8cb19960f11319c541c4ff739bd89251d",
-          "reviewed_diff_fingerprint": "7825a4a7aa57a8f85fb9254f72a84abda7089ed24f805211c70eb7e0c009fb68",
+          "reviewed_diff_fingerprint": "85f445cbbd09fd17bdb5bf13049c1c046cf10d90a1f29a614b48023fb223a3c6",
           "spec_material_hash": "7dc61dc96a51fb40960b17c8494ae4f9f085d62865d7c8d8f19d3f7c7d3e5ce4"
         }
       ],
@@ -117,7 +122,7 @@
       ],
       "unknowns": [],
       "unresolved_contradictions": [],
-      "updated_at": "1797692436Z"
+      "updated_at": "1797692647Z"
     },
     "trajectory": {
       "active_boundaries": [
