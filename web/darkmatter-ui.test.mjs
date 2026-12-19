@@ -10680,3 +10680,49 @@ test('Observer read-only banner (#58), contextual unavailable-action guidance (#
   assert.equal(calls.length, 1);
   assert.ok(calls[0].url.includes('/api/v1/cloud/access-request'));
 });
+
+test('#88-#93 precision craft pass: CSS brace balance, semantic control tokens, AA contrast, focus ring, overlay geometry, and narrow-viewport restraint', () => {
+  const cssFiles = [
+    'web/morphogenesis/workspace.css',
+    'web/morphogenesis/superstructure.css',
+    'web/darkmatter-ui.css',
+    'web/standalone.css',
+  ];
+  for (const rel of cssFiles) {
+    const src = fs.readFileSync(new URL(`../${rel}`, import.meta.url), 'utf8');
+    let depth = 0;
+    for (const ch of src) {
+      if (ch === '{') depth += 1;
+      else if (ch === '}') depth -= 1;
+      assert.ok(depth >= 0, `${rel} must never have unmatched closing brace`);
+    }
+    assert.equal(depth, 0, `${rel} must have balanced braces (prevents swallowed Settings/Appearance rules)`);
+    assert.ok(!src.includes('\u2014'), `${rel} must contain zero U+2014 em-dashes`);
+  }
+
+  const wsCss = fs.readFileSync(new URL('./morphogenesis/workspace.css', import.meta.url), 'utf8');
+
+  // #89 Semantic colors and control-state tokens in both dark and light themes
+  for (const token of ['--on-accent:', '--accent-text:', '--focus-ring:', '--control-bg:', '--control-bg-hover:', '--control-h-sm:', '--control-h-md:']) {
+    const matches = wsCss.match(new RegExp(token.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'g')) || [];
+    assert.ok(matches.length >= 2, `workspace.css must define ${token} in both dark and light themes (found ${matches.length})`);
+  }
+  assert.ok(wsCss.includes('--on-accent: #06141a;'), 'dark theme --on-accent must use dark ink for WCAG AA contrast on bright teal');
+  assert.ok(wsCss.includes('--accent-text: #0a5f5e;'), 'light theme --accent-text must meet WCAG AA contrast on light surfaces');
+  assert.ok(wsCss.includes('.workspace-app :is(button, a, select, input, textarea, [tabindex]):focus-visible'), 'universal keyboard :focus-visible ring required');
+  assert.ok(!wsCss.includes('.workspace-app .dm-render-fallback-btn.is-active {\n  background: var(--accent, #6366f1);\n  border-color: var(--accent, #6366f1);\n  color: #ffffff;'), 'active fallback button must not hardcode low-contrast white on teal');
+
+  // #89/#90 Orphaned .amnion-mic-trigger unified in workspace.css with matching 32px pill geometry
+  assert.ok(wsCss.includes('.workspace-app .amnion-mic-trigger {'), '.amnion-mic-trigger must be styled in workspace.css');
+  assert.ok(wsCss.includes('font-variant-numeric: tabular-nums;'), 'workspace.css must enable tabular-nums for optical alignment');
+
+  // #91 Popovers, Settings modal, and Appearance controls are top-level rules (not nested inside another selector)
+  assert.ok(wsCss.includes('}\n\n/* Top-Right User Avatar Button & Account Popup */'), 'popover block before Account Popup must be closed');
+  assert.ok(wsCss.includes('.dm-settings-modal {'), 'Settings modal layout rule present');
+  assert.ok(wsCss.includes('.dm-appearance-opt {'), 'Appearance segmented control rule present');
+  assert.ok(wsCss.includes('.workspace-app .dm-render-fallback {\n  position: absolute;\n  inset: 0;\n  padding-top: 64px;'), 'fallback banner must clear floating topbar pills');
+
+  // #90/#92 Narrow-viewport restraint
+  assert.ok(wsCss.includes('@media (max-width: 520px)'), 'narrow mobile media query present');
+  assert.ok(wsCss.includes('.workspace-app .pill-top-right .dm-pro-discovery-pill {\n    display: none;'), 'narrow mobile hides competing Pro pill in topbar');
+});

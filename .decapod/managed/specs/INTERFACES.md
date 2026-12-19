@@ -1,5 +1,11 @@
 # Interfaces
 
+## Precision UX Craft Tokens, Overlays & Regression Harness (#88-#93)
+
+- **`web/morphogenesis/workspace.css`**: Exposes semantic control-state custom properties (`--on-accent`, `--accent-text`, `--focus-ring`, `--focus-ring-soft`, `--control-bg`, `--control-bg-hover`, `--control-h-sm`, `--control-h-md`, `--radius-control`, `--radius-panel`, `--radius-pill`) across both `.workspace-app[data-theme="dark"]` and `[data-theme="light"]`, universal `:focus-visible` outlines, unified `.amnion-mic-trigger` pill styling, balanced top-level `.dm-account-pop-*`, `.dm-appearance-*`, and `.dm-settings-modal` rules, `padding-top: 64px` topbar clearance on `.dm-render-fallback`, and `@media (max-width: 680px)` / `(max-width: 520px)` narrow-viewport rules.
+- **`web/darkmatter-ui.test.mjs`**: Permanent `#88-#93` regression test asserting CSS brace balance across all 4 stylesheets, zero `U+2014` em-dashes, dual-theme semantic tokens, WCAG AA contrast tokens, universal `:focus-visible`, top-level Settings/Appearance rules, and narrow-viewport restraint.
+- **`scripts/ux-craft-qualify.mjs`**: Reproducible headless-Chrome CDP visual baseline and computed-style DOM audit runner against deterministic `-fixture` loopback servers.
+
 ## Packaged Runtime Pins Contract (#77)
 
 - **`scripts/check-runtime-freshness.sh`**: Enforces exact semver + 40-char commit SHA pins for `PINCHER_VERSION=0.5.0`, `AMNION_VERSION=0.4.1`, and `DECAPOD_VERSION=0.196.1` (exiting `0` with `status: "ok"` when fresh, or `2` with `status: "blocked"` on drift/unqualified refs).
@@ -119,7 +125,7 @@ Inspection frames in `web/morphogenesis/workspace_substrate.js` belong to a repo
 
 ## Codebase Attestation
 
-- Repository signal fingerprint: `54208f7615fcc0155b815a64ab7019c8cb19960f11319c541c4ff739bd89251d`
+- Repository signal fingerprint: `c3284f1a50aa3ac8fc7ecd84c4da1958fa64570394fcf856c61627dcfe4532d7`
 - Significant implementation surfaces: `.github/` (1 files), `README.md/` (1 files), `cmd/` (3 files), `desktop/` (1 files), `go.mod/` (1 files), `go.sum/` (1 files), `internal/` (269 files), `tests/` (2 files), `web/` (64 files)
 - Refreshed from the current codebase by `decapod rpc --op specs.refresh`
 <!-- decapod:codebase-attestation:end -->
