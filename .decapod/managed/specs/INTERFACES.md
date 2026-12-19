@@ -100,7 +100,7 @@ Inspection frames in `web/morphogenesis/workspace_substrate.js` belong to a repo
 
 ## Codebase Attestation
 
-- Repository signal fingerprint: `9d118d99d551af545185ec9b009a2def9f3b1505ac70a0c5099e5017f9ec6aed`
+- Repository signal fingerprint: `c159bfff68068c6b7a589317cc3d9427e710e31caa1060bc19f06c9f87d5f5a8`
 - Significant implementation surfaces: `.github/` (1 files), `README.md/` (1 files), `cmd/` (3 files), `desktop/` (1 files), `go.mod/` (1 files), `go.sum/` (1 files), `internal/` (268 files), `tests/` (2 files), `web/` (63 files)
 - Refreshed from the current codebase by `decapod rpc --op specs.refresh`
 <!-- decapod:codebase-attestation:end -->
@@ -137,3 +137,8 @@ The desktop Settings panel groups local folder and appearance actions, session f
   - `C` -> `#amnion-horizon.is-compact` + `#dm-amnion-expand-btn` (`⤢`); `⌘+C` -> expanded `#amnion-horizon`; `V` -> voice (`#btn-amnion-mic`, `#dm-amnion-inline-mic`); `⌘+V` -> Live Call (`#dm-live-call-pill`); `⌘+1..9` / `⌘+Space` / `⌘+0` -> `#amnion-active-thread-badge` & `#dm-amnion-thread-pill`; `Shift+V` -> View Layers.
 - **Adapter Hooks:** `store.adapter.dispatchAmnionIntent({ repo, prompt, source, thread_index, parent_intent_id, spatial_context, active_threads })` and optional `store.adapter.synthesizeSpeechONNX(text)`.
 - **Regression Proof:** `web/morphogenesis/workspace_webgl_fallback.test.mjs` (`587/587` tests passing across `web/morphogenesis/*.test.mjs` and `web/*.test.mjs`, enforcing zero `localStorage`, zero hardcoded `/api/...`, and zero U+2014 em-dashes).
+
+## Hover-to-Open & Clear-Filter DOM Contracts
+
+- **`[data-lens-clear-filter="true"]`:** Rendered in `#popover-lens-explorer` header (`Show all`) whenever an organization filter is active in `Organizations` or `Repositories`.
+- **Regression proof:** `web/morphogenesis/workspace_webgl_fallback.test.mjs` (`589/589` tests passing) verifies hover-open on `#btn-estate` and `[data-lens-stat="galaxy_orgs"]`, immediate `Selected ✓` + `Show all` on first click, and immediate deselection + repo count restoration on second click.

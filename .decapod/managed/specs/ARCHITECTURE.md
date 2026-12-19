@@ -117,7 +117,7 @@ A single `sharedAccessCoordinator` instance feeds the persistent Observer banner
 
 ## Codebase Attestation
 
-- Repository signal fingerprint: `9d118d99d551af545185ec9b009a2def9f3b1505ac70a0c5099e5017f9ec6aed`
+- Repository signal fingerprint: `c159bfff68068c6b7a589317cc3d9427e710e31caa1060bc19f06c9f87d5f5a8`
 - Significant implementation surfaces: `.github/` (1 files), `README.md/` (1 files), `cmd/` (3 files), `desktop/` (1 files), `go.mod/` (1 files), `go.sum/` (1 files), `internal/` (268 files), `tests/` (2 files), `web/` (63 files)
 - Refreshed from the current codebase by `decapod rpc --op specs.refresh`
 <!-- decapod:codebase-attestation:end -->
@@ -158,3 +158,10 @@ The shell delegates target cycling to the active mesh controller. It ranks proje
   - Hardens `SpeechRecognition` lifecycle (`rec.lang`, `rec.interimResults = true`, Safari interim capture on `onend`, `describeSpeechError`) and adds `speakReply()` preferring `store.adapter.synthesizeSpeechONNX` before falling back to `window.speechSynthesis`.
   - Moves View Layers shortcut to `Shift+V` and places `C`, `⌘C`, `V`, `⌘V`, `⌘1-⌘9`, and `⌘Space` at the top of `renderShortcutsModal()`.
 - **`web/morphogenesis/workspace.css`:** Adds `.amnion-horizon.is-compact`, `.dm-thread-badge`, `.dm-live-call-pill`, `.dm-stashed-slot`, and viewport clamping for bottom popovers.
+
+## Hover-Bridge Popover & Live Org Filter Architecture
+
+- **`web/morphogenesis/workspace_shell.js`:**
+  - Adds `wireHoverPopover(triggerEl, popoverEl, isOpenFn, openFn, closeFn)` for `#btn-estate`, `#btn-view-layers`, `#btn-camera-presets`, `#btn-stashed-tray`, and `#btn-host-menu` (respecting `pointerType !== 'touch'` and `adapter?.openSettingsOnAvatarClick`).
+  - Adds `lensHoverCloseTimer`, `lensExplorerPinned`, and `lensOpeningFromHover` in `makeLensStatBtn` / `openLensExplorer` / `popoverLensExplorer` so all bottom lens-bar chips open on hover and pin/toggle on click.
+  - Reads `uiState.galaxyOrgFilter` live inside `buildOrgsSpec()` and `buildReposSpec()` and wires `spec.clearAction` (`[data-lens-clear-filter="true"]`) to `clearOrgFilter()`.

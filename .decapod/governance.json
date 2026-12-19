@@ -1,7 +1,7 @@
 {
   "schema_version": "1.0.0",
   "baseline": {
-    "accepted_commit": "144507c1b885f2302e13b2658dd2e0972ed6c351",
+    "accepted_commit": "e52ab077d02ff03f516c0f976a94e2cbdb9ecb56",
     "unresolved": {
       "claim:client-readiness": {
         "falsifier": "Any failed command, missing required coverage, private payload or misrepresented preview",
@@ -17,19 +17,19 @@
     }
   },
   "change": {
-    "id": "change_01MA5S1F7D1GEZQ9QGSHYA8M9D",
-    "base_commit": "144507c1b885f2302e13b2658dd2e0972ed6c351",
+    "id": "change_01MA5V1ZB4MK38KBYF1XW1E4Z8",
+    "base_commit": "e52ab077d02ff03f516c0f976a94e2cbdb9ecb56",
     "target_base": "origin/main"
   },
   "checkpoints": [
     {
-      "id": "chk-darkmatter-64-final",
-      "summary": "Single clean checkpointed commit for #64 Threaded Agent Streams, Thread 0, C/V/Cmd+C/Cmd+V Live Call, and Spatial Prompt Context",
-      "input_digest": "sha256:57d1675c1722ab807288bbfe912cf89850caddb6aa5fe8ed812accc52ca03054"
+      "id": "chk-darkmatter-hover",
+      "summary": "Hover-to-open popovers and live org select/deselect toggle (589/589 tests)",
+      "input_digest": "sha256:1958a4e7083fa5f9a860a9542498421fc296096519702164bec8a18a6e9117c0"
     }
   ],
   "intents": {
-    "intent:change_01MA5S1F7D1GEZQ9QGSHYA8M9D": {
+    "intent:change_01MA5V1ZB4MK38KBYF1XW1E4Z8": {
       "acceptance_criteria": [],
       "assumptions": [],
       "boundaries": [
@@ -39,14 +39,14 @@
         "root"
       ],
       "created_sequence": 1,
-      "id": "intent:change_01MA5S1F7D1GEZQ9QGSHYA8M9D",
+      "id": "intent:change_01MA5V1ZB4MK38KBYF1XW1E4Z8",
       "instruction_origin": {
         "source_ref": "caller:unverified"
       },
       "out_of_scope": [],
       "proof_requirements": [],
-      "raw_intent": "Implement C=Chat, V=Voice (hold/latch), Cmd+V Live Call (ONNX TTS hook), audio reliability fixes, and bottom popover polish (#64)",
-      "refined_intent": "Implement C=Chat, V=Voice (hold/latch), Cmd+V Live Call (ONNX TTS hook), audio reliability fixes, and bottom popover polish (#64)",
+      "raw_intent": "Hover-to-open popovers across bottom Orgs/Repos and dock/top-bar buttons",
+      "refined_intent": "Hover-to-open popovers across bottom Orgs/Repos and dock/top-bar buttons",
       "status": "refined",
       "updated_sequence": 3
     }
@@ -59,7 +59,7 @@
       },
       "deferred_questions": [],
       "human_questions": [],
-      "intent": "Implement C=Chat, V=Voice (hold/latch), Cmd+V Live Call (ONNX TTS hook), audio reliability fixes, and bottom popover polish (#64)",
+      "intent": "Hover-to-open popovers across bottom Orgs/Repos and dock/top-bar buttons",
       "phases": [],
       "proof_hooks": [
         "decapod validate"
@@ -69,64 +69,64 @@
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/ARCHITECTURE.md",
-          "reason": "Verified against final #64 tree (C/Cmd+C, V/Cmd+V Live Call, Cmd+1..9/Cmd+Space Threaded Agent Streams, Thread 0, spatial prompt context, Settings Voice mode)",
-          "reviewed_code_fingerprint": "9d118d99d551af545185ec9b009a2def9f3b1505ac70a0c5099e5017f9ec6aed",
-          "reviewed_diff_fingerprint": "97327da9b349b86f99734c0d7a8af39973343505ba0ff7c21f46466aff302bd0",
-          "spec_material_hash": "5602cbc6797c83ecb145a6550ad0e56dc8556e9500a02436fcaecbbfe0792ffd"
+          "reason": "Verified hover-to-open popovers across bottom Orgs/Repos and top/dock buttons + live org select/deselect toggle (589/589 tests passing)",
+          "reviewed_code_fingerprint": "c159bfff68068c6b7a589317cc3d9427e710e31caa1060bc19f06c9f87d5f5a8",
+          "reviewed_diff_fingerprint": "84cbe4c912ef98261e319ba5e65be185f3a23171adc7c81e1f83785122c6d1d8",
+          "spec_material_hash": "a2cb10666eaa848c17bfa6e624a3cd62007e1bab0400f9590a879943feff65cd"
         },
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/INTERFACES.md",
-          "reason": "Verified against final #64 tree (C/Cmd+C, V/Cmd+V Live Call, Cmd+1..9/Cmd+Space Threaded Agent Streams, Thread 0, spatial prompt context, Settings Voice mode)",
-          "reviewed_code_fingerprint": "9d118d99d551af545185ec9b009a2def9f3b1505ac70a0c5099e5017f9ec6aed",
-          "reviewed_diff_fingerprint": "97327da9b349b86f99734c0d7a8af39973343505ba0ff7c21f46466aff302bd0",
-          "spec_material_hash": "544582ca79890e6e754da5d5fb529336a74e70895b55a563e91e8584348fecde"
+          "reason": "Verified hover-to-open popovers across bottom Orgs/Repos and top/dock buttons + live org select/deselect toggle (589/589 tests passing)",
+          "reviewed_code_fingerprint": "c159bfff68068c6b7a589317cc3d9427e710e31caa1060bc19f06c9f87d5f5a8",
+          "reviewed_diff_fingerprint": "84cbe4c912ef98261e319ba5e65be185f3a23171adc7c81e1f83785122c6d1d8",
+          "spec_material_hash": "fb1d3ea3026ecaea20442d31cffae823677d4ebbdc397c2464bc6515492a1102"
         },
         {
           "disposition": "unchanged_with_reason",
           "path": ".decapod/managed/specs/OPERATIONS.md",
-          "reason": "Client-side UX and adapter hook additions do not alter daemonless server operations",
-          "reviewed_code_fingerprint": "9d118d99d551af545185ec9b009a2def9f3b1505ac70a0c5099e5017f9ec6aed",
-          "reviewed_diff_fingerprint": "97327da9b349b86f99734c0d7a8af39973343505ba0ff7c21f46466aff302bd0",
+          "reason": "Client-side UX polish does not alter server operations",
+          "reviewed_code_fingerprint": "c159bfff68068c6b7a589317cc3d9427e710e31caa1060bc19f06c9f87d5f5a8",
+          "reviewed_diff_fingerprint": "84cbe4c912ef98261e319ba5e65be185f3a23171adc7c81e1f83785122c6d1d8",
           "spec_material_hash": "7e323c18717ca73ac31abb269d31dde138c465c64308ee2523120db8dd9c5e4c"
         },
         {
           "disposition": "unchanged_with_reason",
           "path": ".decapod/managed/specs/SECURITY.md",
-          "reason": "Verified zero new credentials, storage, or API boundaries; zero localStorage and fail-closed shared frontend hygiene",
-          "reviewed_code_fingerprint": "9d118d99d551af545185ec9b009a2def9f3b1505ac70a0c5099e5017f9ec6aed",
-          "reviewed_diff_fingerprint": "97327da9b349b86f99734c0d7a8af39973343505ba0ff7c21f46466aff302bd0",
+          "reason": "UI hover/toggle interactions add no credentials, storage, or API surfaces",
+          "reviewed_code_fingerprint": "c159bfff68068c6b7a589317cc3d9427e710e31caa1060bc19f06c9f87d5f5a8",
+          "reviewed_diff_fingerprint": "84cbe4c912ef98261e319ba5e65be185f3a23171adc7c81e1f83785122c6d1d8",
           "spec_material_hash": "7dc61dc96a51fb40960b17c8494ae4f9f085d62865d7c8d8f19d3f7c7d3e5ce4"
         }
       ],
       "state": "APPROVED",
       "stop_conditions": [],
-      "title": "Implement C=Chat, V=Voice (hold/latch), Cmd+V Live Call (ONNX TTS hook), audio reliability fixes, and bottom popover polish (#64)",
+      "title": "Hover-to-open popovers across bottom Orgs/Repos and dock/top-bar buttons",
       "todo_ids": [
-        "feat_01ma5nyrm5xnnqk7"
+        "docs_01ma5v1c3dhrv84h"
       ],
       "unknowns": [],
       "unresolved_contradictions": [],
-      "updated_at": "1797637857Z"
+      "updated_at": "1797640208Z"
     },
     "trajectory": {
       "active_boundaries": [
         "Current claimed task and isolated work branch"
       ],
-      "artifact_hash": "sha256:fdd77a4329df9e50b9a3350de73cd6151880352bd482ecbe2b2f5a35576b7c99",
+      "artifact_hash": "sha256:0b13291a1a8cc9020a4bab1e6a2ad118b1eb0d7e89712fac40a12193ca220147",
       "checks": [],
       "current_phase": "intent",
       "custody": {
         "events": [
           {
             "event_id": "event:2",
-            "intent_id": "intent:change_01MA5S1F7D1GEZQ9QGSHYA8M9D",
+            "intent_id": "intent:change_01MA5V1ZB4MK38KBYF1XW1E4Z8",
             "kind": "created",
             "sequence": 2
           },
           {
             "event_id": "event:3",
-            "intent_id": "intent:change_01MA5S1F7D1GEZQ9QGSHYA8M9D",
+            "intent_id": "intent:change_01MA5V1ZB4MK38KBYF1XW1E4Z8",
             "kind": "refined",
             "sequence": 3
           }
@@ -140,7 +140,7 @@
       "destination": "pull request",
       "evidence": [],
       "inspected_files": [],
-      "intent_id": "intent:change_01MA5S1F7D1GEZQ9QGSHYA8M9D",
+      "intent_id": "intent:change_01MA5V1ZB4MK38KBYF1XW1E4Z8",
       "modified_files": [],
       "next_transitions": [
         "Refine plan and declare falsifiable checks"
@@ -148,10 +148,10 @@
       "repo_scope": [
         "root"
       ],
-      "run_id": "branch_01MA5S1FAK21AWTSC2SPKCYBP3",
+      "run_id": "branch_01MA5V1ZEKHRAH2540RS8WYD86",
       "schema_version": "1.1.0",
       "shortcut_risk_signals": [],
-      "task_id": "feat_01ma5nyrm5xnnqk7",
+      "task_id": "docs_01ma5v1c3dhrv84h",
       "tool_calls": [],
       "unresolved_assumptions": []
     }

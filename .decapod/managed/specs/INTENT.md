@@ -64,7 +64,7 @@ When an Observer or a user lacking a required capability activates a restricted 
 
 ## Codebase Attestation
 
-- Repository signal fingerprint: `9d118d99d551af545185ec9b009a2def9f3b1505ac70a0c5099e5017f9ec6aed`
+- Repository signal fingerprint: `c159bfff68068c6b7a589317cc3d9427e710e31caa1060bc19f06c9f87d5f5a8`
 - Significant implementation surfaces: `.github/` (1 files), `README.md/` (1 files), `cmd/` (3 files), `desktop/` (1 files), `go.mod/` (1 files), `go.sum/` (1 files), `internal/` (268 files), `tests/` (2 files), `web/` (63 files)
 - Refreshed from the current codebase by `decapod rpc --op specs.refresh`
 <!-- decapod:codebase-attestation:end -->
@@ -99,3 +99,8 @@ When an Observer or a user lacking a required capability activates a restricted 
 - **Threaded Agent Streams (`#1..#9`) & Thread 0:** `⌘+1..9` targets a specific buffered agent stream directly (lighting up `#N · <thread title>` beside the mic pill without disturbing the 3D canvas), `⌘+Space` cycles linearly through streams (`#1 -> #2 -> ... -> Thread 0`), and `⌘+0` returns to **Thread 0**, the master orchestrator stream that carries visibility into all active threaded agent streams.
 - **Spatial selection as prompt parameters:** Zooming into and selecting an org, repository, or component/module automatically attaches structured `spatial_context` (`org`, `repo`, `component`) to every dispatched prompt so users never need to repeat the repository name.
 - **Audio reliability & bottom popover polish:** Fixes browser `SpeechRecognition` (`rec.lang`, `interimResults = true`, Safari `onend` interim transcript dispatch, actionable `onerror` messages) and clamps bottom popovers (`workspace.css`) cleanly within the viewport.
+
+## Hover-to-Open Popovers & Live Select/Deselect Org Filter
+
+- **Universal hover-to-open popovers:** Hovering any bottom lens-bar chip (`Orgs`, `Repos`, and view telemetry chips) or top/dock popover button (`All Workspaces`, `View Guide`, `View Layers`, `Camera Presets`, `Stashed Activity Tray`, and `User Avatar` menu) opens its popover smoothly with a 240ms hover-bridge so moving into the popover keeps it open, while clicking pins/toggles it.
+- **Intuitive select & deselect in `Organizations`:** Fixes stale closure state in `buildOrgsSpec()` so clicking an org immediately highlights `Selected ✓`, narrows `Repos`, and surfaces a one-click `Show all` reset button in both `Organizations` and `Repositories` headers; clicking the selected org again immediately deselects it and restores all repositories.
