@@ -2060,6 +2060,7 @@ export function mountWorkspace({
     stashedTrayOpen: false,
     stashedTrayPinned: false,
     stashedIntents: [],
+    pinnedAmnionContext: [],
     amnionRouting: {
       repo_id: '',
       orchestrator_policy: 'primary_first',
@@ -11647,15 +11648,19 @@ export function mountWorkspace({
   }
 
   function currentRoutingRepoKey() {
-    return String(store.activeRepoId || store.model?.repoId || 'workspace').trim() || 'workspace';
+    // Empty string represents unselected All Workspaces (estate) scope; never fabricate a "workspace" repo ID (#76/#942).
+    return String(store.activeRepoId || store.model?.repoId || '').trim();
   }
 
   function buildSpatialPromptContext() {
     const repoKey = currentRoutingRepoKey();
     const org = String(uiState.galaxyOrgFilter || store.activeRepo?.org || store.activeRepo?.owner || '').trim();
     const repoName = String(
-      store.activeRepo?.full_name || store.activeRepo?.name || (repoKey !== 'workspace' ? repoKey : '')
+      store.activeRepo?.full_name || store.activeRepo?.name || repoKey
     ).trim();
+    const pane = typeof store.getActivePane === 'function' ? store.getActivePane() : null;
+    const isHistorical = Boolean(pane?.epochId);
+    const revision = String(pane?.epochId || store.model?.headSha || store.activeRepo?.head_sha || '').trim();
     const rec = store.selectedRecord || null;
     const component = rec
       ? {
@@ -11665,16 +11670,82 @@ export function mountWorkspace({
           path: String(rec.source_path || rec.path || ''),
         }
       : null;
+    const rawLine = Number(rec?.line || rec?.start_line || store.selectedLine || 0);
+    const line = Number.isFinite(rawLine) && rawLine > 0 ? Math.floor(rawLine) : undefined;
+    const pinned = Array.isArray(uiState.pinnedAmnionContext)
+      ? uiState.pinnedAmnionContext.map((p) => ({ ...p, pinned: true }))
+      : [];
+    let granularity = 'estate';
+    if (pinned.length > 1) {
+      granularity = 'multi';
+    } else if (line && component?.path) {
+      granularity = 'line';
+    } else if (component && (component.id || component.name)) {
+      granularity = 'component';
+    } else if (repoName) {
+      granularity = 'repo';
+    } else if (org) {
+      granularity = 'org';
+    }
     const parts = [];
     if (org) parts.push(`org:${org}`);
     if (repoName) parts.push(`repo:${repoName}`);
     if (component && component.name) parts.push(`component:${component.name}`);
+    if (line) parts.push(`line:${line}`);
+    if (parts.length === 0) parts.push('scope:estate');
+    const estateRepos = Array.isArray(store.repos) ? store.repos : (Array.isArray(store.constellation?.repos) ? store.constellation.repos : []);
     return {
+      granularity,
+      selected_repo: Boolean(repoKey),
+      historical: isHistorical,
+      revision: revision || undefined,
       org: org || undefined,
       repo: repoName || undefined,
       component: component || undefined,
+      line,
+      visible_estate: {
+        repo_count: estateRepos.length,
+        org_filter: org || undefined,
+      },
+      focused_subject: {
+        granularity,
+        org: org || undefined,
+        repo: repoName || undefined,
+        revision: revision || undefined,
+        component: component || undefined,
+        line,
+        historical: isHistorical,
+        pinned: false,
+      },
+      pinned_context: pinned,
       label: parts.join(' / '),
     };
+  }
+
+  function pinCurrentSpatialContext() {
+    const snap = buildSpatialPromptContext();
+    const key = snap.label || 'scope:estate';
+    const existing = Array.isArray(uiState.pinnedAmnionContext) ? uiState.pinnedAmnionContext : [];
+    if (existing.some((x) => x.key === key)) return existing;
+    const entry = {
+      key,
+      granularity: snap.granularity,
+      label: snap.label,
+      org: snap.org,
+      repo: snap.repo,
+      revision: snap.revision,
+      component: snap.component,
+      line: snap.line,
+      historical: snap.historical,
+      pinned: true,
+    };
+    uiState.pinnedAmnionContext = [...existing, entry].slice(-8);
+    return uiState.pinnedAmnionContext;
+  }
+
+  function removePinnedSpatialContext(key) {
+    uiState.pinnedAmnionContext = (uiState.pinnedAmnionContext || []).filter((x) => x.key !== key);
+    return uiState.pinnedAmnionContext;
   }
 
   function formatRouteLabel(slot) {
@@ -11896,7 +11967,10 @@ export function mountWorkspace({
     const rawPrompt = String(text || '').trim();
     if (!rawPrompt) return null;
     const threadIndex = uiState.activeThreadIndex || 0;
+    // Immutable snapshot at submission time so subsequent navigation never retargets or duplicates work (#76/#942).
     const spatial = buildSpatialPromptContext();
+    const submittedContext = Object.freeze(JSON.parse(JSON.stringify(spatial)));
+    const pinnedContext = Array.isArray(submittedContext.pinned_context) ? submittedContext.pinned_context : [];
     const threadPrefix = threadIndex > 0 && uiState.activeThreadTitle
       ? `[Thread #${threadIndex}: ${uiState.activeThreadTitle}] `
       : '';
@@ -11918,18 +11992,25 @@ export function mountWorkspace({
     const stashedItem = {
       id: localId,
       repoId: repoKey,
+      selectedRepo: Boolean(repoKey),
+      scopeGranularity: submittedContext.granularity || 'estate',
       prompt: rawPrompt,
       title: shortThreadTitle({ prompt: rawPrompt }),
       threadIndex,
       parentIntentId: uiState.activeThreadIntentId || '',
-      spatialContext: spatial.label ? spatial : undefined,
+      spatialContext: submittedContext,
+      submittedContext,
+      pinnedContext,
       todoIds: [],
+      proofRefs: [],
+      outcomeKind: hasLiveBridge ? 'execution' : 'disconnected',
       persistenceTarget: hasLiveBridge ? 'decapod_db' : 'inspection_only',
       source,
       routeLabel,
-      state: hasLiveBridge ? 'ack' : 'offline',
+      // Never fabricate "ack" before the orchestrator actually responds (#76/#942).
+      state: hasLiveBridge ? 'submitted' : 'offline',
       summary: hasLiveBridge
-        ? `Ack · ${threadIndex > 0 ? `Thread #${threadIndex}` : 'Thread 0'} · ${routeLabel}`
+        ? `Submitted · ${threadIndex > 0 ? `Thread #${threadIndex}` : 'Thread 0'} · ${routeLabel}`
         : 'Inspection only · Connect local Darkmatter + Pincher for live agent execution',
       question: '',
       result: '',
@@ -11938,36 +12019,81 @@ export function mountWorkspace({
     uiState.stashedIntents = [stashedItem, ...(uiState.stashedIntents || [])].slice(0, 20);
     renderStashedTray();
 
-    // Forward raw prompt to local primary-orchestrator bridge if available (zero keyword heuristics)
+    // Primary path: live Amnion/Pincher bridge (handles All Workspaces estate scope AND repo/component/line scope!)
     if (hasLiveBridge) {
-      Promise.resolve(store.adapter.dispatchAmnionIntent({
-        repo: repoKey,
-        prompt,
-        source,
-        thread_index: threadIndex,
-        parent_intent_id: uiState.activeThreadIntentId || undefined,
-        spatial_context: spatial.label ? spatial : undefined,
-        active_threads: activeThreads,
-      })).then((res) => {
-        if (res && res.intent && res.intent.id) {
-          stashedItem.id = res.intent.id;
+      try {
+        const res = await Promise.resolve(store.adapter.dispatchAmnionIntent({
+          repo: repoKey,
+          selected_repo: Boolean(repoKey),
+          scope_granularity: submittedContext.granularity || 'estate',
+          prompt,
+          source,
+          thread_index: threadIndex,
+          parent_intent_id: uiState.activeThreadIntentId || undefined,
+          spatial_context: submittedContext,
+          submitted_context: submittedContext,
+          pinned_context: pinnedContext.length > 0 ? pinnedContext : undefined,
+          active_threads: activeThreads,
+        }));
+        if (res && res.intent) {
+          if (res.intent.id) stashedItem.id = res.intent.id;
           if (res.intent.state) stashedItem.state = res.intent.state;
+          if (res.intent.outcome_kind || res.outcome_kind) stashedItem.outcomeKind = res.intent.outcome_kind || res.outcome_kind;
           if (res.intent.summary) stashedItem.summary = res.intent.summary;
+          if (res.intent.question) stashedItem.question = res.intent.question;
+          if (res.intent.result) stashedItem.result = res.intent.result;
           if (Array.isArray(res.intent.todo_ids)) stashedItem.todoIds = res.intent.todo_ids;
+          if (Array.isArray(res.intent.proof_refs)) stashedItem.proofRefs = res.intent.proof_refs;
           if (res.persistence_target) stashedItem.persistenceTarget = res.persistence_target;
+          const bridgeReply = {
+            ok: stashedItem.state !== 'failed' && stashedItem.state !== 'blocked',
+            intent: `bridge_${stashedItem.outcomeKind || stashedItem.state}`,
+            state: stashedItem.state,
+            outcome_kind: stashedItem.outcomeKind,
+            needsClarification: stashedItem.state === 'question',
+            question: stashedItem.question || undefined,
+            title: stashedItem.scopeGranularity === 'estate' ? 'All Workspaces · Amnion' : `Amnion · ${submittedContext.label}`,
+            summary: stashedItem.summary,
+            todo_ids: stashedItem.todoIds,
+            proof_refs: stashedItem.proofRefs,
+            submitted_context: submittedContext,
+          };
+          uiState.lastAmnionReply = { input: rawPrompt, reply: bridgeReply };
+          store.recordAmnionExchange?.(rawPrompt, bridgeReply);
           renderStashedTray();
+          return bridgeReply;
         }
-      }).catch(() => {});
+      } catch (err) {
+        stashedItem.state = 'failed';
+        stashedItem.outcomeKind = 'disconnected';
+        stashedItem.summary = String(err?.message || 'Bridge dispatch failed.');
+        renderStashedTray();
+        return {
+          ok: false,
+          intent: 'bridge_dispatch_error',
+          state: 'failed',
+          outcome_kind: 'disconnected',
+          title: 'Dispatch Failed',
+          summary: stashedItem.summary,
+          submitted_context: submittedContext,
+        };
+      }
     }
 
+    // Fallback when no live bridge is mounted (hosted gallery / inspection-only surface)
     try {
-      const reply = await executeAmnionDirective(store, prompt);
-      uiState.lastAmnionReply = { input: prompt, reply };
+      const reply = await executeAmnionDirective(store, rawPrompt);
+      uiState.lastAmnionReply = { input: rawPrompt, reply };
       const answer = [reply?.title, reply?.summary].filter(Boolean).join('. ') || 'Done.';
       if (reply?.needsClarification || reply?.state === 'question') {
         stashedItem.state = 'question';
+        stashedItem.outcomeKind = 'clarification';
         stashedItem.question = reply.question || answer;
         stashedItem.summary = 'Needs your input';
+      } else if (reply?.state === 'offline') {
+        stashedItem.state = 'offline';
+        stashedItem.outcomeKind = reply.outcome_kind || 'disconnected';
+        stashedItem.summary = answer;
       } else if (reply?.ok === false) {
         stashedItem.state = 'failed';
         stashedItem.summary = answer;

@@ -41,6 +41,11 @@
       "id": "chk-darkmatter-pro-upsell-78-reviews",
       "summary": "Bind canonical spec reviews for Darkmatter #78.",
       "input_digest": "sha256:a90abbf726e6cbaf78d0f55748eff33d253bf34801463b4b7e6ce55ea759a263"
+    },
+    {
+      "id": "chk-dm-78-merge-84",
+      "summary": "Synchronize origin/main (#82, #83, #84 Step-1 transition) with #78 Darkmatter Pro naming & pricing.",
+      "input_digest": "sha256:15c6fff4df2298b23d2b41afee8e0c78c0f60a32a4ca3bffabb6c9e6929a98a8"
     }
   ],
   "intents": {

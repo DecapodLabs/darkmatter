@@ -1,5 +1,9 @@
 # Intent
 
+## Estate-Level Spatially Contextual Voice & Chat (#76)
+
+Darkmatter provides one persistent, spatially contextual voice and chat interface across the entire software estate—from All Workspaces down through organization, repository, component, and source line—without requiring a loaded repository, selected workspace, or active agent session to express intent. Spatial focus dynamically enriches the live prompt buffer, explicitly pinned context persists across navigation, and submitted context is snapshotted immutably so navigation never retargets, interrupts, or duplicates work. Empty inventory, disconnected bridge, ambiguous targets, and denied authorization are surfaced explicitly with zero fabricated acknowledgments and zero arbitrary default repositories.
+
 ## Mac updates
 
 On supported Mac installations, let an engineer notice and fetch an update without leaving the workspace. Installation and restart require a deliberate action. Preserve the previous session until the new window reports a matching server.
@@ -52,11 +56,16 @@ When a user holds a verified Observer role on a shared repository (including org
 
 When an Observer or a user lacking a required capability activates a restricted action (such as claiming a shared task, recording a shared decision, publishing shared proof, or continuing another agent's work), Darkmatter opens a single short, dismissible contextual popover at the trigger that explains the exact missing capability while preserving selection, file, revision, viewport, and Escape focus return (#23). Outages, offline state, missing evidence, loading, stale status, and policy or GitHub authorization denials remain distinct from role restrictions and never recommend a seat. Opening or dismissing an explanation triggers no protected data fetch, code upload, shared write, or purchase. Contributor access requests require an explicit human click, deduplicate concurrent clicks, distinguish request (`pending`), approval (`provisioning`), and effective verified access (`active`), never fabricate confirmations on error, discard stale replies on repository/account/role/source/organization switch, and never automatically replay a blocked write after approval.
 
+
+## Darkmatter Pro UI Specification Transition (#78 Step 1)
+
+Transitions `web/darkmatter-ui.test.mjs` to admit the unified `Enable Darkmatter Pro for this repo` activation button label alongside the legacy label prior to landing the #78 UI copy unification.
+
 <!-- decapod:codebase-contract:start -->
 
 ## Codebase Contract Snapshot
 
-- Tracked significant codebase files: 342 across `.github/` (1), `README.md/` (1), `cmd/` (3), `desktop/` (1), `go.mod/` (1), `go.sum/` (1), `internal/` (269), `tests/` (2), `web/` (63)
+- Tracked significant codebase files: 343 across `.github/` (1), `README.md/` (1), `cmd/` (3), `desktop/` (1), `go.mod/` (1), `go.sum/` (1), `internal/` (269), `tests/` (2), `web/` (64)
 - Core modules: 0 | Workflows: 1 | Integration targets: 0
 <!-- decapod:codebase-contract:end -->
 
@@ -64,8 +73,8 @@ When an Observer or a user lacking a required capability activates a restricted 
 
 ## Codebase Attestation
 
-- Repository signal fingerprint: `bc684f6c9b5cafc8561320fa22fb49e519ec3109d44ba6302f72e9a33e29c50d`
-- Significant implementation surfaces: `.github/` (1 files), `README.md/` (1 files), `cmd/` (3 files), `desktop/` (1 files), `go.mod/` (1 files), `go.sum/` (1 files), `internal/` (269 files), `tests/` (2 files), `web/` (63 files)
+- Repository signal fingerprint: `54208f7615fcc0155b815a64ab7019c8cb19960f11319c541c4ff739bd89251d`
+- Significant implementation surfaces: `.github/` (1 files), `README.md/` (1 files), `cmd/` (3 files), `desktop/` (1 files), `go.mod/` (1 files), `go.sum/` (1 files), `internal/` (269 files), `tests/` (2 files), `web/` (64 files)
 - Refreshed from the current codebase by `decapod rpc --op specs.refresh`
 <!-- decapod:codebase-attestation:end -->
 
@@ -111,6 +120,8 @@ When an Observer or a user lacking a required capability activates a restricted 
 - **Durable Decapod DB session persistence & `0|1|N` todo correlation:** Persists every Amnion voice & chat session (**Threaded Agent Streams `#1..#9`** + **Thread 0**) into the target repository's `.decapod/data/decapod.db` (`amnion_sessions` table, falling back to `~/.config/darkmatter/sessions.db` only when Decapod is not yet configured), recording `thread_index`, `parent_intent_id`, `todo_ids`, `todo_cardinality` (`create_new | attach_existing | fan_out_many`), and `spatial_context`, and hydrating sessions across restarts.
 - **Honest connection posture (zero fake Acks):** Reports `offline` / `Inspection only · Connect local Darkmatter + Pincher for live agent execution` whenever no live Pincher/bridge is connected instead of pretending an agent ran.
 
-## Bundled Runtime Release Pins (`amnion v0.4.0` & `pincher v0.4.0`)
+## Bundled Runtime Release Pins & Fail-Closed Freshness Gate (`#77`)
 
-- **Pinned release coordinates for bundled runtimes:** Darkmatter release packaging (`scripts/build-release.sh`) pins `DecapodLabs/amnion` `v0.4.0` (`48e0fcfa8aa7e7ba518ef88d8d9330cb97785eef`), `DecapodLabs/pincher` `v0.4.0` (`5849a33acef4c0bf02dc1f10c3292879abc6395e`, protocol `pincher.host.v1`, embedded Decapod kernel `0.185.0`), and `decapod` `0.194.2` (aligned with `.decapod/managed/Dockerfile.decapod`) so packaged releases carry verifiable component provenance by default.
+- **Pinned qualified release coordinates for all bundled runtimes:** Darkmatter release packaging (`scripts/build-release.sh`) pins `DecapodLabs/pincher` `v0.4.0` (`5849a33acef4c0bf02dc1f10c3292879abc6395e`, protocol `pincher.host.v1`, embedded Decapod kernel `0.185.0`), `DecapodLabs/amnion` `v0.4.0` (crate `amnion-ai`, binary `amnion`, `bf675d07d78d34e8ad1c79ef4891d43dd785775d`), and `DecapodLabs/decapod` `v0.196.1` (`dc146e6e68cff77e53594638b972f7365a6f1b33`) so packaged releases carry verifiable, exact-commit component provenance rather than `"unknown"` or unverified branch tips.
+- **Fail-closed dependency freshness gate:** `scripts/check-runtime-freshness.sh` (and `scripts/build-release.sh --check-freshness`) rejects any missing, stale, or mismatched semver pin or non-40-char commit SHA with an explicit `blocked` JSON report and non-zero exit status (`2`).
+- **Packaged end-to-end verification:** Packaged releases are verified in an isolated cache directory against the exact published upstream binaries, proving fresh extraction, SHA-256 integrity, live Pincher health (`pincher.host.v1`, embedded Decapod `0.185.0`), `202 Accepted` Amnion orchestration dispatch, and fail-closed rejection on invalid payloads.
