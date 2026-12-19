@@ -64,6 +64,11 @@
       "id": "chk-dm-88-reconcile-2",
       "summary": "Set exact inventory_digest for reviewed_sources_digest (#93).",
       "input_digest": "sha256:c0b25011e9f1a65853d7bcf64fc882263f64bf4533a2a56cfb3901031758c87b"
+    },
+    {
+      "id": "chk-dm-88-reviews-3",
+      "summary": "Re-bind canonical spec reviews with exact inventory_digest (#93).",
+      "input_digest": "sha256:af8f400cb9e9b419d2c0135f513bd0530f1b308fdd1e75e76c4c1b81399720fa"
     }
   ],
   "intents": {
@@ -109,7 +114,7 @@
           "path": ".decapod/managed/specs/ARCHITECTURE.md",
           "reason": "CSS primitive refinement and test harness addition; no server or spatial renderer architecture changes.",
           "reviewed_code_fingerprint": "c3284f1a50aa3ac8fc7ecd84c4da1958fa64570394fcf856c61627dcfe4532d7",
-          "reviewed_diff_fingerprint": "902687560d067859cac4b45cdcd765dac1e424234e4096bf6015ac7bea310b76",
+          "reviewed_diff_fingerprint": "62bdbd6ad8a2151876872e486e3f5ed890d8443d1747cc2c1b89e5801b553f60",
           "spec_material_hash": "d601045c6532fbb52731a0a6b84eaf9eb8439d84aa6d413acc9030d40cf0808e"
         },
         {
@@ -117,7 +122,7 @@
           "path": ".decapod/managed/specs/INTERFACES.md",
           "reason": "Documented #88-#93 semantic CSS tokens, balanced top-level modal/popover rules, narrow-viewport rules, and permanent regression harness.",
           "reviewed_code_fingerprint": "c3284f1a50aa3ac8fc7ecd84c4da1958fa64570394fcf856c61627dcfe4532d7",
-          "reviewed_diff_fingerprint": "902687560d067859cac4b45cdcd765dac1e424234e4096bf6015ac7bea310b76",
+          "reviewed_diff_fingerprint": "62bdbd6ad8a2151876872e486e3f5ed890d8443d1747cc2c1b89e5801b553f60",
           "spec_material_hash": "1c5560b8b8aa9450effdb9eae93fd365c23acc95f72b641f95984068cc098709"
         },
         {
@@ -125,7 +130,7 @@
           "path": ".decapod/managed/specs/OPERATIONS.md",
           "reason": "Documented scripts/ux-craft-qualify.mjs qualification script and reviewed_sources_digest reconciliation (#93).",
           "reviewed_code_fingerprint": "c3284f1a50aa3ac8fc7ecd84c4da1958fa64570394fcf856c61627dcfe4532d7",
-          "reviewed_diff_fingerprint": "902687560d067859cac4b45cdcd765dac1e424234e4096bf6015ac7bea310b76",
+          "reviewed_diff_fingerprint": "62bdbd6ad8a2151876872e486e3f5ed890d8443d1747cc2c1b89e5801b553f60",
           "spec_material_hash": "a9fd4bd257fef8cd8c7c75f10822591366179c2c3541fb51770b1e478979acd0"
         },
         {
@@ -133,7 +138,7 @@
           "path": ".decapod/managed/specs/SECURITY.md",
           "reason": "Preserved all authorization boundaries, zero U+2014 em-dashes, and zero unsafe DOM sinks.",
           "reviewed_code_fingerprint": "c3284f1a50aa3ac8fc7ecd84c4da1958fa64570394fcf856c61627dcfe4532d7",
-          "reviewed_diff_fingerprint": "902687560d067859cac4b45cdcd765dac1e424234e4096bf6015ac7bea310b76",
+          "reviewed_diff_fingerprint": "62bdbd6ad8a2151876872e486e3f5ed890d8443d1747cc2c1b89e5801b553f60",
           "spec_material_hash": "7dc61dc96a51fb40960b17c8494ae4f9f085d62865d7c8d8f19d3f7c7d3e5ce4"
         }
       ],
@@ -145,7 +150,7 @@
       ],
       "unknowns": [],
       "unresolved_contradictions": [],
-      "updated_at": "1797699720Z"
+      "updated_at": "1797699769Z"
     },
     "trajectory": {
       "active_boundaries": [
