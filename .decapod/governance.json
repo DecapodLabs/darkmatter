@@ -17,43 +17,39 @@
     }
   },
   "change": {
-    "id": "change_01MA7764SYRM9SFGKA0W3NQYRE",
+    "id": "change_01MA78A1RCDQ7WPRMGJFD6A2Q7",
     "base_commit": "d398d5aad6978b03fc5f4d56de43111e3c9480a9",
     "target_base": "origin/main"
   },
   "claims": {
-    "claim_packaged_e2e_77": {
-      "statement": "A freshly built packaged darkmatter binary with official pincher v0.4.0, amnion v0.4.0, and decapod v0.196.1 extracts and SHA-256 verifies all three binaries into an isolated cache, reports pincher.healthy=true (pincher.host.v1, embedded_decapod_version=0.185.0) on GET /api/amnion/v1/status, returns 202 Accepted with darkmatter.orchestration_envelope.v1 and ack on POST /api/amnion/v1/dispatch, and rejects invalid payloads.",
-      "falsifier": "SHA-256 mismatch, unhealthy Pincher, non-202 valid dispatch, or 2xx on empty prompt or raw path.",
-      "status": "supported",
+    "claim:estate-level-voice-chat-76": {
+      "statement": "All Workspaces accepts voice and text intent without a loaded repository, snapshots immutable spatial context across estate/org/repo/component/line/multi scales, emits honest submitted/ack/question/blocked/result/offline lifecycle states, and distinguishes empty_inventory, disconnected, clarification, and denied outcomes fail-closed",
+      "falsifier": "Top-level voice or text returns 'Workspace Not Loaded', fabricates ack before orchestrator response, defaults to an arbitrary repository, or admits an unauthorized explicit repo",
+      "status": "open",
       "proof_refs": [
-        "internal/bundle/bundle_test.go"
-      ]
-    },
-    "claim_pins_freshness_77": {
-      "statement": "scripts/build-release.sh pins pincher v0.4.0 (5849a33acef4c0bf02dc1f10c3292879abc6395e, embedded decapod 0.185.0), amnion v0.4.0 (amnion-ai, bf675d07d78d34e8ad1c79ef4891d43dd785775d), and decapod v0.196.1 (dc146e6e68cff77e53594638b972f7365a6f1b33), and scripts/check-runtime-freshness.sh fails closed with blocked JSON and exit code 2 on missing, stale, or non-40-char SHA pins.",
-      "falsifier": "Any missing/unknown/short SHA or stale version accepted with exit 0 by scripts/check-runtime-freshness.sh or scripts/build-release.sh --check-freshness.",
-      "status": "supported",
-      "proof_refs": [
-        "scripts/build-release.sh",
-        "scripts/check-runtime-freshness.sh"
+        "internal/amnionbridge/routing_test.go,web/morphogenesis/workspace_amnion_estate_942.test.mjs"
       ]
     }
   },
   "checkpoints": [
     {
-      "id": "cp_darkmatter_77_1",
-      "summary": "Pin pincher v0.4.0, amnion v0.4.0 (amnion-ai), and decapod v0.196.1; add fail-closed runtime freshness check; update bundle tests and living specs (#77)",
-      "input_digest": "sha256:81a5111b9de648a2bb6cc6b9cd0a137ea5ff4a289057414ad1cd9d02a6a80500"
+      "id": "cp-dm-76-estate-voice-chat",
+      "summary": "Eliminate Workspace Not Loaded prerequisite for All Workspaces estate-level voice/chat with immutable spatial context and honest bridge lifecycle (#76)",
+      "input_digest": "sha256:f0673cf9d01fab0f8d89ac8d6cbbbbef5b234b7435d200547dab83105a2c2b7d"
     },
     {
-      "id": "cp_darkmatter_77_2",
-      "summary": "Reconcile reviewed_sources_digest in .decapod/config.toml for scripts/build-release.sh and scripts/check-runtime-freshness.sh (#77)",
-      "input_digest": "sha256:38c64c6744abb810927ca26c848f8d0b903bc23676820e304d3997f024e492ad"
+      "id": "chk-reconcile-4450c6b22f01",
+      "summary": "merge: reconcile origin/main (4450c6b22f01) managed spec projections and governance journal",
+      "input_digest": "sha256:c762286447d5cddb1499a36e0db23d384dee36d76e15da6c13e087a8b8217666"
+    },
+    {
+      "id": "cp-dm-76-reconcile",
+      "summary": "Bind canonical spec reviews after reconciling origin/main for #76",
+      "input_digest": "sha256:0fe3929b42ddac5200a51c03ebc7e351e758a5bf02699479e6a7710cbd0aa36a"
     }
   ],
   "intents": {
-    "intent:change_01MA7764SYRM9SFGKA0W3NQYRE": {
+    "intent:change_01MA78A1RCDQ7WPRMGJFD6A2Q7": {
       "acceptance_criteria": [],
       "assumptions": [],
       "boundaries": [
@@ -63,14 +59,14 @@
         "root"
       ],
       "created_sequence": 1,
-      "id": "intent:change_01MA7764SYRM9SFGKA0W3NQYRE",
+      "id": "intent:change_01MA78A1RCDQ7WPRMGJFD6A2Q7",
       "instruction_origin": {
         "source_ref": "caller:unverified"
       },
       "out_of_scope": [],
       "proof_requirements": [],
-      "raw_intent": "Consume qualified Pincher v0.4.0, Amnion v0.4.0, and Decapod v0.196.1 releases and prove packaged integration (#77)",
-      "refined_intent": "Consume qualified Pincher v0.4.0, Amnion v0.4.0, and Decapod v0.196.1 releases and prove packaged integration (#77)",
+      "raw_intent": "Resolve #76/#942: remove loaded-repo prerequisite for estate-level voice/chat across All Workspaces to line scale with dynamic/pinned context chips and honest bridge lifecycle",
+      "refined_intent": "Resolve #76/#942: remove loaded-repo prerequisite for estate-level voice/chat across All Workspaces to line scale with dynamic/pinned context chips and honest bridge lifecycle",
       "status": "refined",
       "updated_sequence": 3
     }
@@ -83,7 +79,7 @@
       },
       "deferred_questions": [],
       "human_questions": [],
-      "intent": "Consume qualified Pincher v0.4.0, Amnion v0.4.0, and Decapod v0.196.1 releases and prove packaged integration (#77)",
+      "intent": "Resolve #76/#942: remove loaded-repo prerequisite for estate-level voice/chat across All Workspaces to line scale with dynamic/pinned context chips and honest bridge lifecycle",
       "phases": [],
       "proof_hooks": [
         "decapod validate"
@@ -93,158 +89,89 @@
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/ARCHITECTURE.md",
-          "reason": "Documented scripts/check-runtime-freshness.sh, scripts/build-release.sh release pins, and internal/bundle/bundle_test.go fixture updates for #77.",
-          "reviewed_code_fingerprint": "7c8d678211783953a04d773774c5bff17996f0ea00b49811ea9736898e5ed3fe",
-          "reviewed_diff_fingerprint": "c4e8fff7dac5fda560cb4e5895772081a024062750069cae457028005caa6148",
-          "spec_material_hash": "e107ded823351194bfb884094aa6a034a73446c6af767bb0b8af05b622ad71c6"
+          "reason": "Re-reviewed after reconciling origin/main for #76 estate-level voice/chat",
+          "reviewed_code_fingerprint": "ed4062086bd5a402415dbfec1d3b2dae702d40ff935d1cf0e6a63d7a442ed436",
+          "reviewed_diff_fingerprint": "1c67c89e1e7338a421a55db9b4b1e1c06892e05ea4bacd31d996be16727b4f59",
+          "spec_material_hash": "3675e3cb48c32145e95032482db99bbfea4f09f0ae8e7cf1065bc8482ced08eb"
         },
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/INTERFACES.md",
-          "reason": "Documented darkmatter.runtime_freshness.v1 CLI/JSON contract and verified packaged Amnion status/dispatch HTTP contracts for #77.",
-          "reviewed_code_fingerprint": "7c8d678211783953a04d773774c5bff17996f0ea00b49811ea9736898e5ed3fe",
-          "reviewed_diff_fingerprint": "c4e8fff7dac5fda560cb4e5895772081a024062750069cae457028005caa6148",
-          "spec_material_hash": "c3cb0bd3844ea0c4d0784b16eff567a8b6c6b27fa4475b5b8a64e4989d951fe2"
+          "reason": "Re-reviewed after reconciling origin/main for #76 dispatch contract",
+          "reviewed_code_fingerprint": "ed4062086bd5a402415dbfec1d3b2dae702d40ff935d1cf0e6a63d7a442ed436",
+          "reviewed_diff_fingerprint": "1c67c89e1e7338a421a55db9b4b1e1c06892e05ea4bacd31d996be16727b4f59",
+          "spec_material_hash": "158d6bf0949f53ee332d690ca8d967126707a8303d16d44aa422ac2f277c79ff"
         },
         {
           "disposition": "unchanged_with_reason",
           "path": ".decapod/managed/specs/OPERATIONS.md",
-          "reason": "Existing release packaging operational flow via scripts/build-release.sh remains accurate without structural changes.",
-          "reviewed_code_fingerprint": "7c8d678211783953a04d773774c5bff17996f0ea00b49811ea9736898e5ed3fe",
-          "reviewed_diff_fingerprint": "c4e8fff7dac5fda560cb4e5895772081a024062750069cae457028005caa6148",
+          "reason": "No operational regression after reconciling origin/main (#76)",
+          "reviewed_code_fingerprint": "ed4062086bd5a402415dbfec1d3b2dae702d40ff935d1cf0e6a63d7a442ed436",
+          "reviewed_diff_fingerprint": "1c67c89e1e7338a421a55db9b4b1e1c06892e05ea4bacd31d996be16727b4f59",
           "spec_material_hash": "7e323c18717ca73ac31abb269d31dde138c465c64308ee2523120db8dd9c5e4c"
         },
         {
           "disposition": "unchanged_with_reason",
           "path": ".decapod/managed/specs/SECURITY.md",
-          "reason": "Existing fail-closed SHA-256 verification and X-Amnion-Token security boundaries are preserved and verified.",
-          "reviewed_code_fingerprint": "7c8d678211783953a04d773774c5bff17996f0ea00b49811ea9736898e5ed3fe",
-          "reviewed_diff_fingerprint": "c4e8fff7dac5fda560cb4e5895772081a024062750069cae457028005caa6148",
+          "reason": "No security regression after reconciling origin/main (#76)",
+          "reviewed_code_fingerprint": "ed4062086bd5a402415dbfec1d3b2dae702d40ff935d1cf0e6a63d7a442ed436",
+          "reviewed_diff_fingerprint": "1c67c89e1e7338a421a55db9b4b1e1c06892e05ea4bacd31d996be16727b4f59",
           "spec_material_hash": "7dc61dc96a51fb40960b17c8494ae4f9f085d62865d7c8d8f19d3f7c7d3e5ce4"
         }
       ],
       "state": "APPROVED",
       "stop_conditions": [],
-      "title": "Consume qualified Pincher v0.4.0, Amnion v0.4.0, and Decapod v0.196.1 releases and prove packaged integration (#77)",
+      "title": "Resolve #76/#942: remove loaded-repo prerequisite for estate-level voice/chat across All Workspaces to line scale with dynamic/pinned context chips and honest bridge lifecycle",
       "todo_ids": [
-        "test_01ma773zt5cpkrve"
+        "fend_01ma789e02z9yhwm"
       ],
       "unknowns": [],
       "unresolved_contradictions": [],
-      "updated_at": "1797686946Z"
+      "updated_at": "1797687779Z"
     },
     "trajectory": {
       "active_boundaries": [
         "Current claimed task and isolated work branch"
       ],
-      "artifact_hash": "sha256:0f044aa651175e8f005f724c0526c7bdddfeb4d9e74449105f88861ba84519ca",
-      "checks": [
-        {
-          "name": "freshness_check",
-          "status": "passed"
-        },
-        {
-          "name": "go_test",
-          "status": "passed"
-        },
-        {
-          "name": "packaged_e2e_verify",
-          "status": "passed"
-        },
-        {
-          "name": "ui_test",
-          "status": "passed"
-        }
-      ],
+      "artifact_hash": "sha256:64b103d6392f442ff0b975c944d8c20a7e3cdecf978de9f2275ee5dc9afcec57",
+      "checks": [],
       "current_phase": "intent",
       "custody": {
         "events": [
           {
             "event_id": "event:2",
-            "intent_id": "intent:change_01MA7764SYRM9SFGKA0W3NQYRE",
+            "intent_id": "intent:change_01MA78A1RCDQ7WPRMGJFD6A2Q7",
             "kind": "created",
             "sequence": 2
           },
           {
             "event_id": "event:3",
-            "intent_id": "intent:change_01MA7764SYRM9SFGKA0W3NQYRE",
+            "intent_id": "intent:change_01MA78A1RCDQ7WPRMGJFD6A2Q7",
             "kind": "refined",
             "sequence": 3
-          },
-          {
-            "detail": "trajectory:branch_01MA7764XFJB01ZD535Z0AH36S",
-            "event_id": "event:4",
-            "intent_id": "intent:change_01MA7764SYRM9SFGKA0W3NQYRE",
-            "kind": "trajectory_step_recorded",
-            "sequence": 4
           }
         ],
         "knowledge_candidates": [],
-        "next_sequence": 4,
+        "next_sequence": 3,
         "schema_version": "1.1.0",
-        "trajectories": {
-          "branch_01MA7764XFJB01ZD535Z0AH36S": {
-            "evidence_only": true,
-            "id": "branch_01MA7764XFJB01ZD535Z0AH36S",
-            "intent_id": "intent:change_01MA7764SYRM9SFGKA0W3NQYRE",
-            "steps": [
-              {
-                "action": "trajectory.record",
-                "custody_event_id": "event:4",
-                "observations": [
-                  "scripts/build-release.sh",
-                  "internal/bundle/bundle_test.go",
-                  ".decapod/config.toml",
-                  "scripts/build-release.sh",
-                  "scripts/check-runtime-freshness.sh",
-                  "internal/bundle/bundle_test.go",
-                  ".decapod/managed/specs/INTENT.md",
-                  ".decapod/managed/specs/ARCHITECTURE.md",
-                  ".decapod/managed/specs/INTERFACES.md"
-                ],
-                "proof_refs": [
-                  "freshness_check",
-                  "packaged_e2e_verify",
-                  "go_test",
-                  "ui_test"
-                ],
-                "scope": [
-                  "root"
-                ],
-                "sequence": 4,
-                "validation_findings": []
-              }
-            ]
-          }
-        }
+        "trajectories": {}
       },
       "declared_commands": [],
       "destination": "pull request",
       "evidence": [],
-      "inspected_files": [
-        ".decapod/config.toml",
-        "internal/bundle/bundle_test.go",
-        "scripts/build-release.sh"
-      ],
-      "intent_id": "intent:change_01MA7764SYRM9SFGKA0W3NQYRE",
-      "modified_files": [
-        ".decapod/managed/specs/ARCHITECTURE.md",
-        ".decapod/managed/specs/INTENT.md",
-        ".decapod/managed/specs/INTERFACES.md",
-        "internal/bundle/bundle_test.go",
-        "scripts/build-release.sh",
-        "scripts/check-runtime-freshness.sh"
-      ],
+      "inspected_files": [],
+      "intent_id": "intent:change_01MA78A1RCDQ7WPRMGJFD6A2Q7",
+      "modified_files": [],
       "next_transitions": [
         "Refine plan and declare falsifiable checks"
       ],
       "repo_scope": [
         "root"
       ],
-      "run_id": "branch_01MA7764XFJB01ZD535Z0AH36S",
+      "run_id": "branch_01MA78A1WTMM4KKHHMRKD3F4WS",
       "schema_version": "1.1.0",
       "shortcut_risk_signals": [],
-      "task_id": "test_01ma773zt5cpkrve",
+      "task_id": "fend_01ma789e02z9yhwm",
       "tool_calls": [],
       "unresolved_assumptions": []
     }

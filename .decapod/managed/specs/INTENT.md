@@ -1,5 +1,9 @@
 # Intent
 
+## Estate-Level Spatially Contextual Voice & Chat (#76)
+
+Darkmatter provides one persistent, spatially contextual voice and chat interface across the entire software estate—from All Workspaces down through organization, repository, component, and source line—without requiring a loaded repository, selected workspace, or active agent session to express intent. Spatial focus dynamically enriches the live prompt buffer, explicitly pinned context persists across navigation, and submitted context is snapshotted immutably so navigation never retargets, interrupts, or duplicates work. Empty inventory, disconnected bridge, ambiguous targets, and denied authorization are surfaced explicitly with zero fabricated acknowledgments and zero arbitrary default repositories.
+
 ## Mac updates
 
 On supported Mac installations, let an engineer notice and fetch an update without leaving the workspace. Installation and restart require a deliberate action. Preserve the previous session until the new window reports a matching server.
@@ -56,7 +60,7 @@ When an Observer or a user lacking a required capability activates a restricted 
 
 ## Codebase Contract Snapshot
 
-- Tracked significant codebase files: 342 across `.github/` (1), `README.md/` (1), `cmd/` (3), `desktop/` (1), `go.mod/` (1), `go.sum/` (1), `internal/` (269), `tests/` (2), `web/` (63)
+- Tracked significant codebase files: 343 across `.github/` (1), `README.md/` (1), `cmd/` (3), `desktop/` (1), `go.mod/` (1), `go.sum/` (1), `internal/` (269), `tests/` (2), `web/` (64)
 - Core modules: 0 | Workflows: 1 | Integration targets: 0
 <!-- decapod:codebase-contract:end -->
 
@@ -64,8 +68,8 @@ When an Observer or a user lacking a required capability activates a restricted 
 
 ## Codebase Attestation
 
-- Repository signal fingerprint: `7c8d678211783953a04d773774c5bff17996f0ea00b49811ea9736898e5ed3fe`
-- Significant implementation surfaces: `.github/` (1 files), `README.md/` (1 files), `cmd/` (3 files), `desktop/` (1 files), `go.mod/` (1 files), `go.sum/` (1 files), `internal/` (269 files), `tests/` (2 files), `web/` (63 files)
+- Repository signal fingerprint: `ed4062086bd5a402415dbfec1d3b2dae702d40ff935d1cf0e6a63d7a442ed436`
+- Significant implementation surfaces: `.github/` (1 files), `README.md/` (1 files), `cmd/` (3 files), `desktop/` (1 files), `go.mod/` (1 files), `go.sum/` (1 files), `internal/` (269 files), `tests/` (2 files), `web/` (64 files)
 - Refreshed from the current codebase by `decapod rpc --op specs.refresh`
 <!-- decapod:codebase-attestation:end -->
 
