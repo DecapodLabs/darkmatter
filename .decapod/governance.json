@@ -42,6 +42,14 @@
         "cmd:go test -count=1 ./...",
         "cmd:node --test web/darkmatter-ui.test.mjs"
       ]
+    },
+    {
+      "id": "chk:reconcile-proof-digest",
+      "summary": "Reconcile reviewed_sources_digest in .decapod/config.toml after updating scripts/build-release.sh.",
+      "input_digest": "sha256:4cc140fc3ccd72404b081f18cd7c7891bc233013b3711dcd6c5421648b85f283",
+      "proof_refs": [
+        "cmd:decapod rpc --op agent.init"
+      ]
     }
   ],
   "intents": {
@@ -129,7 +137,7 @@
       "active_boundaries": [
         "Current claimed task and isolated work branch"
       ],
-      "artifact_hash": "sha256:80b03a02736cb595ac626eed1aba9027240c759727436898ac04061fd90bb0d6",
+      "artifact_hash": "sha256:ebd167217496321ffb49a5812c2f9f528e6cd66a388aee56ffc62283ae3ba3a8",
       "checks": [
         {
           "name": "build-release-syntax",
@@ -144,7 +152,7 @@
           "status": "passed"
         }
       ],
-      "current_phase": "verification",
+      "current_phase": "validation",
       "custody": {
         "events": [
           {
@@ -165,10 +173,17 @@
             "intent_id": "intent:change_01MA72PWQRJTGPKFVB5AWND5EB",
             "kind": "trajectory_step_recorded",
             "sequence": 4
+          },
+          {
+            "detail": "trajectory:branch_01MA72PWTWK8NFHT9CCT02NB41",
+            "event_id": "event:5",
+            "intent_id": "intent:change_01MA72PWQRJTGPKFVB5AWND5EB",
+            "kind": "trajectory_step_recorded",
+            "sequence": 5
           }
         ],
         "knowledge_candidates": [],
-        "next_sequence": 4,
+        "next_sequence": 5,
         "schema_version": "1.1.0",
         "trajectories": {
           "branch_01MA72PWTWK8NFHT9CCT02NB41": {
@@ -206,6 +221,20 @@
                 ],
                 "sequence": 4,
                 "validation_findings": []
+              },
+              {
+                "action": "validation",
+                "custody_event_id": "event:5",
+                "observations": [
+                  ".decapod/config.toml",
+                  "Updated proof.required_profile.reviewed_sources_digest to sha256:c2434098b6dcd0aa43b84bc355f4fed398dc7accab71a71f1fd90a8e37815709 after reviewing updated scripts/build-release.sh."
+                ],
+                "proof_refs": [],
+                "scope": [
+                  "root"
+                ],
+                "sequence": 5,
+                "validation_findings": []
               }
             ]
           }
@@ -219,7 +248,8 @@
       ],
       "destination": "pull request",
       "evidence": [
-        "27 Go packages passed (go test -count=1 ./...); 345/345 UI tests passed (node --test web/darkmatter-ui.test.mjs); build-release.sh syntax check passed; specs.refresh succeeded."
+        "27 Go packages passed (go test -count=1 ./...); 345/345 UI tests passed (node --test web/darkmatter-ui.test.mjs); build-release.sh syntax check passed; specs.refresh succeeded.",
+        "Updated proof.required_profile.reviewed_sources_digest to sha256:c2434098b6dcd0aa43b84bc355f4fed398dc7accab71a71f1fd90a8e37815709 after reviewing updated scripts/build-release.sh."
       ],
       "inspected_files": [
         ".decapod/managed/Dockerfile.decapod",
@@ -232,6 +262,7 @@
       ],
       "intent_id": "intent:change_01MA72PWQRJTGPKFVB5AWND5EB",
       "modified_files": [
+        ".decapod/config.toml",
         ".decapod/managed/specs/ARCHITECTURE.md",
         ".decapod/managed/specs/INTENT.md",
         ".decapod/managed/specs/INTERFACES.md",

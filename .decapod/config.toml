@@ -75,7 +75,7 @@ provider = "decapod"
 
 [proof.required_profile]
 id = "repo.pr-readiness.v1"
-reviewed_sources_digest = "sha256:32fb4b584385502b9b2eddf2cc26385d6228484403ec14f40dafd27a21c42e39"
+reviewed_sources_digest = "sha256:c2434098b6dcd0aa43b84bc355f4fed398dc7accab71a71f1fd90a8e37815709"
 
 [proof.repository_contract]
 reviewed_commands_digest = "sha256:a333c88e9e7853da3b16394eaa28dbb4de3f505d76c12f0932c4a45de069cf53"
