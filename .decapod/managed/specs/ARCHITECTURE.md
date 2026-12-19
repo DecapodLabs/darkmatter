@@ -1,5 +1,9 @@
 # Architecture
 
+## Release Bundle Pinning & Packaged Runtime Verification (#77)
+
+- **`scripts/build-release.sh` & `scripts/check-runtime-freshness.sh`**: Pins exact published release versions and 40-char commit SHAs for `pincher` (`0.5.0` @ `f3ca0e3479a1492189364f5e26f2d8d30a8e23b0`, embedded Decapod `0.185.0`), `amnion` (`0.4.1` @ `31fe12adf4152125f826808122aa54b341bc3aa4`), and `decapod` (`0.196.1` @ `dc146e6e68cff77e53594638b972f7365a6f1b33`), embedding verified SHA-256 digests in `internal/bundle/payload/manifest.json` during release builds.
+
 ## Estate-Level Voice/Chat Dispatch & Spatial Context Architecture (#76)
 
 - **Bridge estate dispatch (`internal/amnionbridge/routing.go`)**: `handleDispatch` treats unselected `repo` (`""` or legacy `"workspace"`) as valid estate scope (`SelectedRepo: false`, `ScopeGranularity: "estate"`), attaches the read-only `AuthorizedInventory` from `RepoResolver.ListRepoRoots()`, distinguishes `empty_inventory`, `disconnected`, `denied`, `clarification`, `blocked`, and `execution`, emits an honest `"submitted"` state prior to real Pincher acknowledgment, and forwards estate-scoped `OrchestrationEnvelope` payloads to Pincher `/v1/intents` without requiring a loaded `canonRoot`.
