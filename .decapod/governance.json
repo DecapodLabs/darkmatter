@@ -44,6 +44,11 @@
       "id": "chk-local-github-signin",
       "summary": "Local GitHub sign-in into Decapod Cloud with profile and repository sync.",
       "input_digest": "sha256:8df7ac94d0971502679a9ea6fa8bdb931bfbd55b314f1567d3de4db255c37cd0"
+    },
+    {
+      "id": "chk-local-github-signin-reviews",
+      "summary": "Bind canonical spec reviews for local GitHub sign-in.",
+      "input_digest": "sha256:1a85e75bfa4285d3f4a77c8707828aa331ae6826cd598f477fa1b503f8cba591"
     }
   ],
   "intents": {
@@ -83,6 +88,40 @@
         "decapod validate"
       ],
       "schema_version": "1.1.0",
+      "spec_reviews": [
+        {
+          "disposition": "unchanged_with_reason",
+          "path": ".decapod/managed/specs/ARCHITECTURE.md",
+          "reason": "New internal/cloudaccount package plugs into the existing CloudConnector; loopback server architecture unchanged.",
+          "reviewed_code_fingerprint": "69707b9b02f42bdb74f483c12a9e659cef6345dbc2e2ddb780bc4703a0c888fb",
+          "reviewed_diff_fingerprint": "010e1ae2abc7bd59d687ea4958454998f0d330250cc0c2ac4e72899acca044fd",
+          "spec_material_hash": "d601045c6532fbb52731a0a6b84eaf9eb8439d84aa6d413acc9030d40cf0808e"
+        },
+        {
+          "disposition": "updated",
+          "path": ".decapod/managed/specs/INTERFACES.md",
+          "reason": "Documented local account routes, PKCE handoff, sync contract and frontend adapter methods.",
+          "reviewed_code_fingerprint": "69707b9b02f42bdb74f483c12a9e659cef6345dbc2e2ddb780bc4703a0c888fb",
+          "reviewed_diff_fingerprint": "010e1ae2abc7bd59d687ea4958454998f0d330250cc0c2ac4e72899acca044fd",
+          "spec_material_hash": "e75732e97050ad400ced7627248c1c85a1c19a0305d00edf720ea73c49c62607"
+        },
+        {
+          "disposition": "unchanged_with_reason",
+          "path": ".decapod/managed/specs/OPERATIONS.md",
+          "reason": "No release or deployment procedure change; DARKMATTER_DISABLE_HOST_BROWSER documented in INTERFACES.",
+          "reviewed_code_fingerprint": "69707b9b02f42bdb74f483c12a9e659cef6345dbc2e2ddb780bc4703a0c888fb",
+          "reviewed_diff_fingerprint": "010e1ae2abc7bd59d687ea4958454998f0d330250cc0c2ac4e72899acca044fd",
+          "spec_material_hash": "a9fd4bd257fef8cd8c7c75f10822591366179c2c3541fb51770b1e478979acd0"
+        },
+        {
+          "disposition": "updated",
+          "path": ".decapod/managed/specs/SECURITY.md",
+          "reason": "Documented PKCE/state custody, 0600 token storage, callback navigation guard and fail-closed discovery.",
+          "reviewed_code_fingerprint": "69707b9b02f42bdb74f483c12a9e659cef6345dbc2e2ddb780bc4703a0c888fb",
+          "reviewed_diff_fingerprint": "010e1ae2abc7bd59d687ea4958454998f0d330250cc0c2ac4e72899acca044fd",
+          "spec_material_hash": "b34e10e46f24a053d3aa09d5b81bddd80b0e0a2eba15dbe7291c00d6ab5decb8"
+        }
+      ],
       "state": "APPROVED",
       "stop_conditions": [],
       "title": "Local GitHub sign-in into Decapod Cloud with profile and repository sync",
@@ -91,7 +130,7 @@
       ],
       "unknowns": [],
       "unresolved_contradictions": [],
-      "updated_at": "1797707239Z"
+      "updated_at": "1797707251Z"
     },
     "trajectory": {
       "active_boundaries": [
