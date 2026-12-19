@@ -9,6 +9,7 @@ import (
 	"io"
 	"net/http"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strings"
 	"sync"
@@ -36,11 +37,14 @@ type LocalRouteOverride struct {
 	UpdatedAt string `json:"updated_at,omitempty"`
 }
 
-// HarnessOption enumerates an available harness + its curated models for the UI route selector.
+// HarnessOption enumerates an available canonical harness + its ToS-compliant CLI availability.
 type HarnessOption struct {
-	ID     string   `json:"id"`
-	Label  string   `json:"label"`
-	Models []string `json:"models"`
+	ID           string   `json:"id"`
+	Label        string   `json:"label"`
+	Models       []string `json:"models"`
+	CLIBinary    string   `json:"cli_binary,omitempty"`
+	Installed    bool     `json:"installed"`
+	ToSCompliant bool     `json:"tos_compliant"`
 }
 
 // RoutingSnapshot is returned by GET/PUT /api/amnion/v1/routing.
@@ -54,24 +58,32 @@ type RoutingSnapshot struct {
 	AvailableHarnesses []HarnessOption     `json:"available_harnesses"`
 }
 
-// StashedIntent tracks a concise prompt -> ack -> (question) -> result lifecycle item.
+// StashedIntent tracks a concise prompt -> ack -> (question) -> result lifecycle item
+// persisted durably in the repo's Decapod database and correlated to Decapod todos (0 | 1 | N).
 type StashedIntent struct {
-	ID             string         `json:"id"`
-	RepoID         string         `json:"repo_id"`
-	Prompt         string         `json:"prompt"`
-	Source         string         `json:"source"`
-	EffectiveRoute AgentRouteSlot `json:"effective_route"`
-	RouteSource    string         `json:"route_source"`
-	State          string         `json:"state"` // ack | question | result | failed
-	Summary        string         `json:"summary"`
-	Question       string         `json:"question,omitempty"`
-	Result         string         `json:"result,omitempty"`
-	AuthAction     string         `json:"auth_action,omitempty"` // login | api_key
-	AuthProvider   string         `json:"auth_provider,omitempty"`
-	AuthURL        string         `json:"auth_url,omitempty"`
-	RunID          string         `json:"run_id,omitempty"`
-	CreatedAt      string         `json:"created_at"`
-	UpdatedAt      string         `json:"updated_at"`
+	ID                string         `json:"id"`
+	RepoID            string         `json:"repo_id"`
+	ThreadIndex       int            `json:"thread_index"`
+	ParentIntentID    string         `json:"parent_intent_id,omitempty"`
+	TodoIDs           []string       `json:"todo_ids,omitempty"`
+	TodoCardinality   string         `json:"todo_cardinality,omitempty"` // create_new | attach_existing | fan_out_many
+	SpatialContext    map[string]any `json:"spatial_context,omitempty"`
+	Prompt            string         `json:"prompt"`
+	Source            string         `json:"source"`
+	EffectiveRoute    AgentRouteSlot `json:"effective_route"`
+	RouteSource       string         `json:"route_source"`
+	State             string         `json:"state"` // ack | question | result | failed | offline
+	Summary           string         `json:"summary"`
+	Question          string         `json:"question,omitempty"`
+	Result            string         `json:"result,omitempty"`
+	AuthAction        string         `json:"auth_action,omitempty"` // login | api_key
+	AuthProvider      string         `json:"auth_provider,omitempty"`
+	AuthURL           string         `json:"auth_url,omitempty"`
+	RunID             string         `json:"run_id,omitempty"`
+	PersistenceTarget string         `json:"persistence_target,omitempty"` // decapod_db | local_fallback | memory_only
+	DecapodConfigured bool           `json:"decapod_configured"`
+	CreatedAt         string         `json:"created_at"`
+	UpdatedAt         string         `json:"updated_at"`
 }
 
 // RecentIntentRef is included in every orchestration envelope so the primary agent
@@ -94,6 +106,12 @@ type OrchestrationEnvelope struct {
 	UserPrompt             string             `json:"user_prompt"`
 	Source                 string             `json:"source"`
 	RepoID                 string             `json:"repo_id"`
+	ThreadIndex            int                `json:"thread_index"`
+	ParentIntentID         string             `json:"parent_intent_id,omitempty"`
+	TodoIDs                []string           `json:"todo_ids,omitempty"`
+	TodoCardinality        string             `json:"todo_cardinality"`
+	SpatialContext         map[string]any     `json:"spatial_context,omitempty"`
+	ActiveThreads          []map[string]any   `json:"active_threads,omitempty"`
 	OrchestratorPolicy     string             `json:"orchestrator_policy"`
 	EffectiveRoute         AgentRouteSlot     `json:"effective_route"`
 	RouteSource            string             `json:"route_source"`
@@ -107,24 +125,32 @@ const (
 	orchestrationEnvelopeSchema = "darkmatter.orchestration_envelope.v1"
 	maxStashedIntents           = 32
 	maxRecentLedgerItems        = 15
-	primaryOrchestratorGuide    = "You are the primary orchestrator for this repository under Decapod governance. Rely on inference (never brittle keyword rules) to interpret the raw user_prompt, including any harness/model preference (check available_harnesses and fallback_chain) or natural references to earlier prompts (check recent_intents). Decide whether to absorb into your active workstream, delegate to a matching active sibling agent, reroute to a requested harness/model, or spawn an isolated Decapod todo and worktree segregated from unrelated ongoing agents. Respond concisely following the ack -> (question only if irreducibly ambiguous) -> result lifecycle."
+	primaryOrchestratorGuide    = "You are the primary orchestrator for this repository under Decapod governance. Rely on inference (never brittle keyword rules) to interpret the raw user_prompt, spatial_context, and thread_index (Thread 0 has visibility across all active_threads). Every prompt maps to 0 (create new Decapod todo(s)), 1 (attach to existing todo / threaded agent stream), or N (orchestrate across multiple todos/streams) inside the repo's Decapod database. Invoke official sanctioned harnesses using their latest models within Terms of Service. Respond concisely following the ack -> (question only if irreducibly ambiguous) -> result lifecycle."
 )
 
 func DefaultAgentRoutingConfig() AgentRoutingConfig {
 	return AgentRoutingConfig{
 		OrchestratorPolicy: "primary_first",
-		Primary:            AgentRouteSlot{Harness: "antigravity", Model: "gemini-3-pro"},
-		Secondary:          AgentRouteSlot{Harness: "claude", Model: "claude-sonnet-4-6"},
-		Tertiary:           AgentRouteSlot{Harness: "codex", Model: "gpt-5.4"},
+		Primary:            AgentRouteSlot{Harness: "antigravity", Model: "latest"},
+		Secondary:          AgentRouteSlot{Harness: "claude", Model: "latest"},
+		Tertiary:           AgentRouteSlot{Harness: "codex", Model: "latest"},
 	}
+}
+
+func isCLIInstalled(bin string) bool {
+	if strings.TrimSpace(bin) == "" {
+		return false
+	}
+	_, err := exec.LookPath(bin)
+	return err == nil
 }
 
 func DefaultAvailableHarnesses() []HarnessOption {
 	return []HarnessOption{
-		{ID: "antigravity", Label: "Antigravity", Models: []string{"gemini-3-pro", "gemini-3-flash", "claude-opus-4-6", "claude-sonnet-4-6"}},
-		{ID: "claude", Label: "Claude Code", Models: []string{"claude-sonnet-4-6", "claude-opus-4-6", "claude-haiku-4-5"}},
-		{ID: "codex", Label: "Codex", Models: []string{"gpt-5.4", "gpt-5.3-codex", "o3"}},
-		{ID: "pincher", Label: "Pincher Direct (NVIDIA NIM & OSS)", Models: []string{"nvidia/nemotron-ultra-253b", "deepseek-ai/deepseek-r1", "qwen/qwen3-coder-480b"}},
+		{ID: "antigravity", Label: "Antigravity", Models: []string{"latest"}, CLIBinary: "agy", Installed: isCLIInstalled("agy"), ToSCompliant: true},
+		{ID: "claude", Label: "Claude Code", Models: []string{"latest"}, CLIBinary: "claude", Installed: isCLIInstalled("claude"), ToSCompliant: true},
+		{ID: "codex", Label: "Codex", Models: []string{"latest"}, CLIBinary: "codex", Installed: isCLIInstalled("codex"), ToSCompliant: true},
+		{ID: "pincher", Label: "Pincher Direct (NVIDIA NIM & OSS)", Models: []string{"latest", "nvidia/nemotron-ultra-253b", "deepseek-ai/deepseek-r1", "qwen/qwen3-coder-480b"}, CLIBinary: "pincher", Installed: isCLIInstalled("pincher"), ToSCompliant: true},
 	}
 }
 
@@ -410,16 +436,39 @@ func (b *Bridge) handlePutRouting(w http.ResponseWriter, r *http.Request) {
 func (b *Bridge) handleListStashed(w http.ResponseWriter, r *http.Request) {
 	rawRepo := strings.TrimSpace(r.URL.Query().Get("repo"))
 	repoID := ""
+	canonRoot := ""
 	if rawRepo != "" {
-		resolved, _, status, code, msg := b.resolveAllowedRepo(rawRepo)
+		resolved, root, status, code, msg := b.resolveAllowedRepo(rawRepo)
 		if status != http.StatusOK {
 			writeJSONError(w, status, code, msg)
 			return
 		}
 		repoID = resolved
+		canonRoot = root
 	}
+	memItems := b.stashed.list(repoID)
+	persisted := b.loadPersistedAmnionSessions(canonRoot, repoID, maxStashedIntents)
+	seen := make(map[string]bool, len(memItems)+len(persisted))
+	merged := make([]StashedIntent, 0, len(memItems)+len(persisted))
+	for _, it := range memItems {
+		seen[it.ID] = true
+		merged = append(merged, it)
+	}
+	for _, it := range persisted {
+		if !seen[it.ID] {
+			seen[it.ID] = true
+			merged = append(merged, it)
+		}
+	}
+	if len(merged) > maxStashedIntents {
+		merged = merged[:maxStashedIntents]
+	}
+	_, persistenceTarget, decapodConfigured := b.resolveSessionDBPath(canonRoot)
 	writeJSON(w, http.StatusOK, map[string]any{
-		"items": b.stashed.list(repoID),
+		"items":              merged,
+		"persistence_target": persistenceTarget,
+		"decapod_configured": decapodConfigured,
+		"pincher_connected":  b.opts.BundleManager != nil,
 	})
 }
 
@@ -445,6 +494,33 @@ func (b *Bridge) handleDispatch(w http.ResponseWriter, r *http.Request) {
 	if source != "voice" {
 		source = "text"
 	}
+	threadIndex := 0
+	if ti, ok := body["thread_index"].(float64); ok && ti >= 0 {
+		threadIndex = int(ti)
+	}
+	parentIntentID, _ := body["parent_intent_id"].(string)
+	parentIntentID = strings.TrimSpace(parentIntentID)
+	var todoIDs []string
+	if rawTodos, ok := body["todo_ids"].([]any); ok {
+		for _, v := range rawTodos {
+			if s, ok := v.(string); ok && strings.TrimSpace(s) != "" {
+				todoIDs = append(todoIDs, strings.TrimSpace(s))
+			}
+		}
+	}
+	todoCardinality := inferTodoCardinality(todoIDs)
+	var spatialCtx map[string]any
+	if sc, ok := body["spatial_context"].(map[string]any); ok && len(sc) > 0 {
+		spatialCtx = sc
+	}
+	var activeThreads []map[string]any
+	if rawAT, ok := body["active_threads"].([]any); ok {
+		for _, v := range rawAT {
+			if m, ok := v.(map[string]any); ok {
+				activeThreads = append(activeThreads, m)
+			}
+		}
+	}
 
 	snap := b.resolveRoutingSnapshot(repoID, canonRoot)
 	effective := snap.Effective
@@ -463,6 +539,12 @@ func (b *Bridge) handleDispatch(w http.ResponseWriter, r *http.Request) {
 		UserPrompt:         prompt,
 		Source:             source,
 		RepoID:             repoID,
+		ThreadIndex:        threadIndex,
+		ParentIntentID:     parentIntentID,
+		TodoIDs:            todoIDs,
+		TodoCardinality:    todoCardinality,
+		SpatialContext:     spatialCtx,
+		ActiveThreads:      activeThreads,
 		OrchestratorPolicy: snap.OrchestratorPolicy,
 		EffectiveRoute:     effective,
 		RouteSource:        routeSource,
@@ -482,30 +564,52 @@ func (b *Bridge) handleDispatch(w http.ResponseWriter, r *http.Request) {
 	if effective.Model != "" {
 		routeLabel = fmt.Sprintf("%s · %s", effective.Harness, effective.Model)
 	}
+	pincherReady := b.opts.BundleManager != nil && canonRoot != ""
+	initState := "ack"
+	initSummary := fmt.Sprintf("Ack · routed to %s", routeLabel)
+	if !pincherReady {
+		initState = "offline"
+		initSummary = fmt.Sprintf("Saved locally · Pincher offline (%s)", routeLabel)
+	}
 	item := StashedIntent{
-		ID:             "intent_" + tok,
-		RepoID:         repoID,
-		Prompt:         prompt,
-		Source:         source,
-		EffectiveRoute: effective,
-		RouteSource:    routeSource,
-		State:          "ack",
-		Summary:        fmt.Sprintf("Ack · routed to %s", routeLabel),
-		CreatedAt:      nowStr,
-		UpdatedAt:      nowStr,
+		ID:              "intent_" + tok,
+		RepoID:          repoID,
+		ThreadIndex:     threadIndex,
+		ParentIntentID:  parentIntentID,
+		TodoIDs:         todoIDs,
+		TodoCardinality: todoCardinality,
+		SpatialContext:  spatialCtx,
+		Prompt:          prompt,
+		Source:          source,
+		EffectiveRoute:  effective,
+		RouteSource:     routeSource,
+		State:           initState,
+		Summary:         initSummary,
+		CreatedAt:       nowStr,
+		UpdatedAt:       nowStr,
+	}
+	target, decapodCfg := b.upsertAmnionSession(canonRoot, item)
+	item.PersistenceTarget = target
+	item.DecapodConfigured = decapodCfg
+	if target == "decapod_db" && !pincherReady {
+		item.Summary = fmt.Sprintf("Saved in Decapod DB · Pincher offline (%s)", routeLabel)
+		b.upsertAmnionSession(canonRoot, item)
 	}
 	b.stashed.add(item)
 
 	// Forward asynchronously to bundled Pincher when available so the UI receives an immediate ack
 	// and stashed card lifecycle transitions to question/result without blocking the user.
-	if b.opts.BundleManager != nil && canonRoot != "" {
+	if pincherReady {
 		go b.forwardEnvelopeToPincher(item.ID, canonRoot, envelope)
 	}
 
 	writeJSON(w, http.StatusAccepted, map[string]any{
-		"status":   "ack",
-		"intent":   item,
-		"envelope": envelope,
+		"status":             initState,
+		"intent":             item,
+		"envelope":           envelope,
+		"pincher_connected":  pincherReady,
+		"persistence_target": target,
+		"decapod_configured": decapodCfg,
 	})
 }
 
@@ -534,6 +638,7 @@ func (b *Bridge) forwardEnvelopeToPincher(intentID, canonRoot string, env Orches
 		b.stashed.update(intentID, func(it *StashedIntent) {
 			it.State = "failed"
 			it.Summary = "Orchestrator unreachable"
+			b.upsertAmnionSession(canonRoot, *it)
 		})
 		return
 	}
@@ -544,10 +649,22 @@ func (b *Bridge) forwardEnvelopeToPincher(intentID, canonRoot string, env Orches
 		runID, _ := parsed["run_id"].(string)
 		question, _ := parsed["question"].(string)
 		summary, _ := parsed["summary"].(string)
+		var returnedTodos []string
+		if rawTodos, ok := parsed["todo_ids"].([]any); ok {
+			for _, v := range rawTodos {
+				if s, ok := v.(string); ok && strings.TrimSpace(s) != "" {
+					returnedTodos = append(returnedTodos, strings.TrimSpace(s))
+				}
+			}
+		}
 		if resp.StatusCode >= 200 && resp.StatusCode < 300 {
 			b.stashed.update(intentID, func(it *StashedIntent) {
 				if runID != "" {
 					it.RunID = runID
+				}
+				if len(returnedTodos) > 0 {
+					it.TodoIDs = returnedTodos
+					it.TodoCardinality = inferTodoCardinality(returnedTodos)
 				}
 				if strings.TrimSpace(question) != "" {
 					it.State = "question"
@@ -558,6 +675,7 @@ func (b *Bridge) forwardEnvelopeToPincher(intentID, canonRoot string, env Orches
 					it.Result = strings.TrimSpace(summary)
 					it.Summary = strings.TrimSpace(summary)
 				}
+				b.upsertAmnionSession(canonRoot, *it)
 			})
 			return
 		}

@@ -56,7 +56,7 @@ When an Observer or a user lacking a required capability activates a restricted 
 
 ## Codebase Contract Snapshot
 
-- Tracked significant codebase files: 341 across `.github/` (1), `README.md/` (1), `cmd/` (3), `desktop/` (1), `go.mod/` (1), `go.sum/` (1), `internal/` (268), `tests/` (2), `web/` (63)
+- Tracked significant codebase files: 342 across `.github/` (1), `README.md/` (1), `cmd/` (3), `desktop/` (1), `go.mod/` (1), `go.sum/` (1), `internal/` (269), `tests/` (2), `web/` (63)
 - Core modules: 0 | Workflows: 1 | Integration targets: 0
 <!-- decapod:codebase-contract:end -->
 
@@ -64,8 +64,8 @@ When an Observer or a user lacking a required capability activates a restricted 
 
 ## Codebase Attestation
 
-- Repository signal fingerprint: `c159bfff68068c6b7a589317cc3d9427e710e31caa1060bc19f06c9f87d5f5a8`
-- Significant implementation surfaces: `.github/` (1 files), `README.md/` (1 files), `cmd/` (3 files), `desktop/` (1 files), `go.mod/` (1 files), `go.sum/` (1 files), `internal/` (268 files), `tests/` (2 files), `web/` (63 files)
+- Repository signal fingerprint: `61ecd51431fbae6e8b990fa6af8507ca4c90150f64a2cb220adab69d027ba4b0`
+- Significant implementation surfaces: `.github/` (1 files), `README.md/` (1 files), `cmd/` (3 files), `desktop/` (1 files), `go.mod/` (1 files), `go.sum/` (1 files), `internal/` (269 files), `tests/` (2 files), `web/` (63 files)
 - Refreshed from the current codebase by `decapod rpc --op specs.refresh`
 <!-- decapod:codebase-attestation:end -->
 
@@ -104,3 +104,9 @@ When an Observer or a user lacking a required capability activates a restricted 
 
 - **Universal hover-to-open popovers:** Hovering any bottom lens-bar chip (`Orgs`, `Repos`, and view telemetry chips) or top/dock popover button (`All Workspaces`, `View Guide`, `View Layers`, `Camera Presets`, `Stashed Activity Tray`, and `User Avatar` menu) opens its popover smoothly with a 240ms hover-bridge so moving into the popover keeps it open, while clicking pins/toggles it.
 - **Intuitive select & deselect in `Organizations`:** Fixes stale closure state in `buildOrgsSpec()` so clicking an org immediately highlights `Selected ✓`, narrows `Repos`, and surfaces a one-click `Show all` reset button in both `Organizations` and `Repositories` headers; clicking the selected org again immediately deselects it and restores all repositories.
+
+## Latest ToS-Compliant Models, Durable Decapod DB Voice/Chat Persistence & Honest Connection Posture (`#72`)
+
+- **Latest models within Terms of Service:** Replaces stale hardcoded 2025 model lists (`o3`, old snapshots) with harness-managed `latest` defaults across all canonical harnesses (`antigravity`, `claude`, `codex`, `pincher`) and dynamic PATH detection (`agy`, `claude`, `codex`, `pincher`) reporting `installed` and `tos_compliant: true`.
+- **Durable Decapod DB session persistence & `0|1|N` todo correlation:** Persists every Amnion voice & chat session (**Threaded Agent Streams `#1..#9`** + **Thread 0**) into the target repository's `.decapod/data/decapod.db` (`amnion_sessions` table, falling back to `~/.config/darkmatter/sessions.db` only when Decapod is not yet configured), recording `thread_index`, `parent_intent_id`, `todo_ids`, `todo_cardinality` (`create_new | attach_existing | fan_out_many`), and `spatial_context`, and hydrating sessions across restarts.
+- **Honest connection posture (zero fake Acks):** Reports `offline` / `Inspection only · Connect local Darkmatter + Pincher for live agent execution` whenever no live Pincher/bridge is connected instead of pretending an agent ran.

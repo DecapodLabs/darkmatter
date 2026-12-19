@@ -1908,3 +1908,31 @@ test('Hover-to-open popovers across bottom Orgs/Repos and top-bar buttons + live
     }
   });
 });
+
+test('workspace_shell (#72): latest ToS-compliant models (zero stale 2025 o3) and honest inspection-only posture when no live Pincher bridge', async () => {
+  await withMockBrowser({ webgl2Factory: () => createFakeWebGL2Context({ linkOk: true }) }, async ({ doc, win }) => {
+    const rootEl = doc.createElement('div');
+    doc.body.appendChild(rootEl);
+    const adapter = {
+      ...createPreviewAdapter(),
+      surface: 'hosted_cloud',
+      // Deliberately NO dispatchAmnionIntent (hosted_inspection_only)
+      dispatchAmnionIntent: undefined,
+    };
+    const app = await mountWorkspace({ rootEl, adapter, theme: 'dark' });
+    await app.booted;
+    try {
+      win.dispatchEvent({ type: 'keydown', key: 'c', metaKey: true });
+      const routeBtn = rootEl.querySelector('#dm-amnion-route-btn');
+      assert.ok(routeBtn, 'route button renders');
+      assert.match(routeBtn.textContent, /latest/i, 'defaults to harness-managed latest model');
+      routeBtn.click();
+      const modelSelect = rootEl.querySelector('#dm-route-model-select');
+      const modelOptions = (modelSelect?.children || []).map((o) => o.value);
+      assert.ok(!modelOptions.includes('o3'), 'never exposes stale 2025 o3 model');
+      assert.ok(modelOptions.includes('latest'), 'exposes latest model');
+    } finally {
+      app.destroy();
+    }
+  });
+});

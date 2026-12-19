@@ -117,8 +117,8 @@ A single `sharedAccessCoordinator` instance feeds the persistent Observer banner
 
 ## Codebase Attestation
 
-- Repository signal fingerprint: `c159bfff68068c6b7a589317cc3d9427e710e31caa1060bc19f06c9f87d5f5a8`
-- Significant implementation surfaces: `.github/` (1 files), `README.md/` (1 files), `cmd/` (3 files), `desktop/` (1 files), `go.mod/` (1 files), `go.sum/` (1 files), `internal/` (268 files), `tests/` (2 files), `web/` (63 files)
+- Repository signal fingerprint: `61ecd51431fbae6e8b990fa6af8507ca4c90150f64a2cb220adab69d027ba4b0`
+- Significant implementation surfaces: `.github/` (1 files), `README.md/` (1 files), `cmd/` (3 files), `desktop/` (1 files), `go.mod/` (1 files), `go.sum/` (1 files), `internal/` (269 files), `tests/` (2 files), `web/` (63 files)
 - Refreshed from the current codebase by `decapod rpc --op specs.refresh`
 <!-- decapod:codebase-attestation:end -->
 
@@ -165,3 +165,9 @@ The shell delegates target cycling to the active mesh controller. It ranks proje
   - Adds `wireHoverPopover(triggerEl, popoverEl, isOpenFn, openFn, closeFn)` for `#btn-estate`, `#btn-view-layers`, `#btn-camera-presets`, `#btn-stashed-tray`, and `#btn-host-menu` (respecting `pointerType !== 'touch'` and `adapter?.openSettingsOnAvatarClick`).
   - Adds `lensHoverCloseTimer`, `lensExplorerPinned`, and `lensOpeningFromHover` in `makeLensStatBtn` / `openLensExplorer` / `popoverLensExplorer` so all bottom lens-bar chips open on hover and pin/toggle on click.
   - Reads `uiState.galaxyOrgFilter` live inside `buildOrgsSpec()` and `buildReposSpec()` and wires `spec.clearAction` (`[data-lens-clear-filter="true"]`) to `clearOrgFilter()`.
+
+## Durable Decapod DB Session Store & Latest-Model Routing Architecture (`#72`)
+
+- **`internal/amnionbridge/session_store.go`:** Adds SQLite (`modernc.org/sqlite`) persistence (`amnion_sessions` table) targeting `<canonRoot>/.decapod/data/decapod.db` when `.decapod/` exists (or `~/.config/darkmatter/sessions.db` fallback), with `upsertAmnionSession`, `loadPersistedAmnionSessions`, and `inferTodoCardinality`.
+- **`internal/amnionbridge/routing.go`:** Updates `DefaultAgentRoutingConfig` / `DefaultAvailableHarnesses` to `latest` + `exec.LookPath` CLI detection (`CLIBinary`, `Installed`, `ToSCompliant`), extends `StashedIntent` and `OrchestrationEnvelope` with `thread_index`, `parent_intent_id`, `todo_ids`, `todo_cardinality`, `spatial_context`, `active_threads`, `persistence_target`, and `decapod_configured`, hydrates `handleListStashed` from SQLite, and persists Pincher lifecycle updates back to `decapod.db`.
+- **`web/morphogenesis/workspace_shell.js`:** Switches default model selections to `'latest'` (removing stale `o3` / 2025 strings) and reports honest `offline` / inspection-only posture whenever `store.adapter.dispatchAmnionIntent` is unavailable.

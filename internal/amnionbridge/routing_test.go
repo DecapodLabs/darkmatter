@@ -165,8 +165,21 @@ model = "claude-sonnet-4-6"
 	if err := json.Unmarshal(d2Rec.Body.Bytes(), &d2Resp); err != nil {
 		t.Fatal(err)
 	}
-	if d2Resp.Status != "ack" || d2Resp.Intent.State != "ack" {
-		t.Fatalf("expected ack status, got %+v", d2Resp)
+	if d2Resp.Status != "offline" || d2Resp.Intent.State != "offline" {
+		t.Fatalf("expected honest offline status when Pincher bundle manager is absent, got %+v", d2Resp)
+	}
+	if d2Resp.Intent.PersistenceTarget != "decapod_db" || !d2Resp.Intent.DecapodConfigured {
+		t.Fatalf("expected session persisted in decapod_db, got %+v", d2Resp.Intent)
+	}
+	for _, h := range d2Resp.Envelope.AvailableHarnesses {
+		if !h.ToSCompliant {
+			t.Fatalf("expected ToS-compliant harness %+v", h)
+		}
+		for _, m := range h.Models {
+			if m == "o3" || m == "gpt-5.3-codex" {
+				t.Fatalf("stale 2025 model %q must not appear in %+v", m, h)
+			}
+		}
 	}
 	// Verify ZERO keyword-scraping mutation of route: still goes to effective primary orchestrator with full available_harnesses + recent_intents!
 	if d2Resp.Envelope.EffectiveRoute.Harness != "claude" {
@@ -209,5 +222,81 @@ model = "claude-sonnet-4-6"
 	}
 	if snapReset.Effective.Harness != "antigravity" || snapReset.EffectiveSource != "repo_config" {
 		t.Fatalf("expected reset to repo_config antigravity, got %+v", snapReset)
+	}
+}
+
+func TestDecapodDBSessionPersistenceAndTodoCorrelation(t *testing.T) {
+	tmp := t.TempDir()
+	repoDir := filepath.Join(tmp, "decapod-repo")
+	if err := os.MkdirAll(filepath.Join(repoDir, ".decapod"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	overrideFile := filepath.Join(tmp, "overrides.json")
+
+	newTestBridge := func() *Bridge {
+		b, err := New(Options{
+			RepoResolver:        staticTestResolver{roots: map[string]string{"decapod-repo": repoDir}},
+			RoutingOverridePath: overrideFile,
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return b
+	}
+
+	b1 := newTestBridge()
+	defer b1.Close()
+
+	// Dispatch voice session correlated to 2 Decapod todos (fan_out_many) on Thread 0 with spatial context
+	body, _ := json.Marshal(map[string]any{
+		"repo":            "decapod-repo",
+		"prompt":          "Coordinate auth refactor across these two todos",
+		"source":          "voice",
+		"thread_index":    0,
+		"todo_ids":        []string{"feat_01aaa", "feat_01bbb"},
+		"spatial_context": map[string]any{"org": "DecapodLabs", "repo": "DecapodLabs/darkmatter", "component": "auth"},
+	})
+	req := httptest.NewRequest(http.MethodPost, "http://127.0.0.1:8080/api/amnion/v1/dispatch", bytes.NewReader(body))
+	req.Header.Set(SessionTokenHeader, b1.sessionToken)
+	rec := httptest.NewRecorder()
+	b1.ServeHTTP(rec, req)
+	if rec.Code != http.StatusAccepted {
+		t.Fatalf("dispatch status=%d body=%s", rec.Code, rec.Body.String())
+	}
+
+	// Verify .decapod/data/decapod.db was written and a BRAND NEW Bridge hydrates the persisted session!
+	if _, err := os.Stat(filepath.Join(repoDir, ".decapod", "data", "decapod.db")); err != nil {
+		t.Fatalf("expected decapod.db to exist: %v", err)
+	}
+	b2 := newTestBridge()
+	defer b2.Close()
+
+	stReq := httptest.NewRequest(http.MethodGet, "http://127.0.0.1:8080/api/amnion/v1/stashed?repo=decapod-repo", nil)
+	stReq.Header.Set(SessionTokenHeader, b2.sessionToken)
+	stRec := httptest.NewRecorder()
+	b2.ServeHTTP(stRec, stReq)
+	if stRec.Code != http.StatusOK {
+		t.Fatalf("GET stashed status=%d body=%s", stRec.Code, stRec.Body.String())
+	}
+	var stResp struct {
+		Items             []StashedIntent `json:"items"`
+		PersistenceTarget string          `json:"persistence_target"`
+		DecapodConfigured bool            `json:"decapod_configured"`
+	}
+	if err := json.Unmarshal(stRec.Body.Bytes(), &stResp); err != nil {
+		t.Fatal(err)
+	}
+	if stResp.PersistenceTarget != "decapod_db" || !stResp.DecapodConfigured {
+		t.Fatalf("expected decapod_db persistence, got %+v", stResp)
+	}
+	if len(stResp.Items) != 1 {
+		t.Fatalf("expected 1 persisted session hydrated on fresh bridge, got %d", len(stResp.Items))
+	}
+	got := stResp.Items[0]
+	if got.TodoCardinality != "fan_out_many" || len(got.TodoIDs) != 2 || got.TodoIDs[0] != "feat_01aaa" {
+		t.Fatalf("expected correlated todo_ids + fan_out_many, got %+v", got)
+	}
+	if got.SpatialContext["component"] != "auth" {
+		t.Fatalf("expected spatial_context persisted, got %+v", got.SpatialContext)
 	}
 }
