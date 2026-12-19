@@ -100,7 +100,7 @@ Inspection frames in `web/morphogenesis/workspace_substrate.js` belong to a repo
 
 ## Codebase Attestation
 
-- Repository signal fingerprint: `61ecd51431fbae6e8b990fa6af8507ca4c90150f64a2cb220adab69d027ba4b0`
+- Repository signal fingerprint: `6d9743c1d0608ed38022621050721bdaecdf893a431c8b97d55277441062012b`
 - Significant implementation surfaces: `.github/` (1 files), `README.md/` (1 files), `cmd/` (3 files), `desktop/` (1 files), `go.mod/` (1 files), `go.sum/` (1 files), `internal/` (269 files), `tests/` (2 files), `web/` (63 files)
 - Refreshed from the current codebase by `decapod rpc --op specs.refresh`
 <!-- decapod:codebase-attestation:end -->
@@ -148,3 +148,8 @@ The desktop Settings panel groups local folder and appearance actions, session f
 - **`GET /api/amnion/v1/stashed` & `POST /api/amnion/v1/dispatch`:** Return `persistence_target` (`decapod_db | local_fallback | memory_only`), `decapod_configured`, and `pincher_connected`, alongside per-session `thread_index`, `todo_ids`, `todo_cardinality` (`create_new | attach_existing | fan_out_many`), and `spatial_context`.
 - **`HarnessOption`:** Includes `cli_binary`, `installed`, and `tos_compliant: true`, defaulting `models` to `["latest"]`.
 - **Regression proof:** `internal/amnionbridge/routing_test.go` (`TestDecapodDBSessionPersistenceAndTodoCorrelation`) and `web/morphogenesis/workspace_webgl_fallback.test.mjs` (`591/591` web tests passing).
+
+## Bundled Runtime Manifest & Packaging Pin Contracts (`amnion v0.4.0` & `pincher v0.4.0`)
+
+- **`scripts/build-release.sh` defaults:** Emits `darkmatter.bundle.v1` manifest entries with `components.pincher` (`version: "0.4.0"`, `commit: "5849a33acef4c0bf02dc1f10c3292879abc6395e"`, `protocol: "pincher.host.v1"`, `embedded_decapod: "0.185.0"`), `components.amnion` (`version: "0.4.0"`, `commit: "48e0fcfa8aa7e7ba518ef88d8d9330cb97785eef"`), and `components.decapod` (`version: "0.194.2"`).
+- **Bridge health compatibility (`internal/amnionbridge/bridge.go`):** `ExpectedPincherProtocol` remains `pincher.host.v1`, and `handleStatus` resolves `embedded_decapod_version` from Pincher `/v1/health` (`embedded_decapod_version` / `decapod_kernel_version` / `decapod_version`) or the verified bundle manifest (`0.185.0`).

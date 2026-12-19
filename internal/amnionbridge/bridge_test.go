@@ -135,7 +135,7 @@ func TestHelperPincherServe(t *testing.T) {
 			"status":                   "ok",
 			"protocol":                 proto,
 			"version":                  "0.4.0-test",
-			"embedded_decapod_version": "0.174.0",
+			"embedded_decapod_version": "0.185.0",
 			"allowed_repos":            allowedRepos,
 		}
 		if fault == "provider-via-health" {
