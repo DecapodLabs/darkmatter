@@ -420,6 +420,30 @@ export function buildTodoSelectionContext(store) {
   return Object.keys(ctx).length > 0 ? ctx : null;
 }
 
+function collectEstateInventory(store) {
+  const raw = Array.isArray(store?.repos)
+    ? store.repos
+    : Array.isArray(store?.estateRepos)
+      ? store.estateRepos
+      : Array.isArray(store?.constellation?.repos)
+        ? store.constellation.repos
+        : [];
+  const seen = new Set();
+  const out = [];
+  for (const r of raw) {
+    if (!r || typeof r !== 'object') continue;
+    const id = String(r.id || r.repoId || r.repo_id || r.full_name || r.name || '').trim();
+    if (!id || seen.has(id)) continue;
+    seen.add(id);
+    out.push({
+      id,
+      name: String(r.full_name || r.name || id).trim(),
+      org: String(r.org || r.owner || '').trim(),
+    });
+  }
+  return out;
+}
+
 export async function submitDecapodTodoFromAmnion(store, rawText, extraOpts = {}) {
   const model = store?.model;
   const parsed = parseTodoDirective(rawText);
@@ -428,15 +452,49 @@ export async function submitDecapodTodoFromAmnion(store, rawText, extraOpts = {}
   const priority = ALLOWED_TODO_PRIORITIES.has(rawPrio) ? rawPrio : 'medium';
 
   if (!model) {
+    const inventory = collectEstateInventory(store);
+    if (inventory.length === 0) {
+      return {
+        ok: false,
+        intent: 'estate_empty_inventory',
+        state: 'offline',
+        outcome_kind: 'empty_inventory',
+        title: 'All Workspaces · No Repositories Yet',
+        summary: 'No authorized repositories are loaded in this workspace estate yet. Import or open a local repository to create governed Decapod todos.',
+        recipe: 'estate_inventory(empty)',
+        actions_taken: [],
+        citations: ['scope:estate'],
+        epistemic_note: 'Empty inventory permits conversation and setup guidance, never execution.',
+      };
+    }
+    const explicitRepo = String(extraOpts.repo || '').trim();
+    if (!explicitRepo && inventory.length > 1) {
+      return {
+        ok: false,
+        needsClarification: true,
+        state: 'question',
+        outcome_kind: 'clarification',
+        intent: 'estate_ambiguous_target',
+        title: 'Clarify Target Repository',
+        summary: `${inventory.length} authorized repositories are available. Specify which repository should own this Decapod todo.`,
+        question: `Which repository should own "${title}"?`,
+        recipe: 'clarify_target(estate)',
+        actions_taken: [],
+        citations: ['scope:estate'],
+        epistemic_note: 'All Workspaces is a valid intent origin; never defaulting to an arbitrary repository.',
+      };
+    }
     return {
       ok: false,
-      intent: 'no_repo',
-      title: 'Workspace Not Loaded',
-      summary: 'Load a repository before queuing a Decapod todo.',
-      recipe: 'noop()',
+      intent: 'estate_bridge_required',
+      state: 'offline',
+      outcome_kind: 'disconnected',
+      title: 'Connect Local Bridge for Estate Todo Creation',
+      summary: 'All Workspaces is active, but no live local Amnion/Pincher bridge is connected to persist this Decapod todo.',
+      recipe: 'estate_dispatch(disconnected)',
       actions_taken: [],
-      citations: [],
-      epistemic_note: 'No repository corpus is currently bound.',
+      citations: ['scope:estate'],
+      epistemic_note: 'No task write was attempted or fabricated.',
     };
   }
 
@@ -567,16 +625,57 @@ export async function executeAmnionDirective(store, inputText) {
   const model = store?.model;
 
   if (!model) {
-    return {
-      ok: false,
-      intent: 'no_repo',
-      title: 'Workspace Not Loaded',
-      summary: 'Load a repository before issuing spatial directives.',
-      recipe: 'noop()',
-      actions_taken: [],
-      citations: [],
-      epistemic_note: 'No repository corpus is currently bound.',
+    const inventory = collectEstateInventory(store);
+    const finishEstate = (payload) => {
+      store?.recordAmnionExchange?.(rawInput, payload);
+      return payload;
     };
+    if (!rawInput) {
+      return finishEstate({
+        ok: false,
+        intent: 'empty_prompt',
+        state: 'question',
+        outcome_kind: 'clarification',
+        title: 'Prompt Required',
+        summary: 'Describe a question or task across your software estate.',
+        recipe: 'noop(empty)',
+        actions_taken: [],
+        citations: ['scope:estate'],
+        epistemic_note: 'No execution attempted.',
+      });
+    }
+    if (parseTodoDirective(rawInput)) {
+      const todoReply = await submitDecapodTodoFromAmnion(store, rawInput);
+      return finishEstate(todoReply);
+    }
+    if (inventory.length === 0) {
+      return finishEstate({
+        ok: true,
+        intent: 'estate_empty_inventory',
+        state: 'offline',
+        outcome_kind: 'empty_inventory',
+        title: 'All Workspaces · No Repositories Yet',
+        summary: 'No authorized repositories are currently loaded in your workspace estate. Import or open a local repository to enable governed execution; you can still ask setup questions here.',
+        recipe: 'estate_inquiry(empty_inventory)',
+        actions_taken: [],
+        citations: ['scope:estate'],
+        epistemic_note: 'Empty inventory permits conversation and setup guidance, not execution.',
+      });
+    }
+    const repoNames = inventory.slice(0, 6).map((r) => r.name).join(', ');
+    const moreSuffix = inventory.length > 6 ? `, +${inventory.length - 6} more` : '';
+    return finishEstate({
+      ok: true,
+      intent: 'estate_inspection_only',
+      state: 'offline',
+      outcome_kind: 'disconnected',
+      title: `All Workspaces (${inventory.length} authorized ${inventory.length === 1 ? 'repository' : 'repositories'})`,
+      summary: `Inspection-only surface across ${repoNames}${moreSuffix}. Connect local Darkmatter + Pincher to dispatch live estate-level or cross-repository governed work.`,
+      recipe: `estate_inquiry(repos=${inventory.length}, bridge=offline)`,
+      actions_taken: [],
+      citations: ['scope:estate', ...inventory.slice(0, 4).map((r) => `repo:${r.name}`)],
+      epistemic_note: 'All Workspaces is a valid intent origin without a loaded repository; read-only inspection boundary preserved with zero fabricated acknowledgments.',
+    });
   }
 
   const activePaneId = store.activePaneId || 'pane_1';

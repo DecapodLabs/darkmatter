@@ -41,6 +41,11 @@
       "id": "chk-dm-78-step1-reviews",
       "summary": "Bind canonical spec reviews for #78 Step-1.",
       "input_digest": "sha256:2d80f30bc22733be892da862c655b874521159be756f2046a19b1a177c38dd4b"
+    },
+    {
+      "id": "chk-dm-78-s1-merge-83",
+      "summary": "Synchronize origin/main (#82, #83) with darkmatter #78 Step-1 transition.",
+      "input_digest": "sha256:b4e7012c04dd028d514fbed5cb96523b27ff3b3b5c8c190df1a258804fbbc3d2"
     }
   ],
   "intents": {

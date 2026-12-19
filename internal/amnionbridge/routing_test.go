@@ -300,3 +300,114 @@ func TestDecapodDBSessionPersistenceAndTodoCorrelation(t *testing.T) {
 		t.Fatalf("expected spatial_context persisted, got %+v", got.SpatialContext)
 	}
 }
+
+func TestDispatchEstateLevelWithoutLoadedRepo942(t *testing.T) {
+	tmp := t.TempDir()
+	alphaDir := filepath.Join(tmp, "alpha")
+	betaDir := filepath.Join(tmp, "beta")
+	for _, dir := range []string{alphaDir, betaDir} {
+		if err := os.MkdirAll(dir, 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	overrideFile := filepath.Join(tmp, "overrides.json")
+
+	// 1. All Workspaces (no selected repo, both "" and legacy "workspace") with authorized inventory & disconnected Pincher
+	b, err := New(Options{
+		RepoResolver:        staticTestResolver{roots: map[string]string{"alpha": alphaDir, "beta": betaDir}},
+		RoutingOverridePath: overrideFile,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer b.Close()
+
+	for _, repoVal := range []string{"", "workspace"} {
+		body, _ := json.Marshal(map[string]any{
+			"repo":   repoVal,
+			"prompt": "Audit auth boundaries across alpha and beta",
+			"source": "voice",
+		})
+		req := httptest.NewRequest(http.MethodPost, "http://127.0.0.1:8080/api/amnion/v1/dispatch", bytes.NewReader(body))
+		req.Header.Set(SessionTokenHeader, b.sessionToken)
+		rec := httptest.NewRecorder()
+		b.ServeHTTP(rec, req)
+		if rec.Code != http.StatusAccepted {
+			t.Fatalf("estate dispatch (repo=%q) expected 202, got %d body=%s", repoVal, rec.Code, rec.Body.String())
+		}
+		var resp struct {
+			Status              string                  `json:"status"`
+			OutcomeKind         string                  `json:"outcome_kind"`
+			SelectedRepo        bool                    `json:"selected_repo"`
+			ScopeGranularity    string                  `json:"scope_granularity"`
+			AuthorizedInventory []AuthorizedRepoSummary `json:"authorized_inventory"`
+			PincherConnected    bool                    `json:"pincher_connected"`
+			Envelope            OrchestrationEnvelope   `json:"envelope"`
+		}
+		if err := json.Unmarshal(rec.Body.Bytes(), &resp); err != nil {
+			t.Fatal(err)
+		}
+		if resp.SelectedRepo {
+			t.Fatalf("expected selected_repo=false for repo=%q", repoVal)
+		}
+		if resp.ScopeGranularity != "estate" {
+			t.Fatalf("expected scope_granularity=estate, got %q", resp.ScopeGranularity)
+		}
+		if len(resp.AuthorizedInventory) != 2 {
+			t.Fatalf("expected 2 authorized repos in inventory, got %d", len(resp.AuthorizedInventory))
+		}
+		if resp.Status != "offline" || resp.OutcomeKind != "disconnected" || resp.PincherConnected {
+			t.Fatalf("expected honest offline/disconnected without Pincher, got %+v", resp)
+		}
+		if resp.Envelope.RepoID != "" || resp.Envelope.SelectedRepo {
+			t.Fatalf("must never invent an arbitrary default repo, got envelope.repo_id=%q selected=%v", resp.Envelope.RepoID, resp.Envelope.SelectedRepo)
+		}
+	}
+
+	// 2. Empty inventory is explicitly distinguished from disconnected bridge
+	bEmpty, err := New(Options{
+		RepoResolver:        staticTestResolver{roots: map[string]string{}},
+		RoutingOverridePath: overrideFile,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer bEmpty.Close()
+
+	emptyBody, _ := json.Marshal(map[string]any{
+		"repo":   "",
+		"prompt": "Help me get started",
+		"source": "text",
+	})
+	emptyReq := httptest.NewRequest(http.MethodPost, "http://127.0.0.1:8080/api/amnion/v1/dispatch", bytes.NewReader(emptyBody))
+	emptyReq.Header.Set(SessionTokenHeader, bEmpty.sessionToken)
+	emptyRec := httptest.NewRecorder()
+	bEmpty.ServeHTTP(emptyRec, emptyReq)
+	if emptyRec.Code != http.StatusAccepted {
+		t.Fatalf("empty inventory expected 202, got %d", emptyRec.Code)
+	}
+	var emptyResp struct {
+		Status      string `json:"status"`
+		OutcomeKind string `json:"outcome_kind"`
+	}
+	if err := json.Unmarshal(emptyRec.Body.Bytes(), &emptyResp); err != nil {
+		t.Fatal(err)
+	}
+	if emptyResp.Status != "offline" || emptyResp.OutcomeKind != "empty_inventory" {
+		t.Fatalf("expected offline/empty_inventory, got %+v", emptyResp)
+	}
+
+	// 3. Unauthorized explicit repo fails closed
+	unauthBody, _ := json.Marshal(map[string]any{
+		"repo":   "unauthorized-secret-repo",
+		"prompt": "Inspect secret repo",
+		"source": "text",
+	})
+	unauthReq := httptest.NewRequest(http.MethodPost, "http://127.0.0.1:8080/api/amnion/v1/dispatch", bytes.NewReader(unauthBody))
+	unauthReq.Header.Set(SessionTokenHeader, b.sessionToken)
+	unauthRec := httptest.NewRecorder()
+	b.ServeHTTP(unauthRec, unauthReq)
+	if unauthRec.Code != http.StatusNotFound && unauthRec.Code != http.StatusForbidden {
+		t.Fatalf("unauthorized repo must fail closed (403/404), got %d body=%s", unauthRec.Code, unauthRec.Body.String())
+	}
+}

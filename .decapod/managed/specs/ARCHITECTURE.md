@@ -1,5 +1,10 @@
 # Architecture
 
+## Estate-Level Voice/Chat Dispatch & Spatial Context Architecture (#76)
+
+- **Bridge estate dispatch (`internal/amnionbridge/routing.go`)**: `handleDispatch` treats unselected `repo` (`""` or legacy `"workspace"`) as valid estate scope (`SelectedRepo: false`, `ScopeGranularity: "estate"`), attaches the read-only `AuthorizedInventory` from `RepoResolver.ListRepoRoots()`, distinguishes `empty_inventory`, `disconnected`, `denied`, `clarification`, `blocked`, and `execution`, emits an honest `"submitted"` state prior to real Pincher acknowledgment, and forwards estate-scoped `OrchestrationEnvelope` payloads to Pincher `/v1/intents` without requiring a loaded `canonRoot`.
+- **Frontend spatial context & immutable submission (`web/morphogenesis/workspace_shell.js`, `web/morphogenesis/workspace_amnion.js`)**: `currentRoutingRepoKey()` returns `""` when no repository is loaded; `buildSpatialPromptContext()` projects `estate | org | repo | component | line | multi` granularity alongside `visible_estate`, dynamic `focused_subject`, and explicit `pinned_context` (`pinCurrentSpatialContext` / `removePinnedSpatialContext`). `dispatchAmnionIntent` freezes an immutable `submittedContext` snapshot, awaits the live Amnion/Pincher bridge when mounted, and removes the `"Workspace Not Loaded"` hard failure from `executeAmnionDirective` and `submitDecapodTodoFromAmnion`.
+
 ## Mac updates
 
 The Go launcher supplies a workspace-resume marker and canonical replayable flags to the desktop. HomebrewUpdate checks the active keg, recipe and tap on a background queue. DesktopRelease compares numeric versions. The native host delivers version and summary to web/morphogenesis/workspace_shell.js via darkmatter:release so late mounts and open guides can both show an update. The replacement app starts a separate loopback server and replies on a private pipe after page load and a matching health response. Only then may the old app exit.
@@ -117,8 +122,8 @@ A single `sharedAccessCoordinator` instance feeds the persistent Observer banner
 
 ## Codebase Attestation
 
-- Repository signal fingerprint: `33d2f89ab5b0844e8056ce2bd994293bb7de14167b4c426d17bf3bfa67f07c8f`
-- Significant implementation surfaces: `.github/` (1 files), `README.md/` (1 files), `cmd/` (3 files), `desktop/` (1 files), `go.mod/` (1 files), `go.sum/` (1 files), `internal/` (269 files), `tests/` (2 files), `web/` (63 files)
+- Repository signal fingerprint: `50be48f5ef9fafd69eca2bf6e55b728858aa85e5b8132b09be1ea79512558a1e`
+- Significant implementation surfaces: `.github/` (1 files), `README.md/` (1 files), `cmd/` (3 files), `desktop/` (1 files), `go.mod/` (1 files), `go.sum/` (1 files), `internal/` (269 files), `tests/` (2 files), `web/` (64 files)
 - Refreshed from the current codebase by `decapod rpc --op specs.refresh`
 <!-- decapod:codebase-attestation:end -->
 
@@ -172,7 +177,8 @@ The shell delegates target cycling to the active mesh controller. It ranks proje
 - **`internal/amnionbridge/routing.go`:** Updates `DefaultAgentRoutingConfig` / `DefaultAvailableHarnesses` to `latest` + `exec.LookPath` CLI detection (`CLIBinary`, `Installed`, `ToSCompliant`), extends `StashedIntent` and `OrchestrationEnvelope` with `thread_index`, `parent_intent_id`, `todo_ids`, `todo_cardinality`, `spatial_context`, `active_threads`, `persistence_target`, and `decapod_configured`, hydrates `handleListStashed` from SQLite, and persists Pincher lifecycle updates back to `decapod.db`.
 - **`web/morphogenesis/workspace_shell.js`:** Switches default model selections to `'latest'` (removing stale `o3` / 2025 strings) and reports honest `offline` / inspection-only posture whenever `store.adapter.dispatchAmnionIntent` is unavailable.
 
-## Bundled Runtime Release Pin Architecture (`amnion v0.4.0` & `pincher v0.4.0`)
+## Bundled Runtime Release Pin & Freshness Gate Architecture (`#77`)
 
-- **`scripts/build-release.sh`:** Updates default bundled component coordinates to `PINCHER_VERSION=0.4.0`, `PINCHER_COMMIT=5849a33acef4c0bf02dc1f10c3292879abc6395e`, `PINCHER_EMBEDDED_DECAPOD_VERSION=0.185.0`, `AMNION_VERSION=0.4.0`, `AMNION_COMMIT=48e0fcfa8aa7e7ba518ef88d8d9330cb97785eef`, and `DECAPOD_VERSION=0.194.2` (matching `.decapod/managed/Dockerfile.decapod`), emitting `embedded_decapod` in `darkmatter.bundle.v1` manifests by default.
-- **`internal/bundle/bundle_test.go` & `internal/amnionbridge/bridge_test.go`:** Aligns bundled manifest and Pincher health fixture assertions with `amnion` `0.4.0`, `pincher` `0.4.0` (`pincher.host.v1`, embedded Decapod `0.185.0`), and `decapod` `0.194.2` while preserving atomic extraction, tamper recovery, and protocol-compatibility invariants.
+- **`scripts/build-release.sh`:** Pins default bundled component coordinates to `PINCHER_VERSION=0.4.0` (`5849a33acef4c0bf02dc1f10c3292879abc6395e`, `PINCHER_EMBEDDED_DECAPOD_VERSION=0.185.0`), `AMNION_VERSION=0.4.0` (`bf675d07d78d34e8ad1c79ef4891d43dd785775d`, crate `amnion-ai`), and `DECAPOD_VERSION=0.196.1` (`dc146e6e68cff77e53594638b972f7365a6f1b33`), invokes `scripts/check-runtime-freshness.sh` before packaging (and via `--check-freshness`), and records full 40-character commit SHAs in `--build-siblings` mode.
+- **`scripts/check-runtime-freshness.sh`:** Reads default pins from `scripts/build-release.sh` (or explicit CLI/environment overrides), validates semver release versions and 40-character lowercase hex commit SHAs for `pincher`, `amnion` (`amnion-ai`), and `decapod`, optionally enforces exact expected release versions (`--expected-*-version`), and fails closed (`status: "blocked"`, exit `2`) on any missing, stale, or unverified pin.
+- **`internal/bundle/bundle_test.go`:** Aligns bundled manifest fixtures with `pincher` `0.4.0` (`5849a33acef4c0bf02dc1f10c3292879abc6395e`, `pincher.host.v1`, embedded Decapod `0.185.0`), `amnion` `0.4.0` (`bf675d07d78d34e8ad1c79ef4891d43dd785775d`), and `decapod` `0.196.1` (`dc146e6e68cff77e53594638b972f7365a6f1b33`) while preserving atomic extraction, tamper recovery, and fail-closed platform/checksum invariants.
