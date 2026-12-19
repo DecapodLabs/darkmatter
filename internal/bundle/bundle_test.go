@@ -36,7 +36,7 @@ func makeSampleBundledOptions(t *testing.T, cacheRoot string) (Options, map[stri
 	rawBins := map[string][]byte{
 		"pincher": []byte("#!/bin/sh\necho pincher-v0.4.0\n"),
 		"amnion":  []byte("#!/bin/sh\necho amnion-v0.4.0\n"),
-		"decapod": []byte("#!/bin/sh\necho decapod-v0.194.2\n"),
+		"decapod": []byte("#!/bin/sh\necho decapod-v0.196.1\n"),
 	}
 	manifest := Manifest{
 		SchemaVersion:     ManifestSchemaVersion,
@@ -55,13 +55,13 @@ func makeSampleBundledOptions(t *testing.T, cacheRoot string) (Options, map[stri
 			},
 			"amnion": {
 				Version: "0.4.0",
-				Commit:  "48e0fcfa8aa7e7ba518ef88d8d9330cb97785eef",
+				Commit:  "bf675d07d78d34e8ad1c79ef4891d43dd785775d",
 				SHA256:  sha256Hex(rawBins["amnion"]),
 				License: "MIT",
 			},
 			"decapod": {
-				Version: "0.194.2",
-				Commit:  "9876543",
+				Version: "0.196.1",
+				Commit:  "dc146e6e68cff77e53594638b972f7365a6f1b33",
 				SHA256:  sha256Hex(rawBins["decapod"]),
 				License: "MIT",
 			},

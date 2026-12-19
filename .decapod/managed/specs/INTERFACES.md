@@ -100,7 +100,7 @@ Inspection frames in `web/morphogenesis/workspace_substrate.js` belong to a repo
 
 ## Codebase Attestation
 
-- Repository signal fingerprint: `6d9743c1d0608ed38022621050721bdaecdf893a431c8b97d55277441062012b`
+- Repository signal fingerprint: `7c8d678211783953a04d773774c5bff17996f0ea00b49811ea9736898e5ed3fe`
 - Significant implementation surfaces: `.github/` (1 files), `README.md/` (1 files), `cmd/` (3 files), `desktop/` (1 files), `go.mod/` (1 files), `go.sum/` (1 files), `internal/` (269 files), `tests/` (2 files), `web/` (63 files)
 - Refreshed from the current codebase by `decapod rpc --op specs.refresh`
 <!-- decapod:codebase-attestation:end -->
@@ -149,7 +149,8 @@ The desktop Settings panel groups local folder and appearance actions, session f
 - **`HarnessOption`:** Includes `cli_binary`, `installed`, and `tos_compliant: true`, defaulting `models` to `["latest"]`.
 - **Regression proof:** `internal/amnionbridge/routing_test.go` (`TestDecapodDBSessionPersistenceAndTodoCorrelation`) and `web/morphogenesis/workspace_webgl_fallback.test.mjs` (`591/591` web tests passing).
 
-## Bundled Runtime Manifest & Packaging Pin Contracts (`amnion v0.4.0` & `pincher v0.4.0`)
+## Bundled Runtime Manifest & Freshness Check Contracts (`#77`)
 
-- **`scripts/build-release.sh` defaults:** Emits `darkmatter.bundle.v1` manifest entries with `components.pincher` (`version: "0.4.0"`, `commit: "5849a33acef4c0bf02dc1f10c3292879abc6395e"`, `protocol: "pincher.host.v1"`, `embedded_decapod: "0.185.0"`), `components.amnion` (`version: "0.4.0"`, `commit: "48e0fcfa8aa7e7ba518ef88d8d9330cb97785eef"`), and `components.decapod` (`version: "0.194.2"`).
-- **Bridge health compatibility (`internal/amnionbridge/bridge.go`):** `ExpectedPincherProtocol` remains `pincher.host.v1`, and `handleStatus` resolves `embedded_decapod_version` from Pincher `/v1/health` (`embedded_decapod_version` / `decapod_kernel_version` / `decapod_version`) or the verified bundle manifest (`0.185.0`).
+- **`scripts/build-release.sh` defaults:** Emits `darkmatter.bundle.v1` manifest entries with `components.pincher` (`version: "0.4.0"`, `commit: "5849a33acef4c0bf02dc1f10c3292879abc6395e"`, `protocol: "pincher.host.v1"`, `embedded_decapod: "0.185.0"`), `components.amnion` (`version: "0.4.0"`, `commit: "bf675d07d78d34e8ad1c79ef4891d43dd785775d"`), and `components.decapod` (`version: "0.196.1"`, `commit: "dc146e6e68cff77e53594638b972f7365a6f1b33"`).
+- **`scripts/check-runtime-freshness.sh` (`darkmatter.runtime_freshness.v1`):** Exposes `--check-freshness` (also callable via `scripts/build-release.sh --check-freshness`) and `--expected-{pincher,amnion,decapod}-version`. Returns JSON `{ schema_version, status: "ok"|"blocked", blocked: bool, components: { pincher, amnion (crate: "amnion-ai", binary: "amnion"), decapod }, blockers: [...] }` with exit code `0` on `ok` and `2` on `blocked`.
+- **Bridge health & packaged dispatch contracts:** `GET /api/amnion/v1/status` reports `pincher.healthy: true`, `pincher_protocol: "pincher.host.v1"`, `embedded_decapod_version: "0.185.0"`, and verified `darkmatter.bundle.v1` component digests; `POST /api/amnion/v1/dispatch` returns `202 Accepted` with `darkmatter.orchestration_envelope.v1` and immediate `ack` on valid requests and fails closed (`400 empty_prompt`, `401 unauthorized`, `403 repo_forbidden`) on invalid inputs.
