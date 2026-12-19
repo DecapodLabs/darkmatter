@@ -59,6 +59,11 @@
       "id": "chk-dm-88-reviews-2",
       "summary": "Re-bind canonical spec reviews after reconciling reviewed_sources_digest (#93).",
       "input_digest": "sha256:10449025b90dd9e60e02ca8b03e042f908d5ab53f5a3ae920bf2facb8cf7bcf3"
+    },
+    {
+      "id": "chk-dm-88-reconcile-2",
+      "summary": "Set exact inventory_digest for reviewed_sources_digest (#93).",
+      "input_digest": "sha256:c0b25011e9f1a65853d7bcf64fc882263f64bf4533a2a56cfb3901031758c87b"
     }
   ],
   "intents": {
