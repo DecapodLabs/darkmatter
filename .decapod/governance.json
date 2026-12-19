@@ -45,6 +45,11 @@
       "id": "cp_darkmatter_77_1",
       "summary": "Pin pincher v0.4.0, amnion v0.4.0 (amnion-ai), and decapod v0.196.1; add fail-closed runtime freshness check; update bundle tests and living specs (#77)",
       "input_digest": "sha256:81a5111b9de648a2bb6cc6b9cd0a137ea5ff4a289057414ad1cd9d02a6a80500"
+    },
+    {
+      "id": "cp_darkmatter_77_2",
+      "summary": "Reconcile reviewed_sources_digest in .decapod/config.toml for scripts/build-release.sh and scripts/check-runtime-freshness.sh (#77)",
+      "input_digest": "sha256:38c64c6744abb810927ca26c848f8d0b903bc23676820e304d3997f024e492ad"
     }
   ],
   "intents": {
@@ -90,7 +95,7 @@
           "path": ".decapod/managed/specs/ARCHITECTURE.md",
           "reason": "Documented scripts/check-runtime-freshness.sh, scripts/build-release.sh release pins, and internal/bundle/bundle_test.go fixture updates for #77.",
           "reviewed_code_fingerprint": "7c8d678211783953a04d773774c5bff17996f0ea00b49811ea9736898e5ed3fe",
-          "reviewed_diff_fingerprint": "fd7001a68eb19ba32d6f6487a10bd5bb668d5a63c73ea4f66741c4c07efc0a17",
+          "reviewed_diff_fingerprint": "c4e8fff7dac5fda560cb4e5895772081a024062750069cae457028005caa6148",
           "spec_material_hash": "e107ded823351194bfb884094aa6a034a73446c6af767bb0b8af05b622ad71c6"
         },
         {
@@ -98,7 +103,7 @@
           "path": ".decapod/managed/specs/INTERFACES.md",
           "reason": "Documented darkmatter.runtime_freshness.v1 CLI/JSON contract and verified packaged Amnion status/dispatch HTTP contracts for #77.",
           "reviewed_code_fingerprint": "7c8d678211783953a04d773774c5bff17996f0ea00b49811ea9736898e5ed3fe",
-          "reviewed_diff_fingerprint": "fd7001a68eb19ba32d6f6487a10bd5bb668d5a63c73ea4f66741c4c07efc0a17",
+          "reviewed_diff_fingerprint": "c4e8fff7dac5fda560cb4e5895772081a024062750069cae457028005caa6148",
           "spec_material_hash": "c3cb0bd3844ea0c4d0784b16eff567a8b6c6b27fa4475b5b8a64e4989d951fe2"
         },
         {
@@ -106,7 +111,7 @@
           "path": ".decapod/managed/specs/OPERATIONS.md",
           "reason": "Existing release packaging operational flow via scripts/build-release.sh remains accurate without structural changes.",
           "reviewed_code_fingerprint": "7c8d678211783953a04d773774c5bff17996f0ea00b49811ea9736898e5ed3fe",
-          "reviewed_diff_fingerprint": "fd7001a68eb19ba32d6f6487a10bd5bb668d5a63c73ea4f66741c4c07efc0a17",
+          "reviewed_diff_fingerprint": "c4e8fff7dac5fda560cb4e5895772081a024062750069cae457028005caa6148",
           "spec_material_hash": "7e323c18717ca73ac31abb269d31dde138c465c64308ee2523120db8dd9c5e4c"
         },
         {
@@ -114,7 +119,7 @@
           "path": ".decapod/managed/specs/SECURITY.md",
           "reason": "Existing fail-closed SHA-256 verification and X-Amnion-Token security boundaries are preserved and verified.",
           "reviewed_code_fingerprint": "7c8d678211783953a04d773774c5bff17996f0ea00b49811ea9736898e5ed3fe",
-          "reviewed_diff_fingerprint": "fd7001a68eb19ba32d6f6487a10bd5bb668d5a63c73ea4f66741c4c07efc0a17",
+          "reviewed_diff_fingerprint": "c4e8fff7dac5fda560cb4e5895772081a024062750069cae457028005caa6148",
           "spec_material_hash": "7dc61dc96a51fb40960b17c8494ae4f9f085d62865d7c8d8f19d3f7c7d3e5ce4"
         }
       ],
@@ -126,7 +131,7 @@
       ],
       "unknowns": [],
       "unresolved_contradictions": [],
-      "updated_at": "1797686744Z"
+      "updated_at": "1797686946Z"
     },
     "trajectory": {
       "active_boundaries": [
