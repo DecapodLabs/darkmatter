@@ -1,5 +1,9 @@
 # Intent
 
+## Packaged Runtime Dependency Qualification (#77)
+
+Darkmatter release packaging pins and consumes exact, independently verified upstream releases—**Pincher `v0.5.0`** (`f3ca0e3479a1492189364f5e26f2d8d30a8e23b0`), **Amnion `v0.4.1`** (`31fe12adf4152125f826808122aa54b341bc3aa4`), and **Decapod `v0.196.1`** (`dc146e6e68cff77e53594638b972f7365a6f1b33`)—checked fail-closed by `scripts/check-runtime-freshness.sh` and verified end-to-end in the exact packaged runtime at All Workspaces with zero loaded repository.
+
 ## Estate-Level Spatially Contextual Voice & Chat (#76)
 
 Darkmatter provides one persistent, spatially contextual voice and chat interface across the entire software estate—from All Workspaces down through organization, repository, component, and source line—without requiring a loaded repository, selected workspace, or active agent session to express intent. Spatial focus dynamically enriches the live prompt buffer, explicitly pinned context persists across navigation, and submitted context is snapshotted immutably so navigation never retargets, interrupts, or duplicates work. Empty inventory, disconnected bridge, ambiguous targets, and denied authorization are surfaced explicitly with zero fabricated acknowledgments and zero arbitrary default repositories.

@@ -1,5 +1,9 @@
 # Interfaces
 
+## Packaged Runtime Pins Contract (#77)
+
+- **`scripts/check-runtime-freshness.sh`**: Enforces exact semver + 40-char commit SHA pins for `PINCHER_VERSION=0.5.0`, `AMNION_VERSION=0.4.1`, and `DECAPOD_VERSION=0.196.1` (exiting `0` with `status: "ok"` when fresh, or `2` with `status: "blocked"` on drift/unqualified refs).
+
 ## Estate-Level Amnion Dispatch Contract (#76)
 
 - **`POST /api/amnion/v1/dispatch` (`internal/amnionbridge/routing.go`)**: Accepts optional `repo` (empty = All Workspaces estate scope), `selected_repo`, `scope_granularity` (`estate | org | repo | component | line | multi`), `spatial_context`, `submitted_context`, and `pinned_context`. Returns `202 Accepted` with `status` (`submitted | offline`), `outcome_kind` (`execution | inquiry | clarification | blocked | denied | empty_inventory | disconnected`), `selected_repo`, `scope_granularity`, `authorized_inventory`, `intent`, `envelope`, and `pincher_connected`. Explicit unauthorized `repo` IDs fail closed (`403`/`404`).

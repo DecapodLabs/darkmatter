@@ -1,7 +1,7 @@
 {
   "schema_version": "1.0.0",
   "baseline": {
-    "accepted_commit": "d398d5aad6978b03fc5f4d56de43111e3c9480a9",
+    "accepted_commit": "354b1be8a5d84632cf5922c1a49d928961a4da71",
     "unresolved": {
       "claim:client-readiness": {
         "falsifier": "Any failed command, missing required coverage, private payload or misrepresented preview",
@@ -17,44 +17,29 @@
     }
   },
   "change": {
-    "id": "change_01MA77921WTNG9P8AT8KPC8W4P",
-    "base_commit": "d398d5aad6978b03fc5f4d56de43111e3c9480a9",
+    "id": "change_01MA7CY0DBVMVPXY8VBTZARMYE",
+    "base_commit": "354b1be8a5d84632cf5922c1a49d928961a4da71",
     "target_base": "origin/main"
   },
   "claims": {
-    "claim-darkmatter-pro-upsell-78": {
-      "statement": "All local Darkmatter Pro prompts across web/morphogenesis/workspace_shell.js and web/darkmatter-ui.js use unified Darkmatter Pro naming, omit raw backend config syntax from buyer-facing copy, use purchase-oriented CTAs, show authoritative per-seat pricing (Contributor $50/mo or $552/yr, Observer / Operator $20/mo or $220.80/yr, per person per repository), and preserve free local-only and #742/#905 suppression contracts.",
-      "falsifier": "Any visible Pro prompt uses Team Pro, Go Pro, Configure Darkmatter Pro, Decapod Cloud (Supabase), or raw backend config syntax, omits per-seat pricing, triggers unsolicited network calls, or fails node --test or decapod validate.",
-      "status": "supported",
+    "claim:consume-qualified-releases-77": {
+      "statement": "Darkmatter release packaging pins exact qualified releases Pincher v0.5.0 (f3ca0e3479a1492189364f5e26f2d8d30a8e23b0), Amnion v0.4.1 (31fe12adf4152125f826808122aa54b341bc3aa4), and Decapod v0.196.1 (dc146e6e68cff77e53594638b972f7365a6f1b33), passes check-runtime-freshness.sh, and passes live packaged All Workspaces voice/text + unauthorized fail-closed verification",
+      "falsifier": "scripts/check-runtime-freshness.sh reports blocked/stale pins or packaged binary serves Workspace Not Loaded or stale component versions",
+      "status": "open",
       "proof_refs": [
-        "node --test web/darkmatter-ui.test.mjs web/morphogenesis/workspace_observer_access_58_23.test.mjs (350 passed, 0 failed) and decapod validate"
+        "scripts/check-runtime-freshness.sh,scripts/build-release.sh"
       ]
     }
   },
   "checkpoints": [
     {
-      "id": "chk-darkmatter-pro-upsell-78",
-      "summary": "Unify Darkmatter Pro upsell naming, remove raw config syntax, show authoritative per-seat pricing across workspace_shell.js and darkmatter-ui.js, add regression assertions, and update living specs (#78).",
-      "input_digest": "sha256:27ef85fded93d8c7a65904ae3ec010d55dd94a9db0e6527441e5b5fd1b36cf9e"
-    },
-    {
-      "id": "chk-darkmatter-pro-upsell-78-reviews",
-      "summary": "Bind canonical spec reviews for Darkmatter #78.",
-      "input_digest": "sha256:a90abbf726e6cbaf78d0f55748eff33d253bf34801463b4b7e6ce55ea759a263"
-    },
-    {
-      "id": "chk-dm-78-merge-84",
-      "summary": "Synchronize origin/main (#82, #83, #84 Step-1 transition) with #78 Darkmatter Pro naming & pricing.",
-      "input_digest": "sha256:15c6fff4df2298b23d2b41afee8e0c78c0f60a32a4ca3bffabb6c9e6929a98a8"
-    },
-    {
-      "id": "chk-dm-78-reviews-2",
-      "summary": "Re-bind canonical spec reviews after synchronizing origin/main (#84).",
-      "input_digest": "sha256:fcf1f1806175391e3ac8c0015e3e1609b67a0146fb051407703abe0b5c5820c3"
+      "id": "cp-dm-77-pins",
+      "summary": "Pin Pincher v0.5.0, Amnion v0.4.1, and Decapod v0.196.1 and verify packaged runtime (#77)",
+      "input_digest": "sha256:6e92758946f2f632415600d0f5391818800bb053352eee2a98148dfe26a936af"
     }
   ],
   "intents": {
-    "intent:change_01MA77921WTNG9P8AT8KPC8W4P": {
+    "intent:change_01MA7CY0DBVMVPXY8VBTZARMYE": {
       "acceptance_criteria": [],
       "assumptions": [],
       "boundaries": [
@@ -64,14 +49,14 @@
         "root"
       ],
       "created_sequence": 1,
-      "id": "intent:change_01MA77921WTNG9P8AT8KPC8W4P",
+      "id": "intent:change_01MA7CY0DBVMVPXY8VBTZARMYE",
       "instruction_origin": {
         "source_ref": "caller:unverified"
       },
       "out_of_scope": [],
       "proof_requirements": [],
-      "raw_intent": "Unify Darkmatter Pro upsell naming, remove raw config syntax, and show seat prices (#78)",
-      "refined_intent": "Unify Darkmatter Pro upsell naming, remove raw config syntax, and show seat prices (#78)",
+      "raw_intent": "Resolve #77/#942: consume Pincher v0.5.0, Amnion v0.4.1, and Decapod v0.196.1 releases and prove packaged All Workspaces runtime",
+      "refined_intent": "Resolve #77/#942: consume Pincher v0.5.0, Amnion v0.4.1, and Decapod v0.196.1 releases and prove packaged All Workspaces runtime",
       "status": "refined",
       "updated_sequence": 3
     }
@@ -84,7 +69,7 @@
       },
       "deferred_questions": [],
       "human_questions": [],
-      "intent": "Unify Darkmatter Pro upsell naming, remove raw config syntax, and show seat prices (#78)",
+      "intent": "Resolve #77/#942: consume Pincher v0.5.0, Amnion v0.4.1, and Decapod v0.196.1 releases and prove packaged All Workspaces runtime",
       "phases": [],
       "proof_hooks": [
         "decapod validate"
@@ -92,143 +77,91 @@
       "schema_version": "1.1.0",
       "spec_reviews": [
         {
-          "disposition": "unchanged_with_reason",
+          "disposition": "updated",
           "path": ".decapod/managed/specs/ARCHITECTURE.md",
-          "reason": "UI copy and upsell card unification in web/darkmatter-ui.js and web/morphogenesis/workspace_shell.js; no server or storage architecture changes.",
+          "reason": "Updated runtime bundle pin architecture for Pincher 0.5.0, Amnion 0.4.1, and Decapod 0.196.1 (#77)",
           "reviewed_code_fingerprint": "54208f7615fcc0155b815a64ab7019c8cb19960f11319c541c4ff739bd89251d",
-          "reviewed_diff_fingerprint": "6fc323e0cb3b54e2fad116419e0d930a097af8cfa349b8764fdedd5e070ff153",
-          "spec_material_hash": "3675e3cb48c32145e95032482db99bbfea4f09f0ae8e7cf1065bc8482ced08eb"
+          "reviewed_diff_fingerprint": "7825a4a7aa57a8f85fb9254f72a84abda7089ed24f805211c70eb7e0c009fb68",
+          "spec_material_hash": "d601045c6532fbb52731a0a6b84eaf9eb8439d84aa6d413acc9030d40cf0808e"
         },
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/INTERFACES.md",
-          "reason": "Documented unified Darkmatter Pro CTA, per-seat pricing, role-specific guidance, and Enable Darkmatter Pro for this repo activation button (#78).",
+          "reason": "Updated runtime freshness contract for Pincher 0.5.0, Amnion 0.4.1, and Decapod 0.196.1 (#77)",
           "reviewed_code_fingerprint": "54208f7615fcc0155b815a64ab7019c8cb19960f11319c541c4ff739bd89251d",
-          "reviewed_diff_fingerprint": "6fc323e0cb3b54e2fad116419e0d930a097af8cfa349b8764fdedd5e070ff153",
-          "spec_material_hash": "ffb12e62e841f10c745b3937e6787995601bffe42232a6c8d4534086f09ab7e3"
+          "reviewed_diff_fingerprint": "7825a4a7aa57a8f85fb9254f72a84abda7089ed24f805211c70eb7e0c009fb68",
+          "spec_material_hash": "24b912a0a8c7f8dc4e56589ab0cc3a6deaa74c4c8fd81432a757ffc704b46452"
         },
         {
           "disposition": "unchanged_with_reason",
           "path": ".decapod/managed/specs/OPERATIONS.md",
-          "reason": "No deployment or operational procedure changes.",
+          "reason": "Release packaging procedure unchanged with exact semver+SHA pins (#77)",
           "reviewed_code_fingerprint": "54208f7615fcc0155b815a64ab7019c8cb19960f11319c541c4ff739bd89251d",
-          "reviewed_diff_fingerprint": "6fc323e0cb3b54e2fad116419e0d930a097af8cfa349b8764fdedd5e070ff153",
+          "reviewed_diff_fingerprint": "7825a4a7aa57a8f85fb9254f72a84abda7089ed24f805211c70eb7e0c009fb68",
           "spec_material_hash": "7e323c18717ca73ac31abb269d31dde138c465c64308ee2523120db8dd9c5e4c"
         },
         {
           "disposition": "unchanged_with_reason",
           "path": ".decapod/managed/specs/SECURITY.md",
-          "reason": "Preserved #742 paid-user suppression, free local-first privacy, and explicit per-repo opt-in.",
+          "reason": "Bundle SHA-256 verification and unauthorized repo fail-closed boundaries preserved (#77)",
           "reviewed_code_fingerprint": "54208f7615fcc0155b815a64ab7019c8cb19960f11319c541c4ff739bd89251d",
-          "reviewed_diff_fingerprint": "6fc323e0cb3b54e2fad116419e0d930a097af8cfa349b8764fdedd5e070ff153",
+          "reviewed_diff_fingerprint": "7825a4a7aa57a8f85fb9254f72a84abda7089ed24f805211c70eb7e0c009fb68",
           "spec_material_hash": "7dc61dc96a51fb40960b17c8494ae4f9f085d62865d7c8d8f19d3f7c7d3e5ce4"
         }
       ],
       "state": "APPROVED",
       "stop_conditions": [],
-      "title": "Unify Darkmatter Pro upsell naming, remove raw config syntax, and show seat prices (#78)",
+      "title": "Resolve #77/#942: consume Pincher v0.5.0, Amnion v0.4.1, and Decapod v0.196.1 releases and prove packaged All Workspaces runtime",
       "todo_ids": [
-        "code_01ma778dbgyyhh85"
+        "code_01ma7cxeg8kkq586"
       ],
       "unknowns": [],
       "unresolved_contradictions": [],
-      "updated_at": "1797689529Z"
+      "updated_at": "1797692436Z"
     },
     "trajectory": {
       "active_boundaries": [
         "Current claimed task and isolated work branch"
       ],
-      "artifact_hash": "sha256:f309120db6f5af6f20cdbf72546248e1cfef30f333a67e6d8bd5537770677f6a",
-      "checks": [
-        {
-          "name": "node_darkmatter_ui_tests",
-          "status": "passed"
-        }
-      ],
+      "artifact_hash": "sha256:2aee5061da3b145962f0ce7ec7980f00966e97163258573c367c38f9609e8206",
+      "checks": [],
       "current_phase": "intent",
       "custody": {
         "events": [
           {
             "event_id": "event:2",
-            "intent_id": "intent:change_01MA77921WTNG9P8AT8KPC8W4P",
+            "intent_id": "intent:change_01MA7CY0DBVMVPXY8VBTZARMYE",
             "kind": "created",
             "sequence": 2
           },
           {
             "event_id": "event:3",
-            "intent_id": "intent:change_01MA77921WTNG9P8AT8KPC8W4P",
+            "intent_id": "intent:change_01MA7CY0DBVMVPXY8VBTZARMYE",
             "kind": "refined",
             "sequence": 3
-          },
-          {
-            "detail": "trajectory:branch_01MA77926MSXBPG266NX4ZYEAX",
-            "event_id": "event:4",
-            "intent_id": "intent:change_01MA77921WTNG9P8AT8KPC8W4P",
-            "kind": "trajectory_step_recorded",
-            "sequence": 4
           }
         ],
         "knowledge_candidates": [],
-        "next_sequence": 4,
+        "next_sequence": 3,
         "schema_version": "1.1.0",
-        "trajectories": {
-          "branch_01MA77926MSXBPG266NX4ZYEAX": {
-            "evidence_only": true,
-            "id": "branch_01MA77926MSXBPG266NX4ZYEAX",
-            "intent_id": "intent:change_01MA77921WTNG9P8AT8KPC8W4P",
-            "steps": [
-              {
-                "action": "trajectory.record",
-                "custody_event_id": "event:4",
-                "observations": [
-                  "web/morphogenesis/workspace_shell.js",
-                  "web/darkmatter-ui.js",
-                  "web/darkmatter-ui.test.mjs",
-                  "web/morphogenesis/workspace_shell.js",
-                  "web/darkmatter-ui.js",
-                  "web/darkmatter-ui.test.mjs",
-                  ".decapod/managed/specs/INTENT.md",
-                  ".decapod/managed/specs/INTERFACES.md"
-                ],
-                "proof_refs": [
-                  "node_darkmatter_ui_tests"
-                ],
-                "scope": [
-                  "root"
-                ],
-                "sequence": 4,
-                "validation_findings": []
-              }
-            ]
-          }
-        }
+        "trajectories": {}
       },
       "declared_commands": [],
       "destination": "pull request",
       "evidence": [],
-      "inspected_files": [
-        "web/darkmatter-ui.js",
-        "web/darkmatter-ui.test.mjs",
-        "web/morphogenesis/workspace_shell.js"
-      ],
-      "intent_id": "intent:change_01MA77921WTNG9P8AT8KPC8W4P",
-      "modified_files": [
-        ".decapod/managed/specs/INTENT.md",
-        ".decapod/managed/specs/INTERFACES.md",
-        "web/darkmatter-ui.js",
-        "web/darkmatter-ui.test.mjs",
-        "web/morphogenesis/workspace_shell.js"
-      ],
+      "inspected_files": [],
+      "intent_id": "intent:change_01MA7CY0DBVMVPXY8VBTZARMYE",
+      "modified_files": [],
       "next_transitions": [
         "Refine plan and declare falsifiable checks"
       ],
       "repo_scope": [
         "root"
       ],
-      "run_id": "branch_01MA77926MSXBPG266NX4ZYEAX",
+      "run_id": "branch_01MA7CY0GPGX54HT0J83979S5V",
       "schema_version": "1.1.0",
       "shortcut_risk_signals": [],
-      "task_id": "code_01ma778dbgyyhh85",
+      "task_id": "code_01ma7cxeg8kkq586",
       "tool_calls": [],
       "unresolved_assumptions": []
     }
