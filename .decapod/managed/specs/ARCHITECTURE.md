@@ -122,7 +122,7 @@ A single `sharedAccessCoordinator` instance feeds the persistent Observer banner
 
 ## Codebase Attestation
 
-- Repository signal fingerprint: `fef583d1f9308f3c9f2b71b288ef7c258bf7dabd5a8736795b8d8a57a22c7eb8`
+- Repository signal fingerprint: `ed4062086bd5a402415dbfec1d3b2dae702d40ff935d1cf0e6a63d7a442ed436`
 - Significant implementation surfaces: `.github/` (1 files), `README.md/` (1 files), `cmd/` (3 files), `desktop/` (1 files), `go.mod/` (1 files), `go.sum/` (1 files), `internal/` (269 files), `tests/` (2 files), `web/` (64 files)
 - Refreshed from the current codebase by `decapod rpc --op specs.refresh`
 <!-- decapod:codebase-attestation:end -->
@@ -177,7 +177,8 @@ The shell delegates target cycling to the active mesh controller. It ranks proje
 - **`internal/amnionbridge/routing.go`:** Updates `DefaultAgentRoutingConfig` / `DefaultAvailableHarnesses` to `latest` + `exec.LookPath` CLI detection (`CLIBinary`, `Installed`, `ToSCompliant`), extends `StashedIntent` and `OrchestrationEnvelope` with `thread_index`, `parent_intent_id`, `todo_ids`, `todo_cardinality`, `spatial_context`, `active_threads`, `persistence_target`, and `decapod_configured`, hydrates `handleListStashed` from SQLite, and persists Pincher lifecycle updates back to `decapod.db`.
 - **`web/morphogenesis/workspace_shell.js`:** Switches default model selections to `'latest'` (removing stale `o3` / 2025 strings) and reports honest `offline` / inspection-only posture whenever `store.adapter.dispatchAmnionIntent` is unavailable.
 
-## Bundled Runtime Release Pin Architecture (`amnion v0.4.0` & `pincher v0.4.0`)
+## Bundled Runtime Release Pin & Freshness Gate Architecture (`#77`)
 
-- **`scripts/build-release.sh`:** Updates default bundled component coordinates to `PINCHER_VERSION=0.4.0`, `PINCHER_COMMIT=5849a33acef4c0bf02dc1f10c3292879abc6395e`, `PINCHER_EMBEDDED_DECAPOD_VERSION=0.185.0`, `AMNION_VERSION=0.4.0`, `AMNION_COMMIT=48e0fcfa8aa7e7ba518ef88d8d9330cb97785eef`, and `DECAPOD_VERSION=0.194.2` (matching `.decapod/managed/Dockerfile.decapod`), emitting `embedded_decapod` in `darkmatter.bundle.v1` manifests by default.
-- **`internal/bundle/bundle_test.go` & `internal/amnionbridge/bridge_test.go`:** Aligns bundled manifest and Pincher health fixture assertions with `amnion` `0.4.0`, `pincher` `0.4.0` (`pincher.host.v1`, embedded Decapod `0.185.0`), and `decapod` `0.194.2` while preserving atomic extraction, tamper recovery, and protocol-compatibility invariants.
+- **`scripts/build-release.sh`:** Pins default bundled component coordinates to `PINCHER_VERSION=0.4.0` (`5849a33acef4c0bf02dc1f10c3292879abc6395e`, `PINCHER_EMBEDDED_DECAPOD_VERSION=0.185.0`), `AMNION_VERSION=0.4.0` (`bf675d07d78d34e8ad1c79ef4891d43dd785775d`, crate `amnion-ai`), and `DECAPOD_VERSION=0.196.1` (`dc146e6e68cff77e53594638b972f7365a6f1b33`), invokes `scripts/check-runtime-freshness.sh` before packaging (and via `--check-freshness`), and records full 40-character commit SHAs in `--build-siblings` mode.
+- **`scripts/check-runtime-freshness.sh`:** Reads default pins from `scripts/build-release.sh` (or explicit CLI/environment overrides), validates semver release versions and 40-character lowercase hex commit SHAs for `pincher`, `amnion` (`amnion-ai`), and `decapod`, optionally enforces exact expected release versions (`--expected-*-version`), and fails closed (`status: "blocked"`, exit `2`) on any missing, stale, or unverified pin.
+- **`internal/bundle/bundle_test.go`:** Aligns bundled manifest fixtures with `pincher` `0.4.0` (`5849a33acef4c0bf02dc1f10c3292879abc6395e`, `pincher.host.v1`, embedded Decapod `0.185.0`), `amnion` `0.4.0` (`bf675d07d78d34e8ad1c79ef4891d43dd785775d`), and `decapod` `0.196.1` (`dc146e6e68cff77e53594638b972f7365a6f1b33`) while preserving atomic extraction, tamper recovery, and fail-closed platform/checksum invariants.

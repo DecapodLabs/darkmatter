@@ -36,6 +36,11 @@
       "id": "cp-dm-76-estate-voice-chat",
       "summary": "Eliminate Workspace Not Loaded prerequisite for All Workspaces estate-level voice/chat with immutable spatial context and honest bridge lifecycle (#76)",
       "input_digest": "sha256:f0673cf9d01fab0f8d89ac8d6cbbbbef5b234b7435d200547dab83105a2c2b7d"
+    },
+    {
+      "id": "chk-reconcile-4450c6b22f01",
+      "summary": "merge: reconcile origin/main (4450c6b22f01) managed spec projections and governance journal",
+      "input_digest": "sha256:c762286447d5cddb1499a36e0db23d384dee36d76e15da6c13e087a8b8217666"
     }
   ],
   "intents": {
