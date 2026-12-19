@@ -2065,18 +2065,18 @@ export function mountWorkspace({
       orchestrator_policy: 'primary_first',
       repo_defaults: {
         orchestrator_policy: 'primary_first',
-        primary: { harness: 'antigravity', model: 'gemini-3-pro' },
-        secondary: { harness: 'claude', model: 'claude-sonnet-4-6' },
-        tertiary: { harness: 'codex', model: 'gpt-5.4' },
+        primary: { harness: 'antigravity', model: 'latest' },
+        secondary: { harness: 'claude', model: 'latest' },
+        tertiary: { harness: 'codex', model: 'latest' },
       },
       local_override: null,
-      effective: { harness: 'antigravity', model: 'gemini-3-pro' },
+      effective: { harness: 'antigravity', model: 'latest' },
       effective_source: 'default',
       available_harnesses: [
-        { id: 'antigravity', label: 'Antigravity', models: ['gemini-3-pro', 'gemini-3-flash', 'claude-opus-4-6', 'claude-sonnet-4-6'] },
-        { id: 'claude', label: 'Claude Code', models: ['claude-sonnet-4-6', 'claude-opus-4-6', 'claude-haiku-4-5'] },
-        { id: 'codex', label: 'Codex', models: ['gpt-5.4', 'gpt-5.3-codex', 'o3'] },
-        { id: 'pincher', label: 'Pincher Direct (NVIDIA NIM & OSS)', models: ['nvidia/nemotron-ultra-253b', 'deepseek-ai/deepseek-r1', 'qwen/qwen3-coder-480b'] },
+        { id: 'antigravity', label: 'Antigravity', models: ['latest'] },
+        { id: 'claude', label: 'Claude Code', models: ['latest'] },
+        { id: 'codex', label: 'Codex', models: ['latest'] },
+        { id: 'pincher', label: 'Pincher Direct (NVIDIA NIM & OSS)', models: ['latest', 'nvidia/nemotron-ultra-253b', 'deepseek-ai/deepseek-r1', 'qwen/qwen3-coder-480b'] },
       ],
     },
     spotlightOpen: false,
@@ -11700,7 +11700,7 @@ export function mountWorkspace({
   async function saveAmnionRoutingOverride(harness, model, reset = false) {
     const key = currentRoutingRepoKey();
     if (reset || !harness) {
-      const fallbackPrimary = uiState.amnionRouting.repo_defaults?.primary || { harness: 'antigravity', model: 'gemini-3-pro' };
+      const fallbackPrimary = uiState.amnionRouting.repo_defaults?.primary || { harness: 'antigravity', model: 'latest' };
       uiState.amnionRouting = {
         ...uiState.amnionRouting,
         repo_id: key,
@@ -11902,9 +11902,10 @@ export function mountWorkspace({
       : '';
     const prompt = `${threadPrefix}${rawPrompt}`;
     const repoKey = currentRoutingRepoKey();
-    const eff = uiState.amnionRouting.effective || { harness: 'antigravity', model: 'gemini-3-pro' };
+    const eff = uiState.amnionRouting.effective || { harness: 'antigravity', model: 'latest' };
     const routeLabel = formatRouteLabel(eff);
     const localId = `intent_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`;
+    const hasLiveBridge = typeof store.adapter?.dispatchAmnionIntent === 'function';
     const activeThreads = threadIndex === 0
       ? getBufferedDiscussions().slice(0, 9).map((t, idx) => ({
           slot: idx + 1,
@@ -11922,10 +11923,14 @@ export function mountWorkspace({
       threadIndex,
       parentIntentId: uiState.activeThreadIntentId || '',
       spatialContext: spatial.label ? spatial : undefined,
+      todoIds: [],
+      persistenceTarget: hasLiveBridge ? 'decapod_db' : 'inspection_only',
       source,
       routeLabel,
-      state: 'ack',
-      summary: `Ack · ${threadIndex > 0 ? `Thread #${threadIndex}` : 'Thread 0'} · ${routeLabel}`,
+      state: hasLiveBridge ? 'ack' : 'offline',
+      summary: hasLiveBridge
+        ? `Ack · ${threadIndex > 0 ? `Thread #${threadIndex}` : 'Thread 0'} · ${routeLabel}`
+        : 'Inspection only · Connect local Darkmatter + Pincher for live agent execution',
       question: '',
       result: '',
       createdAt: new Date().toISOString(),
@@ -11934,21 +11939,26 @@ export function mountWorkspace({
     renderStashedTray();
 
     // Forward raw prompt to local primary-orchestrator bridge if available (zero keyword heuristics)
-    Promise.resolve(store.adapter?.dispatchAmnionIntent?.({
-      repo: repoKey,
-      prompt,
-      source,
-      thread_index: threadIndex,
-      parent_intent_id: uiState.activeThreadIntentId || undefined,
-      spatial_context: spatial.label ? spatial : undefined,
-      active_threads: activeThreads,
-    })).then((res) => {
-      if (res && res.intent && res.intent.id) {
-        stashedItem.id = res.intent.id;
-        if (res.intent.summary) stashedItem.summary = res.intent.summary;
-        renderStashedTray();
-      }
-    }).catch(() => {});
+    if (hasLiveBridge) {
+      Promise.resolve(store.adapter.dispatchAmnionIntent({
+        repo: repoKey,
+        prompt,
+        source,
+        thread_index: threadIndex,
+        parent_intent_id: uiState.activeThreadIntentId || undefined,
+        spatial_context: spatial.label ? spatial : undefined,
+        active_threads: activeThreads,
+      })).then((res) => {
+        if (res && res.intent && res.intent.id) {
+          stashedItem.id = res.intent.id;
+          if (res.intent.state) stashedItem.state = res.intent.state;
+          if (res.intent.summary) stashedItem.summary = res.intent.summary;
+          if (Array.isArray(res.intent.todo_ids)) stashedItem.todoIds = res.intent.todo_ids;
+          if (res.persistence_target) stashedItem.persistenceTarget = res.persistence_target;
+          renderStashedTray();
+        }
+      }).catch(() => {});
+    }
 
     try {
       const reply = await executeAmnionDirective(store, prompt);
@@ -12094,7 +12104,7 @@ export function mountWorkspace({
         .filter((s) => s && s.harness)
         .map((s) => (s.model ? `${s.harness}/${s.model}` : s.harness))
         .join(' -> ');
-      routePanel.appendChild(el('div', 'dm-amnion-route-chain', `Repo default (.decapod/config.toml): ${chainText || 'antigravity/gemini-3-pro'}`));
+      routePanel.appendChild(el('div', 'dm-amnion-route-chain', `Repo default (.decapod/config.toml): ${chainText || 'antigravity/latest'}`));
 
       const controls = el('div', 'dm-amnion-route-controls');
       const harnesses = uiState.amnionRouting.available_harnesses || [];
@@ -12116,7 +12126,7 @@ export function mountWorkspace({
       const populateModels = (harnessId, preferredModel) => {
         mSelect.replaceChildren();
         const found = harnesses.find((x) => x.id === harnessId) || harnesses[0];
-        const models = found ? found.models : ['gemini-3-pro'];
+        const models = found ? found.models : ['latest'];
         for (const mName of models) {
           const opt = doc.createElement('option');
           opt.value = mName;

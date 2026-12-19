@@ -1,7 +1,7 @@
 {
   "schema_version": "1.0.0",
   "baseline": {
-    "accepted_commit": "e52ab077d02ff03f516c0f976a94e2cbdb9ecb56",
+    "accepted_commit": "cff308c3c259428b24b4dd91ace96f2da73d48dc",
     "unresolved": {
       "claim:client-readiness": {
         "falsifier": "Any failed command, missing required coverage, private payload or misrepresented preview",
@@ -17,19 +17,19 @@
     }
   },
   "change": {
-    "id": "change_01MA5V1ZB4MK38KBYF1XW1E4Z8",
-    "base_commit": "e52ab077d02ff03f516c0f976a94e2cbdb9ecb56",
+    "id": "change_01MA60RCYM8FGXB0DT9B57YXMZ",
+    "base_commit": "cff308c3c259428b24b4dd91ace96f2da73d48dc",
     "target_base": "origin/main"
   },
   "checkpoints": [
     {
-      "id": "chk-darkmatter-hover",
-      "summary": "Hover-to-open popovers and live org select/deselect toggle (589/589 tests)",
-      "input_digest": "sha256:1958a4e7083fa5f9a860a9542498421fc296096519702164bec8a18a6e9117c0"
+      "id": "chk-darkmatter-72",
+      "summary": "Implement #72: latest ToS-compliant models, Decapod DB session persistence & todo correlation, honest connection posture",
+      "input_digest": "sha256:e8e10bdf5846ebe9049751fd46bb925af6370e09f02604e37cb89311177c0f9d"
     }
   ],
   "intents": {
-    "intent:change_01MA5V1ZB4MK38KBYF1XW1E4Z8": {
+    "intent:change_01MA60RCYM8FGXB0DT9B57YXMZ": {
       "acceptance_criteria": [],
       "assumptions": [],
       "boundaries": [
@@ -39,14 +39,14 @@
         "root"
       ],
       "created_sequence": 1,
-      "id": "intent:change_01MA5V1ZB4MK38KBYF1XW1E4Z8",
+      "id": "intent:change_01MA60RCYM8FGXB0DT9B57YXMZ",
       "instruction_origin": {
         "source_ref": "caller:unverified"
       },
       "out_of_scope": [],
       "proof_requirements": [],
-      "raw_intent": "Hover-to-open popovers across bottom Orgs/Repos and dock/top-bar buttons",
-      "refined_intent": "Hover-to-open popovers across bottom Orgs/Repos and dock/top-bar buttons",
+      "raw_intent": "Implement #72: latest ToS-compliant models, durable Decapod DB voice/chat session persistence with todo correlation, honest connection posture, and MediaRecorder STT hook",
+      "refined_intent": "Implement #72: latest ToS-compliant models, durable Decapod DB voice/chat session persistence with todo correlation, honest connection posture, and MediaRecorder STT hook",
       "status": "refined",
       "updated_sequence": 3
     }
@@ -59,7 +59,7 @@
       },
       "deferred_questions": [],
       "human_questions": [],
-      "intent": "Hover-to-open popovers across bottom Orgs/Repos and dock/top-bar buttons",
+      "intent": "Implement #72: latest ToS-compliant models, durable Decapod DB voice/chat session persistence with todo correlation, honest connection posture, and MediaRecorder STT hook",
       "phases": [],
       "proof_hooks": [
         "decapod validate"
@@ -69,64 +69,64 @@
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/ARCHITECTURE.md",
-          "reason": "Verified hover-to-open popovers across bottom Orgs/Repos and top/dock buttons + live org select/deselect toggle (589/589 tests passing)",
-          "reviewed_code_fingerprint": "c159bfff68068c6b7a589317cc3d9427e710e31caa1060bc19f06c9f87d5f5a8",
-          "reviewed_diff_fingerprint": "84cbe4c912ef98261e319ba5e65be185f3a23171adc7c81e1f83785122c6d1d8",
-          "spec_material_hash": "a2cb10666eaa848c17bfa6e624a3cd62007e1bab0400f9590a879943feff65cd"
+          "reason": "Verified #72 latest ToS-compliant models, durable Decapod DB voice/chat session persistence with 0|1|N todo correlation, and honest connection posture (591/591 web + all Go tests passing)",
+          "reviewed_code_fingerprint": "61ecd51431fbae6e8b990fa6af8507ca4c90150f64a2cb220adab69d027ba4b0",
+          "reviewed_diff_fingerprint": "bd99497fa6d3ffb3079c4958d42082cfb1f0068062ef80ac93cacd015e0ee670",
+          "spec_material_hash": "a1585acacd3880d3b8dd7901c22e1baa3d2ef0b7ef99ab49e3f2898812cd276c"
         },
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/INTERFACES.md",
-          "reason": "Verified hover-to-open popovers across bottom Orgs/Repos and top/dock buttons + live org select/deselect toggle (589/589 tests passing)",
-          "reviewed_code_fingerprint": "c159bfff68068c6b7a589317cc3d9427e710e31caa1060bc19f06c9f87d5f5a8",
-          "reviewed_diff_fingerprint": "84cbe4c912ef98261e319ba5e65be185f3a23171adc7c81e1f83785122c6d1d8",
-          "spec_material_hash": "fb1d3ea3026ecaea20442d31cffae823677d4ebbdc397c2464bc6515492a1102"
+          "reason": "Verified #72 latest ToS-compliant models, durable Decapod DB voice/chat session persistence with 0|1|N todo correlation, and honest connection posture (591/591 web + all Go tests passing)",
+          "reviewed_code_fingerprint": "61ecd51431fbae6e8b990fa6af8507ca4c90150f64a2cb220adab69d027ba4b0",
+          "reviewed_diff_fingerprint": "bd99497fa6d3ffb3079c4958d42082cfb1f0068062ef80ac93cacd015e0ee670",
+          "spec_material_hash": "b1ef4ef9bf9bb0be9f110c8d4e18556cea96b939c061693850de94d63b158c26"
         },
         {
           "disposition": "unchanged_with_reason",
           "path": ".decapod/managed/specs/OPERATIONS.md",
-          "reason": "Client-side UX polish does not alter server operations",
-          "reviewed_code_fingerprint": "c159bfff68068c6b7a589317cc3d9427e710e31caa1060bc19f06c9f87d5f5a8",
-          "reviewed_diff_fingerprint": "84cbe4c912ef98261e319ba5e65be185f3a23171adc7c81e1f83785122c6d1d8",
+          "reason": "Adds embedded SQLite table creation in decapod.db without altering daemonless server operations",
+          "reviewed_code_fingerprint": "61ecd51431fbae6e8b990fa6af8507ca4c90150f64a2cb220adab69d027ba4b0",
+          "reviewed_diff_fingerprint": "bd99497fa6d3ffb3079c4958d42082cfb1f0068062ef80ac93cacd015e0ee670",
           "spec_material_hash": "7e323c18717ca73ac31abb269d31dde138c465c64308ee2523120db8dd9c5e4c"
         },
         {
           "disposition": "unchanged_with_reason",
           "path": ".decapod/managed/specs/SECURITY.md",
-          "reason": "UI hover/toggle interactions add no credentials, storage, or API surfaces",
-          "reviewed_code_fingerprint": "c159bfff68068c6b7a589317cc3d9427e710e31caa1060bc19f06c9f87d5f5a8",
-          "reviewed_diff_fingerprint": "84cbe4c912ef98261e319ba5e65be185f3a23171adc7c81e1f83785122c6d1d8",
+          "reason": "Uses repo-local SQLite with 0700 dirs, zero localStorage, zero hardcoded /api routes in workspace_shell.js, and official ToS-compliant CLI detection via LookPath only",
+          "reviewed_code_fingerprint": "61ecd51431fbae6e8b990fa6af8507ca4c90150f64a2cb220adab69d027ba4b0",
+          "reviewed_diff_fingerprint": "bd99497fa6d3ffb3079c4958d42082cfb1f0068062ef80ac93cacd015e0ee670",
           "spec_material_hash": "7dc61dc96a51fb40960b17c8494ae4f9f085d62865d7c8d8f19d3f7c7d3e5ce4"
         }
       ],
       "state": "APPROVED",
       "stop_conditions": [],
-      "title": "Hover-to-open popovers across bottom Orgs/Repos and dock/top-bar buttons",
+      "title": "Implement #72: latest ToS-compliant models, durable Decapod DB voice/chat session persistence with todo correlation, honest connection posture, and MediaRecorder STT hook",
       "todo_ids": [
-        "docs_01ma5v1c3dhrv84h"
+        "feat_01ma60qrr70e56yz"
       ],
       "unknowns": [],
       "unresolved_contradictions": [],
-      "updated_at": "1797640208Z"
+      "updated_at": "1797646204Z"
     },
     "trajectory": {
       "active_boundaries": [
         "Current claimed task and isolated work branch"
       ],
-      "artifact_hash": "sha256:0b13291a1a8cc9020a4bab1e6a2ad118b1eb0d7e89712fac40a12193ca220147",
+      "artifact_hash": "sha256:8ef890c1650f739f16309c6d25da8d5f37945ff8e1ba410ec4b902b2fa103868",
       "checks": [],
       "current_phase": "intent",
       "custody": {
         "events": [
           {
             "event_id": "event:2",
-            "intent_id": "intent:change_01MA5V1ZB4MK38KBYF1XW1E4Z8",
+            "intent_id": "intent:change_01MA60RCYM8FGXB0DT9B57YXMZ",
             "kind": "created",
             "sequence": 2
           },
           {
             "event_id": "event:3",
-            "intent_id": "intent:change_01MA5V1ZB4MK38KBYF1XW1E4Z8",
+            "intent_id": "intent:change_01MA60RCYM8FGXB0DT9B57YXMZ",
             "kind": "refined",
             "sequence": 3
           }
@@ -140,7 +140,7 @@
       "destination": "pull request",
       "evidence": [],
       "inspected_files": [],
-      "intent_id": "intent:change_01MA5V1ZB4MK38KBYF1XW1E4Z8",
+      "intent_id": "intent:change_01MA60RCYM8FGXB0DT9B57YXMZ",
       "modified_files": [],
       "next_transitions": [
         "Refine plan and declare falsifiable checks"
@@ -148,10 +148,10 @@
       "repo_scope": [
         "root"
       ],
-      "run_id": "branch_01MA5V1ZEKHRAH2540RS8WYD86",
+      "run_id": "branch_01MA60RD1W64WETRGD43GC64DK",
       "schema_version": "1.1.0",
       "shortcut_risk_signals": [],
-      "task_id": "docs_01ma5v1c3dhrv84h",
+      "task_id": "feat_01ma60qrr70e56yz",
       "tool_calls": [],
       "unresolved_assumptions": []
     }
