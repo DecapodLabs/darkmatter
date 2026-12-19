@@ -260,7 +260,48 @@ export function createDarkmatterProControllerState({ airGapEnforced = false } = 
     airGapBlocked: Boolean(airGapEnforced),
     awaitingBrowserReturn: false,
     discoveryDismissed: false,
+    accountSession: false,
+    accountName: '',
+    avatarUrl: '',
+    accountSync: null,
   };
+}
+
+// Same-origin relative avatar paths are served by the host adapter (CSP img-src 'self').
+export function isSameOriginAvatarPath(raw) {
+  const s = String(raw || '');
+  return /^\/[A-Za-z0-9_\/-]{1,120}$/.test(s) && !s.startsWith('//') && !s.includes('..');
+}
+const ACCOUNT_SYNC_STATUSES = new Set(['never', 'syncing', 'synced', 'pending_service', 'failed']);
+
+export function normalizeDarkmatterAccountSync(raw) {
+  if (!raw || typeof raw !== 'object') return null;
+  const status = ACCOUNT_SYNC_STATUSES.has(raw.status) ? raw.status : 'never';
+  const count = (v) => (Number.isSafeInteger(v) && v >= 0 ? v : 0);
+  return {
+    status,
+    syncedAt: typeof raw.synced_at === 'string' ? raw.synced_at.slice(0, 40) : '',
+    accountRepositoryCount: count(raw.account_repository_count),
+    importedRepositoryCount: count(raw.imported_repository_count),
+    accountRepositoriesRefreshed: raw.account_repositories_refreshed === true,
+    error: typeof raw.error === 'string' ? raw.error.slice(0, 240) : '',
+  };
+}
+
+export function describeDarkmatterAccountSync(sync) {
+  if (!sync) return '';
+  const n = (v, one, many) => `${v} ${v === 1 ? one : many}`;
+  switch (sync.status) {
+    case 'synced':
+      return `Synced ${n(sync.accountRepositoryCount, 'GitHub repository', 'GitHub repositories')} and ${n(sync.importedRepositoryCount, 'imported repository', 'imported repositories')} to your Decapod Cloud account.`;
+    case 'syncing':
+      return 'Syncing your GitHub profile and repositories to Decapod Cloud...';
+    case 'pending_service':
+    case 'failed':
+      return sync.error || 'Repository sync will retry automatically.';
+    default:
+      return 'Your GitHub profile and repositories will sync to Decapod Cloud.';
+  }
 }
 
 export function reconcileDarkmatterProStatus(prevState, statusPayload) {
@@ -292,6 +333,10 @@ export function reconcileDarkmatterProStatus(prevState, statusPayload) {
     detectedRepo,
     enrolledRepos,
     detectedRepoEnrolled: Boolean(nextAuth && (st.detected_repo_enrolled || (detectedRepo && enrolledRepos.some((r) => r.toLowerCase() === detectedRepo.toLowerCase())))),
+    accountSession: Boolean(nextAuth && st.account_session === true),
+    accountName: nextAuth && typeof st.account_name === 'string' ? st.account_name.trim().slice(0, 120) : '',
+    avatarUrl: nextAuth && isSameOriginAvatarPath(st.account_avatar_url) ? st.account_avatar_url : '',
+    accountSync: normalizeDarkmatterAccountSync(st.account_sync),
     error: '',
   };
   if (signedOut || switchedAccount) {
@@ -1739,7 +1784,7 @@ export function mountWorkspace({
   }
 
   function syncAccountSurfaces() {
-    syncAccountSurfaces();
+    if (uiState.hostMenuOpen) renderHostMenuPopover();
     if (uiState.settingsOpen) renderSettingsModal();
     syncUserAvatarButton();
   }
@@ -1781,7 +1826,7 @@ export function mountWorkspace({
       const payload = await adapter.fetchCloudStatus({ repoId: store.repoId, signal: lifecycle.signal });
       if (lifecycle.signal.aborted) return;
       proState = reconcileDarkmatterProStatus(proState, payload);
-      proState.awaitingBrowserReturn = false;
+      if (proState.authenticated) proState.awaitingBrowserReturn = false;
       if (payload && typeof payload === 'object') {
         applySharedAccessPayload({
           repository: payload.detected_repo || proState.detectedRepo,
@@ -1818,6 +1863,87 @@ export function mountWorkspace({
     if (uiState.estateOpen) renderEstatePopover();
   }
 
+  let signInWatchTimer = null;
+  const scheduleTimer = (fn, ms) => (typeof win.setTimeout === 'function' ? win.setTimeout(fn, ms) : setTimeout(fn, ms));
+  const cancelTimer = (id) => (typeof win.clearTimeout === 'function' ? win.clearTimeout(id) : clearTimeout(id));
+  function stopSignInWatch() {
+    if (signInWatchTimer !== null) cancelTimer(signInWatchTimer);
+    signInWatchTimer = null;
+  }
+  lifecycle.signal.addEventListener?.('abort', stopSignInWatch);
+  function startSignInWatch() {
+    stopSignInWatch();
+    const deadline = Date.now() + 5 * 60 * 1000;
+    const tick = async () => {
+      signInWatchTimer = null;
+      if (lifecycle.signal.aborted || !proState.awaitingBrowserReturn) return;
+      try {
+        const payload = await adapter.fetchCloudStatus({ repoId: store.repoId, signal: lifecycle.signal });
+        if (lifecycle.signal.aborted) return;
+        if (payload && payload.authenticated && payload.account_session === true) {
+          proState.awaitingBrowserReturn = false;
+          await refreshProStatus();
+          proState.notice = proState.account ? `Signed in with GitHub as @${proState.account}.` : 'Signed in with GitHub.';
+          syncAccountSurfaces();
+          return;
+        }
+      } catch (_) {}
+      if (Date.now() < deadline) {
+        signInWatchTimer = scheduleTimer(tick, 2500);
+      } else {
+        proState.awaitingBrowserReturn = false;
+        proState.notice = 'GitHub sign-in was not completed. Try again whenever you are ready.';
+        syncAccountSurfaces();
+      }
+    };
+    signInWatchTimer = scheduleTimer(tick, 2500);
+  }
+
+  async function signOutGitHubAccount() {
+    if (typeof adapter.signOutCloudAccount !== 'function') return;
+    stopSignInWatch();
+    try {
+      await adapter.signOutCloudAccount({ signal: lifecycle.signal });
+    } catch (err) {
+      if (lifecycle.signal.aborted) return;
+      proState.error = err?.message || 'Sign-out failed. Try again.';
+      syncAccountSurfaces();
+      return;
+    }
+    if (lifecycle.signal.aborted) return;
+    proState = createDarkmatterProControllerState({ airGapEnforced: proState.airGapBlocked });
+    proState.healthChecked = true;
+    proState.notice = 'Signed out. Darkmatter keeps working locally.';
+    syncProDiscoveryPill();
+    syncAccountSurfaces();
+    await refreshProStatus();
+  }
+
+  async function requestGitHubAccountSync() {
+    if (typeof adapter.syncCloudAccount !== 'function') return;
+    try {
+      await adapter.syncCloudAccount({ signal: lifecycle.signal });
+      if (proState.accountSync) proState.accountSync = { ...proState.accountSync, status: 'syncing' };
+      syncAccountSurfaces();
+      scheduleTimer(() => { if (!lifecycle.signal.aborted) refreshProStatus(); }, 4000);
+    } catch (err) {
+      if (lifecycle.signal.aborted) return;
+      proState.error = err?.message || 'Sync could not start. Try again.';
+      syncAccountSurfaces();
+    }
+  }
+
+  async function restoreGitHubAccountSession() {
+    if (typeof adapter.fetchCloudAccount !== 'function' || proState.airGapBlocked) return;
+    try {
+      const payload = await adapter.fetchCloudAccount({ signal: lifecycle.signal });
+      if (lifecycle.signal.aborted || !payload || payload.account_session !== true) return;
+      proState = reconcileDarkmatterProStatus(proState, { ...payload, detected_repo: proState.detectedRepo, repo_backend: proState.repoBackend });
+      proState.checked = false;
+      syncAccountSurfaces();
+    } catch (_) {}
+  }
+
   async function startProSignIn() {
     if (proState.loading || proState.airGapBlocked) return;
     const allowed = await ensureProNetworkAllowed();
@@ -1838,8 +1964,13 @@ export function mountWorkspace({
       const authUrl = String(res?.authorize_url || '').trim();
       if (authUrl && isAllowedDarkmatterExternalUrl(authUrl)) {
         proState.awaitingBrowserReturn = true;
-        proState.notice = 'Complete GitHub sign-in in your browser, then return here or click Refresh Status.';
-        openExternalProUrl(authUrl);
+        proState.notice = 'Complete GitHub sign-in in your browser. Darkmatter updates automatically when you return.';
+        if (res?.opened_by_host !== true && !openExternalProUrl(authUrl)) {
+          proState.awaitingBrowserReturn = false;
+          proState.error = 'Darkmatter could not open your browser for GitHub sign-in.';
+        } else {
+          startSignInWatch();
+        }
       } else if (res?.status === 'authenticated') {
         proState.notice = 'Already signed in to Decapod Cloud.';
         await refreshProStatus();
@@ -2331,6 +2462,7 @@ export function mountWorkspace({
   function isSafeAvatarUrl(raw) {
     const s = String(raw || '').trim();
     if (!s) return false;
+    if (isSameOriginAvatarPath(s)) return true;
     try {
       const u = new URL(s);
       return u.protocol === 'https:' && !u.username && !u.password;
@@ -2344,7 +2476,7 @@ export function mountWorkspace({
     const accessSt = sharedAccessCoordinator.getState();
     const rawAccount = String(proState.account || accessSt.account || caps.account || caps.userHandle || caps.username || '').trim();
     const handle = rawAccount ? (rawAccount.startsWith('@') ? rawAccount : `@${rawAccount}`) : '';
-    const displayName = rawAccount ? rawAccount.replace(/^@/, '') : 'Local User';
+    const displayName = proState.accountName || (rawAccount ? rawAccount.replace(/^@/, '') : 'Local User');
     const rawAvatar = proState.avatarUrl || caps.avatarUrl || caps.userAvatarUrl || '';
     const avatarUrl = isSafeAvatarUrl(rawAvatar) ? rawAvatar : '';
     const initials = rawAccount
@@ -6215,10 +6347,22 @@ export function mountWorkspace({
       profileMeta.appendChild(el(
         'p',
         'dm-settings-card-copy',
-        identity.signedIn
-          ? 'Connected via GitHub for shared team workspaces and repository access.'
-          : 'Running locally without an account. Sign in with GitHub anytime to connect shared repositories.',
+        proState.accountSession
+          ? 'Signed in with GitHub. The same account works in local and cloud Darkmatter, so you can switch between them anytime.'
+          : identity.signedIn
+            ? 'Connected via GitHub for shared team workspaces and repository access.'
+            : 'Running locally without an account. Sign in with GitHub anytime to connect shared repositories.',
       ));
+      if (proState.accountSession) {
+        const syncLine = el('p', 'dm-settings-card-copy dm-account-sync-line', describeDarkmatterAccountSync(proState.accountSync));
+        syncLine.setAttribute('data-account-sync', proState.accountSync?.status || 'never');
+        profileMeta.appendChild(syncLine);
+      }
+      if (proState.notice || proState.error) {
+        const noticeLine = el('p', `dm-settings-card-copy${proState.error ? ' is-error' : ''}`, proState.error || proState.notice);
+        noticeLine.setAttribute('role', 'status');
+        profileMeta.appendChild(noticeLine);
+      }
       profileRow.appendChild(profileMeta);
       profileCard.appendChild(profileRow);
 
@@ -6228,9 +6372,27 @@ export function mountWorkspace({
       signInBtn.setAttribute('data-settings-action', 'sign-in');
       signInBtn.disabled = proState.airGapBlocked || proState.loading;
       signInBtn.addEventListener('click', () => startProSignIn());
-      profileBtns.appendChild(signInBtn);
+      if (proState.awaitingBrowserReturn) {
+        signInBtn.textContent = 'Waiting for GitHub...';
+        signInBtn.disabled = true;
+      }
+      if (!proState.accountSession) profileBtns.appendChild(signInBtn);
 
-      if (signOutAction) {
+      if (proState.accountSession) {
+        const syncBtn = el('button', 'host-menu-item', proState.accountSync?.status === 'syncing' ? 'Syncing...' : 'Sync now');
+        syncBtn.type = 'button';
+        syncBtn.setAttribute('data-settings-action', 'account-sync');
+        syncBtn.disabled = proState.accountSync?.status === 'syncing';
+        syncBtn.addEventListener('click', () => requestGitHubAccountSync());
+        profileBtns.appendChild(syncBtn);
+        const localOut = el('button', 'host-menu-item is-danger', 'Sign out');
+        localOut.type = 'button';
+        localOut.setAttribute('data-settings-action', 'account-sign-out');
+        localOut.addEventListener('click', () => signOutGitHubAccount());
+        profileBtns.appendChild(localOut);
+      }
+
+      if (signOutAction && !proState.accountSession) {
         const outBtn = el('button', 'host-menu-item is-danger', signOutAction.label || 'Sign out');
         outBtn.type = 'button';
         outBtn.setAttribute('data-host-action', 'sign_out');
@@ -12834,6 +12996,7 @@ export function mountWorkspace({
       refreshProStatus();
     }
   });
+  if (surface === 'local_desktop') restoreGitHubAccountSession();
   listen(win, 'darkmatter:settings', () => {
     if (surface === 'local_desktop' && appRoot.isConnected && !appRoot.closest?.('[hidden]') && !hasOpenHostModal()) {
       if (!uiState.settingsOpen) openSettingsModal(true, 'account');

@@ -1,7 +1,7 @@
 {
   "schema_version": "1.0.0",
   "baseline": {
-    "accepted_commit": "5a2e9643b6a9d3ad863e683ea8e290c56f0edaa8",
+    "accepted_commit": "747c6223e6e4dc50683e607cdab35f06b02ca713",
     "unresolved": {
       "claim:claim:consume-qualified-releases-77": {
         "falsifier": "scripts/check-runtime-freshness.sh reports blocked/stale pins or packaged binary serves Workspace Not Loaded or stale component versions",
@@ -25,54 +25,29 @@
     }
   },
   "change": {
-    "id": "change_01MA7K63SJ76K897FJZ3F4PD1J",
-    "base_commit": "5a2e9643b6a9d3ad863e683ea8e290c56f0edaa8",
+    "id": "change_01MA7Q7RNS5GTSWWR410JR4NEN",
+    "base_commit": "747c6223e6e4dc50683e607cdab35f06b02ca713",
     "target_base": "origin/main"
   },
   "claims": {
-    "claim-dm-ux-craft-88-93": {
-      "statement": "All reproduced UX craft defects across #89-#93 are resolved at their root in workspace.css with 0 unstyled buttons, 0 WCAG AA contrast failures, 0 clipped controls, 0 overlay viewport overflows across 13 rendered states, independent visual review pass, and 349/349 darkmatter-ui.test.mjs passing.",
-      "falsifier": "Any CSS brace imbalance, unstyled control, WCAG AA contrast failure (<4.5:1), clipped control, or decapod validate failure.",
+    "claim-local-github-signin": {
+      "statement": "Clicking Sign in with GitHub in the rendered local app starts a PKCE authorization that the live Decapod Cloud auth service accepts and redirects to GitHub with repo scope; forged or replayed callbacks fail closed; tokens stay in 0600 custody and never appear in status responses.",
+      "falsifier": "Rendered click produces no authorization, production auth rejects the URL, a forged/replayed callback creates a session, or status leaks a token.",
       "status": "supported",
       "proof_refs": [
-        "ux_craft_88_93_visual_audit_and_349_tests"
+        "rendered_signin_e2e_and_go_js_tests"
       ]
     }
   },
   "checkpoints": [
     {
-      "id": "chk-dm-ux-craft-88-93",
-      "summary": "Implement Darkmatter #88-#93 precision UX craft pass and permanent regression qualification.",
-      "input_digest": "sha256:6ff7f9be0e2a4523978a197f7adf67a73cc64d5a2a5c961c1e7ddc569c5fabef"
-    },
-    {
-      "id": "chk-dm-ux-craft-88-93-reviews",
-      "summary": "Bind canonical spec reviews for Darkmatter #88-#93.",
-      "input_digest": "sha256:7a994e32cb021b4f47107b5cdbdf715a9e2e26c1540b62137870252d23046d43"
-    },
-    {
-      "id": "chk-dm-88-reconcile",
-      "summary": "Reconcile reviewed_sources_digest for scripts/ux-craft-qualify.mjs (#93).",
-      "input_digest": "sha256:bebfe08b5b8f8d889b2b7b249445ca8ce77ec12b509b2d8c015e1054ec64e87b"
-    },
-    {
-      "id": "chk-dm-88-reviews-2",
-      "summary": "Re-bind canonical spec reviews after reconciling reviewed_sources_digest (#93).",
-      "input_digest": "sha256:10449025b90dd9e60e02ca8b03e042f908d5ab53f5a3ae920bf2facb8cf7bcf3"
-    },
-    {
-      "id": "chk-dm-88-reconcile-2",
-      "summary": "Set exact inventory_digest for reviewed_sources_digest (#93).",
-      "input_digest": "sha256:c0b25011e9f1a65853d7bcf64fc882263f64bf4533a2a56cfb3901031758c87b"
-    },
-    {
-      "id": "chk-dm-88-reviews-3",
-      "summary": "Re-bind canonical spec reviews with exact inventory_digest (#93).",
-      "input_digest": "sha256:af8f400cb9e9b419d2c0135f513bd0530f1b308fdd1e75e76c4c1b81399720fa"
+      "id": "chk-local-github-signin",
+      "summary": "Local GitHub sign-in into Decapod Cloud with profile and repository sync.",
+      "input_digest": "sha256:8df7ac94d0971502679a9ea6fa8bdb931bfbd55b314f1567d3de4db255c37cd0"
     }
   ],
   "intents": {
-    "intent:change_01MA7K63SJ76K897FJZ3F4PD1J": {
+    "intent:change_01MA7Q7RNS5GTSWWR410JR4NEN": {
       "acceptance_criteria": [],
       "assumptions": [],
       "boundaries": [
@@ -82,14 +57,14 @@
         "root"
       ],
       "created_sequence": 1,
-      "id": "intent:change_01MA7K63SJ76K897FJZ3F4PD1J",
+      "id": "intent:change_01MA7Q7RNS5GTSWWR410JR4NEN",
       "instruction_origin": {
         "source_ref": "caller:unverified"
       },
       "out_of_scope": [],
       "proof_requirements": [],
-      "raw_intent": "Darkmatter #88-#93 precision craft pass: semantic colors, typography/geometry, overlays, observatory restraint, and permanent visual regression qualification",
-      "refined_intent": "Darkmatter #88-#93 precision craft pass: semantic colors, typography/geometry, overlays, observatory restraint, and permanent visual regression qualification",
+      "raw_intent": "Fix local Darkmatter GitHub sign-in into Propodus Supabase and sync username, metadata, account repos, and imported repos",
+      "refined_intent": "Fix local Darkmatter GitHub sign-in into Propodus Supabase and sync username, metadata, account repos, and imported repos",
       "status": "refined",
       "updated_sequence": 3
     }
@@ -102,68 +77,42 @@
       },
       "deferred_questions": [],
       "human_questions": [],
-      "intent": "Resolve reproduced semantic color/contrast (#89), typography/geometry (#90), overlay/dialog (#91), and observatory restraint (#92) defects at their architectural root in web/morphogenesis/workspace.css, and add permanent CSS/UI regression coverage (#93) in web/darkmatter-ui.test.mjs plus scripts/ux-craft-qualify.mjs.",
+      "intent": "Fix the dead local Sign in with GitHub button (self-recursive syncAccountSurfaces and webview popup blocking), implement native OAuth PKCE sign-in through Decapod Cloud Supabase Auth with a hosted handoff to the loopback callback, and sync GitHub username, metadata, account repositories and imported repositories so the same account works across local and cloud Darkmatter.",
       "phases": [],
       "proof_hooks": [
         "decapod validate"
       ],
       "schema_version": "1.1.0",
-      "spec_reviews": [
-        {
-          "disposition": "unchanged_with_reason",
-          "path": ".decapod/managed/specs/ARCHITECTURE.md",
-          "reason": "CSS primitive refinement and test harness addition; no server or spatial renderer architecture changes.",
-          "reviewed_code_fingerprint": "c3284f1a50aa3ac8fc7ecd84c4da1958fa64570394fcf856c61627dcfe4532d7",
-          "reviewed_diff_fingerprint": "62bdbd6ad8a2151876872e486e3f5ed890d8443d1747cc2c1b89e5801b553f60",
-          "spec_material_hash": "d601045c6532fbb52731a0a6b84eaf9eb8439d84aa6d413acc9030d40cf0808e"
-        },
-        {
-          "disposition": "updated",
-          "path": ".decapod/managed/specs/INTERFACES.md",
-          "reason": "Documented #88-#93 semantic CSS tokens, balanced top-level modal/popover rules, narrow-viewport rules, and permanent regression harness.",
-          "reviewed_code_fingerprint": "c3284f1a50aa3ac8fc7ecd84c4da1958fa64570394fcf856c61627dcfe4532d7",
-          "reviewed_diff_fingerprint": "62bdbd6ad8a2151876872e486e3f5ed890d8443d1747cc2c1b89e5801b553f60",
-          "spec_material_hash": "1c5560b8b8aa9450effdb9eae93fd365c23acc95f72b641f95984068cc098709"
-        },
-        {
-          "disposition": "updated",
-          "path": ".decapod/managed/specs/OPERATIONS.md",
-          "reason": "Documented scripts/ux-craft-qualify.mjs qualification script and reviewed_sources_digest reconciliation (#93).",
-          "reviewed_code_fingerprint": "c3284f1a50aa3ac8fc7ecd84c4da1958fa64570394fcf856c61627dcfe4532d7",
-          "reviewed_diff_fingerprint": "62bdbd6ad8a2151876872e486e3f5ed890d8443d1747cc2c1b89e5801b553f60",
-          "spec_material_hash": "a9fd4bd257fef8cd8c7c75f10822591366179c2c3541fb51770b1e478979acd0"
-        },
-        {
-          "disposition": "unchanged_with_reason",
-          "path": ".decapod/managed/specs/SECURITY.md",
-          "reason": "Preserved all authorization boundaries, zero U+2014 em-dashes, and zero unsafe DOM sinks.",
-          "reviewed_code_fingerprint": "c3284f1a50aa3ac8fc7ecd84c4da1958fa64570394fcf856c61627dcfe4532d7",
-          "reviewed_diff_fingerprint": "62bdbd6ad8a2151876872e486e3f5ed890d8443d1747cc2c1b89e5801b553f60",
-          "spec_material_hash": "7dc61dc96a51fb40960b17c8494ae4f9f085d62865d7c8d8f19d3f7c7d3e5ce4"
-        }
-      ],
       "state": "APPROVED",
       "stop_conditions": [],
-      "title": "Darkmatter #88-#93 precision UX craft pass and permanent regression qualification",
+      "title": "Local GitHub sign-in into Decapod Cloud with profile and repository sync",
       "todo_ids": [
-        "cicd_01ma7k5gzr3fwktc"
+        "bugs_01ma7q75bbcf8wc2"
       ],
       "unknowns": [],
       "unresolved_contradictions": [],
-      "updated_at": "1797699769Z"
+      "updated_at": "1797707239Z"
     },
     "trajectory": {
       "active_boundaries": [
         "Current claimed task and isolated work branch"
       ],
-      "artifact_hash": "sha256:440463b90f14ebd4ae456da1f3ea582217ed3d802b89beec045ebe3a0216f18a",
+      "artifact_hash": "sha256:ec672e636b8577d27897bfa3d8282de138da962e33fff07a0411853d25a98e03",
       "checks": [
         {
-          "name": "darkmatter_ui_349_tests",
+          "name": "darkmatter_ui_350",
           "status": "passed"
         },
         {
-          "name": "rendered_visual_audit_13_states",
+          "name": "go_cloudaccount_tests",
+          "status": "passed"
+        },
+        {
+          "name": "go_server_signin_roundtrip",
+          "status": "passed"
+        },
+        {
+          "name": "rendered_signin_e2e_live_auth",
           "status": "passed"
         }
       ],
@@ -172,20 +121,20 @@
         "events": [
           {
             "event_id": "event:2",
-            "intent_id": "intent:change_01MA7K63SJ76K897FJZ3F4PD1J",
+            "intent_id": "intent:change_01MA7Q7RNS5GTSWWR410JR4NEN",
             "kind": "created",
             "sequence": 2
           },
           {
             "event_id": "event:3",
-            "intent_id": "intent:change_01MA7K63SJ76K897FJZ3F4PD1J",
+            "intent_id": "intent:change_01MA7Q7RNS5GTSWWR410JR4NEN",
             "kind": "refined",
             "sequence": 3
           },
           {
-            "detail": "trajectory:branch_01MA7K63WTEMMTFWF8S18Q4Q7G",
+            "detail": "trajectory:branch_01MA7Q7RRZHMW2ZTJPASAGYHPG",
             "event_id": "event:4",
-            "intent_id": "intent:change_01MA7K63SJ76K897FJZ3F4PD1J",
+            "intent_id": "intent:change_01MA7Q7RNS5GTSWWR410JR4NEN",
             "kind": "trajectory_step_recorded",
             "sequence": 4
           }
@@ -194,27 +143,39 @@
         "next_sequence": 4,
         "schema_version": "1.1.0",
         "trajectories": {
-          "branch_01MA7K63WTEMMTFWF8S18Q4Q7G": {
+          "branch_01MA7Q7RRZHMW2ZTJPASAGYHPG": {
             "evidence_only": true,
-            "id": "branch_01MA7K63WTEMMTFWF8S18Q4Q7G",
-            "intent_id": "intent:change_01MA7K63SJ76K897FJZ3F4PD1J",
+            "id": "branch_01MA7Q7RRZHMW2ZTJPASAGYHPG",
+            "intent_id": "intent:change_01MA7Q7RNS5GTSWWR410JR4NEN",
             "steps": [
               {
                 "action": "trajectory.record",
                 "custody_event_id": "event:4",
                 "observations": [
-                  "web/morphogenesis/workspace.css",
-                  "web/morphogenesis/workspace_shell.css",
                   "web/morphogenesis/workspace_shell.js",
-                  "web/morphogenesis/workspace.css",
+                  "internal/server/cloud_connect.go",
+                  "internal/loopback/request.go",
+                  "desktop/macos/DarkmatterApp.swift",
+                  "internal/cloudaccount/account.go",
+                  "internal/cloudaccount/account_test.go",
+                  "internal/server/cloud_account_handlers.go",
+                  "internal/server/cloud_account_handlers_test.go",
+                  "internal/server/cloud_connect.go",
+                  "internal/server/server.go",
+                  "internal/loopback/request.go",
+                  "cmd/darkmatter/main.go",
+                  "web/morphogenesis/workspace_shell.js",
+                  "web/morphogenesis/local_http_adapter.js",
                   "web/darkmatter-ui.test.mjs",
-                  "scripts/ux-craft-qualify.mjs",
                   ".decapod/managed/specs/INTENT.md",
-                  ".decapod/managed/specs/INTERFACES.md"
+                  ".decapod/managed/specs/INTERFACES.md",
+                  ".decapod/managed/specs/SECURITY.md"
                 ],
                 "proof_refs": [
-                  "darkmatter_ui_349_tests",
-                  "rendered_visual_audit_13_states"
+                  "go_cloudaccount_tests",
+                  "go_server_signin_roundtrip",
+                  "darkmatter_ui_350",
+                  "rendered_signin_e2e_live_auth"
                 ],
                 "scope": [
                   "root"
@@ -230,17 +191,27 @@
       "destination": "pull request",
       "evidence": [],
       "inspected_files": [
-        "web/morphogenesis/workspace.css",
-        "web/morphogenesis/workspace_shell.css",
+        "desktop/macos/DarkmatterApp.swift",
+        "internal/loopback/request.go",
+        "internal/server/cloud_connect.go",
         "web/morphogenesis/workspace_shell.js"
       ],
-      "intent_id": "intent:change_01MA7K63SJ76K897FJZ3F4PD1J",
+      "intent_id": "intent:change_01MA7Q7RNS5GTSWWR410JR4NEN",
       "modified_files": [
         ".decapod/managed/specs/INTENT.md",
         ".decapod/managed/specs/INTERFACES.md",
-        "scripts/ux-craft-qualify.mjs",
+        ".decapod/managed/specs/SECURITY.md",
+        "cmd/darkmatter/main.go",
+        "internal/cloudaccount/account.go",
+        "internal/cloudaccount/account_test.go",
+        "internal/loopback/request.go",
+        "internal/server/cloud_account_handlers.go",
+        "internal/server/cloud_account_handlers_test.go",
+        "internal/server/cloud_connect.go",
+        "internal/server/server.go",
         "web/darkmatter-ui.test.mjs",
-        "web/morphogenesis/workspace.css"
+        "web/morphogenesis/local_http_adapter.js",
+        "web/morphogenesis/workspace_shell.js"
       ],
       "next_transitions": [
         "Refine plan and declare falsifiable checks"
@@ -248,10 +219,10 @@
       "repo_scope": [
         "root"
       ],
-      "run_id": "branch_01MA7K63WTEMMTFWF8S18Q4Q7G",
+      "run_id": "branch_01MA7Q7RRZHMW2ZTJPASAGYHPG",
       "schema_version": "1.1.0",
       "shortcut_risk_signals": [],
-      "task_id": "cicd_01ma7k5gzr3fwktc",
+      "task_id": "bugs_01ma7q75bbcf8wc2",
       "tool_calls": [],
       "unresolved_assumptions": []
     }

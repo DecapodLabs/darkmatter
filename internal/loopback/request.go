@@ -57,3 +57,34 @@ func parseHost(authority, defaultPort string) (host, port string, ok bool) {
 	}
 	return strings.ToLower(host), port, true
 }
+
+// NavigationRejection admits only top-level browser document navigations
+// (GET) to a loopback Host. Unlike RequestRejection it tolerates cross-site
+// Sec-Fetch-Site because it guards single-use OAuth callbacks that are
+// authenticated by unguessable, process-held state rather than by origin.
+func NavigationRejection(r *http.Request) string {
+	if r.Method != http.MethodGet {
+		return "Only GET navigations are accepted."
+	}
+	defaultPort := "80"
+	if r.TLS != nil {
+		defaultPort = "443"
+	}
+	if _, _, ok := parseHost(r.Host, defaultPort); !ok {
+		return "Non-loopback Host header rejected."
+	}
+	if len(r.Header.Values("Origin")) > 0 {
+		return "Callback navigations must not carry an Origin header."
+	}
+	for _, mode := range r.Header.Values("Sec-Fetch-Mode") {
+		if mode != "navigate" {
+			return "Only top-level navigations are accepted."
+		}
+	}
+	for _, dest := range r.Header.Values("Sec-Fetch-Dest") {
+		if dest != "document" {
+			return "Only document navigations are accepted."
+		}
+	}
+	return ""
+}
