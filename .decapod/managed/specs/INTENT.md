@@ -52,6 +52,11 @@ When a user holds a verified Observer role on a shared repository (including org
 
 When an Observer or a user lacking a required capability activates a restricted action (such as claiming a shared task, recording a shared decision, publishing shared proof, or continuing another agent's work), Darkmatter opens a single short, dismissible contextual popover at the trigger that explains the exact missing capability while preserving selection, file, revision, viewport, and Escape focus return (#23). Outages, offline state, missing evidence, loading, stale status, and policy or GitHub authorization denials remain distinct from role restrictions and never recommend a seat. Opening or dismissing an explanation triggers no protected data fetch, code upload, shared write, or purchase. Contributor access requests require an explicit human click, deduplicate concurrent clicks, distinguish request (`pending`), approval (`provisioning`), and effective verified access (`active`), never fabricate confirmations on error, discard stale replies on repository/account/role/source/organization switch, and never automatically replay a blocked write after approval.
 
+
+## Darkmatter Pro UI Specification Transition (#78 Step 1)
+
+Transitions `web/darkmatter-ui.test.mjs` to admit the unified `Enable Darkmatter Pro for this repo` activation button label alongside the legacy label prior to landing the #78 UI copy unification.
+
 <!-- decapod:codebase-contract:start -->
 
 ## Codebase Contract Snapshot
@@ -64,7 +69,7 @@ When an Observer or a user lacking a required capability activates a restricted 
 
 ## Codebase Attestation
 
-- Repository signal fingerprint: `6d9743c1d0608ed38022621050721bdaecdf893a431c8b97d55277441062012b`
+- Repository signal fingerprint: `33d2f89ab5b0844e8056ce2bd994293bb7de14167b4c426d17bf3bfa67f07c8f`
 - Significant implementation surfaces: `.github/` (1 files), `README.md/` (1 files), `cmd/` (3 files), `desktop/` (1 files), `go.mod/` (1 files), `go.sum/` (1 files), `internal/` (269 files), `tests/` (2 files), `web/` (63 files)
 - Refreshed from the current codebase by `decapod rpc --op specs.refresh`
 <!-- decapod:codebase-attestation:end -->
