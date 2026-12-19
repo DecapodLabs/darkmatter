@@ -1,8 +1,16 @@
 {
   "schema_version": "1.0.0",
   "baseline": {
-    "accepted_commit": "354b1be8a5d84632cf5922c1a49d928961a4da71",
+    "accepted_commit": "5a2e9643b6a9d3ad863e683ea8e290c56f0edaa8",
     "unresolved": {
+      "claim:claim:consume-qualified-releases-77": {
+        "falsifier": "scripts/check-runtime-freshness.sh reports blocked/stale pins or packaged binary serves Workspace Not Loaded or stale component versions",
+        "proof_refs": [
+          "scripts/check-runtime-freshness.sh,scripts/build-release.sh"
+        ],
+        "statement": "Darkmatter release packaging pins exact qualified releases Pincher v0.5.0 (f3ca0e3479a1492189364f5e26f2d8d30a8e23b0), Amnion v0.4.1 (31fe12adf4152125f826808122aa54b341bc3aa4), and Decapod v0.196.1 (dc146e6e68cff77e53594638b972f7365a6f1b33), passes check-runtime-freshness.sh, and passes live packaged All Workspaces voice/text + unauthorized fail-closed verification",
+        "status": "open"
+      },
       "claim:client-readiness": {
         "falsifier": "Any failed command, missing required coverage, private payload or misrepresented preview",
         "statement": "Preserve required client commands and verify revision-specific inspection, MIT notices, and local-only documentation using a reference preview.",
@@ -17,34 +25,54 @@
     }
   },
   "change": {
-    "id": "change_01MA7CY0DBVMVPXY8VBTZARMYE",
-    "base_commit": "354b1be8a5d84632cf5922c1a49d928961a4da71",
+    "id": "change_01MA7K63SJ76K897FJZ3F4PD1J",
+    "base_commit": "5a2e9643b6a9d3ad863e683ea8e290c56f0edaa8",
     "target_base": "origin/main"
   },
   "claims": {
-    "claim:consume-qualified-releases-77": {
-      "statement": "Darkmatter release packaging pins exact qualified releases Pincher v0.5.0 (f3ca0e3479a1492189364f5e26f2d8d30a8e23b0), Amnion v0.4.1 (31fe12adf4152125f826808122aa54b341bc3aa4), and Decapod v0.196.1 (dc146e6e68cff77e53594638b972f7365a6f1b33), passes check-runtime-freshness.sh, and passes live packaged All Workspaces voice/text + unauthorized fail-closed verification",
-      "falsifier": "scripts/check-runtime-freshness.sh reports blocked/stale pins or packaged binary serves Workspace Not Loaded or stale component versions",
-      "status": "open",
+    "claim-dm-ux-craft-88-93": {
+      "statement": "All reproduced UX craft defects across #89-#93 are resolved at their root in workspace.css with 0 unstyled buttons, 0 WCAG AA contrast failures, 0 clipped controls, 0 overlay viewport overflows across 13 rendered states, independent visual review pass, and 349/349 darkmatter-ui.test.mjs passing.",
+      "falsifier": "Any CSS brace imbalance, unstyled control, WCAG AA contrast failure (<4.5:1), clipped control, or decapod validate failure.",
+      "status": "supported",
       "proof_refs": [
-        "scripts/check-runtime-freshness.sh,scripts/build-release.sh"
+        "ux_craft_88_93_visual_audit_and_349_tests"
       ]
     }
   },
   "checkpoints": [
     {
-      "id": "cp-dm-77-pins",
-      "summary": "Pin Pincher v0.5.0, Amnion v0.4.1, and Decapod v0.196.1 and verify packaged runtime (#77)",
-      "input_digest": "sha256:6e92758946f2f632415600d0f5391818800bb053352eee2a98148dfe26a936af"
+      "id": "chk-dm-ux-craft-88-93",
+      "summary": "Implement Darkmatter #88-#93 precision UX craft pass and permanent regression qualification.",
+      "input_digest": "sha256:6ff7f9be0e2a4523978a197f7adf67a73cc64d5a2a5c961c1e7ddc569c5fabef"
     },
     {
-      "id": "cp-dm-77-digest",
-      "summary": "Reconcile reviewed_sources_digest in .decapod/config.toml for scripts/build-release.sh #77 pin update",
-      "input_digest": "sha256:9be8355ad5ef75ad1ce58cb13820a015fa703d39bcc8485ba46cd6fb0f723d47"
+      "id": "chk-dm-ux-craft-88-93-reviews",
+      "summary": "Bind canonical spec reviews for Darkmatter #88-#93.",
+      "input_digest": "sha256:7a994e32cb021b4f47107b5cdbdf715a9e2e26c1540b62137870252d23046d43"
+    },
+    {
+      "id": "chk-dm-88-reconcile",
+      "summary": "Reconcile reviewed_sources_digest for scripts/ux-craft-qualify.mjs (#93).",
+      "input_digest": "sha256:bebfe08b5b8f8d889b2b7b249445ca8ce77ec12b509b2d8c015e1054ec64e87b"
+    },
+    {
+      "id": "chk-dm-88-reviews-2",
+      "summary": "Re-bind canonical spec reviews after reconciling reviewed_sources_digest (#93).",
+      "input_digest": "sha256:10449025b90dd9e60e02ca8b03e042f908d5ab53f5a3ae920bf2facb8cf7bcf3"
+    },
+    {
+      "id": "chk-dm-88-reconcile-2",
+      "summary": "Set exact inventory_digest for reviewed_sources_digest (#93).",
+      "input_digest": "sha256:c0b25011e9f1a65853d7bcf64fc882263f64bf4533a2a56cfb3901031758c87b"
+    },
+    {
+      "id": "chk-dm-88-reviews-3",
+      "summary": "Re-bind canonical spec reviews with exact inventory_digest (#93).",
+      "input_digest": "sha256:af8f400cb9e9b419d2c0135f513bd0530f1b308fdd1e75e76c4c1b81399720fa"
     }
   ],
   "intents": {
-    "intent:change_01MA7CY0DBVMVPXY8VBTZARMYE": {
+    "intent:change_01MA7K63SJ76K897FJZ3F4PD1J": {
       "acceptance_criteria": [],
       "assumptions": [],
       "boundaries": [
@@ -54,14 +82,14 @@
         "root"
       ],
       "created_sequence": 1,
-      "id": "intent:change_01MA7CY0DBVMVPXY8VBTZARMYE",
+      "id": "intent:change_01MA7K63SJ76K897FJZ3F4PD1J",
       "instruction_origin": {
         "source_ref": "caller:unverified"
       },
       "out_of_scope": [],
       "proof_requirements": [],
-      "raw_intent": "Resolve #77/#942: consume Pincher v0.5.0, Amnion v0.4.1, and Decapod v0.196.1 releases and prove packaged All Workspaces runtime",
-      "refined_intent": "Resolve #77/#942: consume Pincher v0.5.0, Amnion v0.4.1, and Decapod v0.196.1 releases and prove packaged All Workspaces runtime",
+      "raw_intent": "Darkmatter #88-#93 precision craft pass: semantic colors, typography/geometry, overlays, observatory restraint, and permanent visual regression qualification",
+      "refined_intent": "Darkmatter #88-#93 precision craft pass: semantic colors, typography/geometry, overlays, observatory restraint, and permanent visual regression qualification",
       "status": "refined",
       "updated_sequence": 3
     }
@@ -74,7 +102,7 @@
       },
       "deferred_questions": [],
       "human_questions": [],
-      "intent": "Resolve #77/#942: consume Pincher v0.5.0, Amnion v0.4.1, and Decapod v0.196.1 releases and prove packaged All Workspaces runtime",
+      "intent": "Resolve reproduced semantic color/contrast (#89), typography/geometry (#90), overlay/dialog (#91), and observatory restraint (#92) defects at their architectural root in web/morphogenesis/workspace.css, and add permanent CSS/UI regression coverage (#93) in web/darkmatter-ui.test.mjs plus scripts/ux-craft-qualify.mjs.",
       "phases": [],
       "proof_hooks": [
         "decapod validate"
@@ -82,91 +110,148 @@
       "schema_version": "1.1.0",
       "spec_reviews": [
         {
-          "disposition": "updated",
+          "disposition": "unchanged_with_reason",
           "path": ".decapod/managed/specs/ARCHITECTURE.md",
-          "reason": "Re-reviewed after reconciling reviewed_sources_digest for #77 release pin update",
-          "reviewed_code_fingerprint": "54208f7615fcc0155b815a64ab7019c8cb19960f11319c541c4ff739bd89251d",
-          "reviewed_diff_fingerprint": "85f445cbbd09fd17bdb5bf13049c1c046cf10d90a1f29a614b48023fb223a3c6",
+          "reason": "CSS primitive refinement and test harness addition; no server or spatial renderer architecture changes.",
+          "reviewed_code_fingerprint": "c3284f1a50aa3ac8fc7ecd84c4da1958fa64570394fcf856c61627dcfe4532d7",
+          "reviewed_diff_fingerprint": "62bdbd6ad8a2151876872e486e3f5ed890d8443d1747cc2c1b89e5801b553f60",
           "spec_material_hash": "d601045c6532fbb52731a0a6b84eaf9eb8439d84aa6d413acc9030d40cf0808e"
         },
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/INTERFACES.md",
-          "reason": "Re-reviewed after reconciling reviewed_sources_digest for #77 release pin update",
-          "reviewed_code_fingerprint": "54208f7615fcc0155b815a64ab7019c8cb19960f11319c541c4ff739bd89251d",
-          "reviewed_diff_fingerprint": "85f445cbbd09fd17bdb5bf13049c1c046cf10d90a1f29a614b48023fb223a3c6",
-          "spec_material_hash": "24b912a0a8c7f8dc4e56589ab0cc3a6deaa74c4c8fd81432a757ffc704b46452"
+          "reason": "Documented #88-#93 semantic CSS tokens, balanced top-level modal/popover rules, narrow-viewport rules, and permanent regression harness.",
+          "reviewed_code_fingerprint": "c3284f1a50aa3ac8fc7ecd84c4da1958fa64570394fcf856c61627dcfe4532d7",
+          "reviewed_diff_fingerprint": "62bdbd6ad8a2151876872e486e3f5ed890d8443d1747cc2c1b89e5801b553f60",
+          "spec_material_hash": "1c5560b8b8aa9450effdb9eae93fd365c23acc95f72b641f95984068cc098709"
         },
         {
-          "disposition": "unchanged_with_reason",
+          "disposition": "updated",
           "path": ".decapod/managed/specs/OPERATIONS.md",
-          "reason": "No operational regression from #77 release pin digest reconciliation",
-          "reviewed_code_fingerprint": "54208f7615fcc0155b815a64ab7019c8cb19960f11319c541c4ff739bd89251d",
-          "reviewed_diff_fingerprint": "85f445cbbd09fd17bdb5bf13049c1c046cf10d90a1f29a614b48023fb223a3c6",
-          "spec_material_hash": "7e323c18717ca73ac31abb269d31dde138c465c64308ee2523120db8dd9c5e4c"
+          "reason": "Documented scripts/ux-craft-qualify.mjs qualification script and reviewed_sources_digest reconciliation (#93).",
+          "reviewed_code_fingerprint": "c3284f1a50aa3ac8fc7ecd84c4da1958fa64570394fcf856c61627dcfe4532d7",
+          "reviewed_diff_fingerprint": "62bdbd6ad8a2151876872e486e3f5ed890d8443d1747cc2c1b89e5801b553f60",
+          "spec_material_hash": "a9fd4bd257fef8cd8c7c75f10822591366179c2c3541fb51770b1e478979acd0"
         },
         {
           "disposition": "unchanged_with_reason",
           "path": ".decapod/managed/specs/SECURITY.md",
-          "reason": "No security regression from #77 release pin digest reconciliation",
-          "reviewed_code_fingerprint": "54208f7615fcc0155b815a64ab7019c8cb19960f11319c541c4ff739bd89251d",
-          "reviewed_diff_fingerprint": "85f445cbbd09fd17bdb5bf13049c1c046cf10d90a1f29a614b48023fb223a3c6",
+          "reason": "Preserved all authorization boundaries, zero U+2014 em-dashes, and zero unsafe DOM sinks.",
+          "reviewed_code_fingerprint": "c3284f1a50aa3ac8fc7ecd84c4da1958fa64570394fcf856c61627dcfe4532d7",
+          "reviewed_diff_fingerprint": "62bdbd6ad8a2151876872e486e3f5ed890d8443d1747cc2c1b89e5801b553f60",
           "spec_material_hash": "7dc61dc96a51fb40960b17c8494ae4f9f085d62865d7c8d8f19d3f7c7d3e5ce4"
         }
       ],
       "state": "APPROVED",
       "stop_conditions": [],
-      "title": "Resolve #77/#942: consume Pincher v0.5.0, Amnion v0.4.1, and Decapod v0.196.1 releases and prove packaged All Workspaces runtime",
+      "title": "Darkmatter #88-#93 precision UX craft pass and permanent regression qualification",
       "todo_ids": [
-        "code_01ma7cxeg8kkq586"
+        "cicd_01ma7k5gzr3fwktc"
       ],
       "unknowns": [],
       "unresolved_contradictions": [],
-      "updated_at": "1797692647Z"
+      "updated_at": "1797699769Z"
     },
     "trajectory": {
       "active_boundaries": [
         "Current claimed task and isolated work branch"
       ],
-      "artifact_hash": "sha256:2aee5061da3b145962f0ce7ec7980f00966e97163258573c367c38f9609e8206",
-      "checks": [],
+      "artifact_hash": "sha256:440463b90f14ebd4ae456da1f3ea582217ed3d802b89beec045ebe3a0216f18a",
+      "checks": [
+        {
+          "name": "darkmatter_ui_349_tests",
+          "status": "passed"
+        },
+        {
+          "name": "rendered_visual_audit_13_states",
+          "status": "passed"
+        }
+      ],
       "current_phase": "intent",
       "custody": {
         "events": [
           {
             "event_id": "event:2",
-            "intent_id": "intent:change_01MA7CY0DBVMVPXY8VBTZARMYE",
+            "intent_id": "intent:change_01MA7K63SJ76K897FJZ3F4PD1J",
             "kind": "created",
             "sequence": 2
           },
           {
             "event_id": "event:3",
-            "intent_id": "intent:change_01MA7CY0DBVMVPXY8VBTZARMYE",
+            "intent_id": "intent:change_01MA7K63SJ76K897FJZ3F4PD1J",
             "kind": "refined",
             "sequence": 3
+          },
+          {
+            "detail": "trajectory:branch_01MA7K63WTEMMTFWF8S18Q4Q7G",
+            "event_id": "event:4",
+            "intent_id": "intent:change_01MA7K63SJ76K897FJZ3F4PD1J",
+            "kind": "trajectory_step_recorded",
+            "sequence": 4
           }
         ],
         "knowledge_candidates": [],
-        "next_sequence": 3,
+        "next_sequence": 4,
         "schema_version": "1.1.0",
-        "trajectories": {}
+        "trajectories": {
+          "branch_01MA7K63WTEMMTFWF8S18Q4Q7G": {
+            "evidence_only": true,
+            "id": "branch_01MA7K63WTEMMTFWF8S18Q4Q7G",
+            "intent_id": "intent:change_01MA7K63SJ76K897FJZ3F4PD1J",
+            "steps": [
+              {
+                "action": "trajectory.record",
+                "custody_event_id": "event:4",
+                "observations": [
+                  "web/morphogenesis/workspace.css",
+                  "web/morphogenesis/workspace_shell.css",
+                  "web/morphogenesis/workspace_shell.js",
+                  "web/morphogenesis/workspace.css",
+                  "web/darkmatter-ui.test.mjs",
+                  "scripts/ux-craft-qualify.mjs",
+                  ".decapod/managed/specs/INTENT.md",
+                  ".decapod/managed/specs/INTERFACES.md"
+                ],
+                "proof_refs": [
+                  "darkmatter_ui_349_tests",
+                  "rendered_visual_audit_13_states"
+                ],
+                "scope": [
+                  "root"
+                ],
+                "sequence": 4,
+                "validation_findings": []
+              }
+            ]
+          }
+        }
       },
       "declared_commands": [],
       "destination": "pull request",
       "evidence": [],
-      "inspected_files": [],
-      "intent_id": "intent:change_01MA7CY0DBVMVPXY8VBTZARMYE",
-      "modified_files": [],
+      "inspected_files": [
+        "web/morphogenesis/workspace.css",
+        "web/morphogenesis/workspace_shell.css",
+        "web/morphogenesis/workspace_shell.js"
+      ],
+      "intent_id": "intent:change_01MA7K63SJ76K897FJZ3F4PD1J",
+      "modified_files": [
+        ".decapod/managed/specs/INTENT.md",
+        ".decapod/managed/specs/INTERFACES.md",
+        "scripts/ux-craft-qualify.mjs",
+        "web/darkmatter-ui.test.mjs",
+        "web/morphogenesis/workspace.css"
+      ],
       "next_transitions": [
         "Refine plan and declare falsifiable checks"
       ],
       "repo_scope": [
         "root"
       ],
-      "run_id": "branch_01MA7CY0GPGX54HT0J83979S5V",
+      "run_id": "branch_01MA7K63WTEMMTFWF8S18Q4Q7G",
       "schema_version": "1.1.0",
       "shortcut_risk_signals": [],
-      "task_id": "code_01ma7cxeg8kkq586",
+      "task_id": "cicd_01ma7k5gzr3fwktc",
       "tool_calls": [],
       "unresolved_assumptions": []
     }

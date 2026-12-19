@@ -1,5 +1,9 @@
 # Operations
 
+## Visual & Interaction Regression Qualification (#93)
+
+Reconcile `.decapod/config.toml` `reviewed_sources_digest` to include `scripts/ux-craft-qualify.mjs`, which drives headless Chromium against the deterministic `-fixture` loopback server to capture desktop/mobile screenshots and verify zero unstyled controls, zero WCAG AA contrast failures, zero clipped controls, and zero overlay viewport overflows.
+
 ## Mac updates
 
 Test the Mac release selection rules with bash desktop/macos/test-updates.sh. Qualify the package through the normal release process. Check launch flags, recipe drift, failures, version order and air-gap suppression. The updater uses scoped Homebrew fetch and upgrade with automatic global updates and cleanup disabled. If replacement fails or times out, keep the previous window and use its retry action. A changed recipe requires a manual Homebrew update.
@@ -48,7 +52,7 @@ When a comparison looks stale, check the selected repository, commit and tree be
 
 ## Codebase Attestation
 
-- Repository signal fingerprint: `54208f7615fcc0155b815a64ab7019c8cb19960f11319c541c4ff739bd89251d`
+- Repository signal fingerprint: `c3284f1a50aa3ac8fc7ecd84c4da1958fa64570394fcf856c61627dcfe4532d7`
 - Significant implementation surfaces: `.github/` (1 files), `README.md/` (1 files), `cmd/` (3 files), `desktop/` (1 files), `go.mod/` (1 files), `go.sum/` (1 files), `internal/` (269 files), `tests/` (2 files), `web/` (64 files)
 - Refreshed from the current codebase by `decapod rpc --op specs.refresh`
 <!-- decapod:codebase-attestation:end -->
