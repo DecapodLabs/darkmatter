@@ -35,8 +35,8 @@ func makeSampleBundledOptions(t *testing.T, cacheRoot string) (Options, map[stri
 	t.Helper()
 	rawBins := map[string][]byte{
 		"pincher": []byte("#!/bin/sh\necho pincher-v0.4.0\n"),
-		"amnion":  []byte("#!/bin/sh\necho amnion-v0.3.0\n"),
-		"decapod": []byte("#!/bin/sh\necho decapod-v0.174.0\n"),
+		"amnion":  []byte("#!/bin/sh\necho amnion-v0.4.0\n"),
+		"decapod": []byte("#!/bin/sh\necho decapod-v0.194.2\n"),
 	}
 	manifest := Manifest{
 		SchemaVersion:     ManifestSchemaVersion,
@@ -47,20 +47,20 @@ func makeSampleBundledOptions(t *testing.T, cacheRoot string) (Options, map[stri
 		Components: map[string]ComponentSpec{
 			"pincher": {
 				Version:         "0.4.0",
-				Commit:          "abc1234",
+				Commit:          "5849a33acef4c0bf02dc1f10c3292879abc6395e",
 				SHA256:          sha256Hex(rawBins["pincher"]),
 				License:         "MIT",
 				Protocol:        "pincher.host.v1",
-				EmbeddedDecapod: "0.174.0",
+				EmbeddedDecapod: "0.185.0",
 			},
 			"amnion": {
-				Version: "0.3.0",
-				Commit:  "def5678",
+				Version: "0.4.0",
+				Commit:  "48e0fcfa8aa7e7ba518ef88d8d9330cb97785eef",
 				SHA256:  sha256Hex(rawBins["amnion"]),
 				License: "MIT",
 			},
 			"decapod": {
-				Version: "0.174.0",
+				Version: "0.194.2",
 				Commit:  "9876543",
 				SHA256:  sha256Hex(rawBins["decapod"]),
 				License: "MIT",
@@ -112,7 +112,7 @@ func TestBundledAtomicExtractionPermissionsTamperRecoveryAndUpgradePruning(t *te
 	if err != nil {
 		t.Fatalf("VerifyAndResolve(pincher): %v", err)
 	}
-	if spec.Protocol != "pincher.host.v1" || spec.EmbeddedDecapod != "0.174.0" {
+	if spec.Protocol != "pincher.host.v1" || spec.EmbeddedDecapod != "0.185.0" {
 		t.Fatalf("unexpected spec: %+v", spec)
 	}
 	if !strings.HasPrefix(pincherPath, mgr.ActiveCacheDir()) {

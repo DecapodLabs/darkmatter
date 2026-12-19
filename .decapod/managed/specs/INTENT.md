@@ -64,7 +64,7 @@ When an Observer or a user lacking a required capability activates a restricted 
 
 ## Codebase Attestation
 
-- Repository signal fingerprint: `61ecd51431fbae6e8b990fa6af8507ca4c90150f64a2cb220adab69d027ba4b0`
+- Repository signal fingerprint: `6d9743c1d0608ed38022621050721bdaecdf893a431c8b97d55277441062012b`
 - Significant implementation surfaces: `.github/` (1 files), `README.md/` (1 files), `cmd/` (3 files), `desktop/` (1 files), `go.mod/` (1 files), `go.sum/` (1 files), `internal/` (269 files), `tests/` (2 files), `web/` (63 files)
 - Refreshed from the current codebase by `decapod rpc --op specs.refresh`
 <!-- decapod:codebase-attestation:end -->
@@ -110,3 +110,7 @@ When an Observer or a user lacking a required capability activates a restricted 
 - **Latest models within Terms of Service:** Replaces stale hardcoded 2025 model lists (`o3`, old snapshots) with harness-managed `latest` defaults across all canonical harnesses (`antigravity`, `claude`, `codex`, `pincher`) and dynamic PATH detection (`agy`, `claude`, `codex`, `pincher`) reporting `installed` and `tos_compliant: true`.
 - **Durable Decapod DB session persistence & `0|1|N` todo correlation:** Persists every Amnion voice & chat session (**Threaded Agent Streams `#1..#9`** + **Thread 0**) into the target repository's `.decapod/data/decapod.db` (`amnion_sessions` table, falling back to `~/.config/darkmatter/sessions.db` only when Decapod is not yet configured), recording `thread_index`, `parent_intent_id`, `todo_ids`, `todo_cardinality` (`create_new | attach_existing | fan_out_many`), and `spatial_context`, and hydrating sessions across restarts.
 - **Honest connection posture (zero fake Acks):** Reports `offline` / `Inspection only · Connect local Darkmatter + Pincher for live agent execution` whenever no live Pincher/bridge is connected instead of pretending an agent ran.
+
+## Bundled Runtime Release Pins (`amnion v0.4.0` & `pincher v0.4.0`)
+
+- **Pinned release coordinates for bundled runtimes:** Darkmatter release packaging (`scripts/build-release.sh`) pins `DecapodLabs/amnion` `v0.4.0` (`48e0fcfa8aa7e7ba518ef88d8d9330cb97785eef`), `DecapodLabs/pincher` `v0.4.0` (`5849a33acef4c0bf02dc1f10c3292879abc6395e`, protocol `pincher.host.v1`, embedded Decapod kernel `0.185.0`), and `decapod` `0.194.2` (aligned with `.decapod/managed/Dockerfile.decapod`) so packaged releases carry verifiable component provenance by default.

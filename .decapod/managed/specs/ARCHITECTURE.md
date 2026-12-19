@@ -117,7 +117,7 @@ A single `sharedAccessCoordinator` instance feeds the persistent Observer banner
 
 ## Codebase Attestation
 
-- Repository signal fingerprint: `61ecd51431fbae6e8b990fa6af8507ca4c90150f64a2cb220adab69d027ba4b0`
+- Repository signal fingerprint: `6d9743c1d0608ed38022621050721bdaecdf893a431c8b97d55277441062012b`
 - Significant implementation surfaces: `.github/` (1 files), `README.md/` (1 files), `cmd/` (3 files), `desktop/` (1 files), `go.mod/` (1 files), `go.sum/` (1 files), `internal/` (269 files), `tests/` (2 files), `web/` (63 files)
 - Refreshed from the current codebase by `decapod rpc --op specs.refresh`
 <!-- decapod:codebase-attestation:end -->
@@ -171,3 +171,8 @@ The shell delegates target cycling to the active mesh controller. It ranks proje
 - **`internal/amnionbridge/session_store.go`:** Adds SQLite (`modernc.org/sqlite`) persistence (`amnion_sessions` table) targeting `<canonRoot>/.decapod/data/decapod.db` when `.decapod/` exists (or `~/.config/darkmatter/sessions.db` fallback), with `upsertAmnionSession`, `loadPersistedAmnionSessions`, and `inferTodoCardinality`.
 - **`internal/amnionbridge/routing.go`:** Updates `DefaultAgentRoutingConfig` / `DefaultAvailableHarnesses` to `latest` + `exec.LookPath` CLI detection (`CLIBinary`, `Installed`, `ToSCompliant`), extends `StashedIntent` and `OrchestrationEnvelope` with `thread_index`, `parent_intent_id`, `todo_ids`, `todo_cardinality`, `spatial_context`, `active_threads`, `persistence_target`, and `decapod_configured`, hydrates `handleListStashed` from SQLite, and persists Pincher lifecycle updates back to `decapod.db`.
 - **`web/morphogenesis/workspace_shell.js`:** Switches default model selections to `'latest'` (removing stale `o3` / 2025 strings) and reports honest `offline` / inspection-only posture whenever `store.adapter.dispatchAmnionIntent` is unavailable.
+
+## Bundled Runtime Release Pin Architecture (`amnion v0.4.0` & `pincher v0.4.0`)
+
+- **`scripts/build-release.sh`:** Updates default bundled component coordinates to `PINCHER_VERSION=0.4.0`, `PINCHER_COMMIT=5849a33acef4c0bf02dc1f10c3292879abc6395e`, `PINCHER_EMBEDDED_DECAPOD_VERSION=0.185.0`, `AMNION_VERSION=0.4.0`, `AMNION_COMMIT=48e0fcfa8aa7e7ba518ef88d8d9330cb97785eef`, and `DECAPOD_VERSION=0.194.2` (matching `.decapod/managed/Dockerfile.decapod`), emitting `embedded_decapod` in `darkmatter.bundle.v1` manifests by default.
+- **`internal/bundle/bundle_test.go` & `internal/amnionbridge/bridge_test.go`:** Aligns bundled manifest and Pincher health fixture assertions with `amnion` `0.4.0`, `pincher` `0.4.0` (`pincher.host.v1`, embedded Decapod `0.185.0`), and `decapod` `0.194.2` while preserving atomic extraction, tamper recovery, and protocol-compatibility invariants.
