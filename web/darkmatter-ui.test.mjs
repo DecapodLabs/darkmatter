@@ -10516,7 +10516,7 @@ test('Settings -> Darkmatter Pro UI: zero auto network calls, WKWebView + browse
   assert.ok(renderHostBody.includes('Sign in with GitHub'), 'explicit Sign in with GitHub button');
   assert.ok(renderHostBody.includes('Refresh Status'), 'explicit Refresh Status button');
   assert.ok(renderHostBody.includes('Review Price & Purchase Pro'), 'explicit Checkout button');
-  assert.ok(renderHostBody.includes('Enable Pro in this repo (backend = darkmatter)') || renderHostBody.includes('Enable Darkmatter Pro for this repo'), 'explicit backend activation button');
+  assert.ok(renderHostBody.includes('Enable Darkmatter Pro for this repo'), 'explicit backend activation button');
   assert.ok(renderHostBody.includes('Manage Billing & Usage'), 'explicit billing portal button');
   assert.ok(
     renderHostBody.includes('Darkmatter Pro covers shared repository seats only, stays strictly separate from model/provider spend, and never enables metered model routing.'),
@@ -10526,6 +10526,17 @@ test('Settings -> Darkmatter Pro UI: zero auto network calls, WKWebView + browse
     renderHostBody.includes('Final confirmed price, tax, and renewal terms are reviewed and approved on the official Stripe-backed checkout at decapodlabs.ai.'),
     'explicit Stripe checkout disclosure without invented local prices'
   );
+  // #78: Unified Darkmatter Pro naming, zero raw backend config syntax in buyer copy, and authoritative per-seat pricing
+  const uiSrc = readFileSync(new URL('./darkmatter-ui.js', import.meta.url), 'utf8');
+  assert.equal(shellSrc.includes("text: 'Team Pro'"), false, 'toolbar pill uses Darkmatter Pro, not Team Pro');
+  assert.equal(shellSrc.includes('Configure Darkmatter Pro'), false, 'discovery card uses purchase-oriented CTA');
+  assert.ok(shellSrc.includes('See Darkmatter Pro pricing'), 'discovery card CTA is purchase-oriented');
+  assert.equal(renderHostBody.includes('backend = "darkmatter"'), false, 'Settings Pro panel omits raw backend config syntax');
+  assert.equal(renderHostBody.includes('backend = darkmatter'), false, 'Settings Pro buttons omit raw backend config syntax');
+  assert.ok(shellSrc.includes('Contributor $50/mo ($552/yr) and Observer / Operator $20/mo ($220.80/yr), per person per repository'), 'workspace_shell shows authoritative per-seat pricing');
+  assert.equal(uiSrc.includes("'Go Pro'"), false, 'darkmatter-ui toolbar uses Darkmatter Pro, not Go Pro');
+  assert.equal(uiSrc.includes('Decapod Cloud (Supabase)'), false, 'darkmatter-ui modal avoids Decapod Cloud (Supabase) fleet framing');
+  assert.ok(uiSrc.includes('Contributor $50/mo ($552/yr) · Observer / Operator $20/mo ($220.80/yr), per person per repository'), 'darkmatter-ui modal shows authoritative per-seat pricing');
   // Both WKWebView bridge and plain browser window.open supported
   assert.ok(shellSrc.includes('win.webkit?.messageHandlers?.openDarkmatterAccount'), 'WKWebView bridge supported');
   assert.ok(shellSrc.includes("win.open(url, '_blank', 'noopener,noreferrer')"), 'plain browser window.open supported');

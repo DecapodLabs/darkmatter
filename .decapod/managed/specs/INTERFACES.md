@@ -39,6 +39,11 @@ Press **]** or **[** to highlight a target near the center, then cycle forward o
 
 The inspector leaves the lower toolbar and guide anchored. Opening a lens keeps its horizontal center throughout the animation. Keyboard help displays the local package build or the hosted release metadata when available. Desktop Settings also shows the native bundle build. These labels require no extra request and convey no account state.
 
+## Unified Darkmatter Pro Discovery & Settings Copy (#78)
+
+- **`web/morphogenesis/workspace_shell.js`**: Toolbar pill (`#btn-pro-discovery-open`) renders `Darkmatter Pro` (`aria-label="See Darkmatter Pro pricing"`); account-menu discovery card (`[data-pro-discovery="card"]`) and Settings -> Darkmatter Pro panel (`[data-pro-panel="true"]`) omit raw `[repo].backend = "darkmatter"` config syntax, use `See Darkmatter Pro pricing` / `Enable Darkmatter Pro for this repo`, use `Observer / Operator seats`, and display authoritative per-seat pricing (`Contributor $50/mo ($552/yr) and Observer / Operator $20/mo ($220.80/yr), per person per repository`).
+- **`web/darkmatter-ui.js`**: Local-mode Pro button (`[data-action="cloud-connect"]`) renders `Darkmatter Pro` / `Darkmatter Pro · Connected`, and the modal frames Darkmatter Pro around shared governed repository knowledge and authorized organizational visibility with the same authoritative per-seat pricing and local-only boundary disclosure.
+
 ## Desktop settings
 
 The local workspace exposes its rightmost circular user avatar button (`#btn-host-menu`) even without account actions, positioned immediately to the right of the View Guide info button (`#btn-view-guide`) in `.pill-top-right`. Clicking `#btn-host-menu` opens `#popover-host-menu` with identity, `Light` / `Dark` / `System` appearance selection (`[data-appearance-control="popup"]`), one-click `Settings` (`[data-settings-action="open-workspace"]`), `Keyboard shortcuts`, and `Sign out` (or opens Settings directly when `adapter.openSettingsOnAvatarClick === true`). DarkmatterApp.swift sends the Settings menu command (Command-comma) to the visible workspace through `darkmatter:settings`, opening the 4-section Settings workspace (`#settings-backdrop` / `#settings-modal`: `account`, `appearance`, `workspace`, `billing`). Escape returns focus to `#btn-host-menu`. No account state is inferred from local repositories, and opening the popup or Settings triggers zero unsolicited billing or cloud network calls. `mountWorkspace` exposes `openSettings(open, tab)` and `setThemePreference(pref)` alongside `openHostMenu(open)` and `setTheme(theme)`. The native folder picker remembers a single project parent in Application Support. A normal launch scans its immediate children. Explicit source arguments take precedence. The web view can request the picker from the local main frame but cannot supply or receive the path. Hosted adapters retain control of their settings and sign-in surfaces.
@@ -110,7 +115,7 @@ Inspection frames in `web/morphogenesis/workspace_substrate.js` belong to a repo
 
 ## Codebase Attestation
 
-- Repository signal fingerprint: `50be48f5ef9fafd69eca2bf6e55b728858aa85e5b8132b09be1ea79512558a1e`
+- Repository signal fingerprint: `54208f7615fcc0155b815a64ab7019c8cb19960f11319c541c4ff739bd89251d`
 - Significant implementation surfaces: `.github/` (1 files), `README.md/` (1 files), `cmd/` (3 files), `desktop/` (1 files), `go.mod/` (1 files), `go.sum/` (1 files), `internal/` (269 files), `tests/` (2 files), `web/` (64 files)
 - Refreshed from the current codebase by `decapod rpc --op specs.refresh`
 <!-- decapod:codebase-attestation:end -->

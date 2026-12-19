@@ -46,9 +46,9 @@ When an adopted rule changes at an unchanged commit or export, Darkmatter identi
 
 Following a selected diff hunk into Custody requires resolving repository, full commit, parent, path, and hunk before switching views (#14). Authorized `action_witness` records remain distinct from `request_dedupe` acknowledgements, task revision, original intent, and execution appear separately, and returning from Custody restores the exact file, hunk, pane, selection, viewport, and focus while cancelling any delayed reply from the prior visit.
 
-## Darkmatter Pro Enrollment and Repository Backend Activation (#52, #29)
+## Darkmatter Pro Enrollment, Unified Naming, and Repository Backend Activation (#52, #29, #78)
 
-Personal local repositories remain free with no repository count limit, and opening Settings or contextual workspace discovery surfaces must never sign in, start checkout, or transmit repository or account identifiers without an explicit user click (#52). Engineers on a local repository (`[repo].backend = "local"`) can explicitly sign in with GitHub, plan per-repository Contributor (`>= 1`) and Observer (`>= 0`) seats and billing cadence (`month` / `year`), review final confirmed price, tax, and renewal terms on the official Stripe-backed checkout at `decapodlabs.ai`, and activate `[repo].backend = "darkmatter"` only after server-verified entitlement confirms the exact repository (#29). Darkmatter Pro covers shared repository seats only, stays strictly separate from model/provider spend, and remains disabled fail-closed in Sovereign Air-Gap mode.
+Personal local repositories remain free with no repository count limit, and opening Settings or contextual workspace discovery surfaces must never sign in, start checkout, or transmit repository or account identifiers without an explicit user click (#52). Across both `web/morphogenesis/workspace_shell.js` and `web/darkmatter-ui.js`, every visible upsell surface uses the unified **Darkmatter Pro** name, removes raw `[repo].backend = "darkmatter"` configuration syntax from buyer-facing copy, explains Pro as shared governed repository knowledge and authorized organizational visibility (not a separate fleet product), uses purchase-oriented CTAs (`See Darkmatter Pro pricing`), and displays authoritative catalog per-seat pricing (Contributor `$50/mo` / `$552/yr`, Observer / Operator `$20/mo` / `$220.80/yr`, per person per repository, with at least one Contributor seat required on the first shared repository) (#78). Engineers on a local repository can explicitly sign in with GitHub, plan per-repository Contributor (`>= 1`) and Observer / Operator (`>= 0`) seats and billing cadence (`month` / `year`), review final confirmed price, tax, and renewal terms on the official Stripe-backed checkout at `decapodlabs.ai`, and enable shared Darkmatter Pro state only after server-verified entitlement confirms the exact repository (#29). Darkmatter Pro covers shared repository seats only, stays strictly separate from model/provider spend, respects account-wide paid-user promotional suppression and Observer role guidance, and remains disabled fail-closed in Sovereign Air-Gap mode.
 
 ## Observer Read-Only Workspace Access and Contextual Unavailable-Action Guidance (#58, #23)
 
@@ -73,7 +73,7 @@ Transitions `web/darkmatter-ui.test.mjs` to admit the unified `Enable Darkmatter
 
 ## Codebase Attestation
 
-- Repository signal fingerprint: `50be48f5ef9fafd69eca2bf6e55b728858aa85e5b8132b09be1ea79512558a1e`
+- Repository signal fingerprint: `54208f7615fcc0155b815a64ab7019c8cb19960f11319c541c4ff739bd89251d`
 - Significant implementation surfaces: `.github/` (1 files), `README.md/` (1 files), `cmd/` (3 files), `desktop/` (1 files), `go.mod/` (1 files), `go.sum/` (1 files), `internal/` (269 files), `tests/` (2 files), `web/` (64 files)
 - Refreshed from the current codebase by `decapod rpc --op specs.refresh`
 <!-- decapod:codebase-attestation:end -->

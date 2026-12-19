@@ -5092,12 +5092,12 @@ export function mountDarkmatter(container, options = {}) {
       proBtn.setAttribute('data-action', 'cloud-connect');
       proBtn.setAttribute('aria-expanded', String(state.cloudModalOpen));
       proBtn.title = state.cloudFleetActive
-        ? 'Connected to Decapod Cloud Team Fleet (Supabase)'
-        : 'Upgrade to Darkmatter Pro to observe your entire team fleet via Decapod Cloud';
+        ? 'Connected to Darkmatter Pro shared workspace'
+        : 'Upgrade to Darkmatter Pro for shared governed repository knowledge and authorized organizational visibility';
       if (state.cloudFleetActive) {
         proBtn.appendChild(createEl(doc, 'span', 'dm-status-dot dm-status-dot--emerald'));
       }
-      proBtn.appendChild(createEl(doc, 'span', '', state.cloudFleetActive ? 'Pro · Fleet' : 'Go Pro'));
+      proBtn.appendChild(createEl(doc, 'span', '', state.cloudFleetActive ? 'Darkmatter Pro · Connected' : 'Darkmatter Pro'));
       proBtn.addEventListener('click', () => {
         state.cloudModalOpen = true;
         state.cmdkOpen = false;
@@ -16806,9 +16806,9 @@ export function mountDarkmatter(container, options = {}) {
     const titleWrap = createEl(doc, 'div', 'dm-pro-title-wrap');
     const titleRow = createEl(doc, 'div', 'dm-subbar-group');
     titleRow.appendChild(createEl(doc, 'span', 'dm-pro-title', 'Darkmatter Pro'));
-    titleRow.appendChild(createEl(doc, 'span', 'dm-badge ' + (authed ? 'dm-badge--emerald' : 'dm-badge--sky'), authed ? 'Cloud Connected' : 'Team Fleet · Supabase'));
+    titleRow.appendChild(createEl(doc, 'span', 'dm-badge ' + (authed ? 'dm-badge--emerald' : 'dm-badge--sky'), authed ? 'Darkmatter Pro Connected' : 'Shared Knowledge'));
     titleWrap.appendChild(titleRow);
-    titleWrap.appendChild(createEl(doc, 'div', 'dm-pro-subtitle', 'Connect local Darkmatter to Decapod Cloud (Supabase) via DPoP to see your entire company fleet, not just your local workspace.'));
+    titleWrap.appendChild(createEl(doc, 'div', 'dm-pro-subtitle', 'Darkmatter Pro adds shared governed repository knowledge and authorized organizational visibility per repository. Contributor $50/mo ($552/yr) · Observer / Operator $20/mo ($220.80/yr), per person per repository. Personal local workspaces stay free.'));
     header.appendChild(titleWrap);
 
     const closeBtn = createEl(doc, 'button', 'dm-btn dm-btn--subtle dm-btn--icon', '✕');
@@ -16829,19 +16829,19 @@ export function mountDarkmatter(container, options = {}) {
       render();
       refresh({ force: true });
     });
-    const fleetModeBtn = createEl(doc, 'button', 'dm-pro-mode-opt' + (state.cloudFleetActive ? ' dm-pro-mode-opt--active' : ''), 'Team Fleet (Cloud · Supabase)');
+    const fleetModeBtn = createEl(doc, 'button', 'dm-pro-mode-opt' + (state.cloudFleetActive ? ' dm-pro-mode-opt--active' : ''), 'Darkmatter Pro (Shared)');
     fleetModeBtn.type = 'button';
     fleetModeBtn.setAttribute('data-cloud-mode', 'cloud');
     fleetModeBtn.addEventListener('click', () => {
       state.cloudFleetActive = true;
-      state.cloudActionNotice = authed ? 'Switched local Darkmatter to live Decapod Cloud (Supabase) observation.' : 'Sign in to Decapod Cloud below to stream your team fleet.';
+      state.cloudActionNotice = authed ? 'Switched local Darkmatter to live Darkmatter Pro shared observation.' : 'Sign in below to view your authorized Darkmatter Pro shared repositories.';
       render();
       if (authed) refresh({ force: true });
     });
     modeBar.appendChild(localModeBtn);
     modeBar.appendChild(fleetModeBtn);
     card.appendChild(modeBar);
-    card.appendChild(createEl(doc, 'div', 'dm-pro-boundary-note', 'Switching view changes observation only. Local repositories keep backend = "local" unless explicitly migrated via Decapod.'));
+    card.appendChild(createEl(doc, 'div', 'dm-pro-boundary-note', 'Switching view changes observation only. Local repositories remain local-only until you explicitly enroll and enable Darkmatter Pro.'));
 
 
     const tabRow = createEl(doc, 'div', 'dm-pro-tabs');
