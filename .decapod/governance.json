@@ -41,6 +41,11 @@
       "id": "chk-reconcile-4450c6b22f01",
       "summary": "merge: reconcile origin/main (4450c6b22f01) managed spec projections and governance journal",
       "input_digest": "sha256:c762286447d5cddb1499a36e0db23d384dee36d76e15da6c13e087a8b8217666"
+    },
+    {
+      "id": "cp-dm-76-reconcile",
+      "summary": "Bind canonical spec reviews after reconciling origin/main for #76",
+      "input_digest": "sha256:0fe3929b42ddac5200a51c03ebc7e351e758a5bf02699479e6a7710cbd0aa36a"
     }
   ],
   "intents": {
@@ -84,33 +89,33 @@
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/ARCHITECTURE.md",
-          "reason": "Documented estate-level dispatch and immutable spatial context snapshot architecture (#76)",
-          "reviewed_code_fingerprint": "fef583d1f9308f3c9f2b71b288ef7c258bf7dabd5a8736795b8d8a57a22c7eb8",
-          "reviewed_diff_fingerprint": "195e8a65b32548b7c15cc378c67c82dcd5320a4524cdd9797e51a0514a9656a2",
-          "spec_material_hash": "74894542dbdf68eb7a4b653552804c516551cd804955f551315434b9207fffce"
+          "reason": "Re-reviewed after reconciling origin/main for #76 estate-level voice/chat",
+          "reviewed_code_fingerprint": "ed4062086bd5a402415dbfec1d3b2dae702d40ff935d1cf0e6a63d7a442ed436",
+          "reviewed_diff_fingerprint": "1c67c89e1e7338a421a55db9b4b1e1c06892e05ea4bacd31d996be16727b4f59",
+          "spec_material_hash": "3675e3cb48c32145e95032482db99bbfea4f09f0ae8e7cf1065bc8482ced08eb"
         },
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/INTERFACES.md",
-          "reason": "Documented POST /api/amnion/v1/dispatch estate-scope contract and regression tests (#76)",
-          "reviewed_code_fingerprint": "fef583d1f9308f3c9f2b71b288ef7c258bf7dabd5a8736795b8d8a57a22c7eb8",
-          "reviewed_diff_fingerprint": "195e8a65b32548b7c15cc378c67c82dcd5320a4524cdd9797e51a0514a9656a2",
-          "spec_material_hash": "18b59f919642904922bd142f2fb20dd1ba87be152f831ad2fe0e73151d4c04a0"
+          "reason": "Re-reviewed after reconciling origin/main for #76 dispatch contract",
+          "reviewed_code_fingerprint": "ed4062086bd5a402415dbfec1d3b2dae702d40ff935d1cf0e6a63d7a442ed436",
+          "reviewed_diff_fingerprint": "1c67c89e1e7338a421a55db9b4b1e1c06892e05ea4bacd31d996be16727b4f59",
+          "spec_material_hash": "158d6bf0949f53ee332d690ca8d967126707a8303d16d44aa422ac2f277c79ff"
         },
         {
           "disposition": "unchanged_with_reason",
           "path": ".decapod/managed/specs/OPERATIONS.md",
-          "reason": "Operational lifecycle unchanged; honest submitted/offline/empty_inventory states prevent fabricated acknowledgments (#76)",
-          "reviewed_code_fingerprint": "fef583d1f9308f3c9f2b71b288ef7c258bf7dabd5a8736795b8d8a57a22c7eb8",
-          "reviewed_diff_fingerprint": "195e8a65b32548b7c15cc378c67c82dcd5320a4524cdd9797e51a0514a9656a2",
+          "reason": "No operational regression after reconciling origin/main (#76)",
+          "reviewed_code_fingerprint": "ed4062086bd5a402415dbfec1d3b2dae702d40ff935d1cf0e6a63d7a442ed436",
+          "reviewed_diff_fingerprint": "1c67c89e1e7338a421a55db9b4b1e1c06892e05ea4bacd31d996be16727b4f59",
           "spec_material_hash": "7e323c18717ca73ac31abb269d31dde138c465c64308ee2523120db8dd9c5e4c"
         },
         {
           "disposition": "unchanged_with_reason",
           "path": ".decapod/managed/specs/SECURITY.md",
-          "reason": "Spatial focus never grants authorization; unauthorized explicit repos still fail closed (403/404) and empty inventory never executes (#76)",
-          "reviewed_code_fingerprint": "fef583d1f9308f3c9f2b71b288ef7c258bf7dabd5a8736795b8d8a57a22c7eb8",
-          "reviewed_diff_fingerprint": "195e8a65b32548b7c15cc378c67c82dcd5320a4524cdd9797e51a0514a9656a2",
+          "reason": "No security regression after reconciling origin/main (#76)",
+          "reviewed_code_fingerprint": "ed4062086bd5a402415dbfec1d3b2dae702d40ff935d1cf0e6a63d7a442ed436",
+          "reviewed_diff_fingerprint": "1c67c89e1e7338a421a55db9b4b1e1c06892e05ea4bacd31d996be16727b4f59",
           "spec_material_hash": "7dc61dc96a51fb40960b17c8494ae4f9f085d62865d7c8d8f19d3f7c7d3e5ce4"
         }
       ],
@@ -122,7 +127,7 @@
       ],
       "unknowns": [],
       "unresolved_contradictions": [],
-      "updated_at": "1797687713Z"
+      "updated_at": "1797687779Z"
     },
     "trajectory": {
       "active_boundaries": [
