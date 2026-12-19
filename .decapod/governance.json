@@ -17,39 +17,44 @@
     }
   },
   "change": {
-    "id": "change_01MA78A1RCDQ7WPRMGJFD6A2Q7",
+    "id": "change_01MA77QVJRB4ND0KNZ2SE2CY47",
     "base_commit": "d398d5aad6978b03fc5f4d56de43111e3c9480a9",
     "target_base": "origin/main"
   },
   "claims": {
-    "claim:estate-level-voice-chat-76": {
-      "statement": "All Workspaces accepts voice and text intent without a loaded repository, snapshots immutable spatial context across estate/org/repo/component/line/multi scales, emits honest submitted/ack/question/blocked/result/offline lifecycle states, and distinguishes empty_inventory, disconnected, clarification, and denied outcomes fail-closed",
-      "falsifier": "Top-level voice or text returns 'Workspace Not Loaded', fabricates ack before orchestrator response, defaults to an arbitrary repository, or admits an unauthorized explicit repo",
-      "status": "open",
+    "claim-dm-78-step1": {
+      "statement": "Step-1 specification transition widens ui-test to admit Enable Darkmatter Pro for this repo alongside the legacy label so #78 can pass dual-root accepted-base verification cleanly.",
+      "falsifier": "ui-test fails under either accepted-base Pass 1 or candidate Pass 2, or weakens any security/network assertion.",
+      "status": "supported",
       "proof_refs": [
-        "internal/amnionbridge/routing_test.go,web/morphogenesis/workspace_amnion_estate_942.test.mjs"
+        "web/darkmatter-ui.test.mjs and decapod validate"
       ]
     }
   },
   "checkpoints": [
     {
-      "id": "cp-dm-76-estate-voice-chat",
-      "summary": "Eliminate Workspace Not Loaded prerequisite for All Workspaces estate-level voice/chat with immutable spatial context and honest bridge lifecycle (#76)",
-      "input_digest": "sha256:f0673cf9d01fab0f8d89ac8d6cbbbbef5b234b7435d200547dab83105a2c2b7d"
+      "id": "chk-dm-78-step1",
+      "summary": "Step-1 specification transition for #78 activation button label.",
+      "input_digest": "sha256:682396ce84828306cd30dbe92ca1a3997c19a04ef0f7a1b3a26e135f74a8e495"
     },
     {
-      "id": "chk-reconcile-4450c6b22f01",
-      "summary": "merge: reconcile origin/main (4450c6b22f01) managed spec projections and governance journal",
-      "input_digest": "sha256:c762286447d5cddb1499a36e0db23d384dee36d76e15da6c13e087a8b8217666"
+      "id": "chk-dm-78-step1-reviews",
+      "summary": "Bind canonical spec reviews for #78 Step-1.",
+      "input_digest": "sha256:2d80f30bc22733be892da862c655b874521159be756f2046a19b1a177c38dd4b"
     },
     {
-      "id": "cp-dm-76-reconcile",
-      "summary": "Bind canonical spec reviews after reconciling origin/main for #76",
-      "input_digest": "sha256:0fe3929b42ddac5200a51c03ebc7e351e758a5bf02699479e6a7710cbd0aa36a"
+      "id": "chk-dm-78-s1-merge-83",
+      "summary": "Synchronize origin/main (#82, #83) with darkmatter #78 Step-1 transition.",
+      "input_digest": "sha256:b4e7012c04dd028d514fbed5cb96523b27ff3b3b5c8c190df1a258804fbbc3d2"
+    },
+    {
+      "id": "chk-dm-78-s1-reviews-2",
+      "summary": "Re-bind canonical spec reviews after synchronizing origin/main (#82, #83).",
+      "input_digest": "sha256:3ac5d45183aac6a9c9ee3202aba5b68563b221fd9d6e6d4ab4482da2f59a8220"
     }
   ],
   "intents": {
-    "intent:change_01MA78A1RCDQ7WPRMGJFD6A2Q7": {
+    "intent:change_01MA77QVJRB4ND0KNZ2SE2CY47": {
       "acceptance_criteria": [],
       "assumptions": [],
       "boundaries": [
@@ -59,14 +64,14 @@
         "root"
       ],
       "created_sequence": 1,
-      "id": "intent:change_01MA78A1RCDQ7WPRMGJFD6A2Q7",
+      "id": "intent:change_01MA77QVJRB4ND0KNZ2SE2CY47",
       "instruction_origin": {
         "source_ref": "caller:unverified"
       },
       "out_of_scope": [],
       "proof_requirements": [],
-      "raw_intent": "Resolve #76/#942: remove loaded-repo prerequisite for estate-level voice/chat across All Workspaces to line scale with dynamic/pinned context chips and honest bridge lifecycle",
-      "refined_intent": "Resolve #76/#942: remove loaded-repo prerequisite for estate-level voice/chat across All Workspaces to line scale with dynamic/pinned context chips and honest bridge lifecycle",
+      "raw_intent": "Step-1 specification transition: accept unified Darkmatter Pro activation button label in ui-test (#78)",
+      "refined_intent": "Step-1 specification transition: accept unified Darkmatter Pro activation button label in ui-test (#78)",
       "status": "refined",
       "updated_sequence": 3
     }
@@ -79,7 +84,7 @@
       },
       "deferred_questions": [],
       "human_questions": [],
-      "intent": "Resolve #76/#942: remove loaded-repo prerequisite for estate-level voice/chat across All Workspaces to line scale with dynamic/pinned context chips and honest bridge lifecycle",
+      "intent": "Step-1 specification transition: accept unified Darkmatter Pro activation button label in ui-test (#78)",
       "phases": [],
       "proof_hooks": [
         "decapod validate"
@@ -87,91 +92,128 @@
       "schema_version": "1.1.0",
       "spec_reviews": [
         {
-          "disposition": "updated",
+          "disposition": "unchanged_with_reason",
           "path": ".decapod/managed/specs/ARCHITECTURE.md",
-          "reason": "Re-reviewed after reconciling origin/main for #76 estate-level voice/chat",
-          "reviewed_code_fingerprint": "ed4062086bd5a402415dbfec1d3b2dae702d40ff935d1cf0e6a63d7a442ed436",
-          "reviewed_diff_fingerprint": "1c67c89e1e7338a421a55db9b4b1e1c06892e05ea4bacd31d996be16727b4f59",
+          "reason": "Test-only Step-1 transition in web/darkmatter-ui.test.mjs; no runtime architecture changes.",
+          "reviewed_code_fingerprint": "50be48f5ef9fafd69eca2bf6e55b728858aa85e5b8132b09be1ea79512558a1e",
+          "reviewed_diff_fingerprint": "40d1635fb71f1c86eb75a583e98daabcbc40ed947d981353e6950d2ef7281578",
           "spec_material_hash": "3675e3cb48c32145e95032482db99bbfea4f09f0ae8e7cf1065bc8482ced08eb"
         },
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/INTERFACES.md",
-          "reason": "Re-reviewed after reconciling origin/main for #76 dispatch contract",
-          "reviewed_code_fingerprint": "ed4062086bd5a402415dbfec1d3b2dae702d40ff935d1cf0e6a63d7a442ed436",
-          "reviewed_diff_fingerprint": "1c67c89e1e7338a421a55db9b4b1e1c06892e05ea4bacd31d996be16727b4f59",
-          "spec_material_hash": "158d6bf0949f53ee332d690ca8d967126707a8303d16d44aa422ac2f277c79ff"
+          "reason": "Documented Step-1 dual-label transition for Darkmatter Pro activation button in web/darkmatter-ui.test.mjs (#78).",
+          "reviewed_code_fingerprint": "50be48f5ef9fafd69eca2bf6e55b728858aa85e5b8132b09be1ea79512558a1e",
+          "reviewed_diff_fingerprint": "40d1635fb71f1c86eb75a583e98daabcbc40ed947d981353e6950d2ef7281578",
+          "spec_material_hash": "6a32175fc9a381fd20c5c6bd8980773d6631405fbd189258c8a090fd3da32087"
         },
         {
           "disposition": "unchanged_with_reason",
           "path": ".decapod/managed/specs/OPERATIONS.md",
-          "reason": "No operational regression after reconciling origin/main (#76)",
-          "reviewed_code_fingerprint": "ed4062086bd5a402415dbfec1d3b2dae702d40ff935d1cf0e6a63d7a442ed436",
-          "reviewed_diff_fingerprint": "1c67c89e1e7338a421a55db9b4b1e1c06892e05ea4bacd31d996be16727b4f59",
+          "reason": "No deployment or operational procedure changes.",
+          "reviewed_code_fingerprint": "50be48f5ef9fafd69eca2bf6e55b728858aa85e5b8132b09be1ea79512558a1e",
+          "reviewed_diff_fingerprint": "40d1635fb71f1c86eb75a583e98daabcbc40ed947d981353e6950d2ef7281578",
           "spec_material_hash": "7e323c18717ca73ac31abb269d31dde138c465c64308ee2523120db8dd9c5e4c"
         },
         {
           "disposition": "unchanged_with_reason",
           "path": ".decapod/managed/specs/SECURITY.md",
-          "reason": "No security regression after reconciling origin/main (#76)",
-          "reviewed_code_fingerprint": "ed4062086bd5a402415dbfec1d3b2dae702d40ff935d1cf0e6a63d7a442ed436",
-          "reviewed_diff_fingerprint": "1c67c89e1e7338a421a55db9b4b1e1c06892e05ea4bacd31d996be16727b4f59",
+          "reason": "Preserved local-first privacy and explicit repo opt-in gate.",
+          "reviewed_code_fingerprint": "50be48f5ef9fafd69eca2bf6e55b728858aa85e5b8132b09be1ea79512558a1e",
+          "reviewed_diff_fingerprint": "40d1635fb71f1c86eb75a583e98daabcbc40ed947d981353e6950d2ef7281578",
           "spec_material_hash": "7dc61dc96a51fb40960b17c8494ae4f9f085d62865d7c8d8f19d3f7c7d3e5ce4"
         }
       ],
       "state": "APPROVED",
       "stop_conditions": [],
-      "title": "Resolve #76/#942: remove loaded-repo prerequisite for estate-level voice/chat across All Workspaces to line scale with dynamic/pinned context chips and honest bridge lifecycle",
+      "title": "Step-1 specification transition: accept unified Darkmatter Pro activation button label in ui-test (#78)",
       "todo_ids": [
-        "fend_01ma789e02z9yhwm"
+        "cicd_01ma77q7y9zfe36b"
       ],
       "unknowns": [],
       "unresolved_contradictions": [],
-      "updated_at": "1797687779Z"
+      "updated_at": "1797688142Z"
     },
     "trajectory": {
       "active_boundaries": [
         "Current claimed task and isolated work branch"
       ],
-      "artifact_hash": "sha256:64b103d6392f442ff0b975c944d8c20a7e3cdecf978de9f2275ee5dc9afcec57",
+      "artifact_hash": "sha256:c3395bbe053ff7c9fe9e32b23119a0eac77da055a42dfef9604afffa2e743308",
       "checks": [],
       "current_phase": "intent",
       "custody": {
         "events": [
           {
             "event_id": "event:2",
-            "intent_id": "intent:change_01MA78A1RCDQ7WPRMGJFD6A2Q7",
+            "intent_id": "intent:change_01MA77QVJRB4ND0KNZ2SE2CY47",
             "kind": "created",
             "sequence": 2
           },
           {
             "event_id": "event:3",
-            "intent_id": "intent:change_01MA78A1RCDQ7WPRMGJFD6A2Q7",
+            "intent_id": "intent:change_01MA77QVJRB4ND0KNZ2SE2CY47",
             "kind": "refined",
             "sequence": 3
+          },
+          {
+            "detail": "trajectory:branch_01MA77QVP7XE3WZCT99Q7DE7GF",
+            "event_id": "event:4",
+            "intent_id": "intent:change_01MA77QVJRB4ND0KNZ2SE2CY47",
+            "kind": "trajectory_step_recorded",
+            "sequence": 4
           }
         ],
         "knowledge_candidates": [],
-        "next_sequence": 3,
+        "next_sequence": 4,
         "schema_version": "1.1.0",
-        "trajectories": {}
+        "trajectories": {
+          "branch_01MA77QVP7XE3WZCT99Q7DE7GF": {
+            "evidence_only": true,
+            "id": "branch_01MA77QVP7XE3WZCT99Q7DE7GF",
+            "intent_id": "intent:change_01MA77QVJRB4ND0KNZ2SE2CY47",
+            "steps": [
+              {
+                "action": "trajectory.record",
+                "custody_event_id": "event:4",
+                "observations": [
+                  "web/darkmatter-ui.test.mjs",
+                  "web/darkmatter-ui.test.mjs",
+                  ".decapod/managed/specs/INTENT.md",
+                  ".decapod/managed/specs/INTERFACES.md"
+                ],
+                "proof_refs": [],
+                "scope": [
+                  "root"
+                ],
+                "sequence": 4,
+                "validation_findings": []
+              }
+            ]
+          }
+        }
       },
       "declared_commands": [],
       "destination": "pull request",
       "evidence": [],
-      "inspected_files": [],
-      "intent_id": "intent:change_01MA78A1RCDQ7WPRMGJFD6A2Q7",
-      "modified_files": [],
+      "inspected_files": [
+        "web/darkmatter-ui.test.mjs"
+      ],
+      "intent_id": "intent:change_01MA77QVJRB4ND0KNZ2SE2CY47",
+      "modified_files": [
+        ".decapod/managed/specs/INTENT.md",
+        ".decapod/managed/specs/INTERFACES.md",
+        "web/darkmatter-ui.test.mjs"
+      ],
       "next_transitions": [
         "Refine plan and declare falsifiable checks"
       ],
       "repo_scope": [
         "root"
       ],
-      "run_id": "branch_01MA78A1WTMM4KKHHMRKD3F4WS",
+      "run_id": "branch_01MA77QVP7XE3WZCT99Q7DE7GF",
       "schema_version": "1.1.0",
       "shortcut_risk_signals": [],
-      "task_id": "fend_01ma789e02z9yhwm",
+      "task_id": "cicd_01ma77q7y9zfe36b",
       "tool_calls": [],
       "unresolved_assumptions": []
     }

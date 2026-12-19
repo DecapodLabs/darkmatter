@@ -10516,7 +10516,7 @@ test('Settings -> Darkmatter Pro UI: zero auto network calls, WKWebView + browse
   assert.ok(renderHostBody.includes('Sign in with GitHub'), 'explicit Sign in with GitHub button');
   assert.ok(renderHostBody.includes('Refresh Status'), 'explicit Refresh Status button');
   assert.ok(renderHostBody.includes('Review Price & Purchase Pro'), 'explicit Checkout button');
-  assert.ok(renderHostBody.includes('Enable Pro in this repo (backend = darkmatter)'), 'explicit backend activation button');
+  assert.ok(renderHostBody.includes('Enable Pro in this repo (backend = darkmatter)') || renderHostBody.includes('Enable Darkmatter Pro for this repo'), 'explicit backend activation button');
   assert.ok(renderHostBody.includes('Manage Billing & Usage'), 'explicit billing portal button');
   assert.ok(
     renderHostBody.includes('Darkmatter Pro covers shared repository seats only, stays strictly separate from model/provider spend, and never enables metered model routing.'),

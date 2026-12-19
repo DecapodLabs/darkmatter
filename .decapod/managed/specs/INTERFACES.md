@@ -93,6 +93,11 @@ Inspection frames in `web/morphogenesis/workspace_substrate.js` belong to a repo
 - `web/morphogenesis/workspace_shell.js` exports `OBSERVER_BANNER_COPY`, `normalizeSharedAccessRole`, `createSharedAccessControllerState`, `reconcileSharedAccessContext`, `evaluateObserverBanner`, `evaluateUnavailableActionGuidance`, and `createSharedAccessCoordinator`, and exposes `getSharedAccessState`, `reconcileSharedAccess`, `openActionGuidance`, `closeActionGuidance`, and `requestContributorAccess` on the mounted workspace API.
 - `#observer-access-banner` renders the persistent Observer role banner with `"Request Contributor access"` or `"Review seats"` (for authorized administrators); `#popover-action-guidance` renders a single keyboard- and touch-dismissible explanation popover with Escape focus restoration and zero network or write side effects on open/dismiss; Settings (`#popover-host-menu`) renders `[data-settings-role-section]` showing the verified role and shared request status while suppressing promotional sales pitches for verified Observers.
 
+
+## Darkmatter Pro Activation Button Transition (#78 Step 1)
+
+`web/darkmatter-ui.test.mjs` accepts both the legacy `Enable Pro in this repo (backend = darkmatter)` and the unified `Enable Darkmatter Pro for this repo` label during the #78 transition window.
+
 <!-- decapod:codebase-contract:start -->
 
 ## Codebase Contract Snapshot
@@ -105,7 +110,7 @@ Inspection frames in `web/morphogenesis/workspace_substrate.js` belong to a repo
 
 ## Codebase Attestation
 
-- Repository signal fingerprint: `ed4062086bd5a402415dbfec1d3b2dae702d40ff935d1cf0e6a63d7a442ed436`
+- Repository signal fingerprint: `50be48f5ef9fafd69eca2bf6e55b728858aa85e5b8132b09be1ea79512558a1e`
 - Significant implementation surfaces: `.github/` (1 files), `README.md/` (1 files), `cmd/` (3 files), `desktop/` (1 files), `go.mod/` (1 files), `go.sum/` (1 files), `internal/` (269 files), `tests/` (2 files), `web/` (64 files)
 - Refreshed from the current codebase by `decapod rpc --op specs.refresh`
 <!-- decapod:codebase-attestation:end -->
