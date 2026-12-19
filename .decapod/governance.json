@@ -46,6 +46,11 @@
       "id": "chk-dm-78-merge-84",
       "summary": "Synchronize origin/main (#82, #83, #84 Step-1 transition) with #78 Darkmatter Pro naming & pricing.",
       "input_digest": "sha256:15c6fff4df2298b23d2b41afee8e0c78c0f60a32a4ca3bffabb6c9e6929a98a8"
+    },
+    {
+      "id": "chk-dm-78-reviews-2",
+      "summary": "Re-bind canonical spec reviews after synchronizing origin/main (#84).",
+      "input_digest": "sha256:fcf1f1806175391e3ac8c0015e3e1609b67a0146fb051407703abe0b5c5820c3"
     }
   ],
   "intents": {
@@ -89,33 +94,33 @@
         {
           "disposition": "unchanged_with_reason",
           "path": ".decapod/managed/specs/ARCHITECTURE.md",
-          "reason": "UI copy and pricing display unification in existing web bundles; no architectural or transport changes.",
-          "reviewed_code_fingerprint": "bc684f6c9b5cafc8561320fa22fb49e519ec3109d44ba6302f72e9a33e29c50d",
-          "reviewed_diff_fingerprint": "b77800f93e57a9011e1945820c66eda6db073b296a9c67082bca322b28570157",
-          "spec_material_hash": "8e7c345c5ba8f725c493fd2e68afcc7e56712fb5f897de4070b1dc4d366803e2"
+          "reason": "UI copy and upsell card unification in web/darkmatter-ui.js and web/morphogenesis/workspace_shell.js; no server or storage architecture changes.",
+          "reviewed_code_fingerprint": "54208f7615fcc0155b815a64ab7019c8cb19960f11319c541c4ff739bd89251d",
+          "reviewed_diff_fingerprint": "6fc323e0cb3b54e2fad116419e0d930a097af8cfa349b8764fdedd5e070ff153",
+          "spec_material_hash": "3675e3cb48c32145e95032482db99bbfea4f09f0ae8e7cf1065bc8482ced08eb"
         },
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/INTERFACES.md",
-          "reason": "Documented unified Darkmatter Pro discovery, Settings, and local modal copy and pricing across workspace_shell.js and darkmatter-ui.js (#78).",
-          "reviewed_code_fingerprint": "bc684f6c9b5cafc8561320fa22fb49e519ec3109d44ba6302f72e9a33e29c50d",
-          "reviewed_diff_fingerprint": "b77800f93e57a9011e1945820c66eda6db073b296a9c67082bca322b28570157",
-          "spec_material_hash": "c63167f922fe7d3a4019645736dc3c0550fa8b3ca63c778e2b47c01e09d84669"
+          "reason": "Documented unified Darkmatter Pro CTA, per-seat pricing, role-specific guidance, and Enable Darkmatter Pro for this repo activation button (#78).",
+          "reviewed_code_fingerprint": "54208f7615fcc0155b815a64ab7019c8cb19960f11319c541c4ff739bd89251d",
+          "reviewed_diff_fingerprint": "6fc323e0cb3b54e2fad116419e0d930a097af8cfa349b8764fdedd5e070ff153",
+          "spec_material_hash": "ffb12e62e841f10c745b3937e6787995601bffe42232a6c8d4534086f09ab7e3"
         },
         {
           "disposition": "unchanged_with_reason",
           "path": ".decapod/managed/specs/OPERATIONS.md",
-          "reason": "No deployment, runtime operational procedure, or infrastructure changes.",
-          "reviewed_code_fingerprint": "bc684f6c9b5cafc8561320fa22fb49e519ec3109d44ba6302f72e9a33e29c50d",
-          "reviewed_diff_fingerprint": "b77800f93e57a9011e1945820c66eda6db073b296a9c67082bca322b28570157",
+          "reason": "No deployment or operational procedure changes.",
+          "reviewed_code_fingerprint": "54208f7615fcc0155b815a64ab7019c8cb19960f11319c541c4ff739bd89251d",
+          "reviewed_diff_fingerprint": "6fc323e0cb3b54e2fad116419e0d930a097af8cfa349b8764fdedd5e070ff153",
           "spec_material_hash": "7e323c18717ca73ac31abb269d31dde138c465c64308ee2523120db8dd9c5e4c"
         },
         {
           "disposition": "unchanged_with_reason",
           "path": ".decapod/managed/specs/SECURITY.md",
-          "reason": "Preserved zero unsolicited network egress, air-gap fail-closed, and server-verified entitlement boundaries.",
-          "reviewed_code_fingerprint": "bc684f6c9b5cafc8561320fa22fb49e519ec3109d44ba6302f72e9a33e29c50d",
-          "reviewed_diff_fingerprint": "b77800f93e57a9011e1945820c66eda6db073b296a9c67082bca322b28570157",
+          "reason": "Preserved #742 paid-user suppression, free local-first privacy, and explicit per-repo opt-in.",
+          "reviewed_code_fingerprint": "54208f7615fcc0155b815a64ab7019c8cb19960f11319c541c4ff739bd89251d",
+          "reviewed_diff_fingerprint": "6fc323e0cb3b54e2fad116419e0d930a097af8cfa349b8764fdedd5e070ff153",
           "spec_material_hash": "7dc61dc96a51fb40960b17c8494ae4f9f085d62865d7c8d8f19d3f7c7d3e5ce4"
         }
       ],
@@ -127,7 +132,7 @@
       ],
       "unknowns": [],
       "unresolved_contradictions": [],
-      "updated_at": "1797686524Z"
+      "updated_at": "1797689529Z"
     },
     "trajectory": {
       "active_boundaries": [
