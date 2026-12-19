@@ -1,7 +1,7 @@
 {
   "schema_version": "1.0.0",
   "baseline": {
-    "accepted_commit": "18d6e548fccf5866694706f1256d0c4bbb84f1e1",
+    "accepted_commit": "d398d5aad6978b03fc5f4d56de43111e3c9480a9",
     "unresolved": {
       "claim:client-readiness": {
         "falsifier": "Any failed command, missing required coverage, private payload or misrepresented preview",
@@ -17,51 +17,29 @@
     }
   },
   "change": {
-    "id": "change_01MA72PWQRJTGPKFVB5AWND5EB",
-    "base_commit": "18d6e548fccf5866694706f1256d0c4bbb84f1e1",
+    "id": "change_01MA77921WTNG9P8AT8KPC8W4P",
+    "base_commit": "d398d5aad6978b03fc5f4d56de43111e3c9480a9",
     "target_base": "origin/main"
   },
   "claims": {
-    "claim:amnion-pincher-v0-4-0-pins": {
-      "statement": "scripts/build-release.sh pins amnion v0.4.0 (48e0fcfa8aa7e7ba518ef88d8d9330cb97785eef), pincher v0.4.0 (5849a33acef4c0bf02dc1f10c3292879abc6395e, pincher.host.v1, embedded decapod 0.185.0), and decapod 0.194.2 aligned with Dockerfile.decapod, and all Go and UI tests pass.",
-      "falsifier": "Any stale 0.3.0/0.174.0 release pin in build-release.sh or failing Go/UI test or validation gate.",
+    "claim-darkmatter-pro-upsell-78": {
+      "statement": "All local Darkmatter Pro prompts across web/morphogenesis/workspace_shell.js and web/darkmatter-ui.js use unified Darkmatter Pro naming, omit raw backend config syntax from buyer-facing copy, use purchase-oriented CTAs, show authoritative per-seat pricing (Contributor $50/mo or $552/yr, Observer / Operator $20/mo or $220.80/yr, per person per repository), and preserve free local-only and #742/#905 suppression contracts.",
+      "falsifier": "Any visible Pro prompt uses Team Pro, Go Pro, Configure Darkmatter Pro, Decapod Cloud (Supabase), or raw backend config syntax, omits per-seat pricing, triggers unsolicited network calls, or fails node --test or decapod validate.",
       "status": "supported",
       "proof_refs": [
-        "cmd:bash -n scripts/build-release.sh",
-        "cmd:go test -count=1 ./...",
-        "cmd:node --test web/darkmatter-ui.test.mjs"
+        "node --test web/darkmatter-ui.test.mjs web/morphogenesis/workspace_observer_access_58_23.test.mjs (350 passed, 0 failed) and decapod validate"
       ]
     }
   },
   "checkpoints": [
     {
-      "id": "chk:amnion-pincher-v0-4-0",
-      "summary": "Pin amnion v0.4.0, pincher v0.4.0 (embedded decapod 0.185.0), and decapod 0.194.2 in build-release.sh, test fixtures, and living specs.",
-      "input_digest": "sha256:607c79ea3dce222a614452edd474d67ecc8b0745165bcabd3cc84c2666c0dc41",
-      "proof_refs": [
-        "cmd:go test -count=1 ./...",
-        "cmd:node --test web/darkmatter-ui.test.mjs"
-      ]
-    },
-    {
-      "id": "chk:reconcile-proof-digest",
-      "summary": "Reconcile reviewed_sources_digest in .decapod/config.toml after updating scripts/build-release.sh.",
-      "input_digest": "sha256:4cc140fc3ccd72404b081f18cd7c7891bc233013b3711dcd6c5421648b85f283",
-      "proof_refs": [
-        "cmd:decapod rpc --op agent.init"
-      ]
-    },
-    {
-      "id": "chk:refresh-spec-reviews",
-      "summary": "Refresh spec reviews and projections against final candidate diff.",
-      "input_digest": "sha256:5ecad732baf25ac3d546de28bd0b258483cfd423c64fef08e67917295ca2c4fc",
-      "proof_refs": [
-        "cmd:decapod rpc --op specs.refresh"
-      ]
+      "id": "chk-darkmatter-pro-upsell-78",
+      "summary": "Unify Darkmatter Pro upsell naming, remove raw config syntax, show authoritative per-seat pricing across workspace_shell.js and darkmatter-ui.js, add regression assertions, and update living specs (#78).",
+      "input_digest": "sha256:27ef85fded93d8c7a65904ae3ec010d55dd94a9db0e6527441e5b5fd1b36cf9e"
     }
   ],
   "intents": {
-    "intent:change_01MA72PWQRJTGPKFVB5AWND5EB": {
+    "intent:change_01MA77921WTNG9P8AT8KPC8W4P": {
       "acceptance_criteria": [],
       "assumptions": [],
       "boundaries": [
@@ -71,14 +49,14 @@
         "root"
       ],
       "created_sequence": 1,
-      "id": "intent:change_01MA72PWQRJTGPKFVB5AWND5EB",
+      "id": "intent:change_01MA77921WTNG9P8AT8KPC8W4P",
       "instruction_origin": {
         "source_ref": "caller:unverified"
       },
       "out_of_scope": [],
       "proof_requirements": [],
-      "raw_intent": "Pin amnion v0.4.0 and pincher v0.4.0 release coordinates in darkmatter",
-      "refined_intent": "Pin amnion v0.4.0 and pincher v0.4.0 release coordinates in darkmatter",
+      "raw_intent": "Unify Darkmatter Pro upsell naming, remove raw config syntax, and show seat prices (#78)",
+      "refined_intent": "Unify Darkmatter Pro upsell naming, remove raw config syntax, and show seat prices (#78)",
       "status": "refined",
       "updated_sequence": 3
     }
@@ -91,192 +69,106 @@
       },
       "deferred_questions": [],
       "human_questions": [],
-      "intent": "Pin amnion v0.4.0 and pincher v0.4.0 release coordinates in darkmatter",
+      "intent": "Unify Darkmatter Pro upsell naming, remove raw config syntax, and show seat prices (#78)",
       "phases": [],
       "proof_hooks": [
         "decapod validate"
       ],
       "schema_version": "1.1.0",
-      "spec_reviews": [
-        {
-          "disposition": "updated",
-          "path": ".decapod/managed/specs/ARCHITECTURE.md",
-          "reason": "Documented scripts/build-release.sh pin defaults (amnion v0.4.0, pincher v0.4.0, decapod 0.194.2) and aligned bundle/bridge test fixture architecture.",
-          "reviewed_code_fingerprint": "6d9743c1d0608ed38022621050721bdaecdf893a431c8b97d55277441062012b",
-          "reviewed_diff_fingerprint": "f1e770618aa7744cceb458943b931c24e5519c6bb75235f89b09e3027064d59a",
-          "spec_material_hash": "8e7c345c5ba8f725c493fd2e68afcc7e56712fb5f897de4070b1dc4d366803e2"
-        },
-        {
-          "disposition": "updated",
-          "path": ".decapod/managed/specs/INTERFACES.md",
-          "reason": "Documented darkmatter.bundle.v1 manifest pin defaults and pincher.host.v1 health compatibility contract.",
-          "reviewed_code_fingerprint": "6d9743c1d0608ed38022621050721bdaecdf893a431c8b97d55277441062012b",
-          "reviewed_diff_fingerprint": "f1e770618aa7744cceb458943b931c24e5519c6bb75235f89b09e3027064d59a",
-          "spec_material_hash": "2d21d0ceda95e7911d5b54e8e8c1e93888ddb04f57a1dac06678f210d18c19ce"
-        },
-        {
-          "disposition": "unchanged_with_reason",
-          "path": ".decapod/managed/specs/OPERATIONS.md",
-          "reason": "Release packaging workflow and operational commands remain unchanged; only default pin values and reviewed_sources_digest were updated.",
-          "reviewed_code_fingerprint": "6d9743c1d0608ed38022621050721bdaecdf893a431c8b97d55277441062012b",
-          "reviewed_diff_fingerprint": "f1e770618aa7744cceb458943b931c24e5519c6bb75235f89b09e3027064d59a",
-          "spec_material_hash": "7e323c18717ca73ac31abb269d31dde138c465c64308ee2523120db8dd9c5e4c"
-        },
-        {
-          "disposition": "unchanged_with_reason",
-          "path": ".decapod/managed/specs/SECURITY.md",
-          "reason": "Release version/commit pin update in scripts/build-release.sh, test fixtures, and reviewed_sources_digest does not alter security boundaries or threat model.",
-          "reviewed_code_fingerprint": "6d9743c1d0608ed38022621050721bdaecdf893a431c8b97d55277441062012b",
-          "reviewed_diff_fingerprint": "f1e770618aa7744cceb458943b931c24e5519c6bb75235f89b09e3027064d59a",
-          "spec_material_hash": "7dc61dc96a51fb40960b17c8494ae4f9f085d62865d7c8d8f19d3f7c7d3e5ce4"
-        }
-      ],
       "state": "APPROVED",
       "stop_conditions": [],
-      "title": "Pin amnion v0.4.0 and pincher v0.4.0 release coordinates in darkmatter",
+      "title": "Unify Darkmatter Pro upsell naming, remove raw config syntax, and show seat prices (#78)",
       "todo_ids": [
-        "code_01ma72p1k14p6rf5"
+        "code_01ma778dbgyyhh85"
       ],
       "unknowns": [],
       "unresolved_contradictions": [],
-      "updated_at": "1797681991Z"
+      "updated_at": "1797686490Z"
     },
     "trajectory": {
       "active_boundaries": [
         "Current claimed task and isolated work branch"
       ],
-      "artifact_hash": "sha256:ebd167217496321ffb49a5812c2f9f528e6cd66a388aee56ffc62283ae3ba3a8",
+      "artifact_hash": "sha256:f309120db6f5af6f20cdbf72546248e1cfef30f333a67e6d8bd5537770677f6a",
       "checks": [
         {
-          "name": "build-release-syntax",
-          "status": "passed"
-        },
-        {
-          "name": "go-test",
-          "status": "passed"
-        },
-        {
-          "name": "ui-test",
+          "name": "node_darkmatter_ui_tests",
           "status": "passed"
         }
       ],
-      "current_phase": "validation",
+      "current_phase": "intent",
       "custody": {
         "events": [
           {
             "event_id": "event:2",
-            "intent_id": "intent:change_01MA72PWQRJTGPKFVB5AWND5EB",
+            "intent_id": "intent:change_01MA77921WTNG9P8AT8KPC8W4P",
             "kind": "created",
             "sequence": 2
           },
           {
             "event_id": "event:3",
-            "intent_id": "intent:change_01MA72PWQRJTGPKFVB5AWND5EB",
+            "intent_id": "intent:change_01MA77921WTNG9P8AT8KPC8W4P",
             "kind": "refined",
             "sequence": 3
           },
           {
-            "detail": "trajectory:branch_01MA72PWTWK8NFHT9CCT02NB41",
+            "detail": "trajectory:branch_01MA77926MSXBPG266NX4ZYEAX",
             "event_id": "event:4",
-            "intent_id": "intent:change_01MA72PWQRJTGPKFVB5AWND5EB",
+            "intent_id": "intent:change_01MA77921WTNG9P8AT8KPC8W4P",
             "kind": "trajectory_step_recorded",
             "sequence": 4
-          },
-          {
-            "detail": "trajectory:branch_01MA72PWTWK8NFHT9CCT02NB41",
-            "event_id": "event:5",
-            "intent_id": "intent:change_01MA72PWQRJTGPKFVB5AWND5EB",
-            "kind": "trajectory_step_recorded",
-            "sequence": 5
           }
         ],
         "knowledge_candidates": [],
-        "next_sequence": 5,
+        "next_sequence": 4,
         "schema_version": "1.1.0",
         "trajectories": {
-          "branch_01MA72PWTWK8NFHT9CCT02NB41": {
+          "branch_01MA77926MSXBPG266NX4ZYEAX": {
             "evidence_only": true,
-            "id": "branch_01MA72PWTWK8NFHT9CCT02NB41",
-            "intent_id": "intent:change_01MA72PWQRJTGPKFVB5AWND5EB",
+            "id": "branch_01MA77926MSXBPG266NX4ZYEAX",
+            "intent_id": "intent:change_01MA77921WTNG9P8AT8KPC8W4P",
             "steps": [
               {
-                "action": "verification",
-                "command": "bash -n scripts/build-release.sh",
+                "action": "trajectory.record",
                 "custody_event_id": "event:4",
                 "observations": [
-                  "scripts/build-release.sh",
-                  "internal/bundle/bundle_test.go",
-                  "internal/amnionbridge/bridge.go",
-                  "internal/amnionbridge/bridge_test.go",
-                  "cmd/darkmatter/main.go",
-                  ".decapod/managed/Dockerfile.decapod",
-                  ".github/workflows/decapod-validate.yml",
-                  "scripts/build-release.sh",
-                  "internal/bundle/bundle_test.go",
-                  "internal/amnionbridge/bridge_test.go",
+                  "web/morphogenesis/workspace_shell.js",
+                  "web/darkmatter-ui.js",
+                  "web/darkmatter-ui.test.mjs",
+                  "web/morphogenesis/workspace_shell.js",
+                  "web/darkmatter-ui.js",
+                  "web/darkmatter-ui.test.mjs",
                   ".decapod/managed/specs/INTENT.md",
-                  ".decapod/managed/specs/ARCHITECTURE.md",
-                  ".decapod/managed/specs/INTERFACES.md",
-                  "27 Go packages passed (go test -count=1 ./...); 345/345 UI tests passed (node --test web/darkmatter-ui.test.mjs); build-release.sh syntax check passed; specs.refresh succeeded."
+                  ".decapod/managed/specs/INTERFACES.md"
                 ],
                 "proof_refs": [
-                  "build-release-syntax",
-                  "go-test",
-                  "ui-test"
+                  "node_darkmatter_ui_tests"
                 ],
                 "scope": [
                   "root"
                 ],
                 "sequence": 4,
                 "validation_findings": []
-              },
-              {
-                "action": "validation",
-                "custody_event_id": "event:5",
-                "observations": [
-                  ".decapod/config.toml",
-                  "Updated proof.required_profile.reviewed_sources_digest to sha256:c2434098b6dcd0aa43b84bc355f4fed398dc7accab71a71f1fd90a8e37815709 after reviewing updated scripts/build-release.sh."
-                ],
-                "proof_refs": [],
-                "scope": [
-                  "root"
-                ],
-                "sequence": 5,
-                "validation_findings": []
               }
             ]
           }
         }
       },
-      "declared_commands": [
-        "bash -n scripts/build-release.sh",
-        "decapod rpc --op specs.refresh",
-        "go test -count=1 ./...",
-        "node --test web/darkmatter-ui.test.mjs"
-      ],
+      "declared_commands": [],
       "destination": "pull request",
-      "evidence": [
-        "27 Go packages passed (go test -count=1 ./...); 345/345 UI tests passed (node --test web/darkmatter-ui.test.mjs); build-release.sh syntax check passed; specs.refresh succeeded.",
-        "Updated proof.required_profile.reviewed_sources_digest to sha256:c2434098b6dcd0aa43b84bc355f4fed398dc7accab71a71f1fd90a8e37815709 after reviewing updated scripts/build-release.sh."
-      ],
+      "evidence": [],
       "inspected_files": [
-        ".decapod/managed/Dockerfile.decapod",
-        ".github/workflows/decapod-validate.yml",
-        "cmd/darkmatter/main.go",
-        "internal/amnionbridge/bridge.go",
-        "internal/amnionbridge/bridge_test.go",
-        "internal/bundle/bundle_test.go",
-        "scripts/build-release.sh"
+        "web/darkmatter-ui.js",
+        "web/darkmatter-ui.test.mjs",
+        "web/morphogenesis/workspace_shell.js"
       ],
-      "intent_id": "intent:change_01MA72PWQRJTGPKFVB5AWND5EB",
+      "intent_id": "intent:change_01MA77921WTNG9P8AT8KPC8W4P",
       "modified_files": [
-        ".decapod/config.toml",
-        ".decapod/managed/specs/ARCHITECTURE.md",
         ".decapod/managed/specs/INTENT.md",
         ".decapod/managed/specs/INTERFACES.md",
-        "internal/amnionbridge/bridge_test.go",
-        "internal/bundle/bundle_test.go",
-        "scripts/build-release.sh"
+        "web/darkmatter-ui.js",
+        "web/darkmatter-ui.test.mjs",
+        "web/morphogenesis/workspace_shell.js"
       ],
       "next_transitions": [
         "Refine plan and declare falsifiable checks"
@@ -284,10 +176,10 @@
       "repo_scope": [
         "root"
       ],
-      "run_id": "branch_01MA72PWTWK8NFHT9CCT02NB41",
+      "run_id": "branch_01MA77926MSXBPG266NX4ZYEAX",
       "schema_version": "1.1.0",
       "shortcut_risk_signals": [],
-      "task_id": "code_01ma72p1k14p6rf5",
+      "task_id": "code_01ma778dbgyyhh85",
       "tool_calls": [],
       "unresolved_assumptions": []
     }

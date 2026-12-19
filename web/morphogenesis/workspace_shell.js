@@ -1039,7 +1039,7 @@ function buildWorkspaceSkeleton(doc, rootEl) {
     mk('button', { id: 'btn-investigations', className: 'util-btn util-icon-btn', type: 'button', 'aria-haspopup': 'dialog', 'aria-expanded': 'false', 'aria-label': 'Saved views', 'data-tip': 'Saved views' }, [mkSvg(ICONS.bookmark)]),
     mk('button', { id: 'btn-tree', className: 'util-btn util-icon-btn', type: 'button', 'aria-haspopup': 'dialog', 'aria-expanded': 'false', 'aria-label': 'Architecture outline', 'data-tip': 'Outline (O)' }, [mkSvg(ICONS.outline)]),
     mk('span', { id: 'dm-pro-discovery-pill', className: 'dm-pro-discovery-pill hidden', 'data-pro-discovery': 'pill' }, [
-      mk('button', { id: 'btn-pro-discovery-open', className: 'dm-pro-pill-btn', type: 'button', 'aria-label': 'Explore Darkmatter Pro' }, [mk('span', { text: 'Team Pro' })]),
+      mk('button', { id: 'btn-pro-discovery-open', className: 'dm-pro-pill-btn', type: 'button', 'aria-label': 'See Darkmatter Pro pricing' }, [mk('span', { text: 'Darkmatter Pro' })]),
       mk('button', { id: 'btn-pro-discovery-dismiss', className: 'dm-pro-pill-dismiss', type: 'button', 'aria-label': 'Dismiss Darkmatter Pro notice', text: '\u00d7' }),
     ]),
     mk('button', {
@@ -1918,7 +1918,7 @@ export function mountWorkspace({
     if (proState.activating || proState.airGapBlocked) return;
     const targetRepo = String(proState.selectedRepo || proState.detectedRepo || '').trim();
     if (!proState.authenticated || !isProTargetRepoEnrolled(targetRepo)) {
-      proState.error = 'Server-verified entitlement for this repository is required before enabling backend = "darkmatter".';
+      proState.error = 'Server-verified entitlement for this repository is required before enabling shared Darkmatter Pro state.';
       syncAccountSurfaces();
       return;
     }
@@ -1946,14 +1946,14 @@ export function mountWorkspace({
         proState.repoBackend = 'darkmatter';
         proState.repoBackendIsCloud = true;
         proState.detectedRepoEnrolled = true;
-        proState.notice = `Confirmed [repo].backend = "darkmatter" active for ${targetRepo}.`;
+        proState.notice = `Confirmed Darkmatter Pro shared repository state active for ${targetRepo}.`;
       } else {
         proState.error = 'Server did not confirm repository entitlement activation.';
       }
     } catch (err) {
       if (lifecycle.signal.aborted) return;
       proState.activating = false;
-      proState.error = err?.message || 'Unable to enable [repo].backend = "darkmatter". Your selections were preserved.';
+      proState.error = err?.message || 'Unable to enable Darkmatter Pro shared state. Your selections were preserved.';
     }
     syncProDiscoveryPill();
     syncAccountSurfaces();
@@ -5889,10 +5889,10 @@ export function mountWorkspace({
     })) {
       const card = el('div', 'pop-section dm-pro-discovery-card');
       card.setAttribute('data-pro-discovery', 'card');
-      card.appendChild(el('div', 'pop-label', 'Darkmatter Pro · Shared team knowledge'));
-      card.appendChild(el('p', 'dm-pro-discovery-copy', 'Personal local repositories stay free with no repository limit. Enable Pro per repository ([repo].backend = "darkmatter") for shared Decapod decisions, tasks, and Observer + Contributor seats.'));
+      card.appendChild(el('div', 'pop-label', 'Darkmatter Pro · Shared repository knowledge'));
+      card.appendChild(el('p', 'dm-pro-discovery-copy', 'Personal local repositories stay free with no repository limit. Darkmatter Pro adds shared governed repository knowledge and authorized organizational visibility: Contributor $50/mo ($552/yr) and Observer / Operator $20/mo ($220.80/yr), per person per repository.'));
       const row = el('div', 'dm-pro-btn-row');
-      const exploreBtn = el('button', 'host-menu-item is-primary', 'Configure Darkmatter Pro');
+      const exploreBtn = el('button', 'host-menu-item is-primary', 'See Darkmatter Pro pricing');
       exploreBtn.type = 'button';
       exploreBtn.setAttribute('data-pro-discovery-action', 'open-settings');
       exploreBtn.addEventListener('click', () => openSettingsModal(true, 'billing'));
@@ -6457,7 +6457,7 @@ export function mountWorkspace({
         const targetRepo = String(proState.selectedRepo || proState.detectedRepo || '').trim();
         const targetEnrolled = isProTargetRepoEnrolled(targetRepo);
         const pillText = proState.repoBackendIsCloud
-          ? 'Darkmatter Pro (backend = "darkmatter")'
+          ? 'Darkmatter Pro · Active'
           : (proState.authenticated && targetEnrolled ? 'Entitled · Ready to enable' : 'Local SQLite');
         const pillTone = proState.repoBackendIsCloud ? 'is-pro' : (proState.authenticated && targetEnrolled ? 'is-ready' : 'is-local');
         const statusPill = el('span', `dm-pro-status-pill ${pillTone}`, pillText);
@@ -6465,8 +6465,8 @@ export function mountWorkspace({
         headRow.appendChild(statusPill);
         team.appendChild(headRow);
 
-        team.appendChild(el('strong', '', 'Shared Decapod knowledge for your team and agents'));
-        team.appendChild(el('p', '', 'Personal local repositories stay free with no repository limit. Pro adds a shared repository knowledge base with Observer (read) and Contributor (write) seats per repository.'));
+        team.appendChild(el('strong', '', 'Shared governed repository knowledge for your team and agents'));
+        team.appendChild(el('p', '', 'Personal local repositories stay free with no repository limit. Darkmatter Pro adds shared governed repository knowledge and authorized organizational visibility per repository: Contributor $50/mo ($552/yr) and Observer / Operator $20/mo ($220.80/yr), per person per repository (first shared repository requires at least one Contributor seat).'));
 
         const authLine = el(
           'div',
@@ -6499,7 +6499,7 @@ export function mountWorkspace({
         team.appendChild(authBtns);
 
         if (proState.repoBackendIsCloud) {
-          const activeBanner = el('div', 'dm-pro-active-banner', `Confirmed active: [repo].backend = "${proState.repoBackend}"${targetRepo ? ` (${targetRepo})` : ''}.`);
+          const activeBanner = el('div', 'dm-pro-active-banner', `Confirmed Darkmatter Pro shared repository state active${targetRepo ? ` for ${targetRepo}` : ''}.`);
           activeBanner.setAttribute('data-pro-active', 'true');
           team.appendChild(activeBanner);
 
@@ -6547,13 +6547,13 @@ export function mountWorkspace({
           contribRow.appendChild(contribInput);
           seatGrid.appendChild(contribRow);
 
-          const obsRow = el('label', 'dm-pro-field', 'Observer seats');
+          const obsRow = el('label', 'dm-pro-field', 'Observer / Operator seats');
           const obsInput = el('input', 'dm-setting-input');
           obsInput.type = 'number';
           obsInput.min = '0';
           obsInput.step = '1';
           obsInput.value = String(proState.observers);
-          obsInput.setAttribute('aria-label', 'Observer seats');
+          obsInput.setAttribute('aria-label', 'Observer / Operator seats');
           obsInput.setAttribute('data-pro-input', 'observers');
           obsInput.disabled = proState.airGapBlocked;
           obsInput.addEventListener('input', () => {
@@ -6605,7 +6605,7 @@ export function mountWorkspace({
           checkoutBtn.addEventListener('click', () => openProCheckout());
           planner.appendChild(checkoutBtn);
 
-          const enableBtn = el('button', 'host-menu-item', proState.activating ? 'Enabling backend = "darkmatter"\u2026' : 'Enable Pro in this repo (backend = darkmatter)');
+          const enableBtn = el('button', 'host-menu-item', proState.activating ? 'Enabling Darkmatter Pro\u2026' : 'Enable Darkmatter Pro for this repo');
           enableBtn.type = 'button';
           enableBtn.setAttribute('data-pro-action', 'init-backend');
           enableBtn.disabled = proState.airGapBlocked || proState.activating || !proState.authenticated || !targetEnrolled;
