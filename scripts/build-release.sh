@@ -25,13 +25,17 @@ PINCHER_VERSION="${PINCHER_VERSION:-0.4.0}"
 PINCHER_COMMIT="${PINCHER_COMMIT:-5849a33acef4c0bf02dc1f10c3292879abc6395e}"
 PINCHER_EMBEDDED_DECAPOD_VERSION="${PINCHER_EMBEDDED_DECAPOD_VERSION:-0.185.0}"
 AMNION_VERSION="${AMNION_VERSION:-0.4.0}"
-AMNION_COMMIT="${AMNION_COMMIT:-48e0fcfa8aa7e7ba518ef88d8d9330cb97785eef}"
-DECAPOD_VERSION="${DECAPOD_VERSION:-0.194.2}"
-DECAPOD_COMMIT="${DECAPOD_COMMIT:-unknown}"
+AMNION_COMMIT="${AMNION_COMMIT:-bf675d07d78d34e8ad1c79ef4891d43dd785775d}"
+DECAPOD_VERSION="${DECAPOD_VERSION:-0.196.1}"
+DECAPOD_COMMIT="${DECAPOD_COMMIT:-dc146e6e68cff77e53594638b972f7365a6f1b33}"
 PINCHER_PROTOCOL="${PINCHER_PROTOCOL:-pincher.host.v1}"
 
 BUILD_SIBLINGS=0
 KEEP_PAYLOAD=0
+CHECK_FRESHNESS_ONLY=0
+EXPECTED_PINCHER_VERSION="${EXPECTED_PINCHER_VERSION:-}"
+EXPECTED_AMNION_VERSION="${EXPECTED_AMNION_VERSION:-}"
+EXPECTED_DECAPOD_VERSION="${EXPECTED_DECAPOD_VERSION:-}"
 
 usage() {
   cat <<EOF
@@ -50,6 +54,13 @@ Usage: $0 [options]
   --amnion-commit <sha>      Pinned amnion git commit
   --decapod-version <ver>    Pinned decapod version (default: ${DECAPOD_VERSION})
   --decapod-commit <sha>     Pinned decapod git commit
+  --check-freshness          Verify pinned runtime versions and 40-char SHAs, then exit
+  --expected-pincher-version <ver>
+                             Expected pincher release version for freshness check
+  --expected-amnion-version <ver>
+                             Expected amnion (amnion-ai) release version for freshness check
+  --expected-decapod-version <ver>
+                             Expected decapod release version for freshness check
   --build-siblings           Build pincher, amnion, and decapod from sibling ../ repos
   --out-dir <dir>            Output directory (default: ${OUT_DIR})
   --keep-payload             Keep generated internal/bundle/payload after build
@@ -73,6 +84,10 @@ while [[ $# -gt 0 ]]; do
     --amnion-commit) AMNION_COMMIT="$2"; shift 2 ;;
     --decapod-version) DECAPOD_VERSION="$2"; shift 2 ;;
     --decapod-commit) DECAPOD_COMMIT="$2"; shift 2 ;;
+    --check-freshness) CHECK_FRESHNESS_ONLY=1; shift ;;
+    --expected-pincher-version) EXPECTED_PINCHER_VERSION="$2"; shift 2 ;;
+    --expected-amnion-version) EXPECTED_AMNION_VERSION="$2"; shift 2 ;;
+    --expected-decapod-version) EXPECTED_DECAPOD_VERSION="$2"; shift 2 ;;
     --build-siblings) BUILD_SIBLINGS=1; shift ;;
     --out-dir) OUT_DIR="$2"; shift 2 ;;
     --keep-payload) KEEP_PAYLOAD=1; shift ;;
@@ -80,6 +95,33 @@ while [[ $# -gt 0 ]]; do
     *) echo "Unknown argument: $1" >&2; usage >&2; exit 2 ;;
   esac
 done
+
+run_freshness_check() {
+  local args=(
+    --pincher-version "${PINCHER_VERSION}"
+    --pincher-commit "${PINCHER_COMMIT}"
+    --pincher-embedded-decapod-version "${PINCHER_EMBEDDED_DECAPOD_VERSION}"
+    --amnion-version "${AMNION_VERSION}"
+    --amnion-commit "${AMNION_COMMIT}"
+    --decapod-version "${DECAPOD_VERSION}"
+    --decapod-commit "${DECAPOD_COMMIT}"
+  )
+  if [[ -n "${EXPECTED_PINCHER_VERSION}" ]]; then
+    args+=(--expected-pincher-version "${EXPECTED_PINCHER_VERSION}")
+  fi
+  if [[ -n "${EXPECTED_AMNION_VERSION}" ]]; then
+    args+=(--expected-amnion-version "${EXPECTED_AMNION_VERSION}")
+  fi
+  if [[ -n "${EXPECTED_DECAPOD_VERSION}" ]]; then
+    args+=(--expected-decapod-version "${EXPECTED_DECAPOD_VERSION}")
+  fi
+  bash "${ROOT_DIR}/scripts/check-runtime-freshness.sh" "${args[@]}"
+}
+
+if [[ "${CHECK_FRESHNESS_ONLY}" -eq 1 ]]; then
+  run_freshness_check
+  exit $?
+fi
 
 BUILD_EPOCH="${SOURCE_DATE_EPOCH:-$(git -C "${ROOT_DIR}" log -1 --format=%ct)}"
 if [[ ! "${BUILD_EPOCH}" =~ ^[0-9]+$ ]]; then
@@ -125,10 +167,12 @@ if [[ "${BUILD_SIBLINGS}" -eq 1 ]]; then
   DECAPOD_BIN="${PARENT_DIR}/decapod/target/release/decapod"
   PINCHER_BIN="${PARENT_DIR}/pincher/target/release/pincher"
   AMNION_BIN="${PARENT_DIR}/amnion/target/release/amnion"
-  DECAPOD_COMMIT="$(git -C "${PARENT_DIR}/decapod" rev-parse --short HEAD 2>/dev/null || echo unknown)"
-  PINCHER_COMMIT="$(git -C "${PARENT_DIR}/pincher" rev-parse --short HEAD 2>/dev/null || echo unknown)"
-  AMNION_COMMIT="$(git -C "${PARENT_DIR}/amnion" rev-parse --short HEAD 2>/dev/null || echo unknown)"
+  DECAPOD_COMMIT="$(git -C "${PARENT_DIR}/decapod" rev-parse HEAD 2>/dev/null || echo unknown)"
+  PINCHER_COMMIT="$(git -C "${PARENT_DIR}/pincher" rev-parse HEAD 2>/dev/null || echo unknown)"
+  AMNION_COMMIT="$(git -C "${PARENT_DIR}/amnion" rev-parse HEAD 2>/dev/null || echo unknown)"
 fi
+
+run_freshness_check >/dev/null
 
 for pair in "pincher:${PINCHER_BIN}" "amnion:${AMNION_BIN}" "decapod:${DECAPOD_BIN}"; do
   name="${pair%%:*}"

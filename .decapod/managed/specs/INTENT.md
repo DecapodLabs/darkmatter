@@ -64,7 +64,7 @@ When an Observer or a user lacking a required capability activates a restricted 
 
 ## Codebase Attestation
 
-- Repository signal fingerprint: `6d9743c1d0608ed38022621050721bdaecdf893a431c8b97d55277441062012b`
+- Repository signal fingerprint: `7c8d678211783953a04d773774c5bff17996f0ea00b49811ea9736898e5ed3fe`
 - Significant implementation surfaces: `.github/` (1 files), `README.md/` (1 files), `cmd/` (3 files), `desktop/` (1 files), `go.mod/` (1 files), `go.sum/` (1 files), `internal/` (269 files), `tests/` (2 files), `web/` (63 files)
 - Refreshed from the current codebase by `decapod rpc --op specs.refresh`
 <!-- decapod:codebase-attestation:end -->
@@ -111,6 +111,8 @@ When an Observer or a user lacking a required capability activates a restricted 
 - **Durable Decapod DB session persistence & `0|1|N` todo correlation:** Persists every Amnion voice & chat session (**Threaded Agent Streams `#1..#9`** + **Thread 0**) into the target repository's `.decapod/data/decapod.db` (`amnion_sessions` table, falling back to `~/.config/darkmatter/sessions.db` only when Decapod is not yet configured), recording `thread_index`, `parent_intent_id`, `todo_ids`, `todo_cardinality` (`create_new | attach_existing | fan_out_many`), and `spatial_context`, and hydrating sessions across restarts.
 - **Honest connection posture (zero fake Acks):** Reports `offline` / `Inspection only · Connect local Darkmatter + Pincher for live agent execution` whenever no live Pincher/bridge is connected instead of pretending an agent ran.
 
-## Bundled Runtime Release Pins (`amnion v0.4.0` & `pincher v0.4.0`)
+## Bundled Runtime Release Pins & Fail-Closed Freshness Gate (`#77`)
 
-- **Pinned release coordinates for bundled runtimes:** Darkmatter release packaging (`scripts/build-release.sh`) pins `DecapodLabs/amnion` `v0.4.0` (`48e0fcfa8aa7e7ba518ef88d8d9330cb97785eef`), `DecapodLabs/pincher` `v0.4.0` (`5849a33acef4c0bf02dc1f10c3292879abc6395e`, protocol `pincher.host.v1`, embedded Decapod kernel `0.185.0`), and `decapod` `0.194.2` (aligned with `.decapod/managed/Dockerfile.decapod`) so packaged releases carry verifiable component provenance by default.
+- **Pinned qualified release coordinates for all bundled runtimes:** Darkmatter release packaging (`scripts/build-release.sh`) pins `DecapodLabs/pincher` `v0.4.0` (`5849a33acef4c0bf02dc1f10c3292879abc6395e`, protocol `pincher.host.v1`, embedded Decapod kernel `0.185.0`), `DecapodLabs/amnion` `v0.4.0` (crate `amnion-ai`, binary `amnion`, `bf675d07d78d34e8ad1c79ef4891d43dd785775d`), and `DecapodLabs/decapod` `v0.196.1` (`dc146e6e68cff77e53594638b972f7365a6f1b33`) so packaged releases carry verifiable, exact-commit component provenance rather than `"unknown"` or unverified branch tips.
+- **Fail-closed dependency freshness gate:** `scripts/check-runtime-freshness.sh` (and `scripts/build-release.sh --check-freshness`) rejects any missing, stale, or mismatched semver pin or non-40-char commit SHA with an explicit `blocked` JSON report and non-zero exit status (`2`).
+- **Packaged end-to-end verification:** Packaged releases are verified in an isolated cache directory against the exact published upstream binaries, proving fresh extraction, SHA-256 integrity, live Pincher health (`pincher.host.v1`, embedded Decapod `0.185.0`), `202 Accepted` Amnion orchestration dispatch, and fail-closed rejection on invalid payloads.
