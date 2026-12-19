@@ -1,5 +1,10 @@
 # Architecture
 
+## Estate-Level Voice/Chat Dispatch & Spatial Context Architecture (#76)
+
+- **Bridge estate dispatch (`internal/amnionbridge/routing.go`)**: `handleDispatch` treats unselected `repo` (`""` or legacy `"workspace"`) as valid estate scope (`SelectedRepo: false`, `ScopeGranularity: "estate"`), attaches the read-only `AuthorizedInventory` from `RepoResolver.ListRepoRoots()`, distinguishes `empty_inventory`, `disconnected`, `denied`, `clarification`, `blocked`, and `execution`, emits an honest `"submitted"` state prior to real Pincher acknowledgment, and forwards estate-scoped `OrchestrationEnvelope` payloads to Pincher `/v1/intents` without requiring a loaded `canonRoot`.
+- **Frontend spatial context & immutable submission (`web/morphogenesis/workspace_shell.js`, `web/morphogenesis/workspace_amnion.js`)**: `currentRoutingRepoKey()` returns `""` when no repository is loaded; `buildSpatialPromptContext()` projects `estate | org | repo | component | line | multi` granularity alongside `visible_estate`, dynamic `focused_subject`, and explicit `pinned_context` (`pinCurrentSpatialContext` / `removePinnedSpatialContext`). `dispatchAmnionIntent` freezes an immutable `submittedContext` snapshot, awaits the live Amnion/Pincher bridge when mounted, and removes the `"Workspace Not Loaded"` hard failure from `executeAmnionDirective` and `submitDecapodTodoFromAmnion`.
+
 ## Mac updates
 
 The Go launcher supplies a workspace-resume marker and canonical replayable flags to the desktop. HomebrewUpdate checks the active keg, recipe and tap on a background queue. DesktopRelease compares numeric versions. The native host delivers version and summary to web/morphogenesis/workspace_shell.js via darkmatter:release so late mounts and open guides can both show an update. The replacement app starts a separate loopback server and replies on a private pipe after page load and a matching health response. Only then may the old app exit.
@@ -117,8 +122,8 @@ A single `sharedAccessCoordinator` instance feeds the persistent Observer banner
 
 ## Codebase Attestation
 
-- Repository signal fingerprint: `6d9743c1d0608ed38022621050721bdaecdf893a431c8b97d55277441062012b`
-- Significant implementation surfaces: `.github/` (1 files), `README.md/` (1 files), `cmd/` (3 files), `desktop/` (1 files), `go.mod/` (1 files), `go.sum/` (1 files), `internal/` (269 files), `tests/` (2 files), `web/` (63 files)
+- Repository signal fingerprint: `fef583d1f9308f3c9f2b71b288ef7c258bf7dabd5a8736795b8d8a57a22c7eb8`
+- Significant implementation surfaces: `.github/` (1 files), `README.md/` (1 files), `cmd/` (3 files), `desktop/` (1 files), `go.mod/` (1 files), `go.sum/` (1 files), `internal/` (269 files), `tests/` (2 files), `web/` (64 files)
 - Refreshed from the current codebase by `decapod rpc --op specs.refresh`
 <!-- decapod:codebase-attestation:end -->
 

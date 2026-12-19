@@ -58,32 +58,44 @@ type RoutingSnapshot struct {
 	AvailableHarnesses []HarnessOption     `json:"available_harnesses"`
 }
 
-// StashedIntent tracks a concise prompt -> ack -> (question) -> result lifecycle item
-// persisted durably in the repo's Decapod database and correlated to Decapod todos (0 | 1 | N).
+// AuthorizedRepoSummary is a compact, read-only summary of an authorized repository in the estate inventory.
+type AuthorizedRepoSummary struct {
+	ID   string `json:"id"`
+	Name string `json:"name"`
+}
+
+// StashedIntent tracks a concise submitted -> ack -> (question|blocked) -> result lifecycle item
+// persisted durably in the repo's Decapod database (or local estate store) and correlated to Decapod todos (0 | 1 | N).
 type StashedIntent struct {
-	ID                string         `json:"id"`
-	RepoID            string         `json:"repo_id"`
-	ThreadIndex       int            `json:"thread_index"`
-	ParentIntentID    string         `json:"parent_intent_id,omitempty"`
-	TodoIDs           []string       `json:"todo_ids,omitempty"`
-	TodoCardinality   string         `json:"todo_cardinality,omitempty"` // create_new | attach_existing | fan_out_many
-	SpatialContext    map[string]any `json:"spatial_context,omitempty"`
-	Prompt            string         `json:"prompt"`
-	Source            string         `json:"source"`
-	EffectiveRoute    AgentRouteSlot `json:"effective_route"`
-	RouteSource       string         `json:"route_source"`
-	State             string         `json:"state"` // ack | question | result | failed | offline
-	Summary           string         `json:"summary"`
-	Question          string         `json:"question,omitempty"`
-	Result            string         `json:"result,omitempty"`
-	AuthAction        string         `json:"auth_action,omitempty"` // login | api_key
-	AuthProvider      string         `json:"auth_provider,omitempty"`
-	AuthURL           string         `json:"auth_url,omitempty"`
-	RunID             string         `json:"run_id,omitempty"`
-	PersistenceTarget string         `json:"persistence_target,omitempty"` // decapod_db | local_fallback | memory_only
-	DecapodConfigured bool           `json:"decapod_configured"`
-	CreatedAt         string         `json:"created_at"`
-	UpdatedAt         string         `json:"updated_at"`
+	ID                string           `json:"id"`
+	RepoID            string           `json:"repo_id"`
+	SelectedRepo      bool             `json:"selected_repo"`
+	ScopeGranularity  string           `json:"scope_granularity,omitempty"` // estate | org | repo | component | line | multi
+	ThreadIndex       int              `json:"thread_index"`
+	ParentIntentID    string           `json:"parent_intent_id,omitempty"`
+	TodoIDs           []string         `json:"todo_ids,omitempty"`
+	TodoCardinality   string           `json:"todo_cardinality,omitempty"` // create_new | attach_existing | fan_out_many
+	SpatialContext    map[string]any   `json:"spatial_context,omitempty"`
+	PinnedContext     []map[string]any `json:"pinned_context,omitempty"`
+	SubmittedContext  map[string]any   `json:"submitted_context,omitempty"`
+	Prompt            string           `json:"prompt"`
+	Source            string           `json:"source"`
+	EffectiveRoute    AgentRouteSlot   `json:"effective_route"`
+	RouteSource       string           `json:"route_source"`
+	State             string           `json:"state"`                  // submitted | ack | question | blocked | result | failed | offline
+	OutcomeKind       string           `json:"outcome_kind,omitempty"` // inquiry | clarification | execution | blocked | denied | empty_inventory | disconnected
+	ProofRefs         []string         `json:"proof_refs,omitempty"`
+	Summary           string           `json:"summary"`
+	Question          string           `json:"question,omitempty"`
+	Result            string           `json:"result,omitempty"`
+	AuthAction        string           `json:"auth_action,omitempty"` // login | api_key
+	AuthProvider      string           `json:"auth_provider,omitempty"`
+	AuthURL           string           `json:"auth_url,omitempty"`
+	RunID             string           `json:"run_id,omitempty"`
+	PersistenceTarget string           `json:"persistence_target,omitempty"` // decapod_db | local_fallback | memory_only
+	DecapodConfigured bool             `json:"decapod_configured"`
+	CreatedAt         string           `json:"created_at"`
+	UpdatedAt         string           `json:"updated_at"`
 }
 
 // RecentIntentRef is included in every orchestration envelope so the primary agent
@@ -102,30 +114,35 @@ type RecentIntentRef struct {
 // OrchestrationEnvelope carries raw user prose + structured context to the primary orchestrator
 // with zero brittle keyword-scraping heuristics.
 type OrchestrationEnvelope struct {
-	SchemaVersion          string             `json:"schema_version"`
-	UserPrompt             string             `json:"user_prompt"`
-	Source                 string             `json:"source"`
-	RepoID                 string             `json:"repo_id"`
-	ThreadIndex            int                `json:"thread_index"`
-	ParentIntentID         string             `json:"parent_intent_id,omitempty"`
-	TodoIDs                []string           `json:"todo_ids,omitempty"`
-	TodoCardinality        string             `json:"todo_cardinality"`
-	SpatialContext         map[string]any     `json:"spatial_context,omitempty"`
-	ActiveThreads          []map[string]any   `json:"active_threads,omitempty"`
-	OrchestratorPolicy     string             `json:"orchestrator_policy"`
-	EffectiveRoute         AgentRouteSlot     `json:"effective_route"`
-	RouteSource            string             `json:"route_source"`
-	FallbackChain          []AgentRouteSlot   `json:"fallback_chain"`
-	AvailableHarnesses     []HarnessOption    `json:"available_harnesses"`
-	RecentIntents          []RecentIntentRef  `json:"recent_intents"`
-	OrchestrationDirective string             `json:"orchestration_directive"`
+	SchemaVersion          string                  `json:"schema_version"`
+	UserPrompt             string                  `json:"user_prompt"`
+	Source                 string                  `json:"source"`
+	RepoID                 string                  `json:"repo_id"`
+	SelectedRepo           bool                    `json:"selected_repo"`
+	ScopeGranularity       string                  `json:"scope_granularity"`
+	AuthorizedInventory    []AuthorizedRepoSummary `json:"authorized_inventory,omitempty"`
+	ThreadIndex            int                     `json:"thread_index"`
+	ParentIntentID         string                  `json:"parent_intent_id,omitempty"`
+	TodoIDs                []string                `json:"todo_ids,omitempty"`
+	TodoCardinality        string                  `json:"todo_cardinality"`
+	SpatialContext         map[string]any          `json:"spatial_context,omitempty"`
+	PinnedContext          []map[string]any        `json:"pinned_context,omitempty"`
+	SubmittedContext       map[string]any          `json:"submitted_context,omitempty"`
+	ActiveThreads          []map[string]any        `json:"active_threads,omitempty"`
+	OrchestratorPolicy     string                  `json:"orchestrator_policy"`
+	EffectiveRoute         AgentRouteSlot          `json:"effective_route"`
+	RouteSource            string                  `json:"route_source"`
+	FallbackChain          []AgentRouteSlot        `json:"fallback_chain"`
+	AvailableHarnesses     []HarnessOption         `json:"available_harnesses"`
+	RecentIntents          []RecentIntentRef       `json:"recent_intents"`
+	OrchestrationDirective string                  `json:"orchestration_directive"`
 }
 
 const (
 	orchestrationEnvelopeSchema = "darkmatter.orchestration_envelope.v1"
 	maxStashedIntents           = 32
 	maxRecentLedgerItems        = 15
-	primaryOrchestratorGuide    = "You are the primary orchestrator for this repository under Decapod governance. Rely on inference (never brittle keyword rules) to interpret the raw user_prompt, spatial_context, and thread_index (Thread 0 has visibility across all active_threads). Every prompt maps to 0 (create new Decapod todo(s)), 1 (attach to existing todo / threaded agent stream), or N (orchestrate across multiple todos/streams) inside the repo's Decapod database. Invoke official sanctioned harnesses using their latest models within Terms of Service. Respond concisely following the ack -> (question only if irreducibly ambiguous) -> result lifecycle."
+	primaryOrchestratorGuide    = "You are the primary orchestrator under Decapod governance. Rely on inference (never brittle keyword rules) to interpret user_prompt, scope_granularity (estate | org | repo | component | line | multi), authorized_inventory, spatial_context, pinned_context, and thread_index (Thread 0 orchestrates across the estate and all active_threads). When selected_repo is false (All Workspaces), resolve candidate repositories strictly from authorized_inventory without inventing an arbitrary default repo; clarify only material ambiguity; fail closed on unauthorized scope. Distinguish read-only inquiry, new governed Decapod todo(s), steering existing todo(s), and coordinating multiple concurrent workstreams. Spatial focus is never authorization; recheck canonical Decapod admission before effects. Invoke official sanctioned harnesses using their latest models within Terms of Service. Respond concisely following the submitted -> ack -> (question|blocked) -> result-with-proof lifecycle."
 )
 
 func DefaultAgentRoutingConfig() AgentRoutingConfig {
@@ -485,11 +502,35 @@ func (b *Bridge) handleDispatch(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	rawRepo, _ := body["repo"].(string)
-	repoID, canonRoot, status, code, msg := b.resolveAllowedRepo(rawRepo)
-	if rawRepo != "" && status != http.StatusOK {
-		writeJSONError(w, status, code, msg)
-		return
+	rawRepo = strings.TrimSpace(rawRepo)
+	// Treat empty repo or legacy "workspace" sentinel as unselected estate-level intent (All Workspaces).
+	// Never invent an arbitrary default repo or reject estate-level intent (#76 / #942).
+	selectedRepo := rawRepo != "" && !strings.EqualFold(rawRepo, "workspace")
+	var repoID, canonRoot string
+	if selectedRepo {
+		var status int
+		var code, msg string
+		repoID, canonRoot, status, code, msg = b.resolveAllowedRepo(rawRepo)
+		if status != http.StatusOK {
+			writeJSONError(w, status, code, msg)
+			return
+		}
 	}
+
+	var authorizedInventory []AuthorizedRepoSummary
+	if b.opts.RepoResolver != nil {
+		for _, target := range b.opts.RepoResolver.ListRepoRoots() {
+			id := strings.TrimSpace(target.ID)
+			if id == "" {
+				id = filepath.Base(target.RepoRoot)
+			}
+			authorizedInventory = append(authorizedInventory, AuthorizedRepoSummary{
+				ID:   id,
+				Name: filepath.Base(target.RepoRoot),
+			})
+		}
+	}
+
 	source, _ := body["source"].(string)
 	if source != "voice" {
 		source = "text"
@@ -513,6 +554,46 @@ func (b *Bridge) handleDispatch(w http.ResponseWriter, r *http.Request) {
 	if sc, ok := body["spatial_context"].(map[string]any); ok && len(sc) > 0 {
 		spatialCtx = sc
 	}
+	var pinnedCtx []map[string]any
+	if rawPinned, ok := body["pinned_context"].([]any); ok {
+		for _, v := range rawPinned {
+			if m, ok := v.(map[string]any); ok && len(m) > 0 {
+				pinnedCtx = append(pinnedCtx, m)
+			}
+		}
+	}
+	submittedCtx := spatialCtx
+	if sc, ok := body["submitted_context"].(map[string]any); ok && len(sc) > 0 {
+		submittedCtx = sc
+	}
+	scopeGranularity, _ := body["scope_granularity"].(string)
+	scopeGranularity = strings.TrimSpace(strings.ToLower(scopeGranularity))
+	switch scopeGranularity {
+	case "estate", "org", "repo", "component", "line", "multi":
+	default:
+		if len(pinnedCtx) > 1 {
+			scopeGranularity = "multi"
+		} else if !selectedRepo {
+			if spatialCtx != nil {
+				if org, _ := spatialCtx["org"].(string); strings.TrimSpace(org) != "" {
+					scopeGranularity = "org"
+				}
+			}
+			if scopeGranularity == "" {
+				scopeGranularity = "estate"
+			}
+		} else if spatialCtx != nil {
+			if _, hasLine := spatialCtx["line"]; hasLine {
+				scopeGranularity = "line"
+			} else if _, hasComp := spatialCtx["component"]; hasComp {
+				scopeGranularity = "component"
+			} else {
+				scopeGranularity = "repo"
+			}
+		} else {
+			scopeGranularity = "repo"
+		}
+	}
 	var activeThreads []map[string]any
 	if rawAT, ok := body["active_threads"].([]any); ok {
 		for _, v := range rawAT {
@@ -535,19 +616,24 @@ func (b *Bridge) handleDispatch(w http.ResponseWriter, r *http.Request) {
 
 	recentRefs := b.stashed.recentRefs(repoID, maxRecentLedgerItems)
 	envelope := OrchestrationEnvelope{
-		SchemaVersion:      orchestrationEnvelopeSchema,
-		UserPrompt:         prompt,
-		Source:             source,
-		RepoID:             repoID,
-		ThreadIndex:        threadIndex,
-		ParentIntentID:     parentIntentID,
-		TodoIDs:            todoIDs,
-		TodoCardinality:    todoCardinality,
-		SpatialContext:     spatialCtx,
-		ActiveThreads:      activeThreads,
-		OrchestratorPolicy: snap.OrchestratorPolicy,
-		EffectiveRoute:     effective,
-		RouteSource:        routeSource,
+		SchemaVersion:       orchestrationEnvelopeSchema,
+		UserPrompt:          prompt,
+		Source:              source,
+		RepoID:              repoID,
+		SelectedRepo:        selectedRepo,
+		ScopeGranularity:    scopeGranularity,
+		AuthorizedInventory: authorizedInventory,
+		ThreadIndex:         threadIndex,
+		ParentIntentID:      parentIntentID,
+		TodoIDs:             todoIDs,
+		TodoCardinality:     todoCardinality,
+		SpatialContext:      spatialCtx,
+		PinnedContext:       pinnedCtx,
+		SubmittedContext:    submittedCtx,
+		ActiveThreads:       activeThreads,
+		OrchestratorPolicy:  snap.OrchestratorPolicy,
+		EffectiveRoute:      effective,
+		RouteSource:         routeSource,
 		FallbackChain: []AgentRouteSlot{
 			snap.RepoDefaults.Primary,
 			snap.RepoDefaults.Secondary,
@@ -564,52 +650,69 @@ func (b *Bridge) handleDispatch(w http.ResponseWriter, r *http.Request) {
 	if effective.Model != "" {
 		routeLabel = fmt.Sprintf("%s · %s", effective.Harness, effective.Model)
 	}
-	pincherReady := b.opts.BundleManager != nil && canonRoot != ""
-	initState := "ack"
-	initSummary := fmt.Sprintf("Ack · routed to %s", routeLabel)
-	if !pincherReady {
+	emptyInventory := !selectedRepo && b.opts.RepoResolver != nil && len(authorizedInventory) == 0
+	pincherReady := b.opts.BundleManager != nil && !emptyInventory
+	initState := "submitted"
+	outcomeKind := "execution"
+	initSummary := fmt.Sprintf("Submitted · awaiting orchestrator acknowledgment (%s)", routeLabel)
+	if emptyInventory {
 		initState = "offline"
+		outcomeKind = "empty_inventory"
+		initSummary = "No authorized repositories in inventory · Open or import a repository to enable execution"
+	} else if !pincherReady {
+		initState = "offline"
+		outcomeKind = "disconnected"
 		initSummary = fmt.Sprintf("Saved locally · Pincher offline (%s)", routeLabel)
 	}
 	item := StashedIntent{
-		ID:              "intent_" + tok,
-		RepoID:          repoID,
-		ThreadIndex:     threadIndex,
-		ParentIntentID:  parentIntentID,
-		TodoIDs:         todoIDs,
-		TodoCardinality: todoCardinality,
-		SpatialContext:  spatialCtx,
-		Prompt:          prompt,
-		Source:          source,
-		EffectiveRoute:  effective,
-		RouteSource:     routeSource,
-		State:           initState,
-		Summary:         initSummary,
-		CreatedAt:       nowStr,
-		UpdatedAt:       nowStr,
+		ID:               "intent_" + tok,
+		RepoID:           repoID,
+		SelectedRepo:     selectedRepo,
+		ScopeGranularity: scopeGranularity,
+		ThreadIndex:      threadIndex,
+		ParentIntentID:   parentIntentID,
+		TodoIDs:          todoIDs,
+		TodoCardinality:  todoCardinality,
+		SpatialContext:   spatialCtx,
+		PinnedContext:    pinnedCtx,
+		SubmittedContext: submittedCtx,
+		Prompt:           prompt,
+		Source:           source,
+		EffectiveRoute:   effective,
+		RouteSource:      routeSource,
+		State:            initState,
+		OutcomeKind:      outcomeKind,
+		Summary:          initSummary,
+		CreatedAt:        nowStr,
+		UpdatedAt:        nowStr,
 	}
 	target, decapodCfg := b.upsertAmnionSession(canonRoot, item)
 	item.PersistenceTarget = target
 	item.DecapodConfigured = decapodCfg
-	if target == "decapod_db" && !pincherReady {
+	if target == "decapod_db" && !pincherReady && !emptyInventory {
 		item.Summary = fmt.Sprintf("Saved in Decapod DB · Pincher offline (%s)", routeLabel)
 		b.upsertAmnionSession(canonRoot, item)
 	}
 	b.stashed.add(item)
 
-	// Forward asynchronously to bundled Pincher when available so the UI receives an immediate ack
-	// and stashed card lifecycle transitions to question/result without blocking the user.
+	// Forward asynchronously to bundled Pincher when available (both repo-scoped and estate-scoped!)
+	// so the UI receives an honest "submitted" receipt and transitions to "ack" / "question" / "blocked" / "result"
+	// only upon real orchestrator response.
 	if pincherReady {
 		go b.forwardEnvelopeToPincher(item.ID, canonRoot, envelope)
 	}
 
 	writeJSON(w, http.StatusAccepted, map[string]any{
-		"status":             initState,
-		"intent":             item,
-		"envelope":           envelope,
-		"pincher_connected":  pincherReady,
-		"persistence_target": target,
-		"decapod_configured": decapodCfg,
+		"status":               initState,
+		"outcome_kind":         outcomeKind,
+		"selected_repo":        selectedRepo,
+		"scope_granularity":    scopeGranularity,
+		"authorized_inventory": authorizedInventory,
+		"intent":               item,
+		"envelope":             envelope,
+		"pincher_connected":    pincherReady,
+		"persistence_target":   target,
+		"decapod_configured":   decapodCfg,
 	})
 }
 
@@ -618,10 +721,19 @@ func (b *Bridge) forwardEnvelopeToPincher(intentID, canonRoot string, env Orches
 	defer cancel()
 	child, err := b.ensurePincherRunning(ctx)
 	if err != nil {
+		b.stashed.update(intentID, func(it *StashedIntent) {
+			it.State = "offline"
+			it.OutcomeKind = "disconnected"
+			it.Summary = "Orchestrator runtime unavailable"
+			b.upsertAmnionSession(canonRoot, *it)
+		})
 		return
 	}
 	payload := map[string]any{
 		"repo":                   canonRoot,
+		"selected_repo":          env.SelectedRepo,
+		"scope_granularity":      env.ScopeGranularity,
+		"authorized_inventory":   env.AuthorizedInventory,
 		"prompt":                 env.UserPrompt,
 		"orchestration_envelope": env,
 	}
@@ -637,6 +749,7 @@ func (b *Bridge) forwardEnvelopeToPincher(intentID, canonRoot string, env Orches
 	if err != nil {
 		b.stashed.update(intentID, func(it *StashedIntent) {
 			it.State = "failed"
+			it.OutcomeKind = "disconnected"
 			it.Summary = "Orchestrator unreachable"
 			b.upsertAmnionSession(canonRoot, *it)
 		})
@@ -649,11 +762,22 @@ func (b *Bridge) forwardEnvelopeToPincher(intentID, canonRoot string, env Orches
 		runID, _ := parsed["run_id"].(string)
 		question, _ := parsed["question"].(string)
 		summary, _ := parsed["summary"].(string)
+		respState, _ := parsed["state"].(string)
+		respOutcome, _ := parsed["outcome_kind"].(string)
+		blockedFlag, _ := parsed["blocked"].(bool)
 		var returnedTodos []string
 		if rawTodos, ok := parsed["todo_ids"].([]any); ok {
 			for _, v := range rawTodos {
 				if s, ok := v.(string); ok && strings.TrimSpace(s) != "" {
 					returnedTodos = append(returnedTodos, strings.TrimSpace(s))
+				}
+			}
+		}
+		var proofRefs []string
+		if rawProofs, ok := parsed["proof_refs"].([]any); ok {
+			for _, v := range rawProofs {
+				if s, ok := v.(string); ok && strings.TrimSpace(s) != "" {
+					proofRefs = append(proofRefs, strings.TrimSpace(s))
 				}
 			}
 		}
@@ -666,14 +790,41 @@ func (b *Bridge) forwardEnvelopeToPincher(intentID, canonRoot string, env Orches
 					it.TodoIDs = returnedTodos
 					it.TodoCardinality = inferTodoCardinality(returnedTodos)
 				}
-				if strings.TrimSpace(question) != "" {
+				if len(proofRefs) > 0 {
+					it.ProofRefs = proofRefs
+				}
+				if strings.TrimSpace(respOutcome) != "" {
+					it.OutcomeKind = strings.TrimSpace(respOutcome)
+				}
+				if strings.TrimSpace(question) != "" || respState == "question" {
 					it.State = "question"
+					it.OutcomeKind = "clarification"
 					it.Question = strings.TrimSpace(question)
+					if it.Question == "" {
+						it.Question = strings.TrimSpace(summary)
+					}
 					it.Summary = "Needs your input"
-				} else if strings.TrimSpace(summary) != "" {
+				} else if blockedFlag || respState == "blocked" {
+					it.State = "blocked"
+					if it.OutcomeKind == "" || it.OutcomeKind == "execution" {
+						it.OutcomeKind = "blocked"
+					}
+					if strings.TrimSpace(summary) != "" {
+						it.Summary = strings.TrimSpace(summary)
+					} else {
+						it.Summary = "Blocked · governance or authorization required"
+					}
+				} else if strings.TrimSpace(summary) != "" && (respState == "result" || respState == "completed" || len(proofRefs) > 0 || respOutcome == "inquiry") {
 					it.State = "result"
 					it.Result = strings.TrimSpace(summary)
 					it.Summary = strings.TrimSpace(summary)
+				} else {
+					it.State = "ack"
+					if strings.TrimSpace(summary) != "" {
+						it.Summary = strings.TrimSpace(summary)
+					} else {
+						it.Summary = fmt.Sprintf("Acknowledged by orchestrator (%s)", it.EffectiveRoute.Harness)
+					}
 				}
 				b.upsertAmnionSession(canonRoot, *it)
 			})
@@ -683,6 +834,23 @@ func (b *Bridge) forwardEnvelopeToPincher(intentID, canonRoot string, env Orches
 	if resp.StatusCode == http.StatusUnauthorized || resp.StatusCode == http.StatusForbidden {
 		authURL, _ := parsed["login_url"].(string)
 		providerName, _ := parsed["provider"].(string)
+		errCode, _ := parsed["error"].(string)
+		errMsg, _ := parsed["message"].(string)
+		if resp.StatusCode == http.StatusForbidden && strings.TrimSpace(authURL) == "" && strings.TrimSpace(providerName) == "" {
+			b.stashed.update(intentID, func(it *StashedIntent) {
+				it.State = "blocked"
+				it.OutcomeKind = "denied"
+				if strings.TrimSpace(errMsg) != "" {
+					it.Summary = strings.TrimSpace(errMsg)
+				} else if strings.TrimSpace(errCode) != "" {
+					it.Summary = fmt.Sprintf("Denied (%s)", strings.TrimSpace(errCode))
+				} else {
+					it.Summary = "Access denied by governance policy"
+				}
+				b.upsertAmnionSession(canonRoot, *it)
+			})
+			return
+		}
 		if providerName == "" {
 			providerName = env.EffectiveRoute.Harness
 		}
@@ -692,6 +860,7 @@ func (b *Bridge) forwardEnvelopeToPincher(intentID, canonRoot string, env Orches
 		}
 		b.stashed.update(intentID, func(it *StashedIntent) {
 			it.State = "question"
+			it.OutcomeKind = "blocked"
 			it.AuthAction = action
 			it.AuthProvider = providerName
 			it.AuthURL = strings.TrimSpace(authURL)
