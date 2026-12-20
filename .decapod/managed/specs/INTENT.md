@@ -1,5 +1,11 @@
 # Intent
 
+## Local GitHub Sign-In Creates a Decapod Cloud Account
+
+A local Darkmatter user (Homebrew or desktop app) can click **Sign in with GitHub** and become a Decapod Cloud user without leaving the local workflow. Signing in creates or reuses the same Supabase Auth account that hosted Darkmatter uses, so one GitHub identity works in both and the user can switch between local and cloud Darkmatter freely. After sign-in Darkmatter synchronizes the GitHub username and profile metadata, the repositories of the GitHub account, and the repositories imported into the local estate. Local use without an account keeps working and stays offline; no network calls are made until the user signs in.
+
+Root cause of the previously dead button: a global rename turned `syncAccountSurfaces()` into a self-call, so every account action threw a stack overflow before reaching the network. A second blocker was that embedded web views refuse script-opened windows after asynchronous work, so the loopback server now opens the authorization URL it generated itself.
+
 ## Precision UX Craft, Semantic Control States & Visual Regression Qualification (#88-#93)
 
 Refine Darkmatter's spatial observatory interface at its architectural root (`web/morphogenesis/workspace.css`, `web/darkmatter-ui.test.mjs`, `scripts/ux-craft-qualify.mjs`) without redesigning the product or altering authorization, evidence, or navigation semantics:
@@ -77,7 +83,7 @@ Transitions `web/darkmatter-ui.test.mjs` to admit the unified `Enable Darkmatter
 
 ## Codebase Contract Snapshot
 
-- Tracked significant codebase files: 343 across `.github/` (1), `README.md/` (1), `cmd/` (3), `desktop/` (1), `go.mod/` (1), `go.sum/` (1), `internal/` (269), `tests/` (2), `web/` (64)
+- Tracked significant codebase files: 347 across `.github/` (1), `README.md/` (1), `cmd/` (3), `desktop/` (1), `go.mod/` (1), `go.sum/` (1), `internal/` (273), `tests/` (2), `web/` (64)
 - Core modules: 0 | Workflows: 1 | Integration targets: 0
 <!-- decapod:codebase-contract:end -->
 
@@ -85,8 +91,8 @@ Transitions `web/darkmatter-ui.test.mjs` to admit the unified `Enable Darkmatter
 
 ## Codebase Attestation
 
-- Repository signal fingerprint: `c3284f1a50aa3ac8fc7ecd84c4da1958fa64570394fcf856c61627dcfe4532d7`
-- Significant implementation surfaces: `.github/` (1 files), `README.md/` (1 files), `cmd/` (3 files), `desktop/` (1 files), `go.mod/` (1 files), `go.sum/` (1 files), `internal/` (269 files), `tests/` (2 files), `web/` (64 files)
+- Repository signal fingerprint: `69707b9b02f42bdb74f483c12a9e659cef6345dbc2e2ddb780bc4703a0c888fb`
+- Significant implementation surfaces: `.github/` (1 files), `README.md/` (1 files), `cmd/` (3 files), `desktop/` (1 files), `go.mod/` (1 files), `go.sum/` (1 files), `internal/` (273 files), `tests/` (2 files), `web/` (64 files)
 - Refreshed from the current codebase by `decapod rpc --op specs.refresh`
 <!-- decapod:codebase-attestation:end -->
 

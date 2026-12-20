@@ -107,6 +107,18 @@ export function createLocalHttpAdapter({ baseUrl = '', fetchImpl = null } = {}) 
       return postJSON('/api/v1/cloud/login', { repo: repoParam(repoId) }, {}, signal);
     },
 
+    async fetchCloudAccount({ signal } = {}) {
+      return getJSON('/api/v1/cloud/account', null, signal);
+    },
+
+    async signOutCloudAccount({ signal } = {}) {
+      return postJSON('/api/v1/cloud/account/logout', null, {}, signal);
+    },
+
+    async syncCloudAccount({ signal } = {}) {
+      return postJSON('/api/v1/cloud/account/sync', null, {}, signal);
+    },
+
     async openCloudBillingPortal({ repoId, signal } = {}) {
       return postJSON('/api/v1/cloud/billing', { repo: repoParam(repoId) }, {}, signal);
     },

@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/DecapodLabs/darkmatter/internal/amnionbridge"
+	"github.com/DecapodLabs/darkmatter/internal/cloudaccount"
 	"github.com/DecapodLabs/darkmatter/internal/localgit"
 	"github.com/DecapodLabs/darkmatter/internal/loopback"
 	"github.com/DecapodLabs/darkmatter/internal/snapshot"
@@ -21,6 +22,12 @@ type CloudConnector struct {
 	ResolveDecapodBin func() (string, error)
 	RepoResolver      ManifoldRepoResolver
 	Timeout           time.Duration
+	// Account, when set, provides native GitHub sign-in to Decapod Cloud.
+	Account *cloudaccount.Manager
+	// OpenExternalURL, when set, opens a server-generated sign-in URL in the
+	// user's default browser. Embedded web views block script-initiated popups
+	// after asynchronous work, so the host opens the URL it created itself.
+	OpenExternalURL func(string) error
 }
 
 var (
@@ -326,6 +333,7 @@ func (c *CloudConnector) handleStatus(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
+	c.mergeAccountStatus(r.Context(), resp)
 	writeJSON(w, http.StatusOK, resp)
 }
 
@@ -454,6 +462,10 @@ func (c *CloudConnector) handleLogin(w http.ResponseWriter, r *http.Request) {
 	repoID := strings.TrimSpace(r.URL.Query().Get("repo"))
 	if repoID != "" && !safeRepoIDPattern.MatchString(repoID) {
 		writeJSONError(w, http.StatusBadRequest, "invalid_repository_id", "Invalid repository identifier.")
+		return
+	}
+	if c.Account != nil {
+		c.handleAccountLogin(w, r)
 		return
 	}
 	repoRoot := c.resolveRepoRoot(repoID)

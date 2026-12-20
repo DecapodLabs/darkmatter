@@ -1,5 +1,13 @@
 # Interfaces
 
+## Local GitHub Account Routes (`internal/cloudaccount`, `internal/server/cloud_account_handlers.go`)
+
+- `POST /api/v1/cloud/login` (when `CloudConnector.Account` is configured): starts an OAuth PKCE (S256) authorization at `https://api.decapodlabs.ai/auth/v1/authorize?provider=github&scopes=repo` with `redirect_to=https://decapodlabs.ai/darkmatter/?dm_local=<port>.<state>`; returns `{status:"started", authorize_url, opened_by_host, notice}`. The host opens only URLs with the `https://api.decapodlabs.ai/auth/v1/authorize?` prefix (`DARKMATTER_DISABLE_HOST_BROWSER=1` disables this for headless runs).
+- `GET /api/v1/cloud/auth/callback?code&state` (or `error`): the hosted page forwards here; the single-use, 10-minute state selects the in-memory verifier, the code is exchanged at `/auth/v1/token?grant_type=pkce`, and a script-free HTML page (CSP `default-src 'none'`) reports the outcome. Guarded by `loopback.NavigationRejection` (GET top-level document navigations to a loopback Host, no Origin); every other cloud route keeps `loopback.RequestRejection`.
+- `GET /api/v1/cloud/account` (local-only status, no CLI), `POST /api/v1/cloud/account/sync`, `POST /api/v1/cloud/account/logout`, `GET /api/v1/cloud/account/avatar` (same-origin proxy limited to `avatars.githubusercontent.com`, 512 KiB, image types only). `GET /api/v1/cloud/status` merges `account_session`, `account`, `account_name`, `account_avatar_url`, `account_sync`.
+- Profile sync calls `POST https://api.decapodlabs.ai/functions/v1/decapod-onboarding/darkmatter-profile-sync` with `{version:1, surface:"local_desktop", client_version, github_token, imported_repositories}`; 404/`unsupported_operation` is reported honestly as `pending_service` and retried after 10 minutes; successful syncs repeat every 24 hours.
+- Frontend (`web/morphogenesis/workspace_shell.js`, `local_http_adapter.js`): `fetchCloudAccount`, `syncCloudAccount`, `signOutCloudAccount`; the Account settings card shows identity, sync summary, **Sync now** and **Sign out**; sessions restore on launch; a 5-minute watch completes the UI after the browser round trip.
+
 ## Precision UX Craft Tokens, Overlays & Regression Harness (#88-#93)
 
 - **`web/morphogenesis/workspace.css`**: Exposes semantic control-state custom properties (`--on-accent`, `--accent-text`, `--focus-ring`, `--focus-ring-soft`, `--control-bg`, `--control-bg-hover`, `--control-h-sm`, `--control-h-md`, `--radius-control`, `--radius-panel`, `--radius-pill`) across both `.workspace-app[data-theme="dark"]` and `[data-theme="light"]`, universal `:focus-visible` outlines, unified `.amnion-mic-trigger` pill styling, balanced top-level `.dm-account-pop-*`, `.dm-appearance-*`, and `.dm-settings-modal` rules, `padding-top: 64px` topbar clearance on `.dm-render-fallback`, and `@media (max-width: 680px)` / `(max-width: 520px)` narrow-viewport rules.
@@ -117,7 +125,7 @@ Inspection frames in `web/morphogenesis/workspace_substrate.js` belong to a repo
 
 ## Codebase Contract Snapshot
 
-- CLI/RPC/protocol surfaces (56): `internal/server/activity_handlers.go`, `internal/server/activity_handlers_test.go`, `internal/server/adapter_evidence_handlers.go`, `internal/server/adapter_evidence_handlers_test.go`, `internal/server/capsules_handler_test.go`, `internal/server/cloud_connect.go`, `internal/server/cloud_connect_test.go`, `internal/server/cockpit_handlers.go`, `internal/server/cockpit_handlers_test.go`, `internal/server/codebase_handlers.go`, `internal/server/codebase_handlers_test.go`, `internal/server/connectors_delivery_handlers.go`, `internal/server/connectors_delivery_handlers_test.go`, `internal/server/controlplane_handlers.go`, `internal/server/controlplane_handlers_test.go`, `internal/server/delivery_handlers_test.go`, (+40 more)
+- CLI/RPC/protocol surfaces (58): `internal/server/activity_handlers.go`, `internal/server/activity_handlers_test.go`, `internal/server/adapter_evidence_handlers.go`, `internal/server/adapter_evidence_handlers_test.go`, `internal/server/capsules_handler_test.go`, `internal/server/cloud_account_handlers.go`, `internal/server/cloud_account_handlers_test.go`, `internal/server/cloud_connect.go`, `internal/server/cloud_connect_test.go`, `internal/server/cockpit_handlers.go`, `internal/server/cockpit_handlers_test.go`, `internal/server/codebase_handlers.go`, `internal/server/codebase_handlers_test.go`, `internal/server/connectors_delivery_handlers.go`, `internal/server/connectors_delivery_handlers_test.go`, `internal/server/controlplane_handlers.go`, (+42 more)
 - Manifest authority path: `.decapod/managed/.manifest.json`
 <!-- decapod:codebase-contract:end -->
 
@@ -125,8 +133,8 @@ Inspection frames in `web/morphogenesis/workspace_substrate.js` belong to a repo
 
 ## Codebase Attestation
 
-- Repository signal fingerprint: `c3284f1a50aa3ac8fc7ecd84c4da1958fa64570394fcf856c61627dcfe4532d7`
-- Significant implementation surfaces: `.github/` (1 files), `README.md/` (1 files), `cmd/` (3 files), `desktop/` (1 files), `go.mod/` (1 files), `go.sum/` (1 files), `internal/` (269 files), `tests/` (2 files), `web/` (64 files)
+- Repository signal fingerprint: `69707b9b02f42bdb74f483c12a9e659cef6345dbc2e2ddb780bc4703a0c888fb`
+- Significant implementation surfaces: `.github/` (1 files), `README.md/` (1 files), `cmd/` (3 files), `desktop/` (1 files), `go.mod/` (1 files), `go.sum/` (1 files), `internal/` (273 files), `tests/` (2 files), `web/` (64 files)
 - Refreshed from the current codebase by `decapod rpc --op specs.refresh`
 <!-- decapod:codebase-attestation:end -->
 

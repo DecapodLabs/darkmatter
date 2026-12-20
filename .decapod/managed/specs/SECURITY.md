@@ -1,5 +1,11 @@
 # Security
 
+## Local Cloud Account Custody
+
+- PKCE verifier and state never leave the loopback process; a forwarded authorization code is useless without them, and state is single-use with a 10-minute lifetime, which also prevents login CSRF.
+- The Supabase session and the GitHub OAuth provider token are stored only in `~/Library/Application Support/Darkmatter/cloud-account.json` (mode 0600, directory 0700, atomic replace) and are never returned by any status route. Sign out revokes the remote session best-effort and deletes the file. The provider token is sent only to the first-party sync action over TLS so the service can read GitHub authoritatively; it is never logged.
+- Discovery fails closed unless `/functions/v1/decapod-onboarding/config` reports `project_origin == https://api.decapodlabs.ai` and an `sb_publishable_` key. Air-gap and remote-view modes keep all cloud routes disabled.
+
 ## Mac updates
 
 Skip update checks for air-gap, remote, custom executable and unknown launch configurations. Require a clean official HTTPS tap on main, a fast forward limited to the formula and README, and an unchanged recipe apart from version and SHA-256. The package manager verifies the download. Check bundle structure, code signature integrity and CLI version before launch. An ad hoc signature does not establish Apple distribution identity. The updater passes no workspace options to Git or Homebrew. The guide renders release text as data. A web message can request native confirmation only for a pending native update.
@@ -42,8 +48,8 @@ Keep credentials, session files, local databases and private proofs outside Git.
 
 ## Codebase Attestation
 
-- Repository signal fingerprint: `c3284f1a50aa3ac8fc7ecd84c4da1958fa64570394fcf856c61627dcfe4532d7`
-- Significant implementation surfaces: `.github/` (1 files), `README.md/` (1 files), `cmd/` (3 files), `desktop/` (1 files), `go.mod/` (1 files), `go.sum/` (1 files), `internal/` (269 files), `tests/` (2 files), `web/` (64 files)
+- Repository signal fingerprint: `69707b9b02f42bdb74f483c12a9e659cef6345dbc2e2ddb780bc4703a0c888fb`
+- Significant implementation surfaces: `.github/` (1 files), `README.md/` (1 files), `cmd/` (3 files), `desktop/` (1 files), `go.mod/` (1 files), `go.sum/` (1 files), `internal/` (273 files), `tests/` (2 files), `web/` (64 files)
 - Refreshed from the current codebase by `decapod rpc --op specs.refresh`
 <!-- decapod:codebase-attestation:end -->
 

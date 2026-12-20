@@ -23,7 +23,6 @@ import (
 	"github.com/DecapodLabs/darkmatter/internal/delivery"
 	"github.com/DecapodLabs/darkmatter/internal/diligence"
 	"github.com/DecapodLabs/darkmatter/internal/investigations"
-	"github.com/DecapodLabs/darkmatter/internal/loopback"
 	"github.com/DecapodLabs/darkmatter/internal/manifold"
 	"github.com/DecapodLabs/darkmatter/internal/programs"
 	"github.com/DecapodLabs/darkmatter/internal/sdlc"
@@ -775,7 +774,7 @@ func NewHandler(opts Options) http.Handler {
 				})
 			}()
 		} else {
-			if reason := loopback.RequestRejection(r); reason != "" {
+			if reason := accountRequestRejection(r); reason != "" {
 				writeJSONError(w, http.StatusForbidden, "local_request_required", reason)
 				return
 			}
@@ -813,6 +812,33 @@ func NewHandler(opts Options) http.Handler {
 						return
 					}
 					opts.CloudConnector.handleLogin(w, r)
+					return
+				case cloudAuthCallbackPath, "/api/v1/cloud/account", "/api/v1/cloud/account/logout", "/api/v1/cloud/account/sync", cloudAccountAvatarPath:
+					if opts.CloudConnector.Account == nil {
+						writeJSONError(w, http.StatusNotFound, "not_found", "GitHub account sign-in is not configured in this session.")
+						return
+					}
+					wantMethod := http.MethodPost
+					if r.URL.Path == cloudAuthCallbackPath || r.URL.Path == cloudAccountAvatarPath || r.URL.Path == "/api/v1/cloud/account" {
+						wantMethod = http.MethodGet
+					}
+					if r.Method != wantMethod {
+						w.Header().Set("Allow", wantMethod)
+						writeJSONError(w, http.StatusMethodNotAllowed, "method_not_allowed", "Use "+wantMethod+" for "+r.URL.Path+".")
+						return
+					}
+					switch r.URL.Path {
+					case cloudAuthCallbackPath:
+						opts.CloudConnector.handleAuthCallback(w, r)
+					case "/api/v1/cloud/account":
+						opts.CloudConnector.handleAccountStatus(w, r)
+					case "/api/v1/cloud/account/logout":
+						opts.CloudConnector.handleAccountLogout(w, r)
+					case "/api/v1/cloud/account/sync":
+						opts.CloudConnector.handleAccountSync(w, r)
+					default:
+						opts.CloudConnector.handleAccountAvatar(w, r)
+					}
 					return
 				case "/api/v1/cloud/snapshot":
 					if r.Method != http.MethodGet {

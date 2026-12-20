@@ -10726,3 +10726,68 @@ test('#88-#93 precision craft pass: CSS brace balance, semantic control tokens, 
   assert.ok(wsCss.includes('@media (max-width: 520px)'), 'narrow mobile media query present');
   assert.ok(wsCss.includes('.workspace-app .pill-top-right .dm-pro-discovery-pill {\n    display: none;'), 'narrow mobile hides competing Pro pill in topbar');
 });
+
+test('local GitHub sign-in: account surfaces never recurse, session status reconciles, and adapter routes are wired', async () => {
+  const shellSrc = fs.readFileSync(new URL('./morphogenesis/workspace_shell.js', import.meta.url), 'utf8');
+  const fnStart = shellSrc.indexOf('function syncAccountSurfaces() {');
+  assert.ok(fnStart > 0, 'syncAccountSurfaces must exist');
+  const fnBody = shellSrc.slice(fnStart + 'function syncAccountSurfaces() {'.length, shellSrc.indexOf('\n  }', fnStart));
+  assert.ok(!/\bsyncAccountSurfaces\s*\(/.test(fnBody), 'syncAccountSurfaces must never call itself (dead Sign in with GitHub button regression)');
+  assert.ok(fnBody.includes('renderHostMenuPopover()') && fnBody.includes('renderSettingsModal()') && fnBody.includes('syncUserAvatarButton()'));
+  assert.ok(shellSrc.includes('startSignInWatch();'), 'sign-in must watch for the browser round trip');
+  assert.ok(shellSrc.includes("if (surface === 'local_desktop') restoreGitHubAccountSession();"), 'local sessions must restore on launch');
+
+  const {
+    reconcileDarkmatterProStatus,
+    createDarkmatterProControllerState,
+    normalizeDarkmatterAccountSync,
+    describeDarkmatterAccountSync,
+    isSameOriginAvatarPath,
+  } = await import('./morphogenesis/workspace_shell.js');
+
+  const signedIn = reconcileDarkmatterProStatus(createDarkmatterProControllerState(), {
+    authenticated: true,
+    account_session: true,
+    account: 'octocat',
+    account_name: 'The Octocat',
+    account_avatar_url: '/api/v1/cloud/account/avatar',
+    account_sync: { status: 'synced', account_repository_count: 42, imported_repository_count: 3, account_repositories_refreshed: true },
+  });
+  assert.equal(signedIn.authenticated, true);
+  assert.equal(signedIn.accountSession, true);
+  assert.equal(signedIn.account, 'octocat');
+  assert.equal(signedIn.accountName, 'The Octocat');
+  assert.equal(signedIn.avatarUrl, '/api/v1/cloud/account/avatar');
+  assert.match(describeDarkmatterAccountSync(signedIn.accountSync), /42 GitHub repositories and 3 imported repositories/);
+
+  for (const hostile of ['https://evil.example/a.png', '//evil.example/a.png', '/api/../../etc', 'javascript:alert(1)', '/a b']) {
+    assert.equal(isSameOriginAvatarPath(hostile), false, hostile);
+    const st = reconcileDarkmatterProStatus(createDarkmatterProControllerState(), { authenticated: true, account_session: true, account: 'x', account_avatar_url: hostile });
+    assert.equal(st.avatarUrl, '', `hostile avatar ${hostile} must be dropped`);
+  }
+  const signedOut = reconcileDarkmatterProStatus(signedIn, { authenticated: false, account_session: false });
+  assert.equal(signedOut.accountSession, false);
+  assert.equal(signedOut.avatarUrl, '');
+  assert.equal(signedOut.account, '');
+
+  const pending = normalizeDarkmatterAccountSync({ status: 'pending_service', error: 'Repository sync is not yet available from Decapod Cloud; it will retry automatically.' });
+  assert.match(describeDarkmatterAccountSync(pending), /retry automatically/);
+  assert.equal(normalizeDarkmatterAccountSync({ status: 'bogus', account_repository_count: -4 }).status, 'never');
+  assert.equal(normalizeDarkmatterAccountSync({ status: 'synced', account_repository_count: -4 }).accountRepositoryCount, 0);
+
+  const { createLocalHttpAdapter } = await import('./morphogenesis/local_http_adapter.js');
+  const calls = [];
+  const adapter = createLocalHttpAdapter({
+    baseUrl: 'http://127.0.0.1:8787',
+    fetchImpl: async (url, init) => {
+      calls.push({ url: String(url), method: init?.method || 'GET' });
+      return { ok: true, status: 200, async json() { return { status: 'ok' }; } };
+    },
+  });
+  await adapter.fetchCloudAccount();
+  await adapter.syncCloudAccount();
+  await adapter.signOutCloudAccount();
+  assert.ok(calls[0].url.endsWith('/api/v1/cloud/account') && calls[0].method === 'GET');
+  assert.ok(calls[1].url.endsWith('/api/v1/cloud/account/sync') && calls[1].method === 'POST');
+  assert.ok(calls[2].url.endsWith('/api/v1/cloud/account/logout') && calls[2].method === 'POST');
+});

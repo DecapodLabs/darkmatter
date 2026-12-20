@@ -23,8 +23,10 @@ import (
 
 	"github.com/DecapodLabs/darkmatter/internal/amnionbridge"
 	"github.com/DecapodLabs/darkmatter/internal/bundle"
+	"github.com/DecapodLabs/darkmatter/internal/cloudaccount"
 	"github.com/DecapodLabs/darkmatter/internal/delivery"
 	"github.com/DecapodLabs/darkmatter/internal/eval"
+	"github.com/DecapodLabs/darkmatter/internal/localgit"
 	"github.com/DecapodLabs/darkmatter/internal/manifold"
 	"github.com/DecapodLabs/darkmatter/internal/sdlc"
 	"github.com/DecapodLabs/darkmatter/internal/sdlc/connectors"
@@ -368,6 +370,32 @@ func runWithIO(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 	notifyShutdown := func() {
 		closeShutdownCh.Do(func() {
 			close(shutdownCh)
+		})
+	}
+
+	if !*airGapMode && strings.TrimSpace(*remoteViewConfigPath) == "" {
+		if cloudConnector == nil {
+			cloudConnector = &server.CloudConnector{}
+			if resolver, ok := provider.(server.ManifoldRepoResolver); ok {
+				cloudConnector.RepoResolver = resolver
+			}
+		}
+		cloudConnector.OpenExternalURL = openCloudSignInURL
+		accountResolver := cloudConnector.RepoResolver
+		cloudConnector.Account = cloudaccount.New(cloudaccount.Config{
+			ClientVersion: Version,
+			ImportedRepositories: func() []string {
+				if accountResolver == nil {
+					return nil
+				}
+				var slugs []string
+				for _, target := range accountResolver.ListRepoRoots() {
+					if slug := localgit.ReadGitHubRemoteSlug(target.RepoRoot); slug != "" {
+						slugs = append(slugs, slug)
+					}
+				}
+				return slugs
+			},
 		})
 	}
 
@@ -852,4 +880,24 @@ func valueOrDash(s string) string {
 		return "-"
 	}
 	return s
+}
+
+// openCloudSignInURL opens only server-generated Decapod Cloud authorization
+// URLs in the default browser. DARKMATTER_DISABLE_HOST_BROWSER=1 disables it
+// for headless qualification, leaving the page to open the URL itself.
+func openCloudSignInURL(raw string) error {
+	if os.Getenv("DARKMATTER_DISABLE_HOST_BROWSER") == "1" {
+		return errors.New("host browser disabled")
+	}
+	if !strings.HasPrefix(raw, cloudaccount.DefaultAPIOrigin+"/auth/v1/authorize?") {
+		return errors.New("refusing to open unexpected URL")
+	}
+	switch runtime.GOOS {
+	case "darwin":
+		return exec.Command("open", raw).Start()
+	case "linux":
+		return exec.Command("xdg-open", raw).Start()
+	default:
+		return errors.New("unsupported platform")
+	}
 }
