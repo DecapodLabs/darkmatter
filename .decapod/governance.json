@@ -63,6 +63,11 @@
         "web/morphogenesis/workspace_fleet_activity_81.test.mjs",
         "web/morphogenesis/workspace_knowledge_inspection_96.test.mjs"
       ]
+    },
+    {
+      "id": "cp_darkmatter_96_81_97_spec_reviews",
+      "summary": "Bind canonical living-spec reviews for #96, #81, and #97 convergence onto origin/main",
+      "input_digest": "sha256:99e64b205fe97b6ffa5560409d9be0a37e6597b3fe2235593dcf3edff3550a9a"
     }
   ],
   "intents": {
@@ -102,6 +107,40 @@
         "decapod validate"
       ],
       "schema_version": "1.1.0",
+      "spec_reviews": [
+        {
+          "disposition": "updated",
+          "path": ".decapod/managed/specs/ARCHITECTURE.md",
+          "reason": "Documented #96 authorized knowledge inspection, #81 fleet activity projection, and #97 Ask Amnion shipped briefing & estate focus-return architecture",
+          "reviewed_code_fingerprint": "11c4ba9b0026fd0538ed384e30b672a0ac3c175e7bece8bc0a34a134e61b0ee6",
+          "reviewed_diff_fingerprint": "481596d6f38893592d9fdc5e5d83ec54c837c3953d4d937fc36f0416c9db16d9",
+          "spec_material_hash": "682c00be52492f6ad7eb9c741085d8dd05441daf79cbdfefef6605c4473d71b0"
+        },
+        {
+          "disposition": "updated",
+          "path": ".decapod/managed/specs/INTERFACES.md",
+          "reason": "Documented #96, #81, and #97 exported schemas, projections, Amnion directives, DOM panels, and test suites",
+          "reviewed_code_fingerprint": "11c4ba9b0026fd0538ed384e30b672a0ac3c175e7bece8bc0a34a134e61b0ee6",
+          "reviewed_diff_fingerprint": "481596d6f38893592d9fdc5e5d83ec54c837c3953d4d937fc36f0416c9db16d9",
+          "spec_material_hash": "5d76f69f960e86c7ba58b5ac7a04b9bc624f8ccd85d662da0e097fa7e13e6e75"
+        },
+        {
+          "disposition": "unchanged_with_reason",
+          "path": ".decapod/managed/specs/OPERATIONS.md",
+          "reason": "Read-only frontend projections and Amnion inspection directives introduce no operational deployment, process, or runtime configuration changes",
+          "reviewed_code_fingerprint": "11c4ba9b0026fd0538ed384e30b672a0ac3c175e7bece8bc0a34a134e61b0ee6",
+          "reviewed_diff_fingerprint": "481596d6f38893592d9fdc5e5d83ec54c837c3953d4d937fc36f0416c9db16d9",
+          "spec_material_hash": "a9fd4bd257fef8cd8c7c75f10822591366179c2c3541fb51770b1e478979acd0"
+        },
+        {
+          "disposition": "updated",
+          "path": ".decapod/managed/specs/SECURITY.md",
+          "reason": "Documented #96, #81, and #97 fail-closed zero-leakage authorization, historical-instructions-as-data, and read-only guardrails",
+          "reviewed_code_fingerprint": "11c4ba9b0026fd0538ed384e30b672a0ac3c175e7bece8bc0a34a134e61b0ee6",
+          "reviewed_diff_fingerprint": "481596d6f38893592d9fdc5e5d83ec54c837c3953d4d937fc36f0416c9db16d9",
+          "spec_material_hash": "d8d248467e82683a5ca22c353751ab1f30066417515cd5d504527a1fd33f5525"
+        }
+      ],
       "state": "APPROVED",
       "stop_conditions": [],
       "title": "Implement and test #81 fleet activity & coordination overhead inspection and #97 Ask Amnion what shipped",
@@ -110,7 +149,7 @@
       ],
       "unknowns": [],
       "unresolved_contradictions": [],
-      "updated_at": "1797877418Z"
+      "updated_at": "1797877451Z"
     },
     "trajectory": {
       "active_boundaries": [
