@@ -1,0 +1,69 @@
+{
+  "schema_version": "1.0.0",
+  "product": "darkmatter",
+  "title": "Darkmatter",
+  "tagline": "Map your codebase in 3D. Rewind a change. See what your agents proved.",
+  "description": "Spatial software observatory, change-provenance explorer, and terminal workspace for Git and Decapod repositories.",
+  "badge": "macOS + Web + TUI",
+  "repo": "https://github.com/DecapodLabs/darkmatter",
+  "default_branch": "main",
+  "docs_root": "docs",
+  "route_base": "/docs/darkmatter/",
+  "primary_cta": {
+    "label": "Open Darkmatter in Browser",
+    "href": "https://decapodlabs.ai/darkmatter/"
+  },
+  "sections": [
+    {
+      "title": "Start Here",
+      "pages": [
+        {
+          "slug": "",
+          "title": "Overview",
+          "file": "index.md",
+          "description": "Understand what Darkmatter shows you across code, time, and agent proof."
+        },
+        {
+          "slug": "getting-started",
+          "title": "Installation & Quick Start",
+          "file": "getting-started.md",
+          "description": "Install Darkmatter with Homebrew on Apple silicon, open in your browser, or explore a fixture."
+        }
+      ]
+    },
+    {
+      "title": "Using Darkmatter",
+      "pages": [
+        {
+          "slug": "views-and-navigation",
+          "title": "Views & 3D Navigation",
+          "file": "views-and-navigation.md",
+          "description": "Fly through Mesh, Matrix, Spacetime, Source, and Custody with keyboard and trackpad controls."
+        },
+        {
+          "slug": "amnion-and-tui",
+          "title": "Amnion & Terminal Workspace (TUI)",
+          "file": "amnion-and-tui.md",
+          "description": "Ask Amnion by text or voice and investigate repositories directly in your terminal."
+        },
+        {
+          "slug": "teams-and-darkmatter-pro",
+          "title": "Local vs. Darkmatter Pro Teams",
+          "file": "teams-and-darkmatter-pro.md",
+          "description": "How local Git/Decapod work differs from shared team repositories with Observer and Contributor seats."
+        }
+      ]
+    },
+    {
+      "title": "Reference",
+      "pages": [
+        {
+          "slug": "cli-and-troubleshooting",
+          "title": "CLI Reference & Troubleshooting",
+          "file": "cli-and-troubleshooting.md",
+          "description": "CLI flags, component verification, updates, and troubleshooting."
+        }
+      ]
+    }
+  ]
+}
