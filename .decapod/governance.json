@@ -1,7 +1,8 @@
 {
   "schema_version": "1.0.0",
   "baseline": {
-    "accepted_commit": "747c6223e6e4dc50683e607cdab35f06b02ca713",
+    "accepted_commit": "147ceba7be48e36568bd92708ca7dab5c64e5dca",
+    "release": "v5.2.9",
     "unresolved": {
       "claim:claim:consume-qualified-releases-77": {
         "falsifier": "scripts/check-runtime-freshness.sh reports blocked/stale pins or packaged binary serves Workspace Not Loaded or stale component versions",
@@ -25,34 +26,19 @@
     }
   },
   "change": {
-    "id": "change_01MA7Q7RNS5GTSWWR410JR4NEN",
-    "base_commit": "747c6223e6e4dc50683e607cdab35f06b02ca713",
+    "id": "change_01MACEFYMDHV9D52R4RGJ6W1RT",
+    "base_commit": "147ceba7be48e36568bd92708ca7dab5c64e5dca",
     "target_base": "origin/main"
-  },
-  "claims": {
-    "claim-local-github-signin": {
-      "statement": "Clicking Sign in with GitHub in the rendered local app starts a PKCE authorization that the live Decapod Cloud auth service accepts and redirects to GitHub with repo scope; forged or replayed callbacks fail closed; tokens stay in 0600 custody and never appear in status responses.",
-      "falsifier": "Rendered click produces no authorization, production auth rejects the URL, a forged/replayed callback creates a session, or status leaks a token.",
-      "status": "supported",
-      "proof_refs": [
-        "rendered_signin_e2e_and_go_js_tests"
-      ]
-    }
   },
   "checkpoints": [
     {
-      "id": "chk-local-github-signin",
-      "summary": "Local GitHub sign-in into Decapod Cloud with profile and repository sync.",
-      "input_digest": "sha256:8df7ac94d0971502679a9ea6fa8bdb931bfbd55b314f1567d3de4db255c37cd0"
-    },
-    {
-      "id": "chk-local-github-signin-reviews",
-      "summary": "Bind canonical spec reviews for local GitHub sign-in.",
-      "input_digest": "sha256:1a85e75bfa4285d3f4a77c8707828aa331ae6826cd598f477fa1b503f8cba591"
+      "id": "chk_darkmatter_98_atomic",
+      "summary": "Added all 9 repository-owned Darkmatter docs/ files, updated INTERFACES.md, aligned Decapod 0.198.0 entrypoints and .gitignore whitelist with strictly one commit per touched file",
+      "input_digest": "sha256:9ed2679c5074e5a74ede576c813a4407aaad512ed2ed19517c491afe1567ebea"
     }
   ],
   "intents": {
-    "intent:change_01MA7Q7RNS5GTSWWR410JR4NEN": {
+    "intent:change_01MACEFYMDHV9D52R4RGJ6W1RT": {
       "acceptance_criteria": [],
       "assumptions": [],
       "boundaries": [
@@ -62,14 +48,14 @@
         "root"
       ],
       "created_sequence": 1,
-      "id": "intent:change_01MA7Q7RNS5GTSWWR410JR4NEN",
+      "id": "intent:change_01MACEFYMDHV9D52R4RGJ6W1RT",
       "instruction_origin": {
         "source_ref": "caller:unverified"
       },
       "out_of_scope": [],
       "proof_requirements": [],
-      "raw_intent": "Fix local Darkmatter GitHub sign-in into Propodus Supabase and sync username, metadata, account repos, and imported repos",
-      "refined_intent": "Fix local Darkmatter GitHub sign-in into Propodus Supabase and sync username, metadata, account repos, and imported repos",
+      "raw_intent": "Darkmatter #98 docs with strict one-commit-per-file history",
+      "refined_intent": "Darkmatter #98 docs with strict one-commit-per-file history",
       "status": "refined",
       "updated_sequence": 3
     }
@@ -82,7 +68,7 @@
       },
       "deferred_questions": [],
       "human_questions": [],
-      "intent": "Fix the dead local Sign in with GitHub button (self-recursive syncAccountSurfaces and webview popup blocking), implement native OAuth PKCE sign-in through Decapod Cloud Supabase Auth with a hosted handoff to the loopback callback, and sync GitHub username, metadata, account repositories and imported repositories so the same account works across local and cloud Darkmatter.",
+      "intent": "Darkmatter #98 docs with strict one-commit-per-file history",
       "phases": [],
       "proof_hooks": [
         "decapod validate"
@@ -92,176 +78,89 @@
         {
           "disposition": "unchanged_with_reason",
           "path": ".decapod/managed/specs/ARCHITECTURE.md",
-          "reason": "New internal/cloudaccount package plugs into the existing CloudConnector; loopback server architecture unchanged.",
+          "reason": "Documentation addition does not change Darkmatter architecture",
           "reviewed_code_fingerprint": "69707b9b02f42bdb74f483c12a9e659cef6345dbc2e2ddb780bc4703a0c888fb",
-          "reviewed_diff_fingerprint": "010e1ae2abc7bd59d687ea4958454998f0d330250cc0c2ac4e72899acca044fd",
+          "reviewed_diff_fingerprint": "a53502e47b3bae7d3b7ff4aa46dafd23804c7c7cb8698c3331fa147f923f80c7",
           "spec_material_hash": "d601045c6532fbb52731a0a6b84eaf9eb8439d84aa6d413acc9030d40cf0808e"
         },
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/INTERFACES.md",
-          "reason": "Documented local account routes, PKCE handoff, sync contract and frontend adapter methods.",
+          "reason": "Documented repository-owned Darkmatter docs/ and docs/docs.json portal manifest (#98)",
           "reviewed_code_fingerprint": "69707b9b02f42bdb74f483c12a9e659cef6345dbc2e2ddb780bc4703a0c888fb",
-          "reviewed_diff_fingerprint": "010e1ae2abc7bd59d687ea4958454998f0d330250cc0c2ac4e72899acca044fd",
-          "spec_material_hash": "e75732e97050ad400ced7627248c1c85a1c19a0305d00edf720ea73c49c62607"
+          "reviewed_diff_fingerprint": "a53502e47b3bae7d3b7ff4aa46dafd23804c7c7cb8698c3331fa147f923f80c7",
+          "spec_material_hash": "9ae40b95fa5ae89e7f18092dfe3a54df476ef720d45645fb37407854d06660b7"
         },
         {
           "disposition": "unchanged_with_reason",
           "path": ".decapod/managed/specs/OPERATIONS.md",
-          "reason": "No release or deployment procedure change; DARKMATTER_DISABLE_HOST_BROWSER documented in INTERFACES.",
+          "reason": "Documentation addition does not change operations",
           "reviewed_code_fingerprint": "69707b9b02f42bdb74f483c12a9e659cef6345dbc2e2ddb780bc4703a0c888fb",
-          "reviewed_diff_fingerprint": "010e1ae2abc7bd59d687ea4958454998f0d330250cc0c2ac4e72899acca044fd",
+          "reviewed_diff_fingerprint": "a53502e47b3bae7d3b7ff4aa46dafd23804c7c7cb8698c3331fa147f923f80c7",
           "spec_material_hash": "a9fd4bd257fef8cd8c7c75f10822591366179c2c3541fb51770b1e478979acd0"
         },
         {
-          "disposition": "updated",
+          "disposition": "unchanged_with_reason",
           "path": ".decapod/managed/specs/SECURITY.md",
-          "reason": "Documented PKCE/state custody, 0600 token storage, callback navigation guard and fail-closed discovery.",
+          "reason": "Documentation addition does not alter security boundaries",
           "reviewed_code_fingerprint": "69707b9b02f42bdb74f483c12a9e659cef6345dbc2e2ddb780bc4703a0c888fb",
-          "reviewed_diff_fingerprint": "010e1ae2abc7bd59d687ea4958454998f0d330250cc0c2ac4e72899acca044fd",
+          "reviewed_diff_fingerprint": "a53502e47b3bae7d3b7ff4aa46dafd23804c7c7cb8698c3331fa147f923f80c7",
           "spec_material_hash": "b34e10e46f24a053d3aa09d5b81bddd80b0e0a2eba15dbe7291c00d6ab5decb8"
         }
       ],
       "state": "APPROVED",
       "stop_conditions": [],
-      "title": "Local GitHub sign-in into Decapod Cloud with profile and repository sync",
+      "title": "Darkmatter #98 docs with strict one-commit-per-file history",
       "todo_ids": [
-        "bugs_01ma7q75bbcf8wc2"
+        "docs_01macefar836d4d9"
       ],
       "unknowns": [],
       "unresolved_contradictions": [],
-      "updated_at": "1797707251Z"
+      "updated_at": "1797861706Z"
     },
     "trajectory": {
       "active_boundaries": [
         "Current claimed task and isolated work branch"
       ],
-      "artifact_hash": "sha256:ec672e636b8577d27897bfa3d8282de138da962e33fff07a0411853d25a98e03",
-      "checks": [
-        {
-          "name": "darkmatter_ui_350",
-          "status": "passed"
-        },
-        {
-          "name": "go_cloudaccount_tests",
-          "status": "passed"
-        },
-        {
-          "name": "go_server_signin_roundtrip",
-          "status": "passed"
-        },
-        {
-          "name": "rendered_signin_e2e_live_auth",
-          "status": "passed"
-        }
-      ],
+      "artifact_hash": "sha256:736982762ce7d3875d9822b5b9f735397f99cab21e9ab29491ab9a74615e8a99",
+      "checks": [],
       "current_phase": "intent",
       "custody": {
         "events": [
           {
             "event_id": "event:2",
-            "intent_id": "intent:change_01MA7Q7RNS5GTSWWR410JR4NEN",
+            "intent_id": "intent:change_01MACEFYMDHV9D52R4RGJ6W1RT",
             "kind": "created",
             "sequence": 2
           },
           {
             "event_id": "event:3",
-            "intent_id": "intent:change_01MA7Q7RNS5GTSWWR410JR4NEN",
+            "intent_id": "intent:change_01MACEFYMDHV9D52R4RGJ6W1RT",
             "kind": "refined",
             "sequence": 3
-          },
-          {
-            "detail": "trajectory:branch_01MA7Q7RRZHMW2ZTJPASAGYHPG",
-            "event_id": "event:4",
-            "intent_id": "intent:change_01MA7Q7RNS5GTSWWR410JR4NEN",
-            "kind": "trajectory_step_recorded",
-            "sequence": 4
           }
         ],
         "knowledge_candidates": [],
-        "next_sequence": 4,
+        "next_sequence": 3,
         "schema_version": "1.1.0",
-        "trajectories": {
-          "branch_01MA7Q7RRZHMW2ZTJPASAGYHPG": {
-            "evidence_only": true,
-            "id": "branch_01MA7Q7RRZHMW2ZTJPASAGYHPG",
-            "intent_id": "intent:change_01MA7Q7RNS5GTSWWR410JR4NEN",
-            "steps": [
-              {
-                "action": "trajectory.record",
-                "custody_event_id": "event:4",
-                "observations": [
-                  "web/morphogenesis/workspace_shell.js",
-                  "internal/server/cloud_connect.go",
-                  "internal/loopback/request.go",
-                  "desktop/macos/DarkmatterApp.swift",
-                  "internal/cloudaccount/account.go",
-                  "internal/cloudaccount/account_test.go",
-                  "internal/server/cloud_account_handlers.go",
-                  "internal/server/cloud_account_handlers_test.go",
-                  "internal/server/cloud_connect.go",
-                  "internal/server/server.go",
-                  "internal/loopback/request.go",
-                  "cmd/darkmatter/main.go",
-                  "web/morphogenesis/workspace_shell.js",
-                  "web/morphogenesis/local_http_adapter.js",
-                  "web/darkmatter-ui.test.mjs",
-                  ".decapod/managed/specs/INTENT.md",
-                  ".decapod/managed/specs/INTERFACES.md",
-                  ".decapod/managed/specs/SECURITY.md"
-                ],
-                "proof_refs": [
-                  "go_cloudaccount_tests",
-                  "go_server_signin_roundtrip",
-                  "darkmatter_ui_350",
-                  "rendered_signin_e2e_live_auth"
-                ],
-                "scope": [
-                  "root"
-                ],
-                "sequence": 4,
-                "validation_findings": []
-              }
-            ]
-          }
-        }
+        "trajectories": {}
       },
       "declared_commands": [],
       "destination": "pull request",
       "evidence": [],
-      "inspected_files": [
-        "desktop/macos/DarkmatterApp.swift",
-        "internal/loopback/request.go",
-        "internal/server/cloud_connect.go",
-        "web/morphogenesis/workspace_shell.js"
-      ],
-      "intent_id": "intent:change_01MA7Q7RNS5GTSWWR410JR4NEN",
-      "modified_files": [
-        ".decapod/managed/specs/INTENT.md",
-        ".decapod/managed/specs/INTERFACES.md",
-        ".decapod/managed/specs/SECURITY.md",
-        "cmd/darkmatter/main.go",
-        "internal/cloudaccount/account.go",
-        "internal/cloudaccount/account_test.go",
-        "internal/loopback/request.go",
-        "internal/server/cloud_account_handlers.go",
-        "internal/server/cloud_account_handlers_test.go",
-        "internal/server/cloud_connect.go",
-        "internal/server/server.go",
-        "web/darkmatter-ui.test.mjs",
-        "web/morphogenesis/local_http_adapter.js",
-        "web/morphogenesis/workspace_shell.js"
-      ],
+      "inspected_files": [],
+      "intent_id": "intent:change_01MACEFYMDHV9D52R4RGJ6W1RT",
+      "modified_files": [],
       "next_transitions": [
         "Refine plan and declare falsifiable checks"
       ],
       "repo_scope": [
         "root"
       ],
-      "run_id": "branch_01MA7Q7RRZHMW2ZTJPASAGYHPG",
+      "run_id": "branch_01MACEFYR26E8STNP3YJY6RM21",
       "schema_version": "1.1.0",
       "shortcut_risk_signals": [],
-      "task_id": "bugs_01ma7q75bbcf8wc2",
+      "task_id": "docs_01macefar836d4d9",
       "tool_calls": [],
       "unresolved_assumptions": []
     }
