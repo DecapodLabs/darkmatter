@@ -1,8 +1,7 @@
 {
   "schema_version": "1.0.0",
   "baseline": {
-    "accepted_commit": "147ceba7be48e36568bd92708ca7dab5c64e5dca",
-    "release": "v5.2.9",
+    "accepted_commit": "75a07d79da75b54d5f3e105b2117aaf8b9872ddc",
     "unresolved": {
       "claim:claim:consume-qualified-releases-77": {
         "falsifier": "scripts/check-runtime-freshness.sh reports blocked/stale pins or packaged binary serves Workspace Not Loaded or stale component versions",
@@ -26,19 +25,26 @@
     }
   },
   "change": {
-    "id": "change_01MACEFYMDHV9D52R4RGJ6W1RT",
-    "base_commit": "147ceba7be48e36568bd92708ca7dab5c64e5dca",
+    "id": "change_01MACK25EZWFR297F7TZ290TS8",
+    "base_commit": "75a07d79da75b54d5f3e105b2117aaf8b9872ddc",
     "target_base": "origin/main"
+  },
+  "claims": {
+    "qualification": {
+      "statement": "Missing evidence and unknown effort remain explicit in synthetic comparison",
+      "falsifier": "A missing proof is credited or an unobserved duration becomes zero",
+      "status": "open"
+    }
   },
   "checkpoints": [
     {
-      "id": "chk_darkmatter_98_atomic",
-      "summary": "Added all 9 repository-owned Darkmatter docs/ files, updated INTERFACES.md, aligned Decapod 0.198.0 entrypoints and .gitignore whitelist with strictly one commit per touched file",
-      "input_digest": "sha256:9ed2679c5074e5a74ede576c813a4407aaad512ed2ed19517c491afe1567ebea"
+      "id": "qualification",
+      "summary": "Qualify activity and objective acceptance with synthetic fleet controls (#81)",
+      "input_digest": "sha256:bda05bfa8a990cb6f61fd21f2a182774dffb31176ac9217ced7096454e921e52"
     }
   ],
   "intents": {
-    "intent:change_01MACEFYMDHV9D52R4RGJ6W1RT": {
+    "intent:change_01MACK25EZWFR297F7TZ290TS8": {
       "acceptance_criteria": [],
       "assumptions": [],
       "boundaries": [
@@ -48,14 +54,14 @@
         "root"
       ],
       "created_sequence": 1,
-      "id": "intent:change_01MACEFYMDHV9D52R4RGJ6W1RT",
+      "id": "intent:change_01MACK25EZWFR297F7TZ290TS8",
       "instruction_origin": {
         "source_ref": "caller:unverified"
       },
       "out_of_scope": [],
       "proof_requirements": [],
-      "raw_intent": "Darkmatter #98 docs with strict one-commit-per-file history",
-      "refined_intent": "Darkmatter #98 docs with strict one-commit-per-file history",
+      "raw_intent": "Qualify fleet activity and acceptance evidence #81",
+      "refined_intent": "Qualify fleet activity and acceptance evidence #81",
       "status": "refined",
       "updated_sequence": 3
     }
@@ -68,99 +74,173 @@
       },
       "deferred_questions": [],
       "human_questions": [],
-      "intent": "Darkmatter #98 docs with strict one-commit-per-file history",
+      "intent": "Exercise fleet activity at 4000 commits and compare acceptance evidence per objective",
       "phases": [],
       "proof_hooks": [
-        "decapod validate"
+        "Reproducible synthetic regressions with missing and adverse controls"
       ],
       "schema_version": "1.1.0",
       "spec_reviews": [
         {
           "disposition": "unchanged_with_reason",
           "path": ".decapod/managed/specs/ARCHITECTURE.md",
-          "reason": "Documentation addition does not change Darkmatter architecture",
-          "reviewed_code_fingerprint": "69707b9b02f42bdb74f483c12a9e659cef6345dbc2e2ddb780bc4703a0c888fb",
-          "reviewed_diff_fingerprint": "a53502e47b3bae7d3b7ff4aa46dafd23804c7c7cb8698c3331fa147f923f80c7",
+          "reason": "The synthetic qualification extends test coverage only. Existing ARCHITECTURE behavior and boundaries remain unchanged.",
+          "reviewed_code_fingerprint": "c53c718cf978ae5a823d50e732dfa76b9ba600b26c48143b7ce6abfd18a0e33a",
+          "reviewed_diff_fingerprint": "d8d23bcb48c866355730951c18de0073752f6d4a26ae2befc7bdebe6008c1c60",
           "spec_material_hash": "d601045c6532fbb52731a0a6b84eaf9eb8439d84aa6d413acc9030d40cf0808e"
         },
         {
-          "disposition": "updated",
+          "disposition": "unchanged_with_reason",
           "path": ".decapod/managed/specs/INTERFACES.md",
-          "reason": "Documented repository-owned Darkmatter docs/ and docs/docs.json portal manifest (#98)",
-          "reviewed_code_fingerprint": "69707b9b02f42bdb74f483c12a9e659cef6345dbc2e2ddb780bc4703a0c888fb",
-          "reviewed_diff_fingerprint": "a53502e47b3bae7d3b7ff4aa46dafd23804c7c7cb8698c3331fa147f923f80c7",
+          "reason": "The synthetic qualification extends test coverage only. Existing INTERFACES behavior and boundaries remain unchanged.",
+          "reviewed_code_fingerprint": "c53c718cf978ae5a823d50e732dfa76b9ba600b26c48143b7ce6abfd18a0e33a",
+          "reviewed_diff_fingerprint": "d8d23bcb48c866355730951c18de0073752f6d4a26ae2befc7bdebe6008c1c60",
           "spec_material_hash": "9ae40b95fa5ae89e7f18092dfe3a54df476ef720d45645fb37407854d06660b7"
         },
         {
           "disposition": "unchanged_with_reason",
           "path": ".decapod/managed/specs/OPERATIONS.md",
-          "reason": "Documentation addition does not change operations",
-          "reviewed_code_fingerprint": "69707b9b02f42bdb74f483c12a9e659cef6345dbc2e2ddb780bc4703a0c888fb",
-          "reviewed_diff_fingerprint": "a53502e47b3bae7d3b7ff4aa46dafd23804c7c7cb8698c3331fa147f923f80c7",
+          "reason": "The synthetic qualification extends test coverage only. Existing OPERATIONS behavior and boundaries remain unchanged.",
+          "reviewed_code_fingerprint": "c53c718cf978ae5a823d50e732dfa76b9ba600b26c48143b7ce6abfd18a0e33a",
+          "reviewed_diff_fingerprint": "d8d23bcb48c866355730951c18de0073752f6d4a26ae2befc7bdebe6008c1c60",
           "spec_material_hash": "a9fd4bd257fef8cd8c7c75f10822591366179c2c3541fb51770b1e478979acd0"
         },
         {
           "disposition": "unchanged_with_reason",
           "path": ".decapod/managed/specs/SECURITY.md",
-          "reason": "Documentation addition does not alter security boundaries",
-          "reviewed_code_fingerprint": "69707b9b02f42bdb74f483c12a9e659cef6345dbc2e2ddb780bc4703a0c888fb",
-          "reviewed_diff_fingerprint": "a53502e47b3bae7d3b7ff4aa46dafd23804c7c7cb8698c3331fa147f923f80c7",
+          "reason": "The synthetic qualification extends test coverage only. Existing SECURITY behavior and boundaries remain unchanged.",
+          "reviewed_code_fingerprint": "c53c718cf978ae5a823d50e732dfa76b9ba600b26c48143b7ce6abfd18a0e33a",
+          "reviewed_diff_fingerprint": "d8d23bcb48c866355730951c18de0073752f6d4a26ae2befc7bdebe6008c1c60",
           "spec_material_hash": "b34e10e46f24a053d3aa09d5b81bddd80b0e0a2eba15dbe7291c00d6ab5decb8"
         }
       ],
       "state": "APPROVED",
       "stop_conditions": [],
-      "title": "Darkmatter #98 docs with strict one-commit-per-file history",
+      "title": "Qualify fleet activity and acceptance evidence #81",
       "todo_ids": [
-        "docs_01macefar836d4d9"
+        "code_01mack11peswccz1"
       ],
       "unknowns": [],
       "unresolved_contradictions": [],
-      "updated_at": "1797861706Z"
+      "updated_at": "1797868069Z"
     },
     "trajectory": {
       "active_boundaries": [
-        "Current claimed task and isolated work branch"
+        "Current claimed task and isolated work branch",
+        "Use synthetic controls only and preserve missing measurements"
       ],
-      "artifact_hash": "sha256:736982762ce7d3875d9822b5b9f735397f99cab21e9ab29491ab9a74615e8a99",
-      "checks": [],
+      "artifact_hash": "sha256:87695c541ea99223e431449e32fb6b73e40ed196251e8064ae93807aee5098d4",
+      "checks": [
+        {
+          "name": "orientation",
+          "status": "passed"
+        },
+        {
+          "name": "whitespace",
+          "status": "passed"
+        }
+      ],
       "current_phase": "intent",
       "custody": {
         "events": [
           {
             "event_id": "event:2",
-            "intent_id": "intent:change_01MACEFYMDHV9D52R4RGJ6W1RT",
+            "intent_id": "intent:change_01MACK25EZWFR297F7TZ290TS8",
             "kind": "created",
             "sequence": 2
           },
           {
             "event_id": "event:3",
-            "intent_id": "intent:change_01MACEFYMDHV9D52R4RGJ6W1RT",
+            "intent_id": "intent:change_01MACK25EZWFR297F7TZ290TS8",
             "kind": "refined",
             "sequence": 3
+          },
+          {
+            "detail": "trajectory:branch_01MACK25JGW2E57WSDJCNGJT8Y",
+            "event_id": "event:4",
+            "intent_id": "intent:change_01MACK25EZWFR297F7TZ290TS8",
+            "kind": "trajectory_step_recorded",
+            "sequence": 4
+          },
+          {
+            "detail": "trajectory:branch_01MACK25JGW2E57WSDJCNGJT8Y",
+            "event_id": "event:5",
+            "intent_id": "intent:change_01MACK25EZWFR297F7TZ290TS8",
+            "kind": "trajectory_step_recorded",
+            "sequence": 5
           }
         ],
         "knowledge_candidates": [],
-        "next_sequence": 3,
+        "next_sequence": 5,
         "schema_version": "1.1.0",
-        "trajectories": {}
+        "trajectories": {
+          "branch_01MACK25JGW2E57WSDJCNGJT8Y": {
+            "evidence_only": true,
+            "id": "branch_01MACK25JGW2E57WSDJCNGJT8Y",
+            "intent_id": "intent:change_01MACK25EZWFR297F7TZ290TS8",
+            "steps": [
+              {
+                "action": "trajectory.record",
+                "custody_event_id": "event:4",
+                "observations": [
+                  "internal/snapshot/live_activity.go"
+                ],
+                "proof_refs": [
+                  "orientation"
+                ],
+                "scope": [
+                  "root"
+                ],
+                "sequence": 4,
+                "validation_findings": []
+              },
+              {
+                "action": "trajectory.record",
+                "command": "decapod rpc --op specs.refresh",
+                "custody_event_id": "event:5",
+                "observations": [
+                  "internal/snapshot/fleet_activity_test.go",
+                  ".decapod/managed/specs/VALIDATION.md",
+                  "git diff --cached --check"
+                ],
+                "proof_refs": [
+                  "whitespace"
+                ],
+                "scope": [
+                  "root"
+                ],
+                "sequence": 5,
+                "validation_findings": []
+              }
+            ]
+          }
+        }
       },
-      "declared_commands": [],
+      "declared_commands": [
+        "decapod rpc --op specs.refresh"
+      ],
       "destination": "pull request",
-      "evidence": [],
-      "inspected_files": [],
-      "intent_id": "intent:change_01MACEFYMDHV9D52R4RGJ6W1RT",
-      "modified_files": [],
+      "evidence": [
+        "git diff --cached --check"
+      ],
+      "inspected_files": [
+        "internal/snapshot/live_activity.go"
+      ],
+      "intent_id": "intent:change_01MACK25EZWFR297F7TZ290TS8",
+      "modified_files": [
+        ".decapod/managed/specs/VALIDATION.md",
+        "internal/snapshot/fleet_activity_test.go"
+      ],
       "next_transitions": [
         "Refine plan and declare falsifiable checks"
       ],
       "repo_scope": [
         "root"
       ],
-      "run_id": "branch_01MACEFYR26E8STNP3YJY6RM21",
+      "run_id": "branch_01MACK25JGW2E57WSDJCNGJT8Y",
       "schema_version": "1.1.0",
       "shortcut_risk_signals": [],
-      "task_id": "docs_01macefar836d4d9",
+      "task_id": "code_01mack11peswccz1",
       "tool_calls": [],
       "unresolved_assumptions": []
     }

@@ -4,6 +4,10 @@
 
 Use the repository build, full Go suite and JavaScript checks declared in the Decapod project configuration. Run the shared browser regressions under `web/morphogenesis` when renderer behavior changes. Check actual desktop and mobile presentation separately. Synthetic data exercises the interface without proving hosted access.
 
+## Fleet activity qualification
+
+In `internal/snapshot/fleet_activity_test.go`, TestFleetActivityDay pages a frozen day of synthetic commit records through BuildLiveActivity. Keep execution, retry, revert, merge, coordination, passive and verification counts separate. Credit only a final revision with applicable proof. The fixture supplies the objective mapping, so the result cannot demonstrate automatic attribution in arbitrary repositories. TestObjectiveAcceptanceCost compares split and single changes with the same final proof, separating active minutes from queue intervals. Its review requirement is a fixture input. Neither test measures human performance or grants merge authority.
+
 ## Regression Guardrails
 
 TestHistoricalPinCannotFallThroughToCurrentHead warms the current cache, then tries missing objects, a noncommit tree, a hex tag and an invalid cursor. TestHistoricalComponentMembershipSurvivesDeletion separates neighboring modules from deleted groups. The All Workspaces renderer test checks both single and split panes and changed observation scope.
@@ -32,7 +36,7 @@ Keep the approved plan, claims and spec reviews in the current governance record
 
 ## Codebase Attestation
 
-- Repository signal fingerprint: `69707b9b02f42bdb74f483c12a9e659cef6345dbc2e2ddb780bc4703a0c888fb`
-- Significant implementation surfaces: `.github/` (1 files), `README.md/` (1 files), `cmd/` (3 files), `desktop/` (1 files), `go.mod/` (1 files), `go.sum/` (1 files), `internal/` (273 files), `tests/` (2 files), `web/` (64 files)
+- Repository signal fingerprint: `c53c718cf978ae5a823d50e732dfa76b9ba600b26c48143b7ce6abfd18a0e33a`
+- Significant implementation surfaces: `.github/` (1 files), `README.md/` (1 files), `cmd/` (3 files), `desktop/` (1 files), `go.mod/` (1 files), `go.sum/` (1 files), `internal/` (274 files), `tests/` (2 files), `web/` (64 files)
 - Refreshed from the current codebase by `decapod rpc --op specs.refresh`
 <!-- decapod:codebase-attestation:end -->
