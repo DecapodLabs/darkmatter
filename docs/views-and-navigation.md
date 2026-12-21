@@ -8,17 +8,25 @@ Darkmatter pairs spatial 3D exploration with exact matrix, timeline, patch, and 
 
 | Action | Control |
 |---|---|
-| Pan camera | `W`, `A`, `S`, `D` |
-| Orbit camera | `Q` / `E` (or two-finger horizontal scroll) |
-| Zoom in / out | `↑` / `↓` (or two-finger vertical scroll) |
+| Pan camera (up, left, down, right) | `W`, `A`, `S`, `D` (or `Shift + Drag`) |
+| Orbit camera | `Q` / `E`, `Drag`, or two-finger horizontal scroll |
+| Zoom in / out | `↑` / `↓`, `+` / `-`, or two-finger vertical scroll (`Shift + Scroll` for fine zoom) |
 | Faster / precision movement | Hold `Shift` (fast) or `Z` (precision) |
-| Frame whole view | `R` |
-| Reset to starting camera | `Shift + R` |
-| Highlight & cycle targets near center | `]` / `[` |
-| Open highlighted repo or inspect component | `Enter` |
-| Dismiss overlay or target | `Esc` |
-| Ask Amnion (on canvas) | `⌘A` (in text fields, `⌘A` selects all text) |
-| Keyboard guide & build ID | `?` |
+| Reset 3D camera framing | `R` |
+| Return to starting camera position | `Shift + R` |
+| Jump to curated 3D camera angles | `Shift + 1`–`5` |
+| Browse targets from center outward | `[` / `]` |
+| Select target / dismiss overlay | `Enter` / `Esc` |
+| Quick-jump to any module or workspace | `/` |
+| Switch active view | `1`–`6` |
+| Toggle View Layers & Filters | `Shift + V` |
+| Cycle label presence (`Full` / `Compact` / `Hover` / `Off`) | `L` |
+| Toggle architecture outline | `O` |
+| Isolate orgs / repos (constellation) | `F` |
+| Inspect selected module in 3D | `⌥ + Arrows` |
+| Show view guide & legend | `I` |
+| Toggle dark / light theme | `T` |
+| Keyboard shortcuts & build ID | `?` |
 | Leave full-screen (Mac app) | `Control + Command + F` |
 
 Adjust flight speed and reading speed for your session in **Settings**.
@@ -27,7 +35,7 @@ Adjust flight speed and reading speed for your session in **Settings**.
 
 ## Matrix (`2`) and Spacetime (`3`)
 
-- **Matrix (`2`):** Reveals reciprocal dependencies immediately—two red cells on opposite sides of the diagonal indicate a circular import between two modules.
+- **Matrix (`2`):** Reveals reciprocal dependencies immediately—two highlighted cells on opposite sides of the diagonal indicate a circular import between two modules within a strongly connected component.
 - **Spacetime (`3`):** Steps backward and forward through commits so you can see the exact revision where a dependency or cycle first appeared.
 
 ![Matrix highlighting reciprocal imports between graph and metrics](images/matrix.png)
@@ -38,6 +46,6 @@ Adjust flight speed and reading speed for your session in **Settings**.
 
 ## Source, Custody & Honest Scan Limits
 
-- **Source:** Inspect the exact import, file tree, and patch that introduced a change.
-- **Custody:** See which Decapod task, agent, and verification checks apply to that commit. A passing check on a later commit never retroactively marks an earlier unverified commit as verified.
+- **Source:** Inspect the exact import, file tree, and patch that introduced a change at the selected revision.
+- **Custody:** See which Decapod task, agent, and verification checks apply to that commit. A passing check on a later commit never retroactively marks an earlier unverified commit as verified, and external CI or runtime observations never establish Decapod proof on their own.
 - **Incomplete-scan disclosure:** Darkmatter explicitly tells you when an analysis hit a file or byte limit. If a scan was partial, a missing edge alone is never presented as proof that two modules are independent.

@@ -36,7 +36,9 @@ Darkmatter combines both into one workspace, available as:
 ## Where to Go Next
 
 - **Install in 30 seconds:** [Installation & Quick Start](getting-started/)
+- **Run your first walkthrough:** [First Investigation](first-investigation/)
 - **Master the controls:** [Views & 3D Navigation](views-and-navigation/)
 - **Use voice or terminal mode:** [Amnion & Terminal Workspace (TUI)](amnion-and-tui/)
 - **Collaborate with a team:** [Local vs. Darkmatter Pro Teams](teams-and-darkmatter-pro/)
+- **Understand the internals:** [Architecture](architecture/)
 - **Check CLI flags & updates:** [CLI Reference & Troubleshooting](cli-and-troubleshooting/)

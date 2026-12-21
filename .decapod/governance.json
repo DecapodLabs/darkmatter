@@ -35,6 +35,11 @@
       "id": "docs-darkmatter-98",
       "summary": "Establish product-oriented Darkmatter documentation and docs/docs.json manifest (#98)",
       "input_digest": "sha256:06df4d08a0bece02c3296909062d4d57670f474882d345c7573ab7f473ef70d4"
+    },
+    {
+      "id": "docs-darkmatter-98-first-investigation",
+      "summary": "Add First Investigation walkthrough, Architecture reference, and verified CLI/UI controls for #98",
+      "input_digest": "sha256:54f4a27e282023a58d7d40a0727f8d58fec8ccca27115fca00d372a5a2625918"
     }
   ],
   "intents": {
@@ -78,33 +83,33 @@
         {
           "disposition": "unchanged_with_reason",
           "path": ".decapod/managed/specs/ARCHITECTURE.md",
-          "reason": "No runtime architecture changes; docs/ contains static Markdown and docs/docs.json manifest only (#98)",
+          "reason": "No runtime architecture code changes; docs/architecture.md documents existing verified architecture only (#98)",
           "reviewed_code_fingerprint": "69707b9b02f42bdb74f483c12a9e659cef6345dbc2e2ddb780bc4703a0c888fb",
-          "reviewed_diff_fingerprint": "f0bbbfea6f06083ecb39f8ed5338ec0549cea479e3949c4b893864dd56cf731e",
+          "reviewed_diff_fingerprint": "9b84cceb1c3ea42556484f545e22527af9875cbd43d14b4eafdce84c58342780",
           "spec_material_hash": "d601045c6532fbb52731a0a6b84eaf9eb8439d84aa6d413acc9030d40cf0808e"
         },
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/INTERFACES.md",
-          "reason": "Documented repository-owned docs/docs.json publication interface for decapodlabs.ai/docs/darkmatter/ (#98)",
+          "reason": "Updated docs/docs.json publication interface with first-investigation.md, architecture.md, and verified shipped vs tracked controls (#98)",
           "reviewed_code_fingerprint": "69707b9b02f42bdb74f483c12a9e659cef6345dbc2e2ddb780bc4703a0c888fb",
-          "reviewed_diff_fingerprint": "f0bbbfea6f06083ecb39f8ed5338ec0549cea479e3949c4b893864dd56cf731e",
-          "spec_material_hash": "f154aaf9745c9376f8bdd0cb4b1d43a6f67337368a1f0debb2d50957c61a51e9"
+          "reviewed_diff_fingerprint": "9b84cceb1c3ea42556484f545e22527af9875cbd43d14b4eafdce84c58342780",
+          "spec_material_hash": "9ae40b95fa5ae89e7f18092dfe3a54df476ef720d45645fb37407854d06660b7"
         },
         {
           "disposition": "unchanged_with_reason",
           "path": ".decapod/managed/specs/OPERATIONS.md",
-          "reason": "No runtime operational changes; consumed by decapodlabs.github.io docs publisher (#98)",
+          "reason": "No runtime operational changes; static docs/ consumed by decapodlabs.github.io publisher (#98)",
           "reviewed_code_fingerprint": "69707b9b02f42bdb74f483c12a9e659cef6345dbc2e2ddb780bc4703a0c888fb",
-          "reviewed_diff_fingerprint": "f0bbbfea6f06083ecb39f8ed5338ec0549cea479e3949c4b893864dd56cf731e",
+          "reviewed_diff_fingerprint": "9b84cceb1c3ea42556484f545e22527af9875cbd43d14b4eafdce84c58342780",
           "spec_material_hash": "a9fd4bd257fef8cd8c7c75f10822591366179c2c3541fb51770b1e478979acd0"
         },
         {
           "disposition": "unchanged_with_reason",
           "path": ".decapod/managed/specs/SECURITY.md",
-          "reason": "No security boundary changes; docs/ never links to .decapod/managed/specs or adds runtime code (#98)",
+          "reason": "No security boundary changes; docs/ uses public fixtures only and never links to .decapod/managed/specs (#98)",
           "reviewed_code_fingerprint": "69707b9b02f42bdb74f483c12a9e659cef6345dbc2e2ddb780bc4703a0c888fb",
-          "reviewed_diff_fingerprint": "f0bbbfea6f06083ecb39f8ed5338ec0549cea479e3949c4b893864dd56cf731e",
+          "reviewed_diff_fingerprint": "9b84cceb1c3ea42556484f545e22527af9875cbd43d14b4eafdce84c58342780",
           "spec_material_hash": "b34e10e46f24a053d3aa09d5b81bddd80b0e0a2eba15dbe7291c00d6ab5decb8"
         }
       ],
@@ -116,7 +121,7 @@
       ],
       "unknowns": [],
       "unresolved_contradictions": [],
-      "updated_at": "1797824251Z"
+      "updated_at": "1797825033Z"
     },
     "trajectory": {
       "active_boundaries": [

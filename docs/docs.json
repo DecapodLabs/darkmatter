@@ -28,6 +28,12 @@
           "title": "Installation & Quick Start",
           "file": "getting-started.md",
           "description": "Install Darkmatter with Homebrew on Apple silicon, open in your browser, or explore a fixture."
+        },
+        {
+          "slug": "first-investigation",
+          "title": "First Investigation",
+          "file": "first-investigation.md",
+          "description": "Follow a visible change from the demo to its repository, commit, and verification evidence—including how incomplete proof appears."
         }
       ]
     },
@@ -58,10 +64,16 @@
       "title": "Reference",
       "pages": [
         {
+          "slug": "architecture",
+          "title": "Architecture",
+          "file": "architecture.md",
+          "description": "Loopback Go server, embedded browser workspace, read-only SQLite projection, and bundled runtime verification."
+        },
+        {
           "slug": "cli-and-troubleshooting",
           "title": "CLI Reference & Troubleshooting",
           "file": "cli-and-troubleshooting.md",
-          "description": "CLI flags, component verification, updates, and troubleshooting."
+          "description": "CLI flags, subcommands, component verification, updates, and troubleshooting."
         }
       ]
     }
