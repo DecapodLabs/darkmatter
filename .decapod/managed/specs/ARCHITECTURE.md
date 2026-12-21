@@ -1,5 +1,11 @@
 # Architecture
 
+## Authorized Knowledge Inspection (#96), Fleet Activity (#81) & Ask Amnion Shipped Briefing (#97)
+
+- **Decision knowledge inspection (`web/morphogenesis/workspace_substrate.js`, `web/morphogenesis/workspace_shell.js`, `web/morphogenesis/workspace.css`)**: `projectDecisionKnowledgeInspection` (`darkmatter.knowledge_inspection.v1`), `projectKnowledgePatterns`, `isKnowledgeRecordAuthorized`, and `buildAuthorizedKnowledgeSearchHints` filter every record fail-closed against local or hosted scope before computing source revisions, dependencies, alternatives, conflicts, subsequent corrections, affected work, topology edges, search hints, and five support-gated pattern buckets. `renderKnowledgeInspectionSection` mounts collapsed-by-default `<details>` panels with bounded row windows (`KNOWLEDGE_INSPECTION_INTERACTION_LIMITS`), keyboard navigation, and reduced-motion CSS support.
+- **Fleet activity projection (`web/morphogenesis/workspace_substrate.js`)**: `projectFleetActivityInspection` (`darkmatter.fleet_activity_inspection.v1`), `classifyFleetActivityCategory`, `drillDownFleetOutcome`, and `buildSyntheticHighVolumeFleetFixture` filter all events, commits, and outcomes fail-closed through `isFleetRecordAuthorized` before computing attributable category counts, non-blended observed vs estimated durations, telemetry quality (`observed | estimated | missing | cached`), harness/session/worktree/revision breakdowns, and deduplicated outcomes (`verified`, `unresolved`, `reverted`, `unknown`) alongside raw activity counters.
+- **Amnion shipped briefing & focus-return (`web/morphogenesis/workspace_substrate.js`, `web/morphogenesis/workspace_amnion.js`, `web/morphogenesis/workspace_shell.js`)**: `projectAmnionShippedBriefing` (`darkmatter.amnion_shipped_inspection.v1`) groups authorized outcomes by `(outcome_id, exact revision_sha)`, enforces deployment-evidence-only `deployed` classification, links `#96` controlling decisions (`projectDecisionKnowledgeInspection`) and `#81` fleet activity summaries, wraps historical instructions as inert data (`wrapHistoricalInstructionAsData`), and separates `human_decisions` from `agent_recoverable_failures`. `executeAmnionDirective` and `createAmnionFocusReturnController` support Mesh and text inquiries plus context-preserving focus/return via text commands (`focus <id>`, `return`) and keyboard navigation (`ArrowUp`/`ArrowDown`/`Enter`/`Escape`) in `renderFleetActivityInspectionPanel` and `renderAmnionShippedBriefingPanel`.
+
 ## Offline Trajectory Decision Replay & Evidence-Change Review (#47)
 
 - **Substrate state & evaluation (`web/morphogenesis/workspace_substrate.js`)**: `createSyntheticEvidenceChangeFixture`, `evaluateDecisionEvidenceReview`, and `createTrajectoryReplayController` implement a 100% offline, strictly read-only replay controller (`TRAJECTORY_REPLAY_SCHEMA = 'darkmatter.trajectory_replay.v1'`). Each step binds explicit revision/tree/fork identity, separates `recorded_observation` from `inferred_link`, blocks recorded action execution (`executeRecordedAction()` always returns `{ executed: false, blocked: true, read_only: true }`), scopes `"review suggested"` exclusively to explicit dependencies whose assumption was corrected on the active revision lineage, preserves uncertainty for `missing`, `disputed`, and `partial` evidence, strips identifiers and counts for restricted records, and forces `is_authorization: false` on signed observations.
@@ -138,8 +144,8 @@ A single `sharedAccessCoordinator` instance feeds the persistent Observer banner
 
 ## Codebase Attestation
 
-- Repository signal fingerprint: `c8f7faabf2cfeac6d6c89ec0a4af189a9d1806a0db2ed8d5c6db0ddff0a2e288`
-- Significant implementation surfaces: `.github/` (1 files), `README.md/` (1 files), `cmd/` (3 files), `desktop/` (1 files), `go.mod/` (1 files), `go.sum/` (1 files), `internal/` (275 files), `tests/` (2 files), `web/` (71 files)
+- Repository signal fingerprint: `11c4ba9b0026fd0538ed384e30b672a0ac3c175e7bece8bc0a34a134e61b0ee6`
+- Significant implementation surfaces: `.github/` (1 files), `README.md/` (1 files), `cmd/` (3 files), `desktop/` (1 files), `go.mod/` (1 files), `go.sum/` (1 files), `internal/` (275 files), `tests/` (2 files), `web/` (74 files)
 - Refreshed from the current codebase by `decapod rpc --op specs.refresh`
 <!-- decapod:codebase-attestation:end -->
 

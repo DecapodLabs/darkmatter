@@ -1,4 +1,15 @@
-import { SliceEngine, SCALAR_FIELD_BY_ID, normalizeEvidenceReferences } from './workspace_substrate.js';
+import {
+  SliceEngine,
+  SCALAR_FIELD_BY_ID,
+  normalizeEvidenceReferences,
+  FLEET_ACTIVITY_INSPECTION_SCHEMA,
+  AMNION_SHIPPED_INSPECTION_SCHEMA,
+  AMNION_SHIPPED_READONLY_GUARD,
+  projectFleetActivityInspection,
+  drillDownFleetOutcome,
+  projectAmnionShippedBriefing,
+  buildAuthorizedShippedSearchHints,
+} from './workspace_substrate.js';
 
 
 
@@ -619,6 +630,311 @@ export async function submitDecapodTodoFromAmnion(store, rawText, extraOpts = {}
 
 
 
+function collectAuthorizedBriefingList(briefing) {
+  if (!briefing || briefing.access_restricted) return [];
+  const seen = new Set();
+  const list = [];
+  const pushAll = (arr) => {
+    for (const item of (Array.isArray(arr) ? arr : [])) {
+      if (!item?.outcome_id || seen.has(item.outcome_id)) continue;
+      seen.add(item.outcome_id);
+      list.push(item);
+    }
+  };
+  pushAll(briefing.where_you_need_me?.human_decisions);
+  pushAll(briefing.shipped?.items);
+  pushAll(briefing.unverified?.items);
+  return list;
+}
+
+export function createAmnionFocusReturnController(initialContext = {}) {
+  let currentContext = {
+    activeRepoId: String(initialContext.activeRepoId || ''),
+    activePaneId: String(initialContext.activePaneId || 'pane_1'),
+    selectedRecordId: String(initialContext.selectedRecordId || ''),
+    camera: initialContext.camera ? { ...initialContext.camera } : null,
+    mode: initialContext.mode === 'text' ? 'text' : 'mesh',
+    briefingQuestion: String(initialContext.briefingQuestion || ''),
+  };
+  const returnStack = [];
+  let focused = null;
+  let cursorIndex = 0;
+
+  return {
+    focusOutcome(briefing, outcomeId) {
+      if (!briefing || briefing.access_restricted === true || briefing.authorization_scope === 'revoked') {
+        return Object.freeze({ ok: false, reason: 'access_restricted', focused: null, return_depth: returnStack.length, readonly: true });
+      }
+      const id = String(outcomeId || '').trim();
+      const target = id ? (briefing._outcome_index?.[id] || collectAuthorizedBriefingList(briefing).find((item) => item.outcome_id === id)) : null;
+      if (!target) {
+        return Object.freeze({ ok: false, reason: 'outcome_not_found', focused: null, return_depth: returnStack.length, readonly: true });
+      }
+      returnStack.push({
+        ...currentContext,
+        camera: currentContext.camera ? { ...currentContext.camera } : null,
+        cursorIndex,
+        focused,
+      });
+      focused = Object.freeze({
+        outcome_id: target.outcome_id,
+        title: target.title,
+        repo_id: target.repo_id,
+        component_id: target.component_id,
+        revision_sha: target.revision_sha,
+        delivery_stage: target.delivery_stage,
+        branch: target.estate_focus_target?.branch || '',
+        authorized_proofs: target.authorized_proofs,
+        controlling_decision: target.controlling_decision,
+        readonly: true,
+      });
+      currentContext = {
+        ...currentContext,
+        activeRepoId: target.repo_id || currentContext.activeRepoId,
+        selectedRecordId: target.component_id || target.outcome_id,
+      };
+      return Object.freeze({
+        ok: true,
+        focused,
+        return_depth: returnStack.length,
+        readonly: true,
+      });
+    },
+
+    returnToPreviousContext() {
+      if (returnStack.length === 0) {
+        return Object.freeze({ ok: false, reason: 'nothing_to_return', restored: null, return_depth: 0, readonly: true });
+      }
+      const prev = returnStack.pop();
+      currentContext = {
+        activeRepoId: prev.activeRepoId,
+        activePaneId: prev.activePaneId,
+        selectedRecordId: prev.selectedRecordId,
+        camera: prev.camera ? { ...prev.camera } : null,
+        mode: prev.mode,
+        briefingQuestion: prev.briefingQuestion,
+      };
+      cursorIndex = prev.cursorIndex;
+      focused = prev.focused;
+      return Object.freeze({
+        ok: true,
+        restored: Object.freeze({ ...currentContext }),
+        return_depth: returnStack.length,
+        readonly: true,
+      });
+    },
+
+    handleKeyboardEvent(key, briefing) {
+      const k = String(key || '');
+      const items = collectAuthorizedBriefingList(briefing);
+      if (k === 'ArrowDown' || k === 'j') {
+        if (items.length > 0) cursorIndex = Math.min(items.length - 1, cursorIndex + 1);
+        return Object.freeze({ ok: true, action: 'move_cursor', cursor_index: cursorIndex, highlighted_outcome_id: items[cursorIndex]?.outcome_id || '', readonly: true });
+      }
+      if (k === 'ArrowUp' || k === 'k') {
+        if (items.length > 0) cursorIndex = Math.max(0, cursorIndex - 1);
+        return Object.freeze({ ok: true, action: 'move_cursor', cursor_index: cursorIndex, highlighted_outcome_id: items[cursorIndex]?.outcome_id || '', readonly: true });
+      }
+      if (k === 'Enter') {
+        const current = items[cursorIndex];
+        if (!current) {
+          return Object.freeze({ ok: false, action: 'focus_outcome', reason: 'no_highlighted_outcome', readonly: true });
+        }
+        return this.focusOutcome(briefing, current.outcome_id);
+      }
+      if (k === 'Escape' || k === 'Backspace' || k === 'Alt+ArrowLeft') {
+        return this.returnToPreviousContext();
+      }
+      return Object.freeze({ ok: false, action: 'ignored', key: k, readonly: true });
+    },
+
+    getState() {
+      return Object.freeze({
+        focused,
+        return_depth: returnStack.length,
+        cursor_index: cursorIndex,
+        current_context: Object.freeze({ ...currentContext }),
+        readonly: true,
+      });
+    },
+  };
+}
+
+export function formatShippedBriefingText(briefing) {
+  if (!briefing || typeof briefing !== 'object') return 'No inspection briefing available.';
+  if (briefing.access_restricted || briefing.authorization_scope === 'revoked') {
+    return `${briefing.access_notice || 'Access revoked.'} Read-only inspection; zero private totals or hints disclosed.`;
+  }
+  const meta = briefing.context_metadata || {};
+  const header = `Scope: ${meta.scope_label || 'local_readonly'} | Window: ${meta.window_label || 'yesterday'} (${meta.timezone || 'UTC'}) | Freshness: ${meta.freshness_status || 'unknown'}${meta.freshness_captured_at ? ` @ ${meta.freshness_captured_at}` : ''}${meta.deployment_telemetry_available === false ? ' | Deployment telemetry: missing' : ''}.`;
+  const shippedPart = `Shipped (${briefing.shipped.count}: ${briefing.shipped.deployed_count} deployed with evidence, ${briefing.shipped.merged_verified_count} merged+verified).`;
+  const unverifiedPart = `Unverified/Needs-Attention (${briefing.unverified.count}: ${briefing.unverified.failed_checks_count} failed checks, ${briefing.unverified.post_merge_regression_count} post-merge regressions, ${briefing.unverified.reverted_count} reverted, ${briefing.unverified.missing_deployment_evidence_count} missing deployment evidence).`;
+  const attentionPart = `Where you need me: ${briefing.where_you_need_me.human_decision_count} genuine human decision(s) vs ${briefing.where_you_need_me.agent_recoverable_count} agent-recoverable failure(s).`;
+  const fleetPart = briefing.fleet_activity_summary
+    ? ` Fleet activity: ${briefing.fleet_activity_summary.raw_commits} raw commit(s) -> ${briefing.fleet_activity_summary.deduplicated_verified_outcomes} deduplicated verified outcome(s) (commit volume is not productivity).`
+    : '';
+  return `${header} ${shippedPart} ${unverifiedPart} ${attentionPart}${fleetPart} Read-only inspection; historical instructions treated as data with no implicit delegation, approval, or publication.`;
+}
+
+function isShippedBriefingQuestion(lower) {
+  return /\b(what\s+(?:did\s+we\s+)?ship|shipped\s+yesterday|what\s+remains\s+unverified|where\s+do\s+you\s+need\s+me|what\s+shipped)\b/.test(lower);
+}
+
+function isFleetActivityQuestion(lower) {
+  return /\b(fleet\s+activity|coordination\s+overhead|4,?000[\s-]*commit|deduplicated\s+outcomes?)\b/.test(lower);
+}
+
+function resolveFocusReturnCommand(rawInput) {
+  const focusMatch = rawInput.match(/^focus\s+(?:outcome\s+)?([a-zA-Z0-9._:-]+)$/i);
+  if (focusMatch) return { kind: 'focus', outcomeId: focusMatch[1] };
+  if (/^(?:return|back(?:\s+to\s+(?:briefing|estate))?)$/i.test(rawInput)) {
+    return { kind: 'return' };
+  }
+  return null;
+}
+
+function resolveStoreFocusController(store) {
+  if (!store || typeof store !== 'object') return createAmnionFocusReturnController();
+  if (!store._amnionFocusController) {
+    store._amnionFocusController = createAmnionFocusReturnController({
+      activeRepoId: store.activeRepoId || store.model?.repoKey || '',
+      activePaneId: store.activePaneId || 'pane_1',
+      selectedRecordId: store.selectedRecord?.primitive_id || '',
+      mode: store.model ? 'mesh' : 'text',
+    });
+  }
+  return store._amnionFocusController;
+}
+
+function resolveStoreInspectionReply(store, rawInput, lower) {
+  const focusCmd = resolveFocusReturnCommand(rawInput);
+  if (focusCmd) {
+    const controller = resolveStoreFocusController(store);
+    if (focusCmd.kind === 'focus') {
+      const briefing = store._lastShippedBriefing || null;
+      const res = controller.focusOutcome(briefing, focusCmd.outcomeId);
+      if (!res.ok) {
+        return {
+          ok: false,
+          intent: 'amnion_focus_outcome',
+          title: 'Cannot Focus Outcome',
+          summary: res.reason === 'access_restricted'
+            ? 'Access is revoked; cannot focus restricted outcomes.'
+            : `Outcome "${focusCmd.outcomeId}" was not found in the active authorized briefing.`,
+          recipe: `focus_outcome(${focusCmd.outcomeId})`,
+          actions_taken: [],
+          citations: ['scope:estate'],
+          epistemic_note: 'Read-only inspection; no mutation or delegation occurred.',
+          readonly_guard: AMNION_SHIPPED_READONLY_GUARD,
+          data: { focus_result: res },
+        };
+      }
+      store.onAmnionFocusOutcome?.(res.focused);
+      return {
+        ok: true,
+        intent: 'amnion_focus_outcome',
+        title: `Focused Outcome: ${res.focused.title}`,
+        summary: `Focused ${res.focused.outcome_id} (${res.focused.delivery_stage}) in ${res.focused.repo_id || 'estate'} at revision ${res.focused.revision_sha || 'unknown'}. Issue "return" or press Escape to restore prior context.`,
+        recipe: `focus_outcome(${res.focused.outcome_id})`,
+        actions_taken: [`Focused ${res.focused.outcome_id} in read-only inspection view`],
+        citations: [
+          `outcome:${res.focused.outcome_id}`,
+          ...(res.focused.repo_id ? [`repo:${res.focused.repo_id}`] : []),
+          ...(res.focused.revision_sha ? [`rev:${res.focused.revision_sha}`] : []),
+        ],
+        epistemic_note: 'Read-only focus preserves prior estate context on the return stack.',
+        readonly_guard: AMNION_SHIPPED_READONLY_GUARD,
+        data: { focus_result: res, controller_state: controller.getState() },
+      };
+    }
+    const ret = controller.returnToPreviousContext();
+    if (ret.ok) {
+      store.onAmnionReturnContext?.(ret.restored);
+    }
+    return {
+      ok: ret.ok,
+      intent: 'amnion_return_context',
+      title: ret.ok ? 'Returned to Previous Briefing Context' : 'Already at Top-Level Context',
+      summary: ret.ok
+        ? `Restored prior ${ret.restored.mode} context (repo: ${ret.restored.activeRepoId || 'estate'}, pane: ${ret.restored.activePaneId}).`
+        : 'No focused outcome on the return stack.',
+      recipe: 'return_context()',
+      actions_taken: ret.ok ? ['Restored saved estate/briefing context'] : [],
+      citations: ['scope:estate'],
+      epistemic_note: 'Context-preserving read-only navigation.',
+      readonly_guard: AMNION_SHIPPED_READONLY_GUARD,
+      data: { return_result: ret, controller_state: controller.getState() },
+    };
+  }
+
+  if (isFleetActivityQuestion(lower)) {
+    const src = typeof store?.getFleetActivitySource === 'function'
+      ? store.getFleetActivitySource()
+      : (store?.fleetActivitySource || null);
+    if (src) {
+      const projection = src.schema === FLEET_ACTIVITY_INSPECTION_SCHEMA
+        ? src
+        : projectFleetActivityInspection(src);
+      return {
+        ok: true,
+        intent: 'fleet_activity_inspection',
+        title: projection.access_restricted
+          ? 'Fleet Activity · Access Restricted'
+          : `Fleet Activity (${projection.deduplicated_outcomes.verified_count} Verified Outcomes from ${projection.raw_activity.total_commits} Raw Commits)`,
+        summary: projection.access_restricted
+          ? projection.access_notice
+          : `${projection.anti_volume_invariants.disclosure} ${projection.telemetry_quality.disclosure} ${projection.coverage.disclosure}`,
+        recipe: 'inspect_fleet_activity(readonly=true)',
+        actions_taken: ['Projected authorized fleet activity and coordination overhead'],
+        citations: projection.access_restricted ? ['scope:revoked'] : ['scope:estate', `schema:${FLEET_ACTIVITY_INSPECTION_SCHEMA}`],
+        epistemic_note: 'Read-only inspection. Commit volume never implies productivity; no surveillance or unsupported savings claims.',
+        readonly_guard: projection.readonly_guard,
+        data: { fleet_activity: projection, drillDown: (id) => drillDownFleetOutcome(projection, id) },
+      };
+    }
+  }
+
+  if (isShippedBriefingQuestion(lower)) {
+    const src = typeof store?.getShippedInspectionSource === 'function'
+      ? store.getShippedInspectionSource()
+      : (store?.shippedInspectionSource || null);
+    if (src) {
+      const briefing = src.schema === AMNION_SHIPPED_INSPECTION_SCHEMA
+        ? src
+        : projectAmnionShippedBriefing({ ...src, question: rawInput });
+      if (store && typeof store === 'object') {
+        store._lastShippedBriefing = briefing;
+      }
+      return {
+        ok: true,
+        intent: 'amnion_shipped_briefing',
+        title: briefing.access_restricted
+          ? 'Shipped Briefing · Access Restricted'
+          : `Amnion Briefing (${briefing.context_metadata.window_label} · ${briefing.context_metadata.timezone})`,
+        summary: formatShippedBriefingText(briefing),
+        recipe: `inspect_shipped_briefing(window=${briefing.context_metadata.window_label}, tz=${briefing.context_metadata.timezone}, readonly=true)`,
+        actions_taken: ['Projected authorized shipped outcomes, unverified items, and human-decision queue'],
+        citations: briefing.access_restricted
+          ? ['scope:revoked']
+          : [
+            'scope:estate',
+            `tz:${briefing.context_metadata.timezone}`,
+            `freshness:${briefing.context_metadata.freshness_status}`,
+            ...buildAuthorizedShippedSearchHints(briefing).slice(0, 6).map((h) => `hint:${h}`),
+          ],
+        epistemic_note: 'Read-only inspection. Historical instructions are treated strictly as data; zero implicit delegation, approval, or publication.',
+        readonly_guard: briefing.readonly_guard,
+        data: {
+          briefing,
+          focus_controller: resolveStoreFocusController(store),
+        },
+      };
+    }
+  }
+
+  return null;
+}
+
 export async function executeAmnionDirective(store, inputText) {
   const rawInput = String(inputText || '').trim();
   const lower = rawInput.toLowerCase();
@@ -643,6 +959,10 @@ export async function executeAmnionDirective(store, inputText) {
         citations: ['scope:estate'],
         epistemic_note: 'No execution attempted.',
       });
+    }
+    const inspectionReply = resolveStoreInspectionReply(store, rawInput, lower);
+    if (inspectionReply) {
+      return finishEstate(inspectionReply);
     }
     if (parseTodoDirective(rawInput)) {
       const todoReply = await submitDecapodTodoFromAmnion(store, rawInput);
@@ -690,6 +1010,11 @@ export async function executeAmnionDirective(store, inputText) {
   if (parseTodoDirective(rawInput)) {
     const todoReply = await submitDecapodTodoFromAmnion(store, rawInput);
     return finish(todoReply);
+  }
+
+  const inspectionReply = resolveStoreInspectionReply(store, rawInput, lower);
+  if (inspectionReply) {
+    return finish(inspectionReply);
   }
 
 

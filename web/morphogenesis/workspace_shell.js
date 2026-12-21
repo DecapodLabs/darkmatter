@@ -24,6 +24,9 @@ import {
   CONTROL_PLANE_ROLES,
   createSyntheticEvidenceChangeFixture,
   createTrajectoryReplayController,
+  KNOWLEDGE_INSPECTION_INTERACTION_LIMITS,
+  projectDecisionKnowledgeInspection,
+  drillDownFleetOutcome,
 } from './workspace_substrate.js';
 import {
   executeAmnionDirective,
@@ -36,6 +39,7 @@ import {
   buildScorecardRemediationDrafts,
   buildSandboxRemediationDrafts,
   buildFormalCounterexampleTodoDrafts,
+  createAmnionFocusReturnController,
 } from './workspace_amnion.js';
 import { mountMesh3DView, SPATIAL_MESH_REPRESENTATIONS, getCameraPresetsForView } from './workspace_mesh3d.js';
 import { mountPlanarView } from './workspace_planar.js';
@@ -8313,6 +8317,29 @@ export function mountWorkspace({
       sec.appendChild(dDet);
     }
 
+    if (gt.knowledgeInspection || gt.decisions.length > 0) {
+      const kiProjection = gt.knowledgeInspection
+        ? gt.knowledgeInspection
+        : projectDecisionKnowledgeInspection({
+          decision: gt.decisions[0],
+          sources: gt.knowledge.map((kn, idx) => ({
+            source_id: kn.id || `advisory_${idx + 1}`,
+            label: kn.title || kn.id || `advisory_${idx + 1}`,
+            revision_sha: model?.headSha || '',
+            link_kind: 'recorded_use',
+            signed_observation: false,
+          })),
+          coverage: {
+            status: gt.decisions.length > 0 && gt.knowledge.length === 0 ? 'sparse' : 'complete',
+          },
+          auth: { mode: 'local' },
+        });
+      renderKnowledgeInspectionSection(sec, kiProjection, {
+        doc,
+        reducedMotion: Boolean(win?.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches),
+      });
+    }
+
 
     if (gt.leases.length > 0) {
       const lDet = el('details', 'gov-mini-details');
@@ -14907,4 +14934,619 @@ export function mountTrajectoryReplayPanel({
       if (panel.parentNode === container) container.removeChild(panel);
     },
   });
+}
+
+export function renderKnowledgeInspectionSection(container, projection, options = {}) {
+  if (!container || !projection || typeof projection !== 'object') return null;
+  const doc = options.doc || container.ownerDocument || (typeof document !== 'undefined' ? document : null);
+  if (!doc || typeof doc.createElement !== 'function') return null;
+
+  const mk = (tag, cls, text) => {
+    const node = doc.createElement(tag);
+    if (cls) node.className = cls;
+    if (text !== undefined && text !== null) node.textContent = String(text);
+    return node;
+  };
+
+  const reducedMotion = Boolean(
+    options.reducedMotion === true
+    || (typeof globalThis.matchMedia === 'function' && globalThis.matchMedia('(prefers-reduced-motion: reduce)')?.matches)
+  );
+  const visibleLimit = Math.min(
+    Math.max(1, Number(options.visibleLimit || projection.interaction_budget?.initial_visible_limit || KNOWLEDGE_INSPECTION_INTERACTION_LIMITS.defaultVisibleLimit)),
+    KNOWLEDGE_INSPECTION_INTERACTION_LIMITS.maxVisibleLimit
+  );
+
+  const root = mk('section', 'dm-knowledge-inspection');
+  root.setAttribute('role', 'region');
+  root.setAttribute('aria-label', 'Authorized Knowledge Inspection');
+  root.setAttribute('data-knowledge-inspection', 'true');
+  root.setAttribute('data-readonly', 'true');
+  root.setAttribute('data-authorization-scope', String(projection.authorization_scope || 'local_readonly'));
+  root.setAttribute('data-reduced-motion', reducedMotion ? 'true' : 'false');
+
+  const header = mk('div', 'dm-ki-header');
+  const titleEl = mk('h4', 'dm-ki-title', 'Knowledge Inspection');
+  titleEl.tabIndex = -1;
+  header.appendChild(titleEl);
+  const posturePill = mk('span', 'dm-ki-badge is-observation', 'Read-only · Observations != Permissions');
+  header.appendChild(posturePill);
+  root.appendChild(header);
+
+  const guardBanner = mk(
+    'div',
+    'dm-ki-banner',
+    'Read-only inspection: recorded use is separated from inference; observations never grant permissions; no execution or approval via replay.'
+  );
+  guardBanner.setAttribute('data-ki-readonly-banner', 'true');
+  root.appendChild(guardBanner);
+
+  // Fail-closed revoked access state: zero IDs, counts, labels, topology, search hints, or payloads.
+  if (projection.authorization_scope === 'revoked' || projection.access_restricted === true || !projection.decision) {
+    const revBox = mk('div', 'dm-ki-revoked');
+    revBox.setAttribute('data-knowledge-revoked', 'true');
+    revBox.appendChild(mk('span', 'dm-ki-badge is-revoked', 'Access Revoked'));
+    revBox.appendChild(mk('p', 'dm-ki-empty', String(projection.access_notice || 'Access revoked or unavailable for this scope. Unauthorized records are omitted.')));
+    revBox.appendChild(mk('p', 'dm-ki-uncertainty', String(projection.coverage?.disclosure || 'Coverage unavailable because access to this scope is revoked; absence is not implied.')));
+    root.appendChild(revBox);
+    container.appendChild(root);
+    return root;
+  }
+
+  // Decision summary & coverage vs absence disclosure
+  const decBox = mk('div', 'dm-ki-decision');
+  decBox.setAttribute('data-ki-decision-id', projection.decision.id);
+  const decTop = mk('div', 'dm-ki-row-top');
+  decTop.appendChild(mk('strong', 'dm-ki-decision-title', projection.decision.title));
+  if (projection.decision.revision_sha) {
+    decTop.appendChild(mk('span', 'dm-ki-mono', `@${projection.decision.revision_sha.slice(0, 12)}`));
+  }
+  decBox.appendChild(decTop);
+  if (projection.decision.chosen) {
+    decBox.appendChild(mk('div', 'dm-ki-meta', `Chosen: ${projection.decision.chosen}`));
+  }
+  if (projection.decision.signed_observation) {
+    decBox.appendChild(mk('span', 'dm-ki-badge is-observation', 'Signed observation (not permission)'));
+  }
+  root.appendChild(decBox);
+
+  const cov = projection.coverage || {};
+  const covBox = mk('div', 'dm-ki-coverage');
+  covBox.setAttribute('data-ki-coverage-status', String(cov.status || 'complete'));
+  covBox.setAttribute('data-ki-observed-zero', cov.is_observed_zero ? 'true' : 'false');
+  const covBadgeCls = cov.cache_stale ? 'is-stale' : (cov.partial_or_missing ? 'is-conflict' : 'is-recorded');
+  covBox.appendChild(mk('span', `dm-ki-badge ${covBadgeCls}`, `Coverage: ${cov.status || 'complete'}`));
+  covBox.appendChild(mk('span', 'dm-ki-meta', String(cov.disclosure || '')));
+  root.appendChild(covBox);
+
+  // Link filter bar (All / Recorded use / Inferred) with keyboard navigation
+  let activeFilter = 'all';
+  const filterBar = mk('div', 'dm-ki-filters');
+  filterBar.setAttribute('role', 'tablist');
+  filterBar.setAttribute('aria-label', 'Filter knowledge links by provenance');
+  const filterButtons = [];
+  const filterDefs = [
+    { id: 'all', label: `All (${(projection.recorded_use_vs_inference?.recorded_count || 0) + (projection.recorded_use_vs_inference?.inferred_count || 0)})` },
+    { id: 'recorded_use', label: `Recorded use (${projection.recorded_use_vs_inference?.recorded_count || 0})` },
+    { id: 'inferred', label: `Inferred (${projection.recorded_use_vs_inference?.inferred_count || 0})` },
+  ];
+
+  const detailsList = [];
+  const sectionsHost = mk('div', 'dm-ki-sections');
+
+  const matchesFilter = (item) => {
+    if (activeFilter === 'all') return true;
+    return item?.link_kind === activeFilter;
+  };
+
+  const renderBoundedList = (parent, items, renderItem, emptyText) => {
+    let shown = visibleLimit;
+    const listWrap = mk('div', 'dm-ki-list');
+    const repaint = () => {
+      listWrap.textContent = '';
+      if (!items.length) {
+        listWrap.appendChild(mk('div', 'dm-ki-empty', emptyText));
+        return;
+      }
+      const slice = items.slice(0, shown);
+      for (const item of slice) {
+        listWrap.appendChild(renderItem(item));
+      }
+      if (items.length > shown) {
+        const remaining = items.length - shown;
+        const step = Math.min(visibleLimit, remaining);
+        const moreBtn = mk('button', 'dm-ki-more-btn', `Show ${step} more (${remaining} remaining)`);
+        moreBtn.type = 'button';
+        moreBtn.setAttribute('data-ki-show-more', 'true');
+        moreBtn.addEventListener('click', () => {
+          shown = Math.min(items.length, shown + visibleLimit);
+          repaint();
+        });
+        listWrap.appendChild(moreBtn);
+      }
+    };
+    repaint();
+    parent.appendChild(listWrap);
+  };
+
+  const buildProgressiveSection = (sectionId, summaryText, bodyBuilder) => {
+    const det = mk('details', 'dm-ki-details');
+    det.open = false;
+    det.setAttribute('data-ki-section', sectionId);
+    const sum = mk('summary', 'dm-ki-summary', summaryText);
+    sum.tabIndex = 0;
+    det.appendChild(sum);
+    const body = mk('div', 'dm-ki-body');
+    bodyBuilder(body);
+    det.appendChild(body);
+    detailsList.push(det);
+    return det;
+  };
+
+  const renderSections = () => {
+    sectionsHost.textContent = '';
+    detailsList.length = 0;
+
+    // 1. Source Revisions
+    const filteredSources = (projection.source_revisions || []).filter(matchesFilter);
+    sectionsHost.appendChild(buildProgressiveSection(
+      'source_revisions',
+      `Source Revisions (${filteredSources.length})`,
+      (body) => {
+        renderBoundedList(body, filteredSources, (src) => {
+          const row = mk('div', 'dm-ki-row');
+          row.setAttribute('data-ki-source-id', src.source_id);
+          row.setAttribute('data-ki-link-kind', src.link_kind);
+          const top = mk('div', 'dm-ki-row-top');
+          top.appendChild(mk('span', 'dm-ki-row-title', src.label));
+          top.appendChild(mk('span', `dm-ki-badge ${src.link_kind === 'recorded_use' ? 'is-recorded' : 'is-inferred'}`, src.link_kind === 'recorded_use' ? 'Recorded use' : 'Inferred'));
+          row.appendChild(top);
+          const metaParts = [];
+          if (src.revision_sha) metaParts.push(`rev ${src.revision_sha.slice(0, 12)}`);
+          if (src.path) metaParts.push(src.path);
+          if (src.observation_status) metaParts.push(src.observation_status);
+          if (metaParts.length > 0) row.appendChild(mk('div', 'dm-ki-mono', metaParts.join(' · ')));
+          if (src.signed_observation) {
+            row.appendChild(mk('span', 'dm-ki-badge is-observation', 'Signed observation (not permission)'));
+          }
+          if (src.cache_stale) {
+            row.appendChild(mk('span', 'dm-ki-badge is-stale', 'Stale cache'));
+          }
+          return row;
+        }, 'No authorized source revisions match the current filter.');
+      }
+    ));
+
+    // 2. Dependencies & Alternatives
+    const filteredDeps = (projection.dependencies || []).filter(matchesFilter);
+    const filteredAlts = (projection.alternatives || []).filter(matchesFilter);
+    sectionsHost.appendChild(buildProgressiveSection(
+      'dependencies_alternatives',
+      `Dependencies (${filteredDeps.length}) & Alternatives (${filteredAlts.length})`,
+      (body) => {
+        renderBoundedList(body, filteredDeps, (dep) => {
+          const row = mk('div', 'dm-ki-row');
+          row.setAttribute('data-ki-dep-id', dep.id);
+          row.setAttribute('data-ki-link-kind', dep.link_kind);
+          const top = mk('div', 'dm-ki-row-top');
+          top.appendChild(mk('span', 'dm-ki-row-title', dep.label));
+          top.appendChild(mk('span', `dm-ki-badge ${dep.link_kind === 'recorded_use' ? 'is-recorded' : 'is-inferred'}`, dep.link_kind === 'recorded_use' ? 'Recorded use' : 'Inferred'));
+          if (dep.review_suggested) {
+            top.appendChild(mk('span', 'dm-ki-badge is-conflict', 'Review suggested'));
+          }
+          row.appendChild(top);
+          row.appendChild(mk('div', 'dm-ki-meta', `Status: ${dep.status}${dep.revision_sha ? ` · rev ${dep.revision_sha.slice(0, 12)}` : ''}`));
+          return row;
+        }, 'No authorized dependencies match the current filter.');
+        if (filteredAlts.length > 0) {
+          body.appendChild(mk('div', 'dm-ki-subheading', 'Considered Alternatives'));
+          renderBoundedList(body, filteredAlts, (alt) => {
+            const row = mk('div', 'dm-ki-row');
+            row.setAttribute('data-ki-alt-id', alt.id);
+            const top = mk('div', 'dm-ki-row-top');
+            top.appendChild(mk('span', 'dm-ki-row-title', alt.label));
+            top.appendChild(mk('span', 'dm-ki-badge', alt.disposition));
+            row.appendChild(top);
+            if (alt.rationale) row.appendChild(mk('div', 'dm-ki-meta', alt.rationale));
+            return row;
+          }, '');
+        }
+      }
+    ));
+
+    // 3. Conflicts & Subsequent Corrections
+    const filteredConflicts = (projection.conflicts || []).filter(matchesFilter);
+    const filteredCorrections = (projection.subsequent_corrections || []).filter(matchesFilter);
+    sectionsHost.appendChild(buildProgressiveSection(
+      'conflicts_corrections',
+      `Conflicts (${filteredConflicts.length}) & Corrections (${filteredCorrections.length})`,
+      (body) => {
+        renderBoundedList(body, filteredConflicts, (cf) => {
+          const row = mk('div', 'dm-ki-row');
+          row.setAttribute('data-ki-conflict-id', cf.id);
+          const top = mk('div', 'dm-ki-row-top');
+          top.appendChild(mk('span', 'dm-ki-row-title', cf.kind));
+          top.appendChild(mk('span', 'dm-ki-badge is-conflict', cf.resolution_status));
+          row.appendChild(top);
+          if (cf.claim_a || cf.claim_b) {
+            row.appendChild(mk('div', 'dm-ki-meta', `Claim A: ${cf.claim_a || 'n/a'} | Claim B: ${cf.claim_b || 'n/a'}`));
+          }
+          row.appendChild(mk('div', 'dm-ki-uncertainty', cf.uncertainty_note));
+          return row;
+        }, 'No conflicts recorded for this filter.');
+        if (filteredCorrections.length > 0) {
+          body.appendChild(mk('div', 'dm-ki-subheading', 'Subsequent Corrections'));
+          renderBoundedList(body, filteredCorrections, (corr) => {
+            const row = mk('div', 'dm-ki-row');
+            row.setAttribute('data-ki-correction-id', corr.id);
+            const top = mk('div', 'dm-ki-row-top');
+            top.appendChild(mk('span', 'dm-ki-row-title', corr.summary));
+            if (corr.revision_sha) top.appendChild(mk('span', 'dm-ki-mono', `@${corr.revision_sha.slice(0, 12)}`));
+            row.appendChild(top);
+            if (corr.signed_observation) {
+              row.appendChild(mk('span', 'dm-ki-badge is-observation', 'Signed observation (not permission)'));
+            }
+            return row;
+          }, '');
+        }
+      }
+    ));
+
+    // 4. Affected Work
+    const filteredAffected = (projection.affected_work || []).filter(matchesFilter);
+    sectionsHost.appendChild(buildProgressiveSection(
+      'affected_work',
+      `Affected Work (${filteredAffected.length})`,
+      (body) => {
+        renderBoundedList(body, filteredAffected, (aw) => {
+          const row = mk('div', 'dm-ki-row');
+          row.setAttribute('data-ki-affected-id', aw.id);
+          row.setAttribute('data-ki-link-kind', aw.link_kind);
+          const top = mk('div', 'dm-ki-row-top');
+          top.appendChild(mk('span', 'dm-ki-row-title', aw.label));
+          top.appendChild(mk('span', `dm-ki-badge ${aw.link_kind === 'recorded_use' ? 'is-recorded' : 'is-inferred'}`, aw.relationship));
+          if (aw.review_suggested) {
+            top.appendChild(mk('span', 'dm-ki-badge is-conflict', 'Review suggested'));
+          }
+          row.appendChild(top);
+          return row;
+        }, 'No affected work items match the current filter.');
+      }
+    ));
+
+    // 5. Evidence-Supported Patterns (progressive disclosure, denominator + missing data + uncertainty)
+    const patterns = projection.patterns || {};
+    const patternMeta = [
+      { key: 'recurring_mistakes', label: 'Recurring Mistakes' },
+      { key: 'rediscovered_solutions', label: 'Rediscovered Solutions' },
+      { key: 'evidence_concentration', label: 'Evidence Concentration' },
+      { key: 'transferable_lessons', label: 'Transferable Lessons' },
+      { key: 'measured_outcomes', label: 'Measured Outcomes' },
+    ];
+    const supportedCount = patternMeta.filter((pm) => patterns[pm.key]?.supported).length;
+    sectionsHost.appendChild(buildProgressiveSection(
+      'evidence_patterns',
+      `Evidence-Supported Patterns (${supportedCount}/5 supported)`,
+      (body) => {
+        for (const pm of patternMeta) {
+          const bucket = patterns[pm.key];
+          if (!bucket) continue;
+          const card = mk('div', 'dm-ki-row');
+          card.setAttribute('data-ki-pattern-kind', pm.key);
+          card.setAttribute('data-ki-pattern-status', bucket.status);
+          const top = mk('div', 'dm-ki-row-top');
+          top.appendChild(mk('span', 'dm-ki-row-title', pm.label));
+          top.appendChild(mk('span', `dm-ki-badge ${bucket.supported ? 'is-recorded' : ''}`, bucket.status));
+          card.appendChild(top);
+          if (bucket.denominator?.label) {
+            card.appendChild(mk('div', 'dm-ki-meta', `Denominator: ${bucket.denominator.label}`));
+          }
+          if (Array.isArray(bucket.missing_data) && bucket.missing_data.length > 0) {
+            card.appendChild(mk('div', 'dm-ki-meta', `Missing data: ${bucket.missing_data.join(', ')}`));
+          }
+          if (bucket.uncertainty) {
+            card.appendChild(mk('div', 'dm-ki-uncertainty', `Uncertainty: ${bucket.uncertainty}`));
+          }
+          body.appendChild(card);
+        }
+      }
+    ));
+  };
+
+  for (let i = 0; i < filterDefs.length; i++) {
+    const def = filterDefs[i];
+    const btn = mk('button', `dm-ki-filter-btn${def.id === activeFilter ? ' is-active' : ''}`, def.label);
+    btn.type = 'button';
+    btn.setAttribute('role', 'tab');
+    btn.setAttribute('aria-selected', def.id === activeFilter ? 'true' : 'false');
+    btn.setAttribute('aria-pressed', def.id === activeFilter ? 'true' : 'false');
+    btn.setAttribute('data-ki-filter', def.id);
+    btn.addEventListener('click', () => {
+      activeFilter = def.id;
+      for (const fb of filterButtons) {
+        const on = fb.getAttribute('data-ki-filter') === activeFilter;
+        fb.classList.toggle('is-active', on);
+        fb.setAttribute('aria-selected', on ? 'true' : 'false');
+        fb.setAttribute('aria-pressed', on ? 'true' : 'false');
+      }
+      renderSections();
+    });
+    btn.addEventListener('keydown', (e) => {
+      if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') {
+        e.preventDefault?.();
+        const delta = e.key === 'ArrowRight' ? 1 : -1;
+        const nextIdx = (i + delta + filterButtons.length) % filterButtons.length;
+        filterButtons[nextIdx]?.focus?.();
+      }
+    });
+    filterButtons.push(btn);
+    filterBar.appendChild(btn);
+  }
+  root.appendChild(filterBar);
+
+  renderSections();
+  root.appendChild(sectionsHost);
+
+  // Keyboard navigation across progressive-disclosure summaries + Escape collapse
+  root.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') {
+      let collapsedAny = false;
+      for (const det of detailsList) {
+        if (det.open) {
+          det.open = false;
+          collapsedAny = true;
+        }
+      }
+      if (collapsedAny) {
+        e.preventDefault?.();
+        titleEl.focus?.();
+      }
+      return;
+    }
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+      const summaries = detailsList.map((d) => d.children?.[0]).filter(Boolean);
+      const idx = summaries.indexOf(e.target);
+      if (idx >= 0) {
+        e.preventDefault?.();
+        const delta = e.key === 'ArrowDown' ? 1 : -1;
+        const next = summaries[(idx + delta + summaries.length) % summaries.length];
+        next?.focus?.();
+      }
+    }
+  });
+
+  container.appendChild(root);
+  return root;
+}
+
+export function renderFleetActivityInspectionPanel(container, projection, options = {}) {
+  if (!container || !projection || typeof projection !== 'object') return null;
+  const doc = container.ownerDocument || (typeof document !== 'undefined' ? document : null);
+  if (!doc) return null;
+
+  const mk = (tag, className, text) => {
+    const el = doc.createElement(tag);
+    if (className) el.className = className;
+    if (text !== undefined && text !== null) el.textContent = String(text);
+    return el;
+  };
+
+  const clearEl = (el) => {
+    if (!el) return;
+    if (typeof el.replaceChildren === 'function') {
+      el.replaceChildren();
+    } else {
+      el.textContent = '';
+    }
+  };
+
+  clearEl(container);
+  const root = mk('section', 'dm-ki-panel dm-fa-panel');
+  root.setAttribute('role', 'region');
+  root.setAttribute('aria-label', 'Fleet Activity and Coordination Overhead Inspection (Read-Only)');
+  root.setAttribute('data-fa-schema', projection.schema || '');
+  root.setAttribute('data-fa-readonly', 'true');
+  root.setAttribute('data-fa-scope', projection.authorization_scope || 'unknown');
+
+  if (projection.access_restricted === true || projection.authorization_scope === 'revoked') {
+    const banner = mk('div', 'dm-ki-restricted', projection.access_notice || 'Access revoked or unauthorized.');
+    banner.setAttribute('role', 'status');
+    banner.setAttribute('data-fa-restricted', 'true');
+    root.appendChild(banner);
+    container.appendChild(root);
+    return root;
+  }
+
+  const header = mk('header', 'dm-ki-header');
+  const titleEl = mk('h3', 'dm-ki-title', 'Fleet Activity & Coordination Overhead');
+  titleEl.setAttribute('tabindex', '-1');
+  header.appendChild(titleEl);
+  header.appendChild(mk('span', 'dm-ki-badge is-readonly', 'Read-Only Inspection'));
+  header.appendChild(mk('span', 'dm-ki-badge', `Raw commits: ${projection.raw_activity?.total_commits || 0}`));
+  header.appendChild(mk('span', 'dm-ki-badge is-recorded', `Verified outcomes: ${projection.deduplicated_outcomes?.verified_count || 0}`));
+  header.appendChild(mk('span', 'dm-ki-badge is-conflict', `Unresolved: ${projection.deduplicated_outcomes?.unresolved_count || 0}`));
+  root.appendChild(header);
+
+  const antiVol = mk('div', 'dm-ki-banner', projection.anti_volume_invariants?.disclosure || 'Commit volume never implies productivity.');
+  antiVol.setAttribute('data-fa-anti-volume', 'true');
+  root.appendChild(antiVol);
+
+  const telemetryBanner = mk('div', 'dm-ki-meta', projection.telemetry_quality?.disclosure || '');
+  telemetryBanner.setAttribute('data-fa-telemetry', 'true');
+  root.appendChild(telemetryBanner);
+
+  const covBanner = mk('div', 'dm-ki-meta', projection.coverage?.disclosure || '');
+  covBanner.setAttribute('data-fa-coverage', projection.coverage?.status || 'unknown');
+  root.appendChild(covBanner);
+
+  const drilldownHost = mk('div', 'dm-fa-drilldown');
+  drilldownHost.setAttribute('data-fa-drilldown-host', 'true');
+
+  const list = mk('div', 'dm-ki-list');
+  const items = Array.isArray(projection.deduplicated_outcomes?.items) ? projection.deduplicated_outcomes.items : [];
+  for (const item of items.slice(0, 20)) {
+    const row = mk('div', 'dm-ki-row');
+    row.setAttribute('data-fa-outcome-id', item.outcome_id);
+    row.setAttribute('data-fa-outcome-state', item.state);
+    const top = mk('div', 'dm-ki-row-top');
+    top.appendChild(mk('span', 'dm-ki-row-title', `${item.outcome_id} (${item.state})`));
+    top.appendChild(mk('span', 'dm-ki-badge', `${item.commit_count} commit(s), ${item.retry_count} retry(s)`));
+    const inspectBtn = mk('button', 'dm-ki-filter-btn', 'Inspect');
+    inspectBtn.type = 'button';
+    inspectBtn.setAttribute('data-fa-inspect-outcome', item.outcome_id);
+    inspectBtn.addEventListener('click', () => {
+      const detail = drillDownFleetOutcome(projection, item.outcome_id);
+      if (!detail) return;
+      clearEl(drilldownHost);
+      drilldownHost.appendChild(mk('div', 'dm-ki-row-title', `Drill-down: ${detail.outcome_id} (${detail.state})`));
+      drilldownHost.appendChild(mk('div', 'dm-ki-meta', `Harnesses: ${detail.harnesses.join(', ') || 'unknown'} | Proof refs: ${detail.proof_refs.join(', ') || 'none'}`));
+      options.onDrillDown?.(detail);
+    });
+    top.appendChild(inspectBtn);
+    row.appendChild(top);
+    list.appendChild(row);
+  }
+  root.appendChild(list);
+  root.appendChild(drilldownHost);
+
+  container.appendChild(root);
+  return root;
+}
+
+export function renderAmnionShippedBriefingPanel(container, briefing, options = {}) {
+  if (!container || !briefing || typeof briefing !== 'object') return null;
+  const doc = container.ownerDocument || (typeof document !== 'undefined' ? document : null);
+  if (!doc) return null;
+
+  const mk = (tag, className, text) => {
+    const el = doc.createElement(tag);
+    if (className) el.className = className;
+    if (text !== undefined && text !== null) el.textContent = String(text);
+    return el;
+  };
+
+  const controller = options.controller || createAmnionFocusReturnController(options.initialContext || { mode: 'text' });
+
+  const clearEl = (el) => {
+    if (!el) return;
+    if (typeof el.replaceChildren === 'function') {
+      el.replaceChildren();
+    } else {
+      el.textContent = '';
+    }
+  };
+
+  clearEl(container);
+  const root = mk('section', 'dm-ki-panel dm-sb-panel');
+  root.setAttribute('role', 'region');
+  root.setAttribute('aria-label', 'Amnion Shipped and Evidence Inspection Briefing (Read-Only)');
+  root.setAttribute('data-sb-schema', briefing.schema || '');
+  root.setAttribute('data-sb-readonly', 'true');
+  root.setAttribute('data-sb-scope', briefing.authorization_scope || 'unknown');
+
+  if (briefing.access_restricted === true || briefing.authorization_scope === 'revoked') {
+    const banner = mk('div', 'dm-ki-restricted', briefing.access_notice || 'Access revoked or unauthorized.');
+    banner.setAttribute('role', 'status');
+    banner.setAttribute('data-sb-restricted', 'true');
+    root.appendChild(banner);
+    container.appendChild(root);
+    return root;
+  }
+
+  const meta = briefing.context_metadata || {};
+  const header = mk('header', 'dm-ki-header');
+  const titleEl = mk('h3', 'dm-ki-title', briefing.question || 'What shipped?');
+  titleEl.setAttribute('tabindex', '-1');
+  header.appendChild(titleEl);
+  header.appendChild(mk('span', 'dm-ki-badge is-readonly', 'Read-Only · Data Only'));
+  header.appendChild(mk('span', 'dm-ki-badge', `TZ: ${meta.timezone || 'UTC'}`));
+  header.appendChild(mk('span', 'dm-ki-badge', `Scope: ${meta.scope_label || 'local_readonly'}`));
+  header.appendChild(mk('span', 'dm-ki-badge', `Freshness: ${meta.freshness_status || 'unknown'}`));
+  root.appendChild(header);
+
+  const focusBar = mk('div', 'dm-sb-focus-bar');
+  focusBar.setAttribute('data-sb-focus-bar', 'true');
+  const renderFocusBar = () => {
+    clearEl(focusBar);
+    const st = controller.getState();
+    if (!st.focused) return;
+    focusBar.appendChild(mk('span', 'dm-ki-badge is-recorded', `Focused: ${st.focused.outcome_id} (${st.focused.delivery_stage}) @ ${st.focused.revision_sha || 'unknown'}`));
+    const returnBtn = mk('button', 'dm-ki-filter-btn', 'Return to Briefing (Esc)');
+    returnBtn.type = 'button';
+    returnBtn.setAttribute('data-sb-return-btn', 'true');
+    returnBtn.addEventListener('click', () => {
+      const ret = controller.returnToPreviousContext();
+      if (ret.ok) options.onReturnContext?.(ret.restored);
+      renderFocusBar();
+    });
+    focusBar.appendChild(returnBtn);
+  };
+  root.appendChild(focusBar);
+
+  const renderOutcomeRow = (item) => {
+    const row = mk('div', 'dm-ki-row');
+    row.setAttribute('data-sb-outcome-id', item.outcome_id);
+    row.setAttribute('data-sb-stage', item.delivery_stage);
+    row.setAttribute('data-sb-attention', item.attention_class);
+    const top = mk('div', 'dm-ki-row-top');
+    top.appendChild(mk('span', 'dm-ki-row-title', `${item.title} (${item.outcome_id})`));
+    top.appendChild(mk('span', 'dm-ki-badge', item.delivery_stage));
+    if (item.revision_sha) {
+      top.appendChild(mk('span', 'dm-ki-badge', `rev:${item.revision_sha.slice(0, 12)}`));
+    }
+    const focusBtn = mk('button', 'dm-ki-filter-btn', 'Focus in Estate');
+    focusBtn.type = 'button';
+    focusBtn.setAttribute('data-sb-focus-outcome', item.outcome_id);
+    focusBtn.addEventListener('click', () => {
+      const res = controller.focusOutcome(briefing, item.outcome_id);
+      if (res.ok) options.onFocusOutcome?.(res.focused);
+      renderFocusBar();
+    });
+    top.appendChild(focusBtn);
+    row.appendChild(top);
+    if (item.controlling_decision) {
+      row.appendChild(mk('div', 'dm-ki-meta', `Controlling decision: ${item.controlling_decision.decision_id} (${item.controlling_decision.title})`));
+    }
+    if (item.authorized_proofs?.length > 0) {
+      row.appendChild(mk('div', 'dm-ki-meta', `Proofs: ${item.authorized_proofs.map((p) => `${p.receipt_id} (${p.status})`).join(', ')}`));
+    }
+    if (item.historical_instructions?.length > 0) {
+      const dataNote = mk('div', 'dm-ki-meta', `Historical instruction (data only, non-executable): ${item.historical_instructions[0].text}`);
+      dataNote.setAttribute('data-sb-historical-data', 'true');
+      row.appendChild(dataNote);
+    }
+    return row;
+  };
+
+  const renderSection = (sectionId, title, items, emptyText) => {
+    const sec = mk('div', 'dm-sb-section');
+    sec.setAttribute('data-sb-section', sectionId);
+    sec.appendChild(mk('h4', 'dm-ki-row-title', title));
+    if (!items || items.length === 0) {
+      sec.appendChild(mk('div', 'dm-ki-meta', emptyText));
+    } else {
+      for (const item of items) sec.appendChild(renderOutcomeRow(item));
+    }
+    root.appendChild(sec);
+  };
+
+  renderSection('shipped', `Shipped (${briefing.shipped?.count || 0})`, briefing.shipped?.items || [], 'No shipped outcomes in authorized scope.');
+  renderSection('unverified', `Unverified / Regressed (${briefing.unverified?.count || 0})`, briefing.unverified?.items || [], 'No unverified or regressed items.');
+  renderSection('human_decisions', `Where You Need Me: Genuine Human Decisions (${briefing.where_you_need_me?.human_decision_count || 0})`, briefing.where_you_need_me?.human_decisions || [], 'No genuine human decisions pending.');
+  renderSection('agent_recoverable', `Agent-Recoverable Failures (${briefing.where_you_need_me?.agent_recoverable_count || 0})`, briefing.where_you_need_me?.agent_recoverable_failures || [], 'No agent-recoverable failures.');
+
+  root.addEventListener('keydown', (e) => {
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp' || e.key === 'Enter' || e.key === 'Escape' || e.key === 'Backspace') {
+      const res = controller.handleKeyboardEvent(e.key, briefing);
+      if (res.ok) {
+        e.preventDefault?.();
+        if (res.focused) options.onFocusOutcome?.(res.focused);
+        if (res.restored) options.onReturnContext?.(res.restored);
+        renderFocusBar();
+      }
+    }
+  });
+
+  container.appendChild(root);
+  return root;
 }
