@@ -19,7 +19,7 @@ func TestFleetActivityDay(t *testing.T) {
 		sha := fmt.Sprintf("%040x", i+1)
 		event := RawActivityEvent{Origin: "git", RecordID: sha, Seq: int64(i + 1), RecordedAt: start.Add(time.Duration(i) * 20 * time.Second).Format(time.RFC3339),
 			EventType:    []string{"execution.commit", "execution.retry", "execution.revert", "execution.merge"}[i%4],
-			ObjectiveRef: id, Actor: fmt.Sprintf("host-%d/session-%d", i%2, i/100), WorktreeID: fmt.Sprintf("tree-%d", i%3), ProvenanceRefs: []string{"commit:" + sha}}
+			ObjectiveRef: id, Actor: fmt.Sprintf("host-%d/session-%d", i%2, i/99), WorktreeID: fmt.Sprintf("tree-%d", i%3), ProvenanceRefs: []string{"commit:" + sha}}
 		input.RawEvents = append(input.RawEvents, event)
 		heads[id] = sha
 		if i%4 == 3 {
@@ -38,7 +38,7 @@ func TestFleetActivityDay(t *testing.T) {
 	for _, kind := range []string{"handoff", "heartbeat", "validation.run"} {
 		input.RawEvents = append(input.RawEvents, RawActivityEvent{Origin: "events", EventType: kind, RecordID: kind, RecordedAt: start.Format(time.RFC3339), Seq: int64(len(input.RawEvents) + 1)})
 	}
-	inspect := func(input LiveActivityInput, cutoff time.Time) map[string]int {
+	inspect := func(input LiveActivityInput, cutoff time.Time, credited map[string]bool) map[string]int {
 		t.Helper()
 		query := ActivityQuery{FreezeAt: cutoff, Limit: MaxActivityLimit}
 		counts := map[string]int{}
@@ -67,6 +67,10 @@ func TestFleetActivityDay(t *testing.T) {
 				if heads[e.ObjectiveRef] != e.RecordID {
 					continue
 				}
+				if credited[e.ObjectiveRef] {
+					continue
+				}
+				credited[e.ObjectiveRef] = true
 				counts["final"]++
 				if p, ok := proofs[e.ObjectiveRef]; ok && evaluateSnapshotProofApplicability(p, e.RecordID, "live", false, true) == ApplicabilityApplicable {
 					counts["verified"]++
@@ -78,13 +82,20 @@ func TestFleetActivityDay(t *testing.T) {
 			query.Cursor = r.Window.NextCursor
 		}
 	}
-	day := inspect(input, start.Add(24*time.Hour))
+	credited := map[string]bool{}
+	day := inspect(input, start.Add(24*time.Hour), credited)
+	clone := input
+	clone.Source.CheckoutID = "clone-b"
+	clone.RawEvents = input.RawEvents[:100]
+	if again := inspect(clone, start.Add(24*time.Hour), credited); again["action_ledger"] != 100 || again["final"] != 0 || again["verified"] != 0 {
+		t.Fatal(again)
+	}
 	for kind, want := range map[string]int{"action_ledger": 4000, "execution.retry": 1000, "execution.revert": 1000, "execution.merge": 1000, "final": 1000, "verified": 400, "handoff": 1, "heartbeat": 1, "validation": 1} {
 		if day[kind] != want {
 			t.Fatalf("%s expected %d in %v", kind, want, day)
 		}
 	}
-	if early := inspect(input, start.Add(39*time.Second)); early["final"] != 0 || early["action_ledger"] != 2 {
+	if early := inspect(input, start.Add(39*time.Second), map[string]bool{}); early["final"] != 0 || early["action_ledger"] != 2 {
 		t.Fatal(early)
 	}
 	a, _ := ComputeSourceIdentity(source.Mode, source.Repository, source.CheckoutID)
@@ -114,6 +125,8 @@ func TestObjectiveAcceptanceCost(t *testing.T) {
 	prior := "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
 	pass := Proof{Kind: "governance_receipt", CandidateSHA: head, ReceiptID: "final", Status: "passed"}
 	old := Proof{Kind: "governance_receipt", CandidateSHA: prior, ReceiptID: "prior", Status: "passed"}
+	retry := old
+	retry.ReceiptID = "retry"
 	for _, tc := range []struct {
 		name                                string
 		changes                             []change
@@ -123,7 +136,7 @@ func TestObjectiveAcceptanceCost(t *testing.T) {
 		wantActive                          *int
 	}{
 		{"single", []change{{15, minutes(6), false, []Proof{pass}}}, false, true, 15, 0, 0, minutes(6)},
-		{"split", []change{{5, minutes(2), true, []Proof{old}}, {7, minutes(3), false, []Proof{old}}, {8, minutes(4), false, []Proof{pass}}}, false, true, 20, 1, 2, minutes(9)},
+		{"split", []change{{5, minutes(2), true, []Proof{old}}, {7, minutes(3), false, []Proof{old, retry}}, {8, minutes(4), false, []Proof{pass}}}, false, true, 20, 1, 2, minutes(9)},
 		{"automated", []change{{15, nil, false, []Proof{pass}}}, false, true, 15, 0, 0, nil},
 		{"missing required reviewer", []change{{15, nil, false, []Proof{pass}}}, true, false, 15, 0, 0, nil},
 		{"stale", []change{{15, minutes(6), false, []Proof{old}}}, false, false, 15, 0, 0, minutes(6)},
@@ -131,6 +144,7 @@ func TestObjectiveAcceptanceCost(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			queue, active, returns, runs := 0, 0, 0, 0
 			complete := true
+			seen := map[string]bool{}
 			var final Proof
 			for _, pr := range tc.changes {
 				queue += pr.queueMinutes
@@ -143,6 +157,10 @@ func TestObjectiveAcceptanceCost(t *testing.T) {
 					returns++
 				}
 				for _, p := range pr.checks {
+					if seen[p.ReceiptID] {
+						continue
+					}
+					seen[p.ReceiptID] = true
 					runs++
 					final = p
 				}

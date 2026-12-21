@@ -41,6 +41,11 @@
       "id": "qualification",
       "summary": "Qualify activity and objective acceptance with synthetic fleet controls (#81)",
       "input_digest": "sha256:bda05bfa8a990cb6f61fd21f2a182774dffb31176ac9217ced7096454e921e52"
+    },
+    {
+      "id": "repeat",
+      "summary": "Distinguish duplicate receipts and replay a second checkout across sessions",
+      "input_digest": "sha256:00ddcb0679c8af6c1dca5ceed1487a9ef3bb87ee5168ebd190352347f8d63559"
     }
   ],
   "intents": {
@@ -129,8 +134,12 @@
         "Current claimed task and isolated work branch",
         "Use synthetic controls only and preserve missing measurements"
       ],
-      "artifact_hash": "sha256:87695c541ea99223e431449e32fb6b73e40ed196251e8064ae93807aee5098d4",
+      "artifact_hash": "sha256:1f961728d97c6690efc40c14398dc564d1c506d59b9c29fca9fc97fcf5b03f7f",
       "checks": [
+        {
+          "name": "initial-validation",
+          "status": "passed"
+        },
         {
           "name": "orientation",
           "status": "passed"
@@ -168,10 +177,17 @@
             "intent_id": "intent:change_01MACK25EZWFR297F7TZ290TS8",
             "kind": "trajectory_step_recorded",
             "sequence": 5
+          },
+          {
+            "detail": "trajectory:branch_01MACK25JGW2E57WSDJCNGJT8Y",
+            "event_id": "event:6",
+            "intent_id": "intent:change_01MACK25EZWFR297F7TZ290TS8",
+            "kind": "trajectory_step_recorded",
+            "sequence": 6
           }
         ],
         "knowledge_candidates": [],
-        "next_sequence": 5,
+        "next_sequence": 6,
         "schema_version": "1.1.0",
         "trajectories": {
           "branch_01MACK25JGW2E57WSDJCNGJT8Y": {
@@ -211,6 +227,22 @@
                 ],
                 "sequence": 5,
                 "validation_findings": []
+              },
+              {
+                "action": "trajectory.record",
+                "custody_event_id": "event:6",
+                "observations": [
+                  "internal/snapshot/fleet_activity_test.go",
+                  "31bdfab passed 201 checks. Independent review flagged duplicate proof and checkout coverage."
+                ],
+                "proof_refs": [
+                  "initial-validation"
+                ],
+                "scope": [
+                  "root"
+                ],
+                "sequence": 6,
+                "validation_findings": []
               }
             ]
           }
@@ -221,6 +253,7 @@
       ],
       "destination": "pull request",
       "evidence": [
+        "31bdfab passed 201 checks. Independent review flagged duplicate proof and checkout coverage.",
         "git diff --cached --check"
       ],
       "inspected_files": [
