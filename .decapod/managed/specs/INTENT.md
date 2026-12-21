@@ -1,5 +1,13 @@
 # Intent
 
+## Stabilization of Local Discovery, Lifecycle, Adapter Transport, Refresh Validation, Amnion Diagnostics, and Investigation Concurrency (#102-#107)
+
+- **Truthful local project discovery (#102):** Startup CLI logging (`cmd/darkmatter/main.go`), HTTP discovery responses (`internal/sqliteadapter/scanner.go`, `internal/server/server.go`), classic UI (`web/darkmatter-ui.js`), and the morphogenesis shell (`web/morphogenesis/workspace_substrate.js`, `web/morphogenesis/workspace_shell.js`) distinguish `missing_root`, `unreadable_root`, `empty`, and `partial_error` scans instead of collapsing all failures into a zero-repository first launch. Readable sibling projects stay accessible alongside broken entries, scanned paths and structured issues are disclosed without initializing or uploading anything, and users receive read-only `Choose folder` and `darkmatter --repo` recovery. Remote views continue redacting host filesystem paths.
+- **Browser back/forward cache restoration (#103):** `web/morphogenesis/renderer.js` preserves a restorable lifecycle across `pagehide`/`pageshow` (`persisted: true`) cycles, guaranteeing one active renderer, one shortcut registration, zero duplicate listeners, and session/repository revalidation before restoring private views while permanently tearing down on ordinary unload.
+- **Single injectable transport and strict refresh validation (#104, #105):** `web/morphogenesis/local_http_adapter.js` routes every HTTP call (reasoning, programs, investigations, and Amnion via `web/amnion-ui.js`) through the injected `fetchImpl` transport while preserving session headers, `?repo=` scoping, and `AbortSignal` cancellation. Observation refresh (`/api/sdlc/v1/refresh`) rejects non-JSON, empty, 204/205, or schema-incomplete success payloads, retains the last valid observation marked stale without advancing freshness, and offers explicit retry in the Extensions drawer.
+- **Actionable redacted Amnion failure recovery (#106):** Amnion routing, provider key setup, and dispatch paths surface structured errors (`session_expired`, `provider_rejected`, `service_unavailable`, `unknown_dispatch_outcome`) instead of `null`, never auto-repeat possibly accepted dispatches, and redact submitted API keys, auth headers, and raw prompt text from diagnostics.
+- **Race-safe investigation reopening (#107):** `web/morphogenesis/superstructure_controller.js` guards investigation reopen and repository switch awaits (and error paths) with monotonic generation tokens, abort controllers, navigation invalidation, and repository-access checks so late responses or errors from an earlier reopen never overwrite the active investigation.
+
 ## Local GitHub Sign-In Creates a Decapod Cloud Account
 
 A local Darkmatter user (Homebrew or desktop app) can click **Sign in with GitHub** and become a Decapod Cloud user without leaving the local workflow. Signing in creates or reuses the same Supabase Auth account that hosted Darkmatter uses, so one GitHub identity works in both and the user can switch between local and cloud Darkmatter freely. After sign-in Darkmatter synchronizes the GitHub username and profile metadata, the repositories of the GitHub account, and the repositories imported into the local estate. Local use without an account keeps working and stays offline; no network calls are made until the user signs in.
@@ -83,7 +91,7 @@ Transitions `web/darkmatter-ui.test.mjs` to admit the unified `Enable Darkmatter
 
 ## Codebase Contract Snapshot
 
-- Tracked significant codebase files: 348 across `.github/` (1), `README.md/` (1), `cmd/` (3), `desktop/` (1), `go.mod/` (1), `go.sum/` (1), `internal/` (274), `tests/` (2), `web/` (64)
+- Tracked significant codebase files: 355 across `.github/` (1), `README.md/` (1), `cmd/` (3), `desktop/` (1), `go.mod/` (1), `go.sum/` (1), `internal/` (275), `tests/` (2), `web/` (70)
 - Core modules: 0 | Workflows: 1 | Integration targets: 0
 <!-- decapod:codebase-contract:end -->
 
@@ -91,8 +99,8 @@ Transitions `web/darkmatter-ui.test.mjs` to admit the unified `Enable Darkmatter
 
 ## Codebase Attestation
 
-- Repository signal fingerprint: `5cf494b48a9e820a09e01ce6a1090a6e33e6d163a46e59f6a023f12a4fdd3c63`
-- Significant implementation surfaces: `.github/` (1 files), `README.md/` (1 files), `cmd/` (3 files), `desktop/` (1 files), `go.mod/` (1 files), `go.sum/` (1 files), `internal/` (274 files), `tests/` (2 files), `web/` (64 files)
+- Repository signal fingerprint: `c1c02e5c43961b8274b19bfbd6a553c2f3d264038464533c01419e91c88459ba`
+- Significant implementation surfaces: `.github/` (1 files), `README.md/` (1 files), `cmd/` (3 files), `desktop/` (1 files), `go.mod/` (1 files), `go.sum/` (1 files), `internal/` (275 files), `tests/` (2 files), `web/` (70 files)
 - Refreshed from the current codebase by `decapod rpc --op specs.refresh`
 <!-- decapod:codebase-attestation:end -->
 

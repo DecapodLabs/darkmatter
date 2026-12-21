@@ -29,6 +29,14 @@ func resolveCodebaseRepoRoot(r *http.Request, provider SnapshotProvider) (string
 	}
 	repoRoot, found := resolver.ResolveRepoRoot(repoID)
 	if !found || repoRoot == "" {
+		if isDefaultRepository(repoID) {
+			if dp, ok := provider.(DiscoveryProvider); ok {
+				report := dp.DiscoveryReport()
+				if strings.TrimSpace(report.Summary) != "" {
+					return "", false, http.StatusNotFound, "repository_not_found", report.Summary
+				}
+			}
+		}
 		return "", false, http.StatusNotFound, "repository_not_found", "Requested repository was not discovered."
 	}
 	return repoRoot, false, http.StatusOK, "", ""
@@ -333,6 +341,10 @@ func serveCodebaseEcosystem(w http.ResponseWriter, r *http.Request, provider Sna
 	if err != nil {
 		writeJSONError(w, http.StatusInternalServerError, "codebase_ecosystem_error", "Unable to build bounded ecosystem summary.")
 		return
+	}
+	if dp, ok := provider.(DiscoveryProvider); ok {
+		disc := dp.DiscoveryReport()
+		resp.Discovery = &disc
 	}
 	writeJSON(w, http.StatusOK, resp)
 }

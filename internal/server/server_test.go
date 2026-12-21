@@ -1714,3 +1714,241 @@ func TestSessionNativeAutonomousHealthAndPortfolioInbox(t *testing.T) {
 		}
 	}
 }
+
+func TestServerDiscoveryDistinguishesAbsentInaccessibleEmptyAndPartialFailure(t *testing.T) {
+	if os.Geteuid() == 0 {
+		t.Skip("root bypasses chmod 0000 permission checks")
+	}
+
+	seedGitDecapodRepo := func(t *testing.T, repoRoot string) {
+		t.Helper()
+		dataDir := filepath.Join(repoRoot, ".decapod", "data")
+		if err := os.MkdirAll(dataDir, 0o755); err != nil {
+			t.Fatal(err)
+		}
+		runGit := func(args ...string) {
+			t.Helper()
+			cmd := exec.Command("git", append([]string{"-C", repoRoot}, args...)...)
+			cmd.Env = append(os.Environ(),
+				"GIT_AUTHOR_NAME=Discovery Test",
+				"GIT_AUTHOR_EMAIL=disc@example.invalid",
+				"GIT_COMMITTER_NAME=Discovery Test",
+				"GIT_COMMITTER_EMAIL=disc@example.invalid",
+			)
+			if out, err := cmd.CombinedOutput(); err != nil {
+				t.Fatalf("git %v: %v\n%s", args, err, string(out))
+			}
+		}
+		runGit("init", "-b", "main")
+		if err := os.WriteFile(filepath.Join(repoRoot, "README.md"), []byte("# synthetic\n"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		runGit("add", "README.md")
+		runGit("commit", "-m", "seed repo")
+		db, err := sql.Open("sqlite", filepath.Join(dataDir, "decapod.db"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := db.Exec(`CREATE TABLE tasks (id TEXT PRIMARY KEY, title TEXT, status TEXT);
+			INSERT INTO tasks VALUES ('t1', 'Synthetic task', 'open');`); err != nil {
+			_ = db.Close()
+			t.Fatal(err)
+		}
+		if err := db.Close(); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	type discoveryPayload struct {
+		Status          string   `json:"status"`
+		ScannedPaths    []string `json:"scanned_paths"`
+		DiscoveredCount int      `json:"discovered_count"`
+		IssueCount      int      `json:"issue_count"`
+		Issues          []struct {
+			Scope   string `json:"scope"`
+			Code    string `json:"code"`
+			Path    string `json:"path"`
+			Entry   string `json:"entry"`
+			Message string `json:"message"`
+		} `json:"issues"`
+		Summary  string `json:"summary"`
+		Recovery struct {
+			ReadOnly         bool   `json:"read_only"`
+			AutoInitialize   bool   `json:"auto_initialize"`
+			AutoUpload       bool   `json:"auto_upload"`
+			ChooseFolderHint string `json:"choose_folder_hint"`
+			ExplicitRepoHint string `json:"explicit_repo_hint"`
+			ExplicitRepoCmd  string `json:"explicit_repo_cmd"`
+		} `json:"recovery"`
+		ReadOnly bool `json:"read_only"`
+	}
+
+	queryDiscovery := func(t *testing.T, scanDir string) (int, discoveryPayload, snapshot.Snapshot) {
+		t.Helper()
+		h := NewHandler(Options{
+			Provider: &MultiSQLiteProvider{ScanDirs: []string{scanDir}},
+		})
+		rec := httptest.NewRecorder()
+		h.ServeHTTP(rec, localRequest(http.MethodGet, "/api/v1/repositories", nil))
+		if rec.Code != http.StatusOK {
+			t.Fatalf("GET /api/v1/repositories = %d (%s)", rec.Code, rec.Body.String())
+		}
+		var reposResp struct {
+			Repositories []snapshot.RepositorySummary `json:"repositories"`
+			ReadOnly     bool                         `json:"read_only"`
+			Discovery    *discoveryPayload            `json:"discovery"`
+		}
+		if err := json.Unmarshal(rec.Body.Bytes(), &reposResp); err != nil {
+			t.Fatalf("decode /api/v1/repositories: %v", err)
+		}
+		if reposResp.Discovery == nil {
+			t.Fatalf("GET /api/v1/repositories omitted discovery diagnostics: %s", rec.Body.String())
+		}
+		recSnap := httptest.NewRecorder()
+		h.ServeHTTP(recSnap, localRequest(http.MethodGet, "/api/v1/snapshot", nil))
+		if recSnap.Code != http.StatusOK {
+			t.Fatalf("GET /api/v1/snapshot = %d (%s)", recSnap.Code, recSnap.Body.String())
+		}
+		var snap snapshot.Snapshot
+		if err := json.Unmarshal(recSnap.Body.Bytes(), &snap); err != nil {
+			t.Fatalf("decode /api/v1/snapshot: %v", err)
+		}
+		return len(reposResp.Repositories), *reposResp.Discovery, snap
+	}
+
+	t.Run("missing_root", func(t *testing.T) {
+		missing := filepath.Join(t.TempDir(), "absent-src")
+		n, disc, snap := queryDiscovery(t, missing)
+		if n != 0 || disc.Status != "missing_root" || disc.IssueCount != 1 {
+			t.Fatalf("missing_root got repos=%d disc=%+v", n, disc)
+		}
+		if len(disc.ScannedPaths) != 1 || disc.ScannedPaths[0] != missing {
+			t.Fatalf("expected scanned_paths=[%s], got %v", missing, disc.ScannedPaths)
+		}
+		if !disc.ReadOnly || !disc.Recovery.ReadOnly || disc.Recovery.AutoInitialize || disc.Recovery.AutoUpload {
+			t.Fatalf("discovery recovery must be strictly read-only: %+v", disc.Recovery)
+		}
+		if !strings.Contains(strings.ToLower(disc.Recovery.ChooseFolderHint), "choose") || !strings.Contains(disc.Recovery.ExplicitRepoHint, "--repo") {
+			t.Fatalf("expected Choose folder and --repo recovery hints: %+v", disc.Recovery)
+		}
+		if snap.Source.LocalState != snapshot.LocalSourceMissing {
+			t.Fatalf("snapshot local_state=%q, want %q", snap.Source.LocalState, snapshot.LocalSourceMissing)
+		}
+	})
+
+	t.Run("unreadable_root", func(t *testing.T) {
+		locked := filepath.Join(t.TempDir(), "locked-src")
+		if err := os.MkdirAll(locked, 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.Chmod(locked, 0o000); err != nil {
+			t.Fatal(err)
+		}
+		defer func() { _ = os.Chmod(locked, 0o755) }()
+
+		n, disc, snap := queryDiscovery(t, locked)
+		if n != 0 || disc.Status != "unreadable_root" || disc.IssueCount != 1 {
+			t.Fatalf("unreadable_root got repos=%d disc=%+v", n, disc)
+		}
+		if snap.Source.LocalState != snapshot.LocalSourceInaccessible {
+			t.Fatalf("snapshot local_state=%q, want %q", snap.Source.LocalState, snapshot.LocalSourceInaccessible)
+		}
+	})
+
+	t.Run("empty", func(t *testing.T) {
+		emptyDir := t.TempDir()
+		n, disc, snap := queryDiscovery(t, emptyDir)
+		if n != 0 || disc.Status != "empty" || disc.IssueCount != 0 {
+			t.Fatalf("empty got repos=%d disc=%+v", n, disc)
+		}
+		if snap.Source.LocalState != snapshot.LocalSourceEmptyScan {
+			t.Fatalf("snapshot local_state=%q, want %q", snap.Source.LocalState, snapshot.LocalSourceEmptyScan)
+		}
+	})
+
+	t.Run("partial_error", func(t *testing.T) {
+		mixed := t.TempDir()
+		seedGitDecapodRepo(t, filepath.Join(mixed, "readable-proj"))
+		broken := filepath.Join(mixed, "unreadable-proj")
+		if err := os.MkdirAll(broken, 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.Chmod(broken, 0o000); err != nil {
+			t.Fatal(err)
+		}
+		defer func() { _ = os.Chmod(broken, 0o755) }()
+
+		n, disc, snap := queryDiscovery(t, mixed)
+		if n != 1 || disc.Status != "partial_error" || disc.DiscoveredCount != 1 || disc.IssueCount != 1 {
+			t.Fatalf("partial_error got repos=%d disc=%+v", n, disc)
+		}
+		if len(disc.Issues) != 1 || disc.Issues[0].Scope != "entry" || disc.Issues[0].Entry != "unreadable-proj" {
+			t.Fatalf("expected structured entry issue for unreadable-proj, got %+v", disc.Issues)
+		}
+		if snap.Source.LocalState != snapshot.LocalSourceReady || snap.Source.Freshness != "live" {
+			t.Fatalf("readable project snapshot must remain live/ready on partial_error: %+v", snap.Source)
+		}
+		if snap.Source.Discovery == nil || snap.Source.Discovery.Status != snapshot.DiscoveryStatusPartialError {
+			t.Fatalf("readable project snapshot should attach partial_error discovery diagnostics: %+v", snap.Source.Discovery)
+		}
+
+		// Verify /api/v1/horizon, /api/v1/health, and /api/codebase/v1/ecosystem all surface partial_error cleanly.
+		h := NewHandler(Options{Provider: &MultiSQLiteProvider{ScanDirs: []string{mixed}}})
+		for _, ep := range []string{"/api/v1/horizon", "/api/v1/health", "/api/codebase/v1/ecosystem"} {
+			rec := httptest.NewRecorder()
+			h.ServeHTTP(rec, localRequest(http.MethodGet, ep, nil))
+			if rec.Code != http.StatusOK {
+				t.Fatalf("GET %s = %d (%s)", ep, rec.Code, rec.Body.String())
+			}
+			var body map[string]any
+			if err := json.Unmarshal(rec.Body.Bytes(), &body); err != nil {
+				t.Fatalf("decode %s: %v", ep, err)
+			}
+			d, _ := body["discovery"].(map[string]any)
+			if d == nil || d["status"] != "partial_error" {
+				t.Fatalf("GET %s missing partial_error discovery payload: %s", ep, rec.Body.String())
+			}
+		}
+
+		// Verify remote_view keeps the authorized readable repo AND never leaks local host scan paths.
+		mp := &MultiSQLiteProvider{ScanDirs: []string{mixed}}
+		repos, listErr := mp.ListRepositories(context.Background())
+		var scanErr *sqliteadapter.ScanError
+		if len(repos) != 1 || !errors.As(listErr, &scanErr) {
+			t.Fatalf("expected 1 readable repo with ScanError, got len=%d err=%v", len(repos), listErr)
+		}
+		const rvToken = "remote-view-token-discovery-partial-102"
+		rvAuth, err := NewRemoteViewAuthorizer(RemoteViewConfig{
+			SchemaVersion: RemoteViewSchemaVersion,
+			Enabled:       true,
+			OrgID:         "org-test",
+			AllowedHosts:  []string{"dm.example.com"},
+			Tokens: []RemoteViewTokenSpec{
+				{
+					TokenID:      "tok-102",
+					Token:        rvToken,
+					Principal:    "reviewer@example.invalid",
+					OrgID:        "org-test",
+					AllowedRepos: []string{repos[0].ID},
+					ExpiresAt:    time.Now().UTC().Add(time.Hour),
+				},
+			},
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		rh := NewHandler(Options{Provider: mp, RemoteView: rvAuth})
+		for _, ep := range []string{"/api/v1/repositories", "/api/v1/horizon", "/api/v1/health", "/api/v1/snapshot"} {
+			req := httptest.NewRequest(http.MethodGet, "https://dm.example.com"+ep, nil)
+			req.Header.Set("Authorization", "Bearer "+rvToken)
+			rec := httptest.NewRecorder()
+			rh.ServeHTTP(rec, req)
+			if rec.Code != http.StatusOK {
+				t.Fatalf("remote GET %s = %d (%s)", ep, rec.Code, rec.Body.String())
+			}
+			if strings.Contains(rec.Body.String(), mixed) || strings.Contains(rec.Body.String(), `"discovery"`) {
+				t.Fatalf("remote GET %s leaked host discovery paths: %s", ep, rec.Body.String())
+			}
+		}
+	})
+}

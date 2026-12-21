@@ -52,6 +52,36 @@ function truncate(str, max) {
   return s.length <= max ? s : s.slice(0, max - 1) + '…';
 }
 
+function escapeRegExpLiteral(str) {
+  return String(str || '').replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+export function redactAmnionSensitiveText(input, { apiKey = '', promptText = '', token = '' } = {}) {
+  let out = String(input ?? '');
+  if (!out) return '';
+  out = out.replace(/<[^>]{1,200}>/g, ' ').replace(/\s+/g, ' ').trim();
+
+  for (const [secret, replacement] of [
+    [apiKey, '[REDACTED_CREDENTIAL]'],
+    [token, '[REDACTED_TOKEN]'],
+    [promptText, '[REDACTED_PROMPT]'],
+  ]) {
+    const trimmed = String(secret || '').trim();
+    if (trimmed.length >= 4) {
+      out = out.replace(new RegExp(escapeRegExpLiteral(trimmed), 'gi'), replacement);
+    }
+  }
+
+  out = out
+    .replace(/\b(Bearer|Basic)\s+[A-Za-z0-9._~+/=-]{4,}/gi, '$1 [REDACTED]')
+    .replace(/\b(X-Amnion-Token|Authorization)\s*[:=]\s*[^\s,;]+/gi, '$1: [REDACTED]')
+    .replace(/\b(?:nvapi|sk-(?:proj-|ant-|or-v1-|live-|test-)?|gh[pousr]_|github_pat_|AIza|xox[baprs]-)[A-Za-z0-9._-]{6,}\b/g, '[REDACTED_KEY]')
+    .replace(/\b(api[_-]?key|access[_-]?token|refresh[_-]?token|session[_-]?token|secret|password)\s*[:=]\s*["']?[^\s"',;}{]+["']?/gi, '$1=[REDACTED]')
+    .replace(/"(?:prompt|user_prompt|raw_prompt|input_prompt)"\s*:\s*"[^"]*"/gi, '"prompt":"[REDACTED_PROMPT]"');
+
+  return out.length > 260 ? out.slice(0, 257) + '...' : out;
+}
+
 function normalizeStatusKey(raw) {
   const s = String(raw || '').toLowerCase().trim().replace(/[\s-]+/g, '_');
   if (s === 'autonomous_remediation' || s === 'auto_remediation' || s === 'automated_remediation' || s === 'remediating' || s === 'contract_transition' || s === 'autonomous_repair' || s === 'autonomous_work_in_progress' || s === 'autonomous_repair_possible') return 'autonomous_remediation';
@@ -808,8 +838,26 @@ export function createAmnionAdapter({ fetchImpl, basePath = '/api/amnion/v1', in
   const doFetch = fetchImpl || (typeof fetch === 'function' ? fetch.bind(globalThis) : null);
   let token = initialToken || '';
 
-  async function ensureSession(signal) {
-    if (token) return token;
+  async function ensureSession(signalOrOpts) {
+    let signal = undefined;
+    let forceRefresh = false;
+    if (signalOrOpts && typeof signalOrOpts === 'object') {
+      if ('signal' in signalOrOpts || 'forceRefresh' in signalOrOpts) {
+        signal = signalOrOpts.signal;
+        forceRefresh = Boolean(signalOrOpts.forceRefresh);
+      } else {
+        signal = signalOrOpts;
+      }
+    }
+    if (forceRefresh) token = '';
+    if (token) {
+      if (signal?.aborted) {
+        const err = new Error('The operation was aborted');
+        err.name = 'AbortError';
+        throw err;
+      }
+      return token;
+    }
     if (!doFetch) throw new Error('Fetch API unavailable');
     const resp = await doFetch(basePath + '/session', {
       method: 'GET',
@@ -820,14 +868,21 @@ export function createAmnionAdapter({ fetchImpl, basePath = '/api/amnion/v1', in
     if (!resp.ok) {
       const err = new Error('Amnion session unavailable (HTTP ' + resp.status + ')');
       err.status = resp.status;
+      err.code = resp.status === 401 || resp.status === 403 ? 'session_expired' : 'service_unavailable';
       throw err;
     }
     const body = await resp.json();
     if (!body || !body.token) {
-      throw new Error('Amnion session returned no token');
+      const err = new Error('Amnion session returned no token');
+      err.code = 'session_expired';
+      throw err;
     }
     token = String(body.token);
     return token;
+  }
+
+  function clearSession() {
+    token = '';
   }
 
   async function requestJSON(method, path, { body, signal } = {}) {
@@ -859,8 +914,22 @@ export function createAmnionAdapter({ fetchImpl, basePath = '/api/amnion/v1', in
       }
     }
     if (!resp.ok) {
-      const msg = (parsed && (parsed.message || parsed.error)) || ('HTTP ' + resp.status);
-      const err = new Error(String(msg));
+      const rawErrCode = String((parsed && (parsed.code || parsed.error)) || '').toLowerCase();
+      if (resp.status === 401 && (rawErrCode === 'unauthorized' || /x-amnion-token/i.test(String(parsed?.message || '')))) {
+        clearSession();
+      }
+      const redactCtx = {
+        apiKey: body && typeof body === 'object' ? String(body.api_key || body.key || '') : '',
+        promptText: body && typeof body === 'object' ? String(body.prompt || body.intent || body.message || '') : '',
+        token: tok,
+      };
+      if (parsed && typeof parsed === 'object') {
+        if (typeof parsed.message === 'string') parsed.message = redactAmnionSensitiveText(parsed.message, redactCtx);
+        if (typeof parsed.raw === 'string') parsed.raw = redactAmnionSensitiveText(parsed.raw, redactCtx);
+        if (typeof parsed.detail === 'string') parsed.detail = redactAmnionSensitiveText(parsed.detail, redactCtx);
+      }
+      const rawMsg = (parsed && (parsed.message || parsed.error)) || ('HTTP ' + resp.status);
+      const err = new Error(redactAmnionSensitiveText(String(rawMsg), redactCtx));
       err.status = resp.status;
       err.payload = parsed;
       throw err;
@@ -872,6 +941,12 @@ export function createAmnionAdapter({ fetchImpl, basePath = '/api/amnion/v1', in
     async bootstrap({ signal } = {}) {
       await ensureSession(signal);
       return true;
+    },
+    ensureSession(opts = {}) {
+      return ensureSession(opts);
+    },
+    clearSession() {
+      clearSession();
     },
     getStatus({ signal } = {}) {
       return requestJSON('GET', '/status', { signal });
@@ -1987,7 +2062,9 @@ export function mountAmnionPanel(container, opts = {}) {
     } catch (err) {
       if (!isCurrentRepository(repositoryEpoch)) return;
       state.newIntentSubmitting = false;
-      state.actionError = (err && err.message) ? String(err.message) : 'Failed to create intent';
+      state.actionError = (err && err.message)
+        ? redactAmnionSensitiveText(err.message, { promptText: prompt })
+        : 'Failed to create intent';
       render();
     }
   }
@@ -2023,7 +2100,9 @@ export function mountAmnionPanel(container, opts = {}) {
     } catch (err) {
       if (!isCurrentRepository(repositoryEpoch)) return;
       state.messageSending = false;
-      state.actionError = (err && err.message) ? String(err.message) : 'Failed to send message';
+      state.actionError = (err && err.message)
+        ? redactAmnionSensitiveText(err.message, { promptText: text })
+        : 'Failed to send message';
       render();
     }
   }
@@ -2045,7 +2124,9 @@ export function mountAmnionPanel(container, opts = {}) {
       if (current()) {
         state.runControl = null;
         if (state.selectedRunId === runId) {
-          state.actionError = (err && err.message) ? String(err.message) : ('Failed to ' + action + ' run');
+          state.actionError = (err && err.message)
+            ? redactAmnionSensitiveText(err.message)
+            : ('Failed to ' + action + ' run');
         }
         render();
       }

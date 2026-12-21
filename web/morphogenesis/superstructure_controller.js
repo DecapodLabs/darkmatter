@@ -1456,6 +1456,7 @@ export function mountSuperstructure({ rootEl, adapter, initialOptions = {} } = {
     cloudConnected: false,
     cloudDetail: '',
     repositories: [],
+    repositoriesLoaded: false,
     selectedRepoId: opts.repo || urlParams.get('repo') || '',
     perspective: initialPersp,
     design: 'mineral_manifold',
@@ -1565,6 +1566,7 @@ export function mountSuperstructure({ rootEl, adapter, initialOptions = {} } = {
     metricsStratum: (opts.stratum || urlParams.get('stratum')) === 'full_graph' ? 'full_graph' : 'code_graph',
     quantitativeMetrics: null,
     meshEpoch: createEpochGuard(),
+    repoSwitchEpoch: createEpochGuard(),
     metricsEpoch: createEpochGuard(),
     spatialQueryEpoch: createEpochGuard(),
     spatialQueryActiveId: '',
@@ -1572,6 +1574,8 @@ export function mountSuperstructure({ rootEl, adapter, initialOptions = {} } = {
     spatialQueryAnswer: null,
     spatialQueryError: '',
     reasoningEpoch: createEpochGuard(),
+    investigationReopenGen: 0,
+    investigationReopenAbort: null,
     reasoningHistory: createReasoningHistory(null),
     reasoningResult: null,
     reasoningLoading: false,
@@ -2418,11 +2422,14 @@ export function mountSuperstructure({ rootEl, adapter, initialOptions = {} } = {
     };
   }
 
-  async function applyReasoningExpr(expr, { recordHistory = true, openAmnion = false, keepInvestigation = false } = {}) {
+  async function applyReasoningExpr(expr, { recordHistory = true, openAmnion = false, keepInvestigation = false, fromInvestigationReopen = false } = {}) {
     const check = validateReasoningExpr(expr);
     if (!check.ok) {
       setRibbonStatus(`Invalid query: ${check.error || 'malformed AST'}`);
       return null;
+    }
+    if (!keepInvestigation && !fromInvestigationReopen) {
+      invalidateInvestigationReopen('new_reasoning_query');
     }
     if (!keepInvestigation) {
       app.activeInvestigation = null;
@@ -2474,6 +2481,7 @@ export function mountSuperstructure({ rootEl, adapter, initialOptions = {} } = {
   }
 
   function clearReasoning({ hideRibbon = false } = {}) {
+    invalidateInvestigationReopen('clear_reasoning');
     app.reasoningEpoch.invalidate();
     app.reasoningHistory = createReasoningHistory(null);
     app.reasoningResult = null;
@@ -2698,28 +2706,104 @@ export function mountSuperstructure({ rootEl, adapter, initialOptions = {} } = {
     return localExp;
   }
 
+  function invalidateInvestigationReopen(reason = 'superseded') {
+    app.investigationReopenGen += 1;
+    if (app.investigationReopenAbort) {
+      try { app.investigationReopenAbort.abort(reason); } catch (_) {}
+      app.investigationReopenAbort = null;
+    }
+  }
+
+  function isInvestigationReopenCurrent(gen, adapterRef) {
+    return !unmounted && gen === app.investigationReopenGen && activeAdapter === adapterRef;
+  }
+
+  function isRepoAuthorizedForReopen(repoId) {
+    const target = String(repoId || '').trim();
+    if (!target || target === 'default') return true;
+    if (!app.repositoriesLoaded) return true;
+    return app.repositories.some((r) => String(r?.id || r?.repo_key || r?.repo_id || '').trim() === target);
+  }
+
   async function reopenSavedInvestigation(id) {
     const invApi = activeAdapter?.investigations;
     if (!id || !invApi || invApi.mode === 'disabled' || typeof invApi.reopen !== 'function') return null;
+
+    invalidateInvestigationReopen('superseded_by_reopen');
+    const reopenGen = app.investigationReopenGen;
+    const adapterRef = activeAdapter;
+    const reopenAbort = new AbortController();
+    app.investigationReopenAbort = reopenAbort;
+    const onDataAbort = () => {
+      try { reopenAbort.abort('data_abort'); } catch (_) {}
+    };
+    if (dataAbort.signal.aborted) {
+      reopenAbort.abort('data_abort');
+    } else {
+      dataAbort.signal.addEventListener('abort', onDataAbort, { once: true });
+    }
+
     try {
-      const data = await invApi.reopen(id, { signal: dataAbort.signal });
-      if (unmounted) return null;
+      const data = await invApi.reopen(id, { signal: reopenAbort.signal });
+      if (!isInvestigationReopenCurrent(reopenGen, adapterRef) || reopenAbort.signal.aborted) return null;
       if (data?.status === 403 || data?.code === 'unauthorized_repo' || data?.reproduction_status === 'unauthorized_repo') {
+        app.activeInvestigation = null;
         app.investigationVerification = { tone: 'err', label: 'Unauthorized Repo' };
         renderReasoningRibbon();
         return data;
       }
       if (data?.status === 404 || data?.code === 'subject_unavailable' || data?.reproduction_status === 'subject_unavailable') {
+        app.activeInvestigation = null;
         app.investigationVerification = { tone: 'warn', label: 'Subject Unavailable' };
         renderReasoningRibbon();
         return data;
       }
       const inv = data?.investigation || data;
-      const invRepo = inv?.repository || inv?.repo_id || '';
-      if (invRepo && invRepo !== app.selectedRepoId) {
-        await switchRepository(invRepo, { preserveInvestigation: true });
+      const invRepo = String(inv?.repository || inv?.repo_id || '').trim();
+      if (invRepo && !isRepoAuthorizedForReopen(invRepo)) {
+        app.activeInvestigation = null;
+        app.investigationVerification = { tone: 'err', label: 'Unauthorized Repo' };
+        renderReasoningRibbon();
+        return { status: 403, code: 'unauthorized_repo', reproduction_status: 'unauthorized_repo' };
       }
+
+      const targetRev = String(inv?.rev || '').trim();
+      const targetCompare = String(inv?.compare_rev || '').trim();
+      if (invRepo && invRepo !== app.selectedRepoId) {
+        const switched = await switchRepository(invRepo, {
+          preserveInvestigation: true,
+          rev: targetRev || 'HEAD',
+          compare: targetCompare,
+        });
+        if (!isInvestigationReopenCurrent(reopenGen, adapterRef) || reopenAbort.signal.aborted || switched === null) {
+          return null;
+        }
+        if (!isRepoAuthorizedForReopen(invRepo)) {
+          app.activeInvestigation = null;
+          app.investigationVerification = { tone: 'err', label: 'Unauthorized Repo' };
+          renderReasoningRibbon();
+          return null;
+        }
+      } else if (
+        targetRev
+        && app.perspective === 'codebase'
+        && typeof activeAdapter.fetchCodebaseMesh === 'function'
+        && (targetRev !== app.codebaseRev || targetCompare !== app.codebaseCompare)
+      ) {
+        const loadedScene = await loadCodebaseMeshAtRev(targetRev, targetCompare, {
+          refitCamera: false,
+          skipReasoningReeval: true,
+          fromInvestigationReopen: true,
+        });
+        if (!isInvestigationReopenCurrent(reopenGen, adapterRef) || reopenAbort.signal.aborted || loadedScene === null) {
+          return null;
+        }
+      }
+
+      if (!isInvestigationReopenCurrent(reopenGen, adapterRef) || reopenAbort.signal.aborted) return null;
+
       app.activeInvestigation = inv;
+      setRibbonStatus('');
       const shortRev = String(inv?.rev || 'HEAD').slice(0, 7);
       const staleHead = Boolean(data?.stale_against_head || data?.head_freshness_status === 'stale_against_head' || data?.reproduction_status === 'stale_against_head');
       const exactMatch = data?.reproduced !== false && data?.verified_exact_match !== false && data?.reproduction_status !== 'drifted';
@@ -2733,20 +2817,36 @@ export function mountSuperstructure({ rootEl, adapter, initialOptions = {} } = {
         app.investigationVerification = { tone: 'warn', label: `Reopened @ ${shortRev} (drift detected)` };
       }
       if (inv?.expr) {
-        await applyReasoningExpr(inv.expr, { recordHistory: true, keepInvestigation: true });
+        await applyReasoningExpr(inv.expr, { recordHistory: true, keepInvestigation: true, fromInvestigationReopen: true });
+        if (!isInvestigationReopenCurrent(reopenGen, adapterRef) || reopenAbort.signal.aborted) return null;
       }
+      const focusCid = String(inv?.selected_canonical_id || inv?.focus_canonical_id || '').trim();
+      if (focusCid && app.entityByID.has(focusCid)) {
+        selectCanonicalID(focusCid, { openInspector: false, showPopover: false, flyCamera: false });
+      }
+      app.reasoningRibbonVisible = true;
       app.savedPopoverOpen = false;
+      syncUrlHash();
       renderReasoningRibbon();
       return data;
     } catch (err) {
+      if (!isInvestigationReopenCurrent(reopenGen, adapterRef) || reopenAbort.signal.aborted || err?.name === 'AbortError') {
+        return null;
+      }
       setRibbonStatus(`Reopen failed: ${err?.message || 'error'}`);
       return null;
+    } finally {
+      dataAbort.signal.removeEventListener('abort', onDataAbort);
+      if (app.investigationReopenAbort === reopenAbort) {
+        app.investigationReopenAbort = null;
+      }
     }
   }
 
   async function deleteSavedInvestigation(id) {
     const invApi = activeAdapter?.investigations;
     if (!id || !invApi || typeof invApi.remove !== 'function') return false;
+    invalidateInvestigationReopen('delete_investigation');
     try {
       await invApi.remove(id, { signal: dataAbort.signal });
       const curId = app.activeInvestigation?.investigation_id || app.activeInvestigation?.id || '';
@@ -3008,6 +3108,7 @@ export function mountSuperstructure({ rootEl, adapter, initialOptions = {} } = {
       const body = await activeAdapter.fetchRepositories({ signal: dataAbort.signal });
       if (unmounted) return [];
       app.repositories = Array.isArray(body) ? body : (Array.isArray(body?.repositories) ? body.repositories : []);
+      app.repositoriesLoaded = true;
       if (!app.selectedRepoId && app.repositories.length > 0) app.selectedRepoId = app.repositories[0].id;
       renderRepoMenu();
       return app.repositories;
@@ -3075,9 +3176,12 @@ export function mountSuperstructure({ rootEl, adapter, initialOptions = {} } = {
     }
   }
 
-  async function loadCodebaseMeshAtRev(rev, compare = '', { refitCamera = false, skipReasoningReeval = false } = {}) {
+  async function loadCodebaseMeshAtRev(rev, compare = '', { refitCamera = false, skipReasoningReeval = false, fromInvestigationReopen = false } = {}) {
     if (typeof activeAdapter.fetchCodebaseMesh !== 'function') return null;
     const t0 = typeof performance !== 'undefined' ? performance.now() : Date.now();
+    if (!fromInvestigationReopen && !skipReasoningReeval) {
+      invalidateInvestigationReopen('load_revision');
+    }
     const epoch = app.meshEpoch.next();
     app.codebaseRev = rev || 'HEAD';
     app.codebaseCompare = compare || '';
@@ -3154,7 +3258,7 @@ export function mountSuperstructure({ rootEl, adapter, initialOptions = {} } = {
     return app.scene;
   }
 
-  async function loadCodebasePerspective({ refitCamera = false } = {}) {
+  async function loadCodebasePerspective({ refitCamera = false, skipReasoningReeval = false, fromInvestigationReopen = false, switchEpoch = null } = {}) {
     if (typeof activeAdapter.fetchCodebaseHistory === 'function') {
       try {
         const hist = await activeAdapter.fetchCodebaseHistory({
@@ -3162,19 +3266,24 @@ export function mountSuperstructure({ rootEl, adapter, initialOptions = {} } = {
           pinnedHead: urlParams.get('pinned_head') || '',
           signal: dataAbort.signal,
         });
-        if (unmounted) return null;
+        if (unmounted || (switchEpoch !== null && !app.repoSwitchEpoch.isCurrent(switchEpoch))) return null;
         app.codebaseHistory = hist || null;
         syncCodebaseSlider();
       } catch (_) {}
     }
-    return loadCodebaseMeshAtRev(app.codebaseRev || 'HEAD', app.codebaseCompare, { refitCamera });
+    if (unmounted || (switchEpoch !== null && !app.repoSwitchEpoch.isCurrent(switchEpoch))) return null;
+    return loadCodebaseMeshAtRev(app.codebaseRev || 'HEAD', app.codebaseCompare, {
+      refitCamera,
+      skipReasoningReeval,
+      fromInvestigationReopen,
+    });
   }
 
-  async function loadGovernancePerspective({ refitCamera = false, preserveSelection = true } = {}) {
+  async function loadGovernancePerspective({ refitCamera = false, preserveSelection = true, switchEpoch = null } = {}) {
     if (typeof activeAdapter.fetchGovernanceScene !== 'function') return null;
     const t0 = typeof performance !== 'undefined' ? performance.now() : Date.now();
     const sc = await activeAdapter.fetchGovernanceScene({ repoId: app.selectedRepoId, signal: dataAbort.signal });
-    if (unmounted || !sc) return null;
+    if (unmounted || !sc || (switchEpoch !== null && !app.repoSwitchEpoch.isCurrent(switchEpoch))) return null;
     app.govScene = sc;
     app.scene = sc;
     rebuildSceneIndices();
@@ -3297,6 +3406,7 @@ export function mountSuperstructure({ rootEl, adapter, initialOptions = {} } = {
 
 
   async function enterEcosystemScale() {
+    invalidateInvestigationReopen('enter_ecosystem');
     if (typeof activeAdapter.fetchEcosystem !== 'function') return null;
     app.ecosystem.loading = true;
     try {
@@ -3317,6 +3427,7 @@ export function mountSuperstructure({ rootEl, adapter, initialOptions = {} } = {
   }
 
   async function exitEcosystemScale(targetRepoId = '') {
+    invalidateInvestigationReopen('exit_ecosystem');
     app.ecosystem.active = false;
     if (app.gpuEngine && app.ecosystem.data && typeof app.gpuEngine.setEcosystemData === 'function') {
       app.gpuEngine.setEcosystemData(app.ecosystem.data, { active: false, selectedRepoId: targetRepoId || app.selectedRepoId, frameCamera: false });
@@ -3331,6 +3442,7 @@ export function mountSuperstructure({ rootEl, adapter, initialOptions = {} } = {
   }
 
   async function openSpacetimeForComponent(compId, { canonicalId = null, openInspector = true } = {}) {
+    invalidateInvestigationReopen('open_spacetime');
     if (!compId || typeof activeAdapter.fetchCodebaseTrajectory !== 'function') return null;
     app.spacetime.loading = true;
     try {
@@ -3362,6 +3474,7 @@ export function mountSuperstructure({ rootEl, adapter, initialOptions = {} } = {
   }
 
   async function openGovernanceSpacetime(canonicalId, { openInspector = true } = {}) {
+    invalidateInvestigationReopen('open_spacetime');
     if (!canonicalId || typeof activeAdapter.fetchGovernanceTrajectory !== 'function') return null;
     app.spacetime.loading = true;
     try {
@@ -3421,6 +3534,7 @@ export function mountSuperstructure({ rootEl, adapter, initialOptions = {} } = {
   async function setPerspective(nextPersp) {
     const p = nextPersp === 'governance' ? 'governance' : 'codebase';
     if (app.perspective === p && app.scene) return;
+    invalidateInvestigationReopen('perspective_change');
     app.perspective = p;
     hideObjectPopover();
     syncControlsUI();
@@ -5200,7 +5314,11 @@ export function mountSuperstructure({ rootEl, adapter, initialOptions = {} } = {
     } catch (_) {}
   }
 
-  async function switchRepository(repoId, { preserveInvestigation = false } = {}) {
+  async function switchRepository(repoId, { preserveInvestigation = false, rev = 'HEAD', compare = '' } = {}) {
+    if (!preserveInvestigation) {
+      invalidateInvestigationReopen('switch_repository');
+    }
+    const switchEpoch = app.repoSwitchEpoch.next();
     stopPlayback();
     closeSpacetime({ restoreCamera: false });
     hideObjectPopover();
@@ -5221,8 +5339,8 @@ export function mountSuperstructure({ rootEl, adapter, initialOptions = {} } = {
     if (app.gpuEngine && typeof app.gpuEngine.setComponentDetail === 'function') {
       app.gpuEngine.setComponentDetail(null, null);
     }
-    app.codebaseRev = 'HEAD';
-    app.codebaseCompare = '';
+    app.codebaseRev = rev || 'HEAD';
+    app.codebaseCompare = compare || '';
     app.pinnedBaseline = null;
     app.quantitativeMetrics = null;
     app.spatialQueryAnswer = null;
@@ -5238,10 +5356,23 @@ export function mountSuperstructure({ rootEl, adapter, initialOptions = {} } = {
       app.amnionPanel.setRepository(app.selectedRepoId || 'default');
     }
     renderRepoMenu();
-    if (app.perspective === 'codebase') await loadCodebasePerspective({ refitCamera: !preserveInvestigation });
-    else await loadGovernancePerspective({ refitCamera: !preserveInvestigation, preserveSelection: false });
+    const loaded = app.perspective === 'codebase'
+      ? await loadCodebasePerspective({
+        refitCamera: !preserveInvestigation,
+        skipReasoningReeval: preserveInvestigation,
+        fromInvestigationReopen: preserveInvestigation,
+        switchEpoch,
+      })
+      : await loadGovernancePerspective({
+        refitCamera: !preserveInvestigation,
+        preserveSelection: false,
+        switchEpoch,
+      });
+    if (!app.repoSwitchEpoch.isCurrent(switchEpoch) || unmounted || loaded === null) return null;
     await fetchSupervisoryReentry();
+    if (!app.repoSwitchEpoch.isCurrent(switchEpoch) || unmounted) return null;
     subscribeAdapterEvents();
+    return true;
   }
 
 
@@ -5385,6 +5516,7 @@ export function mountSuperstructure({ rootEl, adapter, initialOptions = {} } = {
   });
   addListener(rrClearBtn, 'click', () => clearReasoning());
   addListener(rrCloseBtn, 'click', () => {
+    invalidateInvestigationReopen('close_ribbon');
     app.reasoningRibbonVisible = false;
     app.savedPopoverOpen = false;
     app.saveRowOpen = false;
@@ -5752,6 +5884,7 @@ export function mountSuperstructure({ rootEl, adapter, initialOptions = {} } = {
     if (patch.health !== undefined) app.health = patch.health;
     if (Array.isArray(patch.repositories)) {
       app.repositories = patch.repositories;
+      app.repositoriesLoaded = true;
       if (!app.selectedRepoId && app.repositories.length > 0) app.selectedRepoId = app.repositories[0].id;
       renderRepoMenu();
     }
@@ -5903,9 +6036,11 @@ export function mountSuperstructure({ rootEl, adapter, initialOptions = {} } = {
 
     if (workspaceHost) mountWorkspaceSurface(null, '');
 
+    invalidateInvestigationReopen(reason);
     dataAbort.abort(reason);
     dataAbort = new AbortController();
     app.meshEpoch.invalidate();
+    app.repoSwitchEpoch.invalidate();
     app.metricsEpoch.invalidate();
     app.spatialQueryEpoch.invalidate();
     app.reasoningEpoch.invalidate();
@@ -5919,6 +6054,7 @@ export function mountSuperstructure({ rootEl, adapter, initialOptions = {} } = {
 
 
     app.repositories = [];
+    app.repositoriesLoaded = false;
     app.selectedRepoId = '';
     app.health = null;
     app.scene = null;
@@ -6083,6 +6219,8 @@ export function mountSuperstructure({ rootEl, adapter, initialOptions = {} } = {
   function unmount() {
     if (unmounted) return;
     unmounted = true;
+    invalidateInvestigationReopen('unmount');
+    app.repoSwitchEpoch.invalidate();
     mountAbort.abort('unmount');
     dataAbort.abort('unmount');
     if (typeof unsubscribeEvents === 'function') {
@@ -6215,6 +6353,8 @@ export function mountSuperstructure({ rootEl, adapter, initialOptions = {} } = {
       return app.reasoningRibbonVisible;
     },
     setReasoningExpr(expr, o) { return applyReasoningExpr(expr, o || {}); },
+    reopenInvestigation(id) { return reopenSavedInvestigation(id); },
+    getRibbonStatus() { return app.rrStatusText; },
     clearReasoning(o) { clearReasoning(o || {}); },
     selectEntity(cid, o) { selectCanonicalID(cid, o || { openInspector: false, showPopover: true }); },
     openDrawer(tab) { openDrawer(tab); },

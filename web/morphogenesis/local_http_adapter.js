@@ -1,16 +1,397 @@
-import { createAmnionAdapter, mountAmnionPanel as mountLocalAmnionPanel } from '../amnion-ui.js';
+import { createAmnionAdapter, mountAmnionPanel as mountLocalAmnionPanel, redactAmnionSensitiveText } from '../amnion-ui.js';
 
 export const LOCAL_HTTP_ADAPTER_ID = 'local_desktop_http';
+
+const SDLC_OBSERVATION_SCHEMA_VERSION = 'darkmatter.sdlc_observation.v1';
+const VALID_SDLC_HEALTH_STATES = new Set([
+  'active_fresh',
+  'configured',
+  'unconfigured',
+  'stale',
+  'degraded',
+  'rate_limited',
+  'auth_expired',
+  'disabled',
+  'unsupported_in_mode',
+]);
+
+function readResponseHeader(resp, headerName) {
+  if (!resp || !resp.headers) return '';
+  if (typeof resp.headers.get === 'function') {
+    return String(resp.headers.get(headerName) || '');
+  }
+  const target = String(headerName || '').toLowerCase();
+  for (const [k, v] of Object.entries(resp.headers)) {
+    if (String(k).toLowerCase() === target) return String(v || '');
+  }
+  return '';
+}
+
+function isJsonContentType(contentType) {
+  const ct = String(contentType || '').trim().toLowerCase();
+  if (!ct) return true;
+  return /\bapplication\/(?:[a-z0-9.+-]+\+)?json\b/.test(ct);
+}
+
+function validateSDLCObservationContract(data) {
+  const missing = [];
+  const errors = [];
+  if (!data || typeof data !== 'object' || Array.isArray(data)) {
+    return { ok: false, code: 'invalid_payload_type', missing: ['observation_object'], errors: ['Observation payload must be a JSON object.'] };
+  }
+  if (data.schema_version !== SDLC_OBSERVATION_SCHEMA_VERSION) {
+    missing.push('schema_version');
+    errors.push(`schema_version must equal ${SDLC_OBSERVATION_SCHEMA_VERSION}`);
+  }
+  if (data.read_only !== true) {
+    missing.push('read_only');
+    errors.push('read_only must be true');
+  }
+  if (data.grants_readiness !== false) {
+    missing.push('grants_readiness');
+    errors.push('grants_readiness must be false');
+  }
+  if (typeof data.observed_at !== 'string' || !data.observed_at.trim() || !Number.isFinite(Date.parse(data.observed_at))) {
+    missing.push('observed_at');
+    errors.push('observed_at must be a valid ISO-8601 timestamp');
+  }
+  if (!data.anchor || typeof data.anchor !== 'object' || Array.isArray(data.anchor) || typeof data.anchor.repo_id !== 'string' || !data.anchor.repo_id.trim()) {
+    missing.push('anchor.repo_id');
+    errors.push('anchor.repo_id must be a non-empty string');
+  }
+  if (typeof data.health !== 'string' || !VALID_SDLC_HEALTH_STATES.has(data.health)) {
+    missing.push('health');
+    errors.push('health must be a valid SDLC health state');
+  }
+  for (const arrField of ['extensions', 'iac_locations', 'ci_runs', 'runtime_deployments', 'telemetry_signals', 'correlations']) {
+    if (!Array.isArray(data[arrField])) {
+      missing.push(arrField);
+      errors.push(`${arrField} must be an array`);
+    }
+  }
+  if (!data.summary || typeof data.summary !== 'object' || Array.isArray(data.summary)) {
+    missing.push('summary');
+    errors.push('summary must be an object');
+  }
+  if (missing.length > 0) {
+    return { ok: false, code: 'invalid_observation_contract', missing, errors };
+  }
+  return { ok: true, code: '', missing: [], errors: [] };
+}
 
 export function createLocalHttpAdapter({ baseUrl = '', fetchImpl = null } = {}) {
   const prefix = String(baseUrl || '').replace(/\/+$/, '');
   const doFetch = typeof fetchImpl === 'function' ? fetchImpl : (...args) => globalThis.fetch(...args);
+  const lastKnownSDLCObservations = new Map();
   let sharedAmnionAdapter = null;
   function getAmnionAdapter() {
     if (!sharedAmnionAdapter) {
-      sharedAmnionAdapter = createAmnionAdapter({ basePath: `${prefix}/api/amnion/v1` });
+      sharedAmnionAdapter = createAmnionAdapter({ fetchImpl: doFetch, basePath: `${prefix}/api/amnion/v1` });
     }
     return sharedAmnionAdapter;
+  }
+
+  async function resolveOptionalSessionToken(signal) {
+    try {
+      const amn = getAmnionAdapter();
+      const tok = typeof amn.ensureSession === 'function'
+        ? await amn.ensureSession({ signal })
+        : '';
+      return String(tok || '');
+    } catch (err) {
+      if (err?.name === 'AbortError' || signal?.aborted) throw err;
+      return '';
+    }
+  }
+
+  const AMNION_PROVIDER_ERROR_CODES = new Set([
+    'auth_required',
+    'invalid_api_key',
+    'missing_api_key',
+    'provider_rejected',
+    'provider_key_replacement_required',
+    'invalid_provider_url',
+    'invalid_provider_revision',
+    'provider_configuration_changed',
+    'capability_mismatch',
+    'quota_exhausted',
+    'rate_limited',
+  ]);
+
+  const AMNION_SERVICE_ERROR_CODES = new Set([
+    'runtime_unavailable',
+    'provider_unavailable',
+    'pincher_unreachable',
+    'pincher_read_failed',
+    'service_unavailable',
+    'runtime_protocol_incompatible',
+  ]);
+
+  async function callAmnionEndpoint({
+    operation,
+    method = 'GET',
+    path,
+    params = null,
+    body = undefined,
+    signal = undefined,
+    isDispatch = false,
+  }) {
+    const amn = getAmnionAdapter();
+    const redactCtx = {
+      apiKey: body && typeof body === 'object' ? String(body.api_key || body.key || '') : '',
+      promptText: body && typeof body === 'object' ? String(body.prompt || body.intent || body.message || '') : '',
+      token: '',
+    };
+
+    let token = '';
+    try {
+      token = typeof amn?.ensureSession === 'function' ? await amn.ensureSession({ signal }) : '';
+    } catch (err) {
+      if (err?.name === 'AbortError' || signal?.aborted) throw err;
+      const st = Number(err?.status || 0);
+      if (st === 502 || st === 503 || st === 504 || err?.code === 'service_unavailable' || (st === 0 && err?.code !== 'session_expired')) {
+        return {
+          ok: false,
+          status: st,
+          category: 'service_unavailable',
+          code: 'service_unavailable',
+          error: 'Local Amnion service is unavailable.',
+          message: 'Unable to reach the local Amnion bridge before sending the request.',
+          guidance: 'Verify local Darkmatter is running and try again.',
+          action: 'retry',
+          retryable: true,
+          auto_retry_safe: false,
+          may_have_been_accepted: false,
+        };
+      }
+      amn?.clearSession?.();
+      return {
+        ok: false,
+        status: st || 401,
+        category: 'session_expired',
+        code: 'session_expired',
+        error: 'Amnion session missing or expired.',
+        message: 'Local Amnion session could not be established or has expired.',
+        guidance: 'Refresh the local Amnion session or reload Darkmatter and try again.',
+        action: 'refresh_session',
+        retryable: true,
+        auto_retry_safe: false,
+        may_have_been_accepted: false,
+      };
+    }
+
+    if (!token) {
+      amn?.clearSession?.();
+      return {
+        ok: false,
+        status: 401,
+        category: 'session_expired',
+        code: 'session_expired',
+        error: 'Amnion session missing or expired.',
+        message: 'Local Amnion session token is missing.',
+        guidance: 'Refresh the local Amnion session and try again.',
+        action: 'refresh_session',
+        retryable: true,
+        auto_retry_safe: false,
+        may_have_been_accepted: false,
+      };
+    }
+    redactCtx.token = token;
+
+    const headers = { 'X-Amnion-Token': token };
+    const init = {
+      method,
+      cache: 'no-store',
+      headers,
+      signal,
+    };
+    if (body !== undefined) {
+      headers['Content-Type'] = 'application/json';
+      init.body = JSON.stringify(body);
+    }
+
+    let resp;
+    try {
+      resp = await doFetch(buildUrl(path, params), init);
+    } catch (err) {
+      if (signal?.aborted && err?.name === 'AbortError') throw err;
+      if (isDispatch) {
+        return {
+          ok: false,
+          status: 0,
+          category: 'unknown_dispatch_outcome',
+          code: 'unknown_dispatch_outcome',
+          error: 'Dispatch outcome could not be confirmed.',
+          message: 'The dispatch request was sent, but the response timed out or dropped. Your request may have already been accepted.',
+          guidance: 'Inspect Stashed Intents or check run status before submitting again to avoid duplicate work.',
+          action: 'check_status',
+          retryable: false,
+          auto_retry_safe: false,
+          may_have_been_accepted: true,
+          detail: redactAmnionSensitiveText(err?.message || '', redactCtx),
+        };
+      }
+      return {
+        ok: false,
+        status: 0,
+        category: 'service_unavailable',
+        code: 'service_unavailable',
+        error: 'Local Amnion service is unavailable.',
+        message: redactAmnionSensitiveText(err?.message || 'Unable to reach local Amnion service.', redactCtx),
+        guidance: 'Verify local Darkmatter is running and retry.',
+        action: 'retry',
+        retryable: true,
+        auto_retry_safe: false,
+        may_have_been_accepted: false,
+      };
+    }
+
+    const readJsonSafe = async () => {
+      const ct = readResponseHeader(resp, 'content-type');
+      if (ct && !isJsonContentType(ct)) {
+        return { parsed: null, parseError: 'invalid_content_type' };
+      }
+      try {
+        if (typeof resp.text === 'function') {
+          const rawText = await resp.text();
+          if (!rawText || !rawText.trim()) return { parsed: null, parseError: 'empty_body' };
+          return { parsed: JSON.parse(rawText), parseError: '' };
+        }
+        if (typeof resp.json === 'function') {
+          return { parsed: await resp.json(), parseError: '' };
+        }
+        return { parsed: null, parseError: 'unreadable_body' };
+      } catch (_) {
+        return { parsed: null, parseError: 'malformed_json' };
+      }
+    };
+
+    const { parsed, parseError } = await readJsonSafe();
+
+    if (!resp.ok) {
+      const rawCode = String(parsed?.code || parsed?.error || '').toLowerCase().trim();
+      const rawMessage = String(parsed?.message || parsed?.detail || parsed?.error || '');
+      const safeMessage = redactAmnionSensitiveText(rawMessage, redactCtx);
+      const providerName = redactAmnionSensitiveText(String(parsed?.provider || body?.provider || ''), redactCtx);
+
+      const isBridgeSessionError = (
+        (resp.status === 401 && (
+          rawCode === 'unauthorized'
+          || rawCode === 'session_expired'
+          || rawCode === 'invalid_session'
+          || /x-amnion-token|session\s+token/i.test(rawMessage)
+          || ((operation === 'routing_read' || operation === 'routing_save') && !AMNION_PROVIDER_ERROR_CODES.has(rawCode))
+        ))
+        || (resp.status === 403 && rawCode === 'forbidden_origin')
+      );
+
+      if (isBridgeSessionError) {
+        amn?.clearSession?.();
+        return {
+          ok: false,
+          status: resp.status,
+          category: 'session_expired',
+          code: rawCode || 'session_expired',
+          error: 'Amnion session expired or unauthorized.',
+          message: safeMessage || 'Local Amnion session is no longer valid.',
+          guidance: 'Refresh the local Amnion session and try again.',
+          action: 'refresh_session',
+          retryable: true,
+          auto_retry_safe: false,
+          may_have_been_accepted: false,
+        };
+      }
+
+      if (resp.status === 502 || resp.status === 503 || resp.status === 504 || AMNION_SERVICE_ERROR_CODES.has(rawCode)) {
+        return {
+          ok: false,
+          status: resp.status,
+          category: 'service_unavailable',
+          code: rawCode || 'service_unavailable',
+          error: 'Amnion runtime service is unavailable.',
+          message: safeMessage || `Amnion service unavailable (HTTP ${resp.status}).`,
+          guidance: 'Check that the local Darkmatter runtime is available, then retry.',
+          action: 'retry',
+          retryable: true,
+          auto_retry_safe: false,
+          may_have_been_accepted: false,
+        };
+      }
+
+      const isProviderRejection = (
+        AMNION_PROVIDER_ERROR_CODES.has(rawCode)
+        || (operation === 'provider_save' && (resp.status === 400 || resp.status === 401 || resp.status === 403 || resp.status === 409 || resp.status === 422))
+        || (isDispatch && (resp.status === 401 || resp.status === 403))
+      );
+
+      if (isProviderRejection) {
+        return {
+          ok: false,
+          status: resp.status,
+          category: 'provider_rejected',
+          code: rawCode || 'provider_rejected',
+          provider: providerName,
+          error: providerName ? `Provider (${providerName}) rejected credentials or configuration.` : 'Provider rejected credentials or configuration.',
+          message: safeMessage || 'Provider authentication or configuration failed.',
+          guidance: 'Verify your provider endpoint and API key in Amnion settings, save a valid credential, and retry.',
+          action: 'configure_provider_key',
+          retryable: true,
+          auto_retry_safe: false,
+          may_have_been_accepted: false,
+        };
+      }
+
+      return {
+        ok: false,
+        status: resp.status,
+        category: resp.status >= 500 ? 'service_unavailable' : 'request_rejected',
+        code: rawCode || `http_${resp.status}`,
+        error: safeMessage || `Amnion request failed (HTTP ${resp.status}).`,
+        message: safeMessage || `Amnion request failed (HTTP ${resp.status}).`,
+        guidance: resp.status >= 500
+          ? 'Check the local Amnion runtime and retry.'
+          : 'Review the request settings and try again.',
+        action: 'retry',
+        retryable: resp.status >= 500,
+        auto_retry_safe: false,
+        may_have_been_accepted: false,
+      };
+    }
+
+    const validObj = Boolean(parsed && typeof parsed === 'object' && !Array.isArray(parsed));
+    const validDispatchShape = !isDispatch || Boolean(validObj && parsed.intent && typeof parsed.intent === 'object');
+    if (parseError || !validObj || !validDispatchShape) {
+      if (isDispatch) {
+        return {
+          ok: false,
+          status: resp.status,
+          category: 'unknown_dispatch_outcome',
+          code: 'unknown_dispatch_outcome',
+          error: 'Dispatch outcome could not be confirmed.',
+          message: 'The dispatch request returned an unreadable or incomplete response. Your request may have already been accepted.',
+          guidance: 'Inspect Stashed Intents or check run status before submitting again to avoid duplicate work.',
+          action: 'check_status',
+          retryable: false,
+          auto_retry_safe: false,
+          may_have_been_accepted: true,
+        };
+      }
+      return {
+        ok: false,
+        status: resp.status,
+        category: 'invalid_response',
+        code: parseError || 'malformed_response',
+        error: 'Amnion returned an unreadable response.',
+        message: 'Expected a valid JSON object from the local Amnion bridge.',
+        guidance: 'Verify the local Darkmatter runtime and retry.',
+        action: 'retry',
+        retryable: true,
+        auto_retry_safe: false,
+        may_have_been_accepted: false,
+      };
+    }
+
+    return { ok: true, ...parsed };
   }
 
   function buildUrl(path, params = null) {
@@ -361,10 +742,16 @@ export function createLocalHttpAdapter({ baseUrl = '', fetchImpl = null } = {}) 
     },
 
     async fetchSDLCObservation({ repoId, extension = '', signal } = {}) {
-      return getJSON('/api/sdlc/v1/observation', {
+      const data = await getJSON('/api/sdlc/v1/observation', {
         repo: repoParam(repoId),
         extension,
       }, signal);
+      if (validateSDLCObservationContract(data).ok) {
+        const rKey = repoParam(repoId);
+        lastKnownSDLCObservations.set(`${rKey}::${String(extension || '')}`, data);
+        lastKnownSDLCObservations.set(`${rKey}::`, data);
+      }
+      return data;
     },
 
     async fetchSDLCComponentDetail({ repoId, compId, signal } = {}) {
@@ -512,11 +899,7 @@ export function createLocalHttpAdapter({ baseUrl = '', fetchImpl = null } = {}) 
     },
 
     async createWarRoomSession({ repoId = '', title = '', mode = 'incident', severity = 'P1', actorId = '', signal } = {}) {
-      let token = '';
-      try {
-        const st = await getAmnionAdapter().getStatus();
-        token = String(st?.session_token || st?.token || '');
-      } catch (_) {}
+      const token = await resolveOptionalSessionToken(signal);
       const headers = { 'Content-Type': 'application/json' };
       if (token) headers['X-Amnion-Token'] = token;
       const resp = await doFetch(buildUrl('/api/v1/warroom/sessions'), {
@@ -545,11 +928,7 @@ export function createLocalHttpAdapter({ baseUrl = '', fetchImpl = null } = {}) 
     },
 
     async postWarRoomEvent({ sessionId = '', signal, ...payload } = {}) {
-      let token = '';
-      try {
-        const st = await getAmnionAdapter().getStatus();
-        token = String(st?.session_token || st?.token || '');
-      } catch (_) {}
+      const token = await resolveOptionalSessionToken(signal);
       const headers = { 'Content-Type': 'application/json' };
       if (token) headers['X-Amnion-Token'] = token;
       const resp = await doFetch(buildUrl(`/api/v1/warroom/sessions/${encodeURIComponent(String(sessionId || ''))}/events`), {
@@ -617,11 +996,7 @@ export function createLocalHttpAdapter({ baseUrl = '', fetchImpl = null } = {}) 
     },
 
     async runSandboxSimulation({ repoId = '', scenarioId = '', title = '', mutations = [], includeScorecard = true, signal } = {}) {
-      let token = '';
-      try {
-        const st = await getAmnionAdapter().getStatus();
-        token = String(st?.session_token || st?.token || '');
-      } catch (_) {}
+      const token = await resolveOptionalSessionToken(signal);
       const headers = { 'Content-Type': 'application/json' };
       if (token) headers['X-Amnion-Token'] = token;
       const resp = await doFetch(buildUrl('/api/v1/sandbox/simulate'), {
@@ -725,11 +1100,7 @@ export function createLocalHttpAdapter({ baseUrl = '', fetchImpl = null } = {}) 
     },
 
     async postControlPlaneDomainAction({ repoId = '', domainId = '', action = '', reason = '', parameters = {}, role = '', aal = '', env = '', signal } = {}) {
-      let token = '';
-      try {
-        const st = await getAmnionAdapter().getStatus();
-        token = String(st?.session_token || st?.token || '');
-      } catch (_) {}
+      const token = await resolveOptionalSessionToken(signal);
       const headers = { 'Content-Type': 'application/json' };
       if (token) headers['X-Amnion-Token'] = token;
       if (role) headers['X-Darkmatter-Role'] = String(role);
@@ -766,35 +1137,141 @@ export function createLocalHttpAdapter({ baseUrl = '', fetchImpl = null } = {}) 
     },
 
     async refreshSDLCExtension({ repoId, extension = '', signal } = {}) {
-      let token = '';
-      try {
-        const st = await getAmnionAdapter().getStatus();
-        token = String(st?.session_token || st?.token || '');
-      } catch (_) {}
+      const rKey = repoParam(repoId);
+      const extKey = String(extension || '');
+      const cacheKey = `${rKey}::${extKey}`;
+      const lastKnown = lastKnownSDLCObservations.get(cacheKey) || lastKnownSDLCObservations.get(`${rKey}::`) || null;
+
+      const buildStaleFailure = ({ status = 0, code, error, message, retryable = true, missingFields = null } = {}) => ({
+        ok: false,
+        status,
+        code,
+        error,
+        message,
+        stale: true,
+        retryable,
+        ...(Array.isArray(missingFields) && missingFields.length > 0 ? { missing_fields: missingFields } : {}),
+        ...(lastKnown ? { last_observed_at: lastKnown.observed_at, observation: lastKnown } : {}),
+      });
+
+      const token = await resolveOptionalSessionToken(signal);
       const headers = { 'Content-Type': 'application/json' };
       if (token) headers['X-Amnion-Token'] = token;
-      const resp = await doFetch(buildUrl('/api/sdlc/v1/refresh', { repo: repoParam(repoId), extension }), {
-        method: 'POST',
-        cache: 'no-store',
-        headers,
-        body: JSON.stringify({ repo: repoParam(repoId), extension }),
-        signal,
-      });
-      const data = await resp.json().catch(() => ({}));
-      if (!resp.ok) {
-        return {
-          ok: false,
-          status: resp.status,
-          error: data?.error || `Refresh unavailable (HTTP ${resp.status})`,
-          message: data?.message || 'Refresh requires an authenticated local desktop session.',
-        };
+
+      let resp;
+      try {
+        resp = await doFetch(buildUrl('/api/sdlc/v1/refresh', { repo: rKey, extension: extKey }), {
+          method: 'POST',
+          cache: 'no-store',
+          headers,
+          body: JSON.stringify({ repo: rKey, extension: extKey }),
+          signal,
+        });
+      } catch (err) {
+        if (err?.name === 'AbortError' || signal?.aborted) throw err;
+        return buildStaleFailure({
+          status: 0,
+          code: 'refresh_network_error',
+          error: 'Observation refresh request failed.',
+          message: 'Unable to reach the local observation endpoint. Retaining last known observation as stale; retry when available.',
+          retryable: true,
+        });
       }
-      return { ok: true, observation: data };
+
+      if (!resp.ok) {
+        let errPayload = null;
+        try {
+          if (typeof resp.text === 'function') {
+            const raw = await resp.text();
+            if (raw && raw.trim()) errPayload = JSON.parse(raw);
+          } else if (typeof resp.json === 'function') {
+            errPayload = await resp.json();
+          }
+        } catch (_) {
+          errPayload = null;
+        }
+        return buildStaleFailure({
+          status: resp.status,
+          code: String(errPayload?.code || (resp.status === 401 || resp.status === 403 ? 'unauthorized' : `http_${resp.status}`)),
+          error: errPayload?.error || `Refresh unavailable (HTTP ${resp.status})`,
+          message: errPayload?.message || 'Refresh requires an authenticated local desktop session.',
+          retryable: resp.status >= 500 || resp.status === 429 || resp.status === 408,
+        });
+      }
+
+      if (resp.status === 204 || resp.status === 205) {
+        return buildStaleFailure({
+          status: resp.status,
+          code: 'unexpected_no_content',
+          error: `Observation refresh returned no content (HTTP ${resp.status}).`,
+          message: 'Expected a JSON observation payload. Retaining last known observation as stale; retry refresh.',
+          retryable: true,
+        });
+      }
+
+      const contentType = readResponseHeader(resp, 'content-type');
+      if (contentType && !isJsonContentType(contentType)) {
+        const mediaType = contentType.split(';')[0].trim();
+        return buildStaleFailure({
+          status: resp.status,
+          code: 'invalid_content_type',
+          error: `Observation refresh returned unexpected Content-Type (${mediaType}).`,
+          message: 'Expected application/json observation payload. Retaining last known observation as stale; retry refresh.',
+          retryable: true,
+        });
+      }
+
+      let data;
+      try {
+        if (typeof resp.text === 'function') {
+          const rawText = await resp.text();
+          if (!rawText || !rawText.trim()) {
+            return buildStaleFailure({
+              status: resp.status,
+              code: 'malformed_json',
+              error: 'Observation refresh returned an empty response body.',
+              message: 'Unable to decode refreshed observation payload. Retaining last known observation as stale; retry refresh.',
+              retryable: true,
+            });
+          }
+          data = JSON.parse(rawText);
+        } else if (typeof resp.json === 'function') {
+          data = await resp.json();
+        } else {
+          throw new Error('Response body reader unavailable');
+        }
+      } catch (_) {
+        return buildStaleFailure({
+          status: resp.status,
+          code: 'malformed_json',
+          error: 'Observation refresh returned invalid or truncated JSON.',
+          message: 'Unable to decode refreshed observation payload. Retaining last known observation as stale; retry refresh.',
+          retryable: true,
+        });
+      }
+
+      const check = validateSDLCObservationContract(data);
+      if (!check.ok) {
+        return buildStaleFailure({
+          status: resp.status,
+          code: check.code,
+          error: check.code === 'invalid_payload_type'
+            ? 'Observation refresh returned a non-object JSON payload.'
+            : `Observation refresh payload failed contract validation (${check.missing.join(', ')}).`,
+          message: 'Refreshed observation is incomplete or invalid. Retaining last known observation as stale; retry refresh.',
+          retryable: true,
+          missingFields: check.missing,
+        });
+      }
+
+      lastKnownSDLCObservations.set(cacheKey, data);
+      lastKnownSDLCObservations.set(`${rKey}::`, data);
+      return { ok: true, stale: false, observed_at: data.observed_at, observation: data };
     },
 
     async evaluateReasoning({ repoId, rev = 'HEAD', compare = '', stratum = 'code_graph', expr, signal } = {}) {
       const url = buildUrl('/api/codebase/v1/reason', { repo: repoParam(repoId) });
-      const resp = await fetch(url, {
+      const resp = await doFetch(url, {
         method: 'POST',
         cache: 'no-store',
         headers: { 'Content-Type': 'application/json' },
@@ -807,7 +1284,7 @@ export function createLocalHttpAdapter({ baseUrl = '', fetchImpl = null } = {}) 
 
     async evaluateProgram({ repoId, rev = 'HEAD', compare = '', pinnedHead = '', program, signal } = {}) {
       const url = buildUrl('/api/codebase/v1/programs/evaluate', { repo: repoParam(repoId) });
-      const resp = await fetch(url, {
+      const resp = await doFetch(url, {
         method: 'POST',
         cache: 'no-store',
         headers: { 'Content-Type': 'application/json' },
@@ -827,7 +1304,7 @@ export function createLocalHttpAdapter({ baseUrl = '', fetchImpl = null } = {}) 
 
     async evaluateCounterfactual({ repoId, rev = 'HEAD', pinnedHead = '', perturbation, signal } = {}) {
       const url = buildUrl('/api/codebase/v1/counterfactual', { repo: repoParam(repoId) });
-      const resp = await fetch(url, {
+      const resp = await doFetch(url, {
         method: 'POST',
         cache: 'no-store',
         headers: { 'Content-Type': 'application/json' },
@@ -855,7 +1332,7 @@ export function createLocalHttpAdapter({ baseUrl = '', fetchImpl = null } = {}) 
       signal,
     } = {}) {
       const url = buildUrl('/api/codebase/v1/design-space', { repo: repoParam(repoId) });
-      const resp = await fetch(url, {
+      const resp = await doFetch(url, {
         method: 'POST',
         cache: 'no-store',
         headers: { 'Content-Type': 'application/json' },
@@ -887,7 +1364,7 @@ export function createLocalHttpAdapter({ baseUrl = '', fetchImpl = null } = {}) 
       signal,
     } = {}) {
       const url = buildUrl('/api/codebase/v1/design-space/temporal-drift', { repo: repoParam(repoId) });
-      const resp = await fetch(url, {
+      const resp = await doFetch(url, {
         method: 'POST',
         cache: 'no-store',
         headers: { 'Content-Type': 'application/json' },
@@ -935,14 +1412,14 @@ export function createLocalHttpAdapter({ baseUrl = '', fetchImpl = null } = {}) 
     programs: {
       mode: 'local_durable',
       async list({ repoId = '', signal } = {}) {
-        const resp = await fetch(buildUrl('/api/programs/v1', { repo: repoParam(repoId) }), { cache: 'no-store', signal });
+        const resp = await doFetch(buildUrl('/api/programs/v1', { repo: repoParam(repoId) }), { cache: 'no-store', signal });
         if (!resp.ok) return [];
         const body = await resp.json().catch(() => ({}));
         return Array.isArray(body?.programs) ? body.programs : (Array.isArray(body) ? body : []);
       },
       async save(payload = {}) {
         const { signal, ...body } = payload;
-        const resp = await fetch(buildUrl('/api/programs/v1'), {
+        const resp = await doFetch(buildUrl('/api/programs/v1'), {
           method: 'POST',
           cache: 'no-store',
           headers: { 'Content-Type': 'application/json' },
@@ -955,7 +1432,7 @@ export function createLocalHttpAdapter({ baseUrl = '', fetchImpl = null } = {}) 
       },
       async replay(id, payload = {}) {
         const { signal, ...body } = payload;
-        const resp = await fetch(buildUrl(`/api/programs/v1/${encodeURIComponent(id)}/replay`), {
+        const resp = await doFetch(buildUrl(`/api/programs/v1/${encodeURIComponent(id)}/replay`), {
           method: 'POST',
           cache: 'no-store',
           headers: { 'Content-Type': 'application/json' },
@@ -967,7 +1444,7 @@ export function createLocalHttpAdapter({ baseUrl = '', fetchImpl = null } = {}) 
         return data;
       },
       async remove(id, { signal } = {}) {
-        const resp = await fetch(buildUrl(`/api/programs/v1/${encodeURIComponent(id)}`), {
+        const resp = await doFetch(buildUrl(`/api/programs/v1/${encodeURIComponent(id)}`), {
           method: 'DELETE',
           cache: 'no-store',
           signal,
@@ -988,71 +1465,67 @@ export function createLocalHttpAdapter({ baseUrl = '', fetchImpl = null } = {}) 
       }, signal);
     },
 
-    async fetchAmnionRouting(repoId) {
-      const amn = getSharedAmnionAdapter();
-      const token = amn?.ensureSession ? await amn.ensureSession().catch(() => '') : '';
-      if (!token) return null;
-      const resp = await fetch(buildUrl(`/api/amnion/v1/routing?repo=${encodeURIComponent(repoParam(repoId) || '')}`), {
-        cache: 'no-store',
-        headers: { 'X-Amnion-Token': token },
+    async fetchAmnionRouting(repoIdOrOpts = '', maybeOpts = {}) {
+      const repoId = (repoIdOrOpts && typeof repoIdOrOpts === 'object')
+        ? (repoIdOrOpts.repoId || repoIdOrOpts.repo || '')
+        : repoIdOrOpts;
+      const signal = (repoIdOrOpts && typeof repoIdOrOpts === 'object')
+        ? repoIdOrOpts.signal
+        : maybeOpts?.signal;
+      return callAmnionEndpoint({
+        operation: 'routing_read',
+        method: 'GET',
+        path: '/api/amnion/v1/routing',
+        params: { repo: repoParam(repoId) },
+        signal,
       });
-      if (!resp.ok) return null;
-      return resp.json().catch(() => null);
     },
 
     async saveAmnionRouting(payload = {}) {
-      const amn = getSharedAmnionAdapter();
-      const token = amn?.ensureSession ? await amn.ensureSession().catch(() => '') : '';
-      if (!token) return null;
-      const resp = await fetch(buildUrl('/api/amnion/v1/routing'), {
+      const { signal, ...body } = payload || {};
+      return callAmnionEndpoint({
+        operation: 'routing_save',
         method: 'PUT',
-        cache: 'no-store',
-        headers: { 'Content-Type': 'application/json', 'X-Amnion-Token': token },
-        body: JSON.stringify(payload),
+        path: '/api/amnion/v1/routing',
+        body,
+        signal,
       });
-      if (!resp.ok) return null;
-      return resp.json().catch(() => null);
     },
 
     async dispatchAmnionIntent(payload = {}) {
-      const amn = getSharedAmnionAdapter();
-      const token = amn?.ensureSession ? await amn.ensureSession().catch(() => '') : '';
-      if (!token) return null;
-      const resp = await fetch(buildUrl('/api/amnion/v1/dispatch'), {
+      const { signal, ...body } = payload || {};
+      return callAmnionEndpoint({
+        operation: 'dispatch',
         method: 'POST',
-        cache: 'no-store',
-        headers: { 'Content-Type': 'application/json', 'X-Amnion-Token': token },
-        body: JSON.stringify(payload),
+        path: '/api/amnion/v1/dispatch',
+        body,
+        signal,
+        isDispatch: true,
       });
-      if (!resp.ok) return null;
-      return resp.json().catch(() => null);
     },
 
     async saveAmnionProviderKey(payload = {}) {
-      const amn = getSharedAmnionAdapter();
-      const token = amn?.ensureSession ? await amn.ensureSession().catch(() => '') : '';
-      if (!token) return null;
-      const resp = await fetch(buildUrl('/api/amnion/v1/provider'), {
+      const { signal, ...body } = payload || {};
+      return callAmnionEndpoint({
+        operation: 'provider_save',
         method: 'POST',
-        cache: 'no-store',
-        headers: { 'Content-Type': 'application/json', 'X-Amnion-Token': token },
-        body: JSON.stringify(payload),
+        path: '/api/amnion/v1/provider',
+        body,
+        signal,
       });
-      if (!resp.ok) return null;
-      return resp.json().catch(() => null);
     },
 
     investigations: {
       mode: 'local_durable',
-      async list({ signal } = {}) {
-        const resp = await fetch(buildUrl('/api/investigations/v1'), { cache: 'no-store', signal });
+      async list({ repoId = '', signal } = {}) {
+        const resp = await doFetch(buildUrl('/api/investigations/v1', { repo: repoParam(repoId) }), { cache: 'no-store', signal });
         if (!resp.ok) return [];
         const body = await resp.json();
         return Array.isArray(body?.investigations) ? body.investigations : (Array.isArray(body) ? body : []);
       },
       async save(payload = {}) {
         const { signal, ...body } = payload;
-        const resp = await fetch(buildUrl('/api/investigations/v1'), {
+        const resp = await doFetch(buildUrl('/api/investigations/v1'), {
           method: 'POST',
           cache: 'no-store',
           headers: { 'Content-Type': 'application/json' },
@@ -1067,7 +1540,7 @@ export function createLocalHttpAdapter({ baseUrl = '', fetchImpl = null } = {}) 
         const payload = {};
         if (mode) payload.mode = mode;
         if (evaluateAgainstHead) payload.evaluate_against_head = true;
-        const resp = await fetch(buildUrl(`/api/investigations/v1/${encodeURIComponent(id)}/reopen`), {
+        const resp = await doFetch(buildUrl(`/api/investigations/v1/${encodeURIComponent(id)}/reopen`), {
           method: 'POST',
           cache: 'no-store',
           headers: { 'Content-Type': 'application/json' },
@@ -1079,7 +1552,7 @@ export function createLocalHttpAdapter({ baseUrl = '', fetchImpl = null } = {}) 
         return data;
       },
       async remove(id, { signal } = {}) {
-        const resp = await fetch(buildUrl(`/api/investigations/v1/${encodeURIComponent(id)}`), {
+        const resp = await doFetch(buildUrl(`/api/investigations/v1/${encodeURIComponent(id)}`), {
           method: 'DELETE',
           cache: 'no-store',
           signal,
@@ -1088,7 +1561,7 @@ export function createLocalHttpAdapter({ baseUrl = '', fetchImpl = null } = {}) 
       },
       async compare(payload = {}) {
         const { signal, ...body } = payload;
-        const resp = await fetch(buildUrl('/api/investigations/v1/compare'), {
+        const resp = await doFetch(buildUrl('/api/investigations/v1/compare'), {
           method: 'POST',
           cache: 'no-store',
           headers: { 'Content-Type': 'application/json' },
@@ -1100,7 +1573,7 @@ export function createLocalHttpAdapter({ baseUrl = '', fetchImpl = null } = {}) 
         return data;
       },
       async listExperiments({ repoId = '', signal } = {}) {
-        const resp = await fetch(buildUrl('/api/investigations/v1/experiments', { repo: repoParam(repoId) }), {
+        const resp = await doFetch(buildUrl('/api/investigations/v1/experiments', { repo: repoParam(repoId) }), {
           cache: 'no-store',
           signal,
         });
@@ -1109,7 +1582,7 @@ export function createLocalHttpAdapter({ baseUrl = '', fetchImpl = null } = {}) 
         return Array.isArray(body?.experiments) ? body.experiments : [];
       },
       async replayExperiment(id, { signal } = {}) {
-        const resp = await fetch(buildUrl(`/api/investigations/v1/experiments/${encodeURIComponent(id)}/replay`), {
+        const resp = await doFetch(buildUrl(`/api/investigations/v1/experiments/${encodeURIComponent(id)}/replay`), {
           method: 'POST',
           cache: 'no-store',
           headers: { 'Content-Type': 'application/json' },
@@ -1121,7 +1594,7 @@ export function createLocalHttpAdapter({ baseUrl = '', fetchImpl = null } = {}) 
         return data;
       },
       async removeExperiment(id, { signal } = {}) {
-        const resp = await fetch(buildUrl(`/api/investigations/v1/experiments/${encodeURIComponent(id)}`), {
+        const resp = await doFetch(buildUrl(`/api/investigations/v1/experiments/${encodeURIComponent(id)}`), {
           method: 'DELETE',
           cache: 'no-store',
           signal,

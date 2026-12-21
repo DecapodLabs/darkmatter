@@ -3,12 +3,14 @@ package sqliteadapter
 import (
 	"context"
 	"database/sql"
+	"errors"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
 	"time"
 
+	"github.com/DecapodLabs/darkmatter/internal/snapshot"
 	_ "modernc.org/sqlite"
 )
 
@@ -242,4 +244,124 @@ func TestMacScanPreference(t *testing.T) {
 			t.Fatalf("got %q, want %q", got, want)
 		}
 	}
+}
+
+func TestScanDirectoriesDistinguishesMissingInaccessibleEmptyAndPartialFailure(t *testing.T) {
+	if os.Geteuid() == 0 {
+		t.Skip("root bypasses chmod 0000 permission checks")
+	}
+
+	t.Run("absent root reports missing error instead of empty", func(t *testing.T) {
+		missingRoot := filepath.Join(t.TempDir(), "does-not-exist")
+		repos, err := ScanDirectories([]string{missingRoot})
+		if len(repos) != 0 {
+			t.Fatalf("expected 0 repos for missing root, got %d", len(repos))
+		}
+		if err == nil || !errors.Is(err, os.ErrNotExist) {
+			t.Fatalf("expected os.ErrNotExist for absent scan root %s, got %v", missingRoot, err)
+		}
+		var scanErr *ScanError
+		if !errors.As(err, &scanErr) || scanErr.Report.Status != snapshot.DiscoveryStatusMissingRoot {
+			t.Fatalf("expected ScanError(missing_root), got %v", err)
+		}
+		if _, statErr := os.Stat(missingRoot); !os.IsNotExist(statErr) {
+			t.Fatalf("absent root must never be created during discovery")
+		}
+	})
+
+	t.Run("inaccessible root reports permission error instead of empty", func(t *testing.T) {
+		lockedRoot := filepath.Join(t.TempDir(), "locked-root")
+		if err := os.MkdirAll(lockedRoot, 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.Chmod(lockedRoot, 0o000); err != nil {
+			t.Fatal(err)
+		}
+		defer func() { _ = os.Chmod(lockedRoot, 0o755) }()
+
+		repos, err := ScanDirectories([]string{lockedRoot})
+		if len(repos) != 0 {
+			t.Fatalf("expected 0 repos for inaccessible root, got %d", len(repos))
+		}
+		if err == nil || !errors.Is(err, os.ErrPermission) {
+			t.Fatalf("expected os.ErrPermission for inaccessible root %s, got %v", lockedRoot, err)
+		}
+		var scanErr *ScanError
+		if !errors.As(err, &scanErr) || scanErr.Report.Status != snapshot.DiscoveryStatusUnreadableRoot {
+			t.Fatalf("expected ScanError(unreadable_root), got %v", err)
+		}
+	})
+
+	t.Run("non-directory root reports unreadable_root", func(t *testing.T) {
+		fileRoot := filepath.Join(t.TempDir(), "not-a-dir.txt")
+		if err := os.WriteFile(fileRoot, []byte("plain"), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		repos, report := ScanDirectoriesDetailed([]string{fileRoot})
+		if len(repos) != 0 || report.Status != snapshot.DiscoveryStatusUnreadableRoot || len(report.Issues) != 1 || report.Issues[0].Code != "not_directory" {
+			t.Fatalf("expected unreadable_root/not_directory, got repos=%d report=%+v", len(repos), report)
+		}
+	})
+
+	t.Run("empty readable folder succeeds with zero repos", func(t *testing.T) {
+		emptyRoot := t.TempDir()
+		repos, err := ScanDirectories([]string{emptyRoot})
+		if err != nil {
+			t.Fatalf("expected nil error for readable empty folder, got %v", err)
+		}
+		if len(repos) != 0 {
+			t.Fatalf("expected 0 repos for empty folder, got %d", len(repos))
+		}
+		_, report := ScanDirectoriesDetailed([]string{emptyRoot})
+		if report.Status != snapshot.DiscoveryStatusEmpty || report.IssueCount != 0 || !report.ReadOnly || report.Recovery.AutoInitialize || report.Recovery.AutoUpload {
+			t.Fatalf("unexpected empty folder report: %+v", report)
+		}
+	})
+
+	t.Run("partial failure preserves readable project and reports broken siblings", func(t *testing.T) {
+		mixedRoot := t.TempDir()
+		goodRepo := filepath.Join(mixedRoot, "good-project")
+		createMinimalRepoDB(t, goodRepo)
+
+		brokenSibling := filepath.Join(mixedRoot, "broken-project")
+		if err := os.MkdirAll(brokenSibling, 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.Chmod(brokenSibling, 0o000); err != nil {
+			t.Fatal(err)
+		}
+		defer func() { _ = os.Chmod(brokenSibling, 0o755) }()
+
+		corruptSibling := filepath.Join(mixedRoot, "corrupt-store-project")
+		if err := os.MkdirAll(filepath.Join(corruptSibling, ".decapod", "data"), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(corruptSibling, ".decapod", "data", "decapod.db"), []byte("not-a-sqlite-header"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+
+		danglingLink := filepath.Join(mixedRoot, "dangling-project")
+		if err := os.Symlink(filepath.Join(mixedRoot, "missing-target"), danglingLink); err != nil {
+			t.Fatal(err)
+		}
+
+		repos, err := ScanDirectories([]string{mixedRoot})
+		if len(repos) != 1 || repos[0].Name != "good-project" {
+			t.Fatalf("expected readable project [good-project] preserved, got %+v", repos)
+		}
+		var scanErr *ScanError
+		if !errors.As(err, &scanErr) || scanErr.Report.Status != snapshot.DiscoveryStatusPartialError {
+			t.Fatalf("expected ScanError(partial_error), got %v", err)
+		}
+		if scanErr.Report.DiscoveredCount != 1 || scanErr.Report.IssueCount != 3 {
+			t.Fatalf("expected 1 discovered and 3 broken sibling issues, got %+v", scanErr.Report)
+		}
+		codes := map[string]string{}
+		for _, issue := range scanErr.Report.Issues {
+			codes[issue.Entry] = issue.Code
+		}
+		if codes["broken-project"] != "unreadable_entry" || codes["corrupt-store-project"] != "corrupt_store" || codes["dangling-project"] != "broken_symlink" {
+			t.Fatalf("unexpected broken sibling issue codes: %+v", codes)
+		}
+	})
 }

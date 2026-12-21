@@ -208,6 +208,8 @@ func runWithIO(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 	var provider server.SnapshotProvider
 	var modeDesc string
 	var modeBanner string
+	var startupDiscoveryLines []string
+	var startupDiscoveryWarnings []string
 
 	scanDirs := append(splitCSV(*scanDir), splitCSV(*scanDirsCSV)...)
 	explicitRepos := splitCSV(*reposCSV)
@@ -268,8 +270,15 @@ func runWithIO(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 			DefaultRepo: defaultRepoID,
 		}
 		provider = mp
-		list, _ := mp.ListRepositories(context.Background())
-		modeDesc = fmt.Sprintf("local multi-repo scan (%s -> %d repos discovered, read-only)", strings.Join(scanDirs, ", "), len(list))
+		list, listErr := mp.ListRepositories(context.Background())
+		var scanErr *sqliteadapter.ScanError
+		var report snapshot.DiscoveryReport
+		if errors.As(listErr, &scanErr) {
+			report = scanErr.Report
+		} else {
+			report = mp.DiscoveryReport()
+		}
+		modeDesc, startupDiscoveryLines, startupDiscoveryWarnings = formatStartupDiscovery(scanDirs, list, report, listErr)
 		modeBanner = "REAL PROJECTION (local read-only observation; zero repository writes)"
 	}
 
@@ -479,6 +488,12 @@ func runWithIO(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 	fmt.Fprintf(stdout, "Darkmatter %s (DecapodLabs)\n", Version)
 	fmt.Fprintf(stdout, "  Mode:    %s\n", modeBanner)
 	fmt.Fprintf(stdout, "  Observe: %s\n", modeDesc)
+	for _, line := range startupDiscoveryLines {
+		fmt.Fprintf(stdout, "  %s\n", line)
+	}
+	for _, warn := range startupDiscoveryWarnings {
+		fmt.Fprintln(stderr, warn)
+	}
 	fmt.Fprintf(stdout, "  Amnion:  %s\n", amnionDesc)
 	if remoteViewEnabled {
 		fmt.Fprintf(stdout, "  Remote:  enabled (%s, strictly read-only)\n", server.RemoteViewSchemaVersion)
@@ -498,6 +513,83 @@ func runWithIO(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 		return 1
 	}
 	return 0
+}
+
+func formatStartupDiscovery(
+	scanDirs []string,
+	list []snapshot.RepositorySummary,
+	report snapshot.DiscoveryReport,
+	listErr error,
+) (modeDesc string, stdoutLines []string, stderrWarnings []string) {
+	paths := report.ScannedPaths
+	if len(paths) == 0 {
+		paths = scanDirs
+	}
+	scannedLabel := strings.Join(paths, ", ")
+	if scannedLabel == "" {
+		scannedLabel = "(no default scan directory configured)"
+	}
+	recoverLine := `Recover: Choose folder (Darkmatter -> Choose Project Folder...) or launch with darkmatter --repo "/path/to/project" (read-only; nothing is initialized or uploaded)`
+
+	var scanErr *sqliteadapter.ScanError
+	if listErr != nil && !errors.As(listErr, &scanErr) {
+		modeDesc = fmt.Sprintf("local multi-repo scan (%s -> error: %v, read-only)", scannedLabel, listErr)
+		stdoutLines = []string{
+			fmt.Sprintf("Notice:  Project directory discovery failed for %s: %v", scannedLabel, listErr),
+			recoverLine,
+		}
+		stderrWarnings = []string{
+			fmt.Sprintf("darkmatter: discovery error (%s): %v", scannedLabel, listErr),
+		}
+		return modeDesc, stdoutLines, stderrWarnings
+	}
+
+	switch report.Status {
+	case snapshot.DiscoveryStatusMissingRoot:
+		modeDesc = fmt.Sprintf("local multi-repo scan (%s -> missing_root: directory does not exist, read-only)", scannedLabel)
+		stdoutLines = []string{
+			fmt.Sprintf("Notice:  %s", report.Summary),
+			recoverLine,
+		}
+		stderrWarnings = []string{
+			fmt.Sprintf("darkmatter: discovery warning (missing_root): %s", report.Summary),
+		}
+	case snapshot.DiscoveryStatusUnreadableRoot:
+		modeDesc = fmt.Sprintf("local multi-repo scan (%s -> unreadable_root: directory cannot be read, read-only)", scannedLabel)
+		stdoutLines = []string{
+			fmt.Sprintf("Notice:  %s", report.Summary),
+			recoverLine,
+		}
+		stderrWarnings = []string{
+			fmt.Sprintf("darkmatter: discovery warning (unreadable_root): %s", report.Summary),
+		}
+	case snapshot.DiscoveryStatusPartialError:
+		modeDesc = fmt.Sprintf("local multi-repo scan (%s -> partial_error: %d readable repos discovered, %d unreadable/broken skipped, read-only)", scannedLabel, len(list), report.IssueCount)
+		stdoutLines = []string{
+			fmt.Sprintf("Notice:  %s", report.Summary),
+		}
+		const maxShown = 5
+		for i, issue := range report.Issues {
+			if i >= maxShown {
+				stdoutLines = append(stdoutLines, fmt.Sprintf("Skipped: ... and %d more unreadable/broken entries", len(report.Issues)-maxShown))
+				break
+			}
+			stdoutLines = append(stdoutLines, fmt.Sprintf("Skipped: %s (%s)", issue.Message, issue.Code))
+		}
+		stdoutLines = append(stdoutLines, recoverLine)
+		stderrWarnings = []string{
+			fmt.Sprintf("darkmatter: discovery warning (partial_error): %s", report.Summary),
+		}
+	case snapshot.DiscoveryStatusEmpty:
+		modeDesc = fmt.Sprintf("local multi-repo scan (%s -> empty: 0 repos discovered, read-only)", scannedLabel)
+		stdoutLines = []string{
+			fmt.Sprintf("Notice:  %s", report.Summary),
+			recoverLine,
+		}
+	default:
+		modeDesc = fmt.Sprintf("local multi-repo scan (%s -> %d repos discovered, read-only)", scannedLabel, len(list))
+	}
+	return modeDesc, stdoutLines, stderrWarnings
 }
 
 func formatListenError(listenAddr string, err error) string {

@@ -1,7 +1,7 @@
 {
   "schema_version": "1.0.0",
   "baseline": {
-    "accepted_commit": "75a07d79da75b54d5f3e105b2117aaf8b9872ddc",
+    "accepted_commit": "d812322f34a4ecd9bd8b748bfec1213d70a18e23",
     "unresolved": {
       "claim:claim:consume-qualified-releases-77": {
         "falsifier": "scripts/check-runtime-freshness.sh reports blocked/stale pins or packaged binary serves Workspace Not Loaded or stale component versions",
@@ -16,6 +16,11 @@
         "statement": "Preserve required client commands and verify revision-specific inspection, MIT notices, and local-only documentation using a reference preview.",
         "status": "open"
       },
+      "claim:qualification": {
+        "falsifier": "A missing proof is credited or an unobserved duration becomes zero",
+        "statement": "Missing evidence and unknown effort remain explicit in synthetic comparison",
+        "status": "open"
+      },
       "claim:transient-links": {
         "falsifier": "A temporary view copies, saves or returns a perspective link.",
         "statement": "Temporary repository workspaces suppress perspective links and bookmarks.",
@@ -25,53 +30,83 @@
     }
   },
   "change": {
-    "id": "change_01MACK25EZWFR297F7TZ290TS8",
-    "base_commit": "75a07d79da75b54d5f3e105b2117aaf8b9872ddc",
+    "id": "pr_dm_102_107",
+    "base_commit": "d812322f34a4ecd9bd8b748bfec1213d70a18e23",
     "target_base": "origin/main"
   },
   "claims": {
-    "qualification": {
-      "statement": "Missing evidence and unknown effort remain explicit in synthetic comparison",
-      "falsifier": "A missing proof is credited or an unobserved duration becomes zero",
-      "status": "open"
+    "dm-102-discovery": {
+      "statement": "Local startup CLI, HTTP discovery endpoints, classic UI, and morphogenesis shell distinguish missing_root, unreadable_root, empty, and partial_error scans while preserving readable sibling projects and stripping host paths from remote views.",
+      "falsifier": "Any missing, unreadable, empty, or partial scan collapses into an undifferentiated empty launch, drops readable siblings, initializes/uploads without consent, or leaks host paths remotely.",
+      "status": "supported",
+      "proof_refs": [
+        "cmd/darkmatter/main_test.go",
+        "internal/server/server_test.go",
+        "internal/sqliteadapter/scanner_test.go",
+        "web/darkmatter-ui.test.mjs",
+        "web/morphogenesis/discovery_status_102.test.mjs"
+      ]
+    },
+    "dm-103-107-web-resilience": {
+      "statement": "Desktop renderer restores cleanly across bfcache pagehide/pageshow cycles with session revalidation (#103), local_http_adapter routes all calls through injected fetchImpl (#104), SDLC refresh rejects malformed 200 payloads while keeping stale cached data (#105), Amnion surfaces redacted actionable error categories without auto-repeating ambiguous dispatches (#106), and investigation reopen guards race conditions across awaits and errors (#107).",
+      "falsifier": "Duplicate renderers/listeners after bfcache, global fetch call when fetchImpl is injected, malformed 200 refresh advancing freshness, null/unredacted Amnion errors or auto-repeated dispatches, or late reopen A overwriting active investigation B.",
+      "status": "supported",
+      "proof_refs": [
+        "web/morphogenesis/amnion_actionable_errors.test.mjs",
+        "web/morphogenesis/investigation_reopen_race.test.mjs",
+        "web/morphogenesis/local_http_adapter_transport.test.mjs",
+        "web/morphogenesis/renderer_bfcache.test.mjs",
+        "web/morphogenesis/sdlc_refresh_validation.test.mjs"
+      ]
     }
   },
   "checkpoints": [
     {
-      "id": "qualification",
-      "summary": "Qualify activity and objective acceptance with synthetic fleet controls (#81)",
-      "input_digest": "sha256:bda05bfa8a990cb6f61fd21f2a182774dffb31176ac9217ced7096454e921e52"
+      "id": "dm-102-107-stabilization-v1",
+      "summary": "Fix Darkmatter #102-#107 discovery diagnostics, bfcache lifecycle, injected transport, strict SDLC refresh validation, actionable redacted Amnion errors, and investigation reopen race guards",
+      "input_digest": "sha256:e5e9842a03ae3f65d6d34ea3b85d8c1d5ceff194baa8303735087432d5f8ee7a",
+      "proof_refs": [
+        "cmd/darkmatter/main_test.go",
+        "internal/server/server_test.go",
+        "internal/sqliteadapter/scanner_test.go",
+        "web/darkmatter-ui.test.mjs",
+        "web/morphogenesis/amnion_actionable_errors.test.mjs",
+        "web/morphogenesis/discovery_status_102.test.mjs",
+        "web/morphogenesis/investigation_reopen_race.test.mjs",
+        "web/morphogenesis/local_http_adapter_transport.test.mjs",
+        "web/morphogenesis/renderer_bfcache.test.mjs",
+        "web/morphogenesis/sdlc_refresh_validation.test.mjs"
+      ]
     },
     {
-      "id": "repeat",
-      "summary": "Distinguish duplicate receipts and replay a second checkout across sessions",
-      "input_digest": "sha256:00ddcb0679c8af6c1dca5ceed1487a9ef3bb87ee5168ebd190352347f8d63559"
-    },
-    {
-      "id": "reviews",
-      "summary": "Bind the four spec reviews to the current candidate",
-      "input_digest": "sha256:bdf639a987aa0052dd1ed6ecb0bce683c73ecac985656d0e48e4059620431937"
+      "id": "dm-102-107-spec-reviews",
+      "summary": "Bind canonical living-spec reviews for Darkmatter #102-#107 stabilization",
+      "input_digest": "sha256:97064bae1299a6eea0746c8cddbecd642eb9e0fc267aee536e6ce8691da52b30",
+      "proof_refs": [
+        ".decapod/managed/specs/ARCHITECTURE.md",
+        ".decapod/managed/specs/INTERFACES.md"
+      ]
     }
   ],
   "intents": {
-    "intent:change_01MACK25EZWFR297F7TZ290TS8": {
+    "intent:run_dm_102_107": {
       "acceptance_criteria": [],
       "assumptions": [],
       "boundaries": [
-        "Current claimed task and isolated work branch"
+        "Isolated worktree only; read-only local inspection; no private strategy or workstation paths in public client."
       ],
       "constraints": [
-        "root"
+        "cmd/darkmatter/,internal/snapshot/,internal/sqliteadapter/,internal/manifold/,internal/server/,web/"
       ],
       "created_sequence": 1,
-      "id": "intent:change_01MACK25EZWFR297F7TZ290TS8",
+      "id": "intent:run_dm_102_107",
       "instruction_origin": {
         "source_ref": "caller:unverified"
       },
       "out_of_scope": [],
       "proof_requirements": [],
-      "raw_intent": "Qualify fleet activity and acceptance evidence #81",
-      "refined_intent": "Qualify fleet activity and acceptance evidence #81",
+      "raw_intent": "Fix Darkmatter #102-#107 local discovery, bfcache restore, injected adapter transport, SDLC refresh validation, actionable redacted Amnion errors, and investigation reopen races.",
+      "refined_intent": "Reproduce each defect with failing tests, fix at authoritative Go and JS sources, wire morphogenesis discovery feedback, update living specs, and validate cleanly against origin/main.",
       "status": "refined",
       "updated_sequence": 3
     }
@@ -84,201 +119,184 @@
       },
       "deferred_questions": [],
       "human_questions": [],
-      "intent": "Exercise fleet activity at 4000 commits and compare acceptance evidence per objective",
+      "intent": "Stabilize Darkmatter local discovery (#102), bfcache lifecycle (#103), injected adapter transport (#104), strict SDLC refresh validation (#105), actionable redacted Amnion error handling (#106), and investigation reopen race guards (#107) with full Go and JS regressions.",
       "phases": [],
-      "proof_hooks": [
-        "Reproducible synthetic regressions with missing and adverse controls"
-      ],
+      "proof_hooks": [],
       "schema_version": "1.1.0",
       "spec_reviews": [
         {
-          "disposition": "unchanged_with_reason",
+          "disposition": "updated",
           "path": ".decapod/managed/specs/ARCHITECTURE.md",
-          "reason": "Rechecked ARCHITECTURE after adding receipt deduplication and a second checkout to the test fixture. Changes affect qualification only and preserve runtime behavior.",
-          "reviewed_code_fingerprint": "5cf494b48a9e820a09e01ce6a1090a6e33e6d163a46e59f6a023f12a4fdd3c63",
-          "reviewed_diff_fingerprint": "d8a9094487f3264bd71d5e5bcb5b400b76c1847e680e62ceb168764a30170850",
-          "spec_material_hash": "d601045c6532fbb52731a0a6b84eaf9eb8439d84aa6d413acc9030d40cf0808e"
+          "reason": "Updated architecture for #102-#107 discovery classification, bfcache lifecycle, injected adapter transport, refresh contract, Amnion error boundary, and reopen generation guards.",
+          "reviewed_code_fingerprint": "c1c02e5c43961b8274b19bfbd6a553c2f3d264038464533c01419e91c88459ba",
+          "reviewed_diff_fingerprint": "6b83dec588c446d5224ec99d3054f9a6451d9dca42224ae820397aaafbd3e8db",
+          "spec_material_hash": "3493a1e37231b2e55641d7c6eec7504de203b758d00a49e5fec2b6fd3a9cdcd7"
         },
         {
-          "disposition": "unchanged_with_reason",
+          "disposition": "updated",
           "path": ".decapod/managed/specs/INTERFACES.md",
-          "reason": "Rechecked INTERFACES after adding receipt deduplication and a second checkout to the test fixture. Changes affect qualification only and preserve runtime behavior.",
-          "reviewed_code_fingerprint": "5cf494b48a9e820a09e01ce6a1090a6e33e6d163a46e59f6a023f12a4fdd3c63",
-          "reviewed_diff_fingerprint": "d8a9094487f3264bd71d5e5bcb5b400b76c1847e680e62ceb168764a30170850",
-          "spec_material_hash": "9ae40b95fa5ae89e7f18092dfe3a54df476ef720d45645fb37407854d06660b7"
+          "reason": "Updated interface contracts for #102-#107 discovery report fields, bfcache lifecycle exports, local_http_adapter fetchImpl/refresh/Amnion contracts, and reopen concurrency.",
+          "reviewed_code_fingerprint": "c1c02e5c43961b8274b19bfbd6a553c2f3d264038464533c01419e91c88459ba",
+          "reviewed_diff_fingerprint": "6b83dec588c446d5224ec99d3054f9a6451d9dca42224ae820397aaafbd3e8db",
+          "spec_material_hash": "f65f966eade9bd42ce1c31bdabaecc942d79b9d3168808f6dd29cbcfa5ef8825"
         },
         {
           "disposition": "unchanged_with_reason",
           "path": ".decapod/managed/specs/OPERATIONS.md",
-          "reason": "Rechecked OPERATIONS after adding receipt deduplication and a second checkout to the test fixture. Changes affect qualification only and preserve runtime behavior.",
-          "reviewed_code_fingerprint": "5cf494b48a9e820a09e01ce6a1090a6e33e6d163a46e59f6a023f12a4fdd3c63",
-          "reviewed_diff_fingerprint": "d8a9094487f3264bd71d5e5bcb5b400b76c1847e680e62ceb168764a30170850",
+          "reason": "Reviewed against #102-#107: loopback server, startup flags, and release packaging operations remain unchanged aside from truthful discovery diagnostics.",
+          "reviewed_code_fingerprint": "c1c02e5c43961b8274b19bfbd6a553c2f3d264038464533c01419e91c88459ba",
+          "reviewed_diff_fingerprint": "6b83dec588c446d5224ec99d3054f9a6451d9dca42224ae820397aaafbd3e8db",
           "spec_material_hash": "a9fd4bd257fef8cd8c7c75f10822591366179c2c3541fb51770b1e478979acd0"
         },
         {
           "disposition": "unchanged_with_reason",
           "path": ".decapod/managed/specs/SECURITY.md",
-          "reason": "Rechecked SECURITY after adding receipt deduplication and a second checkout to the test fixture. Changes affect qualification only and preserve runtime behavior.",
-          "reviewed_code_fingerprint": "5cf494b48a9e820a09e01ce6a1090a6e33e6d163a46e59f6a023f12a4fdd3c63",
-          "reviewed_diff_fingerprint": "d8a9094487f3264bd71d5e5bcb5b400b76c1847e680e62ceb168764a30170850",
+          "reason": "Reviewed against #102-#107: read-only local discovery, host-path redaction in remote views, Amnion credential/prompt redaction, and bfcache private-state revalidation strengthen existing security boundaries without altering policy.",
+          "reviewed_code_fingerprint": "c1c02e5c43961b8274b19bfbd6a553c2f3d264038464533c01419e91c88459ba",
+          "reviewed_diff_fingerprint": "6b83dec588c446d5224ec99d3054f9a6451d9dca42224ae820397aaafbd3e8db",
           "spec_material_hash": "b34e10e46f24a053d3aa09d5b81bddd80b0e0a2eba15dbe7291c00d6ab5decb8"
         }
       ],
       "state": "APPROVED",
       "stop_conditions": [],
-      "title": "Qualify fleet activity and acceptance evidence #81",
+      "title": "Fix Darkmatter #102-#107 discovery, bfcache, transport, refresh validation, Amnion errors, and reopen race",
       "todo_ids": [
-        "code_01mack11peswccz1"
+        "bugs_01macpev5t1ag25g"
       ],
       "unknowns": [],
       "unresolved_contradictions": [],
-      "updated_at": "1797871679Z"
+      "updated_at": "1797872745Z"
     },
     "trajectory": {
       "active_boundaries": [
-        "Current claimed task and isolated work branch",
-        "Use synthetic controls only and preserve missing measurements"
+        "Isolated worktree only; read-only local inspection; no private strategy or workstation paths in public client."
       ],
-      "artifact_hash": "sha256:1f961728d97c6690efc40c14398dc564d1c506d59b9c29fca9fc97fcf5b03f7f",
+      "artifact_hash": "sha256:dc629ef6216cab6a4946027756a747e06ed2627c5f9f70b459245000c19ac355",
       "checks": [
         {
-          "name": "initial-validation",
+          "name": "build",
           "status": "passed"
         },
         {
-          "name": "orientation",
+          "name": "go-test",
           "status": "passed"
         },
         {
-          "name": "whitespace",
+          "name": "ui-test",
           "status": "passed"
         }
       ],
-      "current_phase": "intent",
       "custody": {
         "events": [
           {
             "event_id": "event:2",
-            "intent_id": "intent:change_01MACK25EZWFR297F7TZ290TS8",
+            "intent_id": "intent:run_dm_102_107",
             "kind": "created",
             "sequence": 2
           },
           {
             "event_id": "event:3",
-            "intent_id": "intent:change_01MACK25EZWFR297F7TZ290TS8",
+            "intent_id": "intent:run_dm_102_107",
             "kind": "refined",
             "sequence": 3
           },
           {
-            "detail": "trajectory:branch_01MACK25JGW2E57WSDJCNGJT8Y",
+            "detail": "trajectory:run_dm_102_107",
             "event_id": "event:4",
-            "intent_id": "intent:change_01MACK25EZWFR297F7TZ290TS8",
+            "intent_id": "intent:run_dm_102_107",
             "kind": "trajectory_step_recorded",
             "sequence": 4
-          },
-          {
-            "detail": "trajectory:branch_01MACK25JGW2E57WSDJCNGJT8Y",
-            "event_id": "event:5",
-            "intent_id": "intent:change_01MACK25EZWFR297F7TZ290TS8",
-            "kind": "trajectory_step_recorded",
-            "sequence": 5
-          },
-          {
-            "detail": "trajectory:branch_01MACK25JGW2E57WSDJCNGJT8Y",
-            "event_id": "event:6",
-            "intent_id": "intent:change_01MACK25EZWFR297F7TZ290TS8",
-            "kind": "trajectory_step_recorded",
-            "sequence": 6
           }
         ],
         "knowledge_candidates": [],
-        "next_sequence": 6,
+        "next_sequence": 4,
         "schema_version": "1.1.0",
         "trajectories": {
-          "branch_01MACK25JGW2E57WSDJCNGJT8Y": {
+          "run_dm_102_107": {
             "evidence_only": true,
-            "id": "branch_01MACK25JGW2E57WSDJCNGJT8Y",
-            "intent_id": "intent:change_01MACK25EZWFR297F7TZ290TS8",
+            "id": "run_dm_102_107",
+            "intent_id": "intent:run_dm_102_107",
             "steps": [
               {
                 "action": "trajectory.record",
                 "custody_event_id": "event:4",
                 "observations": [
-                  "internal/snapshot/live_activity.go"
+                  "cmd/darkmatter/main.go",
+                  "internal/sqliteadapter/scanner.go",
+                  "internal/server/server.go",
+                  "web/morphogenesis/renderer.js",
+                  "web/morphogenesis/local_http_adapter.js",
+                  "web/morphogenesis/superstructure_controller.js",
+                  "web/morphogenesis/workspace_shell.js",
+                  "web/morphogenesis/workspace_substrate.js",
+                  "web/amnion-ui.js",
+                  "cmd/darkmatter/main.go",
+                  "internal/snapshot/discovery.go",
+                  "internal/sqliteadapter/scanner.go",
+                  "internal/server/server.go",
+                  "web/morphogenesis/renderer.js",
+                  "web/morphogenesis/local_http_adapter.js",
+                  "web/morphogenesis/superstructure_controller.js",
+                  "web/morphogenesis/workspace_shell.js",
+                  "web/morphogenesis/workspace_substrate.js",
+                  "web/amnion-ui.js",
+                  "web/darkmatter-ui.js",
+                  ".decapod/managed/specs/INTENT.md",
+                  ".decapod/managed/specs/ARCHITECTURE.md",
+                  ".decapod/managed/specs/INTERFACES.md"
                 ],
                 "proof_refs": [
-                  "orientation"
+                  "build",
+                  "go-test",
+                  "ui-test"
                 ],
                 "scope": [
-                  "root"
+                  "cmd/darkmatter/,internal/snapshot/,internal/sqliteadapter/,internal/manifold/,internal/server/,web/"
                 ],
                 "sequence": 4,
-                "validation_findings": []
-              },
-              {
-                "action": "trajectory.record",
-                "command": "decapod rpc --op specs.refresh",
-                "custody_event_id": "event:5",
-                "observations": [
-                  "internal/snapshot/fleet_activity_test.go",
-                  ".decapod/managed/specs/VALIDATION.md",
-                  "git diff --cached --check"
-                ],
-                "proof_refs": [
-                  "whitespace"
-                ],
-                "scope": [
-                  "root"
-                ],
-                "sequence": 5,
-                "validation_findings": []
-              },
-              {
-                "action": "trajectory.record",
-                "custody_event_id": "event:6",
-                "observations": [
-                  "internal/snapshot/fleet_activity_test.go",
-                  "31bdfab passed 201 checks. Independent review flagged duplicate proof and checkout coverage."
-                ],
-                "proof_refs": [
-                  "initial-validation"
-                ],
-                "scope": [
-                  "root"
-                ],
-                "sequence": 6,
                 "validation_findings": []
               }
             ]
           }
         }
       },
-      "declared_commands": [
-        "decapod rpc --op specs.refresh"
-      ],
-      "destination": "pull request",
-      "evidence": [
-        "31bdfab passed 201 checks. Independent review flagged duplicate proof and checkout coverage.",
-        "git diff --cached --check"
-      ],
+      "declared_commands": [],
+      "evidence": [],
       "inspected_files": [
-        "internal/snapshot/live_activity.go"
+        "cmd/darkmatter/main.go",
+        "internal/server/server.go",
+        "internal/sqliteadapter/scanner.go",
+        "web/amnion-ui.js",
+        "web/morphogenesis/local_http_adapter.js",
+        "web/morphogenesis/renderer.js",
+        "web/morphogenesis/superstructure_controller.js",
+        "web/morphogenesis/workspace_shell.js",
+        "web/morphogenesis/workspace_substrate.js"
       ],
-      "intent_id": "intent:change_01MACK25EZWFR297F7TZ290TS8",
+      "intent_id": "intent:run_dm_102_107",
       "modified_files": [
-        ".decapod/managed/specs/VALIDATION.md",
-        "internal/snapshot/fleet_activity_test.go"
-      ],
-      "next_transitions": [
-        "Refine plan and declare falsifiable checks"
+        ".decapod/managed/specs/ARCHITECTURE.md",
+        ".decapod/managed/specs/INTENT.md",
+        ".decapod/managed/specs/INTERFACES.md",
+        "cmd/darkmatter/main.go",
+        "internal/server/server.go",
+        "internal/snapshot/discovery.go",
+        "internal/sqliteadapter/scanner.go",
+        "web/amnion-ui.js",
+        "web/darkmatter-ui.js",
+        "web/morphogenesis/local_http_adapter.js",
+        "web/morphogenesis/renderer.js",
+        "web/morphogenesis/superstructure_controller.js",
+        "web/morphogenesis/workspace_shell.js",
+        "web/morphogenesis/workspace_substrate.js"
       ],
       "repo_scope": [
-        "root"
+        "cmd/darkmatter/,internal/snapshot/,internal/sqliteadapter/,internal/manifold/,internal/server/,web/"
       ],
-      "run_id": "branch_01MACK25JGW2E57WSDJCNGJT8Y",
+      "run_id": "run_dm_102_107",
       "schema_version": "1.1.0",
       "shortcut_risk_signals": [],
-      "task_id": "code_01mack11peswccz1",
+      "task_id": "bugs_01macpev5t1ag25g",
       "tool_calls": [],
       "unresolved_assumptions": []
     }
