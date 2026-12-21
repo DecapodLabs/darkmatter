@@ -11069,3 +11069,745 @@ export const CONTROL_PLANE_DOMAINS = Object.freeze([
   'warroom_marketplace',
   'topologies_residency',
 ]);
+
+export const TRAJECTORY_REPLAY_SCHEMA = 'darkmatter.trajectory_replay.v1';
+
+export const TRAJECTORY_LINK_KINDS = Object.freeze([
+  'recorded_observation',
+  'inferred_link',
+]);
+
+export const TRAJECTORY_EVIDENCE_STATES = Object.freeze([
+  'supported',
+  'missing',
+  'disputed',
+  'partial',
+  'withheld',
+]);
+
+function normalizeReplayLinkKind(raw) {
+  const token = sanitizeNonEmptyString(raw).toLowerCase();
+  if (token === 'recorded_observation' || token === 'recorded' || token === 'explicit_fk' || token === 'witnessed_effect') {
+    return 'recorded_observation';
+  }
+  return 'inferred_link';
+}
+
+function normalizeReplayEvidenceState(raw) {
+  const token = sanitizeNonEmptyString(raw).toLowerCase();
+  if (token === 'supported' || token === 'verified' || token === 'observed') return 'supported';
+  if (token === 'missing' || token === 'absent' || token === 'none' || token === 'unavailable') return 'missing';
+  if (token === 'disputed' || token === 'conflicting' || token === 'contradictory') return 'disputed';
+  if (token === 'partial' || token === 'incomplete' || token === 'truncated') return 'partial';
+  if (token === 'withheld' || token === 'restricted' || token === 'redacted' || token === 'denied' || token === 'inaccessible') return 'withheld';
+  return 'missing';
+}
+
+function uncertaintyNoteForEvidenceState(state) {
+  switch (state) {
+    case 'missing':
+      return 'Uncertain: supporting evidence is missing.';
+    case 'disputed':
+      return 'Uncertain: supporting evidence is disputed and unresolved.';
+    case 'partial':
+      return 'Uncertain: supporting evidence coverage is partial.';
+    case 'withheld':
+      return 'Restricted details unavailable.';
+    default:
+      return '';
+  }
+}
+
+export function createSyntheticEvidenceChangeFixture() {
+  const originalRev = 'a1b2c3d4e5f6a1b2c3d4e5f6a1b2c3d4e5f6a1b2';
+  const originalTree = '1111111111111111111111111111111111111111';
+  const currentRev = 'f6e5d4c3b2a1f6e5d4c3b2a1f6e5d4c3b2a1f6e5';
+  const currentTree = '2222222222222222222222222222222222222222';
+
+  return Object.freeze({
+    schema: TRAJECTORY_REPLAY_SCHEMA,
+    fixture_id: 'synthetic-evidence-change-v1',
+    offline: true,
+    read_only: true,
+    repository: 'synthetic/transport-service',
+    revisions: Object.freeze({
+      original: Object.freeze({
+        key: 'original',
+        label: 'Original revision',
+        revision_sha: originalRev,
+        tree_sha: originalTree,
+        fork_id: 'main',
+        generation: 1,
+      }),
+      current: Object.freeze({
+        key: 'current',
+        label: 'Current revision',
+        revision_sha: currentRev,
+        tree_sha: currentTree,
+        fork_id: 'main',
+        generation: 2,
+      }),
+    }),
+    assumptions: Object.freeze([
+      Object.freeze({
+        id: 'asm-stream-cap',
+        statement: 'Upstream HTTP transport caps concurrent streams at 4.',
+        recorded_at_revision: 'original',
+        revision_sha: originalRev,
+        evidence_status: 'supported',
+        evidence_refs: Object.freeze(['ev:transport-spec-r1']),
+        correction: Object.freeze({
+          id: 'corr-stream-cap-r2',
+          revision_key: 'current',
+          revision_sha: currentRev,
+          fork_id: 'main',
+          corrected_statement: 'Upstream HTTP transport v2 supports 32 concurrent streams.',
+          recorded_reason: 'Transport v2 benchmark verified 32 concurrent streams with zero pool stalls.',
+          evidence_status: 'supported',
+          evidence_refs: Object.freeze(['ev:transport-v2-bench-r2']),
+        }),
+      }),
+    ]),
+    events: Object.freeze([
+      Object.freeze({
+        id: 'evt-obs-stream-cap',
+        step: 0,
+        kind: 'signed_observation',
+        title: 'Observe upstream stream cap at 4',
+        link_kind: 'recorded_observation',
+        revision_key: 'original',
+        revision_sha: originalRev,
+        tree_sha: originalTree,
+        affected_modules: Object.freeze(['src/http_pool']),
+        recorded_reason: 'Recorded load-test observation showing stream saturation at 4 concurrent streams.',
+        evidence_status: 'supported',
+        evidence_refs: Object.freeze(['ev:transport-spec-r1']),
+        signed: true,
+        signature: 'sig:ed25519:synthetic-obs-01',
+        signer: 'observer-ci',
+        is_authorization: false,
+        assumption_links: Object.freeze([]),
+      }),
+      Object.freeze({
+        id: 'evt-dec-batch-workaround',
+        step: 1,
+        kind: 'decision',
+        title: 'Add 4-stream batching queue workaround',
+        link_kind: 'recorded_observation',
+        revision_key: 'original',
+        revision_sha: originalRev,
+        tree_sha: originalTree,
+        affected_modules: Object.freeze(['src/http_pool', 'src/batch_queue']),
+        recorded_reason: 'Queue outbound requests in batches of 4 because upstream transport caps concurrent streams at 4.',
+        evidence_status: 'supported',
+        evidence_refs: Object.freeze(['ev:transport-spec-r1', 'ev:dec-batch-workaround']),
+        signed: false,
+        recorded_action: Object.freeze({
+          action: 'apply_batch_cap',
+          command: 'configure-pool --max-streams 4',
+          executable: false,
+        }),
+        assumption_links: Object.freeze([
+          Object.freeze({
+            assumption_id: 'asm-stream-cap',
+            relation: 'explicit_dependency',
+            link_kind: 'recorded_observation',
+            evidence_ref: 'ev:transport-spec-r1',
+          }),
+        ]),
+      }),
+      Object.freeze({
+        id: 'evt-dec-telemetry-note',
+        step: 2,
+        kind: 'decision',
+        title: 'Emit stream concurrency histogram',
+        link_kind: 'inferred_link',
+        revision_key: 'original',
+        revision_sha: originalRev,
+        tree_sha: originalTree,
+        affected_modules: Object.freeze(['src/telemetry']),
+        recorded_reason: 'Record active stream concurrency histogram for dashboards; cites stream cap note for background context only.',
+        evidence_status: 'supported',
+        evidence_refs: Object.freeze(['ev:telemetry-design-r1']),
+        signed: false,
+        assumption_links: Object.freeze([
+          Object.freeze({
+            assumption_id: 'asm-stream-cap',
+            relation: 'informational_citation',
+            link_kind: 'inferred_link',
+            evidence_ref: 'ev:transport-spec-r1',
+          }),
+        ]),
+      }),
+      Object.freeze({
+        id: 'evt-corr-stream-cap',
+        step: 3,
+        kind: 'assumption_correction',
+        title: 'Correct stream cap assumption to 32 streams',
+        link_kind: 'recorded_observation',
+        revision_key: 'current',
+        revision_sha: currentRev,
+        tree_sha: currentTree,
+        affected_modules: Object.freeze(['src/http_pool']),
+        recorded_reason: 'Transport v2 benchmark verified 32 concurrent streams with zero pool stalls.',
+        evidence_status: 'supported',
+        evidence_refs: Object.freeze(['ev:transport-v2-bench-r2']),
+        signed: true,
+        signature: 'sig:ed25519:synthetic-obs-02',
+        signer: 'observer-bench',
+        is_authorization: false,
+        assumption_id: 'asm-stream-cap',
+        assumption_links: Object.freeze([]),
+      }),
+    ]),
+  });
+}
+
+export function evaluateDecisionEvidenceReview(rawEvent, {
+  assumptions = [],
+  activeRevisionKey = 'original',
+  activeRevisionSha = '',
+  activeForkId = 'main',
+} = {}) {
+  const event = rawEvent && typeof rawEvent === 'object' ? rawEvent : {};
+  const restricted = isRestrictedRecord(event);
+  const linkKind = normalizeReplayLinkKind(event.link_kind || event.basis);
+  const isSignedObservation = Boolean(
+    event.signed === true
+    || sanitizeNonEmptyString(event.signature)
+    || sanitizeNonEmptyString(event.kind).toLowerCase() === 'signed_observation'
+  );
+
+  if (restricted) {
+    return Object.freeze({
+      event_id: '',
+      restricted: true,
+      has_restricted_details: true,
+      link_kind: linkKind,
+      review_suggested: false,
+      review_label: '',
+      status: 'withheld',
+      evidence_status: 'withheld',
+      uncertainty: true,
+      uncertainty_note: 'Restricted details unavailable.',
+      is_authorization: false,
+      authorization_status: isSignedObservation ? 'not_authorization' : 'unproven',
+      observation_badge: isSignedObservation ? 'Signed observation (not authorization)' : '',
+      recorded_reason: '',
+      correction_reason: '',
+      affected_assumptions: Object.freeze([]),
+      has_recorded_action: false,
+      action_executed: false,
+    });
+  }
+
+  const assumptionById = new Map();
+  if (Array.isArray(assumptions)) {
+    for (const asm of assumptions) {
+      if (!asm || typeof asm !== 'object') continue;
+      const aid = sanitizeNonEmptyString(asm.id);
+      if (aid) assumptionById.set(aid, asm);
+    }
+  }
+
+  const eventEvidenceState = normalizeReplayEvidenceState(event.evidence_status || (Array.isArray(event.evidence_refs) && event.evidence_refs.length > 0 ? 'supported' : 'missing'));
+  const rawLinks = Array.isArray(event.assumption_links) ? event.assumption_links : [];
+  let hasRestrictedDetails = false;
+  let reviewSuggested = false;
+  let correctionReason = '';
+  let worstEvidenceState = eventEvidenceState;
+  const affectedAssumptions = [];
+
+  const severity = { supported: 0, partial: 1, missing: 2, disputed: 3, withheld: 4 };
+  const bumpEvidenceState = (nextState) => {
+    if ((severity[nextState] ?? 0) > (severity[worstEvidenceState] ?? 0)) {
+      worstEvidenceState = nextState;
+    }
+  };
+
+  for (const link of rawLinks) {
+    if (!link || typeof link !== 'object') continue;
+    if (isRestrictedRecord(link)) {
+      hasRestrictedDetails = true;
+      bumpEvidenceState('withheld');
+      continue;
+    }
+    const aid = sanitizeNonEmptyString(link.assumption_id);
+    const relation = sanitizeNonEmptyString(link.relation).toLowerCase();
+    const isExplicitDep = relation === 'explicit_dependency' || relation === 'depends_on';
+    const asm = aid ? assumptionById.get(aid) : null;
+    if (!asm) {
+      if (isExplicitDep) bumpEvidenceState('missing');
+      continue;
+    }
+    if (isRestrictedRecord(asm)) {
+      hasRestrictedDetails = true;
+      bumpEvidenceState('withheld');
+      continue;
+    }
+    const asmEvidenceState = normalizeReplayEvidenceState(asm.evidence_status || 'supported');
+    if (isExplicitDep) bumpEvidenceState(asmEvidenceState);
+
+    const corr = asm.correction && typeof asm.correction === 'object' ? asm.correction : null;
+    if (corr && isRestrictedRecord(corr)) {
+      hasRestrictedDetails = true;
+      if (isExplicitDep) bumpEvidenceState('withheld');
+      continue;
+    }
+
+    const corrRevKey = sanitizeNonEmptyString(corr?.revision_key || 'current');
+    const corrRevSha = sanitizeNonEmptyString(corr?.revision_sha);
+    const corrFork = sanitizeNonEmptyString(corr?.fork_id || 'main');
+    const forkMatches = !activeForkId || !corrFork || corrFork === activeForkId;
+    const revisionApplies = Boolean(
+      corr
+      && forkMatches
+      && activeRevisionKey !== 'original'
+      && (activeRevisionKey === corrRevKey || (activeRevisionSha && corrRevSha && activeRevisionSha === corrRevSha))
+    );
+
+    if (revisionApplies && isExplicitDep) {
+      const corrEvidenceState = normalizeReplayEvidenceState(corr.evidence_status || 'supported');
+      bumpEvidenceState(corrEvidenceState);
+      reviewSuggested = true;
+      if (!correctionReason) {
+        correctionReason = sanitizeNonEmptyString(corr.recorded_reason || corr.corrected_statement);
+      }
+      affectedAssumptions.push(Object.freeze({
+        assumption_id: aid,
+        relation: 'explicit_dependency',
+        original_statement: sanitizeNonEmptyString(asm.statement),
+        corrected_statement: sanitizeNonEmptyString(corr.corrected_statement),
+        correction_reason: sanitizeNonEmptyString(corr.recorded_reason),
+        evidence_status: corrEvidenceState,
+      }));
+    }
+  }
+
+  const uncertain = worstEvidenceState !== 'supported';
+  const reviewLabel = reviewSuggested ? 'review suggested' : '';
+  const status = reviewSuggested
+    ? 'review_suggested'
+    : (uncertain ? worstEvidenceState : 'recorded_at_revision');
+
+  return Object.freeze({
+    event_id: sanitizeNonEmptyString(event.id),
+    restricted: false,
+    has_restricted_details: hasRestrictedDetails,
+    link_kind: linkKind,
+    review_suggested: reviewSuggested,
+    review_label: reviewLabel,
+    status,
+    evidence_status: worstEvidenceState,
+    uncertainty: uncertain,
+    uncertainty_note: uncertaintyNoteForEvidenceState(worstEvidenceState),
+    is_authorization: false,
+    authorization_status: isSignedObservation ? 'not_authorization' : 'unproven',
+    observation_badge: isSignedObservation ? 'Signed observation (not authorization)' : '',
+    recorded_reason: sanitizeNonEmptyString(event.recorded_reason),
+    correction_reason: correctionReason,
+    affected_assumptions: Object.freeze(affectedAssumptions),
+    has_recorded_action: Boolean(event.recorded_action && typeof event.recorded_action === 'object'),
+    action_executed: false,
+  });
+}
+
+export function createTrajectoryReplayController(rawTrajectory = null, options = {}) {
+  const source = rawTrajectory && typeof rawTrajectory === 'object'
+    ? rawTrajectory
+    : createSyntheticEvidenceChangeFixture();
+
+  const rawRevisions = source.revisions && typeof source.revisions === 'object' ? source.revisions : {};
+  const revisions = {};
+  for (const [k, rev] of Object.entries(rawRevisions)) {
+    if (!rev || typeof rev !== 'object') continue;
+    revisions[k] = Object.freeze({
+      key: sanitizeNonEmptyString(rev.key || k),
+      label: sanitizeNonEmptyString(rev.label || k),
+      revision_sha: sanitizeNonEmptyString(rev.revision_sha),
+      tree_sha: sanitizeNonEmptyString(rev.tree_sha),
+      fork_id: sanitizeNonEmptyString(rev.fork_id || 'main'),
+      generation: Number.isFinite(Number(rev.generation)) ? Number(rev.generation) : 0,
+    });
+  }
+  const revisionKeys = Object.keys(revisions);
+  const defaultRevKey = revisions.original ? 'original' : (revisionKeys[0] || 'original');
+  const rawAssumptions = Array.isArray(source.assumptions) ? source.assumptions : [];
+  const rawEvents = Array.isArray(source.events) ? source.events : [];
+
+  const visibleEvents = [];
+  let hasRestrictedRecords = false;
+  for (let i = 0; i < rawEvents.length; i += 1) {
+    const ev = rawEvents[i];
+    if (!ev || typeof ev !== 'object') continue;
+    if (isRestrictedRecord(ev)) {
+      hasRestrictedRecords = true;
+      continue;
+    }
+    const id = sanitizeNonEmptyString(ev.id) || `step-${i}`;
+    const affectedModules = Array.isArray(ev.affected_modules)
+      ? [...new Set(ev.affected_modules.map((m) => sanitizeNonEmptyString(m)).filter(Boolean))]
+      : [];
+    visibleEvents.push(Object.freeze({
+      ...ev,
+      id,
+      step: visibleEvents.length,
+      title: sanitizeNonEmptyString(ev.title) || id,
+      link_kind: normalizeReplayLinkKind(ev.link_kind || ev.basis),
+      affected_modules: Object.freeze(affectedModules),
+      evidence_refs: Object.freeze(
+        Array.isArray(ev.evidence_refs)
+          ? ev.evidence_refs.map((r) => sanitizeNonEmptyString(r)).filter(Boolean)
+          : []
+      ),
+      signed: Boolean(ev.signed === true || sanitizeNonEmptyString(ev.signature) || sanitizeNonEmptyString(ev.kind).toLowerCase() === 'signed_observation'),
+      is_authorization: false,
+    }));
+  }
+
+  let stepIndex = 0;
+  let activeRevisionKey = revisions[options.initialRevisionKey] ? options.initialRevisionKey : defaultRevKey;
+  let selectedEventId = null;
+  let selectedModuleId = null;
+  let detailsOpen = false;
+  let focusTarget = 'replay-list';
+  let priorSelection = null;
+  const bookmarks = new Map();
+  const listeners = new Set();
+  const executedActions = 0;
+
+  function activeRevision() {
+    return revisions[activeRevisionKey] || Object.freeze({
+      key: activeRevisionKey,
+      label: activeRevisionKey,
+      revision_sha: '',
+      tree_sha: '',
+      fork_id: 'main',
+      generation: 0,
+    });
+  }
+
+  function snapshotSelection() {
+    const rev = activeRevision();
+    return Object.freeze({
+      stepIndex,
+      selectedEventId,
+      selectedModuleId,
+      revisionKey: rev.key,
+      revisionSha: rev.revision_sha,
+      treeSha: rev.tree_sha,
+      detailsOpen,
+      focusTarget,
+    });
+  }
+
+  function evaluateAllEvents() {
+    const rev = activeRevision();
+    return visibleEvents.map((ev) => {
+      const review = evaluateDecisionEvidenceReview(ev, {
+        assumptions: rawAssumptions,
+        activeRevisionKey: rev.key,
+        activeRevisionSha: rev.revision_sha,
+        activeForkId: rev.fork_id,
+      });
+      return Object.freeze({
+        id: ev.id,
+        step: ev.step,
+        kind: sanitizeNonEmptyString(ev.kind || 'decision'),
+        title: ev.title,
+        link_kind: review.link_kind,
+        revision_key: sanitizeNonEmptyString(ev.revision_key || defaultRevKey),
+        revision_sha: sanitizeNonEmptyString(ev.revision_sha),
+        affected_modules: ev.affected_modules,
+        signed: ev.signed,
+        is_authorization: false,
+        observation_badge: review.observation_badge,
+        review_suggested: review.review_suggested,
+        review_label: review.review_label,
+        evidence_status: review.evidence_status,
+        uncertainty: review.uncertainty,
+        uncertainty_note: review.uncertainty_note,
+        has_restricted_details: review.has_restricted_details,
+        has_recorded_action: review.has_recorded_action,
+        action_executed: false,
+        recorded_action_label: review.has_recorded_action ? 'Recorded action (read-only, never executed)' : '',
+        details: (detailsOpen && selectedEventId === ev.id)
+          ? Object.freeze({
+            recorded_reason: review.recorded_reason,
+            correction_reason: review.correction_reason,
+            evidence_refs: ev.evidence_refs,
+            affected_assumptions: review.affected_assumptions,
+            uncertainty_note: review.uncertainty_note,
+            authorization_status: review.authorization_status,
+            recorded_action_summary: review.has_recorded_action
+              ? sanitizeNonEmptyString(ev.recorded_action?.action || 'recorded_action')
+              : '',
+          })
+          : null,
+      });
+    });
+  }
+
+  function getState() {
+    const rev = activeRevision();
+    const evaluated = evaluateAllEvents();
+    const currentEvent = evaluated[stepIndex] || null;
+    const selectedEvent = selectedEventId
+      ? evaluated.find((e) => e.id === selectedEventId) || null
+      : null;
+    const highlightedModules = currentEvent ? currentEvent.affected_modules : Object.freeze([]);
+    const hasRestricted = hasRestrictedRecords || evaluated.some((e) => e.has_restricted_details);
+
+    return Object.freeze({
+      schema: TRAJECTORY_REPLAY_SCHEMA,
+      offline: true,
+      read_only: true,
+      repository: sanitizeNonEmptyString(source.repository),
+      stepIndex,
+      stepCount: evaluated.length,
+      canStepPrev: stepIndex > 0,
+      canStepNext: stepIndex < Math.max(0, evaluated.length - 1),
+      activeRevision: rev,
+      revisions: Object.freeze({ ...revisions }),
+      events: Object.freeze(evaluated),
+      currentEvent,
+      selectedEventId,
+      selectedEvent,
+      selectedModuleId,
+      detailsOpen,
+      focusTarget,
+      highlightedModules,
+      hasPriorSelection: priorSelection !== null,
+      priorSelection,
+      hasRestrictedDetails: hasRestricted,
+      executedActions,
+    });
+  }
+
+  function emit() {
+    const snap = getState();
+    for (const fn of listeners) {
+      try { fn(snap); } catch (_) {}
+    }
+    return snap;
+  }
+
+  function clampStep(idx) {
+    if (visibleEvents.length === 0) return 0;
+    const n = Number(idx);
+    if (!Number.isFinite(n)) return 0;
+    return Math.max(0, Math.min(visibleEvents.length - 1, Math.trunc(n)));
+  }
+
+  function scrubTo(idx, { preserveSelection = false } = {}) {
+    const nextIdx = clampStep(idx);
+    stepIndex = nextIdx;
+    if (!preserveSelection && detailsOpen) {
+      selectedEventId = visibleEvents[stepIndex]?.id || null;
+    }
+    return emit();
+  }
+
+  function stepNext() {
+    return scrubTo(stepIndex + 1);
+  }
+
+  function stepPrev() {
+    return scrubTo(stepIndex - 1);
+  }
+
+  function scrubToStart() {
+    return scrubTo(0);
+  }
+
+  function scrubToEnd() {
+    return scrubTo(Math.max(0, visibleEvents.length - 1));
+  }
+
+  function selectEvent(eventId, { openDetails = true, moduleId = null, focus = null } = {}) {
+    const idx = visibleEvents.findIndex((e) => e.id === eventId);
+    if (idx === -1) return getState();
+    stepIndex = idx;
+    selectedEventId = visibleEvents[idx].id;
+    detailsOpen = Boolean(openDetails);
+    if (moduleId !== null) selectedModuleId = sanitizeNonEmptyString(moduleId) || null;
+    if (focus) focusTarget = sanitizeNonEmptyString(focus) || focusTarget;
+    return emit();
+  }
+
+  function toggleCurrentDetails() {
+    const cur = visibleEvents[stepIndex];
+    if (!cur) return getState();
+    if (detailsOpen && selectedEventId === cur.id) {
+      detailsOpen = false;
+      selectedEventId = null;
+    } else {
+      selectedEventId = cur.id;
+      detailsOpen = true;
+    }
+    return emit();
+  }
+
+  function selectModule(moduleId) {
+    selectedModuleId = sanitizeNonEmptyString(moduleId) || null;
+    return emit();
+  }
+
+  function saveSelectionBookmark(name = 'prior_selection') {
+    const key = sanitizeNonEmptyString(name) || 'prior_selection';
+    const snap = snapshotSelection();
+    bookmarks.set(key, snap);
+    if (key === 'prior_selection') priorSelection = snap;
+    return snap;
+  }
+
+  function setRevision(revisionKey, { preservePriorSelection = true } = {}) {
+    const targetKey = sanitizeNonEmptyString(revisionKey);
+    if (!revisions[targetKey]) return getState();
+    if (preservePriorSelection && targetKey !== activeRevisionKey) {
+      priorSelection = snapshotSelection();
+      bookmarks.set('prior_selection', priorSelection);
+    }
+    activeRevisionKey = targetKey;
+    return emit();
+  }
+
+  function toggleRevision() {
+    if (revisionKeys.length < 2) return getState();
+    const nextKey = activeRevisionKey === 'original' && revisions.current
+      ? 'current'
+      : (activeRevisionKey === 'current' && revisions.original
+        ? 'original'
+        : revisionKeys[(revisionKeys.indexOf(activeRevisionKey) + 1) % revisionKeys.length]);
+    return setRevision(nextKey, { preservePriorSelection: true });
+  }
+
+  function returnToPriorSelection(bookmarkName = 'prior_selection') {
+    const target = bookmarkName === 'prior_selection'
+      ? priorSelection
+      : bookmarks.get(sanitizeNonEmptyString(bookmarkName));
+    if (!target) return getState();
+    stepIndex = clampStep(target.stepIndex);
+    selectedEventId = target.selectedEventId;
+    selectedModuleId = target.selectedModuleId;
+    if (revisions[target.revisionKey]) activeRevisionKey = target.revisionKey;
+    detailsOpen = Boolean(target.detailsOpen);
+    focusTarget = target.focusTarget || 'replay-list';
+    if (bookmarkName === 'prior_selection') {
+      priorSelection = null;
+      bookmarks.delete('prior_selection');
+    }
+    return emit();
+  }
+
+  function compareRevisions(eventId = null) {
+    const targetId = sanitizeNonEmptyString(eventId) || selectedEventId || visibleEvents[stepIndex]?.id || '';
+    const ev = visibleEvents.find((e) => e.id === targetId);
+    if (!ev) return null;
+    const origRev = revisions.original || activeRevision();
+    const curRev = revisions.current || activeRevision();
+    return Object.freeze({
+      event_id: ev.id,
+      original: evaluateDecisionEvidenceReview(ev, {
+        assumptions: rawAssumptions,
+        activeRevisionKey: origRev.key,
+        activeRevisionSha: origRev.revision_sha,
+        activeForkId: origRev.fork_id,
+      }),
+      current: evaluateDecisionEvidenceReview(ev, {
+        assumptions: rawAssumptions,
+        activeRevisionKey: curRev.key,
+        activeRevisionSha: curRev.revision_sha,
+        activeForkId: curRev.fork_id,
+      }),
+    });
+  }
+
+  function executeRecordedAction() {
+    return Object.freeze({
+      executed: false,
+      blocked: true,
+      read_only: true,
+      reason: 'read_only_replay_never_executes_recorded_actions',
+    });
+  }
+
+  function handleKeyDown(event) {
+    if (!event || typeof event.key !== 'string') return false;
+    const key = event.key;
+    if (key === 'ArrowRight' || key === 'ArrowDown') {
+      event.preventDefault?.();
+      stepNext();
+      return true;
+    }
+    if (key === 'ArrowLeft' || key === 'ArrowUp') {
+      event.preventDefault?.();
+      stepPrev();
+      return true;
+    }
+    if (key === 'Home') {
+      event.preventDefault?.();
+      scrubToStart();
+      return true;
+    }
+    if (key === 'End') {
+      event.preventDefault?.();
+      scrubToEnd();
+      return true;
+    }
+    if (key === 'Enter' || key === ' ') {
+      event.preventDefault?.();
+      toggleCurrentDetails();
+      return true;
+    }
+    if (key === 'r' || key === 'R') {
+      event.preventDefault?.();
+      toggleRevision();
+      return true;
+    }
+    if ((key === 'Escape' || key === 'Backspace') && priorSelection !== null) {
+      event.preventDefault?.();
+      returnToPriorSelection();
+      return true;
+    }
+    return false;
+  }
+
+  function clearPrivateState() {
+    bookmarks.clear();
+    priorSelection = null;
+    selectedEventId = null;
+    selectedModuleId = null;
+    detailsOpen = false;
+    stepIndex = 0;
+    activeRevisionKey = defaultRevKey;
+    return emit();
+  }
+
+  function subscribe(fn) {
+    if (typeof fn !== 'function') return () => {};
+    listeners.add(fn);
+    return () => listeners.delete(fn);
+  }
+
+  return Object.freeze({
+    getState,
+    stepNext,
+    stepPrev,
+    scrubTo,
+    scrubToStart,
+    scrubToEnd,
+    selectEvent,
+    toggleCurrentDetails,
+    selectModule,
+    saveSelectionBookmark,
+    setRevision,
+    toggleRevision,
+    returnToPriorSelection,
+    compareRevisions,
+    executeRecordedAction,
+    handleKeyDown,
+    clearPrivateState,
+    subscribe,
+  });
+}

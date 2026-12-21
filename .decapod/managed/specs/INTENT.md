@@ -1,5 +1,9 @@
 # Intent
 
+## Decision-by-Decision Trajectory Replay and Evidence-Change Review (#47)
+
+Engineers can step through a recorded investigation trajectory one decision at a time, highlight the modules affected at each step, scrub back to the start, and distinguish recorded observations from inferred links without ever executing a recorded action. Using a self-contained, zero-network synthetic investigation fixture with an original assumption, two citing decisions (one explicit dependency and one informational citation), and a later correction, reviewers can move between the original revision and the current revision, inspect the recorded reason behind explicit selection, and return to the exact prior selection (step, decision, module, revision, and focus). Darkmatter displays `"review suggested"` strictly for explicit dependencies affected by a correction on the active revision lineage (never for informational citations, unrelated citations, or divergent forks), preserves explicit uncertainty for missing, disputed, or partial evidence, emits zero hidden identifiers or counts for restricted records, and never displays a signed observation as authorization.
+
 ## Stabilization of Local Discovery, Lifecycle, Adapter Transport, Refresh Validation, Amnion Diagnostics, and Investigation Concurrency (#102-#107)
 
 - **Truthful local project discovery (#102):** Startup CLI logging (`cmd/darkmatter/main.go`), HTTP discovery responses (`internal/sqliteadapter/scanner.go`, `internal/server/server.go`), classic UI (`web/darkmatter-ui.js`), and the morphogenesis shell (`web/morphogenesis/workspace_substrate.js`, `web/morphogenesis/workspace_shell.js`) distinguish `missing_root`, `unreadable_root`, `empty`, and `partial_error` scans instead of collapsing all failures into a zero-repository first launch. Readable sibling projects stay accessible alongside broken entries, scanned paths and structured issues are disclosed without initializing or uploading anything, and users receive read-only `Choose folder` and `darkmatter --repo` recovery. Remote views continue redacting host filesystem paths.
@@ -91,7 +95,7 @@ Transitions `web/darkmatter-ui.test.mjs` to admit the unified `Enable Darkmatter
 
 ## Codebase Contract Snapshot
 
-- Tracked significant codebase files: 355 across `.github/` (1), `README.md/` (1), `cmd/` (3), `desktop/` (1), `go.mod/` (1), `go.sum/` (1), `internal/` (275), `tests/` (2), `web/` (70)
+- Tracked significant codebase files: 356 across `.github/` (1), `README.md/` (1), `cmd/` (3), `desktop/` (1), `go.mod/` (1), `go.sum/` (1), `internal/` (275), `tests/` (2), `web/` (71)
 - Core modules: 0 | Workflows: 1 | Integration targets: 0
 <!-- decapod:codebase-contract:end -->
 
@@ -99,8 +103,8 @@ Transitions `web/darkmatter-ui.test.mjs` to admit the unified `Enable Darkmatter
 
 ## Codebase Attestation
 
-- Repository signal fingerprint: `c1c02e5c43961b8274b19bfbd6a553c2f3d264038464533c01419e91c88459ba`
-- Significant implementation surfaces: `.github/` (1 files), `README.md/` (1 files), `cmd/` (3 files), `desktop/` (1 files), `go.mod/` (1 files), `go.sum/` (1 files), `internal/` (275 files), `tests/` (2 files), `web/` (70 files)
+- Repository signal fingerprint: `c8f7faabf2cfeac6d6c89ec0a4af189a9d1806a0db2ed8d5c6db0ddff0a2e288`
+- Significant implementation surfaces: `.github/` (1 files), `README.md/` (1 files), `cmd/` (3 files), `desktop/` (1 files), `go.mod/` (1 files), `go.sum/` (1 files), `internal/` (275 files), `tests/` (2 files), `web/` (71 files)
 - Refreshed from the current codebase by `decapod rpc --op specs.refresh`
 <!-- decapod:codebase-attestation:end -->
 

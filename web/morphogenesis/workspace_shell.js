@@ -22,6 +22,8 @@ import {
   isFormalProofDischarged,
   CONTROL_PLANE_DOMAINS,
   CONTROL_PLANE_ROLES,
+  createSyntheticEvidenceChangeFixture,
+  createTrajectoryReplayController,
 } from './workspace_substrate.js';
 import {
   executeAmnionDirective,
@@ -2160,6 +2162,9 @@ export function mountWorkspace({
     });
   }
   syncProDiscoveryPill();
+
+  let trajectoryReplayMount = null;
+  let trajectoryReplayHost = null;
 
   const uiState = {
     estateOpen: false,
@@ -14469,6 +14474,40 @@ export function mountWorkspace({
       const entry = mountedPanes.get(paneId || store.activePaneId);
       entry?.controller?.setCameraAngles?.(yaw, pitch, dist);
     },
+    openTrajectoryReplay: (trajectory = null, opts = {}) => {
+      if (trajectoryReplayMount) {
+        trajectoryReplayMount.destroy();
+        trajectoryReplayMount = null;
+      }
+      if (!trajectoryReplayHost) {
+        trajectoryReplayHost = doc.createElement('section');
+        trajectoryReplayHost.id = 'dm-trajectory-replay-drawer';
+        trajectoryReplayHost.className = 'glass-popover dm-replay-drawer';
+        trajectoryReplayHost.setAttribute('role', 'region');
+        trajectoryReplayHost.setAttribute('aria-label', 'Trajectory Decision Replay');
+        appRoot.appendChild(trajectoryReplayHost);
+      }
+      trajectoryReplayHost.classList.remove('hidden');
+      const ctrl = createTrajectoryReplayController(trajectory || createSyntheticEvidenceChangeFixture(), opts);
+      trajectoryReplayMount = mountTrajectoryReplayPanel({
+        container: trajectoryReplayHost,
+        controller: ctrl,
+        doc,
+        onHighlightModules: (modules) => {
+          uiState.replayHighlightedModules = Array.isArray(modules) ? [...modules] : [];
+        },
+        onClose: () => {
+          if (trajectoryReplayMount) {
+            trajectoryReplayMount.destroy();
+            trajectoryReplayMount = null;
+          }
+          if (trajectoryReplayHost) trajectoryReplayHost.classList.add('hidden');
+          uiState.replayHighlightedModules = [];
+        },
+      });
+      return trajectoryReplayMount;
+    },
+    getTrajectoryReplayState: () => trajectoryReplayMount?.controller?.getState?.() || null,
     get ready() {
       const s = store.getState();
       return Boolean((s.scaleMode === 'galaxy' || s.model) && s.panes.length > 0 && mountedPanes.size > 0);
@@ -14536,6 +14575,11 @@ export function mountWorkspace({
     destroy() {
       stopVoice();
       stopSpacetimePlayback();
+      if (trajectoryReplayMount) {
+        try { trajectoryReplayMount.destroy(); } catch (_) {}
+        trajectoryReplayMount = null;
+      }
+      trajectoryReplayHost = null;
       lifecycle.abort();
       for (const entry of mountedPanes.values()) {
         try { entry.controller?.destroy?.(); } catch (_) {}
@@ -14605,5 +14649,262 @@ export function verifyOneRealityRepresentationBinding({
     coherent: mismatched.length === 0 && unknownRepr.length === 0,
     mismatched_pane_ids: Object.freeze(mismatched.map((p) => String(p?.id || ''))),
     unknown_representations: Object.freeze(unknownRepr.map((p) => String(p?.representation || ''))),
+  });
+}
+
+export function mountTrajectoryReplayPanel({
+  container,
+  controller = null,
+  doc = null,
+  onHighlightModules = null,
+  onClose = null,
+} = {}) {
+  if (!container) throw new Error('mountTrajectoryReplayPanel requires a container element');
+  const documentRef = doc || container.ownerDocument || (typeof document !== 'undefined' ? document : null);
+  if (!documentRef) throw new Error('mountTrajectoryReplayPanel requires a document');
+  const ctrl = controller || createTrajectoryReplayController(createSyntheticEvidenceChangeFixture());
+
+  const makeEl = (tag, className = '', text = '') => {
+    const node = documentRef.createElement(tag);
+    if (className) node.className = className;
+    if (text !== '') node.textContent = String(text);
+    return node;
+  };
+
+  const panel = makeEl('div', 'dm-replay-panel');
+  panel.setAttribute('data-trajectory-replay', 'true');
+  panel.setAttribute('tabindex', '0');
+  panel.setAttribute('role', 'region');
+  panel.setAttribute('aria-label', 'Decision Trajectory Replay');
+
+  const onPanelKeyDown = (ev) => {
+    const handled = ctrl.handleKeyDown(ev);
+    if (handled) {
+      const next = ctrl.getState();
+      if (next.selectedEventId) {
+        const rowBtn = panel.querySelector?.(`[data-replay-event-id="${next.selectedEventId}"]`);
+        rowBtn?.focus?.();
+      }
+    }
+  };
+  panel.addEventListener('keydown', onPanelKeyDown);
+
+  function render(state) {
+    while (panel.firstChild) panel.removeChild(panel.firstChild);
+
+    if (typeof onHighlightModules === 'function') {
+      try { onHighlightModules(state.highlightedModules); } catch (_) {}
+    }
+
+    const header = makeEl('div', 'dm-replay-header');
+    const titleWrap = makeEl('div', 'dm-replay-title-wrap');
+    titleWrap.appendChild(makeEl('span', 'dm-replay-title', 'Trajectory Replay'));
+    titleWrap.appendChild(makeEl('span', 'dm-replay-badge dm-replay-readonly', 'Read-only'));
+    header.appendChild(titleWrap);
+
+    const revGroup = makeEl('div', 'dm-replay-rev-group');
+    revGroup.setAttribute('role', 'group');
+    revGroup.setAttribute('aria-label', 'Revision switcher');
+    for (const [key, rev] of Object.entries(state.revisions || {})) {
+      const btn = makeEl('button', `dm-replay-btn${state.activeRevision?.key === key ? ' is-active' : ''}`, rev.label || key);
+      btn.type = 'button';
+      btn.setAttribute('data-replay-revision', key);
+      btn.setAttribute('aria-pressed', state.activeRevision?.key === key ? 'true' : 'false');
+      if (rev.revision_sha) btn.setAttribute('title', rev.revision_sha);
+      btn.addEventListener('click', () => ctrl.setRevision(key));
+      revGroup.appendChild(btn);
+    }
+    if (state.hasPriorSelection) {
+      const retBtn = makeEl('button', 'dm-replay-btn dm-replay-return-btn', 'Return to prior selection');
+      retBtn.type = 'button';
+      retBtn.setAttribute('data-replay-return', 'true');
+      retBtn.addEventListener('click', () => {
+        const restored = ctrl.returnToPriorSelection();
+        if (restored.selectedEventId) {
+          const targetRow = panel.querySelector?.(`[data-replay-event-id="${restored.selectedEventId}"]`);
+          targetRow?.focus?.();
+        }
+      });
+      revGroup.appendChild(retBtn);
+    }
+    if (typeof onClose === 'function') {
+      const closeBtn = makeEl('button', 'dm-replay-btn', 'Close');
+      closeBtn.type = 'button';
+      closeBtn.setAttribute('data-replay-close', 'true');
+      closeBtn.addEventListener('click', () => onClose());
+      revGroup.appendChild(closeBtn);
+    }
+    header.appendChild(revGroup);
+    panel.appendChild(header);
+
+    const revMeta = makeEl('div', 'dm-replay-rev-meta mono');
+    revMeta.setAttribute('data-replay-active-revision', state.activeRevision?.key || '');
+    const revShort = state.activeRevision?.revision_sha ? state.activeRevision.revision_sha.slice(0, 12) : 'unpinned';
+    revMeta.textContent = `${state.activeRevision?.label || 'Revision'} (${revShort})`;
+    panel.appendChild(revMeta);
+
+    const controls = makeEl('div', 'dm-replay-controls');
+    const startBtn = makeEl('button', 'dm-replay-btn', 'Start');
+    startBtn.type = 'button';
+    startBtn.setAttribute('data-replay-action', 'start');
+    startBtn.disabled = !state.canStepPrev;
+    startBtn.addEventListener('click', () => ctrl.scrubToStart());
+
+    const prevBtn = makeEl('button', 'dm-replay-btn', 'Previous');
+    prevBtn.type = 'button';
+    prevBtn.setAttribute('data-replay-action', 'prev');
+    prevBtn.disabled = !state.canStepPrev;
+    prevBtn.addEventListener('click', () => ctrl.stepPrev());
+
+    const stepStatus = makeEl(
+      'span',
+      'dm-replay-step-status mono',
+      state.stepCount > 0 ? `Step ${state.stepIndex + 1} of ${state.stepCount}` : 'No recorded steps',
+    );
+    stepStatus.setAttribute('data-replay-step-status', 'true');
+
+    const nextBtn = makeEl('button', 'dm-replay-btn', 'Next');
+    nextBtn.type = 'button';
+    nextBtn.setAttribute('data-replay-action', 'next');
+    nextBtn.disabled = !state.canStepNext;
+    nextBtn.addEventListener('click', () => ctrl.stepNext());
+
+    const scrubber = makeEl('input', 'dm-replay-scrubber');
+    scrubber.type = 'range';
+    scrubber.setAttribute('min', '0');
+    scrubber.setAttribute('max', String(Math.max(0, state.stepCount - 1)));
+    scrubber.value = String(state.stepIndex);
+    scrubber.setAttribute('aria-label', 'Scrub trajectory step');
+    scrubber.setAttribute('data-replay-scrubber', 'true');
+    scrubber.addEventListener('input', (ev) => ctrl.scrubTo(Number(ev.target?.value ?? 0)));
+
+    controls.appendChild(startBtn);
+    controls.appendChild(prevBtn);
+    controls.appendChild(stepStatus);
+    controls.appendChild(nextBtn);
+    controls.appendChild(scrubber);
+    panel.appendChild(controls);
+
+    const modWrap = makeEl('div', 'dm-replay-modules');
+    modWrap.setAttribute('data-replay-highlighted-modules', 'true');
+    modWrap.appendChild(makeEl('span', 'dm-replay-label', 'Affected modules'));
+    const modList = makeEl('div', 'dm-replay-module-chips');
+    for (const mod of state.highlightedModules) {
+      const chip = makeEl('button', `dm-replay-module-chip mono${state.selectedModuleId === mod ? ' is-selected' : ''}`, mod);
+      chip.type = 'button';
+      chip.setAttribute('data-replay-module', mod);
+      chip.addEventListener('click', () => ctrl.selectModule(mod));
+      modList.appendChild(chip);
+    }
+    modWrap.appendChild(modList);
+    panel.appendChild(modWrap);
+
+    const list = makeEl('div', 'dm-replay-list');
+    list.setAttribute('role', 'listbox');
+    list.setAttribute('aria-label', 'Recorded decisions and observations');
+    for (const ev of state.events) {
+      const isActiveStep = ev.step === state.stepIndex;
+      const isSelected = state.detailsOpen && state.selectedEventId === ev.id;
+      const row = makeEl(
+        'button',
+        `dm-replay-row${isActiveStep ? ' is-current' : ''}${isSelected ? ' is-selected' : ''}`,
+      );
+      row.type = 'button';
+      row.setAttribute('role', 'option');
+      row.setAttribute('aria-selected', isSelected ? 'true' : 'false');
+      row.setAttribute('data-replay-event-id', ev.id);
+      row.setAttribute('data-replay-step', String(ev.step));
+      row.setAttribute('data-replay-link-kind', ev.link_kind);
+      row.setAttribute('data-replay-review-suggested', ev.review_suggested ? 'true' : 'false');
+
+      const rowHead = makeEl('div', 'dm-replay-row-head');
+      rowHead.appendChild(makeEl('span', 'dm-replay-row-title', `${ev.step + 1}. ${ev.title}`));
+      row.appendChild(rowHead);
+
+      const badges = makeEl('div', 'dm-replay-badges');
+      badges.appendChild(makeEl(
+        'span',
+        `dm-replay-badge ${ev.link_kind === 'recorded_observation' ? 'dm-replay-link-recorded' : 'dm-replay-link-inferred'}`,
+        ev.link_kind === 'recorded_observation' ? 'Recorded observation' : 'Inferred link',
+      ));
+      if (ev.review_suggested) {
+        const revBadge = makeEl('span', 'dm-replay-badge dm-replay-review-suggested', 'review suggested');
+        revBadge.setAttribute('data-review-suggested-badge', 'true');
+        badges.appendChild(revBadge);
+      }
+      if (ev.signed) {
+        const obsBadge = makeEl('span', 'dm-replay-badge dm-replay-signed-obs', 'Signed observation (not authorization)');
+        obsBadge.setAttribute('data-signed-observation-badge', 'true');
+        badges.appendChild(obsBadge);
+      }
+      if (ev.uncertainty) {
+        const uncBadge = makeEl('span', 'dm-replay-badge dm-replay-uncertainty', `Evidence: ${ev.evidence_status}`);
+        uncBadge.setAttribute('data-uncertainty-badge', ev.evidence_status);
+        badges.appendChild(uncBadge);
+      }
+      row.appendChild(badges);
+
+      row.addEventListener('click', () => {
+        if (state.detailsOpen && state.selectedEventId === ev.id) {
+          ctrl.toggleCurrentDetails();
+        } else {
+          ctrl.selectEvent(ev.id, { openDetails: true, focus: `event:${ev.id}` });
+        }
+      });
+      list.appendChild(row);
+    }
+    panel.appendChild(list);
+
+    if (state.detailsOpen && state.selectedEvent && state.selectedEvent.details) {
+      const sel = state.selectedEvent;
+      const det = sel.details;
+      const detailsBox = makeEl('section', 'dm-replay-details');
+      detailsBox.setAttribute('data-replay-details', sel.id);
+      detailsBox.setAttribute('aria-label', 'Selected decision details');
+      detailsBox.appendChild(makeEl('div', 'dm-replay-label', 'Recorded reason'));
+      detailsBox.appendChild(makeEl('p', 'dm-replay-reason', det.recorded_reason || 'No recorded reason.'));
+
+      if (det.correction_reason) {
+        detailsBox.appendChild(makeEl('div', 'dm-replay-label', 'Supporting evidence change'));
+        detailsBox.appendChild(makeEl('p', 'dm-replay-correction', det.correction_reason));
+      }
+      if (det.uncertainty_note) {
+        const uncNote = makeEl('p', 'dm-replay-uncertainty-note', det.uncertainty_note);
+        uncNote.setAttribute('data-replay-uncertainty-note', sel.evidence_status);
+        detailsBox.appendChild(uncNote);
+      }
+      if (sel.signed) {
+        detailsBox.appendChild(makeEl('p', 'dm-replay-signed-note', 'Signed observation (not authorization).'));
+      }
+      if (sel.has_recorded_action) {
+        const actNote = makeEl('p', 'dm-replay-action-note', sel.recorded_action_label);
+        actNote.setAttribute('data-replay-action-readonly', 'true');
+        detailsBox.appendChild(actNote);
+      }
+      if (Array.isArray(det.evidence_refs) && det.evidence_refs.length > 0) {
+        detailsBox.appendChild(makeEl('div', 'dm-replay-refs mono', `Evidence refs: ${det.evidence_refs.join(', ')}`));
+      }
+      panel.appendChild(detailsBox);
+    }
+
+    if (state.hasRestrictedDetails) {
+      const notice = makeEl('p', 'dm-replay-restricted-note', 'Restricted details unavailable.');
+      notice.setAttribute('data-replay-restricted', 'true');
+      panel.appendChild(notice);
+    }
+  }
+
+  container.appendChild(panel);
+  const unsub = ctrl.subscribe(render);
+  render(ctrl.getState());
+
+  return Object.freeze({
+    panel,
+    controller: ctrl,
+    destroy() {
+      unsub();
+      panel.removeEventListener('keydown', onPanelKeyDown);
+      if (panel.parentNode === container) container.removeChild(panel);
+    },
   });
 }
