@@ -2997,6 +2997,12 @@ function normalizeSDLCObservation(rawCorpus, headSha, epochs, compById, governan
     extensions: Array.isArray(statusDoc?.extensions) ? statusDoc.extensions : (Array.isArray(obsDoc?.extensions) ? obsDoc.extensions : []),
     observation: {
       health: String(obsDoc?.health || 'unconfigured'),
+      observed_at: String(obsDoc?.observed_at || ''),
+      stale: false,
+      refresh_error: '',
+      refresh_error_code: '',
+      retryable: false,
+      failed_extension_id: '',
       iac_locations: iacLocations,
       ci_runs: ciRuns,
       runtime_deployments: runtimeDeployments,
@@ -4992,6 +4998,7 @@ export class WorkspaceStore {
   constructor(options = {}) {
     this.adapter = options.adapter && typeof options.adapter === 'object' ? options.adapter : {};
     this.estate = [];
+    this.discovery = null;
     this.repoKey = String(options.initialRepo || '');
     this.scaleMode = options.initialView === 'galaxy' ? 'galaxy' : 'repo';
     this.constellation = {
@@ -6136,28 +6143,109 @@ export class WorkspaceStore {
     if (this.isRemoteReadOnly()) {
       return {
         ok: false,
+        code: 'remote_read_only',
         error: 'remote_read_only',
         message: 'Read-only remote view disables loopback refresh actions (observe_only).',
+        retryable: false,
       };
     }
     const fn = this._adapterMethod('refreshSDLCExtension');
     if (!fn) {
       return {
         ok: false,
+        code: 'capability_unavailable',
         error: 'capability_unavailable',
         message: 'Extension refresh is available only in local Desktop mode.',
+        retryable: false,
       };
     }
-    const res = await fn({ repoId: this.repoKey, extension: extensionId });
-    if (res && res.ok !== false && this.model) {
-      const refreshedObs = res.observation || res;
-      if (refreshedObs && typeof refreshedObs === 'object' && Array.isArray(refreshedObs.iac_locations)) {
-        const nextRaw = { ...this.model.raw, sdlc_observation: refreshedObs };
-        const nextSdlc = normalizeSDLCObservation(nextRaw, this.model.headSha, this.model.epochs, this.model.compById, this.model.governanceTruth);
-        this.model.sdlc = nextSdlc;
-        this.model.raw = nextRaw;
-        this._emit('sdlc_refreshed', { extensionId });
+
+    const markStaleFailure = (failure) => {
+      const prevObs = this.model?.sdlc?.observation || null;
+      const prevObservedAt = String(prevObs?.observed_at || '');
+      const errMsg = String(failure?.error || failure?.message || 'Observation refresh failed.');
+      const errCode = String(failure?.code || 'refresh_failed');
+      const retryable = failure?.retryable !== false;
+      if (this.model?.sdlc?.observation) {
+        this.model.sdlc.observation = {
+          ...this.model.sdlc.observation,
+          stale: true,
+          health: 'stale',
+          observed_at: prevObservedAt,
+          refresh_error: errMsg,
+          refresh_error_code: errCode,
+          retryable,
+          failed_extension_id: String(extensionId || ''),
+        };
       }
+      if (extensionId && Array.isArray(this.model?.sdlc?.extensions)) {
+        this.model.sdlc.extensions = this.model.sdlc.extensions.map((ext) => (
+          ext && ext.id === extensionId
+            ? { ...ext, health: 'stale', reason: errMsg }
+            : ext
+        ));
+      }
+      this._emit('sdlc_refresh_failed', { extensionId, error: errMsg, code: errCode, retryable, observed_at: prevObservedAt });
+      return {
+        ...failure,
+        ok: false,
+        stale: true,
+        retryable,
+        code: errCode,
+        error: errMsg,
+        observed_at: prevObservedAt,
+      };
+    };
+
+    let res;
+    try {
+      res = await fn({ repoId: this.repoKey, extension: extensionId });
+    } catch (err) {
+      return markStaleFailure({
+        code: 'refresh_transport_error',
+        error: err?.message || 'Observation refresh failed.',
+        message: 'Retaining last known observation as stale. Retry refresh.',
+        retryable: true,
+      });
+    }
+
+    if (!res || res.ok === false) {
+      return markStaleFailure(res || { code: 'refresh_failed', error: 'Observation refresh failed.' });
+    }
+
+    if (this.model && Object.prototype.hasOwnProperty.call(res, 'observation')) {
+      const refreshedObs = res.observation;
+      const validObs = Boolean(
+        refreshedObs
+        && typeof refreshedObs === 'object'
+        && !Array.isArray(refreshedObs)
+        && refreshedObs.read_only !== false
+        && refreshedObs.grants_readiness !== true
+        && typeof refreshedObs.observed_at === 'string'
+        && refreshedObs.observed_at.trim() !== ''
+        && Number.isFinite(Date.parse(refreshedObs.observed_at))
+        && Array.isArray(refreshedObs.iac_locations)
+        && Array.isArray(refreshedObs.ci_runs)
+        && Array.isArray(refreshedObs.runtime_deployments)
+        && Array.isArray(refreshedObs.telemetry_signals)
+        && Array.isArray(refreshedObs.correlations)
+      );
+      if (!validObs) {
+        return markStaleFailure({
+          code: 'invalid_observation_contract',
+          error: 'Observation refresh returned an invalid observation payload.',
+          message: 'Retaining last known observation as stale. Retry refresh.',
+          retryable: true,
+        });
+      }
+      const nextRaw = { ...this.model.raw, sdlc_observation: refreshedObs };
+      const nextSdlc = normalizeSDLCObservation(nextRaw, this.model.headSha, this.model.epochs, this.model.compById, this.model.governanceTruth);
+      if (Array.isArray(refreshedObs.extensions) && refreshedObs.extensions.length > 0) {
+        nextSdlc.extensions = refreshedObs.extensions;
+      }
+      this.model.sdlc = nextSdlc;
+      this.model.raw = nextRaw;
+      this._emit('sdlc_refreshed', { extensionId, observed_at: nextSdlc.observation.observed_at });
     }
     return res;
   }
@@ -7040,6 +7128,9 @@ export class WorkspaceStore {
       const fetchEco = this._adapterMethod('fetchEcosystem');
       if (fetchEco) {
         const eco = await fetchEco({});
+        if (eco && eco.discovery && typeof eco.discovery === 'object') {
+          this.discovery = eco.discovery;
+        }
         if (eco && (Array.isArray(eco) || Array.isArray(eco.repositories) || Array.isArray(eco.repos) || Array.isArray(eco.items))) {
           return this.updateConstellation(eco);
         }
@@ -7062,6 +7153,9 @@ export class WorkspaceStore {
       let repos = [];
       if (fetchRepos) {
         const j = await fetchRepos({});
+        if (j && j.discovery && typeof j.discovery === 'object') {
+          this.discovery = j.discovery;
+        }
         repos = Array.isArray(j?.repositories) ? j.repositories : Array.isArray(j) ? j : [];
       }
       this.estate = repos.map((r) => this._normalizeEstateEntry(r));
@@ -7070,7 +7164,7 @@ export class WorkspaceStore {
       }
       if (!this.repoKey && this.estate.length > 0) this.repoKey = this.estate[0].repo_key;
       await this.loadInvestigations();
-      this._emit('estate_loaded', { count: this.estate.length });
+      this._emit('estate_loaded', { count: this.estate.length, discovery: this.discovery });
       return this.estate;
     } catch (err) {
       this.error = String(err);

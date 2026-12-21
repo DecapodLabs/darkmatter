@@ -62,6 +62,11 @@ type MultiRepoProvider interface {
 	RepositoryWatermark(ctx context.Context, repoID string) (string, bool)
 }
 
+type DiscoveryProvider interface {
+	ListRepositoriesWithDiscovery(ctx context.Context) ([]snapshot.RepositorySummary, snapshot.DiscoveryReport, error)
+	DiscoveryReport() snapshot.DiscoveryReport
+}
+
 type EventPageProvider interface {
 	ReadEventPage(ctx context.Context, repoID string, opts sqliteadapter.EventPageOptions) (sqliteadapter.EventPage, bool, error)
 }
@@ -169,35 +174,66 @@ func (p *MultiSQLiteProvider) RegisterRepoPath(canonicalPath string) (string, er
 	return item.ID, nil
 }
 
-func (p *MultiSQLiteProvider) currentRepos() []sqliteadapter.DiscoveredRepo {
+func (p *MultiSQLiteProvider) discoverRepos() ([]sqliteadapter.DiscoveredRepo, snapshot.DiscoveryReport) {
 	p.mu.RLock()
 	pinned := make([]sqliteadapter.DiscoveredRepo, len(p.Repos))
 	copy(pinned, p.Repos)
 	scanDirs := make([]string, len(p.ScanDirs))
 	copy(scanDirs, p.ScanDirs)
 	p.mu.RUnlock()
-	if len(scanDirs) > 0 {
-		if scanned, err := sqliteadapter.ScanDirectories(scanDirs); err == nil && len(scanned) > 0 {
-			if len(pinned) == 0 {
-				return scanned
-			}
 
-			seen := map[string]bool{}
-			merged := make([]sqliteadapter.DiscoveredRepo, 0, len(pinned)+len(scanned))
-			for _, r := range pinned {
+	if len(scanDirs) == 0 {
+		status := snapshot.DiscoveryStatusEmpty
+		if len(pinned) > 0 {
+			status = snapshot.DiscoveryStatusReady
+		}
+		report := snapshot.DiscoveryReport{
+			Status:          status,
+			ScannedPaths:    []string{},
+			DiscoveredCount: len(pinned),
+			Recovery:        snapshot.DefaultDiscoveryRecovery(),
+			ReadOnly:        true,
+		}
+		report.Summary = snapshot.FormatDiscoverySummary(report)
+		return pinned, report
+	}
+
+	scanned, report := sqliteadapter.ScanDirectoriesDetailed(scanDirs)
+	merged := scanned
+	if len(pinned) > 0 {
+		seen := map[string]bool{}
+		merged = make([]sqliteadapter.DiscoveredRepo, 0, len(pinned)+len(scanned))
+		for _, r := range pinned {
+			seen[r.RepoRoot] = true
+			merged = append(merged, r)
+		}
+		for _, r := range scanned {
+			if !seen[r.RepoRoot] {
 				seen[r.RepoRoot] = true
 				merged = append(merged, r)
 			}
-			for _, r := range scanned {
-				if !seen[r.RepoRoot] {
-					seen[r.RepoRoot] = true
-					merged = append(merged, r)
-				}
-			}
-			return merged
 		}
 	}
-	return pinned
+	report.DiscoveredCount = len(merged)
+	if len(merged) > 0 {
+		if report.IssueCount > 0 {
+			report.Status = snapshot.DiscoveryStatusPartialError
+		} else {
+			report.Status = snapshot.DiscoveryStatusReady
+		}
+		report.Summary = snapshot.FormatDiscoverySummary(report)
+	}
+	return merged, report
+}
+
+func (p *MultiSQLiteProvider) currentRepos() []sqliteadapter.DiscoveredRepo {
+	repos, _ := p.discoverRepos()
+	return repos
+}
+
+func (p *MultiSQLiteProvider) DiscoveryReport() snapshot.DiscoveryReport {
+	_, report := p.discoverRepos()
+	return report
 }
 
 func (p *MultiSQLiteProvider) Mode() string { return "local_sqlite" }
@@ -250,11 +286,11 @@ func (p *MultiSQLiteProvider) RepositoryWatermark(ctx context.Context, repoID st
 	return wm, true
 }
 
-func (p *MultiSQLiteProvider) ListRepositories(ctx context.Context) ([]snapshot.RepositorySummary, error) {
+func (p *MultiSQLiteProvider) ListRepositoriesWithDiscovery(ctx context.Context) ([]snapshot.RepositorySummary, snapshot.DiscoveryReport, error) {
 	if err := ctx.Err(); err != nil {
-		return nil, err
+		return nil, snapshot.DiscoveryReport{}, err
 	}
-	repos := p.currentRepos()
+	repos, report := p.discoverRepos()
 	out := make([]snapshot.RepositorySummary, len(repos))
 
 	p.initSummarySlots.Do(func() {
@@ -266,7 +302,7 @@ func (p *MultiSQLiteProvider) ListRepositories(ctx context.Context) ([]snapshot.
 		case p.summarySlots <- struct{}{}:
 		case <-ctx.Done():
 			reads.Wait()
-			return nil, ctx.Err()
+			return nil, snapshot.DiscoveryReport{}, ctx.Err()
 		}
 		reads.Go(func() {
 			defer func() { <-p.summarySlots }()
@@ -275,7 +311,18 @@ func (p *MultiSQLiteProvider) ListRepositories(ctx context.Context) ([]snapshot.
 	}
 	reads.Wait()
 	if err := ctx.Err(); err != nil {
+		return nil, snapshot.DiscoveryReport{}, err
+	}
+	return out, report, nil
+}
+
+func (p *MultiSQLiteProvider) ListRepositories(ctx context.Context) ([]snapshot.RepositorySummary, error) {
+	out, report, err := p.ListRepositoriesWithDiscovery(ctx)
+	if err != nil {
 		return nil, err
+	}
+	if report.IssueCount > 0 {
+		return out, &sqliteadapter.ScanError{Report: report}
 	}
 	return out, nil
 }
@@ -289,10 +336,12 @@ func (p *MultiSQLiteProvider) ReadSnapshot(ctx context.Context) (snapshot.Snapsh
 }
 
 func (p *MultiSQLiteProvider) ReadRepositorySnapshot(ctx context.Context, repoID string) (snapshot.Snapshot, bool, error) {
-	repos := p.currentRepos()
+	repos, report := p.discoverRepos()
 	if len(repos) == 0 && isDefaultRepository(repoID) {
-		snap := snapshot.DisconnectedSnapshot("local-scan", "No local Decapod stores were discovered in the configured scan directories.")
-		snap.Source.LocalState = snapshot.LocalSourceEmptyScan
+		snap := snapshot.DisconnectedSnapshot("local-scan", report.Summary)
+		snap.Source.LocalState = report.LocalSourceState()
+		disc := report
+		snap.Source.Discovery = &disc
 		return snap, true, nil
 	}
 	repo, found := p.selectRepo(repos, repoID)
@@ -300,11 +349,15 @@ func (p *MultiSQLiteProvider) ReadRepositorySnapshot(ctx context.Context, repoID
 		return snapshot.Snapshot{}, false, nil
 	}
 	snap, err := repo.Reader.ReadSnapshot(ctx)
+	if report.IssueCount > 0 {
+		disc := report
+		snap.Source.Discovery = &disc
+	}
 	return snap, true, err
 }
 
 func (p *MultiSQLiteProvider) ReadEventPage(ctx context.Context, repoID string, opts sqliteadapter.EventPageOptions) (sqliteadapter.EventPage, bool, error) {
-	repos := p.currentRepos()
+	repos, report := p.discoverRepos()
 	if len(repos) == 0 && isDefaultRepository(repoID) {
 		return sqliteadapter.EventPage{
 			SchemaVersion: sqliteadapter.EventPageSchemaVersion,
@@ -315,7 +368,7 @@ func (p *MultiSQLiteProvider) ReadEventPage(ctx context.Context, repoID string, 
 			ReadOnly:      true,
 			Direction:     "tail",
 			CursorStatus:  "empty",
-			Notice:        "No local Decapod stores were discovered in the configured scan directories.",
+			Notice:        report.Summary,
 			Events:        []snapshot.Event{},
 		}, true, nil
 	}
@@ -1096,6 +1149,11 @@ func NewHandler(opts Options) http.Handler {
 				copy(degradedCopy, opts.DegradedComponents)
 				resp["degraded_components"] = degradedCopy
 			}
+			if !remoteViewActive {
+				if dp, ok := activeProvider.(DiscoveryProvider); ok {
+					resp["discovery"] = dp.DiscoveryReport()
+				}
+			}
 			if remoteViewActive {
 				resp["remote_view_enabled"] = true
 				resp["remote_view"] = map[string]any{
@@ -1129,25 +1187,33 @@ func NewHandler(opts Options) http.Handler {
 
 		case "/api/v1/repositories":
 			w.Header().Set("Cache-Control", "no-store")
-			list, err := collectRepositorySummaries(r.Context(), activeProvider)
+			list, disc, err := collectRepositoriesWithDiscovery(r.Context(), activeProvider)
 			if err != nil {
 				writeJSONError(w, http.StatusInternalServerError, "repositories_unavailable", "Unable to list local repositories.")
 				return
 			}
-			writeJSON(w, http.StatusOK, map[string]any{
+			payload := map[string]any{
 				"repositories": list,
 				"read_only":    true,
-			})
+			}
+			if disc != nil && !remoteViewActive {
+				payload["discovery"] = disc
+			}
+			writeJSON(w, http.StatusOK, payload)
 			return
 
 		case "/api/v1/horizon":
 			w.Header().Set("Cache-Control", "no-store")
-			list, err := collectRepositorySummaries(r.Context(), activeProvider)
+			list, disc, err := collectRepositoriesWithDiscovery(r.Context(), activeProvider)
 			if err != nil {
 				writeJSONError(w, http.StatusInternalServerError, "horizon_unavailable", "Unable to build organization horizon summary.")
 				return
 			}
-			writeJSON(w, http.StatusOK, buildHorizonSnapshot(list))
+			hz := buildHorizonSnapshot(list)
+			if disc != nil && !remoteViewActive {
+				hz.Discovery = disc
+			}
+			writeJSON(w, http.StatusOK, hz)
 			return
 
 		case "/api/v1/inbox":
@@ -2188,13 +2254,18 @@ func writeJSONError(w http.ResponseWriter, status int, code, message string) {
 }
 
 func collectRepositorySummaries(ctx context.Context, provider SnapshotProvider) ([]snapshot.RepositorySummary, error) {
+	list, _, err := collectRepositoriesWithDiscovery(ctx, provider)
+	return list, err
+}
+
+func collectRepositoriesWithDiscovery(ctx context.Context, provider SnapshotProvider) ([]snapshot.RepositorySummary, *snapshot.DiscoveryReport, error) {
 	if provider == nil {
-		return []snapshot.RepositorySummary{}, nil
+		return []snapshot.RepositorySummary{}, nil, nil
 	}
-	if mp, ok := provider.(MultiRepoProvider); ok {
-		list, err := mp.ListRepositories(ctx)
+	if dp, ok := provider.(DiscoveryProvider); ok {
+		list, report, err := dp.ListRepositoriesWithDiscovery(ctx)
 		if err != nil {
-			return nil, err
+			return nil, nil, err
 		}
 		list = append([]snapshot.RepositorySummary{}, list...)
 		for i := range list {
@@ -2203,7 +2274,28 @@ func collectRepositorySummaries(ctx context.Context, provider SnapshotProvider) 
 			list[i].Posture = snapshot.ClassifyRepositoryPosture(list[i])
 		}
 		disambiguateDuplicateClones(list)
-		return list, nil
+		return list, &report, nil
+	}
+	if mp, ok := provider.(MultiRepoProvider); ok {
+		list, err := mp.ListRepositories(ctx)
+		var scanErr *sqliteadapter.ScanError
+		var disc *snapshot.DiscoveryReport
+		if err != nil {
+			if errors.As(err, &scanErr) {
+				r := scanErr.Report
+				disc = &r
+			} else {
+				return nil, nil, err
+			}
+		}
+		list = append([]snapshot.RepositorySummary{}, list...)
+		for i := range list {
+			dims := snapshot.ClassifyRepositoryDimensions(list[i])
+			list[i].Dimensions = &dims
+			list[i].Posture = snapshot.ClassifyRepositoryPosture(list[i])
+		}
+		disambiguateDuplicateClones(list)
+		return list, disc, nil
 	}
 	snap, _ := provider.ReadSnapshot(ctx)
 	humanAtt := 0
@@ -2271,7 +2363,7 @@ func collectRepositorySummaries(ctx context.Context, provider SnapshotProvider) 
 	singleDims := snapshot.ClassifyRepositoryDimensions(single)
 	single.Dimensions = &singleDims
 	single.Posture = snapshot.ClassifyRepositoryPosture(single)
-	return []snapshot.RepositorySummary{single}, nil
+	return []snapshot.RepositorySummary{single}, nil, nil
 }
 
 func shortCheckoutTag(id string) string {

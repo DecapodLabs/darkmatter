@@ -1356,11 +1356,69 @@ export function mountWorkspace({
   const btnBrand = $id('btn-brand');
   const capabilityBanner = $id('capability-banner');
 
+  function discoveryMetaForStatus(status) {
+    switch (String(status || '').trim()) {
+      case 'missing_root':
+        return { badge: 'MISSING DIRECTORY', label: 'Project directory not found' };
+      case 'unreadable_root':
+        return { badge: 'UNREADABLE DIRECTORY', label: 'Project directory could not be read' };
+      case 'empty':
+        return { badge: 'EMPTY FOLDER', label: 'No repositories found yet' };
+      case 'partial_error':
+        return { badge: 'PARTIAL DISCOVERY', label: 'Some project directories could not be read' };
+      default:
+        return null;
+    }
+  }
+
+  function appendDiscoveryDetails(parent, discovery) {
+    if (!parent || !discovery || typeof discovery !== 'object') return;
+    const scanned = Array.isArray(discovery.scanned_paths) ? discovery.scanned_paths.filter(Boolean) : [];
+    if (scanned.length > 0) {
+      parent.appendChild(el('p', 'dm-discovery-scanned', `Scanned: ${scanned.join(', ')}`));
+    }
+    const issues = Array.isArray(discovery.issues) ? discovery.issues : [];
+    if (issues.length > 0) {
+      const list = el('ul', 'dm-discovery-issues');
+      for (const issue of issues.slice(0, 6)) {
+        const text = String(issue?.message || issue?.path || issue?.code || '').trim();
+        if (text) list.appendChild(el('li', 'dm-discovery-issue-item', text));
+      }
+      if (list.childNodes.length > 0) parent.appendChild(list);
+    }
+    const explicitCmd = String(discovery.recovery?.explicit_repo_cmd || 'darkmatter --repo "/path/to/project"').trim();
+    parent.appendChild(el('p', 'dm-discovery-recovery', `Read-only recovery: choose another folder or run ${explicitCmd}. Nothing is initialized or uploaded.`));
+  }
+
   function renderCapabilityBanner() {
-
-
     capabilityBanner.replaceChildren();
-    capabilityBanner.classList.add('hidden');
+    const discovery = store.discovery;
+    const status = String(discovery?.status || '').trim();
+    const showPartial = status === 'partial_error' && store.estate.length > 0;
+    const showZeroState = (status === 'missing_root' || status === 'unreadable_root' || status === 'empty')
+      && store.estate.length === 0 && !uiState.loadError;
+    const meta = (showPartial || showZeroState) ? discoveryMetaForStatus(status) : null;
+    if (!meta) {
+      capabilityBanner.classList.add('hidden');
+      return;
+    }
+    capabilityBanner.classList.remove('hidden');
+    capabilityBanner.dataset.discoveryStatus = status;
+    const box = el('div', 'dm-discovery-banner');
+    box.setAttribute('role', status === 'empty' ? 'status' : 'alert');
+    box.appendChild(el('strong', 'dm-discovery-badge', meta.badge));
+    box.appendChild(el('span', 'dm-discovery-summary', String(discovery.summary || meta.label)));
+    appendDiscoveryDetails(box, discovery);
+    if (typeof win.webkit?.messageHandlers?.chooseProjectFolder?.postMessage === 'function') {
+      const chooseBtn = el('button', 'dm-load-error-btn', 'Choose folder');
+      chooseBtn.type = 'button';
+      chooseBtn.dataset.discoveryAction = 'choose-folder';
+      chooseBtn.addEventListener('click', () => {
+        win.webkit.messageHandlers.chooseProjectFolder.postMessage(null);
+      });
+      box.appendChild(chooseBtn);
+    }
+    capabilityBanner.appendChild(box);
   }
 
   const stageGrid = $id('stage-grid');
@@ -2188,6 +2246,7 @@ export function mountWorkspace({
     activeThreadIntentId: '',
     activeThreadTitle: '',
     amnionRouteMenuOpen: false,
+    amnionRoutingError: null,
     stashedTrayOpen: false,
     stashedTrayPinned: false,
     stashedIntents: [],
@@ -2738,13 +2797,34 @@ export function mountWorkspace({
     loadErrorCard.replaceChildren();
     if (!msg) return;
 
+    const discovery = store.discovery;
+    const discStatus = String(discovery?.status || '').trim();
+    const discMeta = (discStatus === 'missing_root' || discStatus === 'unreadable_root' || discStatus === 'empty')
+      ? discoveryMetaForStatus(discStatus)
+      : null;
+
     const head = el('div', 'dm-load-error-head');
-    head.appendChild(el('span', 'dm-load-error-badge', 'UNAVAILABLE'));
+    head.appendChild(el('span', 'dm-load-error-badge', discMeta ? discMeta.badge : 'UNAVAILABLE'));
     loadErrorCard.appendChild(head);
-    loadErrorCard.appendChild(el('p', 'dm-load-error-msg', msg));
+    loadErrorCard.appendChild(el('p', 'dm-load-error-msg', discMeta ? String(discovery.summary || msg) : msg));
+    if (discMeta) {
+      loadErrorCard.dataset.discoveryStatus = discStatus;
+      appendDiscoveryDetails(loadErrorCard, discovery);
+    } else {
+      delete loadErrorCard.dataset.discoveryStatus;
+    }
 
     const actions = el('div', 'dm-load-error-actions');
-    const retryBtn = el('button', 'dm-load-error-btn is-primary', 'Retry');
+    if (discMeta && typeof win.webkit?.messageHandlers?.chooseProjectFolder?.postMessage === 'function') {
+      const chooseFolderBtn = el('button', 'dm-load-error-btn is-primary', 'Choose folder');
+      chooseFolderBtn.type = 'button';
+      chooseFolderBtn.dataset.discoveryAction = 'choose-folder';
+      chooseFolderBtn.addEventListener('click', () => {
+        win.webkit.messageHandlers.chooseProjectFolder.postMessage(null);
+      });
+      actions.appendChild(chooseFolderBtn);
+    }
+    const retryBtn = el('button', discMeta ? 'dm-load-error-btn' : 'dm-load-error-btn is-primary', 'Retry');
     retryBtn.type = 'button';
     retryBtn.addEventListener('click', () => {
       uiState.loadError = '';
@@ -8460,7 +8540,43 @@ export function mountWorkspace({
     boundary.setAttribute('data-grants-readiness', 'false');
     drawerExtensions.appendChild(boundary);
 
-    if (uiState.extensionsNotice) {
+    const runExtensionRefresh = async (extId, extLabel) => {
+      uiState.extensionsBusy = true;
+      uiState.extensionsNotice = '';
+      renderExtensionsDrawer();
+      try {
+        const res = await store.refreshSDLCExtension(extId);
+        uiState.extensionsNotice = res?.ok
+          ? `Refreshed ${extLabel || extId}.`
+          : (res?.error || res?.message || 'Refresh unavailable.');
+      } catch (err) {
+        uiState.extensionsNotice = err?.message || 'Refresh failed.';
+      } finally {
+        uiState.extensionsBusy = false;
+        renderExtensionsDrawer();
+      }
+    };
+
+    if (sdlc?.observation?.stale) {
+      const staleBanner = el('div', 'ext-notice is-stale');
+      staleBanner.setAttribute('role', 'status');
+      staleBanner.setAttribute('data-sdlc-stale', 'true');
+      const obsTs = sdlc.observation.observed_at
+        ? ` Last observed at ${sdlc.observation.observed_at}.`
+        : '';
+      const msgText = sdlc.observation.refresh_error || uiState.extensionsNotice || 'Observation refresh failed.';
+      staleBanner.appendChild(el('div', 'ext-stale-text', `Showing stale observation data.${obsTs} ${msgText}`));
+      if (canMutate && sdlc.observation.retryable !== false) {
+        const retryExtId = sdlc.observation.failed_extension_id || sdlc.extensions?.[0]?.id || '';
+        const retryBtn = el('button', 'ghost-btn ext-retry-btn', uiState.extensionsBusy ? 'Retrying...' : 'Retry');
+        retryBtn.type = 'button';
+        retryBtn.disabled = uiState.extensionsBusy;
+        retryBtn.dataset.extAction = 'retry-refresh';
+        retryBtn.addEventListener('click', () => runExtensionRefresh(retryExtId, retryExtId || 'observation'));
+        staleBanner.appendChild(retryBtn);
+      }
+      drawerExtensions.appendChild(staleBanner);
+    } else if (uiState.extensionsNotice) {
       const note = el('div', 'ext-notice', uiState.extensionsNotice);
       note.setAttribute('role', 'status');
       drawerExtensions.appendChild(note);
@@ -8505,22 +8621,7 @@ export function mountWorkspace({
           refBtn.type = 'button';
           refBtn.disabled = uiState.extensionsBusy;
           refBtn.dataset.extAction = 'refresh';
-          refBtn.addEventListener('click', async () => {
-            uiState.extensionsBusy = true;
-            uiState.extensionsNotice = '';
-            renderExtensionsDrawer();
-            try {
-              const res = await store.refreshSDLCExtension(ext.id);
-              uiState.extensionsNotice = res?.ok
-                ? `Refreshed ${ext.display_name || ext.id}.`
-                : (res?.error || 'Refresh unavailable.');
-            } catch (err) {
-              uiState.extensionsNotice = err?.message || 'Refresh failed.';
-            } finally {
-              uiState.extensionsBusy = false;
-              renderExtensionsDrawer();
-            }
-          });
+          refBtn.addEventListener('click', () => runExtensionRefresh(ext.id, ext.display_name || ext.id));
           actRow.appendChild(refBtn);
           card.appendChild(actRow);
         }
@@ -11918,42 +12019,147 @@ export function mountWorkspace({
     return m ? `${hLabel} · ${m}` : hLabel;
   }
 
+  function redactAmnionText(input, { apiKey = '', promptText = '' } = {}) {
+    let out = String(input ?? '').replace(/<[^>]{1,200}>/g, ' ').replace(/\s+/g, ' ').trim();
+    if (!out) return '';
+    for (const [secret, repl] of [[apiKey, '[REDACTED_CREDENTIAL]'], [promptText, '[REDACTED_PROMPT]']]) {
+      const clean = String(secret || '').trim();
+      if (clean.length >= 4) {
+        const esc = clean.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+        out = out.replace(new RegExp(esc, 'gi'), repl);
+      }
+    }
+    out = out
+      .replace(/\b(Bearer|Basic)\s+[A-Za-z0-9._~+/=-]{4,}/gi, '$1 [REDACTED]')
+      .replace(/\b(X-Amnion-Token|Authorization)\s*[:=]\s*[^\s,;]+/gi, '$1: [REDACTED]')
+      .replace(/\b(?:nvapi|sk-(?:proj-|ant-|or-v1-|live-|test-)?|gh[pousr]_|github_pat_|AIza|xox[baprs]-)[A-Za-z0-9._-]{6,}\b/g, '[REDACTED_KEY]')
+      .replace(/\b(api[_-]?key|access[_-]?token|refresh[_-]?token|session[_-]?token|secret|password)\s*[:=]\s*["']?[^\s"',;}{]+["']?/gi, '$1=[REDACTED]');
+    return out.length > 260 ? out.slice(0, 257) + '...' : out;
+  }
+
+  function normalizeAmnionFailure(res, { fallbackCategory = 'service_unavailable', apiKey = '', promptText = '' } = {}) {
+    const category = String(res?.category || fallbackCategory || 'service_unavailable');
+    const code = String(res?.code || category);
+    const error = redactAmnionText(res?.error || res?.message || 'Amnion request failed.', { apiKey, promptText });
+    const message = redactAmnionText(res?.message || res?.error || 'Amnion request failed.', { apiKey, promptText });
+    const defaultGuidance = category === 'session_expired'
+      ? 'Refresh the local Amnion session and try again.'
+      : (category === 'provider_rejected'
+        ? 'Verify your provider endpoint and API key, then save and retry.'
+        : (category === 'unknown_dispatch_outcome'
+          ? 'Check status before retrying to avoid duplicate work. Do not automatically resend.'
+          : 'Check local Amnion runtime availability and retry.'));
+    const guidance = redactAmnionText(res?.guidance || defaultGuidance, { apiKey, promptText });
+    return {
+      category,
+      code,
+      error,
+      message,
+      guidance,
+      action: String(res?.action || (category === 'unknown_dispatch_outcome' ? 'check_status' : 'retry')),
+      provider: redactAmnionText(res?.provider || '', { apiKey, promptText }),
+      may_have_been_accepted: Boolean(res?.may_have_been_accepted || category === 'unknown_dispatch_outcome'),
+      auto_retry_safe: false,
+    };
+  }
+
   async function loadAmnionRouting(repoId) {
     const key = String(repoId || currentRoutingRepoKey());
-    const remote = await Promise.resolve(store.adapter?.fetchAmnionRouting?.(key)).catch(() => null);
-    if (remote && remote.effective && remote.effective.harness) {
+    if (typeof store.adapter?.fetchAmnionRouting !== 'function') return;
+    let remote = null;
+    try {
+      remote = await Promise.resolve(store.adapter.fetchAmnionRouting(key));
+    } catch (err) {
+      uiState.amnionRoutingError = normalizeAmnionFailure({ category: 'service_unavailable', message: err?.message });
+      if (uiState.amnionOpen) renderAmnionHorizon();
+      return;
+    }
+    if (remote && remote.ok !== false && remote.effective && remote.effective.harness) {
+      uiState.amnionRoutingError = null;
       uiState.amnionRouting = {
         ...uiState.amnionRouting,
         ...remote,
       };
+    } else if (remote && remote.ok === false) {
+      uiState.amnionRoutingError = normalizeAmnionFailure(remote);
     }
     if (uiState.amnionOpen) renderAmnionHorizon();
   }
 
   async function saveAmnionRoutingOverride(harness, model, reset = false) {
     const key = currentRoutingRepoKey();
-    if (reset || !harness) {
-      const fallbackPrimary = uiState.amnionRouting.repo_defaults?.primary || { harness: 'antigravity', model: 'latest' };
+    const prevRouting = uiState.amnionRouting;
+    const hasRemoteSave = typeof store.adapter?.saveAmnionRouting === 'function';
+    const nextPayload = (reset || !harness)
+      ? { repo: key, reset: true }
+      : { repo: key, harness: String(harness).trim(), model: String(model || '').trim() };
+
+    if (!hasRemoteSave) {
+      if (reset || !harness) {
+        const fallbackPrimary = prevRouting.repo_defaults?.primary || { harness: 'antigravity', model: 'latest' };
+        uiState.amnionRouting = {
+          ...prevRouting,
+          repo_id: key,
+          local_override: null,
+          effective: { ...fallbackPrimary },
+          effective_source: 'repo_config',
+        };
+      } else {
+        const ov = { harness: nextPayload.harness, model: nextPayload.model };
+        uiState.amnionRouting = {
+          ...prevRouting,
+          repo_id: key,
+          local_override: ov,
+          effective: { ...ov },
+          effective_source: 'local_override',
+        };
+      }
+      uiState.amnionRoutingError = null;
+      uiState.amnionRouteMenuOpen = false;
+      renderAmnionHorizon();
+      return;
+    }
+
+    let remote = null;
+    try {
+      remote = await Promise.resolve(store.adapter.saveAmnionRouting(nextPayload));
+    } catch (err) {
+      uiState.amnionRouting = prevRouting;
+      uiState.amnionRoutingError = normalizeAmnionFailure({ category: 'service_unavailable', message: err?.message });
+      uiState.amnionRouteMenuOpen = true;
+      renderAmnionHorizon();
+      return;
+    }
+
+    if (!remote || remote.ok === false) {
+      uiState.amnionRouting = prevRouting;
+      uiState.amnionRoutingError = normalizeAmnionFailure(remote || { category: 'service_unavailable', error: 'Unable to save routing override.' });
+      uiState.amnionRouteMenuOpen = true;
+      renderAmnionHorizon();
+      return;
+    }
+
+    uiState.amnionRoutingError = null;
+    if (remote.effective) {
+      uiState.amnionRouting = { ...prevRouting, ...remote };
+    } else if (reset || !harness) {
+      const fallbackPrimary = prevRouting.repo_defaults?.primary || { harness: 'antigravity', model: 'latest' };
       uiState.amnionRouting = {
-        ...uiState.amnionRouting,
+        ...prevRouting,
         repo_id: key,
         local_override: null,
         effective: { ...fallbackPrimary },
         effective_source: 'repo_config',
       };
-      const remote = await Promise.resolve(store.adapter?.saveAmnionRouting?.({ repo: key, reset: true })).catch(() => null);
-      if (remote && remote.effective) uiState.amnionRouting = { ...uiState.amnionRouting, ...remote };
     } else {
-      const ov = { harness: String(harness).trim(), model: String(model || '').trim() };
+      const ov = { harness: nextPayload.harness, model: nextPayload.model };
       uiState.amnionRouting = {
-        ...uiState.amnionRouting,
+        ...prevRouting,
         repo_id: key,
         local_override: ov,
         effective: { ...ov },
         effective_source: 'local_override',
       };
-      const remote = await Promise.resolve(store.adapter?.saveAmnionRouting?.({ repo: key, harness: ov.harness, model: ov.model })).catch(() => null);
-      if (remote && remote.effective) uiState.amnionRouting = { ...uiState.amnionRouting, ...remote };
     }
     uiState.amnionRouteMenuOpen = false;
     renderAmnionHorizon();
@@ -12007,6 +12213,17 @@ export function mountWorkspace({
         ? (item.question || item.summary || 'Needs clarification')
         : (item.result || item.summary || 'Ack');
       card.appendChild(el('div', 'dm-stashed-summary', detailText));
+      if (item.guidance && item.guidance !== detailText) {
+        const guideEl = el('div', 'dm-stashed-guidance', item.guidance);
+        if (item.errorCategory) guideEl.setAttribute('data-amnion-error-category', item.errorCategory);
+        card.appendChild(guideEl);
+      }
+      if (item.authError) {
+        const authErrEl = el('div', 'dm-stashed-error', `${item.authError.message} ${item.authError.guidance}`.trim());
+        authErrEl.setAttribute('role', 'alert');
+        authErrEl.setAttribute('data-amnion-error-category', item.authError.category || 'provider_rejected');
+        card.appendChild(authErrEl);
+      }
       if (item.state === 'question' && item.authAction === 'api_key') {
         const keyForm = el('form', 'dm-stashed-auth-form');
         const keyInput = el('input', 'dm-route-select');
@@ -12023,15 +12240,41 @@ export function mountWorkspace({
           const secretVal = keyInput.value.trim();
           if (!secretVal) return;
           keyInput.value = '';
-          await Promise.resolve(store.adapter?.saveAmnionProviderKey?.({
-            provider: item.authProvider || 'nvidia',
-            api_key: secretVal,
-          })).catch(() => null);
+          let keyRes = null;
+          try {
+            keyRes = await Promise.resolve(store.adapter?.saveAmnionProviderKey?.({
+              provider: item.authProvider || 'nvidia',
+              api_key: secretVal,
+            }));
+          } catch (err) {
+            keyRes = { ok: false, category: 'service_unavailable', message: err?.message || 'Unable to save provider key.' };
+          }
+          if (!keyRes || keyRes.ok === false) {
+            item.authError = normalizeAmnionFailure(keyRes || { category: 'provider_rejected', error: 'Provider key setup failed.' }, {
+              fallbackCategory: 'provider_rejected',
+              apiKey: secretVal,
+              promptText: item.prompt,
+            });
+            renderStashedTray();
+            return;
+          }
+          item.authError = null;
           dispatchAmnionIntent(item.prompt, item.source || 'text');
         });
         card.appendChild(keyForm);
       }
       const cardActions = el('div', 'dm-stashed-actions');
+      if (item.state === 'unknown') {
+        const checkBtn = el('button', 'ghost-btn dm-stashed-act-btn', 'Check status');
+        checkBtn.type = 'button';
+        checkBtn.dataset.amnionAction = 'check-status';
+        checkBtn.title = 'Inspect recent runs or stashed intents before sending again';
+        checkBtn.addEventListener('click', () => {
+          uiState.stashedTrayOpen = true;
+          renderStashedTray();
+        });
+        cardActions.appendChild(checkBtn);
+      }
       if (item.state === 'question') {
         const replyBtn = el('button', 'ghost-btn dm-stashed-reply-btn', 'Answer');
         replyBtn.type = 'button';
@@ -12197,7 +12440,7 @@ export function mountWorkspace({
           pinned_context: pinnedContext.length > 0 ? pinnedContext : undefined,
           active_threads: activeThreads,
         }));
-        if (res && res.intent) {
+        if (res && res.ok !== false && res.intent) {
           if (res.intent.id) stashedItem.id = res.intent.id;
           if (res.intent.state) stashedItem.state = res.intent.state;
           if (res.intent.outcome_kind || res.outcome_kind) stashedItem.outcomeKind = res.intent.outcome_kind || res.outcome_kind;
@@ -12225,20 +12468,101 @@ export function mountWorkspace({
           renderStashedTray();
           return bridgeReply;
         }
-      } catch (err) {
-        stashedItem.state = 'failed';
-        stashedItem.outcomeKind = 'disconnected';
-        stashedItem.summary = String(err?.message || 'Bridge dispatch failed.');
-        renderStashedTray();
-        return {
+
+        const failure = normalizeAmnionFailure(
+          res && typeof res === 'object'
+            ? res
+            : { category: 'unknown_dispatch_outcome', error: 'Dispatch outcome could not be confirmed.' },
+          { fallbackCategory: 'unknown_dispatch_outcome', promptText: rawPrompt },
+        );
+        stashedItem.errorCategory = failure.category;
+        stashedItem.guidance = failure.guidance;
+        stashedItem.mayHaveBeenAccepted = failure.may_have_been_accepted;
+        if (failure.category === 'unknown_dispatch_outcome') {
+          stashedItem.state = 'unknown';
+          stashedItem.outcomeKind = 'unknown_dispatch_outcome';
+          stashedItem.summary = failure.message;
+        } else if (failure.category === 'provider_rejected') {
+          stashedItem.state = 'question';
+          stashedItem.outcomeKind = 'provider_rejected';
+          stashedItem.authAction = 'api_key';
+          stashedItem.authProvider = failure.provider || eff.harness || 'provider';
+          stashedItem.question = failure.message;
+          stashedItem.summary = failure.error;
+        } else if (failure.category === 'session_expired') {
+          stashedItem.state = 'failed';
+          stashedItem.outcomeKind = 'session_expired';
+          stashedItem.summary = failure.message;
+        } else if (failure.category === 'service_unavailable') {
+          stashedItem.state = 'offline';
+          stashedItem.outcomeKind = 'service_unavailable';
+          stashedItem.summary = failure.message;
+        } else {
+          stashedItem.state = 'failed';
+          stashedItem.outcomeKind = failure.code || 'dispatch_failed';
+          stashedItem.summary = failure.message;
+        }
+        const errReply = {
           ok: false,
-          intent: 'bridge_dispatch_error',
-          state: 'failed',
-          outcome_kind: 'disconnected',
-          title: 'Dispatch Failed',
-          summary: stashedItem.summary,
+          intent: `bridge_${failure.category}`,
+          state: stashedItem.state,
+          category: failure.category,
+          code: failure.code,
+          action: failure.action,
+          outcome_kind: stashedItem.outcomeKind,
+          needsClarification: stashedItem.state === 'question',
+          question: stashedItem.question || undefined,
+          may_have_been_accepted: failure.may_have_been_accepted,
+          auto_retry_safe: false,
+          title: failure.category === 'unknown_dispatch_outcome'
+            ? 'Dispatch Outcome Unknown'
+            : (failure.category === 'provider_rejected'
+              ? 'Provider Key Required'
+              : (failure.category === 'session_expired' ? 'Amnion Session Expired' : 'Amnion Dispatch Unavailable')),
+          summary: `${stashedItem.summary} ${failure.guidance}`.trim(),
+          guidance: failure.guidance,
           submitted_context: submittedContext,
         };
+        uiState.lastAmnionReply = { input: rawPrompt, reply: errReply };
+        store.recordAmnionExchange?.(rawPrompt, errReply);
+        renderStashedTray();
+        return errReply;
+      } catch (err) {
+        const failure = normalizeAmnionFailure(
+          {
+            category: 'unknown_dispatch_outcome',
+            code: 'unknown_dispatch_outcome',
+            error: 'Dispatch outcome could not be confirmed.',
+            message: 'The dispatch request was sent, but an error occurred before confirmation. Check status before retrying to avoid duplicate work.',
+            detail: err?.message || '',
+          },
+          { fallbackCategory: 'unknown_dispatch_outcome', promptText: rawPrompt },
+        );
+        stashedItem.state = 'unknown';
+        stashedItem.outcomeKind = 'unknown_dispatch_outcome';
+        stashedItem.errorCategory = failure.category;
+        stashedItem.mayHaveBeenAccepted = true;
+        stashedItem.summary = failure.message;
+        stashedItem.guidance = failure.guidance;
+        const catchReply = {
+          ok: false,
+          intent: 'bridge_unknown_dispatch_outcome',
+          state: 'unknown',
+          category: failure.category,
+          code: failure.code,
+          action: 'check_status',
+          outcome_kind: 'unknown_dispatch_outcome',
+          may_have_been_accepted: true,
+          auto_retry_safe: false,
+          title: 'Dispatch Outcome Unknown',
+          summary: `${failure.message} ${failure.guidance}`.trim(),
+          guidance: failure.guidance,
+          submitted_context: submittedContext,
+        };
+        uiState.lastAmnionReply = { input: rawPrompt, reply: catchReply };
+        store.recordAmnionExchange?.(rawPrompt, catchReply);
+        renderStashedTray();
+        return catchReply;
       }
     }
 
@@ -12441,6 +12765,13 @@ export function mountWorkspace({
       controls.appendChild(applyBtn);
       controls.appendChild(resetBtn);
       routePanel.appendChild(controls);
+      if (uiState.amnionRoutingError) {
+        const rErr = uiState.amnionRoutingError;
+        const errBox = el('div', 'dm-amnion-route-error', `${rErr.message} ${rErr.guidance}`.trim());
+        errBox.setAttribute('role', 'alert');
+        errBox.setAttribute('data-amnion-error-category', rErr.category || 'service_unavailable');
+        routePanel.appendChild(errBox);
+      }
       amnionHorizon.appendChild(routePanel);
     }
 
@@ -13886,7 +14217,7 @@ export function mountWorkspace({
       return;
     }
 
-    if (meta.type === 'sdlc_overlays_changed' || meta.type === 'sdlc_refreshed') {
+    if (meta.type === 'sdlc_overlays_changed' || meta.type === 'sdlc_refreshed' || meta.type === 'sdlc_refresh_failed') {
       for (const pane of store.panes) {
         const entry = mountedPanes.get(pane.paneId);
         if (entry) renderPaneLensBar(entry.lensBarEl, pane, entry.controller);
@@ -14160,9 +14491,11 @@ export function mountWorkspace({
     renderCameraPresets();
     await store.loadEstate();
     if (lifecycle.signal.aborted) return;
+    renderCapabilityBanner();
     renderObserverAccessBanner();
     await store.loadConstellation();
     if (lifecycle.signal.aborted) return;
+    renderCapabilityBanner();
     if (store.scaleMode === 'galaxy' && !initialRepo) {
       renderChromePills();
       renderTelemetryPulse();

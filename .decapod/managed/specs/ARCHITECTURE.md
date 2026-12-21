@@ -1,5 +1,12 @@
 # Architecture
 
+## Local Discovery Diagnostics, bfcache Lifecycle, Adapter Transport & Concurrency Guards (#102-#107)
+
+- **Discovery classification (`internal/snapshot/discovery.go`, `internal/sqliteadapter/scanner.go`, `internal/server/server.go`, `cmd/darkmatter/main.go`):** `ScanDirectoriesDetailed` classifies `ready`, `empty`, `missing_root`, `unreadable_root`, and `partial_error` strictly read-only, wrapping `*sqliteadapter.ScanError` around partial results so readable sibling projects are preserved. `MultiSQLiteProvider` exposes structured `DiscoveryReport` on local `/api/v1/repositories`, `/api/v1/horizon`, `/api/v1/health`, `/api/v1/snapshot`, `/api/v1/activity`, and `/api/codebase/v1/ecosystem`, while `internal/server/remote_view.go` strips host filesystem discovery details on remote views. Both `web/darkmatter-ui.js` and `web/morphogenesis/workspace_shell.js` render distinct status badges, scanned paths, issues, `Choose folder`, and `--repo` recovery.
+- **bfcache lifecycle (`web/morphogenesis/renderer.js`):** `createDesktopSuperstructureLifecycle` / `bootDesktopSuperstructure` tears down renderers cleanly on `pagehide({ persisted: true })` and revalidates session and repository authorization on `pageshow({ persisted: true })` using a monotonic restore generation + `AbortController` to prevent duplicate mounts or stale private-view exposure.
+- **Injected transport, refresh contract, and Amnion error boundary (`web/morphogenesis/local_http_adapter.js`, `web/amnion-ui.js`, `web/morphogenesis/workspace_substrate.js`, `web/morphogenesis/workspace_shell.js`):** Every request flows through `doFetch` (`fetchImpl`) including `createAmnionAdapter({ fetchImpl: doFetch })`. `/api/sdlc/v1/refresh` validates Content-Type and full `AggregatedObservation` fields before advancing freshness, retaining cached observations as stale on decode failure. Amnion calls emit redacted structured failure categories (`session_expired`, `provider_rejected`, `service_unavailable`, `unknown_dispatch_outcome` with `auto_retry_safe: false`) and callers revert optimistic edits rather than silently swallowing failures.
+- **Monotonic investigation reopen guard (`web/morphogenesis/superstructure_controller.js`):** `investigationReopenGen`, `investigationReopenAbort`, and `repoSwitchEpoch` guard every async boundary and error handler during `reopenSavedInvestigation` and `switchRepository`, canceling superseded reopens on navigation away or revoked repository access.
+
 ## Release Bundle Pinning & Packaged Runtime Verification (#77)
 
 - **`scripts/build-release.sh` & `scripts/check-runtime-freshness.sh`**: Pins exact published release versions and 40-char commit SHAs for `pincher` (`0.5.0` @ `f3ca0e3479a1492189364f5e26f2d8d30a8e23b0`, embedded Decapod `0.185.0`), `amnion` (`0.4.1` @ `31fe12adf4152125f826808122aa54b341bc3aa4`), and `decapod` (`0.196.1` @ `dc146e6e68cff77e53594638b972f7365a6f1b33`), embedding verified SHA-256 digests in `internal/bundle/payload/manifest.json` during release builds.
@@ -126,8 +133,8 @@ A single `sharedAccessCoordinator` instance feeds the persistent Observer banner
 
 ## Codebase Attestation
 
-- Repository signal fingerprint: `5cf494b48a9e820a09e01ce6a1090a6e33e6d163a46e59f6a023f12a4fdd3c63`
-- Significant implementation surfaces: `.github/` (1 files), `README.md/` (1 files), `cmd/` (3 files), `desktop/` (1 files), `go.mod/` (1 files), `go.sum/` (1 files), `internal/` (274 files), `tests/` (2 files), `web/` (64 files)
+- Repository signal fingerprint: `c1c02e5c43961b8274b19bfbd6a553c2f3d264038464533c01419e91c88459ba`
+- Significant implementation surfaces: `.github/` (1 files), `README.md/` (1 files), `cmd/` (3 files), `desktop/` (1 files), `go.mod/` (1 files), `go.sum/` (1 files), `internal/` (275 files), `tests/` (2 files), `web/` (70 files)
 - Refreshed from the current codebase by `decapod rpc --op specs.refresh`
 <!-- decapod:codebase-attestation:end -->
 

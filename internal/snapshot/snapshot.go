@@ -113,6 +113,7 @@ type HorizonSnapshot struct {
 	ReadOnly      bool                `json:"read_only"`
 	Totals        HorizonTotals       `json:"totals"`
 	Repositories  []RepositorySummary `json:"repositories"`
+	Discovery     *DiscoveryReport    `json:"discovery,omitempty"`
 }
 
 type HorizonTotals struct {
@@ -207,6 +208,7 @@ type Source struct {
 	Notice      string           `json:"notice"`
 	ViewerRole  string           `json:"viewer_role,omitempty"`
 	LocalState  LocalSourceState `json:"local_state,omitempty"`
+	Discovery   *DiscoveryReport `json:"discovery,omitempty"`
 	HeadCommit  string           `json:"head_commit,omitempty"`
 	HeadTreeSHA string           `json:"head_tree_sha,omitempty"`
 

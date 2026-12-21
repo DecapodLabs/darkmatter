@@ -10791,3 +10791,161 @@ test('local GitHub sign-in: account surfaces never recurse, session status recon
   assert.ok(calls[1].url.endsWith('/api/v1/cloud/account/sync') && calls[1].method === 'POST');
   assert.ok(calls[2].url.endsWith('/api/v1/cloud/account/logout') && calls[2].method === 'POST');
 });
+
+test('project directory discovery distinguishes missing_root, unreadable_root, empty, and partial_error with Choose folder and --repo recovery', async () => {
+  const doc = createFakeDocument();
+  const container = doc.createElement('div');
+  const chooseCalls = [];
+  doc.defaultView.webkit = {
+    messageHandlers: {
+      chooseProjectFolder: {
+        postMessage(v) { chooseCalls.push(v); },
+      },
+    },
+  };
+
+  let payload = sampleSnapshot({
+    source: {
+      mode: 'disconnected',
+      freshness: 'disconnected',
+      local_state: 'directory_missing',
+      notice: 'Scanned /synthetic/absent-src, but the project directory does not exist.',
+      discovery: {
+        status: 'missing_root',
+        scanned_paths: ['/synthetic/absent-src'],
+        discovered_count: 0,
+        issue_count: 1,
+        issues: [{ scope: 'root', code: 'missing_root', path: '/synthetic/absent-src', message: 'Project directory does not exist: /synthetic/absent-src' }],
+        summary: 'Scanned /synthetic/absent-src, but the project directory does not exist.',
+        read_only: true,
+        recovery: {
+          read_only: true,
+          auto_initialize: false,
+          auto_upload: false,
+          explicit_repo_cmd: 'darkmatter --repo "/path/to/project"',
+        },
+      },
+    },
+    tasks: [],
+    proofs: [],
+  });
+
+  const handle = mountDarkmatter(container, {
+    mode: 'local',
+    async fetchSnapshot() { return payload; },
+  });
+
+  await handle.refresh();
+  let setupPanel = container.findAll((n) => n.getAttribute('data-discovery-status') === 'missing_root');
+  assert.equal(setupPanel.length, 1);
+  assert.ok(container.textContent.includes('Directory missing'));
+  assert.ok(container.textContent.includes('/synthetic/absent-src'));
+  assert.ok(container.textContent.includes('darkmatter --repo "/path/to/project"'));
+  assert.ok(container.textContent.includes('nothing is initialized or uploaded'));
+  const chooseBtn = container.findAll((n) => n.getAttribute('data-action') === 'choose-project-folder');
+  assert.equal(chooseBtn.length, 1);
+  chooseBtn[0].dispatch('click');
+  assert.equal(chooseCalls.length, 1);
+
+  payload = sampleSnapshot({
+    source: {
+      mode: 'disconnected',
+      freshness: 'disconnected',
+      local_state: 'directory_unavailable',
+      notice: 'Scanned /synthetic/locked-src: permission denied.',
+      discovery: {
+        status: 'unreadable_root',
+        scanned_paths: ['/synthetic/locked-src'],
+        discovered_count: 0,
+        issue_count: 1,
+        issues: [{ scope: 'root', code: 'unreadable_root', path: '/synthetic/locked-src', message: 'Project directory is not readable (permission denied): /synthetic/locked-src' }],
+        summary: 'Scanned /synthetic/locked-src: Project directory is not readable (permission denied).',
+        read_only: true,
+      },
+    },
+    tasks: [],
+    proofs: [],
+  });
+  await handle.refresh({ force: true });
+  assert.equal(container.findAll((n) => n.getAttribute('data-discovery-status') === 'unreadable_root').length, 1);
+  assert.ok(container.textContent.includes('Unreadable directory'));
+  assert.ok(container.textContent.includes('/synthetic/locked-src'));
+  assert.ok(container.textContent.includes('permission denied'));
+
+  payload = sampleSnapshot({
+    source: {
+      mode: 'disconnected',
+      freshness: 'disconnected',
+      local_state: 'no_repositories',
+      notice: 'Scanned /synthetic/empty-src and found 0 repositories.',
+      discovery: {
+        status: 'empty',
+        scanned_paths: ['/synthetic/empty-src'],
+        discovered_count: 0,
+        issue_count: 0,
+        issues: [],
+        summary: 'Scanned /synthetic/empty-src and found 0 repositories with .decapod/data/decapod.db.',
+        read_only: true,
+      },
+    },
+    tasks: [],
+    proofs: [],
+  });
+  await handle.refresh({ force: true });
+  assert.equal(container.findAll((n) => n.getAttribute('data-discovery-status') === 'empty').length, 1);
+  assert.ok(container.textContent.includes('Empty folder'));
+  assert.ok(container.textContent.includes('/synthetic/empty-src'));
+
+  // Partial failure: readable repo renders alongside non-blocking warning banner with XSS-safe text.
+  payload = sampleSnapshot({
+    source: {
+      mode: 'local_sqlite',
+      freshness: 'live',
+      local_state: 'ready',
+      discovery: {
+        status: 'partial_error',
+        scanned_paths: ['/synthetic/mixed-src'],
+        discovered_count: 1,
+        issue_count: 1,
+        issues: [{
+          scope: 'entry',
+          code: 'unreadable_entry',
+          path: '/synthetic/mixed-src/broken-proj',
+          entry: 'broken-proj',
+          message: 'Skipped broken-proj: directory is unreadable (permission denied) <img src=x onerror=alert(1)>.',
+        }],
+        summary: 'Scanned /synthetic/mixed-src: discovered 1 readable repository while skipping 1 unreadable or broken entry.',
+        read_only: true,
+      },
+    },
+  });
+  await handle.refresh({ force: true });
+  assert.equal(container.findAll((n) => n.getAttribute('aria-label') === 'Local repository setup').length, 0);
+  const partialBanners = container.findAll((n) => n.getAttribute('data-discovery-status') === 'partial_error');
+  assert.equal(partialBanners.length, 1);
+  assert.ok(partialBanners[0].textContent.includes('Partial discovery'));
+  assert.ok(partialBanners[0].textContent.includes('/synthetic/mixed-src'));
+  assert.ok(partialBanners[0].textContent.includes('Skipped broken-proj'));
+  assert.equal(container.findAll((n) => n.tagName === 'IMG').length, 0, 'malicious HTML in discovery issue must never become DOM nodes');
+  const bannerChoose = partialBanners[0].findAll((n) => n.getAttribute('data-action') === 'choose-project-folder');
+  assert.equal(bannerChoose.length, 1);
+  bannerChoose[0].dispatch('click');
+  assert.equal(chooseCalls.length, 2);
+  handle.unmount();
+
+  // Hygiene guard: zero em-dashes and zero unsafe DOM sinks in modified discovery UI code.
+  const uiSrc = fs.readFileSync(new URL('./darkmatter-ui.js', import.meta.url), 'utf8');
+  const standaloneSrc = fs.readFileSync(new URL('./standalone.js', import.meta.url), 'utf8');
+  const discBlock = uiSrc.slice(uiSrc.indexOf('function normalizeDiscoveryReport'), uiSrc.indexOf('const LOCAL_SETUP_TITLES'))
+    + uiSrc.slice(uiSrc.indexOf('function activeDiscoveryReport()'), uiSrc.indexOf('function renderSeatRequiredState'));
+  for (const [label, src] of [['standalone.js', standaloneSrc], ['darkmatter-ui.js discovery sections', discBlock]]) {
+    assert.equal(src.includes('\u2014'), false, `${label} must not contain U+2014 em-dash`);
+    for (const sink of ['innerHTML', 'outerHTML', 'insertAdjacentHTML', 'document.write', 'eval(', 'localStorage', 'serviceWorker']) {
+      assert.equal(src.includes(sink), false, `${label} must not reference unsafe sink ${sink}`);
+    }
+  }
+  assert.equal(uiSrc.includes('\u2014'), false, 'darkmatter-ui.js must not contain U+2014 em-dash');
+  for (const sink of ['innerHTML', 'outerHTML', 'insertAdjacentHTML', 'document.write', 'eval(', 'serviceWorker']) {
+    assert.equal(uiSrc.includes(sink), false, `darkmatter-ui.js must not reference unsafe sink ${sink}`);
+  }
+});

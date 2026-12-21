@@ -364,6 +364,51 @@ const PROOF_RECORD_LABELS = new Map([
   ['task_verification', 'Task verification record'],
   ['claim', 'Recorded claim'],
 ]);
+const DISCOVERY_STATUS_META = new Map([
+  ['empty', { kind: 'empty', badge: 'Empty folder' }],
+  ['missing_root', { kind: 'error', badge: 'Directory missing' }],
+  ['unreadable_root', { kind: 'error', badge: 'Unreadable directory' }],
+  ['partial_error', { kind: 'warning', badge: 'Partial discovery' }],
+]);
+
+function normalizeDiscoveryReport(raw) {
+  if (!raw || typeof raw !== 'object') return null;
+  const status = typeof raw.status === 'string' ? raw.status.trim() : '';
+  if (!['ready', 'empty', 'missing_root', 'unreadable_root', 'partial_error'].includes(status)) return null;
+  const scannedPaths = Array.isArray(raw.scanned_paths)
+    ? raw.scanned_paths.filter((p) => typeof p === 'string' && p.trim()).map((p) => p.trim()).slice(0, 16)
+    : [];
+  const issues = Array.isArray(raw.issues)
+    ? raw.issues.filter((it) => it && typeof it === 'object').slice(0, 16).map((it) => ({
+      scope: typeof it.scope === 'string' ? it.scope : 'entry',
+      code: typeof it.code === 'string' ? it.code : 'unreadable_entry',
+      path: typeof it.path === 'string' ? it.path : '',
+      entry: typeof it.entry === 'string' ? it.entry : '',
+      message: typeof it.message === 'string' ? it.message : '',
+    }))
+    : [];
+  const rec = raw.recovery && typeof raw.recovery === 'object' ? raw.recovery : {};
+  return {
+    status,
+    scanned_paths: scannedPaths,
+    discovered_count: Number.isSafeInteger(raw.discovered_count) && raw.discovered_count >= 0 ? raw.discovered_count : 0,
+    issue_count: Number.isSafeInteger(raw.issue_count) && raw.issue_count >= 0 ? raw.issue_count : issues.length,
+    issues,
+    summary: typeof raw.summary === 'string' ? raw.summary : '',
+    read_only: raw.read_only !== false,
+    recovery: {
+      read_only: rec.read_only !== false,
+      auto_initialize: false,
+      auto_upload: false,
+      choose_folder_hint: typeof rec.choose_folder_hint === 'string' ? rec.choose_folder_hint : '',
+      explicit_repo_hint: typeof rec.explicit_repo_hint === 'string' ? rec.explicit_repo_hint : '',
+      explicit_repo_cmd: typeof rec.explicit_repo_cmd === 'string' && rec.explicit_repo_cmd.trim()
+        ? rec.explicit_repo_cmd.trim()
+        : 'darkmatter --repo "/path/to/project"',
+    },
+  };
+}
+
 const LOCAL_SETUP_TITLES = new Map([
   ['no_repositories', 'Open a local repository'],
   ['directory_missing', 'Repository directory is missing'],
@@ -2178,6 +2223,7 @@ function normalizeSnapshot(raw) {
       branch: src.branch || '',
       head_sha: src.head_sha || '',
       local_state: src.local_state || '',
+      discovery: normalizeDiscoveryReport(src.discovery),
       fixture_baseline: src.mode === 'fixture' && typeof src.fixture_baseline?.ref === 'string'
         && typeof src.fixture_baseline.commit === 'string' && FULL_GIT_OBJECT_ID.test(src.fixture_baseline.commit) ? src.fixture_baseline : null,
       head_commit: src.head_commit || '',
@@ -2731,6 +2777,7 @@ export function mountDarkmatter(container, options = {}) {
     reducedMotion: resolveInitialReducedMotion(options.reducedMotion, win),
     repositories: Array.isArray(options.repositories) ? options.repositories.slice() : [],
     horizon: options.horizon || null,
+    discovery: normalizeDiscoveryReport(options.discovery || options.horizon?.discovery || null),
     selectedRepoId: options.selectedRepoId || (Array.isArray(options.repositories) && options.repositories[0] ? options.repositories[0].id : ''),
     lens: resolvedInitialLens,
     zoomLevel: typeof options.initialZoomLevel === 'number' ? options.initialZoomLevel : 1,
@@ -4106,6 +4153,8 @@ export function mountDarkmatter(container, options = {}) {
       || observationRenderKey({ repositories: state.repositories }) !== observationRenderKey({ repositories: horizon.repositories });
     state.horizon = horizon;
     state.repositories = horizon.repositories.slice();
+    const nextDisc = normalizeDiscoveryReport(horizon.discovery);
+    if (nextDisc) state.discovery = nextDisc;
     return changed;
   }
 
@@ -4194,7 +4243,7 @@ export function mountDarkmatter(container, options = {}) {
   async function readSnapshot(targetRepo, epoch, signal, request) {
     let pendingHorizon = null;
     try {
-      if (typeof options.fetchHorizon === 'function' && (state.zoomLevel === 0 || !state.horizon || state.snapshot.source.local_state === 'no_repositories')) {
+      if (typeof options.fetchHorizon === 'function' && (state.zoomLevel === 0 || !state.horizon || LOCAL_SETUP_TITLES.has(state.snapshot.source.local_state))) {
         try {
           const hz = await options.fetchHorizon({ signal });
           if (!state.unmounted && epoch === state.requestEpoch && hz && Array.isArray(hz.repositories)) {
@@ -5137,6 +5186,29 @@ export function mountDarkmatter(container, options = {}) {
     });
   }
 
+  function activeDiscoveryReport() {
+    return state.snapshot?.source?.discovery || state.discovery || null;
+  }
+
+  function resolveChooseProjectFolderHandler() {
+    if (typeof options.onChooseProjectFolder === 'function') {
+      return () => options.onChooseProjectFolder();
+    }
+    const post = win?.webkit?.messageHandlers?.chooseProjectFolder?.postMessage;
+    if (typeof post === 'function') {
+      return () => post.call(win.webkit.messageHandlers.chooseProjectFolder, null);
+    }
+    return null;
+  }
+
+  function inferDiscoveryStatus(src, discovery) {
+    if (discovery && discovery.status) return discovery.status;
+    if (src.local_state === 'directory_missing') return 'missing_root';
+    if (src.local_state === 'directory_unavailable' || src.local_state === 'directory_required') return 'unreadable_root';
+    if (src.local_state === 'no_repositories') return 'empty';
+    return '';
+  }
+
   function showLocalSetup() {
     return state.mode === 'local' && !state.snapshot.source.replayed && LOCAL_SETUP_TITLES.has(state.snapshot.source.local_state) &&
       (state.lens !== 'manifold' || !state.manifoldData);
@@ -5144,30 +5216,129 @@ export function mountDarkmatter(container, options = {}) {
 
   function renderLocalSetup(workspaceNode) {
     const src = state.snapshot.source;
+    const discovery = activeDiscoveryReport();
+    const discStatus = inferDiscoveryStatus(src, discovery);
+    const statusMeta = DISCOVERY_STATUS_META.get(discStatus) || null;
     const scroll = createEl(doc, 'div', 'dm-scroll-view');
-    const panel = renderEmpty(LOCAL_SETUP_TITLES.get(src.local_state), src.notice);
+    const detail = (discovery && discovery.summary) || src.notice;
+    const panel = renderEmpty(LOCAL_SETUP_TITLES.get(src.local_state), detail, statusMeta
+      ? { kind: statusMeta.kind, badgeLabel: statusMeta.badge }
+      : {});
     panel.setAttribute('role', 'region');
     panel.setAttribute('aria-label', 'Local repository setup');
-    const options = createEl(doc, 'div', 'dm-local-setup');
-    if (src.local_state === 'no_local_store') {
-      options.appendChild(createEl(doc, 'span', '', 'Accepted Git history is available in Manifold after the first commit.'));
-    } else if (src.local_state === 'configured_source_unavailable') {
-      options.appendChild(createEl(doc, 'span', '', 'Use the checkout’s configured backend to inspect its governance records.'));
+    if (discStatus) panel.setAttribute('data-discovery-status', discStatus);
+    const setupOpts = createEl(doc, 'div', 'dm-local-setup');
+
+    if (discovery && discovery.scanned_paths.length > 0) {
+      const scannedRow = createEl(doc, 'div', 'dm-discovery-scanned');
+      scannedRow.setAttribute('data-discovery-scanned', 'true');
+      scannedRow.appendChild(createEl(doc, 'span', '', 'Scanned: '));
+      scannedRow.appendChild(createEl(doc, 'code', 'dm-mono-id', discovery.scanned_paths.join(', ')));
+      setupOpts.appendChild(scannedRow);
     }
-    options.appendChild(createEl(doc, 'span', '', 'To select a checkout outside discovery, launch Darkmatter with its directory.'));
-    options.appendChild(createEl(doc, 'code', 'dm-mono-id', 'darkmatter --repo "/path/to/project"'));
-    options.appendChild(createEl(doc, 'span', '', 'To explore sample data, launch the offline fixture.'));
-    options.appendChild(createEl(doc, 'code', 'dm-mono-id', 'darkmatter --fixture'));
+
+    if (discovery && discovery.issues.length > 0) {
+      const issueList = createEl(doc, 'ul', 'dm-discovery-issues');
+      issueList.setAttribute('data-discovery-issues', 'true');
+      for (const issue of discovery.issues) {
+        const li = createEl(doc, 'li', '', issue.message || issue.path || issue.code);
+        li.setAttribute('data-discovery-issue-code', issue.code);
+        issueList.appendChild(li);
+      }
+      setupOpts.appendChild(issueList);
+    }
+
+    if (src.local_state === 'no_local_store') {
+      setupOpts.appendChild(createEl(doc, 'span', '', 'Accepted Git history is available in Manifold after the first commit.'));
+    } else if (src.local_state === 'configured_source_unavailable') {
+      setupOpts.appendChild(createEl(doc, 'span', '', 'Use the checkout’s configured backend to inspect its governance records.'));
+    }
+
+    const chooseFolder = resolveChooseProjectFolderHandler();
+    const actionRow = createEl(doc, 'div', 'dm-discovery-actions');
+    if (chooseFolder) {
+      const chooseBtn = createEl(doc, 'button', 'dm-btn dm-btn--primary', 'Choose folder');
+      chooseBtn.type = 'button';
+      chooseBtn.setAttribute('data-action', 'choose-project-folder');
+      chooseBtn.addEventListener('click', () => chooseFolder());
+      actionRow.appendChild(chooseBtn);
+    }
     const retry = createEl(doc, 'button', 'dm-btn', 'Check again');
     retry.type = 'button';
     retry.addEventListener('click', () => {
       refresh({ force: true });
       if (state.lens === 'manifold') refreshManifold();
     });
-    options.appendChild(retry);
-    panel.appendChild(options);
+    actionRow.appendChild(retry);
+    setupOpts.appendChild(actionRow);
+
+    setupOpts.appendChild(createEl(
+      doc,
+      'span',
+      '',
+      chooseFolder
+        ? 'Choose folder to scan a different project directory, or select a checkout explicitly with --repo (read-only; nothing is initialized or uploaded).'
+        : 'Choose folder in the Darkmatter Mac app (Darkmatter -> Choose Project Folder...), or launch Darkmatter with an explicit --repo directory (read-only; nothing is initialized or uploaded).',
+    ));
+    setupOpts.appendChild(createEl(doc, 'code', 'dm-mono-id', discovery?.recovery?.explicit_repo_cmd || 'darkmatter --repo "/path/to/project"'));
+    setupOpts.appendChild(createEl(doc, 'span', '', 'To explore sample data, launch the offline fixture.'));
+    setupOpts.appendChild(createEl(doc, 'code', 'dm-mono-id', 'darkmatter --fixture'));
+    panel.appendChild(setupOpts);
     scroll.appendChild(panel);
     workspaceNode.appendChild(scroll);
+  }
+
+  function renderPartialDiscoveryBanner() {
+    if (state.mode !== 'local' || state.snapshot.source.replayed) return null;
+    const discovery = activeDiscoveryReport();
+    if (!discovery || discovery.status !== 'partial_error' || discovery.issues.length === 0) return null;
+    const banner = createEl(doc, 'section', 'dm-discovery-notice');
+    banner.setAttribute('role', 'status');
+    banner.setAttribute('aria-label', 'Partial project discovery warning');
+    banner.setAttribute('data-discovery-status', 'partial_error');
+
+    const head = createEl(doc, 'div', 'dm-discovery-notice-head');
+    head.appendChild(createEl(doc, 'span', 'dm-badge dm-badge--amber', 'Partial discovery'));
+    head.appendChild(createEl(
+      doc,
+      'span',
+      'dm-discovery-notice-summary',
+      discovery.summary || `Discovered ${discovery.discovered_count} readable projects while skipping ${discovery.issue_count} unreadable or broken entries.`,
+    ));
+    const chooseFolder = resolveChooseProjectFolderHandler();
+    if (chooseFolder) {
+      const chooseBtn = createEl(doc, 'button', 'dm-btn', 'Choose folder');
+      chooseBtn.type = 'button';
+      chooseBtn.setAttribute('data-action', 'choose-project-folder');
+      chooseBtn.addEventListener('click', () => chooseFolder());
+      head.appendChild(chooseBtn);
+    }
+    banner.appendChild(head);
+
+    if (discovery.scanned_paths.length > 0) {
+      const scannedRow = createEl(doc, 'div', 'dm-discovery-scanned');
+      scannedRow.setAttribute('data-discovery-scanned', 'true');
+      scannedRow.appendChild(createEl(doc, 'span', '', 'Scanned: '));
+      scannedRow.appendChild(createEl(doc, 'code', 'dm-mono-id', discovery.scanned_paths.join(', ')));
+      banner.appendChild(scannedRow);
+    }
+
+    const list = createEl(doc, 'ul', 'dm-discovery-issues');
+    list.setAttribute('data-discovery-issues', 'true');
+    for (const issue of discovery.issues) {
+      const li = createEl(doc, 'li', '', issue.message || issue.path || issue.code);
+      li.setAttribute('data-discovery-issue-code', issue.code);
+      list.appendChild(li);
+    }
+    banner.appendChild(list);
+
+    banner.appendChild(createEl(
+      doc,
+      'div',
+      'dm-discovery-recover',
+      'Readable projects remain available. Choose folder or open an explicit checkout with darkmatter --repo "/path/to/project" (read-only; nothing is initialized or uploaded).',
+    ));
+    return banner;
   }
 
   function renderSeatRequiredState(parent) {
@@ -16727,6 +16898,8 @@ export function mountDarkmatter(container, options = {}) {
       renderLocalSetup(workspaceRef);
       return;
     }
+    const partialDiscovery = renderPartialDiscoveryBanner();
+    if (partialDiscovery) workspaceRef.appendChild(partialDiscovery);
     const componentContext = renderManifoldContext();
     if (componentContext) workspaceRef.appendChild(componentContext);
     switch (state.lens) {

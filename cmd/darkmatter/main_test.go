@@ -1062,3 +1062,204 @@ func TestAirGapCLIFlagsAndEnv(t *testing.T) {
 		t.Fatalf("expected version output, got %q", out.String())
 	}
 }
+
+func TestCLIStartupDistinguishesMissingInaccessibleEmptyAndPartialDiscovery(t *testing.T) {
+	const childModeEnv = "DARKMATTER_TEST_DISCOVERY_CHILD"
+	if argsJSON := os.Getenv(childModeEnv); argsJSON != "" {
+		var args []string
+		if err := json.Unmarshal([]byte(argsJSON), &args); err != nil {
+			os.Exit(99)
+		}
+		os.Exit(run(args))
+	}
+	if os.Geteuid() == 0 {
+		t.Skip("root bypasses chmod 0000 permission checks")
+	}
+
+	runScenario := func(t *testing.T, cliArgs []string, homeOverride string) (stdoutText, stderrText string, reposBody map[string]any) {
+		t.Helper()
+		rawArgs, err := json.Marshal(cliArgs)
+		if err != nil {
+			t.Fatal(err)
+		}
+		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+		defer cancel()
+
+		child := exec.CommandContext(ctx, os.Args[0], "-test.run=^TestCLIStartupDistinguishesMissingInaccessibleEmptyAndPartialDiscovery$")
+		env := append(os.Environ(), childModeEnv+"="+string(rawArgs), "DARKMATTER_NO_DESKTOP=1")
+		if homeOverride != "" {
+			env = append(env, "HOME="+homeOverride)
+		}
+		child.Env = env
+		stdoutPipe, err := child.StdoutPipe()
+		if err != nil {
+			t.Fatal(err)
+		}
+		var stderrBuf bytes.Buffer
+		child.Stderr = &stderrBuf
+		if err := child.Start(); err != nil {
+			t.Fatal(err)
+		}
+		defer func() {
+			if child.ProcessState == nil {
+				_ = child.Process.Kill()
+				_ = child.Wait()
+			}
+		}()
+
+		var outLines []string
+		var url string
+		sc := bufio.NewScanner(stdoutPipe)
+		for sc.Scan() {
+			line := sc.Text()
+			outLines = append(outLines, line)
+			if addr, ok := strings.CutPrefix(strings.TrimSpace(line), "URL:"); ok {
+				url = strings.TrimSpace(addr)
+				break
+			}
+		}
+		if url == "" {
+			t.Fatalf("CLI failed to announce loopback URL; stdout=%q stderr=%q", strings.Join(outLines, "\n"), stderrBuf.String())
+		}
+
+		resp, err := http.Get(url + "/api/v1/repositories")
+		if err != nil {
+			t.Fatalf("GET /api/v1/repositories: %v", err)
+		}
+		if err := json.NewDecoder(resp.Body).Decode(&reposBody); err != nil {
+			resp.Body.Close()
+			t.Fatalf("decode /api/v1/repositories: %v", err)
+		}
+		resp.Body.Close()
+
+		if err := child.Process.Signal(syscall.SIGTERM); err != nil {
+			t.Fatalf("SIGTERM: %v", err)
+		}
+		if err := child.Wait(); err != nil {
+			t.Fatalf("CLI clean shutdown failed: %v (stderr=%q)", err, stderrBuf.String())
+		}
+		return strings.Join(outLines, "\n"), stderrBuf.String(), reposBody
+	}
+
+	t.Run("absent default home src", func(t *testing.T) {
+		fakeHome := t.TempDir()
+		absentSrc := filepath.Join(fakeHome, "src")
+		stdout, stderr, body := runScenario(t, []string{"--no-open", "--addr", "127.0.0.1:0"}, fakeHome)
+		if !strings.Contains(stdout, "missing_root") || !strings.Contains(stdout, absentSrc) {
+			t.Fatalf("expected missing_root and scanned path %s in stdout:\n%s\nstderr:\n%s", absentSrc, stdout, stderr)
+		}
+		if !strings.Contains(stdout, "--repo") || !strings.Contains(strings.ToLower(stdout), "choose") {
+			t.Fatalf("expected Choose folder and --repo recovery in stdout:\n%s", stdout)
+		}
+		if !strings.Contains(stderr, "missing_root") {
+			t.Fatalf("expected missing_root warning on stderr, got %q", stderr)
+		}
+		if _, err := os.Stat(absentSrc); !os.IsNotExist(err) {
+			t.Fatalf("CLI must NEVER create absent default scan directory %s", absentSrc)
+		}
+		disc, _ := body["discovery"].(map[string]any)
+		if disc == nil || disc["status"] != "missing_root" {
+			t.Fatalf("expected discovery.status=missing_root, got %+v", body["discovery"])
+		}
+	})
+
+	t.Run("inaccessible root", func(t *testing.T) {
+		locked := filepath.Join(t.TempDir(), "unreadable-root")
+		if err := os.MkdirAll(locked, 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.Chmod(locked, 0o000); err != nil {
+			t.Fatal(err)
+		}
+		defer func() { _ = os.Chmod(locked, 0o755) }()
+
+		stdout, stderr, body := runScenario(t, []string{"--scan", locked, "--no-open", "--addr", "127.0.0.1:0"}, "")
+		if !strings.Contains(stdout, "unreadable_root") || !strings.Contains(stdout, locked) {
+			t.Fatalf("expected unreadable_root and scanned path %s in stdout:\n%s\nstderr:\n%s", locked, stdout, stderr)
+		}
+		if !strings.Contains(stderr, "unreadable_root") {
+			t.Fatalf("expected unreadable_root warning on stderr, got %q", stderr)
+		}
+		disc, _ := body["discovery"].(map[string]any)
+		if disc == nil || disc["status"] != "unreadable_root" {
+			t.Fatalf("expected discovery.status=unreadable_root, got %+v", body["discovery"])
+		}
+	})
+
+	t.Run("empty folder", func(t *testing.T) {
+		emptyDir := t.TempDir()
+		stdout, stderr, body := runScenario(t, []string{"--scan", emptyDir, "--no-open", "--addr", "127.0.0.1:0"}, "")
+		if !strings.Contains(stdout, "empty") || !strings.Contains(stdout, emptyDir) {
+			t.Fatalf("expected empty status and scanned path %s in stdout:\n%s\nstderr:\n%s", emptyDir, stdout, stderr)
+		}
+		if !strings.Contains(stdout, "--repo") || !strings.Contains(strings.ToLower(stdout), "choose") {
+			t.Fatalf("expected Choose folder and --repo recovery in stdout:\n%s", stdout)
+		}
+		entries, err := os.ReadDir(emptyDir)
+		if err != nil || len(entries) != 0 {
+			t.Fatalf("CLI must NEVER initialize anything inside empty scan dir: entries=%v err=%v", entries, err)
+		}
+		disc, _ := body["discovery"].(map[string]any)
+		if disc == nil || disc["status"] != "empty" {
+			t.Fatalf("expected discovery.status=empty, got %+v", body["discovery"])
+		}
+	})
+
+	t.Run("partial failure with one readable project beside broken sibling", func(t *testing.T) {
+		mixed := t.TempDir()
+		goodDir := filepath.Join(mixed, "healthy-project")
+		dataDir := filepath.Join(goodDir, ".decapod", "data")
+		if err := os.MkdirAll(dataDir, 0o755); err != nil {
+			t.Fatal(err)
+		}
+		cmd := exec.Command("git", "-C", goodDir, "init", "-b", "main")
+		if out, err := cmd.CombinedOutput(); err != nil {
+			t.Fatalf("git init: %v\n%s", err, string(out))
+		}
+		db, err := sql.Open("sqlite", filepath.Join(dataDir, "decapod.db"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := db.Exec(`CREATE TABLE tasks (id TEXT PRIMARY KEY, title TEXT, status TEXT);
+			INSERT INTO tasks VALUES ('t1', 'Healthy repo task', 'open');`); err != nil {
+			_ = db.Close()
+			t.Fatal(err)
+		}
+		_ = db.Close()
+		beforeGood := snapshotDirSHA256(t, goodDir)
+
+		brokenDir := filepath.Join(mixed, "locked-project")
+		if err := os.MkdirAll(brokenDir, 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.Chmod(brokenDir, 0o000); err != nil {
+			t.Fatal(err)
+		}
+		defer func() { _ = os.Chmod(brokenDir, 0o755) }()
+
+		stdout, stderr, body := runScenario(t, []string{"--scan", mixed, "--no-open", "--addr", "127.0.0.1:0"}, "")
+		if !strings.Contains(stdout, "partial_error") || !strings.Contains(stdout, mixed) || !strings.Contains(stdout, "locked-project") {
+			t.Fatalf("expected partial_error, scanned path, and broken sibling in stdout:\n%s\nstderr:\n%s", stdout, stderr)
+		}
+		if !strings.Contains(stderr, "partial_error") {
+			t.Fatalf("expected partial_error warning on stderr, got %q", stderr)
+		}
+		repos, _ := body["repositories"].([]any)
+		if len(repos) != 1 {
+			t.Fatalf("readable project must be preserved on partial_error, got %d repos: %+v", len(repos), body["repositories"])
+		}
+		disc, _ := body["discovery"].(map[string]any)
+		if disc == nil || disc["status"] != "partial_error" {
+			t.Fatalf("expected discovery.status=partial_error, got %+v", body["discovery"])
+		}
+		afterGood := snapshotDirSHA256(t, goodDir)
+		if len(beforeGood) != len(afterGood) {
+			t.Fatalf("healthy repo mutated during discovery: before=%d after=%d", len(beforeGood), len(afterGood))
+		}
+		for k, v := range beforeGood {
+			if afterGood[k] != v {
+				t.Fatalf("healthy repo file %s changed during discovery", k)
+			}
+		}
+	})
+}

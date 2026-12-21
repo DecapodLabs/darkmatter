@@ -22,6 +22,7 @@ import (
 
 	"github.com/DecapodLabs/darkmatter/internal/manifold"
 	"github.com/DecapodLabs/darkmatter/internal/snapshot"
+	"github.com/DecapodLabs/darkmatter/internal/sqliteadapter"
 )
 
 const (
@@ -1117,7 +1118,8 @@ func (p *scopedMultiRepoProvider) ReadSnapshot(ctx context.Context) (snapshot.Sn
 
 func (p *scopedMultiRepoProvider) ListRepositories(ctx context.Context) ([]snapshot.RepositorySummary, error) {
 	all, err := p.multi.ListRepositories(ctx)
-	if err != nil {
+	var scanErr *sqliteadapter.ScanError
+	if err != nil && !errors.As(err, &scanErr) {
 		return nil, err
 	}
 	filtered := make([]snapshot.RepositorySummary, 0, len(all))
@@ -1134,7 +1136,9 @@ func (p *scopedMultiRepoProvider) ReadRepositorySnapshot(ctx context.Context, re
 	if !ok {
 		return snapshot.Snapshot{}, false, nil
 	}
-	return p.multi.ReadRepositorySnapshot(ctx, target)
+	snap, found, err := p.multi.ReadRepositorySnapshot(ctx, target)
+	snap.Source.Discovery = nil
+	return snap, found, err
 }
 
 func (p *scopedMultiRepoProvider) RepositoryWatermark(ctx context.Context, repoID string) (string, bool) {
@@ -1180,7 +1184,8 @@ func (p *scopedFullProvider) ReadSnapshot(ctx context.Context) (snapshot.Snapsho
 
 func (p *scopedFullProvider) ListRepositories(ctx context.Context) ([]snapshot.RepositorySummary, error) {
 	all, err := p.multi.ListRepositories(ctx)
-	if err != nil {
+	var scanErr *sqliteadapter.ScanError
+	if err != nil && !errors.As(err, &scanErr) {
 		return nil, err
 	}
 	filtered := make([]snapshot.RepositorySummary, 0, len(all))
@@ -1197,7 +1202,9 @@ func (p *scopedFullProvider) ReadRepositorySnapshot(ctx context.Context, repoID 
 	if !ok {
 		return snapshot.Snapshot{}, false, nil
 	}
-	return p.multi.ReadRepositorySnapshot(ctx, target)
+	snap, found, err := p.multi.ReadRepositorySnapshot(ctx, target)
+	snap.Source.Discovery = nil
+	return snap, found, err
 }
 
 func (p *scopedFullProvider) RepositoryWatermark(ctx context.Context, repoID string) (string, bool) {

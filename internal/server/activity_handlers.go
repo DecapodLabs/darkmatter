@@ -31,10 +31,12 @@ func (p *SQLiteProvider) ReadRepositoryActivity(ctx context.Context, repoID stri
 }
 
 func (p *MultiSQLiteProvider) ReadRepositoryActivity(ctx context.Context, repoID string, query snapshot.ActivityQuery) (snapshot.LiveActivityResponse, bool, error) {
-	repos := p.currentRepos()
+	repos, report := p.discoverRepos()
 	if len(repos) == 0 && isDefaultRepository(repoID) {
-		snap := snapshot.DisconnectedSnapshot("local-scan", "No local Decapod stores were discovered in the configured scan directories.")
-		snap.Source.LocalState = snapshot.LocalSourceEmptyScan
+		snap := snapshot.DisconnectedSnapshot("local-scan", report.Summary)
+		snap.Source.LocalState = report.LocalSourceState()
+		disc := report
+		snap.Source.Discovery = &disc
 		resp, err := snapshot.BuildLiveActivityFromSnapshot(snap, query)
 		return resp, true, err
 	}

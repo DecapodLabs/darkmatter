@@ -1,5 +1,12 @@
 # Interfaces
 
+## Discovery Diagnostics, bfcache Lifecycle, Adapter Transport, Refresh Validation & Amnion Error Contracts (#102-#107)
+
+- **Local discovery contract (`internal/snapshot/discovery.go`, `internal/server/server.go`, `web/darkmatter-ui.js`, `web/morphogenesis/workspace_shell.js`):** Local `/api/v1/repositories`, `/api/v1/horizon`, `/api/v1/health`, `/api/v1/snapshot`, `/api/v1/activity`, and `/api/codebase/v1/ecosystem` include optional `discovery` (`status: ready | empty | missing_root | unreadable_root | partial_error`, `scanned_paths`, `roots`, `discovered_count`, `issue_count`, `issues`, `summary`, `recovery: { read_only, auto_initialize, auto_upload, choose_folder_hint, explicit_repo_hint, explicit_repo_cmd }`). Remote endpoints strip `discovery` and host paths.
+- **Desktop bfcache lifecycle (`web/morphogenesis/renderer.js`):** Exports `createDesktopSuperstructureLifecycle` and `bootDesktopSuperstructure` with `pagehide`/`pageshow` (`persisted: true`) clean unmount and revalidated single-instance remount.
+- **Local workspace HTTP adapter (`web/morphogenesis/local_http_adapter.js`, `web/amnion-ui.js`):** `createLocalHttpAdapter({ fetchImpl })` routes all requests (including `evaluateReasoning`, programs, investigations, and Amnion via `createAmnionAdapter({ fetchImpl })`) exclusively through `fetchImpl`; `refreshSDLC` enforces strict `AggregatedObservation` validation and returns `{ ok: false, code, stale: true, retryable: true, last_observed_at, observation }` on malformed payloads; Amnion methods return structured redacted errors (`category: session_expired | provider_rejected | service_unavailable | unknown_dispatch_outcome`, `auto_retry_safe`) instead of `null`; `web/amnion-ui.js` exposes `redactAmnionSensitiveText`, `ensureSession`, and `clearSession`.
+- **Race-safe investigation reopen (`web/morphogenesis/superstructure_controller.js`):** `reopenSavedInvestigation` cancels superseded requests across `invApi.reopen`, `switchRepository`, mesh reload, and reasoning application, ensuring the latest authorized investigation retains repository, revision, ribbon, URL hash, and focus.
+
 ## Product Documentation Publication Interface (`docs/docs.json`, `#98`)
 
 Repository-owned user documentation lives under `docs/` (`docs/index.md`, `docs/getting-started.md`, `docs/first-investigation.md`, `docs/views-and-navigation.md`, `docs/amnion-and-tui.md`, `docs/teams-and-darkmatter-pro.md`, `docs/architecture.md`, `docs/cli-and-troubleshooting.md`, reusing `docs/images/*`) and is indexed by `docs/docs.json` (`schema_version: "1.0.0"`, `route_base: "/docs/darkmatter/"`) for reproducible publication by `DecapodLabs/decapodlabs.github.io` at `https://decapodlabs.ai/docs/darkmatter/`. `docs/first-investigation.md` walks first-time visitors from public fixtures (`Observatory Core (Preview)` and `--fixture`) to commit- and proof-level evidence, documents how incomplete/unverified evidence appears without fabricating proof, contrasts the demo with opening a single local repository, links to the Decapod historical walkthrough (`DecapodLabs/decapod#2619` / `/docs/decapod/`), and explicitly distinguishes verified `main` controls from tracked in-progress work (`#81`, `#97`, `DecapodLabs/decapodlabs.github.io#274`). User-facing documentation is strictly separated from `.decapod/managed/specs/` and never links to `.decapod/managed/specs/`.
@@ -137,8 +144,8 @@ Inspection frames in `web/morphogenesis/workspace_substrate.js` belong to a repo
 
 ## Codebase Attestation
 
-- Repository signal fingerprint: `5cf494b48a9e820a09e01ce6a1090a6e33e6d163a46e59f6a023f12a4fdd3c63`
-- Significant implementation surfaces: `.github/` (1 files), `README.md/` (1 files), `cmd/` (3 files), `desktop/` (1 files), `go.mod/` (1 files), `go.sum/` (1 files), `internal/` (274 files), `tests/` (2 files), `web/` (64 files)
+- Repository signal fingerprint: `c1c02e5c43961b8274b19bfbd6a553c2f3d264038464533c01419e91c88459ba`
+- Significant implementation surfaces: `.github/` (1 files), `README.md/` (1 files), `cmd/` (3 files), `desktop/` (1 files), `go.mod/` (1 files), `go.sum/` (1 files), `internal/` (275 files), `tests/` (2 files), `web/` (70 files)
 - Refreshed from the current codebase by `decapod rpc --op specs.refresh`
 <!-- decapod:codebase-attestation:end -->
 
