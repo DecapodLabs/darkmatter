@@ -1,8 +1,13 @@
 {
   "schema_version": "1.0.0",
   "baseline": {
-    "accepted_commit": "d6d064a02d7ab9a16b2845af2701d7da8556c7bb",
+    "accepted_commit": "ba9b6230e595863c3674bf985fc403f6b3e74621",
     "unresolved": {
+      "claim:claim-47-replay": {
+        "falsifier": "Fails if any unit/DOM/keyboard test in web/morphogenesis/workspace_trajectory_replay_47.test.mjs, web/morphogenesis/shared_release_conformance.test.mjs, or web/darkmatter-ui.test.mjs fails.",
+        "statement": "Decision-by-decision offline trajectory replay highlights affected modules, scrubs to start, distinguishes recorded observations from inferred links, never executes recorded actions, shows review suggested only for explicit dependencies after supporting evidence changes, preserves uncertainty for missing/disputed/partial evidence, restores exact prior selection, emits zero hidden identifiers/counts, and never displays signed observations as authorization.",
+        "status": "open"
+      },
       "claim:claim:consume-qualified-releases-77": {
         "falsifier": "scripts/check-runtime-freshness.sh reports blocked/stale pins or packaged binary serves Workspace Not Loaded or stale component versions",
         "proof_refs": [
@@ -30,26 +35,43 @@
     }
   },
   "change": {
-    "id": "change_01MACWSZ931PV6J4M5S3M6VKFH",
-    "base_commit": "d6d064a02d7ab9a16b2845af2701d7da8556c7bb",
+    "id": "change_01MACXBXWSNSBXG1JKV3DZ8VW1",
+    "base_commit": "ba9b6230e595863c3674bf985fc403f6b3e74621",
     "target_base": "origin/main"
   },
   "claims": {
-    "claim-47-replay": {
-      "statement": "Decision-by-decision offline trajectory replay highlights affected modules, scrubs to start, distinguishes recorded observations from inferred links, never executes recorded actions, shows review suggested only for explicit dependencies after supporting evidence changes, preserves uncertainty for missing/disputed/partial evidence, restores exact prior selection, emits zero hidden identifiers/counts, and never displays signed observations as authorization.",
-      "falsifier": "Fails if any unit/DOM/keyboard test in web/morphogenesis/workspace_trajectory_replay_47.test.mjs, web/morphogenesis/shared_release_conformance.test.mjs, or web/darkmatter-ui.test.mjs fails.",
-      "status": "open"
+    "claim:converge-96-81-97": {
+      "statement": "Darkmatter exposes authorized read-only decision knowledge inspection (#96), attributable fleet activity and coordination overhead including a synthetic 4,000-commit day (#81), and read-only Ask Amnion shipped/unverified/human-attention briefings with evidence inspection, focus-return, and zero revoked leakage (#97)",
+      "falsifier": "Any failing test in go test or web/darkmatter-ui.test.mjs, any leaked private/revoked identifier or count, any deployment claim without deployment evidence, or any implicit delegation/approval/execution via inspection",
+      "status": "supported",
+      "proof_refs": [
+        "web/darkmatter-ui.test.mjs",
+        "web/morphogenesis/workspace_amnion_shipped_97.test.mjs",
+        "web/morphogenesis/workspace_fleet_activity_81.test.mjs",
+        "web/morphogenesis/workspace_knowledge_inspection_96.test.mjs"
+      ]
     }
   },
   "checkpoints": [
     {
-      "id": "ckpt-47-final",
-      "summary": "Implemented offline decision-by-decision trajectory replay and evidence-change review (#47) with tests, living specs, v0.198.1 projections, and canonical spec reviews.",
-      "input_digest": "sha256:3d3f889268fbcf5d5f5a1c50dd423d9572f80aa3e5ee6cfc7664d637973a9b22"
+      "id": "cp_darkmatter_96_81_97_impl",
+      "summary": "Converge #96 knowledge inspection, #81 fleet activity & 4,000-commit day, and #97 Ask Amnion shipped briefing onto origin/main",
+      "input_digest": "sha256:a79fecffabb3b5f2ce2035c893af44163ff16a051ca47e4f1702ed8dad77fa39",
+      "proof_refs": [
+        "web/darkmatter-ui.test.mjs",
+        "web/morphogenesis/workspace_amnion_shipped_97.test.mjs",
+        "web/morphogenesis/workspace_fleet_activity_81.test.mjs",
+        "web/morphogenesis/workspace_knowledge_inspection_96.test.mjs"
+      ]
+    },
+    {
+      "id": "cp_darkmatter_96_81_97_spec_reviews",
+      "summary": "Bind canonical living-spec reviews for #96, #81, and #97 convergence onto origin/main",
+      "input_digest": "sha256:99e64b205fe97b6ffa5560409d9be0a37e6597b3fe2235593dcf3edff3550a9a"
     }
   ],
   "intents": {
-    "intent:change_01MACWSZ931PV6J4M5S3M6VKFH": {
+    "intent:change_01MACXBXWSNSBXG1JKV3DZ8VW1": {
       "acceptance_criteria": [],
       "assumptions": [],
       "boundaries": [
@@ -59,14 +81,14 @@
         "root"
       ],
       "created_sequence": 1,
-      "id": "intent:change_01MACWSZ931PV6J4M5S3M6VKFH",
+      "id": "intent:change_01MACXBXWSNSBXG1JKV3DZ8VW1",
       "instruction_origin": {
         "source_ref": "caller:unverified"
       },
       "out_of_scope": [],
       "proof_requirements": [],
-      "raw_intent": "Implement DecapodLabs/darkmatter#47: Replay a trajectory one decision at a time and replay after supporting evidence changes",
-      "refined_intent": "Implement DecapodLabs/darkmatter#47: Replay a trajectory one decision at a time and replay after supporting evidence changes",
+      "raw_intent": "Implement and test #81 fleet activity & coordination overhead inspection and #97 Ask Amnion what shipped",
+      "refined_intent": "Implement and test #81 fleet activity & coordination overhead inspection and #97 Ask Amnion what shipped",
       "status": "refined",
       "updated_sequence": 3
     }
@@ -79,97 +101,162 @@
       },
       "deferred_questions": [],
       "human_questions": [],
-      "intent": "Implement DecapodLabs/darkmatter#47: Replay a trajectory one decision at a time and replay after supporting evidence changes",
+      "intent": "Implement and test #81 fleet activity & coordination overhead inspection and #97 Ask Amnion what shipped",
       "phases": [],
-      "proof_hooks": [],
+      "proof_hooks": [
+        "decapod validate"
+      ],
       "schema_version": "1.1.0",
       "spec_reviews": [
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/ARCHITECTURE.md",
-          "reason": "Documented offline trajectory replay substrate controller, synthetic fixture, and keyboard-navigable workspace shell panel.",
-          "reviewed_code_fingerprint": "c8f7faabf2cfeac6d6c89ec0a4af189a9d1806a0db2ed8d5c6db0ddff0a2e288",
-          "reviewed_diff_fingerprint": "efca4872b29818fbf13794ca85603f50a2204c55c90625f90126747726ba8ba3",
-          "spec_material_hash": "504f0537e7ee9424f3773da2e5e4df48b96d0a2ea4df5fb53104745bbdfed4fa"
+          "reason": "Documented #96 authorized knowledge inspection, #81 fleet activity projection, and #97 Ask Amnion shipped briefing & estate focus-return architecture",
+          "reviewed_code_fingerprint": "11c4ba9b0026fd0538ed384e30b672a0ac3c175e7bece8bc0a34a134e61b0ee6",
+          "reviewed_diff_fingerprint": "481596d6f38893592d9fdc5e5d83ec54c837c3953d4d937fc36f0416c9db16d9",
+          "spec_material_hash": "682c00be52492f6ad7eb9c741085d8dd05441daf79cbdfefef6605c4473d71b0"
         },
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/INTERFACES.md",
-          "reason": "Documented new workspace_substrate.js and workspace_shell.js replay exports and regression test suites.",
-          "reviewed_code_fingerprint": "c8f7faabf2cfeac6d6c89ec0a4af189a9d1806a0db2ed8d5c6db0ddff0a2e288",
-          "reviewed_diff_fingerprint": "efca4872b29818fbf13794ca85603f50a2204c55c90625f90126747726ba8ba3",
-          "spec_material_hash": "b0ccff9cfb3c807f5126063c7f04e66028b7e2c9b47ee7423c7972e2d84605f0"
+          "reason": "Documented #96, #81, and #97 exported schemas, projections, Amnion directives, DOM panels, and test suites",
+          "reviewed_code_fingerprint": "11c4ba9b0026fd0538ed384e30b672a0ac3c175e7bece8bc0a34a134e61b0ee6",
+          "reviewed_diff_fingerprint": "481596d6f38893592d9fdc5e5d83ec54c837c3953d4d937fc36f0416c9db16d9",
+          "spec_material_hash": "5d76f69f960e86c7ba58b5ac7a04b9bc624f8ccd85d662da0e097fa7e13e6e75"
         },
         {
           "disposition": "unchanged_with_reason",
           "path": ".decapod/managed/specs/OPERATIONS.md",
-          "reason": "Offline browser workspace replay adds no new build, release, or deployment procedure.",
-          "reviewed_code_fingerprint": "c8f7faabf2cfeac6d6c89ec0a4af189a9d1806a0db2ed8d5c6db0ddff0a2e288",
-          "reviewed_diff_fingerprint": "efca4872b29818fbf13794ca85603f50a2204c55c90625f90126747726ba8ba3",
+          "reason": "Read-only frontend projections and Amnion inspection directives introduce no operational deployment, process, or runtime configuration changes",
+          "reviewed_code_fingerprint": "11c4ba9b0026fd0538ed384e30b672a0ac3c175e7bece8bc0a34a134e61b0ee6",
+          "reviewed_diff_fingerprint": "481596d6f38893592d9fdc5e5d83ec54c837c3953d4d937fc36f0416c9db16d9",
           "spec_material_hash": "a9fd4bd257fef8cd8c7c75f10822591366179c2c3541fb51770b1e478979acd0"
         },
         {
-          "disposition": "unchanged_with_reason",
+          "disposition": "updated",
           "path": ".decapod/managed/specs/SECURITY.md",
-          "reason": "Read-only offline replay preserves existing zero-network, zero-write, zero-execution, and non-authorization security boundaries.",
-          "reviewed_code_fingerprint": "c8f7faabf2cfeac6d6c89ec0a4af189a9d1806a0db2ed8d5c6db0ddff0a2e288",
-          "reviewed_diff_fingerprint": "efca4872b29818fbf13794ca85603f50a2204c55c90625f90126747726ba8ba3",
-          "spec_material_hash": "b34e10e46f24a053d3aa09d5b81bddd80b0e0a2eba15dbe7291c00d6ab5decb8"
+          "reason": "Documented #96, #81, and #97 fail-closed zero-leakage authorization, historical-instructions-as-data, and read-only guardrails",
+          "reviewed_code_fingerprint": "11c4ba9b0026fd0538ed384e30b672a0ac3c175e7bece8bc0a34a134e61b0ee6",
+          "reviewed_diff_fingerprint": "481596d6f38893592d9fdc5e5d83ec54c837c3953d4d937fc36f0416c9db16d9",
+          "spec_material_hash": "d8d248467e82683a5ca22c353751ab1f30066417515cd5d504527a1fd33f5525"
         }
       ],
       "state": "APPROVED",
       "stop_conditions": [],
-      "title": "Implement DecapodLabs/darkmatter#47: Replay a trajectory one decision at a time and replay after supporting evidence changes",
+      "title": "Implement and test #81 fleet activity & coordination overhead inspection and #97 Ask Amnion what shipped",
       "todo_ids": [
-        "feat_01maaqmhwe9300ma"
+        "feat_01mab67bvtt3x68g"
       ],
       "unknowns": [],
       "unresolved_contradictions": [],
-      "updated_at": "1797876699Z"
+      "updated_at": "1797877451Z"
     },
     "trajectory": {
       "active_boundaries": [
         "Current claimed task and isolated work branch"
       ],
-      "artifact_hash": "sha256:89f4926c9cdff8253e5f8d6f3cdd923d8093862cef72d88f067fbf3b71c0bd21",
-      "checks": [],
+      "artifact_hash": "sha256:e422dd6f72a97618c3b64ede1ea28f9bed4bc8e947132c03c2a2ed3354bba605",
+      "checks": [
+        {
+          "name": "ui-test",
+          "status": "passed"
+        }
+      ],
       "current_phase": "intent",
       "custody": {
         "events": [
           {
             "event_id": "event:2",
-            "intent_id": "intent:change_01MACWSZ931PV6J4M5S3M6VKFH",
+            "intent_id": "intent:change_01MACXBXWSNSBXG1JKV3DZ8VW1",
             "kind": "created",
             "sequence": 2
           },
           {
             "event_id": "event:3",
-            "intent_id": "intent:change_01MACWSZ931PV6J4M5S3M6VKFH",
+            "intent_id": "intent:change_01MACXBXWSNSBXG1JKV3DZ8VW1",
             "kind": "refined",
             "sequence": 3
+          },
+          {
+            "detail": "trajectory:branch_01MACXBY349R2KKH83C32MGMJ2",
+            "event_id": "event:4",
+            "intent_id": "intent:change_01MACXBXWSNSBXG1JKV3DZ8VW1",
+            "kind": "trajectory_step_recorded",
+            "sequence": 4
           }
         ],
         "knowledge_candidates": [],
-        "next_sequence": 3,
+        "next_sequence": 4,
         "schema_version": "1.1.0",
-        "trajectories": {}
+        "trajectories": {
+          "branch_01MACXBY349R2KKH83C32MGMJ2": {
+            "evidence_only": true,
+            "id": "branch_01MACXBY349R2KKH83C32MGMJ2",
+            "intent_id": "intent:change_01MACXBXWSNSBXG1JKV3DZ8VW1",
+            "steps": [
+              {
+                "action": "trajectory.record",
+                "custody_event_id": "event:4",
+                "observations": [
+                  "web/morphogenesis/workspace_substrate.js",
+                  "web/morphogenesis/workspace_amnion.js",
+                  "web/morphogenesis/workspace_shell.js",
+                  "web/darkmatter-ui.test.mjs",
+                  "web/morphogenesis/workspace_substrate.js",
+                  "web/morphogenesis/workspace_amnion.js",
+                  "web/morphogenesis/workspace_shell.js",
+                  "web/morphogenesis/workspace.css",
+                  "web/morphogenesis/workspace_knowledge_inspection_96.test.mjs",
+                  "web/morphogenesis/workspace_fleet_activity_81.test.mjs",
+                  "web/morphogenesis/workspace_amnion_shipped_97.test.mjs",
+                  "web/darkmatter-ui.test.mjs",
+                  "387/387 Node UI tests passed covering #47, #96, #81, #97, and #102-#107"
+                ],
+                "proof_refs": [
+                  "ui-test"
+                ],
+                "scope": [
+                  "root"
+                ],
+                "sequence": 4,
+                "validation_findings": []
+              }
+            ]
+          }
+        }
       },
       "declared_commands": [],
       "destination": "pull request",
-      "evidence": [],
-      "inspected_files": [],
-      "intent_id": "intent:change_01MACWSZ931PV6J4M5S3M6VKFH",
-      "modified_files": [],
+      "evidence": [
+        "387/387 Node UI tests passed covering #47, #96, #81, #97, and #102-#107"
+      ],
+      "inspected_files": [
+        "web/darkmatter-ui.test.mjs",
+        "web/morphogenesis/workspace_amnion.js",
+        "web/morphogenesis/workspace_shell.js",
+        "web/morphogenesis/workspace_substrate.js"
+      ],
+      "intent_id": "intent:change_01MACXBXWSNSBXG1JKV3DZ8VW1",
+      "modified_files": [
+        "web/darkmatter-ui.test.mjs",
+        "web/morphogenesis/workspace.css",
+        "web/morphogenesis/workspace_amnion.js",
+        "web/morphogenesis/workspace_amnion_shipped_97.test.mjs",
+        "web/morphogenesis/workspace_fleet_activity_81.test.mjs",
+        "web/morphogenesis/workspace_knowledge_inspection_96.test.mjs",
+        "web/morphogenesis/workspace_shell.js",
+        "web/morphogenesis/workspace_substrate.js"
+      ],
       "next_transitions": [
         "Refine plan and declare falsifiable checks"
       ],
       "repo_scope": [
         "root"
       ],
-      "run_id": "branch_01MACWSZD0AM6QKKRNW6BD21GB",
+      "run_id": "branch_01MACXBY349R2KKH83C32MGMJ2",
       "schema_version": "1.1.0",
       "shortcut_risk_signals": [],
-      "task_id": "feat_01maaqmhwe9300ma",
+      "task_id": "feat_01mab67bvtt3x68g",
       "tool_calls": [],
       "unresolved_assumptions": []
     }

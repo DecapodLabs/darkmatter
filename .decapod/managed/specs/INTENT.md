@@ -1,5 +1,12 @@
 # Intent
 
+## Fleet Activity, Coordination Overhead, Knowledge Inspection & Ask Amnion What Shipped (#81, #96, #97)
+
+Darkmatter exposes authorized read-only decision knowledge inspection (`#96`), qualifies fleet activity and coordination overhead (`#81`), and answers "What did we ship yesterday, what remains unverified, and where do you need me?" (`#97`) directly from existing authorized projections in Mesh and text—reusing `#45–#48`, `#51`, `#81`, and `#96`:
+- **Authorized read-only knowledge inspection (#96):** From any authorized decision, engineers inspect exact source revisions, dependencies, considered alternatives, conflicts, subsequent corrections, and affected downstream work. Recorded use stays strictly separate from inferred links, observations (including signed observations) never grant permissions, partial coverage/stale caches stay separate from observed absence, higher-order patterns emit only where authorized data meets explicit support thresholds with denominators/missing data/uncertainty behind progressive disclosure, and revoked/unauthorized scopes leak zero IDs, counts, labels, topology edges, search hints, or payloads.
+- **Attributable activity & high-volume deduplication (#81):** Separates productive execution, coordination, passive events, retries, verification, and unresolved states while keeping observed, estimated, missing, and cached telemetry distinct (never blending estimated durations into observed totals). Across multiple harnesses, sessions, clones/worktrees, historical revisions, and a synthetic 4,000-commit day (including retries, reverts, merge commits, and multiple commits per outcome), Darkmatter surfaces deduplicated verified outcomes and unresolved/reverted/unknown work alongside raw commit volume with drill-down and unknown-coverage disclosure. Commit volume never implies productivity, and surveillance or unsupported savings claims are prohibited.
+- **Evidence-backed shipped briefings & estate focus-return (#97):** Groups changes by intended outcome and exact revision, distinguishes `proposed`, `pushed`, `verified`, `merged`, `deployed` (strictly requiring matching deployment evidence), `reverted`, and `unknown`, links authorized proofs and controlling decisions, and discloses timezone, scope, and freshness. Genuine human decisions are strictly separated from agent-recoverable failures. Users can focus any authorized result in the estate and return without losing context using keyboard or text alone (no voice required). Inspection stays read-only, historical instructions are treated strictly as data, zero implicit delegation/approval/publication occurs, and revoked or unauthorized access leaks zero totals, hints, or private identifiers.
+
 ## Decision-by-Decision Trajectory Replay and Evidence-Change Review (#47)
 
 Engineers can step through a recorded investigation trajectory one decision at a time, highlight the modules affected at each step, scrub back to the start, and distinguish recorded observations from inferred links without ever executing a recorded action. Using a self-contained, zero-network synthetic investigation fixture with an original assumption, two citing decisions (one explicit dependency and one informational citation), and a later correction, reviewers can move between the original revision and the current revision, inspect the recorded reason behind explicit selection, and return to the exact prior selection (step, decision, module, revision, and focus). Darkmatter displays `"review suggested"` strictly for explicit dependencies affected by a correction on the active revision lineage (never for informational citations, unrelated citations, or divergent forks), preserves explicit uncertainty for missing, disputed, or partial evidence, emits zero hidden identifiers or counts for restricted records, and never displays a signed observation as authorization.
@@ -95,7 +102,7 @@ Transitions `web/darkmatter-ui.test.mjs` to admit the unified `Enable Darkmatter
 
 ## Codebase Contract Snapshot
 
-- Tracked significant codebase files: 356 across `.github/` (1), `README.md/` (1), `cmd/` (3), `desktop/` (1), `go.mod/` (1), `go.sum/` (1), `internal/` (275), `tests/` (2), `web/` (71)
+- Tracked significant codebase files: 359 across `.github/` (1), `README.md/` (1), `cmd/` (3), `desktop/` (1), `go.mod/` (1), `go.sum/` (1), `internal/` (275), `tests/` (2), `web/` (74)
 - Core modules: 0 | Workflows: 1 | Integration targets: 0
 <!-- decapod:codebase-contract:end -->
 
@@ -103,8 +110,8 @@ Transitions `web/darkmatter-ui.test.mjs` to admit the unified `Enable Darkmatter
 
 ## Codebase Attestation
 
-- Repository signal fingerprint: `c8f7faabf2cfeac6d6c89ec0a4af189a9d1806a0db2ed8d5c6db0ddff0a2e288`
-- Significant implementation surfaces: `.github/` (1 files), `README.md/` (1 files), `cmd/` (3 files), `desktop/` (1 files), `go.mod/` (1 files), `go.sum/` (1 files), `internal/` (275 files), `tests/` (2 files), `web/` (71 files)
+- Repository signal fingerprint: `11c4ba9b0026fd0538ed384e30b672a0ac3c175e7bece8bc0a34a134e61b0ee6`
+- Significant implementation surfaces: `.github/` (1 files), `README.md/` (1 files), `cmd/` (3 files), `desktop/` (1 files), `go.mod/` (1 files), `go.sum/` (1 files), `internal/` (275 files), `tests/` (2 files), `web/` (74 files)
 - Refreshed from the current codebase by `decapod rpc --op specs.refresh`
 <!-- decapod:codebase-attestation:end -->
 

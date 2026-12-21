@@ -7352,3 +7352,216 @@
   font-size: 10.5px;
   cursor: pointer;
 }
+
+/* Authorized Read-Only Knowledge Inspection (#96) */
+.dm-knowledge-inspection {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px solid var(--border);
+  font-variant-numeric: tabular-nums;
+}
+
+.dm-ki-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.dm-ki-title {
+  margin: 0;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text);
+}
+
+.dm-ki-banner,
+.dm-ki-coverage,
+.dm-ki-decision,
+.dm-ki-revoked {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 8px 10px;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background: var(--surface-elevated);
+  font-size: 11.5px;
+  color: var(--text-muted);
+}
+
+.dm-ki-filters {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex-wrap: wrap;
+}
+
+.dm-ki-filter-btn,
+.dm-ki-more-btn {
+  min-height: var(--control-h-sm, 28px);
+  padding: 4px 8px;
+  border-radius: 6px;
+  border: 1px solid var(--border);
+  background: var(--control-bg, var(--surface-elevated));
+  color: var(--text);
+  font-size: 11px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: background-color 120ms ease, border-color 120ms ease;
+}
+
+.dm-ki-filter-btn:hover,
+.dm-ki-more-btn:hover {
+  background: var(--control-bg-hover, var(--surface-elevated));
+  border-color: var(--border-strong);
+}
+
+.dm-ki-filter-btn.is-active {
+  background: var(--accent);
+  color: var(--on-accent, #ffffff);
+  border-color: var(--accent);
+}
+
+.dm-ki-filter-btn:focus-visible,
+.dm-ki-more-btn:focus-visible,
+.dm-ki-summary:focus-visible,
+.dm-ki-title:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+
+.dm-ki-sections {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.dm-ki-details {
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface-elevated);
+}
+
+.dm-ki-summary {
+  padding: 7px 10px;
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--text);
+  cursor: pointer;
+  list-style: none;
+}
+
+.dm-ki-body {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 0 10px 10px;
+}
+
+.dm-ki-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.dm-ki-row {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 7px 8px;
+  border-radius: 6px;
+  border: 1px solid var(--border);
+  background: var(--bg);
+}
+
+.dm-ki-row-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.dm-ki-row-title,
+.dm-ki-decision-title {
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--text);
+}
+
+.dm-ki-subheading {
+  margin-top: 4px;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--text-muted);
+}
+
+.dm-ki-meta,
+.dm-ki-empty {
+  font-size: 11px;
+  color: var(--text-muted);
+  margin: 0;
+}
+
+.dm-ki-mono {
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  color: var(--text-muted);
+}
+
+.dm-ki-uncertainty {
+  font-size: 11px;
+  color: var(--text-muted);
+  font-style: italic;
+  margin: 0;
+}
+
+.dm-ki-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 6px;
+  border-radius: 999px;
+  border: 1px solid var(--border-strong);
+  font-size: 10px;
+  font-weight: 600;
+  color: var(--text);
+  background: var(--surface-elevated);
+}
+
+.dm-ki-badge.is-recorded {
+  border-color: var(--accent);
+  color: var(--accent-text, var(--accent));
+}
+
+.dm-ki-badge.is-inferred {
+  border-style: dashed;
+  color: var(--text-muted);
+}
+
+.dm-ki-badge.is-observation {
+  border-color: var(--border-strong);
+  color: var(--text-muted);
+}
+
+.dm-ki-badge.is-stale,
+.dm-ki-badge.is-conflict,
+.dm-ki-badge.is-revoked {
+  border-color: var(--warn, #d97706);
+  color: var(--warn, #d97706);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dm-knowledge-inspection,
+  .dm-knowledge-inspection *,
+  .dm-ki-filter-btn,
+  .dm-ki-more-btn {
+    transition: none !important;
+    animation: none !important;
+    scroll-behavior: auto !important;
+  }
+}

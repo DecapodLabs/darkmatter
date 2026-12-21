@@ -10995,3 +10995,57 @@ test('project directory discovery distinguishes missing_root, unreadable_root, e
     assert.equal(uiSrc.includes(sink), false, `darkmatter-ui.js must not reference unsafe sink ${sink}`);
   }
 });
+
+test('#96 authorized read-only knowledge inspection: revocations omit all private details and replay remains strictly read-only', async () => {
+  const {
+    KNOWLEDGE_INSPECTION_SCHEMA,
+    projectDecisionKnowledgeInspection,
+    buildAuthorizedKnowledgeSearchHints,
+  } = await import('./morphogenesis/workspace_substrate.js');
+
+  const revoked = projectDecisionKnowledgeInspection({
+    decision: { id: 'hidden_dec_1', title: 'Hidden Decision', scope_id: 'private_scope' },
+    sources: [{ source_id: 'hidden_src_1', label: 'Secret Source', scope_id: 'private_scope' }],
+    auth: { mode: 'hosted', accessRevoked: true, authorizedScopes: ['public_scope'] },
+  });
+  assert.equal(revoked.schema, KNOWLEDGE_INSPECTION_SCHEMA);
+  assert.equal(revoked.authorization_scope, 'revoked');
+  assert.equal(revoked.readonly_guard.can_execute, false);
+  assert.equal(revoked.readonly_guard.can_approve, false);
+  assert.equal(buildAuthorizedKnowledgeSearchHints(revoked).length, 0);
+  const serialized = JSON.stringify(revoked);
+  assert.ok(!serialized.includes('hidden_dec_1') && !serialized.includes('hidden_src_1') && !serialized.includes('Secret Source'));
+});
+
+test('#81 & #97 fleet activity 4,000-commit deduplication and Ask Amnion shipped briefing remain read-only with zero revoked leakage', async () => {
+  const {
+    FLEET_ACTIVITY_INSPECTION_SCHEMA,
+    AMNION_SHIPPED_INSPECTION_SCHEMA,
+    buildSyntheticHighVolumeFleetFixture,
+    projectFleetActivityInspection,
+    projectAmnionShippedBriefing,
+  } = await import('./morphogenesis/workspace_substrate.js');
+
+  const highVol = buildSyntheticHighVolumeFleetFixture({ commitCount: 4000, includeUnauthorizedScope: true });
+  const fleet = projectFleetActivityInspection({
+    commits: highVol.commits,
+    events: highVol.events,
+    coverage: highVol.coverage,
+    auth: { mode: 'hosted', authorizedScopes: ['authorized_scope'], authorizedRepos: ['darkmatter', 'decapod'] },
+  });
+  assert.equal(fleet.schema, FLEET_ACTIVITY_INSPECTION_SCHEMA);
+  assert.equal(fleet.raw_activity.total_commits, 4000);
+  assert.equal(fleet.deduplicated_outcomes.verified_count, 18);
+  assert.equal(fleet.anti_volume_invariants.commit_volume_is_not_productivity, true);
+
+  const revokedBriefing = projectAmnionShippedBriefing({
+    outcomes: [{ outcome_id: 'secret_out_1', title: 'Secret Launch', repo_id: 'secret-repo', scope_id: 'private' }],
+    fleetActivity: fleet,
+    auth: { mode: 'hosted', accessRevoked: true },
+  });
+  assert.equal(revokedBriefing.schema, AMNION_SHIPPED_INSPECTION_SCHEMA);
+  assert.equal(revokedBriefing.authorization_scope, 'revoked');
+  assert.equal(revokedBriefing.readonly_guard.read_only, true);
+  assert.equal(revokedBriefing.shipped.count, 0);
+  assert.ok(!JSON.stringify(revokedBriefing).includes('secret_out_1'));
+});

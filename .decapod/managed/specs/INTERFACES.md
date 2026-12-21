@@ -1,5 +1,11 @@
 # Interfaces
 
+## Knowledge Inspection (#96), Fleet Activity (#81) & Ask Amnion Shipped Briefing (#97) Contracts
+
+- **`web/morphogenesis/workspace_substrate.js`**: Exports `KNOWLEDGE_INSPECTION_SCHEMA` (`darkmatter.knowledge_inspection.v1`), `KNOWLEDGE_LINK_KINDS`, `KNOWLEDGE_COVERAGE_STATES`, `KNOWLEDGE_PATTERN_KINDS`, `KNOWLEDGE_INSPECTION_INTERACTION_LIMITS`, `isKnowledgeRecordAuthorized`, `projectKnowledgePatterns`, `projectDecisionKnowledgeInspection`, `buildAuthorizedKnowledgeSearchHints`, `FLEET_ACTIVITY_INSPECTION_SCHEMA` (`darkmatter.fleet_activity_inspection.v1`), `FLEET_ACTIVITY_CATEGORIES`, `FLEET_TELEMETRY_QUALITIES`, `FLEET_OUTCOME_STATES`, `FLEET_ACTIVITY_READONLY_GUARD`, `isFleetRecordAuthorized`, `classifyFleetActivityCategory`, `projectFleetActivityInspection`, `drillDownFleetOutcome`, `buildSyntheticHighVolumeFleetFixture`, `AMNION_SHIPPED_INSPECTION_SCHEMA` (`darkmatter.amnion_shipped_inspection.v1`), `DELIVERY_STAGE_STATES`, `ATTENTION_CLASSES`, `AMNION_SHIPPED_READONLY_GUARD`, `wrapHistoricalInstructionAsData`, `projectAmnionShippedBriefing`, and `buildAuthorizedShippedSearchHints`.
+- **`web/morphogenesis/workspace_amnion.js` & `web/morphogenesis/workspace_shell.js`**: Exports `createAmnionFocusReturnController`, `formatShippedBriefingText`, `renderKnowledgeInspectionSection`, `renderFleetActivityInspectionPanel`, and `renderAmnionShippedBriefingPanel`, and routes `#81` fleet activity, `#97` shipped/unverified/human-attention questions, and `focus`/`return` commands through `executeAmnionDirective` without requiring voice.
+- **Automated qualification (`web/morphogenesis/workspace_knowledge_inspection_96.test.mjs`, `web/morphogenesis/workspace_fleet_activity_81.test.mjs`, `web/morphogenesis/workspace_amnion_shipped_97.test.mjs`, `web/darkmatter-ui.test.mjs`)**: Verifies decision knowledge inspection & support-gated patterns, the 4,000-commit synthetic day, multi-harness/session/worktree/revision attribution, duplicate branches, failed checks, post-merge regressions, missing deployment data, revoked access zero-leakage, historical-instructions-as-data, keyboard/text focus-return without voice, and shared-release confidentiality conformance.
+
 ## Trajectory Decision Replay Interfaces (#47)
 
 - **`web/morphogenesis/workspace_substrate.js`**: Exports `TRAJECTORY_REPLAY_SCHEMA`, `TRAJECTORY_LINK_KINDS` (`recorded_observation`, `inferred_link`), `TRAJECTORY_EVIDENCE_STATES` (`supported`, `missing`, `disputed`, `partial`, `withheld`), `createSyntheticEvidenceChangeFixture()`, `evaluateDecisionEvidenceReview(event, context)`, and `createTrajectoryReplayController(trajectory, options)` (`stepNext`, `stepPrev`, `scrubTo`, `scrubToStart`, `scrubToEnd`, `selectEvent`, `toggleCurrentDetails`, `selectModule`, `saveSelectionBookmark`, `setRevision`, `toggleRevision`, `returnToPriorSelection`, `compareRevisions`, `executeRecordedAction`, `handleKeyDown`, `clearPrivateState`, `subscribe`).
@@ -150,8 +156,8 @@ Inspection frames in `web/morphogenesis/workspace_substrate.js` belong to a repo
 
 ## Codebase Attestation
 
-- Repository signal fingerprint: `c8f7faabf2cfeac6d6c89ec0a4af189a9d1806a0db2ed8d5c6db0ddff0a2e288`
-- Significant implementation surfaces: `.github/` (1 files), `README.md/` (1 files), `cmd/` (3 files), `desktop/` (1 files), `go.mod/` (1 files), `go.sum/` (1 files), `internal/` (275 files), `tests/` (2 files), `web/` (71 files)
+- Repository signal fingerprint: `11c4ba9b0026fd0538ed384e30b672a0ac3c175e7bece8bc0a34a134e61b0ee6`
+- Significant implementation surfaces: `.github/` (1 files), `README.md/` (1 files), `cmd/` (3 files), `desktop/` (1 files), `go.mod/` (1 files), `go.sum/` (1 files), `internal/` (275 files), `tests/` (2 files), `web/` (74 files)
 - Refreshed from the current codebase by `decapod rpc --op specs.refresh`
 <!-- decapod:codebase-attestation:end -->
 

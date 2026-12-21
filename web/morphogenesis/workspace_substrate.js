@@ -11811,3 +11811,2310 @@ export function createTrajectoryReplayController(rawTrajectory = null, options =
     subscribe,
   });
 }
+
+export const KNOWLEDGE_INSPECTION_SCHEMA = 'darkmatter.knowledge_inspection.v1';
+
+export const KNOWLEDGE_LINK_KINDS = Object.freeze([
+  'recorded_use',
+  'inferred',
+]);
+
+export const KNOWLEDGE_COVERAGE_STATES = Object.freeze([
+  'complete',
+  'partial',
+  'stale_cache',
+  'sparse',
+  'unavailable',
+  'revoked',
+]);
+
+export const KNOWLEDGE_PATTERN_KINDS = Object.freeze([
+  'recurring_mistakes',
+  'rediscovered_solutions',
+  'evidence_concentration',
+  'transferable_lessons',
+  'measured_outcomes',
+]);
+
+export const KNOWLEDGE_INSPECTION_INTERACTION_LIMITS = Object.freeze({
+  defaultVisibleLimit: 8,
+  maxVisibleLimit: 24,
+});
+
+const KNOWLEDGE_READONLY_GUARD = Object.freeze({
+  can_execute: false,
+  can_approve: false,
+  can_mutate: false,
+  mode: 'read_only_inspection',
+});
+
+function normalizeKnowledgeLinkKind(raw) {
+  const token = sanitizeNonEmptyString(raw).toLowerCase();
+  if (token === 'recorded_use' || token === 'recorded' || token === 'explicit' || token === 'recorded_dependency') {
+    return 'recorded_use';
+  }
+  return 'inferred';
+}
+
+function normalizeKnowledgeAuthContext(auth = {}) {
+  const src = auth && typeof auth === 'object' ? auth : {};
+  const mode = sanitizeNonEmptyString(src.mode).toLowerCase() === 'hosted' ? 'hosted' : 'local';
+  const accessRevoked = Boolean(
+    src.accessRevoked === true
+    || src.access_revoked === true
+    || src.revoked === true
+    || src.authorized === false
+  );
+  const rawScopes = src.authorizedScopes || src.authorized_scopes;
+  const authorizedScopes = rawScopes instanceof Set
+    ? new Set(sanitizeNonEmptyStringList([...rawScopes]))
+    : (Array.isArray(rawScopes) ? new Set(sanitizeNonEmptyStringList(rawScopes)) : null);
+  const rawPerms = src.grantedPermissions || src.granted_permissions;
+  const grantedPermissions = rawPerms instanceof Set
+    ? new Set(sanitizeNonEmptyStringList([...rawPerms]))
+    : (Array.isArray(rawPerms) ? new Set(sanitizeNonEmptyStringList(rawPerms)) : null);
+  const enforceScope = Boolean(src.enforceScope === true || mode === 'hosted' || authorizedScopes !== null);
+  return {
+    mode,
+    accessRevoked,
+    authorizedScopes,
+    grantedPermissions,
+    enforceScope,
+  };
+}
+
+export function isKnowledgeRecordAuthorized(record, auth = {}) {
+  if (!record || typeof record !== 'object' || Array.isArray(record)) return false;
+  const ctx = normalizeKnowledgeAuthContext(auth);
+  if (ctx.accessRevoked) return false;
+  if (isRestrictedRecord(record)) return false;
+  if (record.access_revoked === true || record.authorized === false) return false;
+  const perm = sanitizeNonEmptyString(record.permission || record.access_state).toLowerCase();
+  if (perm === 'denied' || perm === 'revoked' || perm === 'forbidden' || perm === 'unauthorized') {
+    return false;
+  }
+  if (ctx.enforceScope && ctx.authorizedScopes !== null) {
+    const scopeId = sanitizeNonEmptyString(record.scope_id || record.tenant_id || record.repo_id);
+    if (scopeId && !ctx.authorizedScopes.has(scopeId)) {
+      return false;
+    }
+  }
+  if (ctx.grantedPermissions !== null) {
+    const reqPerm = sanitizeNonEmptyString(record.required_permission);
+    if (reqPerm && !ctx.grantedPermissions.has(reqPerm)) {
+      return false;
+    }
+  }
+  return true;
+}
+
+function clampKnowledgeVisibleLimit(rawLimit) {
+  const n = Number(rawLimit);
+  if (!Number.isFinite(n) || n < 1) return KNOWLEDGE_INSPECTION_INTERACTION_LIMITS.defaultVisibleLimit;
+  return Math.min(Math.floor(n), KNOWLEDGE_INSPECTION_INTERACTION_LIMITS.maxVisibleLimit);
+}
+
+function buildEmptyPatternBucket(status, label, missingData = [], uncertainty = '') {
+  return Object.freeze({
+    status,
+    supported: false,
+    disclosure_default: 'collapsed',
+    items: Object.freeze([]),
+    denominator: Object.freeze({
+      numerator: 0,
+      denominator: null,
+      denominator_known: false,
+      label: sanitizeNonEmptyString(label) || 'insufficient data',
+    }),
+    missing_data: Object.freeze(sanitizeNonEmptyStringList(missingData)),
+    uncertainty: sanitizeNonEmptyString(uncertainty) || 'Insufficient authorized data to support a pattern claim.',
+  });
+}
+
+export function projectKnowledgePatterns({
+  patternRecords = {},
+  sources = [],
+  coverage = {},
+  auth = {},
+} = {}) {
+  const ctx = normalizeKnowledgeAuthContext(auth);
+  if (ctx.accessRevoked) {
+    const msg = 'Unauthorized records are omitted without disclosing counts or identifiers.';
+    return Object.freeze({
+      recurring_mistakes: buildEmptyPatternBucket('unavailable_revoked', 'revoked scope', ['scope access revoked'], msg),
+      rediscovered_solutions: buildEmptyPatternBucket('unavailable_revoked', 'revoked scope', ['scope access revoked'], msg),
+      evidence_concentration: buildEmptyPatternBucket('unavailable_revoked', 'revoked scope', ['scope access revoked'], msg),
+      transferable_lessons: buildEmptyPatternBucket('unavailable_revoked', 'revoked scope', ['scope access revoked'], msg),
+      measured_outcomes: buildEmptyPatternBucket('unavailable_revoked', 'revoked scope', ['scope access revoked'], msg),
+    });
+  }
+
+  const raw = patternRecords && typeof patternRecords === 'object' ? patternRecords : {};
+  const coverageStatus = sanitizeNonEmptyString(coverage?.status).toLowerCase() || 'complete';
+  const cacheStale = Boolean(coverage?.cache_stale === true || coverageStatus === 'stale_cache');
+  const missingStreams = sanitizeNonEmptyStringList(coverage?.missing_streams || []);
+  const baseUncertainty = [];
+  if (cacheStale) baseUncertainty.push('cache is stale and may omit recent corrections');
+  if (coverageStatus === 'partial' || coverageStatus === 'sparse') baseUncertainty.push(`coverage is ${coverageStatus}`);
+  if (missingStreams.length > 0) baseUncertainty.push(`missing streams: ${missingStreams.join(', ')}`);
+  const sharedUncertainty = baseUncertainty.length > 0 ? baseUncertainty.join('; ') : 'Bounded to currently authorized observations.';
+
+  // 1. Recurring mistakes (>= 2 distinct authorized records with matching pattern_key)
+  const rawMistakes = Array.isArray(raw.mistakes) ? raw.mistakes : [];
+  const authMistakes = rawMistakes.filter((item) => isKnowledgeRecordAuthorized(item, ctx));
+  const mistakeGroups = new Map();
+  for (const m of authMistakes) {
+    const key = sanitizeNonEmptyString(m.pattern_key || m.category || m.kind);
+    if (!key) continue;
+    const list = mistakeGroups.get(key) || [];
+    list.push(m);
+    mistakeGroups.set(key, list);
+  }
+  const recurringMistakeItems = [];
+  for (const [key, list] of mistakeGroups.entries()) {
+    if (list.length >= 2) {
+      const sampleIds = list.map((x) => sanitizeNonEmptyString(x.id)).filter(Boolean).slice(0, 6);
+      recurringMistakeItems.push(Object.freeze({
+        pattern_key: key,
+        label: sanitizeNonEmptyString(list[0].label || list[0].summary) || key,
+        occurrences: list.length,
+        sample_ids: Object.freeze(sampleIds),
+        link_kind: list.every((x) => normalizeKnowledgeLinkKind(x.link_kind) === 'recorded_use') ? 'recorded_use' : 'inferred',
+        denominator: Object.freeze({
+          numerator: list.length,
+          denominator: authMistakes.length,
+          denominator_known: !cacheStale && coverageStatus === 'complete',
+          label: `${list.length} of ${authMistakes.length} authorized mistake records`,
+        }),
+        missing_data: Object.freeze(missingStreams),
+        uncertainty: sharedUncertainty,
+      }));
+    }
+  }
+  const recurringMistakes = recurringMistakeItems.length > 0
+    ? Object.freeze({
+      status: 'supported',
+      supported: true,
+      disclosure_default: 'collapsed',
+      items: Object.freeze(recurringMistakeItems),
+      denominator: Object.freeze({
+        numerator: recurringMistakeItems.reduce((acc, it) => acc + it.occurrences, 0),
+        denominator: authMistakes.length,
+        denominator_known: !cacheStale && coverageStatus === 'complete',
+        label: `${authMistakes.length} authorized mistake records evaluated (minimum 2 matching required)`,
+      }),
+      missing_data: Object.freeze(missingStreams),
+      uncertainty: sharedUncertainty,
+    })
+    : buildEmptyPatternBucket(
+      'insufficient_data',
+      `${authMistakes.length} authorized mistake record(s); minimum 2 matching required`,
+      missingStreams.length > 0 ? missingStreams : ['fewer than 2 matching authorized mistake records'],
+      sharedUncertainty
+    );
+
+  // 2. Rediscovered solutions (>= 2 distinct authorized solution records for same problem_key without recorded reuse)
+  const rawSolutions = Array.isArray(raw.solutions) ? raw.solutions : [];
+  const authSolutions = rawSolutions.filter((item) => isKnowledgeRecordAuthorized(item, ctx));
+  const solutionGroups = new Map();
+  for (const s of authSolutions) {
+    const key = sanitizeNonEmptyString(s.problem_key || s.category);
+    if (!key) continue;
+    const list = solutionGroups.get(key) || [];
+    list.push(s);
+    solutionGroups.set(key, list);
+  }
+  const rediscoveredItems = [];
+  for (const [key, list] of solutionGroups.entries()) {
+    const independent = list.filter((x) => x.reused_from_id === undefined || x.reused_from_id === null || sanitizeNonEmptyString(x.reused_from_id) === '');
+    if (independent.length >= 2) {
+      rediscoveredItems.push(Object.freeze({
+        problem_key: key,
+        label: sanitizeNonEmptyString(independent[0].label || independent[0].summary) || key,
+        independent_count: independent.length,
+        sample_ids: Object.freeze(independent.map((x) => sanitizeNonEmptyString(x.id)).filter(Boolean).slice(0, 6)),
+        link_kind: independent.every((x) => normalizeKnowledgeLinkKind(x.link_kind) === 'recorded_use') ? 'recorded_use' : 'inferred',
+        denominator: Object.freeze({
+          numerator: independent.length,
+          denominator: authSolutions.length,
+          denominator_known: !cacheStale && coverageStatus === 'complete',
+          label: `${independent.length} independent solutions out of ${authSolutions.length} authorized solution records`,
+        }),
+        missing_data: Object.freeze(missingStreams),
+        uncertainty: sharedUncertainty,
+      }));
+    }
+  }
+  const rediscoveredSolutions = rediscoveredItems.length > 0
+    ? Object.freeze({
+      status: 'supported',
+      supported: true,
+      disclosure_default: 'collapsed',
+      items: Object.freeze(rediscoveredItems),
+      denominator: Object.freeze({
+        numerator: rediscoveredItems.reduce((acc, it) => acc + it.independent_count, 0),
+        denominator: authSolutions.length,
+        denominator_known: !cacheStale && coverageStatus === 'complete',
+        label: `${authSolutions.length} authorized solution records evaluated (minimum 2 independent required)`,
+      }),
+      missing_data: Object.freeze(missingStreams),
+      uncertainty: sharedUncertainty,
+    })
+    : buildEmptyPatternBucket(
+      'insufficient_data',
+      `${authSolutions.length} authorized solution record(s); minimum 2 independent solutions required`,
+      missingStreams.length > 0 ? missingStreams : ['fewer than 2 independent authorized solutions for a shared problem'],
+      sharedUncertainty
+    );
+
+  // 3. Evidence concentration (>= 2 authorized evidence refs across sources/evidence_refs)
+  const rawEvidence = Array.isArray(raw.evidence_refs) ? raw.evidence_refs : [];
+  const authEvidence = rawEvidence.filter((item) => isKnowledgeRecordAuthorized(item, ctx));
+  const concentrationMap = new Map();
+  for (const ev of authEvidence) {
+    const sourceKey = sanitizeNonEmptyString(ev.source_id || ev.origin || ev.path);
+    if (!sourceKey) continue;
+    concentrationMap.set(sourceKey, (concentrationMap.get(sourceKey) || 0) + 1);
+  }
+  if (concentrationMap.size === 0 && Array.isArray(sources) && sources.length >= 2) {
+    for (const s of sources) {
+      const sourceKey = sanitizeNonEmptyString(s.source_id || s.id || s.path);
+      if (!sourceKey) continue;
+      concentrationMap.set(sourceKey, (concentrationMap.get(sourceKey) || 0) + 1);
+    }
+  }
+  const totalEvidenceCount = [...concentrationMap.values()].reduce((a, b) => a + b, 0);
+  const sortedConcentration = [...concentrationMap.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
+  const concentrationItems = totalEvidenceCount >= 2
+    ? sortedConcentration.slice(0, 6).map(([sourceId, count]) => Object.freeze({
+      source_id: sourceId,
+      reference_count: count,
+      share: Number((count / totalEvidenceCount).toFixed(4)),
+      link_kind: 'recorded_use',
+      denominator: Object.freeze({
+        numerator: count,
+        denominator: totalEvidenceCount,
+        denominator_known: !cacheStale && coverageStatus === 'complete',
+        label: `${count} of ${totalEvidenceCount} authorized evidence references`,
+      }),
+      missing_data: Object.freeze(missingStreams),
+      uncertainty: sharedUncertainty,
+    }))
+    : [];
+  const evidenceConcentration = concentrationItems.length > 0
+    ? Object.freeze({
+      status: 'supported',
+      supported: true,
+      disclosure_default: 'collapsed',
+      items: Object.freeze(concentrationItems),
+      denominator: Object.freeze({
+        numerator: concentrationItems[0].reference_count,
+        denominator: totalEvidenceCount,
+        denominator_known: !cacheStale && coverageStatus === 'complete',
+        label: `${totalEvidenceCount} authorized evidence references across ${concentrationMap.size} source(s)`,
+      }),
+      missing_data: Object.freeze(missingStreams),
+      uncertainty: sharedUncertainty,
+    })
+    : buildEmptyPatternBucket(
+      'insufficient_data',
+      `${totalEvidenceCount} authorized evidence reference(s); minimum 2 required`,
+      missingStreams.length > 0 ? missingStreams : ['fewer than 2 authorized evidence references'],
+      sharedUncertainty
+    );
+
+  // 4. Transferable lessons (authorized lessons with explicit evidence_refs and scope_components)
+  const rawLessons = Array.isArray(raw.lessons) ? raw.lessons : [];
+  const authLessons = rawLessons.filter((item) => isKnowledgeRecordAuthorized(item, ctx));
+  const transferableItems = [];
+  for (const lesson of authLessons) {
+    const id = sanitizeNonEmptyString(lesson.id);
+    const title = sanitizeNonEmptyString(lesson.title || lesson.summary || lesson.label);
+    const evRefs = sanitizeNonEmptyStringList(lesson.evidence_refs || []);
+    const scopes = sanitizeNonEmptyStringList(lesson.scope_components || lesson.applicable_contexts || []);
+    if (!id || !title || evRefs.length === 0 || scopes.length === 0) continue;
+    transferableItems.push(Object.freeze({
+      id,
+      title,
+      evidence_refs: Object.freeze(evRefs),
+      applicable_contexts: Object.freeze(scopes),
+      inferred_from_prominence: false,
+      link_kind: normalizeKnowledgeLinkKind(lesson.link_kind || 'recorded_use'),
+      denominator: Object.freeze({
+        numerator: evRefs.length,
+        denominator: authLessons.length,
+        denominator_known: !cacheStale && coverageStatus === 'complete',
+        label: `${evRefs.length} supporting evidence ref(s) across ${scopes.length} context(s)`,
+      }),
+      missing_data: Object.freeze(missingStreams),
+      uncertainty: sanitizeNonEmptyString(lesson.uncertainty) || sharedUncertainty,
+    }));
+  }
+  const transferableLessons = transferableItems.length > 0
+    ? Object.freeze({
+      status: 'supported',
+      supported: true,
+      disclosure_default: 'collapsed',
+      items: Object.freeze(transferableItems.slice(0, 8)),
+      denominator: Object.freeze({
+        numerator: transferableItems.length,
+        denominator: authLessons.length,
+        denominator_known: !cacheStale && coverageStatus === 'complete',
+        label: `${transferableItems.length} of ${authLessons.length} authorized lesson(s) have explicit evidence and scope`,
+      }),
+      missing_data: Object.freeze(missingStreams),
+      uncertainty: sharedUncertainty,
+    })
+    : buildEmptyPatternBucket(
+      'insufficient_data',
+      `${authLessons.length} authorized lesson record(s); requires explicit evidence_refs and scope`,
+      missingStreams.length > 0 ? missingStreams : ['no authorized lessons with both explicit evidence and scope'],
+      sharedUncertainty
+    );
+
+  // 5. Measured outcomes (ONLY explicitly measured outcomes with numeric value, unit, and evidence_ref; reject estimated)
+  const rawOutcomes = Array.isArray(raw.outcomes) ? raw.outcomes : [];
+  const authOutcomes = rawOutcomes.filter((item) => isKnowledgeRecordAuthorized(item, ctx));
+  const measuredItems = [];
+  let rejectedEstimated = 0;
+  for (const out of authOutcomes) {
+    if (out.estimated === true || out.measured !== true) {
+      rejectedEstimated += 1;
+      continue;
+    }
+    const id = sanitizeNonEmptyString(out.id);
+    const metric = sanitizeNonEmptyString(out.metric || out.label);
+    const unit = sanitizeNonEmptyString(out.unit);
+    const evidenceRef = sanitizeNonEmptyString(out.evidence_ref);
+    const hasNumeric = typeof out.value === 'number' && Number.isFinite(out.value);
+    const hasDelta = typeof out.before === 'number' && Number.isFinite(out.before) && typeof out.after === 'number' && Number.isFinite(out.after);
+    if (!id || !metric || !unit || !evidenceRef || (!hasNumeric && !hasDelta)) continue;
+    measuredItems.push(Object.freeze({
+      id,
+      metric,
+      unit,
+      value: hasNumeric ? out.value : Number((out.after - out.before).toFixed(4)),
+      before: hasDelta ? out.before : null,
+      after: hasDelta ? out.after : null,
+      evidence_ref: evidenceRef,
+      measured: true,
+      estimated: false,
+      link_kind: 'recorded_use',
+      denominator: Object.freeze({
+        numerator: typeof out.sample_size === 'number' && Number.isFinite(out.sample_size) ? out.sample_size : 1,
+        denominator: typeof out.population_size === 'number' && Number.isFinite(out.population_size) ? out.population_size : null,
+        denominator_known: typeof out.population_size === 'number' && Number.isFinite(out.population_size) && !cacheStale,
+        label: sanitizeNonEmptyString(out.denominator_label) || 'measured authorized sample',
+      }),
+      missing_data: Object.freeze(missingStreams),
+      uncertainty: sanitizeNonEmptyString(out.uncertainty) || sharedUncertainty,
+    }));
+  }
+  const outcomeMissing = [...missingStreams];
+  if (rejectedEstimated > 0) {
+    outcomeMissing.push('unmeasured or estimated outcome claims excluded');
+  }
+  const measuredOutcomes = measuredItems.length > 0
+    ? Object.freeze({
+      status: 'supported',
+      supported: true,
+      disclosure_default: 'collapsed',
+      items: Object.freeze(measuredItems.slice(0, 8)),
+      denominator: Object.freeze({
+        numerator: measuredItems.length,
+        denominator: authOutcomes.length,
+        denominator_known: !cacheStale && coverageStatus === 'complete',
+        label: `${measuredItems.length} of ${authOutcomes.length} authorized outcome record(s) backed by direct measurement`,
+      }),
+      missing_data: Object.freeze(outcomeMissing),
+      uncertainty: sharedUncertainty,
+    })
+    : buildEmptyPatternBucket(
+      'insufficient_data',
+      `${authOutcomes.length} authorized outcome record(s); requires measured=true, numeric value, unit, and evidence_ref`,
+      outcomeMissing.length > 0 ? outcomeMissing : ['no directly measured authorized outcomes recorded'],
+      sharedUncertainty
+    );
+
+  return Object.freeze({
+    recurring_mistakes: recurringMistakes,
+    rediscovered_solutions: rediscoveredSolutions,
+    evidence_concentration: evidenceConcentration,
+    transferable_lessons: transferableLessons,
+    measured_outcomes: measuredOutcomes,
+  });
+}
+
+export function projectDecisionKnowledgeInspection({
+  decision = null,
+  sources = [],
+  source_revisions = null,
+  dependencies = [],
+  alternatives = [],
+  conflicts = [],
+  corrections = [],
+  subsequent_corrections = null,
+  affected_work = [],
+  pattern_records = {},
+  coverage = {},
+  auth = {},
+} = {}, options = {}) {
+  const ctx = normalizeKnowledgeAuthContext(auth);
+  const visibleLimit = clampKnowledgeVisibleLimit(options?.visibleLimit);
+
+  // Fail-closed on revoked access or unauthorized decision: ZERO hidden IDs, counts, labels, topology, search hints, or payloads.
+  if (ctx.accessRevoked || !decision || !isKnowledgeRecordAuthorized(decision, ctx)) {
+    return Object.freeze({
+      schema: KNOWLEDGE_INSPECTION_SCHEMA,
+      authorization_scope: 'revoked',
+      access_restricted: true,
+      access_notice: 'Access revoked or unavailable for this scope. Unauthorized records are omitted.',
+      decision: null,
+      source_revisions: Object.freeze([]),
+      dependencies: Object.freeze([]),
+      alternatives: Object.freeze([]),
+      conflicts: Object.freeze([]),
+      subsequent_corrections: Object.freeze([]),
+      affected_work: Object.freeze([]),
+      topology_edges: Object.freeze([]),
+      search_hints: Object.freeze([]),
+      recorded_use_vs_inference: Object.freeze({
+        recorded_count: 0,
+        inferred_count: 0,
+      }),
+      observations_vs_permissions: Object.freeze({
+        observations_grant_permissions: false,
+        signed_observation_count: 0,
+        authorization_note: 'Observations and signatures never grant execution or approval permissions.',
+      }),
+      coverage: Object.freeze({
+        status: 'revoked',
+        is_observed_zero: false,
+        partial_or_missing: true,
+        cache_stale: false,
+        denominator_known: false,
+        missing_streams: Object.freeze([]),
+        disclosure: 'Coverage unavailable because access to this scope is revoked; absence is not implied.',
+      }),
+      patterns: projectKnowledgePatterns({ auth: { ...auth, accessRevoked: true } }),
+      readonly_guard: KNOWLEDGE_READONLY_GUARD,
+      interaction_budget: Object.freeze({
+        initial_visible_limit: visibleLimit,
+        max_rendered_rows: 0,
+        progressive_disclosure: true,
+        total_authorized_items: 0,
+        truncated_for_bound: false,
+      }),
+    });
+  }
+
+  const safeDecision = stripForbiddenSecretFields(decision);
+  const decisionId = sanitizeNonEmptyString(safeDecision.id) || 'decision_unknown';
+  const decisionSummary = Object.freeze({
+    id: decisionId,
+    title: sanitizeNonEmptyString(safeDecision.title || safeDecision.question) || decisionId,
+    chosen: sanitizeNonEmptyString(safeDecision.chosen),
+    rationale: sanitizeNonEmptyString(safeDecision.rationale),
+    revision_sha: sanitizeNonEmptyString(safeDecision.revision_sha || safeDecision.commit_sha),
+    recorded_at: sanitizeNonEmptyString(safeDecision.recorded_at || safeDecision.timestamp),
+    signed_observation: Boolean(safeDecision.signed_observation === true),
+    permission_effect: 'observation_only_not_permission',
+  });
+
+  const authorizedEntityIds = new Set([decisionId]);
+
+  // 1. Source revisions (authorized only)
+  const rawSources = Array.isArray(source_revisions) ? source_revisions : (Array.isArray(sources) ? sources : []);
+  const authSources = [];
+  for (const raw of rawSources) {
+    if (!isKnowledgeRecordAuthorized(raw, ctx)) continue;
+    const clean = stripForbiddenSecretFields(raw);
+    const id = sanitizeNonEmptyString(clean.source_id || clean.id);
+    if (!id) continue;
+    authorizedEntityIds.add(id);
+    const linkKind = normalizeKnowledgeLinkKind(clean.link_kind || clean.relationship);
+    const cacheStale = Boolean(clean.cache_stale === true || sanitizeNonEmptyString(clean.observation_status).toLowerCase() === 'stale_cache');
+    const obsStatus = sanitizeNonEmptyString(clean.observation_status).toLowerCase() || (cacheStale ? 'stale_cache' : 'observed');
+    authSources.push(Object.freeze({
+      source_id: id,
+      revision_sha: sanitizeNonEmptyString(clean.revision_sha || clean.commit_sha || clean.revision_ref),
+      path: sanitizeNonEmptyString(clean.path),
+      label: sanitizeNonEmptyString(clean.label || clean.title || clean.path) || id,
+      link_kind: linkKind,
+      observation_status: obsStatus,
+      signed_observation: Boolean(clean.signed_observation === true),
+      permission_effect: 'observation_only_not_permission',
+      cache_stale: cacheStale,
+      cached_at: sanitizeNonEmptyString(clean.cached_at),
+      verified_at: sanitizeNonEmptyString(clean.verified_at),
+    }));
+  }
+
+  // 2. Subsequent corrections (authorized only, collect superseded IDs before dependencies)
+  const rawCorrections = Array.isArray(subsequent_corrections) ? subsequent_corrections : (Array.isArray(corrections) ? corrections : []);
+  const authCorrections = [];
+  const correctedTargetIds = new Set();
+  for (const raw of rawCorrections) {
+    if (!isKnowledgeRecordAuthorized(raw, ctx)) continue;
+    const clean = stripForbiddenSecretFields(raw);
+    const id = sanitizeNonEmptyString(clean.id);
+    if (!id) continue;
+    authorizedEntityIds.add(id);
+    const rawSupersedes = sanitizeNonEmptyString(clean.supersedes_id || clean.target_id);
+    const supersedesId = rawSupersedes && authorizedEntityIds.has(rawSupersedes) ? rawSupersedes : '';
+    if (supersedesId) correctedTargetIds.add(supersedesId);
+    const linkKind = normalizeKnowledgeLinkKind(clean.link_kind || 'recorded_use');
+    authCorrections.push(Object.freeze({
+      id,
+      revision_sha: sanitizeNonEmptyString(clean.revision_sha || clean.commit_sha),
+      supersedes_id: supersedesId,
+      summary: sanitizeNonEmptyString(clean.summary || clean.label) || id,
+      recorded_at: sanitizeNonEmptyString(clean.recorded_at || clean.timestamp),
+      link_kind: linkKind,
+      affects_decision: Boolean(clean.affects_decision === true || (supersedesId && supersedesId === decisionId)),
+      signed_observation: Boolean(clean.signed_observation === true),
+      permission_effect: 'observation_only_not_permission',
+    }));
+  }
+
+  // 3. Dependencies (authorized only)
+  const rawDeps = Array.isArray(dependencies) ? dependencies : [];
+  const authDeps = [];
+  for (const raw of rawDeps) {
+    if (!isKnowledgeRecordAuthorized(raw, ctx)) continue;
+    const clean = stripForbiddenSecretFields(raw);
+    const id = sanitizeNonEmptyString(clean.id || clean.target_id);
+    if (!id) continue;
+    const targetId = sanitizeNonEmptyString(clean.target_id || clean.id);
+    authorizedEntityIds.add(id);
+    if (targetId) authorizedEntityIds.add(targetId);
+    const linkKind = normalizeKnowledgeLinkKind(clean.link_kind || clean.relationship);
+    const changedAfter = Boolean(
+      clean.changed_after_decision === true
+      || correctedTargetIds.has(id)
+      || (targetId && correctedTargetIds.has(targetId))
+    );
+    const status = sanitizeNonEmptyString(clean.status).toLowerCase() || (changedAfter ? 'superseded' : 'satisfied');
+    // Review suggested ONLY for explicit recorded dependencies that changed/corrected afterward
+    const reviewSuggested = Boolean(linkKind === 'recorded_use' && (changedAfter || status === 'superseded' || status === 'conflicted'));
+    authDeps.push(Object.freeze({
+      id,
+      target_id: targetId,
+      label: sanitizeNonEmptyString(clean.label || clean.title) || id,
+      revision_sha: sanitizeNonEmptyString(clean.revision_sha || clean.commit_sha),
+      link_kind: linkKind,
+      status,
+      changed_after_decision: changedAfter,
+      review_suggested: reviewSuggested,
+    }));
+  }
+
+  // 4. Alternatives (authorized only)
+  const rawAlts = Array.isArray(alternatives) ? alternatives : [];
+  const authAlts = [];
+  for (const raw of rawAlts) {
+    if (!isKnowledgeRecordAuthorized(raw, ctx)) continue;
+    const clean = stripForbiddenSecretFields(raw);
+    const id = sanitizeNonEmptyString(clean.id);
+    if (!id) continue;
+    authorizedEntityIds.add(id);
+    const dispRaw = sanitizeNonEmptyString(clean.disposition).toLowerCase();
+    const disposition = ['chosen', 'rejected', 'deferred', 'unknown'].includes(dispRaw) ? dispRaw : 'unknown';
+    authAlts.push(Object.freeze({
+      id,
+      label: sanitizeNonEmptyString(clean.label || clean.title) || id,
+      disposition,
+      rationale: sanitizeNonEmptyString(clean.rationale),
+      link_kind: normalizeKnowledgeLinkKind(clean.link_kind || 'recorded_use'),
+    }));
+  }
+
+  // 5. Conflicts (authorized only; preserve unresolved conflicts without silent winner)
+  const rawConflicts = Array.isArray(conflicts) ? conflicts : [];
+  const authConflicts = [];
+  for (const raw of rawConflicts) {
+    if (!isKnowledgeRecordAuthorized(raw, ctx)) continue;
+    const clean = stripForbiddenSecretFields(raw);
+    const id = sanitizeNonEmptyString(clean.id);
+    if (!id) continue;
+    authorizedEntityIds.add(id);
+    const resRaw = sanitizeNonEmptyString(clean.resolution_status || clean.status).toLowerCase();
+    const resolutionStatus = ['unresolved', 'resolved_by_correction', 'superseded'].includes(resRaw) ? resRaw : 'unresolved';
+    authConflicts.push(Object.freeze({
+      id,
+      kind: sanitizeNonEmptyString(clean.kind) || 'contradictory_claims',
+      claim_a: sanitizeNonEmptyString(clean.claim_a),
+      claim_b: sanitizeNonEmptyString(clean.claim_b),
+      resolution_status: resolutionStatus,
+      silent_winner_picked: false,
+      uncertainty_note: sanitizeNonEmptyString(clean.uncertainty_note) || (resolutionStatus === 'unresolved'
+        ? 'Conflicting claims remain unresolved; both positions are preserved.'
+        : 'Conflict status recorded with explicit correction lineage.'),
+      link_kind: normalizeKnowledgeLinkKind(clean.link_kind || 'recorded_use'),
+    }));
+  }
+
+  // 6. Affected work (authorized only)
+  const rawAffected = Array.isArray(affected_work) ? affected_work : [];
+  const authAffected = [];
+  for (const raw of rawAffected) {
+    if (!isKnowledgeRecordAuthorized(raw, ctx)) continue;
+    const clean = stripForbiddenSecretFields(raw);
+    const id = sanitizeNonEmptyString(clean.id);
+    if (!id) continue;
+    authorizedEntityIds.add(id);
+    const linkKind = normalizeKnowledgeLinkKind(clean.link_kind || clean.relationship);
+    const relationship = linkKind === 'recorded_use' ? 'recorded_dependency' : 'inferred_impact';
+    const hasCorrection = authCorrections.length > 0 || authDeps.some((d) => d.changed_after_decision);
+    const reviewSuggested = Boolean(
+      linkKind === 'recorded_use' && (clean.review_suggested === true || hasCorrection)
+    );
+    authAffected.push(Object.freeze({
+      id,
+      kind: sanitizeNonEmptyString(clean.kind) || 'work_item',
+      label: sanitizeNonEmptyString(clean.label || clean.title) || id,
+      relationship,
+      link_kind: linkKind,
+      revision_sha: sanitizeNonEmptyString(clean.revision_sha || clean.commit_sha),
+      review_suggested: reviewSuggested,
+    }));
+  }
+
+  // Separate recorded_use vs inferred counts across authorized links
+  const allLinked = [...authSources, ...authDeps, ...authAlts, ...authConflicts, ...authCorrections, ...authAffected];
+  const recordedCount = allLinked.filter((item) => item.link_kind === 'recorded_use').length;
+  const inferredCount = allLinked.filter((item) => item.link_kind === 'inferred').length;
+  const signedObservationCount = (decisionSummary.signed_observation ? 1 : 0)
+    + authSources.filter((s) => s.signed_observation).length
+    + authCorrections.filter((c) => c.signed_observation).length;
+
+  // Coverage vs Absence separation
+  const cov = coverage && typeof coverage === 'object' ? coverage : {};
+  const anyStaleCache = Boolean(cov.cache_stale === true || authSources.some((s) => s.cache_stale));
+  const missingStreams = sanitizeNonEmptyStringList(cov.missing_streams || []);
+  const rawCovStatus = sanitizeNonEmptyString(cov.status).toLowerCase();
+  let covStatus = KNOWLEDGE_COVERAGE_STATES.includes(rawCovStatus) ? rawCovStatus : 'complete';
+  if (anyStaleCache && covStatus === 'complete') covStatus = 'stale_cache';
+  if (missingStreams.length > 0 && covStatus === 'complete') covStatus = 'partial';
+  const totalObservedItems = allLinked.length;
+  const isObservedZero = Boolean(
+    covStatus === 'complete'
+    && !anyStaleCache
+    && missingStreams.length === 0
+    && totalObservedItems === 0
+  );
+  const partialOrMissing = covStatus !== 'complete' || anyStaleCache || missingStreams.length > 0;
+  let covDisclosure = '';
+  if (isObservedZero) {
+    covDisclosure = 'Complete coverage observed with zero linked records.';
+  } else if (anyStaleCache) {
+    covDisclosure = 'Cached inspection data is stale; recent revisions or corrections may not be reflected and absence is not proven.';
+  } else if (covStatus === 'partial') {
+    covDisclosure = sanitizeNonEmptyString(cov.partial_reason) || 'Partial coverage only; unexamined or missing streams mean absence is not proven.';
+  } else if (covStatus === 'sparse') {
+    covDisclosure = 'Sparse history observed; pattern claims require minimum data support and are withheld where unsupported.';
+  } else if (covStatus === 'unavailable') {
+    covDisclosure = 'Inspection coverage is unavailable; absence is not implied.';
+  } else {
+    covDisclosure = `Complete coverage across ${totalObservedItems} authorized record(s).`;
+  }
+
+  // Topology edges (strictly between authorized entities only)
+  const topologyEdges = [];
+  for (const s of authSources) {
+    topologyEdges.push(Object.freeze({
+      from: s.source_id,
+      to: decisionId,
+      kind: 'source_revision',
+      link_kind: s.link_kind,
+    }));
+  }
+  for (const d of authDeps) {
+    topologyEdges.push(Object.freeze({
+      from: decisionId,
+      to: d.target_id || d.id,
+      kind: 'dependency',
+      link_kind: d.link_kind,
+    }));
+  }
+  for (const aw of authAffected) {
+    topologyEdges.push(Object.freeze({
+      from: decisionId,
+      to: aw.id,
+      kind: 'affected_work',
+      link_kind: aw.link_kind,
+    }));
+  }
+
+  // Search hints (strictly from authorized visible records only)
+  const searchHintsSet = new Set([decisionSummary.id, decisionSummary.title]);
+  for (const s of authSources.slice(0, visibleLimit)) {
+    searchHintsSet.add(s.source_id);
+    if (s.label) searchHintsSet.add(s.label);
+  }
+  for (const d of authDeps.slice(0, visibleLimit)) {
+    searchHintsSet.add(d.id);
+    if (d.label) searchHintsSet.add(d.label);
+  }
+  for (const c of authCorrections.slice(0, visibleLimit)) {
+    searchHintsSet.add(c.id);
+  }
+  const searchHints = Object.freeze([...searchHintsSet].filter(Boolean));
+
+  const patterns = projectKnowledgePatterns({
+    patternRecords: pattern_records,
+    sources: authSources,
+    coverage: {
+      status: covStatus,
+      cache_stale: anyStaleCache,
+      missing_streams: missingStreams,
+    },
+    auth: ctx,
+  });
+
+  const maxSectionLen = Math.max(
+    authSources.length,
+    authDeps.length,
+    authAlts.length,
+    authConflicts.length,
+    authCorrections.length,
+    authAffected.length,
+    0
+  );
+
+  return Object.freeze({
+    schema: KNOWLEDGE_INSPECTION_SCHEMA,
+    authorization_scope: ctx.mode === 'hosted' ? 'hosted_authorized' : 'local_readonly',
+    access_restricted: false,
+    access_notice: '',
+    decision: decisionSummary,
+    source_revisions: Object.freeze(authSources),
+    dependencies: Object.freeze(authDeps),
+    alternatives: Object.freeze(authAlts),
+    conflicts: Object.freeze(authConflicts),
+    subsequent_corrections: Object.freeze(authCorrections),
+    affected_work: Object.freeze(authAffected),
+    topology_edges: Object.freeze(topologyEdges),
+    search_hints: searchHints,
+    recorded_use_vs_inference: Object.freeze({
+      recorded_count: recordedCount,
+      inferred_count: inferredCount,
+    }),
+    observations_vs_permissions: Object.freeze({
+      observations_grant_permissions: false,
+      signed_observation_count: signedObservationCount,
+      authorization_note: 'Observations and signatures never grant execution or approval permissions.',
+    }),
+    coverage: Object.freeze({
+      status: covStatus,
+      is_observed_zero: isObservedZero,
+      partial_or_missing: partialOrMissing,
+      cache_stale: anyStaleCache,
+      denominator_known: !partialOrMissing,
+      missing_streams: Object.freeze(missingStreams),
+      disclosure: covDisclosure,
+    }),
+    patterns,
+    readonly_guard: KNOWLEDGE_READONLY_GUARD,
+    interaction_budget: Object.freeze({
+      initial_visible_limit: visibleLimit,
+      max_rendered_rows: Math.min(maxSectionLen, visibleLimit),
+      progressive_disclosure: true,
+      total_authorized_items: totalObservedItems,
+      truncated_for_bound: maxSectionLen > visibleLimit,
+    }),
+  });
+}
+
+export function buildAuthorizedKnowledgeSearchHints(projection) {
+  if (!projection || typeof projection !== 'object') return Object.freeze([]);
+  if (projection.authorization_scope === 'revoked' || projection.access_restricted === true) {
+    return Object.freeze([]);
+  }
+  return Array.isArray(projection.search_hints)
+    ? Object.freeze(sanitizeNonEmptyStringList(projection.search_hints))
+    : Object.freeze([]);
+}
+
+// ---------------------------------------------------------------------------
+// #81: Fleet Activity & Coordination Overhead Inspection (incl. 4,000-commit day)
+// ---------------------------------------------------------------------------
+
+export const FLEET_ACTIVITY_INSPECTION_SCHEMA = 'darkmatter.fleet_activity_inspection.v1';
+
+export const FLEET_ACTIVITY_CATEGORIES = Object.freeze([
+  'productive_execution',
+  'coordination',
+  'passive_event',
+  'retry',
+  'verification',
+  'unresolved',
+]);
+
+export const FLEET_TELEMETRY_QUALITIES = Object.freeze([
+  'observed',
+  'estimated',
+  'missing',
+  'cached',
+]);
+
+export const FLEET_OUTCOME_STATES = Object.freeze([
+  'verified',
+  'unresolved',
+  'reverted',
+  'unknown',
+]);
+
+export const FLEET_ACTIVITY_READONLY_GUARD = Object.freeze({
+  read_only: true,
+  can_execute: false,
+  can_approve: false,
+  can_mutate: false,
+  surveillance_prohibited: true,
+  unsupported_savings_claims_prohibited: true,
+  commit_volume_is_not_productivity: true,
+  mode: 'read_only_inspection',
+});
+
+function normalizeFleetAuthContext(auth = {}) {
+  const base = normalizeKnowledgeAuthContext(auth);
+  const src = auth && typeof auth === 'object' ? auth : {};
+  const rawRepos = src.authorizedRepos || src.authorized_repos;
+  const authorizedRepos = rawRepos instanceof Set
+    ? new Set(sanitizeNonEmptyStringList([...rawRepos]))
+    : (Array.isArray(rawRepos) ? new Set(sanitizeNonEmptyStringList(rawRepos)) : null);
+  return {
+    ...base,
+    authorizedRepos,
+    enforceRepo: Boolean(authorizedRepos !== null),
+  };
+}
+
+export function isFleetRecordAuthorized(record, auth = {}) {
+  const ctx = normalizeFleetAuthContext(auth);
+  if (ctx.accessRevoked) return false;
+  if (!record || typeof record !== 'object') return false;
+  if (!isKnowledgeRecordAuthorized(record, ctx)) return false;
+  if (ctx.enforceRepo) {
+    const repoId = sanitizeNonEmptyString(record.repo_id || record.repo || record.repository);
+    if (!repoId || !ctx.authorizedRepos.has(repoId)) return false;
+  }
+  return true;
+}
+
+export function classifyFleetActivityCategory(raw) {
+  if (!raw || typeof raw !== 'object') return 'unresolved';
+  if (raw.is_retry === true || raw.retry === true || raw.action_ledger?.duplicate === true) {
+    return 'retry';
+  }
+  if (raw.action_ledger?.interrupted === true || sanitizeNonEmptyString(raw.action_ledger?.effect_outcome).toLowerCase() === 'unknown') {
+    return 'unresolved';
+  }
+  const tokens = [
+    raw.category,
+    raw.activity_category,
+    raw.activity_kind,
+    raw.event_type,
+    raw.kind,
+  ].map((v) => sanitizeNonEmptyString(v).toLowerCase()).filter(Boolean);
+
+  for (const token of tokens) {
+    if (token === 'productive_execution' || token === 'execution' || token === 'implementation' || token === 'code_change' || token === 'action_completed' || token === 'commit_execution') {
+      return 'productive_execution';
+    }
+    if (token === 'retry' || token === 'reattempt' || token === 'duplicate_attempt' || token === 'requeue' || token === 'superseded_attempt') {
+      return 'retry';
+    }
+    if (token === 'verification' || token === 'validation' || token === 'proof' || token === 'test_run' || token === 'check' || token === 'formal_check') {
+      return 'verification';
+    }
+    if (token === 'coordination' || token === 'handoff' || token === 'consultation' || token === 'custody' || token === 'lease' || token === 'merge_coordination' || token === 'objective') {
+      return 'coordination';
+    }
+    if (token === 'passive_event' || token === 'passive' || token === 'heartbeat' || token === 'poll' || token === 'sync' || token === 'system' || token === 'status_ping') {
+      return 'passive_event';
+    }
+    if (token === 'unresolved' || token === 'blocked_transition' || token === 'unknown_outcome' || token === 'interrupted' || token === 'failed' || token === 'denied' || token === 'revert') {
+      return 'unresolved';
+    }
+  }
+  return 'unresolved';
+}
+
+function normalizeTelemetryQuality(raw) {
+  if (!raw || typeof raw !== 'object') return 'missing';
+  if (raw.cache_stale === true || raw.from_cache === true || raw.cached === true) return 'cached';
+  const token = sanitizeNonEmptyString(raw.telemetry_quality || raw.observation_status || raw.telemetry_status).toLowerCase();
+  if (token === 'observed' || token === 'exact' || token === 'verified') return 'observed';
+  if (token === 'estimated' || token === 'inferred' || token === 'interpolated') return 'estimated';
+  if (token === 'cached' || token === 'stale_cache') return 'cached';
+  if (token === 'missing' || token === 'unavailable' || token === 'unknown') return 'missing';
+  if (raw.estimated === true) return 'estimated';
+  if (raw.telemetry_missing === true) return 'missing';
+  return 'observed';
+}
+
+function makeEmptyCategoryCounts() {
+  return {
+    productive_execution: 0,
+    coordination: 0,
+    passive_event: 0,
+    retry: 0,
+    verification: 0,
+    unresolved: 0,
+  };
+}
+
+function freezeCategoryCounts(counts) {
+  return Object.freeze({
+    productive_execution: counts.productive_execution || 0,
+    coordination: counts.coordination || 0,
+    passive_event: counts.passive_event || 0,
+    retry: counts.retry || 0,
+    verification: counts.verification || 0,
+    unresolved: counts.unresolved || 0,
+  });
+}
+
+function matchesFleetFilters(record, filters) {
+  if (!filters || typeof filters !== 'object') return true;
+  if (filters.harness) {
+    const h = sanitizeNonEmptyString(record.harness || record.agent_harness || 'unknown').toLowerCase();
+    if (h !== String(filters.harness).toLowerCase()) return false;
+  }
+  if (filters.session_id) {
+    const s = sanitizeNonEmptyString(record.session_id || record.session);
+    if (s !== String(filters.session_id)) return false;
+  }
+  if (filters.worktree_id) {
+    const w = sanitizeNonEmptyString(record.worktree_id || record.clone_id || record.workspace_id);
+    if (w !== String(filters.worktree_id)) return false;
+  }
+  if (filters.clone_id) {
+    const c = sanitizeNonEmptyString(record.clone_id || record.worktree_id);
+    if (c !== String(filters.clone_id)) return false;
+  }
+  if (filters.revision_sha) {
+    const r = sanitizeNonEmptyString(record.revision_sha || record.commit_sha || record.sha);
+    if (r !== String(filters.revision_sha)) return false;
+  }
+  if (filters.repo_id) {
+    const repo = sanitizeNonEmptyString(record.repo_id || record.repo || record.repository);
+    if (repo !== String(filters.repo_id)) return false;
+  }
+  return true;
+}
+
+export function projectFleetActivityInspection({
+  events = [],
+  commits = [],
+  outcomes = [],
+  coverage = {},
+  auth = {},
+  filters = {},
+  drilldownLimit = 50,
+} = {}) {
+  const ctx = normalizeFleetAuthContext(auth);
+  const boundedLimit = Math.max(1, Math.min(200, Number.isFinite(Number(drilldownLimit)) ? Math.floor(Number(drilldownLimit)) : 50));
+
+  if (ctx.accessRevoked) {
+    return Object.freeze({
+      schema: FLEET_ACTIVITY_INSPECTION_SCHEMA,
+      authorization_scope: 'revoked',
+      access_restricted: true,
+      access_notice: 'Access revoked or unauthorized for fleet activity inspection. Private counts, identifiers, and telemetry are omitted.',
+      categories: freezeCategoryCounts(makeEmptyCategoryCounts()),
+      duration_attribution: Object.freeze({
+        observed_ms_by_category: freezeCategoryCounts(makeEmptyCategoryCounts()),
+        estimated_ms_by_category: freezeCategoryCounts(makeEmptyCategoryCounts()),
+        missing_duration_count: 0,
+        observed_total_ms: 0,
+        estimated_total_ms: 0,
+        blended_estimate_omitted: true,
+      }),
+      telemetry_quality: Object.freeze({
+        observed_count: 0,
+        estimated_count: 0,
+        missing_count: 0,
+        cached_count: 0,
+        cache_stale: false,
+        cached_at: '',
+        estimated_fields: Object.freeze([]),
+        missing_streams: Object.freeze([]),
+        disclosure: 'Access revoked; telemetry is omitted.',
+      }),
+      by_harness: Object.freeze([]),
+      by_session: Object.freeze([]),
+      by_worktree: Object.freeze([]),
+      by_revision: Object.freeze([]),
+      raw_activity: Object.freeze({
+        total_events: 0,
+        total_commits: 0,
+        merge_commits: 0,
+        revert_commits: 0,
+        retry_commits: 0,
+        multi_commit_outcomes: 0,
+      }),
+      deduplicated_outcomes: Object.freeze({
+        verified_count: 0,
+        unresolved_count: 0,
+        reverted_count: 0,
+        unknown_count: 0,
+        total_distinct_outcomes: 0,
+        items: Object.freeze([]),
+        truncated_for_bound: false,
+      }),
+      coverage: Object.freeze({
+        status: 'revoked',
+        unknown_coverage: true,
+        denominator_known: false,
+        cache_stale: false,
+        missing_streams: Object.freeze([]),
+        unexamined_ranges: Object.freeze([]),
+        disclosure: 'Access revoked; coverage and counts are withheld.',
+      }),
+      anti_volume_invariants: Object.freeze({
+        commit_volume_is_not_productivity: true,
+        surveillance_claims_omitted: true,
+        unsupported_savings_claims_omitted: true,
+        raw_commits_per_verified_outcome: null,
+        disclosure: 'Commit volume never implies productivity; surveillance and unsupported savings claims are prohibited.',
+      }),
+      readonly_guard: FLEET_ACTIVITY_READONLY_GUARD,
+      _drilldown_index: Object.freeze({}),
+    });
+  }
+
+  const rawEvents = Array.isArray(events) ? events : [];
+  const rawCommits = Array.isArray(commits) ? commits : [];
+  const rawOutcomes = Array.isArray(outcomes) ? outcomes : [];
+
+  const categoryCounts = makeEmptyCategoryCounts();
+  const observedMsByCat = makeEmptyCategoryCounts();
+  const estimatedMsByCat = makeEmptyCategoryCounts();
+  let missingDurationCount = 0;
+  let observedTotalMs = 0;
+  let estimatedTotalMs = 0;
+
+  let observedCount = 0;
+  let estimatedCount = 0;
+  let missingCount = 0;
+  let cachedCount = 0;
+  let anyStaleCache = Boolean(coverage?.cache_stale === true);
+  let latestCachedAt = sanitizeNonEmptyString(coverage?.cached_at);
+
+  const harnessMap = new Map();
+  const sessionMap = new Map();
+  const worktreeMap = new Map();
+  const revisionMap = new Map();
+  const outcomeMap = new Map();
+
+  function touchBucket(map, key, defaults) {
+    let entry = map.get(key);
+    if (!entry) {
+      entry = { ...defaults, categories: makeEmptyCategoryCounts(), event_count: 0, commit_count: 0, observed_telemetry: 0, estimated_telemetry: 0, missing_telemetry: 0, cached_telemetry: 0 };
+      map.set(key, entry);
+    }
+    return entry;
+  }
+
+  function touchOutcome(outcomeId, defaults = {}) {
+    let entry = outcomeMap.get(outcomeId);
+    if (!entry) {
+      entry = {
+        outcome_id: outcomeId,
+        intent_id: sanitizeNonEmptyString(defaults.intent_id || outcomeId),
+        title: sanitizeNonEmptyString(defaults.title) || outcomeId,
+        repo_id: sanitizeNonEmptyString(defaults.repo_id),
+        revision_sha: sanitizeNonEmptyString(defaults.revision_sha),
+        revisions: new Set(),
+        harnesses: new Set(),
+        sessions: new Set(),
+        worktrees: new Set(),
+        branches: new Set(),
+        commits: [],
+        events: [],
+        proof_refs: new Set(),
+        commit_count: 0,
+        retry_count: 0,
+        merge_count: 0,
+        revert_count: 0,
+        verified_evidence: false,
+        reverted: false,
+        unresolved_signals: 0,
+        unknown_telemetry: false,
+        has_explicit_attribution: Boolean(defaults.has_explicit_attribution !== false),
+      };
+      outcomeMap.set(outcomeId, entry);
+    }
+    if (defaults.title && entry.title === entry.outcome_id) entry.title = sanitizeNonEmptyString(defaults.title);
+    if (defaults.repo_id && !entry.repo_id) entry.repo_id = sanitizeNonEmptyString(defaults.repo_id);
+    if (defaults.revision_sha) {
+      entry.revision_sha = sanitizeNonEmptyString(defaults.revision_sha);
+      entry.revisions.add(entry.revision_sha);
+    }
+    return entry;
+  }
+
+  // Seed explicit authorized outcomes first
+  for (const rawOut of rawOutcomes) {
+    if (!isFleetRecordAuthorized(rawOut, ctx)) continue;
+    if (!matchesFleetFilters(rawOut, filters)) continue;
+    const clean = stripForbiddenSecretFields(rawOut);
+    const outcomeId = sanitizeNonEmptyString(clean.outcome_id || clean.intent_id || clean.id);
+    if (!outcomeId) continue;
+    const entry = touchOutcome(outcomeId, {
+      intent_id: clean.intent_id || outcomeId,
+      title: clean.title || clean.label || outcomeId,
+      repo_id: clean.repo_id || clean.repo,
+      revision_sha: clean.revision_sha || clean.commit_sha,
+      has_explicit_attribution: true,
+    });
+    if (clean.verified === true && sanitizeNonEmptyString(clean.proof_ref)) {
+      entry.verified_evidence = true;
+      entry.proof_refs.add(sanitizeNonEmptyString(clean.proof_ref));
+    }
+    if (Array.isArray(clean.proof_refs)) {
+      for (const ref of sanitizeNonEmptyStringList(clean.proof_refs)) {
+        entry.proof_refs.add(ref);
+      }
+      if (clean.verified === true && entry.proof_refs.size > 0) entry.verified_evidence = true;
+    }
+    if (clean.reverted === true || sanitizeNonEmptyString(clean.state).toLowerCase() === 'reverted') {
+      entry.reverted = true;
+    }
+    if (clean.unresolved === true || sanitizeNonEmptyString(clean.state).toLowerCase() === 'unresolved') {
+      entry.unresolved_signals += 1;
+    }
+    if (clean.unknown_telemetry === true || sanitizeNonEmptyString(clean.state).toLowerCase() === 'unknown') {
+      entry.unknown_telemetry = true;
+    }
+  }
+
+  // Process authorized events
+  let totalAuthEvents = 0;
+  for (const rawEv of rawEvents) {
+    if (!isFleetRecordAuthorized(rawEv, ctx)) continue;
+    if (!matchesFleetFilters(rawEv, filters)) continue;
+    const clean = stripForbiddenSecretFields(rawEv);
+    const category = classifyFleetActivityCategory(clean);
+    if (filters.category && category !== String(filters.category).toLowerCase()) continue;
+
+    totalAuthEvents += 1;
+    categoryCounts[category] += 1;
+
+    const quality = normalizeTelemetryQuality(clean);
+    if (quality === 'observed') observedCount += 1;
+    else if (quality === 'estimated') estimatedCount += 1;
+    else if (quality === 'cached') {
+      cachedCount += 1;
+      if (clean.cache_stale === true) anyStaleCache = true;
+      if (clean.cached_at && (!latestCachedAt || String(clean.cached_at) > latestCachedAt)) {
+        latestCachedAt = sanitizeNonEmptyString(clean.cached_at);
+      }
+    } else {
+      missingCount += 1;
+    }
+
+    const dur = clean.duration_ms;
+    if (typeof dur === 'number' && Number.isFinite(dur) && dur >= 0 && quality !== 'missing') {
+      if (quality === 'estimated' || clean.duration_estimated === true) {
+        estimatedMsByCat[category] += dur;
+        estimatedTotalMs += dur;
+      } else {
+        observedMsByCat[category] += dur;
+        observedTotalMs += dur;
+      }
+    } else {
+      missingDurationCount += 1;
+    }
+
+    const harness = sanitizeNonEmptyString(clean.harness || clean.agent_harness) || 'unknown';
+    const sessionId = sanitizeNonEmptyString(clean.session_id || clean.session) || 'unknown_session';
+    const worktreeId = sanitizeNonEmptyString(clean.worktree_id || clean.clone_id || clean.workspace_id) || 'unknown_worktree';
+    const cloneId = sanitizeNonEmptyString(clean.clone_id || clean.worktree_id) || worktreeId;
+    const revSha = sanitizeNonEmptyString(clean.revision_sha || clean.commit_sha || clean.sha) || 'unknown_revision';
+    const repoId = sanitizeNonEmptyString(clean.repo_id || clean.repo || clean.repository);
+
+    const hBucket = touchBucket(harnessMap, harness, { harness });
+    hBucket.event_count += 1;
+    hBucket.categories[category] += 1;
+    hBucket[`${quality}_telemetry`] += 1;
+
+    const sBucket = touchBucket(sessionMap, sessionId, { session_id: sessionId, harness, worktree_id: worktreeId });
+    sBucket.event_count += 1;
+    sBucket.categories[category] += 1;
+    sBucket[`${quality}_telemetry`] += 1;
+
+    const wBucket = touchBucket(worktreeMap, worktreeId, { worktree_id: worktreeId, clone_id: cloneId, repo_id: repoId });
+    wBucket.event_count += 1;
+    wBucket.categories[category] += 1;
+    wBucket[`${quality}_telemetry`] += 1;
+
+    const rBucket = touchBucket(revisionMap, revSha, { revision_sha: revSha, repo_id: repoId });
+    rBucket.event_count += 1;
+    rBucket.categories[category] += 1;
+    rBucket[`${quality}_telemetry`] += 1;
+
+    const outcomeId = sanitizeNonEmptyString(clean.outcome_id || clean.intent_id || clean.task_id);
+    if (outcomeId) {
+      const out = touchOutcome(outcomeId, {
+        intent_id: clean.intent_id || outcomeId,
+        title: clean.outcome_title || clean.summary,
+        repo_id: repoId,
+        revision_sha: revSha !== 'unknown_revision' ? revSha : '',
+      });
+      out.harnesses.add(harness);
+      out.sessions.add(sessionId);
+      out.worktrees.add(worktreeId);
+      if (category === 'retry') out.retry_count += 1;
+      if (category === 'unresolved') out.unresolved_signals += 1;
+      if (quality === 'missing' || quality === 'cached') out.unknown_telemetry = true;
+      if (category === 'verification' && clean.verified === true && sanitizeNonEmptyString(clean.proof_ref)) {
+        out.verified_evidence = true;
+        out.proof_refs.add(sanitizeNonEmptyString(clean.proof_ref));
+      }
+      if (out.events.length < 25) {
+        out.events.push(Object.freeze({
+          event_id: sanitizeNonEmptyString(clean.event_id || clean.event_identity || clean.id),
+          category,
+          telemetry_quality: quality,
+          harness,
+          session_id: sessionId,
+          worktree_id: worktreeId,
+          revision_sha: revSha,
+          summary: sanitizeNonEmptyString(clean.summary),
+        }));
+      }
+    }
+  }
+
+  // Process authorized commits (high-volume 4,000-commit day safe, O(N))
+  let totalAuthCommits = 0;
+  let mergeCommits = 0;
+  let revertCommits = 0;
+  let retryCommits = 0;
+  const revertedShas = new Set();
+
+  for (const rawCommit of rawCommits) {
+    if (!isFleetRecordAuthorized(rawCommit, ctx)) continue;
+    if (!matchesFleetFilters(rawCommit, filters)) continue;
+    const clean = stripForbiddenSecretFields(rawCommit);
+    const sha = sanitizeNonEmptyString(clean.sha || clean.revision_sha || clean.commit_sha);
+    if (!sha) continue;
+
+    totalAuthCommits += 1;
+    const isMerge = Boolean(clean.is_merge === true);
+    const isRevert = Boolean(clean.is_revert === true);
+    const isRetry = Boolean(clean.is_retry === true);
+    if (isMerge) mergeCommits += 1;
+    if (isRevert) {
+      revertCommits += 1;
+      const targetSha = sanitizeNonEmptyString(clean.reverts_sha);
+      if (targetSha) revertedShas.add(targetSha);
+    }
+    if (isRetry) retryCommits += 1;
+
+    const quality = normalizeTelemetryQuality(clean);
+    if (quality === 'observed') observedCount += 1;
+    else if (quality === 'estimated') estimatedCount += 1;
+    else if (quality === 'cached') {
+      cachedCount += 1;
+      if (clean.cache_stale === true) anyStaleCache = true;
+    } else {
+      missingCount += 1;
+    }
+
+    const commitCategory = isRevert
+      ? 'unresolved'
+      : (isRetry ? 'retry' : (isMerge ? 'coordination' : 'productive_execution'));
+    categoryCounts[commitCategory] += 1;
+
+    const harness = sanitizeNonEmptyString(clean.harness || clean.agent_harness) || 'unknown';
+    const sessionId = sanitizeNonEmptyString(clean.session_id || clean.session) || 'unknown_session';
+    const worktreeId = sanitizeNonEmptyString(clean.worktree_id || clean.clone_id || clean.workspace_id) || 'unknown_worktree';
+    const cloneId = sanitizeNonEmptyString(clean.clone_id || clean.worktree_id) || worktreeId;
+    const repoId = sanitizeNonEmptyString(clean.repo_id || clean.repo || clean.repository);
+    const branch = sanitizeNonEmptyString(clean.branch);
+
+    const hBucket = touchBucket(harnessMap, harness, { harness });
+    hBucket.commit_count += 1;
+    hBucket.categories[commitCategory] += 1;
+    hBucket[`${quality}_telemetry`] += 1;
+
+    const sBucket = touchBucket(sessionMap, sessionId, { session_id: sessionId, harness, worktree_id: worktreeId });
+    sBucket.commit_count += 1;
+    sBucket.categories[commitCategory] += 1;
+    sBucket[`${quality}_telemetry`] += 1;
+
+    const wBucket = touchBucket(worktreeMap, worktreeId, { worktree_id: worktreeId, clone_id: cloneId, repo_id: repoId });
+    wBucket.commit_count += 1;
+    wBucket.categories[commitCategory] += 1;
+    wBucket[`${quality}_telemetry`] += 1;
+
+    const rBucket = touchBucket(revisionMap, sha, { revision_sha: sha, repo_id: repoId });
+    rBucket.commit_count += 1;
+    rBucket.categories[commitCategory] += 1;
+    rBucket[`${quality}_telemetry`] += 1;
+
+    const explicitOutcomeId = sanitizeNonEmptyString(clean.outcome_id || clean.intent_id || clean.task_id);
+    const outcomeId = explicitOutcomeId || `unattributed:${sha.slice(0, 12)}`;
+    const out = touchOutcome(outcomeId, {
+      intent_id: clean.intent_id || outcomeId,
+      title: clean.outcome_title || clean.subject || outcomeId,
+      repo_id: repoId,
+      revision_sha: sha,
+      has_explicit_attribution: Boolean(explicitOutcomeId),
+    });
+    out.commit_count += 1;
+    if (isMerge) out.merge_count += 1;
+    if (isRevert) {
+      out.revert_count += 1;
+      out.reverted = true;
+    }
+    if (isRetry) out.retry_count += 1;
+    out.harnesses.add(harness);
+    out.sessions.add(sessionId);
+    out.worktrees.add(worktreeId);
+    if (branch) out.branches.add(branch);
+    if (quality === 'missing' || quality === 'cached') out.unknown_telemetry = true;
+
+    const proofRef = sanitizeNonEmptyString(clean.proof_ref);
+    if (clean.verified === true && proofRef && !isRevert) {
+      out.verified_evidence = true;
+      out.proof_refs.add(proofRef);
+    }
+    if (clean.failed_check === true || clean.unresolved === true) {
+      out.unresolved_signals += 1;
+    }
+    if (out.commits.length < 30) {
+      out.commits.push(Object.freeze({
+        sha,
+        branch,
+        harness,
+        session_id: sessionId,
+        worktree_id: worktreeId,
+        is_merge: isMerge,
+        is_revert: isRevert,
+        is_retry: isRetry,
+        reverts_sha: sanitizeNonEmptyString(clean.reverts_sha),
+        verified: Boolean(clean.verified === true && proofRef),
+        proof_ref: proofRef,
+        telemetry_quality: quality,
+      }));
+    }
+  }
+
+  // Finalize deduplicated outcomes
+  let verifiedCount = 0;
+  let unresolvedCount = 0;
+  let revertedCount = 0;
+  let unknownCount = 0;
+  let multiCommitOutcomes = 0;
+  const finalizedOutcomes = [];
+  const drilldownIndex = {};
+
+  for (const out of outcomeMap.values()) {
+    if (out.commit_count > 1) multiCommitOutcomes += 1;
+    const anyShaReverted = [...out.revisions].some((sha) => revertedShas.has(sha));
+    if (anyShaReverted) out.reverted = true;
+
+    let state = 'unresolved';
+    if (out.reverted) {
+      state = 'reverted';
+      revertedCount += 1;
+    } else if (!out.has_explicit_attribution && !out.verified_evidence) {
+      state = 'unknown';
+      unknownCount += 1;
+    } else if (out.verified_evidence && out.unresolved_signals === 0 && out.proof_refs.size > 0) {
+      state = 'verified';
+      verifiedCount += 1;
+    } else if (out.unknown_telemetry && out.unresolved_signals === 0 && !out.verified_evidence) {
+      state = 'unknown';
+      unknownCount += 1;
+    } else {
+      state = 'unresolved';
+      unresolvedCount += 1;
+    }
+
+    const frozenOutcome = Object.freeze({
+      outcome_id: out.outcome_id,
+      intent_id: out.intent_id,
+      title: out.title,
+      repo_id: out.repo_id,
+      revision_sha: out.revision_sha,
+      state,
+      commit_count: out.commit_count,
+      retry_count: out.retry_count,
+      merge_count: out.merge_count,
+      revert_count: out.revert_count,
+      harnesses: Object.freeze([...out.harnesses].sort()),
+      sessions: Object.freeze([...out.sessions].sort()),
+      worktrees: Object.freeze([...out.worktrees].sort()),
+      branches: Object.freeze([...out.branches].sort()),
+      proof_refs: Object.freeze([...out.proof_refs].sort()),
+      unknown_telemetry: out.unknown_telemetry,
+      sample_commits: Object.freeze(out.commits),
+      sample_events: Object.freeze(out.events),
+      commits_truncated: out.commit_count > out.commits.length,
+    });
+    finalizedOutcomes.push(frozenOutcome);
+    drilldownIndex[out.outcome_id] = frozenOutcome;
+  }
+
+  finalizedOutcomes.sort((a, b) => {
+    const order = { unresolved: 0, reverted: 1, unknown: 2, verified: 3 };
+    return (order[a.state] - order[b.state]) || (b.commit_count - a.commit_count) || a.outcome_id.localeCompare(b.outcome_id);
+  });
+
+  // Coverage & unknown coverage disclosure
+  const cov = coverage && typeof coverage === 'object' ? coverage : {};
+  const missingStreams = sanitizeNonEmptyStringList(cov.missing_streams || []);
+  const unexaminedRanges = sanitizeNonEmptyStringList(cov.unexamined_ranges || []);
+  const estimatedFields = sanitizeNonEmptyStringList(cov.estimated_fields || []);
+  const rawCovStatus = sanitizeNonEmptyString(cov.status).toLowerCase();
+  let covStatus = ['complete', 'partial', 'stale_cache', 'unavailable', 'unknown'].includes(rawCovStatus) ? rawCovStatus : 'complete';
+  if (anyStaleCache && covStatus === 'complete') covStatus = 'stale_cache';
+  if ((missingStreams.length > 0 || unexaminedRanges.length > 0 || missingCount > 0) && covStatus === 'complete') {
+    covStatus = 'partial';
+  }
+  const unknownCoverage = covStatus !== 'complete' || anyStaleCache || missingStreams.length > 0 || unexaminedRanges.length > 0 || missingCount > 0;
+  const denominatorKnown = cov.denominator_known === false ? false : !unknownCoverage;
+
+  const telemetryDisclosureParts = [];
+  if (observedCount > 0) telemetryDisclosureParts.push(`${observedCount} observed`);
+  if (estimatedCount > 0) telemetryDisclosureParts.push(`${estimatedCount} estimated (not blended with observed)`);
+  if (missingCount > 0) telemetryDisclosureParts.push(`${missingCount} missing telemetry`);
+  if (cachedCount > 0) telemetryDisclosureParts.push(`${cachedCount} cached${anyStaleCache ? ' (stale cache)' : ''}`);
+  const telemetryDisclosure = telemetryDisclosureParts.length > 0
+    ? `Telemetry breakdown: ${telemetryDisclosureParts.join(', ')}.`
+    : 'No authorized fleet activity telemetry observed.';
+
+  const covDisclosure = unknownCoverage
+    ? `Partial or unknown coverage (${covStatus}): ${missingStreams.length > 0 ? `missing streams [${missingStreams.join(', ')}]` : 'missing/cached telemetry present'}; absence is not proven.`
+    : `Complete coverage across ${totalAuthEvents} event(s) and ${totalAuthCommits} commit(s).`;
+
+  const freezeBuckets = (map, sortKey) => Object.freeze(
+    [...map.values()]
+      .sort((a, b) => (b.commit_count + b.event_count) - (a.commit_count + a.event_count) || String(a[sortKey]).localeCompare(String(b[sortKey])))
+      .slice(0, boundedLimit)
+      .map((entry) => Object.freeze({
+        ...entry,
+        categories: freezeCategoryCounts(entry.categories),
+      }))
+  );
+
+  const rawPerVerified = verifiedCount > 0 && totalAuthCommits > 0
+    ? Number((totalAuthCommits / verifiedCount).toFixed(2))
+    : null;
+
+  return Object.freeze({
+    schema: FLEET_ACTIVITY_INSPECTION_SCHEMA,
+    authorization_scope: ctx.mode === 'hosted' ? 'hosted_authorized' : 'local_readonly',
+    access_restricted: false,
+    access_notice: '',
+    categories: freezeCategoryCounts(categoryCounts),
+    duration_attribution: Object.freeze({
+      observed_ms_by_category: freezeCategoryCounts(observedMsByCat),
+      estimated_ms_by_category: freezeCategoryCounts(estimatedMsByCat),
+      missing_duration_count: missingDurationCount,
+      observed_total_ms: observedTotalMs,
+      estimated_total_ms: estimatedTotalMs,
+      blended_estimate_omitted: true,
+    }),
+    telemetry_quality: Object.freeze({
+      observed_count: observedCount,
+      estimated_count: estimatedCount,
+      missing_count: missingCount,
+      cached_count: cachedCount,
+      cache_stale: anyStaleCache,
+      cached_at: latestCachedAt,
+      estimated_fields: Object.freeze(estimatedFields),
+      missing_streams: Object.freeze(missingStreams),
+      disclosure: telemetryDisclosure,
+    }),
+    by_harness: freezeBuckets(harnessMap, 'harness'),
+    by_session: freezeBuckets(sessionMap, 'session_id'),
+    by_worktree: freezeBuckets(worktreeMap, 'worktree_id'),
+    by_revision: freezeBuckets(revisionMap, 'revision_sha'),
+    raw_activity: Object.freeze({
+      total_events: totalAuthEvents,
+      total_commits: totalAuthCommits,
+      merge_commits: mergeCommits,
+      revert_commits: revertCommits,
+      retry_commits: retryCommits,
+      multi_commit_outcomes: multiCommitOutcomes,
+    }),
+    deduplicated_outcomes: Object.freeze({
+      verified_count: verifiedCount,
+      unresolved_count: unresolvedCount,
+      reverted_count: revertedCount,
+      unknown_count: unknownCount,
+      total_distinct_outcomes: finalizedOutcomes.length,
+      items: Object.freeze(finalizedOutcomes.slice(0, boundedLimit)),
+      truncated_for_bound: finalizedOutcomes.length > boundedLimit,
+    }),
+    coverage: Object.freeze({
+      status: covStatus,
+      unknown_coverage: unknownCoverage,
+      denominator_known: denominatorKnown,
+      cache_stale: anyStaleCache,
+      missing_streams: Object.freeze(missingStreams),
+      unexamined_ranges: Object.freeze(unexaminedRanges),
+      disclosure: covDisclosure,
+    }),
+    anti_volume_invariants: Object.freeze({
+      commit_volume_is_not_productivity: true,
+      surveillance_claims_omitted: true,
+      unsupported_savings_claims_omitted: true,
+      raw_commits_per_verified_outcome: rawPerVerified,
+      disclosure: `Raw activity (${totalAuthCommits} commits, ${totalAuthEvents} events) is shown alongside ${verifiedCount} deduplicated verified outcome(s) and ${unresolvedCount + revertedCount + unknownCount} unresolved/reverted/unknown outcome(s); commit volume never establishes productivity.`,
+    }),
+    readonly_guard: FLEET_ACTIVITY_READONLY_GUARD,
+    _drilldown_index: Object.freeze(drilldownIndex),
+  });
+}
+
+export function drillDownFleetOutcome(projection, outcomeId) {
+  if (!projection || typeof projection !== 'object') return null;
+  if (projection.authorization_scope === 'revoked' || projection.access_restricted === true) return null;
+  const id = sanitizeNonEmptyString(outcomeId);
+  if (!id) return null;
+  const index = projection._drilldown_index;
+  if (index && Object.prototype.hasOwnProperty.call(index, id)) {
+    return index[id];
+  }
+  const items = projection.deduplicated_outcomes?.items;
+  if (Array.isArray(items)) {
+    return items.find((item) => item.outcome_id === id) || null;
+  }
+  return null;
+}
+
+export function buildSyntheticHighVolumeFleetFixture({
+  commitCount = 4000,
+  verifiedOutcomeCount = 18,
+  unresolvedOutcomeCount = 7,
+  revertedOutcomeCount = 4,
+  includeUnauthorizedScope = false,
+} = {}) {
+  const harnesses = ['codex', 'claude', 'gemini'];
+  const sessions = ['sess_alpha', 'sess_beta', 'sess_gamma', 'sess_delta'];
+  const worktrees = ['wt_main_01', 'wt_clone_02', 'wt_worktree_03'];
+  const repos = ['darkmatter', 'decapod'];
+
+  const commits = [];
+  const events = [];
+  const totalOutcomes = Math.max(1, verifiedOutcomeCount + unresolvedOutcomeCount + revertedOutcomeCount);
+
+  for (let i = 0; i < commitCount; i += 1) {
+    const sha = i.toString(16).padStart(40, 'a');
+    const isMerge = i % 11 === 0;
+    const isRetry = !isMerge && i % 5 === 0;
+    const isUnattributed = i % 250 === 249;
+    const outcomeIdx = i % totalOutcomes;
+
+    let outcomeId = '';
+    let isVerified = false;
+    let isRevert = false;
+    let isUnresolved = false;
+    let proofRef = '';
+
+    if (!isUnattributed) {
+      if (outcomeIdx < verifiedOutcomeCount) {
+        outcomeId = `out_verified_${String(outcomeIdx + 1).padStart(2, '0')}`;
+        isVerified = true;
+        proofRef = `proof:decapod:val_${outcomeId}`;
+      } else if (outcomeIdx < verifiedOutcomeCount + unresolvedOutcomeCount) {
+        outcomeId = `out_unresolved_${String(outcomeIdx - verifiedOutcomeCount + 1).padStart(2, '0')}`;
+        isUnresolved = true;
+      } else {
+        outcomeId = `out_reverted_${String(outcomeIdx - verifiedOutcomeCount - unresolvedOutcomeCount + 1).padStart(2, '0')}`;
+        isRevert = i >= commitCount - totalOutcomes * 2;
+      }
+    }
+
+    const quality = i % 40 === 0 ? 'missing' : (i % 25 === 0 ? 'estimated' : (i % 30 === 0 ? 'cached' : 'observed'));
+    commits.push({
+      sha,
+      outcome_id: outcomeId,
+      intent_id: outcomeId || '',
+      outcome_title: outcomeId ? `Outcome ${outcomeId}` : '',
+      repo_id: repos[i % repos.length],
+      scope_id: 'authorized_scope',
+      branch: isRetry ? `agent/retry-${outcomeId || i}` : `agent/${outcomeId || 'misc'}`,
+      harness: harnesses[i % harnesses.length],
+      session_id: sessions[i % sessions.length],
+      worktree_id: worktrees[i % worktrees.length],
+      clone_id: worktrees[i % worktrees.length],
+      is_merge: isMerge,
+      is_revert: isRevert,
+      is_retry: isRetry,
+      verified: isVerified,
+      failed_check: isUnresolved && i % 2 === 0,
+      unresolved: isUnresolved,
+      proof_ref: proofRef,
+      telemetry_quality: quality,
+      cache_stale: quality === 'cached',
+    });
+  }
+
+  // Add representative attributable activity events across all 6 categories
+  const eventTemplates = [
+    { event_id: 'ev_exec_1', category: 'productive_execution', duration_ms: 4200, telemetry_quality: 'observed', harness: 'codex', session_id: 'sess_alpha', worktree_id: 'wt_main_01', revision_sha: commits[0].sha, repo_id: 'darkmatter', outcome_id: 'out_verified_01', scope_id: 'authorized_scope' },
+    { event_id: 'ev_coord_1', category: 'coordination', duration_ms: 1100, telemetry_quality: 'observed', harness: 'claude', session_id: 'sess_beta', worktree_id: 'wt_clone_02', revision_sha: commits[1].sha, repo_id: 'darkmatter', outcome_id: 'out_verified_02', scope_id: 'authorized_scope' },
+    { event_id: 'ev_passive_1', category: 'passive_event', duration_ms: 150, telemetry_quality: 'cached', cache_stale: true, cached_at: '2026-12-20T09:00:00Z', harness: 'gemini', session_id: 'sess_gamma', worktree_id: 'wt_worktree_03', revision_sha: commits[2].sha, repo_id: 'decapod', outcome_id: 'out_verified_03', scope_id: 'authorized_scope' },
+    { event_id: 'ev_retry_1', category: 'retry', duration_ms: 2800, telemetry_quality: 'estimated', harness: 'codex', session_id: 'sess_delta', worktree_id: 'wt_main_01', revision_sha: commits[3].sha, repo_id: 'darkmatter', outcome_id: 'out_unresolved_01', scope_id: 'authorized_scope' },
+    { event_id: 'ev_verify_1', category: 'verification', duration_ms: 3600, telemetry_quality: 'observed', verified: true, proof_ref: 'proof:decapod:val_out_verified_01', harness: 'claude', session_id: 'sess_alpha', worktree_id: 'wt_main_01', revision_sha: commits[0].sha, repo_id: 'darkmatter', outcome_id: 'out_verified_01', scope_id: 'authorized_scope' },
+    { event_id: 'ev_unres_1', category: 'unresolved', telemetry_quality: 'missing', harness: 'gemini', session_id: 'sess_beta', worktree_id: 'wt_clone_02', revision_sha: commits[4].sha, repo_id: 'decapod', outcome_id: 'out_unresolved_02', scope_id: 'authorized_scope' },
+  ];
+  events.push(...eventTemplates);
+
+  if (includeUnauthorizedScope) {
+    commits.push({
+      sha: 'f'.repeat(40),
+      outcome_id: 'secret_private_outcome_999',
+      outcome_title: 'Confidential Unreleased Acquisition',
+      repo_id: 'secret-repo',
+      scope_id: 'restricted_scope',
+      branch: 'secret/acquisition',
+      harness: 'secret-harness',
+      session_id: 'secret_sess',
+      worktree_id: 'secret_wt',
+      verified: true,
+      proof_ref: 'proof:secret:999',
+      telemetry_quality: 'observed',
+    });
+    events.push({
+      event_id: 'ev_secret_999',
+      category: 'productive_execution',
+      duration_ms: 99999,
+      telemetry_quality: 'observed',
+      harness: 'secret-harness',
+      session_id: 'secret_sess',
+      worktree_id: 'secret_wt',
+      revision_sha: 'f'.repeat(40),
+      repo_id: 'secret-repo',
+      outcome_id: 'secret_private_outcome_999',
+      scope_id: 'restricted_scope',
+    });
+  }
+
+  return {
+    commits,
+    events,
+    coverage: {
+      status: 'partial',
+      cache_stale: true,
+      cached_at: '2026-12-20T09:00:00Z',
+      missing_streams: ['harness:gemini:duration_ms'],
+      estimated_fields: ['retry.duration_ms'],
+      unexamined_ranges: ['2026-12-19T00:00:00Z..2026-12-19T02:00:00Z'],
+    },
+  };
+}
+
+// ---------------------------------------------------------------------------
+// #97: Ask Amnion What Shipped & Inspect the Evidence Behind Each Answer
+// ---------------------------------------------------------------------------
+
+export const AMNION_SHIPPED_INSPECTION_SCHEMA = 'darkmatter.amnion_shipped_inspection.v1';
+
+export const DELIVERY_STAGE_STATES = Object.freeze([
+  'proposed',
+  'pushed',
+  'verified',
+  'merged',
+  'deployed',
+  'reverted',
+  'unknown',
+]);
+
+export const ATTENTION_CLASSES = Object.freeze([
+  'human_decision',
+  'agent_recoverable',
+  'informational',
+]);
+
+export const AMNION_SHIPPED_READONLY_GUARD = Object.freeze({
+  read_only: true,
+  historical_instructions_as_data: true,
+  no_implicit_delegation: true,
+  no_implicit_approval: true,
+  no_implicit_publication: true,
+  can_execute: false,
+  can_approve: false,
+  can_publish: false,
+  can_mutate: false,
+  mode: 'read_only_inspection',
+});
+
+export function wrapHistoricalInstructionAsData(rawText, provenanceRef = '') {
+  const text = sanitizeNonEmptyString(rawText);
+  if (!text) return null;
+  return Object.freeze({
+    text,
+    provenance_ref: sanitizeNonEmptyString(provenanceRef),
+    data_only: true,
+    executable: false,
+    approval_granted: false,
+    delegation_granted: false,
+    publication_granted: false,
+  });
+}
+
+function resolveAuthorizedDeploymentEvidence(rawOutcome, revisionSha, ctx) {
+  const dep = rawOutcome?.deployment_evidence;
+  if (!dep || typeof dep !== 'object') {
+    return {
+      status: 'missing',
+      verified_for_revision: false,
+      record: null,
+    };
+  }
+  if (!isFleetRecordAuthorized(dep, ctx)) {
+    return {
+      status: 'missing',
+      verified_for_revision: false,
+      record: null,
+    };
+  }
+  const clean = stripForbiddenSecretFields(dep);
+  const depRev = sanitizeNonEmptyString(clean.revision_sha || clean.commit_sha);
+  const observed = Boolean(clean.observed === true && sanitizeNonEmptyString(clean.deployment_id || clean.receipt_id || clean.evidence_ref));
+  const matchesRevision = Boolean(revisionSha && depRev && depRev === revisionSha);
+  const rolledBack = Boolean(clean.rolled_back === true || sanitizeNonEmptyString(clean.status).toLowerCase() === 'rolled_back');
+
+  if (!observed) {
+    return {
+      status: 'missing',
+      verified_for_revision: false,
+      record: null,
+    };
+  }
+  if (!matchesRevision || rolledBack) {
+    return {
+      status: rolledBack ? 'rolled_back' : 'revision_mismatch',
+      verified_for_revision: false,
+      record: Object.freeze({
+        deployment_id: sanitizeNonEmptyString(clean.deployment_id || clean.receipt_id || clean.evidence_ref),
+        environment: sanitizeNonEmptyString(clean.environment) || 'unknown',
+        revision_sha: depRev,
+        deployed_at: sanitizeNonEmptyString(clean.deployed_at || clean.timestamp),
+        matches_revision: matchesRevision,
+        rolled_back: rolledBack,
+      }),
+    };
+  }
+  return {
+    status: 'observed',
+    verified_for_revision: true,
+    record: Object.freeze({
+      deployment_id: sanitizeNonEmptyString(clean.deployment_id || clean.receipt_id || clean.evidence_ref),
+      environment: sanitizeNonEmptyString(clean.environment) || 'production',
+      revision_sha: depRev,
+      deployed_at: sanitizeNonEmptyString(clean.deployed_at || clean.timestamp),
+      matches_revision: true,
+      rolled_back: false,
+    }),
+  };
+}
+
+function classifyDeliveryStage(clean, revisionSha, { hasExactVerifiedProof, hasFailedCheck, deploymentInfo, hasPostMergeRegression }) {
+  const rawStage = sanitizeNonEmptyString(clean.stage || clean.delivery_stage).toLowerCase();
+  if (clean.reverted === true || rawStage === 'reverted') {
+    return 'reverted';
+  }
+  if (deploymentInfo.verified_for_revision && !hasPostMergeRegression && !hasFailedCheck) {
+    return 'deployed';
+  }
+  if (clean.merged === true || rawStage === 'merged' || (rawStage === 'deployed' && !deploymentInfo.verified_for_revision)) {
+    return 'merged';
+  }
+  if (hasExactVerifiedProof && !hasFailedCheck && (clean.verified === true || rawStage === 'verified' || rawStage === 'pushed' || rawStage === '')) {
+    return 'verified';
+  }
+  if (clean.pushed === true || rawStage === 'pushed') {
+    return 'pushed';
+  }
+  if (clean.proposed === true || rawStage === 'proposed') {
+    return 'proposed';
+  }
+  return 'unknown';
+}
+
+export function projectAmnionShippedBriefing({
+  question = 'What did we ship yesterday, what remains unverified, and where do you need me?',
+  outcomes = [],
+  fleetActivity = null,
+  knowledgeDecisions = [],
+  window = {},
+  freshness = {},
+  auth = {},
+  maxVisiblePerBucket = 25,
+} = {}) {
+  const ctx = normalizeFleetAuthContext(auth);
+  const boundedMax = Math.max(1, Math.min(100, Number.isFinite(Number(maxVisiblePerBucket)) ? Math.floor(Number(maxVisiblePerBucket)) : 25));
+  const tz = sanitizeNonEmptyString(window.timezone) || 'UTC';
+  const windowLabel = sanitizeNonEmptyString(window.label) || 'yesterday';
+  const windowSince = sanitizeNonEmptyString(window.since);
+  const windowUntil = sanitizeNonEmptyString(window.until);
+  const freshnessCapturedAt = sanitizeNonEmptyString(freshness.captured_at);
+  const cacheStale = Boolean(freshness.cache_stale === true);
+  const deploymentTelemetryAvailable = freshness.deployment_telemetry_available !== false;
+  const missingStreams = sanitizeNonEmptyStringList(freshness.missing_streams || []);
+
+  if (ctx.accessRevoked) {
+    return Object.freeze({
+      schema: AMNION_SHIPPED_INSPECTION_SCHEMA,
+      question: sanitizeNonEmptyString(question),
+      authorization_scope: 'revoked',
+      access_restricted: true,
+      access_notice: 'Access revoked or unauthorized. Shipped outcomes, unverified items, decisions, counts, and hints are withheld.',
+      context_metadata: Object.freeze({
+        timezone: tz,
+        window_label: windowLabel,
+        window_since: windowSince,
+        window_until: windowUntil,
+        scope_label: 'revoked',
+        authorized_repo_count: 0,
+        freshness_captured_at: freshnessCapturedAt,
+        freshness_status: 'revoked',
+        cache_stale: false,
+        deployment_telemetry_available: false,
+        missing_streams: Object.freeze([]),
+      }),
+      shipped: Object.freeze({ count: 0, deployed_count: 0, merged_verified_count: 0, items: Object.freeze([]) }),
+      unverified: Object.freeze({
+        count: 0,
+        failed_checks_count: 0,
+        post_merge_regression_count: 0,
+        missing_deployment_evidence_count: 0,
+        reverted_count: 0,
+        unknown_count: 0,
+        items: Object.freeze([]),
+      }),
+      where_you_need_me: Object.freeze({
+        human_decision_count: 0,
+        agent_recoverable_count: 0,
+        human_decisions: Object.freeze([]),
+        agent_recoverable_failures: Object.freeze([]),
+      }),
+      stage_counts: Object.freeze({
+        proposed: 0,
+        pushed: 0,
+        verified: 0,
+        merged: 0,
+        deployed: 0,
+        reverted: 0,
+        unknown: 0,
+      }),
+      fleet_activity_summary: null,
+      search_hints: Object.freeze([]),
+      readonly_guard: AMNION_SHIPPED_READONLY_GUARD,
+      _outcome_index: Object.freeze({}),
+    });
+  }
+
+  // Optional #81 fleet activity projection (filtered with identical auth context)
+  let fleetProjection = null;
+  if (fleetActivity && typeof fleetActivity === 'object') {
+    if (fleetActivity.schema === FLEET_ACTIVITY_INSPECTION_SCHEMA) {
+      fleetProjection = fleetActivity.access_restricted ? null : fleetActivity;
+    } else {
+      fleetProjection = projectFleetActivityInspection({
+        events: fleetActivity.events || [],
+        commits: fleetActivity.commits || [],
+        outcomes: fleetActivity.outcomes || [],
+        coverage: fleetActivity.coverage || {},
+        auth,
+      });
+    }
+  }
+
+  // Index optional #96 knowledge decisions by decision id (strictly authorized)
+  const decisionById = new Map();
+  if (Array.isArray(knowledgeDecisions)) {
+    for (const rawDec of knowledgeDecisions) {
+      if (!rawDec || typeof rawDec !== 'object') continue;
+      if (rawDec.schema === KNOWLEDGE_INSPECTION_SCHEMA) {
+        if (!rawDec.access_restricted && rawDec.decision?.id) {
+          decisionById.set(rawDec.decision.id, rawDec);
+        }
+        continue;
+      }
+      if (!isFleetRecordAuthorized(rawDec, ctx)) continue;
+      const projected = projectDecisionKnowledgeInspection({
+        decision: rawDec,
+        sources: rawDec.sources || [],
+        dependencies: rawDec.dependencies || [],
+        conflicts: rawDec.conflicts || [],
+        corrections: rawDec.corrections || [],
+        auth,
+      });
+      if (!projected.access_restricted && projected.decision?.id) {
+        decisionById.set(projected.decision.id, projected);
+      }
+    }
+  }
+
+  // Group authorized outcomes by (outcome_id, exact revision_sha)
+  const grouped = new Map();
+  const authorizedRepoSet = new Set();
+
+  for (const rawItem of (Array.isArray(outcomes) ? outcomes : [])) {
+    if (!isFleetRecordAuthorized(rawItem, ctx)) continue;
+    const clean = stripForbiddenSecretFields(rawItem);
+    const outcomeId = sanitizeNonEmptyString(clean.outcome_id || clean.intent_id || clean.id);
+    if (!outcomeId) continue;
+    const revisionSha = sanitizeNonEmptyString(clean.revision_sha || clean.commit_sha || clean.head_sha);
+    const groupKey = `${outcomeId}::${revisionSha || 'unknown_revision'}`;
+    const repoId = sanitizeNonEmptyString(clean.repo_id || clean.repo || clean.repository);
+    if (repoId) authorizedRepoSet.add(repoId);
+
+    let rec = grouped.get(groupKey);
+    if (!rec) {
+      rec = {
+        group_key: groupKey,
+        outcome_id: outcomeId,
+        intent_id: sanitizeNonEmptyString(clean.intent_id || outcomeId),
+        title: sanitizeNonEmptyString(clean.title || clean.summary) || outcomeId,
+        repo_id: repoId,
+        component_id: sanitizeNonEmptyString(clean.component_id || clean.component),
+        revision_sha: revisionSha,
+        branches: new Set(),
+        commit_count: 0,
+        raw_sources: [],
+        proofs: [],
+        historical_instructions: [],
+        controlling_decision: null,
+        deployment_info: { status: 'missing', verified_for_revision: false, record: null },
+        claimed_deployed_without_evidence: false,
+        has_failed_check: false,
+        has_post_merge_regression: false,
+        post_merge_regression_detail: '',
+        requires_human_decision: false,
+        human_decision_reason: '',
+        agent_recoverable: false,
+        agent_recovery_reason: '',
+        updated_at: sanitizeNonEmptyString(clean.updated_at || clean.timestamp),
+        raw_flags: {
+          proposed: false,
+          pushed: false,
+          verified: false,
+          merged: false,
+          reverted: false,
+          stage: '',
+        },
+      };
+      grouped.set(groupKey, rec);
+    }
+
+    if (clean.branch) rec.branches.add(sanitizeNonEmptyString(clean.branch));
+    if (Array.isArray(clean.duplicate_branches)) {
+      for (const b of sanitizeNonEmptyStringList(clean.duplicate_branches)) rec.branches.add(b);
+    }
+    const itemCommits = Number.isFinite(Number(clean.commit_count))
+      ? Math.max(0, Math.floor(Number(clean.commit_count)))
+      : (Array.isArray(clean.commits) ? clean.commits.length : 1);
+    rec.commit_count += itemCommits;
+
+    if (clean.proposed === true) rec.raw_flags.proposed = true;
+    if (clean.pushed === true) rec.raw_flags.pushed = true;
+    if (clean.verified === true) rec.raw_flags.verified = true;
+    if (clean.merged === true) rec.raw_flags.merged = true;
+    if (clean.reverted === true) rec.raw_flags.reverted = true;
+    if (clean.stage || clean.delivery_stage) {
+      rec.raw_flags.stage = sanitizeNonEmptyString(clean.stage || clean.delivery_stage).toLowerCase();
+    }
+
+    // Collect authorized proofs
+    const rawProofs = Array.isArray(clean.proofs)
+      ? clean.proofs
+      : (Array.isArray(clean.verification_receipts) ? clean.verification_receipts : []);
+    for (const p of rawProofs) {
+      if (!isFleetRecordAuthorized(p, ctx)) continue;
+      const pc = stripForbiddenSecretFields(p);
+      const receiptId = sanitizeNonEmptyString(pc.receipt_id || pc.id || pc.proof_ref);
+      if (!receiptId) continue;
+      const candSha = sanitizeNonEmptyString(pc.candidate_sha || pc.revision_sha || pc.commit_sha);
+      const status = sanitizeNonEmptyString(pc.status || pc.verdict).toLowerCase() || 'unknown';
+      const matchesRev = Boolean(revisionSha && candSha && candSha === revisionSha);
+      if (status === 'failed' || status === 'error') rec.has_failed_check = true;
+      rec.proofs.push(Object.freeze({
+        receipt_id: receiptId,
+        status,
+        candidate_sha: candSha,
+        matches_revision: matchesRev,
+        provenance_ref: sanitizeNonEmptyString(pc.provenance_ref) || `proof:${receiptId}`,
+      }));
+    }
+    if (clean.failed_checks === true || clean.failed_check === true) {
+      rec.has_failed_check = true;
+    }
+
+    // Deployment evidence (strictly evidence-backed)
+    const depInfo = resolveAuthorizedDeploymentEvidence(clean, revisionSha, ctx);
+    if (depInfo.verified_for_revision) {
+      rec.deployment_info = depInfo;
+    } else if (clean.deployed === true || rec.raw_flags.stage === 'deployed') {
+      rec.claimed_deployed_without_evidence = true;
+      if (rec.deployment_info.status === 'missing') rec.deployment_info = depInfo;
+    }
+
+    // Post-merge regression
+    if (clean.post_merge_regression === true || (clean.post_merge_regression && typeof clean.post_merge_regression === 'object')) {
+      rec.has_post_merge_regression = true;
+      rec.post_merge_regression_detail = sanitizeNonEmptyString(
+        typeof clean.post_merge_regression === 'object' ? clean.post_merge_regression.summary : clean.regression_summary
+      ) || 'Post-merge regression observed after merge.';
+    }
+
+    // Controlling decision (authorized only, reusing #96 projection when present)
+    const rawCtrl = clean.controlling_decision;
+    if (rawCtrl && typeof rawCtrl === 'object' && isFleetRecordAuthorized(rawCtrl, ctx)) {
+      const decId = sanitizeNonEmptyString(rawCtrl.id || rawCtrl.decision_id);
+      const existingProj = decId ? decisionById.get(decId) : null;
+      if (existingProj) {
+        rec.controlling_decision = Object.freeze({
+          decision_id: existingProj.decision.id,
+          title: existingProj.decision.title,
+          revision_sha: existingProj.decision.revision_sha || revisionSha,
+          knowledge_schema: KNOWLEDGE_INSPECTION_SCHEMA,
+          conflict_count: existingProj.conflicts.length,
+          correction_count: existingProj.subsequent_corrections.length,
+        });
+      } else if (decId) {
+        const dc = stripForbiddenSecretFields(rawCtrl);
+        rec.controlling_decision = Object.freeze({
+          decision_id: decId,
+          title: sanitizeNonEmptyString(dc.title || dc.label) || decId,
+          revision_sha: sanitizeNonEmptyString(dc.revision_sha || dc.commit_sha) || revisionSha,
+          knowledge_schema: KNOWLEDGE_INSPECTION_SCHEMA,
+          conflict_count: 0,
+          correction_count: 0,
+        });
+      }
+    } else if (typeof rawCtrl === 'string' && decisionById.has(rawCtrl)) {
+      const existingProj = decisionById.get(rawCtrl);
+      rec.controlling_decision = Object.freeze({
+        decision_id: existingProj.decision.id,
+        title: existingProj.decision.title,
+        revision_sha: existingProj.decision.revision_sha || revisionSha,
+        knowledge_schema: KNOWLEDGE_INSPECTION_SCHEMA,
+        conflict_count: existingProj.conflicts.length,
+        correction_count: existingProj.subsequent_corrections.length,
+      });
+    }
+
+    // Historical instructions strictly wrapped as inert data
+    const histInputs = [];
+    if (typeof clean.historical_instruction === 'string') histInputs.push(clean.historical_instruction);
+    if (Array.isArray(clean.historical_instructions)) histInputs.push(...clean.historical_instructions);
+    for (const h of histInputs) {
+      const wrapped = wrapHistoricalInstructionAsData(h, `outcome:${outcomeId}@${revisionSha || 'unknown'}`);
+      if (wrapped) rec.historical_instructions.push(wrapped);
+    }
+
+    // Human decision vs agent-recoverable separation
+    if (clean.requires_human_decision === true) {
+      rec.requires_human_decision = true;
+      rec.human_decision_reason = sanitizeNonEmptyString(clean.human_decision_reason) || 'Requires human authority or architectural decision.';
+    }
+    if (clean.recoverable_by_agent === true || clean.agent_recoverable === true) {
+      rec.agent_recoverable = true;
+      rec.agent_recovery_reason = sanitizeNonEmptyString(clean.agent_recovery_reason || clean.failure_kind) || 'Agent-recoverable failure (retryable check, lint, or rebase).';
+    }
+  }
+
+  const stageCounts = {
+    proposed: 0,
+    pushed: 0,
+    verified: 0,
+    merged: 0,
+    deployed: 0,
+    reverted: 0,
+    unknown: 0,
+  };
+
+  const shippedItems = [];
+  const unverifiedItems = [];
+  const humanDecisions = [];
+  const agentRecoverableFailures = [];
+  const outcomeIndex = {};
+  const searchHintsSet = new Set();
+
+  let deployedCount = 0;
+  let mergedVerifiedCount = 0;
+  let failedChecksCount = 0;
+  let postMergeRegressionCount = 0;
+  let missingDeploymentEvidenceCount = 0;
+  let revertedCount = 0;
+  let unknownCount = 0;
+
+  for (const rec of grouped.values()) {
+    const hasExactVerifiedProof = rec.proofs.some((p) => p.status === 'passed' && p.matches_revision);
+    const stage = classifyDeliveryStage(
+      { ...rec.raw_flags, stage: rec.raw_flags.stage },
+      rec.revision_sha,
+      {
+        hasExactVerifiedProof,
+        hasFailedCheck: rec.has_failed_check,
+        deploymentInfo: rec.deployment_info,
+        hasPostMergeRegression: rec.has_post_merge_regression,
+      },
+    );
+    stageCounts[stage] += 1;
+
+    const attentionClass = rec.requires_human_decision
+      ? 'human_decision'
+      : ((rec.agent_recoverable || (rec.has_failed_check && !rec.requires_human_decision))
+        ? 'agent_recoverable'
+        : 'informational');
+
+    const branches = [...rec.branches].sort();
+    const frozenItem = Object.freeze({
+      outcome_id: rec.outcome_id,
+      intent_id: rec.intent_id,
+      title: rec.title,
+      repo_id: rec.repo_id,
+      component_id: rec.component_id,
+      revision_sha: rec.revision_sha,
+      delivery_stage: stage,
+      deployment_evidence_status: rec.deployment_info.status,
+      deployment_evidence: rec.deployment_info.record,
+      claimed_deployed_without_evidence: rec.claimed_deployed_without_evidence,
+      exact_revision_verified: hasExactVerifiedProof && !rec.has_failed_check,
+      failed_checks: rec.has_failed_check,
+      post_merge_regression: rec.has_post_merge_regression,
+      post_merge_regression_detail: rec.post_merge_regression_detail,
+      commit_count: rec.commit_count,
+      branches: Object.freeze(branches),
+      duplicate_branch_count: Math.max(0, branches.length - 1),
+      authorized_proofs: Object.freeze(rec.proofs),
+      controlling_decision: rec.controlling_decision,
+      historical_instructions: Object.freeze(rec.historical_instructions),
+      attention_class: attentionClass,
+      human_decision_reason: rec.requires_human_decision ? rec.human_decision_reason : '',
+      agent_recovery_reason: attentionClass === 'agent_recoverable'
+        ? (rec.agent_recovery_reason || 'Agent-recoverable failure; no human approval required.')
+        : '',
+      estate_focus_target: Object.freeze({
+        outcome_id: rec.outcome_id,
+        repo_id: rec.repo_id,
+        component_id: rec.component_id,
+        revision_sha: rec.revision_sha,
+        branch: branches[0] || '',
+      }),
+      updated_at: rec.updated_at,
+    });
+
+    outcomeIndex[rec.outcome_id] = frozenItem;
+    searchHintsSet.add(rec.outcome_id);
+    if (rec.title) searchHintsSet.add(rec.title);
+    if (rec.repo_id) searchHintsSet.add(rec.repo_id);
+
+    const isCleanlyShipped = (stage === 'deployed' && rec.deployment_info.verified_for_revision)
+      || (stage === 'merged' && hasExactVerifiedProof && !rec.has_failed_check && !rec.has_post_merge_regression);
+
+    if (isCleanlyShipped) {
+      shippedItems.push(frozenItem);
+      if (stage === 'deployed') deployedCount += 1;
+      else mergedVerifiedCount += 1;
+    } else {
+      unverifiedItems.push(frozenItem);
+      if (rec.has_failed_check) failedChecksCount += 1;
+      if (rec.has_post_merge_regression) postMergeRegressionCount += 1;
+      if (stage === 'reverted') revertedCount += 1;
+      if (stage === 'unknown') unknownCount += 1;
+    }
+
+    if (rec.claimed_deployed_without_evidence || (stage === 'merged' && !deploymentTelemetryAvailable && !rec.deployment_info.verified_for_revision)) {
+      missingDeploymentEvidenceCount += 1;
+    }
+
+    if (attentionClass === 'human_decision') {
+      humanDecisions.push(frozenItem);
+    } else if (attentionClass === 'agent_recoverable') {
+      agentRecoverableFailures.push(frozenItem);
+    }
+  }
+
+  shippedItems.sort((a, b) => (a.delivery_stage === 'deployed' ? -1 : 1) - (b.delivery_stage === 'deployed' ? -1 : 1) || a.outcome_id.localeCompare(b.outcome_id));
+  unverifiedItems.sort((a, b) => Number(b.post_merge_regression) - Number(a.post_merge_regression) || Number(b.failed_checks) - Number(a.failed_checks) || a.outcome_id.localeCompare(b.outcome_id));
+
+  const freshnessStatus = cacheStale
+    ? 'stale_cache'
+    : (missingStreams.length > 0 || !deploymentTelemetryAvailable ? 'partial' : 'fresh');
+
+  const scopeLabel = ctx.mode === 'hosted'
+    ? `hosted_authorized (${authorizedRepoSet.size} repo${authorizedRepoSet.size === 1 ? '' : 's'})`
+    : `local_readonly (${authorizedRepoSet.size} repo${authorizedRepoSet.size === 1 ? '' : 's'})`;
+
+  return Object.freeze({
+    schema: AMNION_SHIPPED_INSPECTION_SCHEMA,
+    question: sanitizeNonEmptyString(question),
+    authorization_scope: ctx.mode === 'hosted' ? 'hosted_authorized' : 'local_readonly',
+    access_restricted: false,
+    access_notice: '',
+    context_metadata: Object.freeze({
+      timezone: tz,
+      window_label: windowLabel,
+      window_since: windowSince,
+      window_until: windowUntil,
+      scope_label: scopeLabel,
+      authorized_repo_count: authorizedRepoSet.size,
+      freshness_captured_at: freshnessCapturedAt,
+      freshness_status: freshnessStatus,
+      cache_stale: cacheStale,
+      deployment_telemetry_available: deploymentTelemetryAvailable,
+      missing_streams: Object.freeze(missingStreams),
+    }),
+    shipped: Object.freeze({
+      count: shippedItems.length,
+      deployed_count: deployedCount,
+      merged_verified_count: mergedVerifiedCount,
+      items: Object.freeze(shippedItems.slice(0, boundedMax)),
+    }),
+    unverified: Object.freeze({
+      count: unverifiedItems.length,
+      failed_checks_count: failedChecksCount,
+      post_merge_regression_count: postMergeRegressionCount,
+      missing_deployment_evidence_count: missingDeploymentEvidenceCount,
+      reverted_count: revertedCount,
+      unknown_count: unknownCount,
+      items: Object.freeze(unverifiedItems.slice(0, boundedMax)),
+    }),
+    where_you_need_me: Object.freeze({
+      human_decision_count: humanDecisions.length,
+      agent_recoverable_count: agentRecoverableFailures.length,
+      human_decisions: Object.freeze(humanDecisions.slice(0, boundedMax)),
+      agent_recoverable_failures: Object.freeze(agentRecoverableFailures.slice(0, boundedMax)),
+    }),
+    stage_counts: Object.freeze(stageCounts),
+    fleet_activity_summary: fleetProjection
+      ? Object.freeze({
+        schema: fleetProjection.schema,
+        raw_commits: fleetProjection.raw_activity.total_commits,
+        deduplicated_verified_outcomes: fleetProjection.deduplicated_outcomes.verified_count,
+        deduplicated_unresolved_outcomes: fleetProjection.deduplicated_outcomes.unresolved_count,
+        deduplicated_reverted_outcomes: fleetProjection.deduplicated_outcomes.reverted_count,
+        unknown_coverage: fleetProjection.coverage.unknown_coverage,
+        commit_volume_is_not_productivity: true,
+      })
+      : null,
+    search_hints: Object.freeze([...searchHintsSet].filter(Boolean)),
+    readonly_guard: AMNION_SHIPPED_READONLY_GUARD,
+    _outcome_index: Object.freeze(outcomeIndex),
+  });
+}
+
+export function buildAuthorizedShippedSearchHints(briefing) {
+  if (!briefing || typeof briefing !== 'object') return Object.freeze([]);
+  if (briefing.authorization_scope === 'revoked' || briefing.access_restricted === true) {
+    return Object.freeze([]);
+  }
+  return Array.isArray(briefing.search_hints)
+    ? Object.freeze(sanitizeNonEmptyStringList(briefing.search_hints))
+    : Object.freeze([]);
+}
