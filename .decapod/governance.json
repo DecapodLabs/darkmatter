@@ -46,6 +46,11 @@
       "id": "repeat",
       "summary": "Distinguish duplicate receipts and replay a second checkout across sessions",
       "input_digest": "sha256:00ddcb0679c8af6c1dca5ceed1487a9ef3bb87ee5168ebd190352347f8d63559"
+    },
+    {
+      "id": "reviews",
+      "summary": "Bind the four spec reviews to the current candidate",
+      "input_digest": "sha256:bdf639a987aa0052dd1ed6ecb0bce683c73ecac985656d0e48e4059620431937"
     }
   ],
   "intents": {
@@ -89,33 +94,33 @@
         {
           "disposition": "unchanged_with_reason",
           "path": ".decapod/managed/specs/ARCHITECTURE.md",
-          "reason": "The synthetic qualification extends test coverage only. Existing ARCHITECTURE behavior and boundaries remain unchanged.",
-          "reviewed_code_fingerprint": "c53c718cf978ae5a823d50e732dfa76b9ba600b26c48143b7ce6abfd18a0e33a",
-          "reviewed_diff_fingerprint": "d8d23bcb48c866355730951c18de0073752f6d4a26ae2befc7bdebe6008c1c60",
+          "reason": "Rechecked ARCHITECTURE after adding receipt deduplication and a second checkout to the test fixture. Changes affect qualification only and preserve runtime behavior.",
+          "reviewed_code_fingerprint": "5cf494b48a9e820a09e01ce6a1090a6e33e6d163a46e59f6a023f12a4fdd3c63",
+          "reviewed_diff_fingerprint": "d8a9094487f3264bd71d5e5bcb5b400b76c1847e680e62ceb168764a30170850",
           "spec_material_hash": "d601045c6532fbb52731a0a6b84eaf9eb8439d84aa6d413acc9030d40cf0808e"
         },
         {
           "disposition": "unchanged_with_reason",
           "path": ".decapod/managed/specs/INTERFACES.md",
-          "reason": "The synthetic qualification extends test coverage only. Existing INTERFACES behavior and boundaries remain unchanged.",
-          "reviewed_code_fingerprint": "c53c718cf978ae5a823d50e732dfa76b9ba600b26c48143b7ce6abfd18a0e33a",
-          "reviewed_diff_fingerprint": "d8d23bcb48c866355730951c18de0073752f6d4a26ae2befc7bdebe6008c1c60",
+          "reason": "Rechecked INTERFACES after adding receipt deduplication and a second checkout to the test fixture. Changes affect qualification only and preserve runtime behavior.",
+          "reviewed_code_fingerprint": "5cf494b48a9e820a09e01ce6a1090a6e33e6d163a46e59f6a023f12a4fdd3c63",
+          "reviewed_diff_fingerprint": "d8a9094487f3264bd71d5e5bcb5b400b76c1847e680e62ceb168764a30170850",
           "spec_material_hash": "9ae40b95fa5ae89e7f18092dfe3a54df476ef720d45645fb37407854d06660b7"
         },
         {
           "disposition": "unchanged_with_reason",
           "path": ".decapod/managed/specs/OPERATIONS.md",
-          "reason": "The synthetic qualification extends test coverage only. Existing OPERATIONS behavior and boundaries remain unchanged.",
-          "reviewed_code_fingerprint": "c53c718cf978ae5a823d50e732dfa76b9ba600b26c48143b7ce6abfd18a0e33a",
-          "reviewed_diff_fingerprint": "d8d23bcb48c866355730951c18de0073752f6d4a26ae2befc7bdebe6008c1c60",
+          "reason": "Rechecked OPERATIONS after adding receipt deduplication and a second checkout to the test fixture. Changes affect qualification only and preserve runtime behavior.",
+          "reviewed_code_fingerprint": "5cf494b48a9e820a09e01ce6a1090a6e33e6d163a46e59f6a023f12a4fdd3c63",
+          "reviewed_diff_fingerprint": "d8a9094487f3264bd71d5e5bcb5b400b76c1847e680e62ceb168764a30170850",
           "spec_material_hash": "a9fd4bd257fef8cd8c7c75f10822591366179c2c3541fb51770b1e478979acd0"
         },
         {
           "disposition": "unchanged_with_reason",
           "path": ".decapod/managed/specs/SECURITY.md",
-          "reason": "The synthetic qualification extends test coverage only. Existing SECURITY behavior and boundaries remain unchanged.",
-          "reviewed_code_fingerprint": "c53c718cf978ae5a823d50e732dfa76b9ba600b26c48143b7ce6abfd18a0e33a",
-          "reviewed_diff_fingerprint": "d8d23bcb48c866355730951c18de0073752f6d4a26ae2befc7bdebe6008c1c60",
+          "reason": "Rechecked SECURITY after adding receipt deduplication and a second checkout to the test fixture. Changes affect qualification only and preserve runtime behavior.",
+          "reviewed_code_fingerprint": "5cf494b48a9e820a09e01ce6a1090a6e33e6d163a46e59f6a023f12a4fdd3c63",
+          "reviewed_diff_fingerprint": "d8a9094487f3264bd71d5e5bcb5b400b76c1847e680e62ceb168764a30170850",
           "spec_material_hash": "b34e10e46f24a053d3aa09d5b81bddd80b0e0a2eba15dbe7291c00d6ab5decb8"
         }
       ],
@@ -127,7 +132,7 @@
       ],
       "unknowns": [],
       "unresolved_contradictions": [],
-      "updated_at": "1797868069Z"
+      "updated_at": "1797871679Z"
     },
     "trajectory": {
       "active_boundaries": [
