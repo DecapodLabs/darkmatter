@@ -1,5 +1,9 @@
 # Interfaces
 
+## Product Documentation Publication Interface (`docs/docs.json`, `#98`)
+
+Repository-owned user documentation lives under `docs/` (`docs/index.md`, `docs/getting-started.md`, `docs/first-investigation.md`, `docs/views-and-navigation.md`, `docs/amnion-and-tui.md`, `docs/teams-and-darkmatter-pro.md`, `docs/architecture.md`, `docs/cli-and-troubleshooting.md`, reusing `docs/images/*`) and is indexed by `docs/docs.json` (`schema_version: "1.0.0"`, `route_base: "/docs/darkmatter/"`) for reproducible publication by `DecapodLabs/decapodlabs.github.io` at `https://decapodlabs.ai/docs/darkmatter/`. `docs/first-investigation.md` walks first-time visitors from public fixtures (`Observatory Core (Preview)` and `--fixture`) to commit- and proof-level evidence, documents how incomplete/unverified evidence appears without fabricating proof, contrasts the demo with opening a single local repository, links to the Decapod historical walkthrough (`DecapodLabs/decapod#2619` / `/docs/decapod/`), and explicitly distinguishes verified `main` controls from tracked in-progress work (`#81`, `#97`, `DecapodLabs/decapodlabs.github.io#274`). User-facing documentation is strictly separated from `.decapod/managed/specs/` and never links to `.decapod/managed/specs/`.
+
 ## Local GitHub Account Routes (`internal/cloudaccount`, `internal/server/cloud_account_handlers.go`)
 
 - `POST /api/v1/cloud/login` (when `CloudConnector.Account` is configured): starts an OAuth PKCE (S256) authorization at `https://api.decapodlabs.ai/auth/v1/authorize?provider=github&scopes=repo` with `redirect_to=https://decapodlabs.ai/darkmatter/?dm_local=<port>.<state>`; returns `{status:"started", authorize_url, opened_by_host, notice}`. The host opens only URLs with the `https://api.decapodlabs.ai/auth/v1/authorize?` prefix (`DARKMATTER_DISABLE_HOST_BROWSER=1` disables this for headless runs).
