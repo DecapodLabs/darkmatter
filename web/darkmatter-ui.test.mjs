@@ -10792,6 +10792,52 @@ test('local GitHub sign-in: account surfaces never recurse, session status recon
   assert.ok(calls[2].url.endsWith('/api/v1/cloud/account/logout') && calls[2].method === 'POST');
 });
 
+test('issue #47: offline trajectory decision replay, evidence-change review suggested scoping, keyboard nav, and signed observation non-authorization', async () => {
+  const {
+    createSyntheticEvidenceChangeFixture,
+    createTrajectoryReplayController,
+    evaluateDecisionEvidenceReview,
+  } = await import('./morphogenesis/workspace_substrate.js');
+  const { mountTrajectoryReplayPanel } = await import('./morphogenesis/workspace_shell.js');
+
+  const doc = createFakeDocument();
+  const root = doc.createElement('div');
+  const ctrl = createTrajectoryReplayController(createSyntheticEvidenceChangeFixture());
+  const mounted = mountTrajectoryReplayPanel({ container: root, controller: ctrl, doc });
+
+  // Details behind selection, zero execution, signed observation not authorization
+  assert.equal(mounted.panel.querySelector('[data-replay-details]'), null);
+  assert.equal(ctrl.executeRecordedAction().executed, false);
+  assert.equal(mounted.panel.textContent.includes('Signed observation (not authorization)'), true);
+  assert.equal(/\bAuthorized\b/.test(mounted.panel.textContent), false);
+
+  // Step to explicit dependency, select, switch to current revision, verify review suggested scoping
+  mounted.panel.dispatch('keydown', { key: 'ArrowRight' });
+  mounted.panel.dispatch('keydown', { key: 'Enter' });
+  mounted.panel.dispatch('keydown', { key: 'r' });
+  const depRow = mounted.panel.querySelector('[data-replay-event-id="evt-dec-batch-workaround"]');
+  const infoRow = mounted.panel.querySelector('[data-replay-event-id="evt-dec-telemetry-note"]');
+  assert.equal(depRow.getAttribute('data-replay-review-suggested'), 'true');
+  assert.equal(infoRow.getAttribute('data-replay-review-suggested'), 'false');
+  assert.equal(infoRow.textContent.includes('review suggested'), false);
+
+  // Return to exact prior selection and scrub to start
+  mounted.panel.dispatch('keydown', { key: 'Escape' });
+  assert.equal(ctrl.getState().activeRevision.key, 'original');
+  assert.equal(ctrl.getState().stepIndex, 1);
+  assert.equal(ctrl.getState().selectedEventId, 'evt-dec-batch-workaround');
+  mounted.panel.dispatch('keydown', { key: 'Home' });
+  assert.equal(ctrl.getState().stepIndex, 0);
+
+  // Negative controls: missing/disputed/partial evidence preserve uncertainty
+  for (const state of ['missing', 'disputed', 'partial']) {
+    const res = evaluateDecisionEvidenceReview({ id: `ev-${state}`, evidence_status: state }, {});
+    assert.equal(res.uncertainty, true);
+    assert.equal(res.evidence_status, state);
+  }
+  mounted.destroy();
+});
+
 test('project directory discovery distinguishes missing_root, unreadable_root, empty, and partial_error with Choose folder and --repo recovery', async () => {
   const doc = createFakeDocument();
   const container = doc.createElement('div');

@@ -7186,3 +7186,169 @@
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+.workspace-app .dm-replay-drawer {
+  position: fixed;
+  right: 16px;
+  bottom: 72px;
+  width: min(460px, calc(100vw - 32px));
+  max-height: min(72vh, 560px);
+  overflow-y: auto;
+  padding: 12px 14px;
+  z-index: 44;
+}
+
+.dm-replay-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  outline: none;
+}
+
+.dm-replay-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.dm-replay-title-wrap {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.dm-replay-title {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text);
+}
+
+.dm-replay-rev-group,
+.dm-replay-controls,
+.dm-replay-module-chips,
+.dm-replay-badges {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px;
+}
+
+.dm-replay-btn {
+  padding: 4px 8px;
+  border-radius: 7px;
+  border: 1px solid var(--border);
+  background: var(--surface-solid);
+  color: var(--text);
+  font-size: 11px;
+  cursor: pointer;
+}
+
+.dm-replay-btn.is-active {
+  border-color: var(--accent-border);
+  background: var(--accent-soft);
+  font-weight: 600;
+}
+
+.dm-replay-btn:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.dm-replay-scrubber {
+  flex: 1 1 120px;
+  min-width: 90px;
+}
+
+.dm-replay-list {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.dm-replay-row {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 7px 9px;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background: var(--surface-solid);
+  color: var(--text);
+  text-align: left;
+  cursor: pointer;
+}
+
+.dm-replay-row.is-current {
+  border-color: var(--accent-border);
+}
+
+.dm-replay-row.is-selected {
+  background: var(--accent-soft);
+}
+
+.dm-replay-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 6px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  font-size: 10px;
+  font-weight: 600;
+}
+
+.dm-replay-link-recorded {
+  border-color: rgba(74, 222, 128, 0.45);
+  color: var(--ok);
+}
+
+.dm-replay-link-inferred {
+  border-style: dashed;
+  color: var(--text-muted);
+}
+
+.dm-replay-review-suggested {
+  border-color: rgba(234, 176, 84, 0.65);
+  background: rgba(234, 176, 84, 0.14);
+  color: var(--warn);
+}
+
+.dm-replay-signed-obs {
+  border-color: rgba(56, 189, 248, 0.45);
+  color: var(--text-muted);
+}
+
+.dm-replay-uncertainty {
+  border-color: rgba(244, 91, 105, 0.5);
+  color: var(--danger);
+}
+
+.dm-replay-details {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 8px 10px;
+  border-radius: 8px;
+  border: 1px solid var(--border-strong);
+  background: var(--surface-elevated);
+  font-size: 11.5px;
+}
+
+.dm-replay-label {
+  font-size: 10px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--text-muted);
+}
+
+.dm-replay-module-chip {
+  padding: 2px 7px;
+  border-radius: 999px;
+  border: 1px solid var(--accent-border);
+  background: var(--accent-soft);
+  color: var(--text);
+  font-size: 10.5px;
+  cursor: pointer;
+}

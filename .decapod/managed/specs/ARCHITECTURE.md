@@ -1,5 +1,10 @@
 # Architecture
 
+## Offline Trajectory Decision Replay & Evidence-Change Review (#47)
+
+- **Substrate state & evaluation (`web/morphogenesis/workspace_substrate.js`)**: `createSyntheticEvidenceChangeFixture`, `evaluateDecisionEvidenceReview`, and `createTrajectoryReplayController` implement a 100% offline, strictly read-only replay controller (`TRAJECTORY_REPLAY_SCHEMA = 'darkmatter.trajectory_replay.v1'`). Each step binds explicit revision/tree/fork identity, separates `recorded_observation` from `inferred_link`, blocks recorded action execution (`executeRecordedAction()` always returns `{ executed: false, blocked: true, read_only: true }`), scopes `"review suggested"` exclusively to explicit dependencies whose assumption was corrected on the active revision lineage, preserves uncertainty for `missing`, `disputed`, and `partial` evidence, strips identifiers and counts for restricted records, and forces `is_authorization: false` on signed observations.
+- **Mounted replay UI & keyboard navigation (`web/morphogenesis/workspace_shell.js`, `web/morphogenesis/workspace.css`)**: `mountTrajectoryReplayPanel` renders a zero-`innerHTML`, keyboard-navigable (`ArrowLeft`/`ArrowRight`/`ArrowUp`/`ArrowDown`/`Home`/`End`/`Enter`/`Space`/`r`/`Escape`/`Backspace`) decision replay panel with affected-module chips, range scrubber, details gated behind selection, and exact prior-selection bookmark restoration, wired into `mountWorkspace` via `openTrajectoryReplay` and `getTrajectoryReplayState`.
+
 ## Local Discovery Diagnostics, bfcache Lifecycle, Adapter Transport & Concurrency Guards (#102-#107)
 
 - **Discovery classification (`internal/snapshot/discovery.go`, `internal/sqliteadapter/scanner.go`, `internal/server/server.go`, `cmd/darkmatter/main.go`):** `ScanDirectoriesDetailed` classifies `ready`, `empty`, `missing_root`, `unreadable_root`, and `partial_error` strictly read-only, wrapping `*sqliteadapter.ScanError` around partial results so readable sibling projects are preserved. `MultiSQLiteProvider` exposes structured `DiscoveryReport` on local `/api/v1/repositories`, `/api/v1/horizon`, `/api/v1/health`, `/api/v1/snapshot`, `/api/v1/activity`, and `/api/codebase/v1/ecosystem`, while `internal/server/remote_view.go` strips host filesystem discovery details on remote views. Both `web/darkmatter-ui.js` and `web/morphogenesis/workspace_shell.js` render distinct status badges, scanned paths, issues, `Choose folder`, and `--repo` recovery.
@@ -133,8 +138,8 @@ A single `sharedAccessCoordinator` instance feeds the persistent Observer banner
 
 ## Codebase Attestation
 
-- Repository signal fingerprint: `c1c02e5c43961b8274b19bfbd6a553c2f3d264038464533c01419e91c88459ba`
-- Significant implementation surfaces: `.github/` (1 files), `README.md/` (1 files), `cmd/` (3 files), `desktop/` (1 files), `go.mod/` (1 files), `go.sum/` (1 files), `internal/` (275 files), `tests/` (2 files), `web/` (70 files)
+- Repository signal fingerprint: `c8f7faabf2cfeac6d6c89ec0a4af189a9d1806a0db2ed8d5c6db0ddff0a2e288`
+- Significant implementation surfaces: `.github/` (1 files), `README.md/` (1 files), `cmd/` (3 files), `desktop/` (1 files), `go.mod/` (1 files), `go.sum/` (1 files), `internal/` (275 files), `tests/` (2 files), `web/` (71 files)
 - Refreshed from the current codebase by `decapod rpc --op specs.refresh`
 <!-- decapod:codebase-attestation:end -->
 

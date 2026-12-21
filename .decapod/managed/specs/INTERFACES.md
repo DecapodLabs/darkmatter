@@ -1,5 +1,11 @@
 # Interfaces
 
+## Trajectory Decision Replay Interfaces (#47)
+
+- **`web/morphogenesis/workspace_substrate.js`**: Exports `TRAJECTORY_REPLAY_SCHEMA`, `TRAJECTORY_LINK_KINDS` (`recorded_observation`, `inferred_link`), `TRAJECTORY_EVIDENCE_STATES` (`supported`, `missing`, `disputed`, `partial`, `withheld`), `createSyntheticEvidenceChangeFixture()`, `evaluateDecisionEvidenceReview(event, context)`, and `createTrajectoryReplayController(trajectory, options)` (`stepNext`, `stepPrev`, `scrubTo`, `scrubToStart`, `scrubToEnd`, `selectEvent`, `toggleCurrentDetails`, `selectModule`, `saveSelectionBookmark`, `setRevision`, `toggleRevision`, `returnToPriorSelection`, `compareRevisions`, `executeRecordedAction`, `handleKeyDown`, `clearPrivateState`, `subscribe`).
+- **`web/morphogenesis/workspace_shell.js`**: Exports `mountTrajectoryReplayPanel({ container, controller, doc, onHighlightModules, onClose })` and exposes `openTrajectoryReplay(trajectory, opts)` and `getTrajectoryReplayState()` on the mounted workspace API.
+- **Regression & qualification tests**: `web/morphogenesis/workspace_trajectory_replay_47.test.mjs` and `web/darkmatter-ui.test.mjs` verify step-by-step replay, module highlighting, scrub-to-start, recorded-vs-inferred distinction, read-only non-execution, `"review suggested"` scoping (explicit dependency only), revision switching and exact prior-selection return, keyboard navigation, offline zero-network operation, missing/disputed/partial uncertainty, zero hidden identifiers/counts, and signed observation non-authorization.
+
 ## Discovery Diagnostics, bfcache Lifecycle, Adapter Transport, Refresh Validation & Amnion Error Contracts (#102-#107)
 
 - **Local discovery contract (`internal/snapshot/discovery.go`, `internal/server/server.go`, `web/darkmatter-ui.js`, `web/morphogenesis/workspace_shell.js`):** Local `/api/v1/repositories`, `/api/v1/horizon`, `/api/v1/health`, `/api/v1/snapshot`, `/api/v1/activity`, and `/api/codebase/v1/ecosystem` include optional `discovery` (`status: ready | empty | missing_root | unreadable_root | partial_error`, `scanned_paths`, `roots`, `discovered_count`, `issue_count`, `issues`, `summary`, `recovery: { read_only, auto_initialize, auto_upload, choose_folder_hint, explicit_repo_hint, explicit_repo_cmd }`). Remote endpoints strip `discovery` and host paths.
@@ -144,8 +150,8 @@ Inspection frames in `web/morphogenesis/workspace_substrate.js` belong to a repo
 
 ## Codebase Attestation
 
-- Repository signal fingerprint: `c1c02e5c43961b8274b19bfbd6a553c2f3d264038464533c01419e91c88459ba`
-- Significant implementation surfaces: `.github/` (1 files), `README.md/` (1 files), `cmd/` (3 files), `desktop/` (1 files), `go.mod/` (1 files), `go.sum/` (1 files), `internal/` (275 files), `tests/` (2 files), `web/` (70 files)
+- Repository signal fingerprint: `c8f7faabf2cfeac6d6c89ec0a4af189a9d1806a0db2ed8d5c6db0ddff0a2e288`
+- Significant implementation surfaces: `.github/` (1 files), `README.md/` (1 files), `cmd/` (3 files), `desktop/` (1 files), `go.mod/` (1 files), `go.sum/` (1 files), `internal/` (275 files), `tests/` (2 files), `web/` (71 files)
 - Refreshed from the current codebase by `decapod rpc --op specs.refresh`
 <!-- decapod:codebase-attestation:end -->
 

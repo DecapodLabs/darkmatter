@@ -1,7 +1,7 @@
 {
   "schema_version": "1.0.0",
   "baseline": {
-    "accepted_commit": "d812322f34a4ecd9bd8b748bfec1213d70a18e23",
+    "accepted_commit": "d6d064a02d7ab9a16b2845af2701d7da8556c7bb",
     "unresolved": {
       "claim:claim:consume-qualified-releases-77": {
         "falsifier": "scripts/check-runtime-freshness.sh reports blocked/stale pins or packaged binary serves Workspace Not Loaded or stale component versions",
@@ -30,83 +30,43 @@
     }
   },
   "change": {
-    "id": "pr_dm_102_107",
-    "base_commit": "d812322f34a4ecd9bd8b748bfec1213d70a18e23",
+    "id": "change_01MACWSZ931PV6J4M5S3M6VKFH",
+    "base_commit": "d6d064a02d7ab9a16b2845af2701d7da8556c7bb",
     "target_base": "origin/main"
   },
   "claims": {
-    "dm-102-discovery": {
-      "statement": "Local startup CLI, HTTP discovery endpoints, classic UI, and morphogenesis shell distinguish missing_root, unreadable_root, empty, and partial_error scans while preserving readable sibling projects and stripping host paths from remote views.",
-      "falsifier": "Any missing, unreadable, empty, or partial scan collapses into an undifferentiated empty launch, drops readable siblings, initializes/uploads without consent, or leaks host paths remotely.",
-      "status": "supported",
-      "proof_refs": [
-        "cmd/darkmatter/main_test.go",
-        "internal/server/server_test.go",
-        "internal/sqliteadapter/scanner_test.go",
-        "web/darkmatter-ui.test.mjs",
-        "web/morphogenesis/discovery_status_102.test.mjs"
-      ]
-    },
-    "dm-103-107-web-resilience": {
-      "statement": "Desktop renderer restores cleanly across bfcache pagehide/pageshow cycles with session revalidation (#103), local_http_adapter routes all calls through injected fetchImpl (#104), SDLC refresh rejects malformed 200 payloads while keeping stale cached data (#105), Amnion surfaces redacted actionable error categories without auto-repeating ambiguous dispatches (#106), and investigation reopen guards race conditions across awaits and errors (#107).",
-      "falsifier": "Duplicate renderers/listeners after bfcache, global fetch call when fetchImpl is injected, malformed 200 refresh advancing freshness, null/unredacted Amnion errors or auto-repeated dispatches, or late reopen A overwriting active investigation B.",
-      "status": "supported",
-      "proof_refs": [
-        "web/morphogenesis/amnion_actionable_errors.test.mjs",
-        "web/morphogenesis/investigation_reopen_race.test.mjs",
-        "web/morphogenesis/local_http_adapter_transport.test.mjs",
-        "web/morphogenesis/renderer_bfcache.test.mjs",
-        "web/morphogenesis/sdlc_refresh_validation.test.mjs"
-      ]
+    "claim-47-replay": {
+      "statement": "Decision-by-decision offline trajectory replay highlights affected modules, scrubs to start, distinguishes recorded observations from inferred links, never executes recorded actions, shows review suggested only for explicit dependencies after supporting evidence changes, preserves uncertainty for missing/disputed/partial evidence, restores exact prior selection, emits zero hidden identifiers/counts, and never displays signed observations as authorization.",
+      "falsifier": "Fails if any unit/DOM/keyboard test in web/morphogenesis/workspace_trajectory_replay_47.test.mjs, web/morphogenesis/shared_release_conformance.test.mjs, or web/darkmatter-ui.test.mjs fails.",
+      "status": "open"
     }
   },
   "checkpoints": [
     {
-      "id": "dm-102-107-stabilization-v1",
-      "summary": "Fix Darkmatter #102-#107 discovery diagnostics, bfcache lifecycle, injected transport, strict SDLC refresh validation, actionable redacted Amnion errors, and investigation reopen race guards",
-      "input_digest": "sha256:e5e9842a03ae3f65d6d34ea3b85d8c1d5ceff194baa8303735087432d5f8ee7a",
-      "proof_refs": [
-        "cmd/darkmatter/main_test.go",
-        "internal/server/server_test.go",
-        "internal/sqliteadapter/scanner_test.go",
-        "web/darkmatter-ui.test.mjs",
-        "web/morphogenesis/amnion_actionable_errors.test.mjs",
-        "web/morphogenesis/discovery_status_102.test.mjs",
-        "web/morphogenesis/investigation_reopen_race.test.mjs",
-        "web/morphogenesis/local_http_adapter_transport.test.mjs",
-        "web/morphogenesis/renderer_bfcache.test.mjs",
-        "web/morphogenesis/sdlc_refresh_validation.test.mjs"
-      ]
-    },
-    {
-      "id": "dm-102-107-spec-reviews",
-      "summary": "Bind canonical living-spec reviews for Darkmatter #102-#107 stabilization",
-      "input_digest": "sha256:97064bae1299a6eea0746c8cddbecd642eb9e0fc267aee536e6ce8691da52b30",
-      "proof_refs": [
-        ".decapod/managed/specs/ARCHITECTURE.md",
-        ".decapod/managed/specs/INTERFACES.md"
-      ]
+      "id": "ckpt-47-final",
+      "summary": "Implemented offline decision-by-decision trajectory replay and evidence-change review (#47) with tests, living specs, v0.198.1 projections, and canonical spec reviews.",
+      "input_digest": "sha256:3d3f889268fbcf5d5f5a1c50dd423d9572f80aa3e5ee6cfc7664d637973a9b22"
     }
   ],
   "intents": {
-    "intent:run_dm_102_107": {
+    "intent:change_01MACWSZ931PV6J4M5S3M6VKFH": {
       "acceptance_criteria": [],
       "assumptions": [],
       "boundaries": [
-        "Isolated worktree only; read-only local inspection; no private strategy or workstation paths in public client."
+        "Current claimed task and isolated work branch"
       ],
       "constraints": [
-        "cmd/darkmatter/,internal/snapshot/,internal/sqliteadapter/,internal/manifold/,internal/server/,web/"
+        "root"
       ],
       "created_sequence": 1,
-      "id": "intent:run_dm_102_107",
+      "id": "intent:change_01MACWSZ931PV6J4M5S3M6VKFH",
       "instruction_origin": {
         "source_ref": "caller:unverified"
       },
       "out_of_scope": [],
       "proof_requirements": [],
-      "raw_intent": "Fix Darkmatter #102-#107 local discovery, bfcache restore, injected adapter transport, SDLC refresh validation, actionable redacted Amnion errors, and investigation reopen races.",
-      "refined_intent": "Reproduce each defect with failing tests, fix at authoritative Go and JS sources, wire morphogenesis discovery feedback, update living specs, and validate cleanly against origin/main.",
+      "raw_intent": "Implement DecapodLabs/darkmatter#47: Replay a trajectory one decision at a time and replay after supporting evidence changes",
+      "refined_intent": "Implement DecapodLabs/darkmatter#47: Replay a trajectory one decision at a time and replay after supporting evidence changes",
       "status": "refined",
       "updated_sequence": 3
     }
@@ -119,7 +79,7 @@
       },
       "deferred_questions": [],
       "human_questions": [],
-      "intent": "Stabilize Darkmatter local discovery (#102), bfcache lifecycle (#103), injected adapter transport (#104), strict SDLC refresh validation (#105), actionable redacted Amnion error handling (#106), and investigation reopen race guards (#107) with full Go and JS regressions.",
+      "intent": "Implement DecapodLabs/darkmatter#47: Replay a trajectory one decision at a time and replay after supporting evidence changes",
       "phases": [],
       "proof_hooks": [],
       "schema_version": "1.1.0",
@@ -127,176 +87,89 @@
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/ARCHITECTURE.md",
-          "reason": "Updated architecture for #102-#107 discovery classification, bfcache lifecycle, injected adapter transport, refresh contract, Amnion error boundary, and reopen generation guards.",
-          "reviewed_code_fingerprint": "c1c02e5c43961b8274b19bfbd6a553c2f3d264038464533c01419e91c88459ba",
-          "reviewed_diff_fingerprint": "6b83dec588c446d5224ec99d3054f9a6451d9dca42224ae820397aaafbd3e8db",
-          "spec_material_hash": "3493a1e37231b2e55641d7c6eec7504de203b758d00a49e5fec2b6fd3a9cdcd7"
+          "reason": "Documented offline trajectory replay substrate controller, synthetic fixture, and keyboard-navigable workspace shell panel.",
+          "reviewed_code_fingerprint": "c8f7faabf2cfeac6d6c89ec0a4af189a9d1806a0db2ed8d5c6db0ddff0a2e288",
+          "reviewed_diff_fingerprint": "efca4872b29818fbf13794ca85603f50a2204c55c90625f90126747726ba8ba3",
+          "spec_material_hash": "504f0537e7ee9424f3773da2e5e4df48b96d0a2ea4df5fb53104745bbdfed4fa"
         },
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/INTERFACES.md",
-          "reason": "Updated interface contracts for #102-#107 discovery report fields, bfcache lifecycle exports, local_http_adapter fetchImpl/refresh/Amnion contracts, and reopen concurrency.",
-          "reviewed_code_fingerprint": "c1c02e5c43961b8274b19bfbd6a553c2f3d264038464533c01419e91c88459ba",
-          "reviewed_diff_fingerprint": "6b83dec588c446d5224ec99d3054f9a6451d9dca42224ae820397aaafbd3e8db",
-          "spec_material_hash": "f65f966eade9bd42ce1c31bdabaecc942d79b9d3168808f6dd29cbcfa5ef8825"
+          "reason": "Documented new workspace_substrate.js and workspace_shell.js replay exports and regression test suites.",
+          "reviewed_code_fingerprint": "c8f7faabf2cfeac6d6c89ec0a4af189a9d1806a0db2ed8d5c6db0ddff0a2e288",
+          "reviewed_diff_fingerprint": "efca4872b29818fbf13794ca85603f50a2204c55c90625f90126747726ba8ba3",
+          "spec_material_hash": "b0ccff9cfb3c807f5126063c7f04e66028b7e2c9b47ee7423c7972e2d84605f0"
         },
         {
           "disposition": "unchanged_with_reason",
           "path": ".decapod/managed/specs/OPERATIONS.md",
-          "reason": "Reviewed against #102-#107: loopback server, startup flags, and release packaging operations remain unchanged aside from truthful discovery diagnostics.",
-          "reviewed_code_fingerprint": "c1c02e5c43961b8274b19bfbd6a553c2f3d264038464533c01419e91c88459ba",
-          "reviewed_diff_fingerprint": "6b83dec588c446d5224ec99d3054f9a6451d9dca42224ae820397aaafbd3e8db",
+          "reason": "Offline browser workspace replay adds no new build, release, or deployment procedure.",
+          "reviewed_code_fingerprint": "c8f7faabf2cfeac6d6c89ec0a4af189a9d1806a0db2ed8d5c6db0ddff0a2e288",
+          "reviewed_diff_fingerprint": "efca4872b29818fbf13794ca85603f50a2204c55c90625f90126747726ba8ba3",
           "spec_material_hash": "a9fd4bd257fef8cd8c7c75f10822591366179c2c3541fb51770b1e478979acd0"
         },
         {
           "disposition": "unchanged_with_reason",
           "path": ".decapod/managed/specs/SECURITY.md",
-          "reason": "Reviewed against #102-#107: read-only local discovery, host-path redaction in remote views, Amnion credential/prompt redaction, and bfcache private-state revalidation strengthen existing security boundaries without altering policy.",
-          "reviewed_code_fingerprint": "c1c02e5c43961b8274b19bfbd6a553c2f3d264038464533c01419e91c88459ba",
-          "reviewed_diff_fingerprint": "6b83dec588c446d5224ec99d3054f9a6451d9dca42224ae820397aaafbd3e8db",
+          "reason": "Read-only offline replay preserves existing zero-network, zero-write, zero-execution, and non-authorization security boundaries.",
+          "reviewed_code_fingerprint": "c8f7faabf2cfeac6d6c89ec0a4af189a9d1806a0db2ed8d5c6db0ddff0a2e288",
+          "reviewed_diff_fingerprint": "efca4872b29818fbf13794ca85603f50a2204c55c90625f90126747726ba8ba3",
           "spec_material_hash": "b34e10e46f24a053d3aa09d5b81bddd80b0e0a2eba15dbe7291c00d6ab5decb8"
         }
       ],
       "state": "APPROVED",
       "stop_conditions": [],
-      "title": "Fix Darkmatter #102-#107 discovery, bfcache, transport, refresh validation, Amnion errors, and reopen race",
+      "title": "Implement DecapodLabs/darkmatter#47: Replay a trajectory one decision at a time and replay after supporting evidence changes",
       "todo_ids": [
-        "bugs_01macpev5t1ag25g"
+        "feat_01maaqmhwe9300ma"
       ],
       "unknowns": [],
       "unresolved_contradictions": [],
-      "updated_at": "1797872745Z"
+      "updated_at": "1797876699Z"
     },
     "trajectory": {
       "active_boundaries": [
-        "Isolated worktree only; read-only local inspection; no private strategy or workstation paths in public client."
+        "Current claimed task and isolated work branch"
       ],
-      "artifact_hash": "sha256:dc629ef6216cab6a4946027756a747e06ed2627c5f9f70b459245000c19ac355",
-      "checks": [
-        {
-          "name": "build",
-          "status": "passed"
-        },
-        {
-          "name": "go-test",
-          "status": "passed"
-        },
-        {
-          "name": "ui-test",
-          "status": "passed"
-        }
-      ],
+      "artifact_hash": "sha256:89f4926c9cdff8253e5f8d6f3cdd923d8093862cef72d88f067fbf3b71c0bd21",
+      "checks": [],
+      "current_phase": "intent",
       "custody": {
         "events": [
           {
             "event_id": "event:2",
-            "intent_id": "intent:run_dm_102_107",
+            "intent_id": "intent:change_01MACWSZ931PV6J4M5S3M6VKFH",
             "kind": "created",
             "sequence": 2
           },
           {
             "event_id": "event:3",
-            "intent_id": "intent:run_dm_102_107",
+            "intent_id": "intent:change_01MACWSZ931PV6J4M5S3M6VKFH",
             "kind": "refined",
             "sequence": 3
-          },
-          {
-            "detail": "trajectory:run_dm_102_107",
-            "event_id": "event:4",
-            "intent_id": "intent:run_dm_102_107",
-            "kind": "trajectory_step_recorded",
-            "sequence": 4
           }
         ],
         "knowledge_candidates": [],
-        "next_sequence": 4,
+        "next_sequence": 3,
         "schema_version": "1.1.0",
-        "trajectories": {
-          "run_dm_102_107": {
-            "evidence_only": true,
-            "id": "run_dm_102_107",
-            "intent_id": "intent:run_dm_102_107",
-            "steps": [
-              {
-                "action": "trajectory.record",
-                "custody_event_id": "event:4",
-                "observations": [
-                  "cmd/darkmatter/main.go",
-                  "internal/sqliteadapter/scanner.go",
-                  "internal/server/server.go",
-                  "web/morphogenesis/renderer.js",
-                  "web/morphogenesis/local_http_adapter.js",
-                  "web/morphogenesis/superstructure_controller.js",
-                  "web/morphogenesis/workspace_shell.js",
-                  "web/morphogenesis/workspace_substrate.js",
-                  "web/amnion-ui.js",
-                  "cmd/darkmatter/main.go",
-                  "internal/snapshot/discovery.go",
-                  "internal/sqliteadapter/scanner.go",
-                  "internal/server/server.go",
-                  "web/morphogenesis/renderer.js",
-                  "web/morphogenesis/local_http_adapter.js",
-                  "web/morphogenesis/superstructure_controller.js",
-                  "web/morphogenesis/workspace_shell.js",
-                  "web/morphogenesis/workspace_substrate.js",
-                  "web/amnion-ui.js",
-                  "web/darkmatter-ui.js",
-                  ".decapod/managed/specs/INTENT.md",
-                  ".decapod/managed/specs/ARCHITECTURE.md",
-                  ".decapod/managed/specs/INTERFACES.md"
-                ],
-                "proof_refs": [
-                  "build",
-                  "go-test",
-                  "ui-test"
-                ],
-                "scope": [
-                  "cmd/darkmatter/,internal/snapshot/,internal/sqliteadapter/,internal/manifold/,internal/server/,web/"
-                ],
-                "sequence": 4,
-                "validation_findings": []
-              }
-            ]
-          }
-        }
+        "trajectories": {}
       },
       "declared_commands": [],
+      "destination": "pull request",
       "evidence": [],
-      "inspected_files": [
-        "cmd/darkmatter/main.go",
-        "internal/server/server.go",
-        "internal/sqliteadapter/scanner.go",
-        "web/amnion-ui.js",
-        "web/morphogenesis/local_http_adapter.js",
-        "web/morphogenesis/renderer.js",
-        "web/morphogenesis/superstructure_controller.js",
-        "web/morphogenesis/workspace_shell.js",
-        "web/morphogenesis/workspace_substrate.js"
-      ],
-      "intent_id": "intent:run_dm_102_107",
-      "modified_files": [
-        ".decapod/managed/specs/ARCHITECTURE.md",
-        ".decapod/managed/specs/INTENT.md",
-        ".decapod/managed/specs/INTERFACES.md",
-        "cmd/darkmatter/main.go",
-        "internal/server/server.go",
-        "internal/snapshot/discovery.go",
-        "internal/sqliteadapter/scanner.go",
-        "web/amnion-ui.js",
-        "web/darkmatter-ui.js",
-        "web/morphogenesis/local_http_adapter.js",
-        "web/morphogenesis/renderer.js",
-        "web/morphogenesis/superstructure_controller.js",
-        "web/morphogenesis/workspace_shell.js",
-        "web/morphogenesis/workspace_substrate.js"
+      "inspected_files": [],
+      "intent_id": "intent:change_01MACWSZ931PV6J4M5S3M6VKFH",
+      "modified_files": [],
+      "next_transitions": [
+        "Refine plan and declare falsifiable checks"
       ],
       "repo_scope": [
-        "cmd/darkmatter/,internal/snapshot/,internal/sqliteadapter/,internal/manifold/,internal/server/,web/"
+        "root"
       ],
-      "run_id": "run_dm_102_107",
+      "run_id": "branch_01MACWSZD0AM6QKKRNW6BD21GB",
       "schema_version": "1.1.0",
       "shortcut_risk_signals": [],
-      "task_id": "bugs_01macpev5t1ag25g",
+      "task_id": "feat_01maaqmhwe9300ma",
       "tool_calls": [],
       "unresolved_assumptions": []
     }
