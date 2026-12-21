@@ -77,6 +77,15 @@
         "web/morphogenesis/renderer_bfcache.test.mjs",
         "web/morphogenesis/sdlc_refresh_validation.test.mjs"
       ]
+    },
+    {
+      "id": "dm-102-107-spec-reviews",
+      "summary": "Bind canonical living-spec reviews for Darkmatter #102-#107 stabilization",
+      "input_digest": "sha256:97064bae1299a6eea0746c8cddbecd642eb9e0fc267aee536e6ce8691da52b30",
+      "proof_refs": [
+        ".decapod/managed/specs/ARCHITECTURE.md",
+        ".decapod/managed/specs/INTERFACES.md"
+      ]
     }
   ],
   "intents": {
@@ -114,6 +123,40 @@
       "phases": [],
       "proof_hooks": [],
       "schema_version": "1.1.0",
+      "spec_reviews": [
+        {
+          "disposition": "updated",
+          "path": ".decapod/managed/specs/ARCHITECTURE.md",
+          "reason": "Updated architecture for #102-#107 discovery classification, bfcache lifecycle, injected adapter transport, refresh contract, Amnion error boundary, and reopen generation guards.",
+          "reviewed_code_fingerprint": "c1c02e5c43961b8274b19bfbd6a553c2f3d264038464533c01419e91c88459ba",
+          "reviewed_diff_fingerprint": "6b83dec588c446d5224ec99d3054f9a6451d9dca42224ae820397aaafbd3e8db",
+          "spec_material_hash": "3493a1e37231b2e55641d7c6eec7504de203b758d00a49e5fec2b6fd3a9cdcd7"
+        },
+        {
+          "disposition": "updated",
+          "path": ".decapod/managed/specs/INTERFACES.md",
+          "reason": "Updated interface contracts for #102-#107 discovery report fields, bfcache lifecycle exports, local_http_adapter fetchImpl/refresh/Amnion contracts, and reopen concurrency.",
+          "reviewed_code_fingerprint": "c1c02e5c43961b8274b19bfbd6a553c2f3d264038464533c01419e91c88459ba",
+          "reviewed_diff_fingerprint": "6b83dec588c446d5224ec99d3054f9a6451d9dca42224ae820397aaafbd3e8db",
+          "spec_material_hash": "f65f966eade9bd42ce1c31bdabaecc942d79b9d3168808f6dd29cbcfa5ef8825"
+        },
+        {
+          "disposition": "unchanged_with_reason",
+          "path": ".decapod/managed/specs/OPERATIONS.md",
+          "reason": "Reviewed against #102-#107: loopback server, startup flags, and release packaging operations remain unchanged aside from truthful discovery diagnostics.",
+          "reviewed_code_fingerprint": "c1c02e5c43961b8274b19bfbd6a553c2f3d264038464533c01419e91c88459ba",
+          "reviewed_diff_fingerprint": "6b83dec588c446d5224ec99d3054f9a6451d9dca42224ae820397aaafbd3e8db",
+          "spec_material_hash": "a9fd4bd257fef8cd8c7c75f10822591366179c2c3541fb51770b1e478979acd0"
+        },
+        {
+          "disposition": "unchanged_with_reason",
+          "path": ".decapod/managed/specs/SECURITY.md",
+          "reason": "Reviewed against #102-#107: read-only local discovery, host-path redaction in remote views, Amnion credential/prompt redaction, and bfcache private-state revalidation strengthen existing security boundaries without altering policy.",
+          "reviewed_code_fingerprint": "c1c02e5c43961b8274b19bfbd6a553c2f3d264038464533c01419e91c88459ba",
+          "reviewed_diff_fingerprint": "6b83dec588c446d5224ec99d3054f9a6451d9dca42224ae820397aaafbd3e8db",
+          "spec_material_hash": "b34e10e46f24a053d3aa09d5b81bddd80b0e0a2eba15dbe7291c00d6ab5decb8"
+        }
+      ],
       "state": "APPROVED",
       "stop_conditions": [],
       "title": "Fix Darkmatter #102-#107 discovery, bfcache, transport, refresh validation, Amnion errors, and reopen race",
@@ -122,7 +165,7 @@
       ],
       "unknowns": [],
       "unresolved_contradictions": [],
-      "updated_at": "1797872575Z"
+      "updated_at": "1797872745Z"
     },
     "trajectory": {
       "active_boundaries": [
