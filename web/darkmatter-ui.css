@@ -6925,3 +6925,59 @@
   flex-direction: column;
   gap: 4px;
 }
+
+.dm-work-inspection {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 14px;
+  border-bottom: 1px solid var(--border-subtle, rgba(255, 255, 255, 0.08));
+  background: var(--surface-elevated, rgba(255, 255, 255, 0.02));
+}
+
+.dm-work-inspection-binding {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.dm-work-inspection-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.dm-work-inspection-card {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 8px 10px;
+  border-radius: 6px;
+  border: 1px solid var(--border-subtle, rgba(255, 255, 255, 0.08));
+}
+
+.dm-work-inspection-label {
+  font-size: 11px;
+  opacity: 0.75;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.dm-work-inspection-value {
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.dm-work-inspection-detail,
+.dm-work-inspection-disclaimer {
+  font-size: 11px;
+  opacity: 0.8;
+}
+
+.dm-work-inspection-notice--warn {
+  padding: 6px 10px;
+  border-radius: 6px;
+  font-size: 12px;
+  background: rgba(245, 158, 11, 0.14);
+}

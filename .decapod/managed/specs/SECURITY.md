@@ -1,5 +1,10 @@
 # Security
 
+## Live Grant Enforcement, Spatial Delegation Boundary (#80) & Work Inspection Fail-Closed Posture (#113)
+
+- **Server/kernel grant & restricted-relationship confidentiality (`internal/server/server.go`, `internal/server/remote_view.go`, `internal/server/ownership_delegation_80_test.go`)**: All remote single-repo observation routes—including `/api/manifold/source-revision` and `/api/v1/manifold/source-revision`—execute exclusively against the principal-scoped `activeProvider` and fail closed on unauthorized, expired, or live-revoked tokens/principals. Named task ownership and lease state never confer write, approval, or delegation authority in remote view mode; server-side handlers reject POST delegation/mutation routes regardless of client headers, and restricted cross-repository relationships and foreign-tenant identifiers are omitted across search, graph, export, and history endpoints.
+- **Work inspection read-only & zero-leak boundary (`web/darkmatter-ui.js`)**: `projectWorkInspection` drops unauthorized records before aggregation, returns zeroed redacted payloads when access is revoked or denied, refuses to mark stale/partial/publication-pending records as accepted facts, enforces `observation_only_not_delegation`, and renders strictly via `textContent` with zero unsafe DOM sinks.
+
 ## Authorized Knowledge (#96), Fleet Activity (#81) & Ask Amnion Shipped Inspection (#97) Zero-Leak & Read-Only Boundary
 
 - **Fail-closed authorization across knowledge, fleet, and shipped projections**: `isKnowledgeRecordAuthorized`, `projectDecisionKnowledgeInspection`, `isFleetRecordAuthorized`, `projectFleetActivityInspection`, and `projectAmnionShippedBriefing` (`web/morphogenesis/workspace_substrate.js`) drop all unauthorized or revoked records before computing counts, denominators, stage totals, harness/session breakdowns, topology edges, drill-downs, or search hints (`buildAuthorizedKnowledgeSearchHints` and `buildAuthorizedShippedSearchHints` return `[]` on revoked access).
@@ -53,8 +58,8 @@ Keep credentials, session files, local databases and private proofs outside Git.
 
 ## Codebase Attestation
 
-- Repository signal fingerprint: `11c4ba9b0026fd0538ed384e30b672a0ac3c175e7bece8bc0a34a134e61b0ee6`
-- Significant implementation surfaces: `.github/` (1 files), `README.md/` (1 files), `cmd/` (3 files), `desktop/` (1 files), `go.mod/` (1 files), `go.sum/` (1 files), `internal/` (275 files), `tests/` (2 files), `web/` (74 files)
+- Repository signal fingerprint: `1ce05e55ed787e08e72a61fc82bc30d8e2b2fc2f969d4497a5fcd9dbac9a83a5`
+- Significant implementation surfaces: `.github/` (1 files), `README.md/` (1 files), `cmd/` (3 files), `desktop/` (1 files), `go.mod/` (1 files), `go.sum/` (1 files), `internal/` (276 files), `tests/` (2 files), `web/` (74 files)
 - Refreshed from the current codebase by `decapod rpc --op specs.refresh`
 <!-- decapod:codebase-attestation:end -->
 

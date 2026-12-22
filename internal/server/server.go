@@ -1407,7 +1407,7 @@ func NewHandler(opts Options) http.Handler {
 			return
 
 		case "/api/manifold/source-revision", "/api/v1/manifold/source-revision":
-			serveSourceRevision(w, r, opts.Provider)
+			serveSourceRevision(w, r, activeProvider)
 			return
 
 		case "/api/manifold/projection", "/api/v1/manifold/projection":

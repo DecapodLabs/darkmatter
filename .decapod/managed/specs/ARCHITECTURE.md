@@ -1,5 +1,10 @@
 # Architecture
 
+## Work Progress & Intervention Inspection (#113) and Live Server Grant Enforcement (#80)
+
+- **Work view inspection projection (`web/darkmatter-ui.js`, `web/darkmatter-ui.css`):** `projectWorkInspection` (`WORK_INSPECTION_SCHEMA = 'darkmatter.work_inspection.v1'`) projects existing typed `snapshot` (`source`, `tasks`, `workspaces`, `agents`, `proofs`, `events`, `summary`, `cockpit_overview`, `event_coverage`) and `activityEvents` into read-only, observation-only workstream diagnostics (`read_only: true`, `observation_only: true`, `grants_authority: false`, `delegation_enabled: false`). `renderWorkLens` renders `renderWorkInspectionStrip` above the existing Board/List views and attaches task-level outcome/intervention badges (`Publication Pending`, `Repeated Failure (Unchanged Inputs)`, `Waiting (...)`, `Resumed After Crash`, `Avoidable Repair: N`, `Required Authority: N`) while preserving search, verification filters, current selection, local-free access, and zero-`innerHTML` XSS safety.
+- **Server/kernel grant & scope enforcement (`internal/server/server.go`, `internal/server/remote_view.go`, `internal/server/ownership_delegation_80_test.go`):** `/api/manifold/source-revision` and `/api/v1/manifold/source-revision` now route through the principal-scoped `activeProvider` rather than unscoped `opts.Provider`, and `isSingleRepoObservationRoute` covers single-repo search, graph, export, and history observation routes so omitting `?repo=` cannot escape an authenticated principal's authorized scope. `TestAuthorizedOwnershipContextAndSpatialDelegationQualification` exercises live multi-repo Git repositories, cross-repo constellation manifests, differing principals, expired tokens, live token and principal revocation, server-side rejection of POST delegation/mutation routes, and zero leakage across search, graph, export, and history endpoints.
+
 ## Authorized Knowledge Inspection (#96), Fleet Activity (#81) & Ask Amnion Shipped Briefing (#97)
 
 - **Decision knowledge inspection (`web/morphogenesis/workspace_substrate.js`, `web/morphogenesis/workspace_shell.js`, `web/morphogenesis/workspace.css`)**: `projectDecisionKnowledgeInspection` (`darkmatter.knowledge_inspection.v1`), `projectKnowledgePatterns`, `isKnowledgeRecordAuthorized`, and `buildAuthorizedKnowledgeSearchHints` filter every record fail-closed against local or hosted scope before computing source revisions, dependencies, alternatives, conflicts, subsequent corrections, affected work, topology edges, search hints, and five support-gated pattern buckets. `renderKnowledgeInspectionSection` mounts collapsed-by-default `<details>` panels with bounded row windows (`KNOWLEDGE_INSPECTION_INTERACTION_LIMITS`), keyboard navigation, and reduced-motion CSS support.
@@ -144,8 +149,8 @@ A single `sharedAccessCoordinator` instance feeds the persistent Observer banner
 
 ## Codebase Attestation
 
-- Repository signal fingerprint: `11c4ba9b0026fd0538ed384e30b672a0ac3c175e7bece8bc0a34a134e61b0ee6`
-- Significant implementation surfaces: `.github/` (1 files), `README.md/` (1 files), `cmd/` (3 files), `desktop/` (1 files), `go.mod/` (1 files), `go.sum/` (1 files), `internal/` (275 files), `tests/` (2 files), `web/` (74 files)
+- Repository signal fingerprint: `1ce05e55ed787e08e72a61fc82bc30d8e2b2fc2f969d4497a5fcd9dbac9a83a5`
+- Significant implementation surfaces: `.github/` (1 files), `README.md/` (1 files), `cmd/` (3 files), `desktop/` (1 files), `go.mod/` (1 files), `go.sum/` (1 files), `internal/` (276 files), `tests/` (2 files), `web/` (74 files)
 - Refreshed from the current codebase by `decapod rpc --op specs.refresh`
 <!-- decapod:codebase-attestation:end -->
 
