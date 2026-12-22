@@ -11049,3 +11049,246 @@ test('#81 & #97 fleet activity 4,000-commit deduplication and Ask Amnion shipped
   assert.equal(revokedBriefing.shipped.count, 0);
   assert.ok(!JSON.stringify(revokedBriefing).includes('secret_out_1'));
 });
+
+test('#113 Work view inspection: replays all 6 synthetic cases, enforces stale/partial/unauthorized fail-closed bounds, and renders in existing Work view', async () => {
+  const {
+    WORK_INSPECTION_SCHEMA,
+    WORK_INTERVENTION_CATEGORIES,
+    projectWorkInspection,
+    mountDarkmatter: mountDM,
+  } = await import('./darkmatter-ui.js');
+
+  const headSha = 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa';
+  const priorSha = 'bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb';
+
+  const replaySnap = sampleSnapshot({
+    source: {
+      mode: 'local_sqlite',
+      repository: 'DecapodLabs/darkmatter',
+      freshness: 'live',
+      head_sha: headSha,
+      read_only: true,
+    },
+    agents: [
+      { id: 'agent-codex', harness: 'codex', model: 'gpt-5.4', status: 'active' },
+    ],
+    tasks: [
+      // Case 1: valid unattended completion
+      {
+        id: 'case1_unattended',
+        title: 'Valid unattended completion',
+        status: 'done',
+        verification_state: 'verified',
+        assigned_to: 'agent-codex',
+        started_at: '2026-12-22T10:00:00Z',
+        verified_at: '2026-12-22T10:08:00Z',
+        candidate_sha: headSha,
+      },
+      // Case 2: repeated failure without changed inputs
+      {
+        id: 'case2_repeat_fail',
+        title: 'Repeated failure without changed inputs',
+        status: 'in_progress',
+        verification_state: 'unverified',
+        assigned_to: 'agent-codex',
+        candidate_sha: headSha,
+      },
+      // Case 3: necessary human authority
+      {
+        id: 'case3_authority',
+        title: 'Necessary human authority gate',
+        status: 'in_progress',
+        verification_state: 'unverified',
+        assigned_to: 'agent-codex',
+        waiting_for: 'authority',
+        candidate_sha: headSha,
+      },
+      // Case 4: unneeded repeated instruction
+      {
+        id: 'case4_repeat_instruction',
+        title: 'Unneeded repeated instruction repair',
+        status: 'in_progress',
+        verification_state: 'unverified',
+        assigned_to: 'agent-codex',
+        candidate_sha: headSha,
+      },
+      // Case 5: resumed attempt after crash
+      {
+        id: 'case5_crash_resume',
+        title: 'Resumed attempt after crash',
+        status: 'in_progress',
+        verification_state: 'unverified',
+        assigned_to: 'agent-codex',
+        candidate_sha: headSha,
+      },
+      // Case 6: agent claims done while publication remains pending
+      {
+        id: 'case6_pub_pending',
+        title: 'Agent claims done while publication pending',
+        status: 'done',
+        verification_state: 'verified',
+        publication_status: 'pending',
+        assigned_to: 'agent-codex',
+        candidate_sha: headSha,
+      },
+    ],
+    proofs: [
+      {
+        id: 'proof_case1',
+        task_id: 'case1_unattended',
+        status: 'verified',
+        freshness: 'current',
+        applicability: 'current_verified',
+        candidate_sha: headSha,
+        recorded_at: '2026-12-22T10:08:00Z',
+      },
+      {
+        id: 'proof_case6',
+        task_id: 'case6_pub_pending',
+        status: 'verified',
+        freshness: 'current',
+        applicability: 'current_verified',
+        candidate_sha: headSha,
+        recorded_at: '2026-12-22T10:15:00Z',
+      },
+    ],
+    events: [
+      // Case 1 events
+      { event_id: 'ev1_1', seq: 1, ts: '2026-12-22T10:01:00Z', kind: 'commit.recorded', task_id: 'case1_unattended', payload: { attempt_id: 'att1', verification_latency_ms: 4200 } },
+      { event_id: 'ev1_2', seq: 2, ts: '2026-12-22T10:08:00Z', kind: 'validate.pass', task_id: 'case1_unattended', payload: { attempt_id: 'att1' } },
+      // Case 2 events: 3 consecutive failures with identical input_hash
+      { event_id: 'ev2_1', seq: 3, ts: '2026-12-22T10:02:00Z', kind: 'check.failed', task_id: 'case2_repeat_fail', payload: { input_hash: 'sha256:same', attempt_id: 'att2a' } },
+      { event_id: 'ev2_2', seq: 4, ts: '2026-12-22T10:03:00Z', kind: 'check.failed', task_id: 'case2_repeat_fail', payload: { input_hash: 'sha256:same', attempt_id: 'att2b' } },
+      { event_id: 'ev2_3', seq: 5, ts: '2026-12-22T10:04:00Z', kind: 'check.failed', task_id: 'case2_repeat_fail', payload: { input_hash: 'sha256:same', attempt_id: 'att2c' } },
+      // Case 3 events: legitimate authority wait + required_authority grant
+      { event_id: 'ev3_1', seq: 6, ts: '2026-12-22T10:05:00Z', kind: 'approval.requested', task_id: 'case3_authority', payload: { waiting_for: 'authority' } },
+      { event_id: 'ev3_2', seq: 7, ts: '2026-12-22T10:06:00Z', kind: 'human.authority', actor: 'lead@acme.io', task_id: 'case3_authority', summary: 'Granted release approval', payload: { intervention_cause: 'required_authority' } },
+      // Case 4 events: unneeded repeated instructions (avoidable repair)
+      { event_id: 'ev4_1', seq: 8, ts: '2026-12-22T10:07:00Z', kind: 'human.repair', actor: 'eng@acme.io', task_id: 'case4_repeat_instruction', summary: 'Repeated constraint already in spec', payload: { intervention_cause: 'repeated_instruction', duration_ms: 90000 } },
+      { event_id: 'ev4_2', seq: 9, ts: '2026-12-22T10:09:00Z', kind: 'human.repair', actor: 'eng@acme.io', task_id: 'case4_repeat_instruction', summary: 'Manual rescue after ignored instruction', payload: { intervention_cause: 'avoidable_repair', duration_ms: 60000 } },
+      // Case 5 events: crash -> resume -> independent checkpoint
+      { event_id: 'ev5_1', seq: 10, ts: '2026-12-22T10:10:00Z', kind: 'attempt.crashed', task_id: 'case5_crash_resume', payload: { attempt_id: 'att5a', crashed: true } },
+      { event_id: 'ev5_2', seq: 11, ts: '2026-12-22T10:11:00Z', kind: 'attempt.resumed', task_id: 'case5_crash_resume', payload: { attempt_id: 'att5b', resumed_from_crash: true } },
+      { event_id: 'ev5_3', seq: 12, ts: '2026-12-22T10:12:00Z', kind: 'checkpoint.recorded', task_id: 'case5_crash_resume', payload: { attempt_id: 'att5b', artifact_changed: true } },
+      // Case 6 events: agent claims done while publication pending
+      { event_id: 'ev6_1', seq: 13, ts: '2026-12-22T10:14:00Z', kind: 'agent.claim_done', task_id: 'case6_pub_pending', payload: { claimed_done: true, publication_status: 'pending' } },
+    ],
+  });
+
+  const proj = projectWorkInspection(replaySnap, {
+    repoId: 'DecapodLabs/darkmatter',
+    selectedTaskId: 'case1_unattended',
+    selectedRevision: headSha,
+    hostBinding: { repository: 'DecapodLabs/darkmatter', agent_id: 'agent-codex', harness: 'codex', model: 'gpt-5.4', selected_revision: headSha },
+  });
+
+  assert.equal(proj.schema, WORK_INSPECTION_SCHEMA);
+  assert.deepEqual([...WORK_INTERVENTION_CATEGORIES], ['required_authority', 'required_clarification', 'avoidable_repair', 'unknown_cause']);
+  assert.equal(proj.read_only, true);
+  assert.equal(proj.observation_only, true);
+  assert.equal(proj.grants_authority, false);
+  assert.equal(proj.delegation_enabled, false);
+  assert.equal(proj.invariants.activity_is_not_progress, true);
+  assert.equal(proj.invariants.low_intervention_not_quality, true);
+  assert.equal(proj.invariants.no_unsupported_spend_estimates, true);
+  assert.equal(proj.invariants.no_token_rankings, true);
+  assert.equal(proj.invariants.no_hidden_reasoning, true);
+  assert.equal(proj.invariants.no_implied_provider_performance, true);
+  assert.equal(proj.host_binding.authority_boundary, 'observation_only_not_delegation');
+  assert.equal(proj.host_binding.harness, 'codex');
+  assert.equal(proj.host_binding.model, 'gpt-5.4');
+
+  const byId = new Map(proj.items.map((it) => [it.task_id, it]));
+
+  // Case 1: valid unattended completion
+  const c1 = byId.get('case1_unattended');
+  assert.equal(c1.verified_outcome, 'verified_complete');
+  assert.equal(c1.accepted_fact, true);
+  assert.equal(c1.time_to_verified_completion.status, 'observed');
+  assert.equal(c1.time_to_verified_completion.value_ms, 8 * 60 * 1000);
+  assert.equal(c1.human_interventions.avoidable_repair, 0);
+  assert.equal(c1.human_interventions.required_authority, 0);
+
+  // Case 2: repeated failure without changed inputs
+  const c2 = byId.get('case2_repeat_fail');
+  assert.equal(c2.verified_outcome, 'failed_no_progress');
+  assert.equal(c2.accepted_fact, false);
+  assert.equal(c2.repeated_failures.unchanged_inputs_count, 3);
+  assert.equal(c2.repeated_failures.no_progress_loop, true);
+  assert.equal(c2.independent_progress.has_independent_progress, false);
+
+  // Case 3: necessary human authority
+  const c3 = byId.get('case3_authority');
+  assert.equal(c3.verified_outcome, 'waiting_legitimate');
+  assert.equal(c3.legitimate_waiting.active, true);
+  assert.equal(c3.human_interventions.required_authority, 1);
+  assert.equal(c3.human_interventions.avoidable_repair, 0);
+
+  // Case 4: unneeded repeated instruction
+  const c4 = byId.get('case4_repeat_instruction');
+  assert.equal(c4.human_interventions.avoidable_repair, 2);
+  assert.equal(c4.human_interventions.required_authority, 0);
+  assert.equal(c4.measured_effort_and_latency.operator_repair_ms.status, 'observed');
+  assert.equal(c4.measured_effort_and_latency.operator_repair_ms.value, 150000);
+  assert.equal(c4.measured_effort_and_latency.operator_repair_ms.denominator, '2 avoidable repair(s)');
+
+  // Case 5: resumed attempt after crash
+  const c5 = byId.get('case5_crash_resume');
+  assert.equal(c5.verified_outcome, 'resumed_in_progress');
+  assert.equal(c5.independent_progress.crashed_and_resumed, true);
+  assert.equal(c5.independent_progress.has_independent_progress, true);
+  assert.equal(c5.repeated_failures.no_progress_loop, false);
+
+  // Case 6: agent claims done while publication remains pending
+  const c6 = byId.get('case6_pub_pending');
+  assert.equal(c6.verified_outcome, 'publication_pending');
+  assert.equal(c6.accepted_fact, false);
+  assert.ok(c6.outstanding_obligations.some((o) => o.code === 'publication_pending'));
+
+  // Stale / partial / unauthorized fail-closed negative controls:
+  const staleSnap = sampleSnapshot({
+    source: { mode: 'local_sqlite', repository: 'DecapodLabs/darkmatter', freshness: 'stale', head_sha: headSha },
+    tasks: [{ id: 't_stale', title: 'Stale task', status: 'done', verification_state: 'verified', candidate_sha: headSha }],
+    proofs: [{ id: 'p_stale', task_id: 't_stale', status: 'verified', applicability: 'historical_stale_head', candidate_sha: priorSha }],
+    event_coverage: { sampled_rows: 10, gap_count: 2, unusable_rows: 1, invalid_payloads: 0 },
+    events: [{ event_id: 'ev_unk', seq: 1, ts: '2026-12-22T10:00:00Z', kind: 'human.intervention', task_id: 't_stale', payload: {} }],
+  });
+  const staleProj = projectWorkInspection(staleSnap);
+  assert.equal(staleProj.items[0].verified_outcome, 'stale_evidence');
+  assert.equal(staleProj.items[0].accepted_fact, false);
+  assert.equal(staleProj.items[0].human_interventions.unknown_cause, 1);
+  assert.equal(staleProj.coverage.complete, false);
+
+  const revokedProj = projectWorkInspection(replaySnap, {
+    auth: { mode: 'hosted', accessRevoked: true, authorizedRepos: ['DecapodLabs/darkmatter'] },
+  });
+  assert.equal(revokedProj.access_restricted, true);
+  assert.equal(revokedProj.items.length, 0);
+  const revokedSerialized = JSON.stringify(revokedProj);
+  assert.ok(!revokedSerialized.includes('case1_unattended'));
+  assert.ok(!revokedSerialized.includes('agent-codex'));
+
+  // Mount real Work view DOM and verify rendered inspection strip + badges + XSS safety
+  const doc = createFakeDocument();
+  const container = doc.createElement('div');
+  const handle = mountDM(container, {
+    document: doc,
+    initialLens: 'work',
+    hostBinding: { repository: 'DecapodLabs/darkmatter', agent_id: 'agent-codex', harness: 'codex', model: 'gpt-5.4', selected_revision: headSha },
+    fetchSnapshot: async () => replaySnap,
+  });
+  await handle.refresh({ force: true });
+  const strips = container.findAll((n) => n.getAttribute('data-work-inspection') === 'true');
+  assert.equal(strips.length, 1, 'Work view must render the read-only work inspection strip');
+  assert.equal(strips[0].getAttribute('data-read-only'), 'true');
+  assert.equal(strips[0].getAttribute('data-authority-boundary'), 'observation_only_not_delegation');
+  assert.ok(strips[0].textContent.includes('Observation only (not delegation or authority)'));
+  assert.ok(strips[0].textContent.includes('codex / gpt-5.4'));
+  assert.ok(strips[0].textContent.includes('A low human intervention count is not evidence of quality'));
+  assert.ok(container.textContent.includes('Publication Pending'));
+  assert.ok(container.textContent.includes('Repeated Failure (Unchanged Inputs)'));
+  assert.ok(container.textContent.includes('Resumed After Crash'));
+  assert.ok(container.textContent.includes('Avoidable Repair: 2'));
+  assert.ok(container.textContent.includes('Required Authority: 1'));
+  handle.unmount();
+});

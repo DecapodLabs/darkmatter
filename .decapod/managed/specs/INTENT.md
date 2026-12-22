@@ -1,5 +1,10 @@
 # Intent
 
+## Work Progress, Avoidable Human Intervention Inspection (#113) & Authorized Ownership/Delegation Qualification (#80)
+
+- **Inspect avoidable human intervention and verified progress in the existing Work view (#113):** Authorized engineers inspect directly inside the existing Work view (`web/darkmatter-ui.js`, reusing existing typed repository/task/attempt/evidence projections without introducing a new orchestrator, authority, transcript collector, or parallel status system) whether an agent-run workstream is progressing toward a verified outcome, where attention is genuinely required, and how much measured effort was spent on avoidable operator repair. Darkmatter separates verified completion from activity, claimed-only completion, and pending publication; detects repeated failures without changed inputs; preserves legitimate waiting (authority, CI, review, dependencies); explicitly classifies human interventions into `required_authority`, `required_clarification`, `avoidable_repair`, and `unknown_cause` (with an explicit disclaimer that a low intervention count is not evidence of quality); surfaces measured effort and latency with denominators, scope, and provenance (marking missing metrics `unknown` with zero unsupported spend estimates, token rankings, hidden reasoning, or implied provider performance); makes active repository, task, agent/harness/model, and selected revision legible as observation-only host binding; and never presents stale, partial, or unauthorized records as accepted facts.
+- **Qualify authorized ownership context and spatial delegation (#80):** Server/kernel boundaries (`internal/server/server.go`, `internal/server/remote_view.go`) enforce live grant, scope, and revocation checks across differing principals, expired/stale tokens, live token and principal revocation, and unauthorized spatial delegation/mutation requests (no UI-only enforcement), keeping named ownership and lease responsibility strictly separate from permitted actions and preventing leakage of restricted repositories or restricted cross-repository relationships across search, graph, export, and history surfaces while preserving local-free observation.
+
 ## Fleet Activity, Coordination Overhead, Knowledge Inspection & Ask Amnion What Shipped (#81, #96, #97)
 
 Darkmatter exposes authorized read-only decision knowledge inspection (`#96`), qualifies fleet activity and coordination overhead (`#81`), and answers "What did we ship yesterday, what remains unverified, and where do you need me?" (`#97`) directly from existing authorized projections in Mesh and text—reusing `#45–#48`, `#51`, `#81`, and `#96`:
@@ -102,7 +107,7 @@ Transitions `web/darkmatter-ui.test.mjs` to admit the unified `Enable Darkmatter
 
 ## Codebase Contract Snapshot
 
-- Tracked significant codebase files: 359 across `.github/` (1), `README.md/` (1), `cmd/` (3), `desktop/` (1), `go.mod/` (1), `go.sum/` (1), `internal/` (275), `tests/` (2), `web/` (74)
+- Tracked significant codebase files: 360 across `.github/` (1), `README.md/` (1), `cmd/` (3), `desktop/` (1), `go.mod/` (1), `go.sum/` (1), `internal/` (276), `tests/` (2), `web/` (74)
 - Core modules: 0 | Workflows: 1 | Integration targets: 0
 <!-- decapod:codebase-contract:end -->
 
@@ -110,8 +115,8 @@ Transitions `web/darkmatter-ui.test.mjs` to admit the unified `Enable Darkmatter
 
 ## Codebase Attestation
 
-- Repository signal fingerprint: `11c4ba9b0026fd0538ed384e30b672a0ac3c175e7bece8bc0a34a134e61b0ee6`
-- Significant implementation surfaces: `.github/` (1 files), `README.md/` (1 files), `cmd/` (3 files), `desktop/` (1 files), `go.mod/` (1 files), `go.sum/` (1 files), `internal/` (275 files), `tests/` (2 files), `web/` (74 files)
+- Repository signal fingerprint: `1ce05e55ed787e08e72a61fc82bc30d8e2b2fc2f969d4497a5fcd9dbac9a83a5`
+- Significant implementation surfaces: `.github/` (1 files), `README.md/` (1 files), `cmd/` (3 files), `desktop/` (1 files), `go.mod/` (1 files), `go.sum/` (1 files), `internal/` (276 files), `tests/` (2 files), `web/` (74 files)
 - Refreshed from the current codebase by `decapod rpc --op specs.refresh`
 <!-- decapod:codebase-attestation:end -->
 

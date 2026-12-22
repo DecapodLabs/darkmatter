@@ -1,5 +1,10 @@
 # Interfaces
 
+## Work View Intervention & Progress Inspection (#113) and Live Authorization Qualification (#80)
+
+- **`web/darkmatter-ui.js`**: Exports `WORK_INSPECTION_SCHEMA` (`darkmatter.work_inspection.v1`), `WORK_INTERVENTION_CATEGORIES` (`required_authority`, `required_clarification`, `avoidable_repair`, `unknown_cause`), and `projectWorkInspection(snapshot, options)` (also exposed on `globalThis.Darkmatter`), wired directly into `renderWorkLens` via `renderWorkInspectionStrip` (`[data-work-inspection="true"]`, `data-read-only="true"`, `data-authority-boundary="observation_only_not_delegation"`). Replayed across all 6 synthetic cases (unattended completion, repeated failure without changed inputs, necessary human authority, unneeded repeated instruction, resumed attempt after crash, and agent claiming done while publication remains pending) plus stale, partial, and revoked negative controls in `web/darkmatter-ui.test.mjs`.
+- **`internal/server/server.go`, `internal/server/remote_view.go`, `internal/server/ownership_delegation_80_test.go`**: Enforces principal-scoped `activeProvider` on `/api/manifold/source-revision` and `/api/v1/manifold/source-revision` and adds missing single-repo search/graph/export/history routes to `isSingleRepoObservationRoute`, verified end-to-end by `TestAuthorizedOwnershipContextAndSpatialDelegationQualification`.
+
 ## Knowledge Inspection (#96), Fleet Activity (#81) & Ask Amnion Shipped Briefing (#97) Contracts
 
 - **`web/morphogenesis/workspace_substrate.js`**: Exports `KNOWLEDGE_INSPECTION_SCHEMA` (`darkmatter.knowledge_inspection.v1`), `KNOWLEDGE_LINK_KINDS`, `KNOWLEDGE_COVERAGE_STATES`, `KNOWLEDGE_PATTERN_KINDS`, `KNOWLEDGE_INSPECTION_INTERACTION_LIMITS`, `isKnowledgeRecordAuthorized`, `projectKnowledgePatterns`, `projectDecisionKnowledgeInspection`, `buildAuthorizedKnowledgeSearchHints`, `FLEET_ACTIVITY_INSPECTION_SCHEMA` (`darkmatter.fleet_activity_inspection.v1`), `FLEET_ACTIVITY_CATEGORIES`, `FLEET_TELEMETRY_QUALITIES`, `FLEET_OUTCOME_STATES`, `FLEET_ACTIVITY_READONLY_GUARD`, `isFleetRecordAuthorized`, `classifyFleetActivityCategory`, `projectFleetActivityInspection`, `drillDownFleetOutcome`, `buildSyntheticHighVolumeFleetFixture`, `AMNION_SHIPPED_INSPECTION_SCHEMA` (`darkmatter.amnion_shipped_inspection.v1`), `DELIVERY_STAGE_STATES`, `ATTENTION_CLASSES`, `AMNION_SHIPPED_READONLY_GUARD`, `wrapHistoricalInstructionAsData`, `projectAmnionShippedBriefing`, and `buildAuthorizedShippedSearchHints`.
@@ -148,7 +153,7 @@ Inspection frames in `web/morphogenesis/workspace_substrate.js` belong to a repo
 
 ## Codebase Contract Snapshot
 
-- CLI/RPC/protocol surfaces (58): `internal/server/activity_handlers.go`, `internal/server/activity_handlers_test.go`, `internal/server/adapter_evidence_handlers.go`, `internal/server/adapter_evidence_handlers_test.go`, `internal/server/capsules_handler_test.go`, `internal/server/cloud_account_handlers.go`, `internal/server/cloud_account_handlers_test.go`, `internal/server/cloud_connect.go`, `internal/server/cloud_connect_test.go`, `internal/server/cockpit_handlers.go`, `internal/server/cockpit_handlers_test.go`, `internal/server/codebase_handlers.go`, `internal/server/codebase_handlers_test.go`, `internal/server/connectors_delivery_handlers.go`, `internal/server/connectors_delivery_handlers_test.go`, `internal/server/controlplane_handlers.go`, (+42 more)
+- CLI/RPC/protocol surfaces (59): `internal/server/activity_handlers.go`, `internal/server/activity_handlers_test.go`, `internal/server/adapter_evidence_handlers.go`, `internal/server/adapter_evidence_handlers_test.go`, `internal/server/capsules_handler_test.go`, `internal/server/cloud_account_handlers.go`, `internal/server/cloud_account_handlers_test.go`, `internal/server/cloud_connect.go`, `internal/server/cloud_connect_test.go`, `internal/server/cockpit_handlers.go`, `internal/server/cockpit_handlers_test.go`, `internal/server/codebase_handlers.go`, `internal/server/codebase_handlers_test.go`, `internal/server/connectors_delivery_handlers.go`, `internal/server/connectors_delivery_handlers_test.go`, `internal/server/controlplane_handlers.go`, (+43 more)
 - Manifest authority path: `.decapod/managed/.manifest.json`
 <!-- decapod:codebase-contract:end -->
 
@@ -156,8 +161,8 @@ Inspection frames in `web/morphogenesis/workspace_substrate.js` belong to a repo
 
 ## Codebase Attestation
 
-- Repository signal fingerprint: `11c4ba9b0026fd0538ed384e30b672a0ac3c175e7bece8bc0a34a134e61b0ee6`
-- Significant implementation surfaces: `.github/` (1 files), `README.md/` (1 files), `cmd/` (3 files), `desktop/` (1 files), `go.mod/` (1 files), `go.sum/` (1 files), `internal/` (275 files), `tests/` (2 files), `web/` (74 files)
+- Repository signal fingerprint: `1ce05e55ed787e08e72a61fc82bc30d8e2b2fc2f969d4497a5fcd9dbac9a83a5`
+- Significant implementation surfaces: `.github/` (1 files), `README.md/` (1 files), `cmd/` (3 files), `desktop/` (1 files), `go.mod/` (1 files), `go.sum/` (1 files), `internal/` (276 files), `tests/` (2 files), `web/` (74 files)
 - Refreshed from the current codebase by `decapod rpc --op specs.refresh`
 <!-- decapod:codebase-attestation:end -->
 

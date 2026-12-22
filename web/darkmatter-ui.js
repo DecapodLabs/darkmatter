@@ -2750,6 +2750,695 @@ function deriveActivityFromSnapshot(snap) {
   };
 }
 
+export const WORK_INSPECTION_SCHEMA = 'darkmatter.work_inspection.v1';
+export const WORK_INTERVENTION_CATEGORIES = Object.freeze([
+  'required_authority',
+  'required_clarification',
+  'avoidable_repair',
+  'unknown_cause',
+]);
+
+function parseIsoMs(raw) {
+  if (typeof raw !== 'string' || !raw.trim()) return null;
+  const ms = Date.parse(raw);
+  return Number.isFinite(ms) ? ms : null;
+}
+
+function formatMeasuredDuration(ms) {
+  if (!Number.isFinite(ms) || ms < 0) return 'unknown';
+  if (ms < 1000) return `${Math.round(ms)}ms`;
+  const sec = ms / 1000;
+  if (sec < 60) return `${sec.toFixed(sec < 10 ? 1 : 0)}s`;
+  const min = sec / 60;
+  if (min < 60) return `${min.toFixed(1)}m`;
+  return `${(min / 60).toFixed(1)}h`;
+}
+
+function classifyHumanInterventionEvent(ev) {
+  const kind = String(ev?.kind || ev?.event_type || '').toLowerCase();
+  const payload = (ev && typeof ev.payload === 'object' && ev.payload !== null) ? ev.payload : {};
+  const cause = String(
+    payload.intervention_cause
+    || payload.cause
+    || payload.classification
+    || ev?.intervention_cause
+    || ''
+  ).toLowerCase().trim();
+
+  if (cause === 'required_authority' || cause === 'authority' || cause === 'approval' || cause === 'permission'
+    || kind.includes('authority.grant') || kind.includes('approval.grant') || kind.includes('human.authority')) {
+    return 'required_authority';
+  }
+  if (cause === 'required_clarification' || cause === 'clarification' || cause === 'ambiguity'
+    || kind.includes('clarification') || kind.includes('human.clarify')) {
+    return 'required_clarification';
+  }
+  if (cause === 'avoidable_repair' || cause === 'repeated_instruction' || cause === 'operator_repair' || cause === 'manual_rescue' || cause === 'unneeded_instruction'
+    || kind.includes('avoidable_repair') || kind.includes('repeated_instruction') || kind.includes('operator.repair') || kind.includes('human.repair') || kind.includes('human.rescue')) {
+    return 'avoidable_repair';
+  }
+  if (cause === 'unknown' || cause === 'unknown_cause' || cause === ''
+    || kind.includes('human.intervention') || kind.includes('operator.intervention') || kind.includes('intervention')) {
+    return 'unknown_cause';
+  }
+  return null;
+}
+
+function isHumanInterventionEvent(ev) {
+  const kind = String(ev?.kind || ev?.event_type || '').toLowerCase();
+  const payload = (ev && typeof ev.payload === 'object' && ev.payload !== null) ? ev.payload : {};
+  if (payload.intervention === true || payload.human_intervention === true) return true;
+  if (typeof payload.intervention_cause === 'string' && payload.intervention_cause.trim() !== '') return true;
+  return kind.includes('human.') || kind.includes('operator.') || kind.includes('intervention') || kind.includes('authority.grant') || kind.includes('approval.grant') || kind.includes('clarification');
+}
+
+function isProofApplicableAndCurrent(proof, headSha) {
+  if (!proof || typeof proof !== 'object') return false;
+  if (proof.revoked === true) return false;
+  const st = String(proof.status || '').toLowerCase();
+  const app = String(proof.applicability || '').toLowerCase();
+  const fresh = String(proof.freshness || '').toLowerCase();
+  if (st !== 'verified' && st !== 'passed' && st !== 'pass' && st !== 'ok') return false;
+  if (fresh === 'stale' || app === 'historical_stale_head' || app === 'custody_retired' || app === 'stale' || app === 'wrong_candidate' || app === 'contradicted' || app === 'unrelated' || app.startsWith('mismatched_')) {
+    return false;
+  }
+  const cand = String(proof.candidate_sha || '').trim().toLowerCase();
+  const head = String(headSha || '').trim().toLowerCase();
+  if (cand && head && cand !== head) return false;
+  return true;
+}
+
+export function projectWorkInspection(snapshot, options = {}) {
+  const snap = (snapshot && typeof snapshot === 'object') ? snapshot : {};
+  const source = (snap.source && typeof snap.source === 'object') ? snap.source : {};
+  const auth = (options.auth && typeof options.auth === 'object') ? options.auth : { mode: 'local', authorized: true, revoked: false };
+  const hostBindingInput = (options.hostBinding && typeof options.hostBinding === 'object') ? options.hostBinding : {};
+  const selectedTaskId = String(options.selectedTaskId || hostBindingInput.task_id || '').trim();
+  const selectedRevision = String(options.selectedRevision || hostBindingInput.selected_revision || source.head_sha || snap.cockpit_overview?.observation?.head_sha || '').trim();
+  const repoId = String(options.repoId || hostBindingInput.repository || source.repository || '').trim();
+
+  const invariants = Object.freeze({
+    activity_is_not_progress: true,
+    low_intervention_not_quality: true,
+    no_unsupported_spend_estimates: true,
+    no_token_rankings: true,
+    no_hidden_reasoning: true,
+    no_implied_provider_performance: true,
+    stale_or_partial_never_accepted: true,
+  });
+
+  const authRevoked = auth.revoked === true || auth.accessRevoked === true;
+  const authDenied = auth.authorized === false;
+  const allowedRepos = Array.isArray(auth.authorizedRepos) ? new Set(auth.authorizedRepos.map((r) => String(r).trim()).filter(Boolean)) : null;
+  const allowedScopes = Array.isArray(auth.authorizedScopes) ? new Set(auth.authorizedScopes.map((s) => String(s).trim()).filter(Boolean)) : null;
+  const repoUnauthorized = Boolean(allowedRepos && repoId && !allowedRepos.has(repoId));
+
+  if (authRevoked || authDenied || repoUnauthorized) {
+    return {
+      schema: WORK_INSPECTION_SCHEMA,
+      read_only: true,
+      observation_only: true,
+      grants_authority: false,
+      delegation_enabled: false,
+      authorization_scope: authRevoked ? 'revoked' : 'unauthorized',
+      access_restricted: true,
+      invariants,
+      host_binding: {
+        repository: 'restricted',
+        task_id: 'restricted',
+        agent_id: 'restricted',
+        harness: 'restricted',
+        model: 'restricted',
+        selected_revision: 'restricted',
+        authority_boundary: 'observation_only_not_delegation',
+      },
+      freshness: 'restricted',
+      coverage: {
+        status: 'restricted',
+        complete: false,
+        gaps: ['Access is revoked or unauthorized; workstream records are omitted.'],
+      },
+      totals: {
+        work_items: 0,
+        verified_complete: 0,
+        accepted_facts: 0,
+        publication_pending: 0,
+        claimed_unverified: 0,
+        stale_evidence: 0,
+        repeated_failure_no_progress: 0,
+        legitimate_waiting: 0,
+        resumed_after_crash: 0,
+        outstanding_obligations: 0,
+        interventions: {
+          required_authority: 0,
+          required_clarification: 0,
+          avoidable_repair: 0,
+          unknown_cause: 0,
+          total: 0,
+        },
+      },
+      measured_effort_and_latency: {
+        time_to_verified_completion_ms: { value: null, unit: 'ms', status: 'unknown', denominator: '0 verified items', scope: 'restricted', provenance: 'omitted_by_authorization' },
+        operator_repair_ms: { value: null, unit: 'ms', status: 'unknown', denominator: '0 avoidable repairs', scope: 'restricted', provenance: 'omitted_by_authorization' },
+        verification_latency_ms: { value: null, unit: 'ms', status: 'unknown', denominator: '0 verification runs', scope: 'restricted', provenance: 'omitted_by_authorization' },
+      },
+      low_intervention_disclaimer: 'A low human intervention count is not evidence of quality, correctness, or unattended success.',
+      items: [],
+    };
+  }
+
+  const rawFreshness = String(source.freshness || 'unknown').toLowerCase();
+  const isLiveFreshness = rawFreshness === 'live';
+  const eventCoverage = (snap.event_coverage && typeof snap.event_coverage === 'object') ? snap.event_coverage : null;
+  const coverageGaps = [];
+  if (!isLiveFreshness) {
+    coverageGaps.push(`Snapshot freshness is ${rawFreshness || 'unknown'}; recorded states are not presented as current accepted facts.`);
+  }
+  if (eventCoverage) {
+    const gapCount = Number(eventCoverage.gap_count || 0);
+    const unusable = Number(eventCoverage.unusable_rows || 0);
+    const invalid = Number(eventCoverage.invalid_payloads || 0);
+    if (gapCount > 0 || unusable > 0 || invalid > 0 || eventCoverage.older_rows_unchecked === true) {
+      coverageGaps.push(`Event coverage is partial (gaps=${gapCount}, unusable=${unusable}, invalid=${invalid}${eventCoverage.older_rows_unchecked ? ', older_rows_unchecked=true' : ''}).`);
+    }
+  }
+
+  const rawTasks = Array.isArray(snap.tasks) ? snap.tasks : [];
+  const rawProofs = Array.isArray(snap.proofs) ? snap.proofs : [];
+  const rawAgents = Array.isArray(snap.agents) ? snap.agents : [];
+  const rawWorkspaces = Array.isArray(snap.workspaces) ? snap.workspaces : [];
+  const rawEvents = [
+    ...(Array.isArray(snap.events) ? snap.events : []),
+    ...(Array.isArray(options.activityEvents) ? options.activityEvents : []),
+  ];
+
+  const isAuthorizedRecord = (rec) => {
+    if (!rec || typeof rec !== 'object') return false;
+    if (rec.authorized === false || rec.restricted === true) return false;
+    if (allowedRepos && rec.repo_id && !allowedRepos.has(String(rec.repo_id).trim())) return false;
+    if (allowedScopes && rec.scope_id && !allowedScopes.has(String(rec.scope_id).trim())) return false;
+    return true;
+  };
+
+  const tasks = rawTasks.filter(isAuthorizedRecord);
+  const proofs = rawProofs.filter(isAuthorizedRecord);
+  const agents = rawAgents.filter(isAuthorizedRecord);
+  const workspaces = rawWorkspaces.filter(isAuthorizedRecord);
+  const seenEventKeys = new Set();
+  const events = [];
+  for (const ev of rawEvents) {
+    if (!isAuthorizedRecord(ev)) continue;
+    const key = String(ev.event_id || ev.id || `${ev.seq || ''}:${ev.ts || ''}:${ev.kind || ''}:${ev.task_id || ''}`);
+    if (seenEventKeys.has(key)) continue;
+    seenEventKeys.add(key);
+    events.push(ev);
+  }
+
+  const proofsByTask = new Map();
+  for (const p of proofs) {
+    const tid = String(p.task_id || p.subject_id || '').trim();
+    if (!tid) continue;
+    if (!proofsByTask.has(tid)) proofsByTask.set(tid, []);
+    proofsByTask.get(tid).push(p);
+  }
+
+  const eventsByTask = new Map();
+  for (const ev of events) {
+    const tid = String(ev.task_id || ev.objective_ref || ev.payload?.task_id || '').trim();
+    if (!tid) continue;
+    if (!eventsByTask.has(tid)) eventsByTask.set(tid, []);
+    eventsByTask.get(tid).push(ev);
+  }
+
+  const agentById = new Map();
+  for (const a of agents) {
+    const aid = String(a.id || a.agent_id || '').trim();
+    if (aid) agentById.set(aid, a);
+  }
+
+  const wsByTask = new Map();
+  for (const ws of workspaces) {
+    const tid = String(ws.task_id || '').trim();
+    if (tid) wsByTask.set(tid, ws);
+  }
+
+  const prReadiness = snap.cockpit_overview?.pr_readiness || null;
+
+  let verifiedCompleteCount = 0;
+  let acceptedFactsCount = 0;
+  let publicationPendingCount = 0;
+  let claimedUnverifiedCount = 0;
+  let staleEvidenceCount = 0;
+  let repeatedFailureNoProgressCount = 0;
+  let legitimateWaitingCount = 0;
+  let resumedAfterCrashCount = 0;
+  let totalOutstandingObligations = 0;
+
+  const totalInterventions = {
+    required_authority: 0,
+    required_clarification: 0,
+    avoidable_repair: 0,
+    unknown_cause: 0,
+    total: 0,
+  };
+
+  let verifiedDurationSumMs = 0;
+  let verifiedDurationObservedCount = 0;
+  let operatorRepairSumMs = 0;
+  let operatorRepairObservedCount = 0;
+  let verificationLatencySumMs = 0;
+  let verificationLatencyObservedCount = 0;
+  let anyUnknownInterventionCoverage = false;
+
+  const items = tasks.map((t) => {
+    const tid = String(t.id || '').trim();
+    const taskProofs = proofsByTask.get(tid) || [];
+    const taskEvents = (eventsByTask.get(tid) || []).slice().sort((a, b) => {
+      const sa = Number(a.seq || 0);
+      const sb = Number(b.seq || 0);
+      if (sa !== sb) return sa - sb;
+      return String(a.ts || a.recorded_at || '').localeCompare(String(b.ts || b.recorded_at || ''));
+    });
+    const ws = wsByTask.get(tid) || null;
+    const assignedAgent = agentById.get(String(t.assigned_to || t.owner || '').trim()) || null;
+    const effectiveHead = String(t.candidate_sha || ws?.head_sha || selectedRevision || '').trim();
+
+    const currentValidProofs = taskProofs.filter((p) => isProofApplicableAndCurrent(p, effectiveHead));
+    const staleProofs = taskProofs.filter((p) => {
+      const app = String(p.applicability || '').toLowerCase();
+      const st = String(p.status || '').toLowerCase();
+      const fresh = String(p.freshness || '').toLowerCase();
+      return fresh === 'stale' || st === 'stale' || app === 'historical_stale_head' || app === 'custody_retired' || app.startsWith('mismatched_')
+        || (p.candidate_sha && effectiveHead && String(p.candidate_sha).toLowerCase() !== effectiveHead.toLowerCase());
+    });
+    const failedProofs = taskProofs.filter((p) => {
+      const st = String(p.status || '').toLowerCase();
+      return st === 'failed' || st === 'fail' || st === 'error';
+    });
+
+    // Repeated failures and unchanged-input loop detection
+    const failureEvents = [];
+    let unchangedInputsCount = 0;
+    let lastFailureInputKey = '';
+    let crashedCount = 0;
+    let resumedCount = 0;
+    let verifiedCheckpoints = 0;
+    let observedArtifactChanges = 0;
+    let passingChecks = currentValidProofs.length;
+    let claimedDoneObserved = t.status === 'done' || t.status === 'closed';
+    let publicationPending = String(t.publication_status || '').toLowerCase() === 'pending'
+      || String(t.publication_status || '').toLowerCase() === 'blocked'
+      || (Array.isArray(t.tags) && t.tags.some((tg) => String(tg).toLowerCase() === 'publication_pending'));
+    if (claimedDoneObserved && prReadiness && (prReadiness.publication_status === 'pending' || prReadiness.publication_status === 'blocked') && t.publication_status !== 'published') {
+      if (prReadiness.subject_id === tid || !prReadiness.subject_id) {
+        publicationPending = true;
+      }
+    }
+
+    const waitingReasons = [];
+    if (typeof t.waiting_for === 'string' && t.waiting_for.trim()) {
+      waitingReasons.push(t.waiting_for.trim());
+    }
+
+    const interventions = {
+      required_authority: [],
+      required_clarification: [],
+      avoidable_repair: [],
+      unknown_cause: [],
+    };
+
+    let itemOperatorRepairMs = 0;
+    let itemOperatorRepairMeasured = 0;
+    let itemVerificationLatencyMs = 0;
+    let itemVerificationLatencyMeasured = 0;
+    let activeAttemptMs = 0;
+    let activeAttemptMeasured = 0;
+    const attemptIds = new Set();
+
+    for (const ev of taskEvents) {
+      const kind = String(ev.kind || ev.event_type || '').toLowerCase();
+      const payload = (ev.payload && typeof ev.payload === 'object') ? ev.payload : {};
+      if (payload.attempt_id) attemptIds.add(String(payload.attempt_id));
+      if (Number.isFinite(Number(payload.active_attempt_ms)) && Number(payload.active_attempt_ms) >= 0) {
+        activeAttemptMs += Number(payload.active_attempt_ms);
+        activeAttemptMeasured += 1;
+      }
+      if (Number.isFinite(Number(payload.verification_latency_ms)) && Number(payload.verification_latency_ms) >= 0) {
+        itemVerificationLatencyMs += Number(payload.verification_latency_ms);
+        itemVerificationLatencyMeasured += 1;
+      }
+
+      if (kind.includes('claim_done') || kind === 'todo.done' || payload.claimed_done === true) {
+        claimedDoneObserved = true;
+      }
+      if (kind.includes('publication.pending') || payload.publication_status === 'pending') {
+        publicationPending = true;
+      }
+      if (kind.includes('publication.published') || payload.publication_status === 'published') {
+        publicationPending = false;
+      }
+      if (kind.includes('checkpoint') || kind.includes('validate.pass') || kind === 'todo.verify') {
+        verifiedCheckpoints += 1;
+      }
+      if (kind.includes('commit') || kind.includes('artifact') || kind.includes('diff') || payload.artifact_changed === true) {
+        observedArtifactChanges += 1;
+      }
+      if (kind.includes('crash') || payload.crashed === true) {
+        crashedCount += 1;
+      }
+      if (kind.includes('resume') || payload.resumed_from_crash === true) {
+        resumedCount += 1;
+      }
+      if (kind.includes('wait.') || kind.includes('approval.requested') || kind.includes('authority.requested') || kind.includes('escalation.submitted') || payload.waiting_for) {
+        const wReason = String(payload.waiting_for || payload.wait_reason || (kind.includes('authority') || kind.includes('approval') ? 'authority' : kind.includes('clarif') || kind.includes('escalation') ? 'clarification' : 'external_dependency'));
+        if (!waitingReasons.includes(wReason)) waitingReasons.push(wReason);
+      }
+
+      const isFailure = kind.includes('fail') || kind.includes('error') || payload.status === 'failed' || payload.outcome === 'failed';
+      if (isFailure && !kind.includes('crash')) {
+        const inputKey = String(payload.input_hash || payload.candidate_sha || payload.tree_sha || '');
+        failureEvents.push({ event_id: ev.event_id || '', kind, input_hash: inputKey, ts: ev.ts || '' });
+        if (inputKey && lastFailureInputKey && inputKey === lastFailureInputKey) {
+          unchangedInputsCount += 1;
+        }
+        lastFailureInputKey = inputKey;
+      }
+
+      if (isHumanInterventionEvent(ev)) {
+        const cat = classifyHumanInterventionEvent(ev) || 'unknown_cause';
+        const durMs = Number.isFinite(Number(payload.duration_ms)) && Number(payload.duration_ms) >= 0 ? Number(payload.duration_ms) : null;
+        interventions[cat].push({
+          event_id: String(ev.event_id || ''),
+          category: cat,
+          summary: String(ev.summary || payload.reason || kind),
+          actor: String(ev.actor || 'unknown'),
+          ts: String(ev.ts || ''),
+          duration_ms: durMs,
+          provenance: `event:${ev.event_id || ev.seq || kind}`,
+        });
+        if (cat === 'avoidable_repair' && durMs !== null) {
+          itemOperatorRepairMs += durMs;
+          itemOperatorRepairMeasured += 1;
+        }
+      }
+    }
+
+    if (unchangedInputsCount > 0) {
+      // Count includes the initial failure in the unchanged-input streak.
+      unchangedInputsCount += 1;
+    }
+
+    const totalItemInterventions = interventions.required_authority.length
+      + interventions.required_clarification.length
+      + interventions.avoidable_repair.length
+      + interventions.unknown_cause.length;
+
+    const interventionCoverage = (coverageGaps.length > 0 || interventions.unknown_cause.length > 0 || t.intervention_coverage === 'partial' || t.intervention_coverage === 'unknown')
+      ? (t.intervention_coverage === 'unknown' ? 'unknown' : 'partial')
+      : 'complete';
+    if (interventionCoverage !== 'complete') anyUnknownInterventionCoverage = true;
+
+    const crashedAndResumed = crashedCount > 0 && resumedCount > 0;
+    const hasIndependentProgress = verifiedCheckpoints > 0 || observedArtifactChanges > 0 || passingChecks > 0;
+    const isLegitimateWaiting = waitingReasons.length > 0 && unchangedInputsCount === 0 && interventions.avoidable_repair.length === 0;
+
+    // Outstanding obligations
+    const obligations = [];
+    if (publicationPending) {
+      obligations.push({ code: 'publication_pending', label: 'Publication remains pending; claimed completion is not accepted.' });
+    }
+    if (currentValidProofs.length === 0 && (claimedDoneObserved || t.verification_state !== 'verified')) {
+      obligations.push({ code: 'missing_current_proof', label: 'Current revision lacks an applicable verified proof receipt.' });
+    }
+    if (staleProofs.length > 0 && currentValidProofs.length === 0) {
+      obligations.push({ code: 'stale_proof', label: 'Recorded proof is stale or bound to a prior revision.' });
+    }
+    if (failedProofs.length > 0 || unchangedInputsCount >= 2) {
+      obligations.push({ code: 'unresolved_failure', label: unchangedInputsCount >= 2 ? 'Repeated failure without changed inputs requires root-cause change.' : 'Failed verification check remains unresolved.' });
+    }
+    if (Array.isArray(t.depends_on) && t.depends_on.length > 0) {
+      obligations.push({ code: 'upstream_dependencies', label: `Depends on ${t.depends_on.length} upstream item(s).` });
+    }
+    if (waitingReasons.length > 0) {
+      obligations.push({ code: 'awaiting_external_gate', label: `Waiting on ${waitingReasons.join(', ')}.` });
+    }
+    if (!isLiveFreshness) {
+      obligations.push({ code: 'stale_snapshot', label: `Snapshot freshness is ${rawFreshness}; refresh required before accepting state.` });
+    }
+
+    // Verified outcome classification (fail-closed: never accept stale/partial/pending)
+    let verifiedOutcome = 'in_progress';
+    const hasVerifiedProof = currentValidProofs.length > 0 || (t.verification_state === 'verified' && staleProofs.length === 0 && failedProofs.length === 0);
+    if (!isLiveFreshness || (staleProofs.length > 0 && currentValidProofs.length === 0)) {
+      verifiedOutcome = 'stale_evidence';
+    } else if (claimedDoneObserved && publicationPending) {
+      verifiedOutcome = 'publication_pending';
+    } else if (claimedDoneObserved && hasVerifiedProof && !publicationPending && obligations.length === 0) {
+      verifiedOutcome = 'verified_complete';
+    } else if (claimedDoneObserved && !hasVerifiedProof) {
+      verifiedOutcome = 'claimed_unverified';
+    } else if (unchangedInputsCount >= 2) {
+      verifiedOutcome = 'failed_no_progress';
+    } else if (isLegitimateWaiting) {
+      verifiedOutcome = 'waiting_legitimate';
+    } else if (crashedAndResumed) {
+      verifiedOutcome = 'resumed_in_progress';
+    } else if (t.status === 'blocked') {
+      verifiedOutcome = 'blocked';
+    } else if (t.status === 'open') {
+      verifiedOutcome = 'open';
+    }
+
+    const acceptedFact = verifiedOutcome === 'verified_complete' && isLiveFreshness && coverageGaps.length === 0;
+
+    // Time to verified completion (measured ONLY when verified_complete with observed timestamps)
+    const startedMs = parseIsoMs(t.started_at || t.created_at || (taskEvents[0]?.ts || ''));
+    const verifiedAtIso = currentValidProofs[0]?.recorded_at || t.verified_at || '';
+    const verifiedMs = parseIsoMs(verifiedAtIso);
+    let timeToVerified = {
+      value_ms: null,
+      status: verifiedOutcome === 'verified_complete' ? 'unknown' : 'not_verified',
+      denominator: '1 work item',
+      scope: `task:${tid}`,
+      provenance: verifiedOutcome === 'verified_complete' ? 'missing_start_or_verified_timestamp' : `outcome:${verifiedOutcome}`,
+    };
+    if (verifiedOutcome === 'verified_complete' && startedMs !== null && verifiedMs !== null && verifiedMs >= startedMs) {
+      const elapsed = verifiedMs - startedMs;
+      timeToVerified = {
+        value_ms: elapsed,
+        status: 'observed',
+        denominator: '1 verified work item',
+        scope: `task:${tid}`,
+        provenance: currentValidProofs[0]?.id ? `proof:${currentValidProofs[0].id}` : `task:${tid}:timestamps`,
+      };
+      verifiedDurationSumMs += elapsed;
+      verifiedDurationObservedCount += 1;
+    }
+
+    // Aggregate totals
+    if (verifiedOutcome === 'verified_complete') verifiedCompleteCount += 1;
+    if (acceptedFact) acceptedFactsCount += 1;
+    if (verifiedOutcome === 'publication_pending') publicationPendingCount += 1;
+    if (verifiedOutcome === 'claimed_unverified') claimedUnverifiedCount += 1;
+    if (verifiedOutcome === 'stale_evidence') staleEvidenceCount += 1;
+    if (unchangedInputsCount >= 2) repeatedFailureNoProgressCount += 1;
+    if (isLegitimateWaiting) legitimateWaitingCount += 1;
+    if (crashedAndResumed) resumedAfterCrashCount += 1;
+    totalOutstandingObligations += obligations.length;
+
+    totalInterventions.required_authority += interventions.required_authority.length;
+    totalInterventions.required_clarification += interventions.required_clarification.length;
+    totalInterventions.avoidable_repair += interventions.avoidable_repair.length;
+    totalInterventions.unknown_cause += interventions.unknown_cause.length;
+    totalInterventions.total += totalItemInterventions;
+
+    if (itemOperatorRepairMeasured > 0) {
+      operatorRepairSumMs += itemOperatorRepairMs;
+      operatorRepairObservedCount += itemOperatorRepairMeasured;
+    }
+    if (itemVerificationLatencyMeasured > 0) {
+      verificationLatencySumMs += itemVerificationLatencyMs;
+      verificationLatencyObservedCount += itemVerificationLatencyMeasured;
+    }
+
+    const itemHarness = String(t.harness || assignedAgent?.harness || assignedAgent?.runtime_family || hostBindingInput.harness || 'unknown').trim() || 'unknown';
+    const itemModel = String(t.model || assignedAgent?.model || hostBindingInput.model || 'unknown').trim() || 'unknown';
+
+    return {
+      task_id: tid,
+      title: String(t.title || tid),
+      status: String(t.status || 'unknown'),
+      verified_outcome: verifiedOutcome,
+      accepted_fact: acceptedFact,
+      time_to_verified_completion: timeToVerified,
+      outstanding_obligations: obligations,
+      independent_progress: {
+        verified_checkpoints: verifiedCheckpoints,
+        observed_artifact_changes: observedArtifactChanges,
+        passing_checks: passingChecks,
+        crashed_and_resumed: crashedAndResumed,
+        crashed_count: crashedCount,
+        resumed_count: resumedCount,
+        has_independent_progress: hasIndependentProgress,
+        raw_event_count: taskEvents.length,
+        provenance: taskEvents.length > 0 ? `events:${taskEvents.length}` : 'task_snapshot_only',
+      },
+      repeated_failures: {
+        total_failures: failureEvents.length + failedProofs.length,
+        unchanged_inputs_count: unchangedInputsCount,
+        no_progress_loop: unchangedInputsCount >= 2,
+      },
+      legitimate_waiting: {
+        active: isLegitimateWaiting,
+        reasons: waitingReasons,
+      },
+      human_interventions: {
+        required_authority: interventions.required_authority.length,
+        required_clarification: interventions.required_clarification.length,
+        avoidable_repair: interventions.avoidable_repair.length,
+        unknown_cause: interventions.unknown_cause.length,
+        total: totalItemInterventions,
+        coverage: interventionCoverage,
+        records: [
+          ...interventions.required_authority,
+          ...interventions.required_clarification,
+          ...interventions.avoidable_repair,
+          ...interventions.unknown_cause,
+        ],
+      },
+      measured_effort_and_latency: {
+        active_attempt_ms: activeAttemptMeasured > 0
+          ? { value: activeAttemptMs, unit: 'ms', status: 'observed', denominator: `${activeAttemptMeasured} measured event(s)`, scope: `task:${tid}`, provenance: 'recorded_attempt_events' }
+          : { value: null, unit: 'ms', status: 'unknown', denominator: `task:${tid}`, scope: `task:${tid}`, provenance: 'not_recorded' },
+        operator_repair_ms: itemOperatorRepairMeasured > 0
+          ? { value: itemOperatorRepairMs, unit: 'ms', status: 'observed', denominator: `${itemOperatorRepairMeasured} avoidable repair(s)`, scope: `task:${tid}`, provenance: 'recorded_intervention_events' }
+          : { value: null, unit: 'ms', status: 'unknown', denominator: `${interventions.avoidable_repair.length} avoidable repair(s)`, scope: `task:${tid}`, provenance: 'not_recorded' },
+        verification_latency_ms: itemVerificationLatencyMeasured > 0
+          ? { value: itemVerificationLatencyMs, unit: 'ms', status: 'observed', denominator: `${itemVerificationLatencyMeasured} verification run(s)`, scope: `task:${tid}`, provenance: 'recorded_verification_events' }
+          : { value: null, unit: 'ms', status: 'unknown', denominator: `${taskProofs.length} proof record(s)`, scope: `task:${tid}`, provenance: 'not_recorded' },
+        attempt_count: {
+          value: attemptIds.size > 0 ? attemptIds.size : null,
+          unit: 'attempts',
+          status: attemptIds.size > 0 ? 'observed' : 'unknown',
+          denominator: '1 work item',
+          scope: `task:${tid}`,
+          provenance: attemptIds.size > 0 ? 'recorded_attempt_ids' : 'not_recorded',
+        },
+      },
+      host_binding: {
+        repository: repoId || 'unknown',
+        task_id: tid,
+        agent_id: String(t.assigned_to || t.owner || 'unknown'),
+        harness: itemHarness,
+        model: itemModel,
+        selected_revision: effectiveHead || 'unknown',
+        authority_boundary: 'observation_only_not_delegation',
+      },
+    };
+  });
+
+  const focusedItem = items.find((it) => it.task_id === selectedTaskId) || items[0] || null;
+  const hostBinding = {
+    repository: repoId || focusedItem?.host_binding?.repository || 'unknown',
+    task_id: selectedTaskId || focusedItem?.task_id || 'none',
+    agent_id: String(hostBindingInput.agent_id || focusedItem?.host_binding?.agent_id || agents[0]?.id || 'unknown'),
+    harness: String(hostBindingInput.harness || focusedItem?.host_binding?.harness || agents[0]?.harness || 'unknown'),
+    model: String(hostBindingInput.model || focusedItem?.host_binding?.model || agents[0]?.model || 'unknown'),
+    selected_revision: selectedRevision || focusedItem?.host_binding?.selected_revision || 'unknown',
+    authority_boundary: 'observation_only_not_delegation',
+  };
+
+  if (anyUnknownInterventionCoverage) {
+    coverageGaps.push('One or more work items have partial or unknown human intervention cause coverage.');
+  }
+
+  return {
+    schema: WORK_INSPECTION_SCHEMA,
+    read_only: true,
+    observation_only: true,
+    grants_authority: false,
+    delegation_enabled: false,
+    authorization_scope: auth.mode === 'hosted' ? 'authorized_hosted' : 'local_free',
+    access_restricted: false,
+    invariants,
+    host_binding: hostBinding,
+    freshness: rawFreshness || 'unknown',
+    coverage: {
+      status: coverageGaps.length === 0 ? 'complete' : 'partial',
+      complete: coverageGaps.length === 0,
+      gaps: coverageGaps,
+    },
+    totals: {
+      work_items: items.length,
+      verified_complete: verifiedCompleteCount,
+      accepted_facts: acceptedFactsCount,
+      publication_pending: publicationPendingCount,
+      claimed_unverified: claimedUnverifiedCount,
+      stale_evidence: staleEvidenceCount,
+      repeated_failure_no_progress: repeatedFailureNoProgressCount,
+      legitimate_waiting: legitimateWaitingCount,
+      resumed_after_crash: resumedAfterCrashCount,
+      outstanding_obligations: totalOutstandingObligations,
+      interventions: totalInterventions,
+    },
+    measured_effort_and_latency: {
+      time_to_verified_completion_ms: verifiedDurationObservedCount > 0
+        ? {
+            value: Math.round(verifiedDurationSumMs / verifiedDurationObservedCount),
+            unit: 'ms',
+            status: 'observed',
+            denominator: `${verifiedDurationObservedCount}/${verifiedCompleteCount} verified item(s)`,
+            scope: repoId || 'active_workspace',
+            provenance: 'observed_task_and_proof_timestamps',
+          }
+        : {
+            value: null,
+            unit: 'ms',
+            status: 'unknown',
+            denominator: `0/${items.length} work item(s)`,
+            scope: repoId || 'active_workspace',
+            provenance: 'not_observed',
+          },
+      operator_repair_ms: operatorRepairObservedCount > 0
+        ? {
+            value: operatorRepairSumMs,
+            unit: 'ms',
+            status: 'observed',
+            denominator: `${operatorRepairObservedCount}/${totalInterventions.avoidable_repair} avoidable repair(s)`,
+            scope: repoId || 'active_workspace',
+            provenance: 'observed_intervention_events',
+          }
+        : {
+            value: null,
+            unit: 'ms',
+            status: 'unknown',
+            denominator: `0/${totalInterventions.avoidable_repair} avoidable repair(s)`,
+            scope: repoId || 'active_workspace',
+            provenance: 'not_recorded',
+          },
+      verification_latency_ms: verificationLatencyObservedCount > 0
+        ? {
+            value: Math.round(verificationLatencySumMs / verificationLatencyObservedCount),
+            unit: 'ms',
+            status: 'observed',
+            denominator: `${verificationLatencyObservedCount} verification run(s)`,
+            scope: repoId || 'active_workspace',
+            provenance: 'observed_verification_events',
+          }
+        : {
+            value: null,
+            unit: 'ms',
+            status: 'unknown',
+            denominator: '0 verification run(s)',
+            scope: repoId || 'active_workspace',
+            provenance: 'not_recorded',
+          },
+    },
+    low_intervention_disclaimer: 'A low human intervention count is not evidence of quality, correctness, or unattended success.',
+    items,
+  };
+}
+
 export function mountDarkmatter(container, options = {}) {
   if (!container) {
     throw new Error('Darkmatter.mount requires a target container element');
@@ -9940,8 +10629,106 @@ export function mountDarkmatter(container, options = {}) {
     workspaceNode.appendChild(scroll);
   }
 
+  function renderWorkInspectionStrip(workspaceNode, inspection) {
+    if (!inspection) return;
+    const panel = createEl(doc, 'section', 'dm-work-inspection');
+    panel.setAttribute('data-work-inspection', 'true');
+    panel.setAttribute('data-read-only', 'true');
+    panel.setAttribute('data-authority-boundary', inspection.host_binding?.authority_boundary || 'observation_only_not_delegation');
+    panel.setAttribute('aria-label', 'Work progress and human intervention inspection');
+
+    const hb = inspection.host_binding || {};
+    const bindingRow = createEl(doc, 'div', 'dm-work-inspection-binding');
+    bindingRow.setAttribute('data-work-host-binding', 'true');
+    bindingRow.appendChild(createEl(doc, 'span', 'dm-badge dm-badge--neutral', `Repo: ${hb.repository || 'unknown'}`));
+    bindingRow.appendChild(createEl(doc, 'span', 'dm-badge dm-badge--neutral', `Task: ${hb.task_id || 'none'}`));
+    bindingRow.appendChild(createEl(doc, 'span', 'dm-badge dm-badge--neutral', `Agent: ${hb.agent_id || 'unknown'}`));
+    bindingRow.appendChild(createEl(doc, 'span', 'dm-badge dm-badge--neutral', `Harness/Model: ${hb.harness || 'unknown'} / ${hb.model || 'unknown'}`));
+    bindingRow.appendChild(createEl(doc, 'span', 'dm-badge dm-badge--neutral', `Rev: ${truncateText(hb.selected_revision || 'unknown', 12)}`));
+    bindingRow.appendChild(createEl(doc, 'span', 'dm-badge dm-badge--amber', 'Observation only (not delegation or authority)'));
+    panel.appendChild(bindingRow);
+
+    if (inspection.access_restricted) {
+      const restricted = createEl(doc, 'div', 'dm-work-inspection-notice dm-work-inspection-notice--warn', 'Access restricted or revoked: work progress and intervention metrics are omitted.');
+      restricted.setAttribute('data-work-access-restricted', 'true');
+      panel.appendChild(restricted);
+      workspaceNode.appendChild(panel);
+      return;
+    }
+
+    if (!inspection.coverage?.complete && Array.isArray(inspection.coverage?.gaps) && inspection.coverage.gaps.length > 0) {
+      const warn = createEl(doc, 'div', 'dm-work-inspection-notice dm-work-inspection-notice--warn', inspection.coverage.gaps.join(' '));
+      warn.setAttribute('data-work-coverage-warning', 'true');
+      panel.appendChild(warn);
+    }
+
+    const totals = inspection.totals || {};
+    const iv = totals.interventions || {};
+    const grid = createEl(doc, 'div', 'dm-work-inspection-grid');
+
+    const addMetric = (attr, label, value, detail, tone = 'neutral') => {
+      const card = createEl(doc, 'div', 'dm-work-inspection-card');
+      card.setAttribute('data-work-metric', attr);
+      card.appendChild(createEl(doc, 'div', 'dm-work-inspection-label', label));
+      card.appendChild(createEl(doc, 'div', 'dm-work-inspection-value dm-work-inspection-value--' + tone, String(value)));
+      if (detail) card.appendChild(createEl(doc, 'div', 'dm-work-inspection-detail', detail));
+      grid.appendChild(card);
+    };
+
+    const ttv = inspection.measured_effort_and_latency?.time_to_verified_completion_ms;
+    const ttvText = ttv && ttv.status === 'observed' ? formatMeasuredDuration(ttv.value) : 'unknown';
+    addMetric(
+      'verified_outcome',
+      'Verified Outcomes',
+      `${totals.verified_complete || 0}/${totals.work_items || 0}`,
+      `Accepted facts: ${totals.accepted_facts || 0} | Avg time to verified: ${ttvText} (${ttv?.denominator || 'unknown'}, ${ttv?.provenance || 'unknown'})`,
+      (totals.accepted_facts || 0) > 0 ? 'emerald' : 'neutral',
+    );
+
+    addMetric(
+      'obligations_and_friction',
+      'Obligations & Friction',
+      `${totals.outstanding_obligations || 0} obligations`,
+      `Pub pending: ${totals.publication_pending || 0} | Repeated unchanged failure: ${totals.repeated_failure_no_progress || 0} | Legitimate waiting: ${totals.legitimate_waiting || 0} | Resumed: ${totals.resumed_after_crash || 0}`,
+      (totals.repeated_failure_no_progress || 0) > 0 || (totals.publication_pending || 0) > 0 ? 'amber' : 'neutral',
+    );
+
+    addMetric(
+      'human_interventions',
+      'Human Interventions',
+      `${iv.avoidable_repair || 0} avoidable / ${iv.required_authority || 0} authority`,
+      `Clarification: ${iv.required_clarification || 0} | Unknown cause: ${iv.unknown_cause || 0} | Coverage: ${inspection.coverage?.status || 'unknown'}`,
+      (iv.avoidable_repair || 0) > 0 ? 'rose' : 'neutral',
+    );
+
+    const repair = inspection.measured_effort_and_latency?.operator_repair_ms;
+    const verLat = inspection.measured_effort_and_latency?.verification_latency_ms;
+    addMetric(
+      'measured_effort_latency',
+      'Measured Effort & Latency',
+      repair && repair.status === 'observed' ? `Repair ${formatMeasuredDuration(repair.value)}` : 'Repair: unknown',
+      `Repair denom: ${repair?.denominator || 'unknown'} (${repair?.provenance || 'unknown'}) | Verify latency: ${verLat && verLat.status === 'observed' ? formatMeasuredDuration(verLat.value) : 'unknown'} (${verLat?.denominator || 'unknown'})`,
+      'neutral',
+    );
+
+    panel.appendChild(grid);
+    const disclaimer = createEl(doc, 'div', 'dm-work-inspection-disclaimer', inspection.low_intervention_disclaimer || 'A low human intervention count is not evidence of quality.');
+    disclaimer.setAttribute('data-work-low-intervention-disclaimer', 'true');
+    panel.appendChild(disclaimer);
+    workspaceNode.appendChild(panel);
+  }
+
   function renderWorkLens(workspaceNode) {
     const snap = state.snapshot;
+    const inspection = projectWorkInspection(snap, {
+      activityEvents: state.activityEvents,
+      repoId: state.selectedRepoId || snap.source?.repository || '',
+      selectedTaskId: state.selectedTaskId || '',
+      selectedRevision: snap.source?.head_sha || snap.cockpit_overview?.observation?.head_sha || '',
+      auth: options.workInspectionAuth || (state.remoteAuthError ? { mode: 'hosted', authorized: false, revoked: true } : { mode: 'local', authorized: true }),
+      hostBinding: options.hostBinding || null,
+    });
+    const inspectionByTaskId = new Map(inspection.items.map((it) => [it.task_id, it]));
 
     const sub = createEl(doc, 'div', 'dm-subbar');
     const left = createEl(doc, 'div', 'dm-subbar-group');
@@ -9977,6 +10764,11 @@ export function mountDarkmatter(container, options = {}) {
     }
     sub.appendChild(right);
     workspaceNode.appendChild(sub);
+    renderWorkInspectionStrip(workspaceNode, inspection);
+
+    if (inspection.access_restricted) {
+      return;
+    }
 
     const tasks = snap.tasks.filter((t) => {
       if (state.workVerifyFilter === 'verified' && t.verification_state !== 'verified') return false;
@@ -10118,12 +10910,28 @@ export function mountDarkmatter(container, options = {}) {
         card.appendChild(createEl(doc, 'div', 'dm-task-title', t.title));
 
         const tags = createEl(doc, 'div', 'dm-task-tags');
-        if ((t.status === 'done' || t.status === 'closed') && t.verification_state !== 'verified') {
+        const workItem = inspectionByTaskId.get(t.id) || null;
+        if (workItem?.verified_outcome === 'publication_pending') {
+          tags.appendChild(createEl(doc, 'span', 'dm-badge dm-badge--amber', 'Publication Pending'));
+        } else if ((t.status === 'done' || t.status === 'closed') && t.verification_state !== 'verified') {
           tags.appendChild(createEl(doc, 'span', 'dm-badge dm-badge--amber', '! Claimed-Only'));
+        } else if (workItem?.repeated_failures?.no_progress_loop) {
+          tags.appendChild(createEl(doc, 'span', 'dm-badge dm-badge--rose', 'Repeated Failure (Unchanged Inputs)'));
+        } else if (workItem?.legitimate_waiting?.active) {
+          tags.appendChild(createEl(doc, 'span', 'dm-badge dm-badge--neutral', `Waiting (${workItem.legitimate_waiting.reasons.join(', ')})`));
         } else if (t.status === 'blocked') {
           tags.appendChild(createEl(doc, 'span', 'dm-badge dm-badge--rose', '✕ Blocked'));
         } else if (t.verification_state === 'verified') {
           tags.appendChild(createEl(doc, 'span', 'dm-badge dm-badge--' + verifiedTone, verifiedText));
+        }
+        if (workItem?.independent_progress?.crashed_and_resumed) {
+          tags.appendChild(createEl(doc, 'span', 'dm-badge dm-badge--neutral', 'Resumed After Crash'));
+        }
+        if ((workItem?.human_interventions?.avoidable_repair || 0) > 0) {
+          tags.appendChild(createEl(doc, 'span', 'dm-badge dm-badge--rose', `Avoidable Repair: ${workItem.human_interventions.avoidable_repair}`));
+        }
+        if ((workItem?.human_interventions?.required_authority || 0) > 0) {
+          tags.appendChild(createEl(doc, 'span', 'dm-badge dm-badge--neutral', `Required Authority: ${workItem.human_interventions.required_authority}`));
         }
         if (t.lease_state === 'active') {
           tags.appendChild(createEl(doc, 'span', 'dm-badge dm-badge--' + verifiedTone, currentView ? 'Active Lease' : 'Lease active in snapshot'));
@@ -17467,6 +18275,9 @@ if (typeof globalThis !== 'undefined') {
     VERSION,
     DESIGN_SYSTEM_CONTRACT,
     SEMANTIC_STATUS_TOKENS,
+    WORK_INSPECTION_SCHEMA,
+    WORK_INTERVENTION_CATEGORIES,
+    projectWorkInspection,
     classifySemanticStatus,
     createSemanticBadge,
     renderStatePanel,
