@@ -1,8 +1,7 @@
 {
   "schema_version": "1.0.0",
   "baseline": {
-    "accepted_commit": "f064b596699ffbbcebcc39034046b272c89d37ba",
-    "release": "v5.2.10",
+    "accepted_commit": "23057ce67729a26f6c725f4959376401c206f559",
     "unresolved": {
       "claim:claim-47-replay": {
         "falsifier": "Fails if any unit/DOM/keyboard test in web/morphogenesis/workspace_trajectory_replay_47.test.mjs, web/morphogenesis/shared_release_conformance.test.mjs, or web/darkmatter-ui.test.mjs fails.",
@@ -36,59 +35,31 @@
     }
   },
   "change": {
-    "id": "change_01MAFW6G6DNB4XMW7DJY64TZJQ",
-    "base_commit": "f064b596699ffbbcebcc39034046b272c89d37ba",
+    "id": "change_01MAJDKGDZZZBW4HA87R21NE53",
+    "base_commit": "23057ce67729a26f6c725f4959376401c206f559",
     "target_base": "origin/main"
   },
   "claims": {
-    "claim-auth-80": {
-      "statement": "Server/kernel remote view boundaries enforce principal-scoped activeProvider on /api/manifold/source-revision and single-repo observation routes, reject unauthorized/expired/revoked tokens and POST delegation/mutations, separate ownership from permitted actions, and prevent restricted repo/relationship leakage across search, graph, export, and history.",
-      "falsifier": "TestAuthorizedOwnershipContextAndSpatialDelegationQualification in internal/server/ownership_delegation_80_test.go fails or leaks restricted repo/relationship data across principals.",
-      "status": "supported",
-      "proof_refs": [
-        "internal/server/ownership_delegation_80_test.go"
-      ]
+    "claim-130-cross-harness": {
+      "statement": "Authorized opt-in GET /api/v1/sessions/cross-harness (gated by ZeroSecretGate and live server-side auth/repo/account/revocation enforcement) and dual chronological + expandable causal waterfall inspection inside Work/Trajectory reconcile Pincher/Amnion/Decapod projections across two real harness shapes and a 25,000-event virtualized slice, distinguish observed/estimated/unknown/stale time/tokens/cost (included vs metered vs list-equivalent, never equating unknown with zero), separate execution activity from Decapod verification/eligible candidate and source gaps from authority gaps, and pass all duplicate/lost/late/unbound/revision-mismatch/offline/wrong-account/revoked/XSS/cycle/secret negative controls.",
+      "falsifier": "Any failure in go test ./internal/server/... ./internal/eval/..., node --test web/darkmatter-ui.test.mjs, or web/morphogenesis/*.test.mjs, or any leak of raw conversations/hidden reasoning/secrets/revoked records or unknown-as-zero coercion.",
+      "status": "open"
     },
-    "claim-work-113": {
-      "statement": "Existing Work view in web/darkmatter-ui.js surfaces verified outcome, time to verified completion, outstanding obligations, independent progress, repeated unchanged-input failures, legitimate waiting, classified human interventions, measured effort/latency with denominators/scope/provenance, and observation-only host binding across all 6 synthetic replay cases and stale/partial/unauthorized controls.",
-      "falsifier": "Any of the 6 replay cases or stale/partial/unauthorized controls in web/darkmatter-ui.test.mjs fails or presents stale/partial/unauthorized records as accepted facts.",
-      "status": "supported",
-      "proof_refs": [
-        "web/darkmatter-ui.test.mjs"
-      ]
+    "claim-obsidian-vermilion-art": {
+      "statement": "Darkmatter converges Decapod Labs' restrained obsidian (#070709/#09090b/#101013), 1px structural hairline (rgba(255,255,255,0.08)), restrained Precision Vermilion (#E0442B/#F05B37) datum accents, Geist/Geist Mono editorial telemetry hierarchy, and an embedded optimized obsidian fluted relief backdrop plate behind empty/welcome chrome while preserving 100% of estate-scale graph fidelity, existing controls, WCAG AA contrast invariants, balanced CSS braces, and zero U+2014 em-dashes.",
+      "falsifier": "Any CSS craft/contrast/brace/em-dash/embed regression in web/darkmatter-ui.test.mjs or web/morphogenesis/*.test.mjs, CSP violation, or removal/degradation of estate graph nodes or controls.",
+      "status": "open"
     }
   },
   "checkpoints": [
     {
-      "id": "chk-113-80",
-      "summary": "Implement #113 Work view progress and avoidable human intervention inspection (6 synthetic replay cases + stale/partial/unauthorized controls) and #80 live server/kernel grant enforcement qualification.",
-      "input_digest": "sha256:391c42eb29ad1123f5083137016d54e222b031121bd95827ff2f11b20b844993",
-      "proof_refs": [
-        "internal/server/ownership_delegation_80_test.go",
-        "web/darkmatter-ui.test.mjs"
-      ]
-    },
-    {
-      "id": "chk-113-80-approved",
-      "summary": "Checkpoint approved governed plan and verified #113 + #80 implementation.",
-      "input_digest": "sha256:59de42db3f860ff51e3187129894157a9d5b3b6db7e3f24eca56cacbf58965a8",
-      "proof_refs": [
-        "internal/server/ownership_delegation_80_test.go",
-        "web/darkmatter-ui.test.mjs"
-      ]
-    },
-    {
-      "id": "chk-113-80-final",
-      "summary": "Final checkpoint for #113 Work view progress/intervention inspection (6 synthetic replay cases + stale/partial/unauthorized controls) and #80 live server grant enforcement qualification.",
-      "input_digest": "sha256:5011e6c1219fffa99e6f494c7a37cefd79a0737a2110d37610a5fb6e0b0b2cb3",
-      "proof_refs": [
-        "internal/server/ownership_delegation_80_test.go",
-        "web/darkmatter-ui.test.mjs"
-      ]
+      "id": "chk-130-art-v1",
+      "summary": "Implement cross-harness execution inspection (#130) and obsidian-vermilion art convergence with embedded relief plate, tests, and living spec updates",
+      "input_digest": "sha256:edb19431b1a53e8594edfd4b1925481e71d194baa2e386dd0cf846cf8b2815b6"
     }
   ],
   "intents": {
-    "intent:change_01MAFW6G6DNB4XMW7DJY64TZJQ": {
+    "intent:change_01MAJDKGDZZZBW4HA87R21NE53": {
       "acceptance_criteria": [],
       "assumptions": [],
       "boundaries": [
@@ -98,14 +69,14 @@
         "root"
       ],
       "created_sequence": 1,
-      "id": "intent:change_01MAFW6G6DNB4XMW7DJY64TZJQ",
+      "id": "intent:change_01MAJDKGDZZZBW4HA87R21NE53",
       "instruction_origin": {
         "source_ref": "caller:unverified"
       },
       "out_of_scope": [],
       "proof_requirements": [],
-      "raw_intent": "Inspect avoidable human intervention and verified progress in Work view (#113) and qualify authorized ownership context and spatial delegation (#80)",
-      "refined_intent": "Inspect avoidable human intervention and verified progress in Work view (#113) and qualify authorized ownership context and spatial delegation (#80)",
+      "raw_intent": "Implement cross-harness execution inspection (#130) and obsidian-vermilion art direction convergence",
+      "refined_intent": "Implement cross-harness execution inspection (#130) and obsidian-vermilion art direction convergence",
       "status": "refined",
       "updated_sequence": 3
     }
@@ -118,7 +89,7 @@
       },
       "deferred_questions": [],
       "human_questions": [],
-      "intent": "Inspect avoidable human intervention and verified progress in Work view (#113) and qualify authorized ownership context and spatial delegation (#80)",
+      "intent": "Deliver authorized, opt-in cross-harness session execution inspection (#130) inside Darkmatter's existing Work/Trajectory shell with ZeroSecretGate, live auth/repo/consent enforcement, dual chronological + causal waterfall views, observed/estimated/unknown/stale time/token/cost separation, strict activity-vs-verification separation, 25k-event virtualization and negative controls, while converging Decapod Labs' restrained obsidian-and-vermilion architectural art direction cleanly into Darkmatter without degrading estate-scale graph fidelity or controls.",
       "phases": [],
       "proof_hooks": [
         "decapod validate"
@@ -128,80 +99,71 @@
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/ARCHITECTURE.md",
-          "reason": "Documented projectWorkInspection in web/darkmatter-ui.js and principal-scoped activeProvider plus route scope hardening in internal/server.",
-          "reviewed_code_fingerprint": "1ce05e55ed787e08e72a61fc82bc30d8e2b2fc2f969d4497a5fcd9dbac9a83a5",
-          "reviewed_diff_fingerprint": "558e32b4a47ef7cd8afab19eedf633b7586f5d92ead01ba403302ebcc6083453",
-          "spec_material_hash": "a1a1ee946b8f294de1bb486685e2f9044db8ec215e6ec8041dca9abe50ae0c03"
+          "reason": "Documented cross_harness_handlers, ZeroSecretGate/RemoteView wiring, 25k scale budget, Work/Trajectory dual view, and obsidian-vermilion CSS/embedded plate architecture.",
+          "reviewed_code_fingerprint": "941432a170c1846289804372ba2af634149d8d52d6ef77abf8f9443d41d88c31",
+          "reviewed_diff_fingerprint": "ff79ad21d4ccadf80d4e118cf7cc10a907963397569f1d909a5db97f2999dfb9",
+          "spec_material_hash": "083bde997e36925a163765db61c7d6ec2c83067b0495d7a0c4dc88be47753e4f"
         },
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/INTERFACES.md",
-          "reason": "Documented WORK_INSPECTION_SCHEMA, projectWorkInspection exports, and #80 live server qualification endpoints.",
-          "reviewed_code_fingerprint": "1ce05e55ed787e08e72a61fc82bc30d8e2b2fc2f969d4497a5fcd9dbac9a83a5",
-          "reviewed_diff_fingerprint": "558e32b4a47ef7cd8afab19eedf633b7586f5d92ead01ba403302ebcc6083453",
-          "spec_material_hash": "bb15ee410112d25ff72237e196ba7d41bffff499006f5343b7fd1145c4bb1a46"
+          "reason": "Documented GET /api/v1/sessions/cross-harness, JS/DOM projection & Work execution contracts, /assets/obsidian-fluted-plate.jpg, and test qualification.",
+          "reviewed_code_fingerprint": "941432a170c1846289804372ba2af634149d8d52d6ef77abf8f9443d41d88c31",
+          "reviewed_diff_fingerprint": "ff79ad21d4ccadf80d4e118cf7cc10a907963397569f1d909a5db97f2999dfb9",
+          "spec_material_hash": "992a696f71e29148d0173f388d9e1f3388d30f7f30d5e87498aabb74b1697d9d"
         },
         {
           "disposition": "unchanged_with_reason",
           "path": ".decapod/managed/specs/OPERATIONS.md",
-          "reason": "No operational deployment or runbook topology changes in #113 or #80.",
-          "reviewed_code_fingerprint": "1ce05e55ed787e08e72a61fc82bc30d8e2b2fc2f969d4497a5fcd9dbac9a83a5",
-          "reviewed_diff_fingerprint": "558e32b4a47ef7cd8afab19eedf633b7586f5d92ead01ba403302ebcc6083453",
+          "reason": "No new daemon, collector, or operational runtime dependency was introduced; cross-harness inspection runs strictly on demand and read-only.",
+          "reviewed_code_fingerprint": "941432a170c1846289804372ba2af634149d8d52d6ef77abf8f9443d41d88c31",
+          "reviewed_diff_fingerprint": "ff79ad21d4ccadf80d4e118cf7cc10a907963397569f1d909a5db97f2999dfb9",
           "spec_material_hash": "a9fd4bd257fef8cd8c7c75f10822591366179c2c3541fb51770b1e478979acd0"
         },
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/SECURITY.md",
-          "reason": "Documented fail-closed server grant enforcement, restricted relationship confidentiality, and read-only zero-leak Work inspection boundaries.",
-          "reviewed_code_fingerprint": "1ce05e55ed787e08e72a61fc82bc30d8e2b2fc2f969d4497a5fcd9dbac9a83a5",
-          "reviewed_diff_fingerprint": "558e32b4a47ef7cd8afab19eedf633b7586f5d92ead01ba403302ebcc6083453",
-          "spec_material_hash": "84eaf9a275a9ff7c835df69742cb49c42253fff25eaf817894f095600c1929f6"
+          "reason": "Documented server-side opt-in/auth/repo/account/revocation boundaries, ZeroSecretGate blocking, XSS/cycle safety, and activity-vs-verification separation.",
+          "reviewed_code_fingerprint": "941432a170c1846289804372ba2af634149d8d52d6ef77abf8f9443d41d88c31",
+          "reviewed_diff_fingerprint": "ff79ad21d4ccadf80d4e118cf7cc10a907963397569f1d909a5db97f2999dfb9",
+          "spec_material_hash": "00ca9a8dab956873267c5e4bd7e66b878bc533b4d4ab6e1d1ca9e99fa6b58ef2"
         }
       ],
       "state": "APPROVED",
       "stop_conditions": [],
-      "title": "Inspect avoidable human intervention and verified progress in Work view (#113) and qualify authorized ownership context and spatial delegation (#80)",
+      "title": "Cross-harness execution inspection (#130) and obsidian-vermilion architectural art convergence",
       "todo_ids": [
-        "test_01mafw04bcr2c8nj"
+        "feat_01majdjmpycesx6n"
       ],
       "unknowns": [],
       "unresolved_contradictions": [],
-      "updated_at": "1797977427Z"
+      "updated_at": "1798063140Z"
     },
     "trajectory": {
       "active_boundaries": [
         "Current claimed task and isolated work branch"
       ],
-      "artifact_hash": "sha256:d8434842c43780a6173994de7615654a632d521a740a5b4dca211355b7e431ea",
-      "checks": [
-        {
-          "name": "auth-80-qualification",
-          "status": "passed"
-        },
-        {
-          "name": "ui-test",
-          "status": "passed"
-        }
-      ],
-      "current_phase": "verification",
+      "artifact_hash": "sha256:4d1dbb723054354c29104d9709b509830fd01452c6a64cf6eeb484424360656e",
+      "checks": [],
+      "current_phase": "intent",
       "custody": {
         "events": [
           {
             "event_id": "event:2",
-            "intent_id": "intent:change_01MAFW6G6DNB4XMW7DJY64TZJQ",
+            "intent_id": "intent:change_01MAJDKGDZZZBW4HA87R21NE53",
             "kind": "created",
             "sequence": 2
           },
           {
             "event_id": "event:3",
-            "intent_id": "intent:change_01MAFW6G6DNB4XMW7DJY64TZJQ",
+            "intent_id": "intent:change_01MAJDKGDZZZBW4HA87R21NE53",
             "kind": "refined",
             "sequence": 3
           },
           {
-            "detail": "trajectory:branch_01MAFW6GCCDC3RJXNDPGAZJ1JB",
+            "detail": "trajectory:branch_01MAJDKGJ2CHK7V00F4KH7TWC8",
             "event_id": "event:4",
-            "intent_id": "intent:change_01MAFW6G6DNB4XMW7DJY64TZJQ",
+            "intent_id": "intent:change_01MAJDKGDZZZBW4HA87R21NE53",
             "kind": "trajectory_step_recorded",
             "sequence": 4
           }
@@ -210,37 +172,54 @@
         "next_sequence": 4,
         "schema_version": "1.1.0",
         "trajectories": {
-          "branch_01MAFW6GCCDC3RJXNDPGAZJ1JB": {
+          "branch_01MAJDKGJ2CHK7V00F4KH7TWC8": {
             "evidence_only": true,
-            "id": "branch_01MAFW6GCCDC3RJXNDPGAZJ1JB",
-            "intent_id": "intent:change_01MAFW6G6DNB4XMW7DJY64TZJQ",
+            "id": "branch_01MAJDKGJ2CHK7V00F4KH7TWC8",
+            "intent_id": "intent:change_01MAJDKGDZZZBW4HA87R21NE53",
             "steps": [
               {
-                "action": "verification",
+                "action": "trajectory.record",
                 "custody_event_id": "event:4",
                 "observations": [
                   "internal/server/server.go",
                   "internal/server/remote_view.go",
-                  "internal/server/fleet_handlers.go",
-                  "web/darkmatter-ui.js",
-                  "web/darkmatter-ui.test.mjs",
-                  "internal/server/server.go",
-                  "internal/server/remote_view.go",
-                  "internal/server/ownership_delegation_80_test.go",
+                  "internal/server/zero_secret_gate.go",
+                  "internal/eval/scale_budget.go",
                   "web/darkmatter-ui.js",
                   "web/darkmatter-ui.css",
                   "web/darkmatter-ui.test.mjs",
+                  "web/morphogenesis/workspace_substrate.js",
+                  "web/morphogenesis/workspace_shell.js",
+                  "web/morphogenesis/workspace_amnion.js",
+                  "web/morphogenesis/local_http_adapter.js",
+                  "web/morphogenesis/workspace.css",
+                  "web/morphogenesis/superstructure.css",
+                  "internal/server/cross_harness_handlers.go",
+                  "internal/server/cross_harness_handlers_test.go",
+                  "internal/server/server.go",
+                  "internal/server/remote_view.go",
+                  "internal/server/zero_secret_gate.go",
+                  "internal/eval/scale_budget.go",
+                  "internal/eval/scale_budget_test.go",
+                  "web/embed.go",
+                  "web/assets/obsidian-fluted-plate.jpg",
+                  "web/darkmatter-ui.js",
+                  "web/darkmatter-ui.css",
+                  "web/darkmatter-ui.test.mjs",
+                  "web/standalone.js",
+                  "web/standalone.css",
+                  "web/morphogenesis/local_http_adapter.js",
+                  "web/morphogenesis/workspace_substrate.js",
+                  "web/morphogenesis/workspace_amnion.js",
+                  "web/morphogenesis/workspace_shell.js",
+                  "web/morphogenesis/workspace.css",
+                  "web/morphogenesis/superstructure.css",
                   ".decapod/managed/specs/INTENT.md",
                   ".decapod/managed/specs/ARCHITECTURE.md",
                   ".decapod/managed/specs/INTERFACES.md",
-                  ".decapod/managed/specs/SECURITY.md",
-                  "node --test web/darkmatter-ui.test.mjs: 388/388 passed",
-                  "go test -v -count=1 -run TestAuthorizedOwnershipContextAndSpatialDelegationQualification ./internal/server: PASS"
+                  ".decapod/managed/specs/SECURITY.md"
                 ],
-                "proof_refs": [
-                  "ui-test",
-                  "auth-80-qualification"
-                ],
+                "proof_refs": [],
                 "scope": [
                   "root"
                 ],
@@ -253,29 +232,48 @@
       },
       "declared_commands": [],
       "destination": "pull request",
-      "evidence": [
-        "go test -v -count=1 -run TestAuthorizedOwnershipContextAndSpatialDelegationQualification ./internal/server: PASS",
-        "node --test web/darkmatter-ui.test.mjs: 388/388 passed"
-      ],
+      "evidence": [],
       "inspected_files": [
-        "internal/server/fleet_handlers.go",
+        "internal/eval/scale_budget.go",
         "internal/server/remote_view.go",
         "internal/server/server.go",
+        "internal/server/zero_secret_gate.go",
+        "web/darkmatter-ui.css",
         "web/darkmatter-ui.js",
-        "web/darkmatter-ui.test.mjs"
+        "web/darkmatter-ui.test.mjs",
+        "web/morphogenesis/local_http_adapter.js",
+        "web/morphogenesis/superstructure.css",
+        "web/morphogenesis/workspace.css",
+        "web/morphogenesis/workspace_amnion.js",
+        "web/morphogenesis/workspace_shell.js",
+        "web/morphogenesis/workspace_substrate.js"
       ],
-      "intent_id": "intent:change_01MAFW6G6DNB4XMW7DJY64TZJQ",
+      "intent_id": "intent:change_01MAJDKGDZZZBW4HA87R21NE53",
       "modified_files": [
         ".decapod/managed/specs/ARCHITECTURE.md",
         ".decapod/managed/specs/INTENT.md",
         ".decapod/managed/specs/INTERFACES.md",
         ".decapod/managed/specs/SECURITY.md",
-        "internal/server/ownership_delegation_80_test.go",
+        "internal/eval/scale_budget.go",
+        "internal/eval/scale_budget_test.go",
+        "internal/server/cross_harness_handlers.go",
+        "internal/server/cross_harness_handlers_test.go",
         "internal/server/remote_view.go",
         "internal/server/server.go",
+        "internal/server/zero_secret_gate.go",
+        "web/assets/obsidian-fluted-plate.jpg",
         "web/darkmatter-ui.css",
         "web/darkmatter-ui.js",
-        "web/darkmatter-ui.test.mjs"
+        "web/darkmatter-ui.test.mjs",
+        "web/embed.go",
+        "web/morphogenesis/local_http_adapter.js",
+        "web/morphogenesis/superstructure.css",
+        "web/morphogenesis/workspace.css",
+        "web/morphogenesis/workspace_amnion.js",
+        "web/morphogenesis/workspace_shell.js",
+        "web/morphogenesis/workspace_substrate.js",
+        "web/standalone.css",
+        "web/standalone.js"
       ],
       "next_transitions": [
         "Refine plan and declare falsifiable checks"
@@ -283,10 +281,10 @@
       "repo_scope": [
         "root"
       ],
-      "run_id": "branch_01MAFW6GCCDC3RJXNDPGAZJ1JB",
+      "run_id": "branch_01MAJDKGJ2CHK7V00F4KH7TWC8",
       "schema_version": "1.1.0",
       "shortcut_risk_signals": [],
-      "task_id": "test_01mafw04bcr2c8nj",
+      "task_id": "feat_01majdjmpycesx6n",
       "tool_calls": [],
       "unresolved_assumptions": []
     }

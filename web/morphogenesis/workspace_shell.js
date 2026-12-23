@@ -15550,3 +15550,270 @@ export function renderAmnionShippedBriefingPanel(container, briefing, options = 
   container.appendChild(root);
   return root;
 }
+
+export function renderCrossHarnessExecutionPanel(container, projection, options = {}) {
+  if (!container || !projection || typeof projection !== 'object') return null;
+  const doc = container.ownerDocument || (typeof document !== 'undefined' ? document : null);
+  if (!doc) return null;
+
+  const mk = (tag, className, text) => {
+    const el = doc.createElement(tag);
+    if (className) el.className = className;
+    if (text !== undefined && text !== null) el.textContent = String(text);
+    return el;
+  };
+  const clearEl = (el) => {
+    if (!el) return;
+    if (typeof el.replaceChildren === 'function') el.replaceChildren();
+    else el.textContent = '';
+  };
+
+  clearEl(container);
+  const root = mk('section', 'dm-ki-panel dm-ch-panel');
+  root.setAttribute('role', 'region');
+  root.setAttribute('aria-label', 'Cross-Harness Execution Inspection (Read-Only)');
+  root.setAttribute('data-ch-schema', projection.schema || 'darkmatter.cross_harness_sessions.v1');
+  root.setAttribute('data-ch-readonly', 'true');
+  root.setAttribute('data-ch-authority-boundary', 'read_only_observation_never_authorizes_work');
+  root.setAttribute('data-ch-scope', projection.authorization_scope || 'unknown');
+
+  if (projection.access_restricted === true || projection.authorization_scope === 'revoked') {
+    const restricted = mk('div', 'dm-ki-restricted', projection.access_notice || 'Access revoked or unauthorized.');
+    restricted.setAttribute('role', 'status');
+    restricted.setAttribute('data-ch-restricted', 'true');
+    root.appendChild(restricted);
+    container.appendChild(root);
+    return root;
+  }
+
+  const sessions = Array.isArray(projection.sessions) ? projection.sessions : [];
+  let selectedSessionIdx = 0;
+  let viewMode = options.initialView === 'chronological' ? 'chronological' : 'waterfall';
+  let filterText = '';
+  let windowOffset = 0;
+  const WINDOW_SIZE = Math.max(10, Math.min(80, Number(options.windowSize) || 60));
+  let selectedSpanIdx = 0;
+  const expandedSpans = new Set();
+  const collapsedParents = new Set();
+  const priorSelection = options.priorSelection || null;
+
+  const header = mk('header', 'dm-ki-header dm-ch-header');
+  const titleEl = mk('h3', 'dm-ki-title', 'Cross-Harness Execution');
+  titleEl.setAttribute('tabindex', '-1');
+  header.appendChild(titleEl);
+  header.appendChild(mk('span', 'dm-ki-badge is-readonly', 'Observation Only · Never Authorizes Work'));
+  header.appendChild(mk('span', 'dm-ki-badge', projection.opt_in_enabled ? 'Host Opt-In: On' : 'Host Opt-In: Off'));
+  root.appendChild(header);
+
+  const controls = mk('div', 'dm-ch-controls');
+  const filterInput = mk('input', 'dm-ch-filter-input');
+  filterInput.type = 'search';
+  filterInput.placeholder = 'Filter spans, tools, harnesses (/ to jump)';
+  filterInput.setAttribute('aria-label', 'Filter cross-harness spans');
+  filterInput.setAttribute('data-ch-filter-input', 'true');
+  controls.appendChild(filterInput);
+
+  const modeChronoBtn = mk('button', 'dm-ki-filter-btn', 'Chronological');
+  modeChronoBtn.type = 'button';
+  modeChronoBtn.setAttribute('data-ch-mode', 'chronological');
+  const modeWfBtn = mk('button', 'dm-ki-filter-btn', 'Causal Waterfall');
+  modeWfBtn.type = 'button';
+  modeWfBtn.setAttribute('data-ch-mode', 'waterfall');
+  controls.appendChild(modeChronoBtn);
+  controls.appendChild(modeWfBtn);
+
+  const copyRefBtn = mk('button', 'dm-ki-filter-btn', 'Copy Redacted Ref (c)');
+  copyRefBtn.type = 'button';
+  copyRefBtn.setAttribute('data-ch-copy-ref', 'true');
+  controls.appendChild(copyRefBtn);
+
+  const returnBtn = mk('button', 'dm-ki-filter-btn', 'Return to Prior Selection (Esc)');
+  returnBtn.type = 'button';
+  returnBtn.setAttribute('data-ch-return-selection', 'true');
+  controls.appendChild(returnBtn);
+  root.appendChild(controls);
+
+  const statusLine = mk('div', 'dm-ki-meta dm-ch-status-line');
+  statusLine.setAttribute('data-ch-status', 'true');
+  root.appendChild(statusLine);
+
+  const bodyHost = mk('div', 'dm-ch-body');
+  root.appendChild(bodyHost);
+
+  const fmtMetric = (m, prefix = '') => {
+    if (!m || m.value === null || m.value === undefined || m.status === 'unknown') return 'unknown';
+    return `${prefix}${m.value} [${m.status}]`;
+  };
+
+  const renderBody = () => {
+    clearEl(bodyHost);
+    modeChronoBtn.classList.toggle('is-active', viewMode === 'chronological');
+    modeWfBtn.classList.toggle('is-active', viewMode === 'waterfall');
+
+    if (sessions.length === 0) {
+      bodyHost.appendChild(mk('div', 'dm-ki-meta', 'No cross-harness sessions observed in current scope.'));
+      return;
+    }
+
+    const sessionBar = mk('div', 'dm-ch-session-tabs');
+    sessions.forEach((s, idx) => {
+      const btn = mk('button', `dm-ki-filter-btn${idx === selectedSessionIdx ? ' is-active' : ''}`, `${s.harness} · ${s.model} (${s.session_id})`);
+      btn.type = 'button';
+      btn.setAttribute('data-ch-select-session', s.session_id);
+      btn.addEventListener('click', () => {
+        selectedSessionIdx = idx;
+        windowOffset = 0;
+        selectedSpanIdx = 0;
+        renderBody();
+      });
+      sessionBar.appendChild(btn);
+    });
+    bodyHost.appendChild(sessionBar);
+
+    const active = sessions[selectedSessionIdx] || sessions[0];
+    const ver = active.verification || {};
+    const usage = active.usage || {};
+
+    const splitGrid = mk('div', 'dm-ch-split-boundary');
+
+    const actBox = mk('div', 'dm-ch-boundary-card dm-ch-boundary-card--activity');
+    actBox.setAttribute('data-ch-activity-boundary', 'true');
+    actBox.appendChild(mk('div', 'dm-ki-row-title', 'Execution Activity (Not Verification or Admission)'));
+    actBox.appendChild(mk('div', 'dm-ki-meta', `Harness: ${active.harness} (${active.provider} / ${active.model}) | Adapter: ${active.adapter_id} | Binding: ${active.binding_state} (${active.revision_match})`));
+    actBox.appendChild(mk('div', 'dm-ki-meta', `Time: ${fmtMetric(usage.duration_ms)} ms | Tokens in/out/cache: ${fmtMetric(usage.input_tokens)} / ${fmtMetric(usage.output_tokens)} / ${fmtMetric(usage.cache_read_tokens)}`));
+    actBox.appendChild(mk('div', 'dm-ki-meta', `Resource cost: ${fmtMetric(usage.cost_usd, '$')} (${usage.cost_basis || 'unknown'}) | ${usage.cost_disclosure || ''}`));
+    if (Array.isArray(active.source_gaps) && active.source_gaps.length > 0) {
+      actBox.appendChild(mk('div', 'dm-ki-uncertainty', `Source gaps: ${active.source_gaps.map((g) => `${g.code}: ${g.summary}`).join(' | ')}`));
+    }
+    splitGrid.appendChild(actBox);
+
+    const verBox = mk('div', 'dm-ch-boundary-card dm-ch-boundary-card--verification');
+    verBox.setAttribute('data-ch-verification-boundary', 'true');
+    verBox.appendChild(mk('div', 'dm-ki-row-title', `Decapod Verification Authority: ${ver.decapod_verification_status || 'unknown'}`));
+    verBox.appendChild(mk('div', 'dm-ki-meta', `Eligible candidate: ${ver.eligible_candidate_sha || 'none'} | Exact verified: ${ver.exact_candidate_verified ? 'yes' : 'no'}`));
+    verBox.appendChild(mk('div', 'dm-ki-meta', ver.explanation || 'Execution activity never proves completion.'));
+    if (Array.isArray(ver.unresolved_checks) && ver.unresolved_checks.length > 0) {
+      verBox.appendChild(mk('div', 'dm-ki-meta', `Unresolved checks: ${ver.unresolved_checks.map((c) => `${c.label} (${c.status})`).join(', ')}`));
+    }
+    if (Array.isArray(ver.authority_evidence_gaps) && ver.authority_evidence_gaps.length > 0) {
+      verBox.appendChild(mk('div', 'dm-ki-uncertainty', `Authority/evidence gaps: ${ver.authority_evidence_gaps.map((g) => `${g.code}: ${g.summary}`).join(' | ')}`));
+    }
+    splitGrid.appendChild(verBox);
+    bodyHost.appendChild(splitGrid);
+
+    const rawSourceList = viewMode === 'waterfall'
+      ? (active._all_waterfall || active.waterfall_spans || active.spans || [])
+      : (active._all_chronological || active.spans || []);
+
+    const qLow = filterText.trim().toLowerCase();
+    const visibleAll = [];
+    for (const sp of rawSourceList) {
+      if (viewMode === 'waterfall' && sp.parent_span_id && collapsedParents.has(sp.parent_span_id)) continue;
+      if (qLow && !`${sp.span_id} ${sp.kind} ${sp.title} ${sp.tool_name || ''} ${sp.harness || ''}`.toLowerCase().includes(qLow)) continue;
+      visibleAll.push(sp);
+    }
+
+    const total = visibleAll.length;
+    const maxStart = Math.max(0, total - WINDOW_SIZE);
+    if (windowOffset > maxStart) windowOffset = maxStart;
+    const end = Math.min(total, windowOffset + WINDOW_SIZE);
+    const slice = visibleAll.slice(windowOffset, end);
+
+    const navBar = mk('div', 'dm-ch-window-bar');
+    navBar.setAttribute('data-ch-virtual-window', 'true');
+    navBar.appendChild(mk('span', 'dm-ki-mono', `Showing ${total === 0 ? 0 : windowOffset + 1}-${end} of ${total} spans (total observed: ${active.span_total || total})`));
+    const prevBtn = mk('button', 'dm-ki-filter-btn', 'Prev');
+    prevBtn.type = 'button';
+    prevBtn.disabled = windowOffset <= 0;
+    prevBtn.addEventListener('click', () => { windowOffset = Math.max(0, windowOffset - WINDOW_SIZE); renderBody(); });
+    const nextBtn = mk('button', 'dm-ki-filter-btn', 'Next');
+    nextBtn.type = 'button';
+    nextBtn.disabled = end >= total;
+    nextBtn.addEventListener('click', () => { windowOffset = Math.min(maxStart, windowOffset + WINDOW_SIZE); renderBody(); });
+    navBar.appendChild(prevBtn);
+    navBar.appendChild(nextBtn);
+    bodyHost.appendChild(navBar);
+
+    const listEl = mk('div', 'dm-ch-span-list');
+    listEl.setAttribute('data-ch-span-list', viewMode);
+    slice.forEach((sp, localIdx) => {
+      const globalIdx = windowOffset + localIdx;
+      const row = mk('div', `dm-ki-row dm-ch-span-row${globalIdx === selectedSpanIdx ? ' is-selected' : ''}`);
+      row.setAttribute('data-ch-span-id', sp.span_id);
+      row.setAttribute('data-ch-span-kind', sp.kind);
+      row.setAttribute('data-ch-depth', String(sp.depth || 0));
+      const top = mk('div', 'dm-ki-row-top');
+      if (viewMode === 'waterfall' && sp.has_children) {
+        const expBtn = mk('button', 'dm-ki-filter-btn', collapsedParents.has(sp.span_id) ? '+' : '-');
+        expBtn.type = 'button';
+        expBtn.setAttribute('data-ch-toggle-children', sp.span_id);
+        expBtn.addEventListener('click', () => {
+          if (collapsedParents.has(sp.span_id)) collapsedParents.delete(sp.span_id);
+          else collapsedParents.add(sp.span_id);
+          renderBody();
+        });
+        top.appendChild(expBtn);
+      }
+      top.appendChild(mk('span', 'dm-ki-badge', sp.kind));
+      top.appendChild(mk('span', 'dm-ki-row-title', sp.title));
+      top.appendChild(mk('span', 'dm-ki-mono', `${fmtMetric(sp.duration_ms)} ms`));
+      if (sp.independently_verified) {
+        top.appendChild(mk('span', 'dm-ki-badge is-recorded', `Verified Proof (${sp.proof_ref})`));
+      } else {
+        top.appendChild(mk('span', 'dm-ki-badge', 'Activity Only'));
+      }
+      row.appendChild(top);
+      row.addEventListener('click', () => {
+        selectedSpanIdx = globalIdx;
+        if (expandedSpans.has(sp.span_id)) expandedSpans.delete(sp.span_id);
+        else expandedSpans.add(sp.span_id);
+        renderBody();
+      });
+      if (expandedSpans.has(sp.span_id)) {
+        const det = mk('div', 'dm-ki-meta dm-ch-span-detail');
+        det.setAttribute('data-ch-span-detail', sp.span_id);
+        det.textContent = `Ref: ${sp.stable_ref} | Tokens: ${fmtMetric(sp.input_tokens)}/${fmtMetric(sp.output_tokens)} | Cost: ${fmtMetric(sp.cost_usd, '$')} (${sp.cost_basis || 'unknown'})`;
+        row.appendChild(det);
+      }
+      listEl.appendChild(row);
+    });
+    bodyHost.appendChild(listEl);
+  };
+
+  modeChronoBtn.addEventListener('click', () => { viewMode = 'chronological'; renderBody(); });
+  modeWfBtn.addEventListener('click', () => { viewMode = 'waterfall'; renderBody(); });
+  filterInput.addEventListener('input', (e) => { filterText = String(e.target?.value || ''); windowOffset = 0; renderBody(); });
+  copyRefBtn.addEventListener('click', () => {
+    const active = sessions[selectedSessionIdx];
+    const ref = active?.stable_ref || '';
+    statusLine.textContent = ref ? `Copied redacted reference: ${ref}` : 'No session selected.';
+    options.onCopyRef?.(ref);
+  });
+  returnBtn.addEventListener('click', () => {
+    statusLine.textContent = 'Returned to prior source/evidence selection.';
+    options.onReturnSelection?.(priorSelection);
+  });
+
+  root.addEventListener('keydown', (e) => {
+    if (e.key === '/') {
+      e.preventDefault?.();
+      filterInput.focus?.();
+    } else if (e.key === 'j' || e.key === 'ArrowDown') {
+      e.preventDefault?.();
+      selectedSpanIdx += 1;
+      renderBody();
+    } else if (e.key === 'k' || e.key === 'ArrowUp') {
+      e.preventDefault?.();
+      selectedSpanIdx = Math.max(0, selectedSpanIdx - 1);
+      renderBody();
+    } else if (e.key === 'c') {
+      copyRefBtn.click?.();
+    } else if (e.key === 'Escape') {
+      returnBtn.click?.();
+    }
+  });
+
+  renderBody();
+  container.appendChild(root);
+  return root;
+}

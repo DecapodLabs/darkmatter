@@ -1,5 +1,10 @@
 # Intent
 
+## Cross-Harness Execution Inspection (#130) & Obsidian-Vermilion Architectural Art Direction
+
+- **Inspect cross-harness execution without confusing activity with verification (#130):** Authorized engineers opt in directly inside Darkmatter's existing Work/Trajectory shell (`web/darkmatter-ui.js`, `web/morphogenesis/workspace_substrate.js`, `web/morphogenesis/workspace_shell.js`, `web/morphogenesis/workspace_amnion.js`, and `internal/server/cross_harness_handlers.go` via `GET /api/v1/sessions/cross-harness`) to inspect execution across supported agent harnesses (`claude-code`, `codex`, `antigravity`, `pincher`) by reconciling Pincher host observations, Amnion read-only session projections, and canonical Decapod verification projections with zero second dashboard, zero always-on collector, and zero manual slash initialization. Engineers switch between a virtualized chronological list and an expandable causal waterfall/tree/timeline (covering `model_call`, `tool_call`, `child_run`, `retry`, `waiting`, `context_compaction`, `handoff`, and independently verified `verified_outcome` spans), jump/filter with keyboard controls, copy a redacted stable reference (`dm-ref:v1:...`), and return to the exact prior source/evidence selection. Time, token/cache usage, and resource cost distinguish `observed`, `estimated`, `unknown`, and `stale` explicitly and separate `included_subscription` / `local_compute` vs `metered_api` vs `list_equivalent_estimate` without ever equating `unknown` with zero or double-counting duplicate/nested spans. Execution activity remains strictly separated from Decapod verification authority, unresolved checks, verified proofs, and exact eligible candidate SHAs; source gaps remain distinct from authority/evidence gaps; raw conversations, hidden reasoning, individual scoring, and implicit uploads are omitted; and read-only external observations never authorize work.
+- **Restrained obsidian-and-vermilion architectural art direction:** Harmonizes Darkmatter's visual tokens (`web/darkmatter-ui.css`, `web/morphogenesis/workspace.css`, `web/morphogenesis/superstructure.css`, `web/standalone.css`, and embedded `web/assets/obsidian-fluted-plate.jpg`) onto deep matte obsidian surfaces (`#070709` / `#0c0c0f` / `#101013`), hair-thin `1px` crisp structural borders (`rgba(255, 255, 255, 0.08)`), restrained Precision Vermilion (`#e0442b` / `#f05b37`) active/datum accents, Geist/Geist Mono editorial telemetry hierarchy, and an ultra-subtle low-opacity ambient obsidian fluted relief backdrop strictly behind empty/fallback chrome while preserving 100% of Darkmatter's estate-scale graph fidelity, investigability, controls, WCAG AA contrast, and runtime performance.
+
 ## Work Progress, Avoidable Human Intervention Inspection (#113) & Authorized Ownership/Delegation Qualification (#80)
 
 - **Inspect avoidable human intervention and verified progress in the existing Work view (#113):** Authorized engineers inspect directly inside the existing Work view (`web/darkmatter-ui.js`, reusing existing typed repository/task/attempt/evidence projections without introducing a new orchestrator, authority, transcript collector, or parallel status system) whether an agent-run workstream is progressing toward a verified outcome, where attention is genuinely required, and how much measured effort was spent on avoidable operator repair. Darkmatter separates verified completion from activity, claimed-only completion, and pending publication; detects repeated failures without changed inputs; preserves legitimate waiting (authority, CI, review, dependencies); explicitly classifies human interventions into `required_authority`, `required_clarification`, `avoidable_repair`, and `unknown_cause` (with an explicit disclaimer that a low intervention count is not evidence of quality); surfaces measured effort and latency with denominators, scope, and provenance (marking missing metrics `unknown` with zero unsupported spend estimates, token rankings, hidden reasoning, or implied provider performance); makes active repository, task, agent/harness/model, and selected revision legible as observation-only host binding; and never presents stale, partial, or unauthorized records as accepted facts.
@@ -107,7 +112,7 @@ Transitions `web/darkmatter-ui.test.mjs` to admit the unified `Enable Darkmatter
 
 ## Codebase Contract Snapshot
 
-- Tracked significant codebase files: 360 across `.github/` (1), `README.md/` (1), `cmd/` (3), `desktop/` (1), `go.mod/` (1), `go.sum/` (1), `internal/` (276), `tests/` (2), `web/` (74)
+- Tracked significant codebase files: 363 across `.github/` (1), `README.md/` (1), `cmd/` (3), `desktop/` (1), `go.mod/` (1), `go.sum/` (1), `internal/` (278), `tests/` (2), `web/` (75)
 - Core modules: 0 | Workflows: 1 | Integration targets: 0
 <!-- decapod:codebase-contract:end -->
 
@@ -115,8 +120,8 @@ Transitions `web/darkmatter-ui.test.mjs` to admit the unified `Enable Darkmatter
 
 ## Codebase Attestation
 
-- Repository signal fingerprint: `1ce05e55ed787e08e72a61fc82bc30d8e2b2fc2f969d4497a5fcd9dbac9a83a5`
-- Significant implementation surfaces: `.github/` (1 files), `README.md/` (1 files), `cmd/` (3 files), `desktop/` (1 files), `go.mod/` (1 files), `go.sum/` (1 files), `internal/` (276 files), `tests/` (2 files), `web/` (74 files)
+- Repository signal fingerprint: `941432a170c1846289804372ba2af634149d8d52d6ef77abf8f9443d41d88c31`
+- Significant implementation surfaces: `.github/` (1 files), `README.md/` (1 files), `cmd/` (3 files), `desktop/` (1 files), `go.mod/` (1 files), `go.sum/` (1 files), `internal/` (278 files), `tests/` (2 files), `web/` (75 files)
 - Refreshed from the current codebase by `decapod rpc --op specs.refresh`
 <!-- decapod:codebase-attestation:end -->
 

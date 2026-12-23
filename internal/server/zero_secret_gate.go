@@ -262,5 +262,6 @@ func isZeroSecretGatedPath(p string) bool {
 		p == "/api/v1/sandbox" || strings.HasPrefix(p, "/api/v1/sandbox/") ||
 		p == "/api/v1/diligence" || strings.HasPrefix(p, "/api/v1/diligence/") ||
 		p == "/api/v1/formal" || strings.HasPrefix(p, "/api/v1/formal/") ||
+		p == "/api/v1/sessions/cross-harness" || strings.HasPrefix(p, "/api/v1/sessions/cross-harness/") ||
 		p == "/api/v1/control-plane" || strings.HasPrefix(p, "/api/v1/control-plane/")
 }

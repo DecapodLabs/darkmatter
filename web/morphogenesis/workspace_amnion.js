@@ -5,10 +5,13 @@ import {
   FLEET_ACTIVITY_INSPECTION_SCHEMA,
   AMNION_SHIPPED_INSPECTION_SCHEMA,
   AMNION_SHIPPED_READONLY_GUARD,
+  CROSS_HARNESS_INSPECTION_SCHEMA,
+  CROSS_HARNESS_READONLY_GUARD,
   projectFleetActivityInspection,
   drillDownFleetOutcome,
   projectAmnionShippedBriefing,
   buildAuthorizedShippedSearchHints,
+  projectCrossHarnessExecution,
 } from './workspace_substrate.js';
 
 
@@ -865,6 +868,33 @@ function resolveStoreInspectionReply(store, rawInput, lower) {
       readonly_guard: AMNION_SHIPPED_READONLY_GUARD,
       data: { return_result: ret, controller_state: controller.getState() },
     };
+  }
+
+  if (/\b(cross[- ]?harness|harness execution|causal waterfall|session spans|pincher observations?)\b/i.test(lower)) {
+    const src = typeof store?.getCrossHarnessSource === 'function'
+      ? store.getCrossHarnessSource()
+      : (store?.crossHarnessSource || null);
+    if (src) {
+      const projection = src.schema === CROSS_HARNESS_INSPECTION_SCHEMA
+        ? src
+        : projectCrossHarnessExecution(src);
+      return {
+        ok: true,
+        intent: 'cross_harness_inspection',
+        title: projection.access_restricted
+          ? 'Cross-Harness Execution · Access Restricted'
+          : `Cross-Harness Execution (${projection.total_sessions} Session${projection.total_sessions === 1 ? '' : 's'} · Activity Separate from Verification)`,
+        summary: projection.access_restricted
+          ? projection.access_notice
+          : `Read-only observation (${projection.opt_in_enabled ? 'opt-in active' : 'opt-in off'}). Execution activity never grants admission or Decapod verification.`,
+        recipe: 'inspect_cross_harness(readonly=true)',
+        actions_taken: ['Projected authorized cross-harness sessions alongside Decapod verification boundaries'],
+        citations: projection.access_restricted ? ['scope:revoked'] : ['scope:workspace', `schema:${CROSS_HARNESS_INSPECTION_SCHEMA}`],
+        epistemic_note: 'Read-only observation only. External harness spans never authorize work or prove Decapod verification.',
+        readonly_guard: projection.readonly_guard || CROSS_HARNESS_READONLY_GUARD,
+        data: { cross_harness: projection },
+      };
+    }
   }
 
   if (isFleetActivityQuestion(lower)) {

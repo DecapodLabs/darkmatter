@@ -1,20 +1,25 @@
 .dm-root,
 .dm-root[data-theme="dark"] {
-  --dm-bg: #09090b;
-  --dm-surface: #111113;
-  --dm-surface-elevated: #18181b;
-  --dm-surface-hover: #202024;
-  --dm-border: #27272a;
-  --dm-border-strong: #3f3f46;
-  --dm-text: #fafafa;
+  --dm-bg: #070709;
+  --dm-surface: #0c0c0f;
+  --dm-surface-elevated: #121216;
+  --dm-surface-hover: #1a1a20;
+  --dm-border: rgba(255, 255, 255, 0.08);
+  --dm-border-strong: rgba(255, 255, 255, 0.16);
+  --dm-text: #f4f4f6;
   --dm-text-secondary: #a1a1aa;
   --dm-text-muted: #71717a;
-  --dm-grid-dot: rgba(255, 255, 255, 0.08);
-  --dm-hud-bg: rgba(17, 17, 19, 0.92);
-  --dm-backdrop: rgba(0, 0, 0, 0.56);
-  --dm-shadow: 0 12px 32px rgba(0, 0, 0, 0.48);
-  --dm-focus-ring: #7dd3fc;
-  --dm-focus-ring-offset: #09090b;
+  --dm-grid-dot: rgba(255, 255, 255, 0.06);
+  --dm-hud-bg: rgba(12, 12, 15, 0.92);
+  --dm-backdrop: rgba(0, 0, 0, 0.62);
+  --dm-shadow: 0 12px 32px rgba(0, 0, 0, 0.56);
+  --dm-focus-ring: #f05b37;
+  --dm-focus-ring-offset: #070709;
+
+  --dm-vermilion: #e0442b;
+  --dm-vermilion-bright: #f05b37;
+  --dm-vermilion-soft: rgba(224, 68, 43, 0.13);
+  --dm-vermilion-border: rgba(240, 91, 55, 0.42);
 
 
   --dm-emerald: #22c55e;
@@ -74,7 +79,7 @@
   --dm-svg-label-bg: rgba(9, 9, 11, 0.86);
 
 
-  --dm-font-sans: -apple-system, BlinkMacSystemFont, "Inter", "Geist", "Segoe UI", Roboto, sans-serif;
+  --dm-font-sans: "Geist", -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", Roboto, sans-serif;
   --dm-font-mono: "Geist Mono", "JetBrains Mono", "SF Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
   --dm-text-xs: 12px;
   --dm-text-sm: 13px;
@@ -137,8 +142,12 @@
   --dm-hud-bg: rgba(255, 255, 255, 0.94);
   --dm-backdrop: rgba(9, 9, 11, 0.24);
   --dm-shadow: 0 12px 28px rgba(9, 9, 11, 0.12);
-  --dm-focus-ring: #0369a1;
+  --dm-focus-ring: #c23620;
   --dm-focus-ring-offset: #ffffff;
+  --dm-vermilion: #c23620;
+  --dm-vermilion-bright: #e0442b;
+  --dm-vermilion-soft: rgba(194, 54, 32, 0.09);
+  --dm-vermilion-border: rgba(194, 54, 32, 0.34);
 
   --dm-emerald: #16a34a;
   --dm-emerald-fg: #14532d;
@@ -338,8 +347,10 @@
   width: 24px;
   height: 24px;
   border-radius: 5px;
-  background: var(--dm-text);
-  color: var(--dm-bg);
+  background: var(--dm-surface-elevated);
+  border: 1px solid var(--dm-border-strong);
+  box-shadow: inset 0 -2px 0 var(--dm-vermilion);
+  color: var(--dm-text);
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -450,6 +461,7 @@
 .dm-lens-tab--active {
   background: var(--dm-surface-elevated);
   border-color: var(--dm-border-strong);
+  box-shadow: inset 0 -1.5px 0 var(--dm-vermilion);
   color: var(--dm-text);
   font-weight: 600;
 }
@@ -6980,4 +6992,121 @@
   border-radius: 6px;
   font-size: 12px;
   background: rgba(245, 158, 11, 0.14);
+}
+
+/* Obsidian architectural relief backdrop on empty / welcome chrome only (never obscures graph) */
+.dm-root:not([data-theme="light"]) .dm-empty {
+  position: relative;
+  overflow: hidden;
+  border: 1px solid var(--dm-border);
+  border-top: 1px solid var(--dm-vermilion-border);
+  background: linear-gradient(180deg, rgba(12, 12, 15, 0.94) 0%, rgba(7, 7, 9, 0.98) 100%);
+}
+
+.dm-root:not([data-theme="light"]) .dm-empty::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background-image: url("/assets/obsidian-fluted-plate.jpg");
+  background-size: cover;
+  background-position: center bottom;
+  opacity: 0.18;
+  pointer-events: none;
+}
+
+.dm-root:not([data-theme="light"]) .dm-empty > * {
+  position: relative;
+  z-index: 1;
+}
+
+/* #130 Cross-Harness Execution Inspection (Work / Trajectory dual view) */
+.dm-ch-work-shell {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+  background: var(--dm-bg);
+}
+
+.dm-ch-ctrl-bar {
+  border-bottom: 1px solid var(--dm-border);
+  background: var(--dm-surface);
+}
+
+.dm-ch-session-strip {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 20px;
+  border-bottom: 1px solid var(--dm-border);
+  background: var(--dm-surface);
+}
+
+.dm-ch-boundary-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  padding: 12px 20px;
+  border-bottom: 1px solid var(--dm-border);
+  background: var(--dm-bg);
+}
+
+.dm-ch-boundary-card {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding: 10px 12px;
+  border-radius: 6px;
+  border: 1px solid var(--dm-border);
+  background: var(--dm-surface);
+}
+
+.dm-ch-boundary-card--activity {
+  border-left: 2px solid var(--dm-vermilion);
+}
+
+.dm-ch-boundary-card--verification {
+  border-left: 2px solid var(--dm-emerald);
+}
+
+.dm-ch-gap-note {
+  font-family: var(--dm-font-mono);
+  font-size: 11px;
+  color: var(--dm-amber-fg);
+  padding: 5px 8px;
+  border-radius: 4px;
+  border: 1px solid var(--dm-amber-border);
+  background: var(--dm-amber-bg);
+}
+
+.dm-ch-span-row {
+  border-left: 2px solid transparent;
+}
+
+.dm-ch-span-row--selected {
+  border-left-color: var(--dm-vermilion-bright);
+  background: var(--dm-surface-elevated);
+}
+
+.dm-ch-expand-btn {
+  height: 22px;
+  min-width: 22px;
+  padding: 0 6px;
+  font-family: var(--dm-font-mono);
+}
+
+.dm-ch-span-detail {
+  padding: 7px 14px 9px 28px;
+  border-bottom: 1px solid var(--dm-border);
+  background: var(--dm-surface);
+  font-family: var(--dm-font-mono);
+  font-size: 11px;
+  color: var(--dm-text-secondary);
+}
+
+@media (max-width: 900px) {
+  .dm-ch-boundary-grid {
+    grid-template-columns: 1fr;
+  }
 }

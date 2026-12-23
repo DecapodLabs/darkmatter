@@ -1,0 +1,1976 @@
+package server
+
+import (
+	"context"
+	"crypto/sha256"
+	"database/sql"
+	"encoding/hex"
+	"encoding/json"
+	"fmt"
+	"io"
+	"net/http"
+	"os"
+	"path/filepath"
+	"regexp"
+	"sort"
+	"strconv"
+	"strings"
+	"time"
+
+	"github.com/DecapodLabs/darkmatter/internal/snapshot"
+	_ "modernc.org/sqlite"
+)
+
+const (
+	CrossHarnessSchemaVersion     = "darkmatter.cross_harness_sessions.v1"
+	CrossHarnessRoutePath         = "/api/v1/sessions/cross-harness"
+	defaultCrossHarnessSpanLimit  = 100
+	maxCrossHarnessSpanLimit      = 500
+	maxCrossHarnessObsFileBytes   = 8 * 1024 * 1024
+	maxCrossHarnessSummaryLen     = 180
+	maxCrossHarnessGapSpanIDs     = 16
+	crossHarnessAuthorityBoundary = "read_only_observation_never_authorizes_work"
+)
+
+var (
+	safeCrossHarnessFilterRe = regexp.MustCompile(`^[a-zA-Z0-9._:@/-]{1,128}$`)
+	safeCrossHarnessRevRe    = regexp.MustCompile(`^[0-9a-fA-F]{7,64}$`)
+	safeCrossHarnessQueryRe  = regexp.MustCompile(`^[^\x00-\x1f]{0,160}$`)
+)
+
+// CrossHarnessObservationSource provides optional host-side read-only
+// cross-harness session observations (Pincher observation adapter + Amnion
+// read-only projection) without requiring an always-on collector.
+type CrossHarnessObservationSource interface {
+	ObserveCrossHarnessSessions(ctx context.Context, req CrossHarnessObserveRequest) (CrossHarnessRawObservation, error)
+}
+
+type CrossHarnessObserveRequest struct {
+	RepoID           string
+	RepoRoot         string
+	SelectedRevision string
+	OptInExternal    bool
+	RemoteView       bool
+	Principal        RemoteViewPrincipal
+}
+
+type CrossHarnessRawObservation struct {
+	Adapters   []CrossHarnessAdapterStatus
+	Sessions   []CrossHarnessRawSession
+	SourceGaps []CrossHarnessGap
+	Notice     string
+}
+
+type CrossHarnessRawSession struct {
+	SessionID         string
+	Harness           string
+	AdapterID         string
+	AdapterKind       string
+	Provider          string
+	Model             string
+	RepoID            string
+	AccountID         string
+	OrgID             string
+	TaskID            string
+	ObservedRevision  string
+	Freshness         string
+	StartedAt         string
+	UpdatedAt         string
+	CostBasis         string
+	CostDisclosure    string
+	Spans             []CrossHarnessRawSpan
+	SourceGaps        []CrossHarnessGap
+	ExternalOnly      bool
+	Offline           bool
+	Stale             bool
+	Partial           bool
+	RawConversation   string
+	HiddenReasoning   string
+	ExtraSensitiveMap map[string]any
+}
+
+type CrossHarnessRawSpan struct {
+	SpanID                string
+	ParentSpanID          string
+	Kind                  string
+	Title                 string
+	StartedAt             string
+	EndedAt               string
+	Seq                   int64
+	Status                string
+	DurationMs            *int64
+	DurationQuality       string
+	InputTokens           *int64
+	OutputTokens          *int64
+	CacheReadTokens       *int64
+	CacheWriteTokens      *int64
+	TokenQuality          string
+	CostUSD               *float64
+	CostQuality           string
+	CostBasis             string
+	Harness               string
+	Provider              string
+	Model                 string
+	AdapterID             string
+	ToolName              string
+	Attempt               int
+	LateArrival           bool
+	IndependentlyVerified bool
+	ProofRef              string
+	Provenance            string
+	RawPrompt             string
+	HiddenReasoning       string
+}
+
+type CrossHarnessInvariants struct {
+	ReadOnly                          bool `json:"read_only"`
+	GrantsAuthority                   bool `json:"grants_authority"`
+	ExternalObservationsAuthorizeWork bool `json:"external_observations_authorize_work"`
+	RawConversationsOmitted           bool `json:"raw_conversations_omitted"`
+	HiddenReasoningOmitted            bool `json:"hidden_reasoning_omitted"`
+	IndividualScoringProhibited       bool `json:"individual_scoring_prohibited"`
+	ImplicitUploadDisabled            bool `json:"implicit_upload_disabled"`
+	ActivityEqualsVerification        bool `json:"activity_equals_verification"`
+	ZeroSecretGate                    bool `json:"zero_secret_gate"`
+	NoAlwaysOnCollector               bool `json:"no_always_on_collector"`
+	NoManualSlashInitRequired         bool `json:"no_manual_slash_init_required"`
+}
+
+type CrossHarnessAdapterStatus struct {
+	AdapterID       string   `json:"adapter_id"`
+	AdapterKind     string   `json:"adapter_kind"`
+	Harnesses       []string `json:"harnesses"`
+	Mode            string   `json:"mode"`
+	Status          string   `json:"status"`
+	ReadOnly        bool     `json:"read_only"`
+	OptInRequired   bool     `json:"opt_in_required"`
+	CollectionModel string   `json:"collection_model"`
+	Disclosure      string   `json:"disclosure"`
+}
+
+type CrossHarnessIntMetric struct {
+	Value       *int64 `json:"value"`
+	Unit        string `json:"unit"`
+	Status      string `json:"status"`
+	Denominator string `json:"denominator"`
+	Provenance  string `json:"provenance"`
+}
+
+type CrossHarnessFloatMetric struct {
+	Value       *float64 `json:"value"`
+	Unit        string   `json:"unit"`
+	Status      string   `json:"status"`
+	Denominator string   `json:"denominator"`
+	Provenance  string   `json:"provenance"`
+}
+
+type CrossHarnessUsageSummary struct {
+	DurationMs               CrossHarnessIntMetric   `json:"duration_ms"`
+	InputTokens              CrossHarnessIntMetric   `json:"input_tokens"`
+	OutputTokens             CrossHarnessIntMetric   `json:"output_tokens"`
+	CacheReadTokens          CrossHarnessIntMetric   `json:"cache_read_tokens"`
+	CacheWriteTokens         CrossHarnessIntMetric   `json:"cache_write_tokens"`
+	CostUSD                  CrossHarnessFloatMetric `json:"cost_usd"`
+	CostBasis                string                  `json:"cost_basis"`
+	CostDisclosure           string                  `json:"cost_disclosure"`
+	DuplicateCountsPrevented bool                    `json:"duplicate_counts_prevented"`
+}
+
+type CrossHarnessGap struct {
+	Code     string   `json:"code"`
+	Severity string   `json:"severity"`
+	Summary  string   `json:"summary"`
+	SpanIDs  []string `json:"span_ids,omitempty"`
+}
+
+type CrossHarnessCheckRef struct {
+	CheckID      string `json:"check_id"`
+	Label        string `json:"label"`
+	Status       string `json:"status"`
+	CandidateSHA string `json:"candidate_sha,omitempty"`
+	Provenance   string `json:"provenance"`
+}
+
+type CrossHarnessProofRef struct {
+	ProofID      string `json:"proof_id"`
+	Status       string `json:"status"`
+	CandidateSHA string `json:"candidate_sha,omitempty"`
+	Freshness    string `json:"freshness"`
+	Provenance   string `json:"provenance"`
+}
+
+type CrossHarnessVerificationBoundary struct {
+	ActivityStatus                string                 `json:"activity_status"`
+	DecapodVerificationStatus     string                 `json:"decapod_verification_status"`
+	EligibleCandidateSHA          string                 `json:"eligible_candidate_sha,omitempty"`
+	ExactCandidateVerified        bool                   `json:"exact_candidate_verified"`
+	ActivityNeverProvesCompletion bool                   `json:"activity_never_proves_completion"`
+	UnresolvedChecks              []CrossHarnessCheckRef `json:"unresolved_checks"`
+	VerifiedProofs                []CrossHarnessProofRef `json:"verified_proofs"`
+	AuthorityEvidenceGaps         []CrossHarnessGap      `json:"authority_evidence_gaps"`
+	Explanation                   string                 `json:"explanation"`
+}
+
+type CrossHarnessSpanWindow struct {
+	Offset                 int  `json:"offset"`
+	Limit                  int  `json:"limit"`
+	Returned               int  `json:"returned"`
+	Total                  int  `json:"total"`
+	HasMore                bool `json:"has_more"`
+	VirtualizedRecommended bool `json:"virtualized_recommended"`
+}
+
+type CrossHarnessSpan struct {
+	SpanID                string                  `json:"span_id"`
+	ParentSpanID          string                  `json:"parent_span_id,omitempty"`
+	Kind                  string                  `json:"kind"`
+	Title                 string                  `json:"title"`
+	StartedAt             string                  `json:"started_at,omitempty"`
+	EndedAt               string                  `json:"ended_at,omitempty"`
+	Seq                   int64                   `json:"seq"`
+	Status                string                  `json:"status"`
+	DurationMs            CrossHarnessIntMetric   `json:"duration_ms"`
+	InputTokens           CrossHarnessIntMetric   `json:"input_tokens"`
+	OutputTokens          CrossHarnessIntMetric   `json:"output_tokens"`
+	CacheReadTokens       CrossHarnessIntMetric   `json:"cache_read_tokens"`
+	CacheWriteTokens      CrossHarnessIntMetric   `json:"cache_write_tokens"`
+	CostUSD               CrossHarnessFloatMetric `json:"cost_usd"`
+	CostBasis             string                  `json:"cost_basis"`
+	Harness               string                  `json:"harness"`
+	Provider              string                  `json:"provider"`
+	Model                 string                  `json:"model"`
+	AdapterID             string                  `json:"adapter_id"`
+	ToolName              string                  `json:"tool_name,omitempty"`
+	Attempt               int                     `json:"attempt,omitempty"`
+	Depth                 int                     `json:"depth"`
+	OrphanedParent        bool                    `json:"orphaned_parent,omitempty"`
+	LateArrival           bool                    `json:"late_arrival,omitempty"`
+	CycleBroken           bool                    `json:"cycle_broken,omitempty"`
+	DuplicateCount        int                     `json:"duplicate_count,omitempty"`
+	IndependentlyVerified bool                    `json:"independently_verified"`
+	ActivityOnly          bool                    `json:"activity_only"`
+	ProofRef              string                  `json:"proof_ref,omitempty"`
+	StableRef             string                  `json:"stable_ref"`
+}
+
+type CrossHarnessSession struct {
+	SessionID         string                           `json:"session_id"`
+	StableRef         string                           `json:"stable_ref"`
+	Harness           string                           `json:"harness"`
+	AdapterID         string                           `json:"adapter_id"`
+	AdapterKind       string                           `json:"adapter_kind"`
+	Provider          string                           `json:"provider"`
+	Model             string                           `json:"model"`
+	RepoID            string                           `json:"repo_id,omitempty"`
+	TaskID            string                           `json:"task_id,omitempty"`
+	ObservedRevision  string                           `json:"observed_revision,omitempty"`
+	SelectedRevision  string                           `json:"selected_revision,omitempty"`
+	RevisionMatch     string                           `json:"revision_match"`
+	BindingState      string                           `json:"binding_state"`
+	Freshness         string                           `json:"freshness"`
+	AuthorityBoundary string                           `json:"authority_boundary"`
+	StartedAt         string                           `json:"started_at,omitempty"`
+	UpdatedAt         string                           `json:"updated_at,omitempty"`
+	Usage             CrossHarnessUsageSummary         `json:"usage"`
+	Verification      CrossHarnessVerificationBoundary `json:"verification"`
+	SourceGaps        []CrossHarnessGap                `json:"source_gaps"`
+	SpanTotal         int                              `json:"span_total"`
+	DeduplicatedSpans int                              `json:"deduplicated_spans"`
+	OrphanedSpans     int                              `json:"orphaned_spans"`
+	LateSpans         int                              `json:"late_spans"`
+	CyclicRefsBroken  int                              `json:"cyclic_refs_broken"`
+	SecretsRedacted   int                              `json:"secrets_redacted"`
+	Window            CrossHarnessSpanWindow           `json:"window"`
+	Spans             []CrossHarnessSpan               `json:"spans"`
+}
+
+type CrossHarnessResponse struct {
+	SchemaVersion         string                      `json:"schema_version"`
+	GeneratedAt           string                      `json:"generated_at"`
+	ReadOnly              bool                        `json:"read_only"`
+	OptInEnabled          bool                        `json:"opt_in_enabled"`
+	OptInRequired         bool                        `json:"opt_in_required"`
+	Repository            string                      `json:"repository"`
+	SelectedRevision      string                      `json:"selected_revision,omitempty"`
+	AuthorizationScope    string                      `json:"authorization_scope"`
+	Invariants            CrossHarnessInvariants      `json:"invariants"`
+	SupportedAdapters     []CrossHarnessAdapterStatus `json:"supported_adapters"`
+	SourceGaps            []CrossHarnessGap           `json:"source_gaps"`
+	AuthorityEvidenceGaps []CrossHarnessGap           `json:"authority_evidence_gaps"`
+	TotalSessions         int                         `json:"total_sessions"`
+	Sessions              []CrossHarnessSession       `json:"sessions"`
+	Notice                string                      `json:"notice,omitempty"`
+}
+
+func defaultCrossHarnessInvariants() CrossHarnessInvariants {
+	return CrossHarnessInvariants{
+		ReadOnly:                          true,
+		GrantsAuthority:                   false,
+		ExternalObservationsAuthorizeWork: false,
+		RawConversationsOmitted:           true,
+		HiddenReasoningOmitted:            true,
+		IndividualScoringProhibited:       true,
+		ImplicitUploadDisabled:            true,
+		ActivityEqualsVerification:        false,
+		ZeroSecretGate:                    true,
+		NoAlwaysOnCollector:               true,
+		NoManualSlashInitRequired:         true,
+	}
+}
+
+func parseCrossHarnessBool(raw string, def bool) (bool, bool) {
+	s := strings.ToLower(strings.TrimSpace(raw))
+	if s == "" {
+		return def, true
+	}
+	switch s {
+	case "1", "true", "yes":
+		return true, true
+	case "0", "false", "no":
+		return false, true
+	default:
+		return false, false
+	}
+}
+
+func serveCrossHarnessSessions(
+	w http.ResponseWriter,
+	r *http.Request,
+	provider SnapshotProvider,
+	observer CrossHarnessObservationSource,
+	remoteViewActive bool,
+	remotePrincipal RemoteViewPrincipal,
+) {
+	w.Header().Set("Cache-Control", "no-store")
+	if r.Method != http.MethodGet && r.Method != http.MethodHead {
+		w.Header().Set("Allow", "GET, HEAD")
+		writeJSONError(w, http.StatusMethodNotAllowed, "method_not_allowed", "Cross-harness session inspection is strictly read-only; use GET or HEAD.")
+		return
+	}
+
+	q := r.URL.Query()
+	repoID := strings.TrimSpace(q.Get("repo"))
+	if repoID != "" && !safeRepoIDPattern.MatchString(repoID) {
+		writeJSONError(w, http.StatusBadRequest, "invalid_repository_id", "Invalid repository identifier.")
+		return
+	}
+	if remoteViewActive && repoID != "" && !isDefaultRepository(repoID) && !remotePrincipal.AllowsRepo(repoID) {
+		writeJSONError(w, http.StatusForbidden, "repository_forbidden", "Requested repository is outside this token's authorized scope.")
+		return
+	}
+
+	requestedAccount := strings.TrimSpace(q.Get("account"))
+	if requestedAccount != "" {
+		if !safePrincipalPattern.MatchString(requestedAccount) {
+			writeJSONError(w, http.StatusBadRequest, "invalid_account", "Invalid account identifier.")
+			return
+		}
+		if remoteViewActive && requestedAccount != remotePrincipal.OrgID && requestedAccount != remotePrincipal.Principal {
+			writeJSONError(w, http.StatusForbidden, "account_forbidden", "Requested account does not match the authenticated principal scope.")
+			return
+		}
+	}
+
+	optInParam := strings.TrimSpace(q.Get("opt_in"))
+	if optInParam == "" {
+		optInParam = strings.TrimSpace(q.Get("consent"))
+	}
+	optInEnabled, optInOK := parseCrossHarnessBool(optInParam, false)
+	if !optInOK {
+		writeJSONError(w, http.StatusBadRequest, "invalid_opt_in", "opt_in/consent must be true or false.")
+		return
+	}
+
+	selectedRev := strings.TrimSpace(q.Get("rev"))
+	if selectedRev == "" {
+		selectedRev = strings.TrimSpace(q.Get("revision"))
+	}
+	if selectedRev != "" && !safeCrossHarnessRevRe.MatchString(selectedRev) {
+		writeJSONError(w, http.StatusBadRequest, "invalid_revision", "Revision must be 7 to 64 hexadecimal characters.")
+		return
+	}
+
+	sessionFilter := strings.TrimSpace(q.Get("session_id"))
+	if sessionFilter != "" && !safeCrossHarnessFilterRe.MatchString(sessionFilter) {
+		writeJSONError(w, http.StatusBadRequest, "invalid_session_id", "Invalid session_id filter.")
+		return
+	}
+	harnessFilter := strings.ToLower(strings.TrimSpace(q.Get("harness")))
+	if harnessFilter != "" && !safeCrossHarnessFilterRe.MatchString(harnessFilter) {
+		writeJSONError(w, http.StatusBadRequest, "invalid_harness", "Invalid harness filter.")
+		return
+	}
+	providerFilter := strings.ToLower(strings.TrimSpace(q.Get("provider")))
+	if providerFilter != "" && !safeCrossHarnessFilterRe.MatchString(providerFilter) {
+		writeJSONError(w, http.StatusBadRequest, "invalid_provider", "Invalid provider filter.")
+		return
+	}
+	modelFilter := strings.ToLower(strings.TrimSpace(q.Get("model")))
+	if modelFilter != "" && !safeCrossHarnessFilterRe.MatchString(modelFilter) {
+		writeJSONError(w, http.StatusBadRequest, "invalid_model", "Invalid model filter.")
+		return
+	}
+	taskFilter := strings.TrimSpace(q.Get("task_id"))
+	if taskFilter != "" && !safeCrossHarnessFilterRe.MatchString(taskFilter) {
+		writeJSONError(w, http.StatusBadRequest, "invalid_task_id", "Invalid task_id filter.")
+		return
+	}
+	searchQuery := strings.ToLower(strings.TrimSpace(q.Get("q")))
+	if !safeCrossHarnessQueryRe.MatchString(searchQuery) {
+		writeJSONError(w, http.StatusBadRequest, "invalid_query", "Invalid search query.")
+		return
+	}
+
+	limit, limOK := parseSceneBoundedInt(q.Get("limit"), defaultCrossHarnessSpanLimit, 1, maxCrossHarnessSpanLimit)
+	if !limOK {
+		writeJSONError(w, http.StatusBadRequest, "invalid_limit", "limit must be an integer between 1 and 500.")
+		return
+	}
+	offset := 0
+	if rawOff := strings.TrimSpace(q.Get("offset")); rawOff != "" {
+		v, err := strconv.Atoi(rawOff)
+		if err != nil || v < 0 || v > 1000000 {
+			writeJSONError(w, http.StatusBadRequest, "invalid_offset", "offset must be a non-negative integer.")
+			return
+		}
+		offset = v
+	}
+
+	// Read authoritative Decapod snapshot (strictly principal-scoped when remoteViewActive).
+	var snap snapshot.Snapshot
+	resolvedRepoID := repoID
+	repoRoot := ""
+
+	switch {
+	case provider == nil:
+		snap = snapshot.DisconnectedSnapshot("unconnected", "No read-only repository provider is configured.")
+	case provider.Mode() == "fixture":
+		if !isDefaultRepository(repoID) {
+			writeJSONError(w, http.StatusNotFound, "repository_not_found", "Requested repository was not discovered.")
+			return
+		}
+		snap = snapshot.FixtureSnapshot()
+		if resolvedRepoID == "" {
+			resolvedRepoID = "default"
+		}
+	default:
+		if mp, ok := provider.(MultiRepoProvider); ok {
+			var found bool
+			var err error
+			snap, found, err = mp.ReadRepositorySnapshot(r.Context(), repoID)
+			if !found {
+				writeJSONError(w, http.StatusNotFound, "repository_not_found", "Requested repository was not discovered.")
+				return
+			}
+			if err != nil && snap.SchemaVersion == "" {
+				snap = snapshot.DisconnectedSnapshot(repoID, "Read-only snapshot temporarily unavailable.")
+			}
+		} else {
+			if !isDefaultRepository(repoID) {
+				writeJSONError(w, http.StatusNotFound, "repository_not_found", "Requested repository was not discovered.")
+				return
+			}
+			var err error
+			snap, err = provider.ReadSnapshot(r.Context())
+			if err != nil && snap.SchemaVersion == "" {
+				snap = snapshot.DisconnectedSnapshot("unconnected", "Read-only snapshot temporarily unavailable.")
+			}
+		}
+		if mr, ok := provider.(ManifoldRepoResolver); ok {
+			if root, found := mr.ResolveRepoRoot(repoID); found {
+				repoRoot = root
+			}
+		}
+	}
+
+	if resolvedRepoID == "" || isDefaultRepository(resolvedRepoID) {
+		if strings.TrimSpace(snap.Source.Repository) != "" {
+			resolvedRepoID = strings.TrimSpace(snap.Source.Repository)
+		} else {
+			resolvedRepoID = "default"
+		}
+	}
+
+	effectiveSelectedRev := selectedRev
+	if effectiveSelectedRev == "" {
+		effectiveSelectedRev = strings.TrimSpace(snap.Source.HeadSHA)
+		if effectiveSelectedRev == "" && snap.CockpitOverview != nil {
+			effectiveSelectedRev = strings.TrimSpace(snap.CockpitOverview.Observation.ObservedHeadSHA)
+		}
+	}
+
+	rawObs := CrossHarnessRawObservation{}
+	var obsErr error
+	if observer != nil {
+		rawObs, obsErr = observer.ObserveCrossHarnessSessions(r.Context(), CrossHarnessObserveRequest{
+			RepoID:           resolvedRepoID,
+			RepoRoot:         repoRoot,
+			SelectedRevision: effectiveSelectedRev,
+			OptInExternal:    optInEnabled,
+			RemoteView:       remoteViewActive,
+			Principal:        remotePrincipal,
+		})
+	} else if provider != nil && provider.Mode() == "fixture" {
+		rawObs = buildFixtureCrossHarnessObservation(resolvedRepoID, effectiveSelectedRev, optInEnabled)
+	} else {
+		rawObs = collectLocalCrossHarnessObservation(r.Context(), resolvedRepoID, repoRoot, snap, optInEnabled)
+	}
+
+	topSourceGaps := append([]CrossHarnessGap{}, rawObs.SourceGaps...)
+	topAuthGaps := []CrossHarnessGap{}
+	if obsErr != nil {
+		topSourceGaps = append(topSourceGaps, CrossHarnessGap{
+			Code:     "adapter_observation_error",
+			Severity: "warning",
+			Summary:  "External harness observation adapter was unavailable; returning verified Decapod projection boundaries only.",
+		})
+	}
+	if !optInEnabled {
+		topSourceGaps = append(topSourceGaps, CrossHarnessGap{
+			Code:     "external_observation_opt_in_disabled",
+			Severity: "info",
+			Summary:  "External host harness observation is opt-in and currently disabled; no always-on collector is running.",
+		})
+	}
+	if strings.ToLower(strings.TrimSpace(snap.Source.Freshness)) != "live" && strings.ToLower(strings.TrimSpace(snap.Source.Freshness)) != "fixture" {
+		topAuthGaps = append(topAuthGaps, CrossHarnessGap{
+			Code:     "decapod_snapshot_not_live",
+			Severity: "warning",
+			Summary:  fmt.Sprintf("Decapod ledger freshness is %q; verification evidence cannot be promoted as current accepted truth.", nonEmptyOr(snap.Source.Freshness, "unknown")),
+		})
+	}
+
+	adapters := rawObs.Adapters
+	if len(adapters) == 0 {
+		adapters = defaultCrossHarnessAdapters(optInEnabled)
+	}
+
+	// Build verified projections, enforcing server-side authorization and opt-in boundaries.
+	sessions := make([]CrossHarnessSession, 0, len(rawObs.Sessions))
+	for _, raw := range rawObs.Sessions {
+		if raw.ExternalOnly && !optInEnabled {
+			continue
+		}
+		if remoteViewActive {
+			// Fail-closed: remote view never discloses unbound external sessions,
+			// foreign repositories, or foreign org/account observations.
+			if strings.TrimSpace(raw.RepoID) == "" || !remotePrincipal.AllowsRepo(strings.TrimSpace(raw.RepoID)) {
+				continue
+			}
+			if strings.TrimSpace(raw.OrgID) != "" && remotePrincipal.OrgID != "" && strings.TrimSpace(raw.OrgID) != remotePrincipal.OrgID {
+				continue
+			}
+			if strings.TrimSpace(raw.AccountID) != "" && remotePrincipal.OrgID != "" &&
+				strings.TrimSpace(raw.AccountID) != remotePrincipal.OrgID &&
+				strings.TrimSpace(raw.AccountID) != remotePrincipal.Principal {
+				continue
+			}
+		} else if requestedAccount != "" && strings.TrimSpace(raw.AccountID) != "" && strings.TrimSpace(raw.AccountID) != requestedAccount {
+			continue
+		}
+
+		proj := projectCrossHarnessSession(raw, snap, resolvedRepoID, effectiveSelectedRev, limit, offset)
+
+		if sessionFilter != "" && proj.SessionID != sessionFilter {
+			continue
+		}
+		if harnessFilter != "" && strings.ToLower(proj.Harness) != harnessFilter {
+			continue
+		}
+		if providerFilter != "" && strings.ToLower(proj.Provider) != providerFilter {
+			continue
+		}
+		if modelFilter != "" && !strings.Contains(strings.ToLower(proj.Model), modelFilter) {
+			continue
+		}
+		if taskFilter != "" && proj.TaskID != taskFilter {
+			continue
+		}
+		if searchQuery != "" && !matchesCrossHarnessSearch(proj, searchQuery) {
+			continue
+		}
+		sessions = append(sessions, proj)
+	}
+
+	sort.Slice(sessions, func(i, j int) bool {
+		if sessions[i].UpdatedAt != sessions[j].UpdatedAt {
+			return sessions[i].UpdatedAt > sessions[j].UpdatedAt
+		}
+		return sessions[i].SessionID < sessions[j].SessionID
+	})
+
+	authScope := "local_readonly"
+	if remoteViewActive {
+		authScope = "hosted_authorized"
+	}
+
+	resp := CrossHarnessResponse{
+		SchemaVersion:         CrossHarnessSchemaVersion,
+		GeneratedAt:           time.Now().UTC().Format(time.RFC3339),
+		ReadOnly:              true,
+		OptInEnabled:          optInEnabled,
+		OptInRequired:         true,
+		Repository:            resolvedRepoID,
+		SelectedRevision:      effectiveSelectedRev,
+		AuthorizationScope:    authScope,
+		Invariants:            defaultCrossHarnessInvariants(),
+		SupportedAdapters:     adapters,
+		SourceGaps:            topSourceGaps,
+		AuthorityEvidenceGaps: topAuthGaps,
+		TotalSessions:         len(sessions),
+		Sessions:              sessions,
+		Notice:                rawObs.Notice,
+	}
+
+	if r.Method == http.MethodHead {
+		w.Header().Set("Content-Type", "application/json; charset=utf-8")
+		w.WriteHeader(http.StatusOK)
+		return
+	}
+	writeJSON(w, http.StatusOK, resp)
+}
+
+func defaultCrossHarnessAdapters(optInEnabled bool) []CrossHarnessAdapterStatus {
+	extStatus := "opt_in_disabled"
+	if optInEnabled {
+		extStatus = "ready_readonly"
+	}
+	return []CrossHarnessAdapterStatus{
+		{
+			AdapterID:       "pincher.observation.v1",
+			AdapterKind:     "pincher_observation",
+			Harnesses:       []string{"claude-code", "codex", "antigravity", "pincher"},
+			Mode:            "opt_in_host_read_only",
+			Status:          extStatus,
+			ReadOnly:        true,
+			OptInRequired:   true,
+			CollectionModel: "on_demand_readonly_no_collector",
+			Disclosure:      "Reconciles supported host harness observations on demand without manual slash initialization or always-on background collection.",
+		},
+		{
+			AdapterID:       "amnion.projection.v1",
+			AdapterKind:     "amnion_projection",
+			Harnesses:       []string{"antigravity", "claude-code", "codex", "pincher"},
+			Mode:            "local_sqlite_read_only",
+			Status:          "ready_readonly",
+			ReadOnly:        true,
+			OptInRequired:   false,
+			CollectionModel: "existing_amnion_session_projection",
+			Disclosure:      "Projects authorized Amnion session routing and todo bindings read-only while omitting raw conversation prompts and hidden reasoning.",
+		},
+		{
+			AdapterID:       "decapod.ledger.v1",
+			AdapterKind:     "decapod_ledger",
+			Harnesses:       []string{"decapod"},
+			Mode:            "authoritative_verification_read_only",
+			Status:          "ready_readonly",
+			ReadOnly:        true,
+			OptInRequired:   false,
+			CollectionModel: "existing_decapod_projection",
+			Disclosure:      "Sole authority for verified proofs, unresolved checks, and exact eligible candidate SHA bindings.",
+		},
+	}
+}
+
+func matchesCrossHarnessSearch(s CrossHarnessSession, q string) bool {
+	hay := strings.ToLower(strings.Join([]string{
+		s.SessionID,
+		s.StableRef,
+		s.Harness,
+		s.Provider,
+		s.Model,
+		s.RepoID,
+		s.TaskID,
+		s.ObservedRevision,
+		s.BindingState,
+		s.Verification.DecapodVerificationStatus,
+	}, " "))
+	if strings.Contains(hay, q) {
+		return true
+	}
+	for _, sp := range s.Spans {
+		if strings.Contains(strings.ToLower(sp.Title+" "+sp.Kind+" "+sp.ToolName+" "+sp.SpanID), q) {
+			return true
+		}
+	}
+	return false
+}
+
+func buildRedactedStableRef(repoID, sessionID, rev, spanID string) string {
+	repoDigest := "unbound"
+	if strings.TrimSpace(repoID) != "" {
+		sum := sha256.Sum256([]byte("repo:" + strings.TrimSpace(repoID)))
+		repoDigest = hex.EncodeToString(sum[:6])
+	}
+	sessClean := sanitizeStableRefSegment(sessionID, "session")
+	revPart := "unbound"
+	if len(strings.TrimSpace(rev)) >= 7 {
+		r := strings.TrimSpace(rev)
+		if len(r) > 12 {
+			r = r[:12]
+		}
+		revPart = strings.ToLower(r)
+	}
+	base := fmt.Sprintf("dm-ref:v1:%s:%s@%s", repoDigest, sessClean, revPart)
+	if strings.TrimSpace(spanID) != "" {
+		base += "#" + sanitizeStableRefSegment(spanID, "span")
+	}
+	return base
+}
+
+func sanitizeStableRefSegment(raw, fallback string) string {
+	var b strings.Builder
+	for _, r := range strings.TrimSpace(raw) {
+		if (r >= 'a' && r <= 'z') || (r >= 'A' && r <= 'Z') || (r >= '0' && r <= '9') || r == '-' || r == '_' || r == '.' {
+			b.WriteRune(r)
+			if b.Len() >= 48 {
+				break
+			}
+		}
+	}
+	if b.Len() == 0 {
+		return fallback
+	}
+	return b.String()
+}
+
+func scrubCrossHarnessText(raw string) (string, int) {
+	s := strings.TrimSpace(raw)
+	if s == "" {
+		return "", 0
+	}
+	redacted := 0
+	for _, re := range zeroSecretPatterns {
+		if re.MatchString(s) {
+			s = re.ReplaceAllString(s, "[redacted]")
+			redacted++
+		}
+	}
+	if bearerSecretRe.MatchString(s) {
+		s = bearerSecretRe.ReplaceAllString(s, "[redacted]")
+		redacted++
+	}
+	if queryTokenSecretRe.MatchString(s) {
+		s = queryTokenSecretRe.ReplaceAllString(s, "[redacted]")
+		redacted++
+	}
+	if len(s) > maxCrossHarnessSummaryLen {
+		s = s[:maxCrossHarnessSummaryLen]
+	}
+	return s, redacted
+}
+
+func normalizeSpanKind(raw string) string {
+	switch strings.ToLower(strings.TrimSpace(raw)) {
+	case "model_call", "model", "llm", "inference", "completion":
+		return "model_call"
+	case "tool_call", "tool", "exec", "command":
+		return "tool_call"
+	case "child_run", "subagent", "subtask", "child":
+		return "child_run"
+	case "retry", "attempt_retry", "backoff":
+		return "retry"
+	case "waiting", "wait", "blocked_wait", "approval_wait":
+		return "waiting"
+	case "context_compaction", "compaction", "compact":
+		return "context_compaction"
+	case "handoff", "delegation_handoff", "transfer":
+		return "handoff"
+	case "verified_outcome", "verification", "proof":
+		return "verified_outcome"
+	default:
+		return "tool_call"
+	}
+}
+
+func normalizeMetricQuality(raw string, hasValue bool, sessionStale bool) string {
+	if !hasValue {
+		return "unknown"
+	}
+	if sessionStale {
+		return "stale"
+	}
+	switch strings.ToLower(strings.TrimSpace(raw)) {
+	case "observed", "exact", "measured":
+		return "observed"
+	case "estimated", "approx", "list_equivalent":
+		return "estimated"
+	case "stale", "cached_stale":
+		return "stale"
+	case "unknown", "missing":
+		return "unknown"
+	default:
+		return "observed"
+	}
+}
+
+func normalizeCostBasis(raw string) string {
+	switch strings.ToLower(strings.TrimSpace(raw)) {
+	case "included", "included_subscription", "subscription":
+		return "included_subscription"
+	case "local", "local_compute":
+		return "local_compute"
+	case "metered", "metered_api", "api":
+		return "metered_api"
+	case "list_equivalent", "list_equivalent_estimate":
+		return "list_equivalent_estimate"
+	default:
+		return "unknown"
+	}
+}
+
+func defaultCostDisclosure(basis string) string {
+	switch basis {
+	case "included_subscription":
+		return "Included in subscription plan; no metered per-token spend assumed. Any list-equivalent estimate is shown separately."
+	case "local_compute":
+		return "Executed on local compute; no metered API spend assumed."
+	case "metered_api":
+		return "Metered API usage reported by host adapter; unknown spans are excluded rather than coerced to zero."
+	case "list_equivalent_estimate":
+		return "List-equivalent estimate only (not billed invoice spend)."
+	default:
+		return "Resource cost basis is unknown; Darkmatter never equates unknown cost with zero."
+	}
+}
+
+func projectCrossHarnessSession(
+	raw CrossHarnessRawSession,
+	snap snapshot.Snapshot,
+	defaultRepoID string,
+	selectedRev string,
+	limit int,
+	offset int,
+) CrossHarnessSession {
+	secretsRedacted := 0
+	if strings.TrimSpace(raw.RawConversation) != "" {
+		secretsRedacted++
+	}
+	if strings.TrimSpace(raw.HiddenReasoning) != "" {
+		secretsRedacted++
+	}
+	if len(raw.ExtraSensitiveMap) > 0 {
+		secretsRedacted += len(raw.ExtraSensitiveMap)
+	}
+
+	sessionID := sanitizeStableRefSegment(raw.SessionID, "session_unknown")
+	harness := nonEmptyOr(strings.ToLower(strings.TrimSpace(raw.Harness)), "unknown")
+	adapterID := nonEmptyOr(strings.TrimSpace(raw.AdapterID), "pincher.observation.v1")
+	adapterKind := nonEmptyOr(strings.TrimSpace(raw.AdapterKind), "pincher_observation")
+	providerName := nonEmptyOr(strings.TrimSpace(raw.Provider), "unknown")
+	modelName := nonEmptyOr(strings.TrimSpace(raw.Model), "unknown")
+	repoID := strings.TrimSpace(raw.RepoID)
+	taskID := strings.TrimSpace(raw.TaskID)
+	obsRev := strings.TrimSpace(raw.ObservedRevision)
+
+	// Determine revision & binding state explicitly (never silently rebind!)
+	revMatch := "unknown"
+	if obsRev != "" && selectedRev != "" {
+		if strings.EqualFold(obsRev, selectedRev) {
+			revMatch = "exact"
+		} else {
+			revMatch = "mismatch"
+		}
+	}
+
+	bindingState := "bound_verified"
+	if repoID == "" || (taskID == "" && obsRev == "") {
+		bindingState = "unbound_external"
+	} else if revMatch == "mismatch" {
+		bindingState = "revision_mismatch"
+	}
+
+	freshness := strings.ToLower(strings.TrimSpace(raw.Freshness))
+	if raw.Offline {
+		freshness = "offline"
+	} else if raw.Stale {
+		freshness = "stale"
+	} else if raw.Partial && freshness == "" {
+		freshness = "partial"
+	}
+	if freshness == "" {
+		freshness = "observed"
+	}
+	sessionStale := freshness == "stale" || freshness == "offline"
+
+	sourceGaps := append([]CrossHarnessGap{}, raw.SourceGaps...)
+	if bindingState == "unbound_external" {
+		sourceGaps = append(sourceGaps, CrossHarnessGap{
+			Code:     "unbound_external_session",
+			Severity: "warning",
+			Summary:  "External harness session has no verified Decapod repository/task/revision binding.",
+		})
+	}
+	if revMatch == "mismatch" {
+		sourceGaps = append(sourceGaps, CrossHarnessGap{
+			Code:     "revision_mismatch",
+			Severity: "warning",
+			Summary:  fmt.Sprintf("Session observed revision %s does not match selected revision %s.", shortSHA(obsRev), shortSHA(selectedRev)),
+		})
+	}
+	if raw.Offline {
+		sourceGaps = append(sourceGaps, CrossHarnessGap{
+			Code:     "source_offline",
+			Severity: "warning",
+			Summary:  "External observation source is offline; cached/partial data cannot represent current state.",
+		})
+	} else if raw.Stale {
+		sourceGaps = append(sourceGaps, CrossHarnessGap{
+			Code:     "source_stale",
+			Severity: "warning",
+			Summary:  "External observation source is stale; durations and counts are marked stale.",
+		})
+	}
+
+	// Deduplicate spans by span_id deterministically (prevents duplicate count inflation).
+	type spanAcc struct {
+		raw      CrossHarnessRawSpan
+		dupCount int
+		orderIdx int
+	}
+	seenSpans := make(map[string]*spanAcc, len(raw.Spans))
+	orderedIDs := make([]string, 0, len(raw.Spans))
+	totalDuplicates := 0
+	dupIDs := []string{}
+
+	for idx, sp := range raw.Spans {
+		sid := strings.TrimSpace(sp.SpanID)
+		if sid == "" {
+			sid = fmt.Sprintf("span_%06d", idx+1)
+		}
+		if existing, ok := seenSpans[sid]; ok {
+			existing.dupCount++
+			totalDuplicates++
+			if len(dupIDs) < maxCrossHarnessGapSpanIDs {
+				dupIDs = append(dupIDs, sid)
+			}
+			continue
+		}
+		cp := sp
+		cp.SpanID = sid
+		seenSpans[sid] = &spanAcc{raw: cp, orderIdx: idx}
+		orderedIDs = append(orderedIDs, sid)
+	}
+	if totalDuplicates > 0 {
+		sourceGaps = append(sourceGaps, CrossHarnessGap{
+			Code:     "duplicate_spans_deduplicated",
+			Severity: "info",
+			Summary:  fmt.Sprintf("Deduplicated %d duplicate span record(s) to prevent inflated event, token, or cost totals.", totalDuplicates),
+			SpanIDs:  dupIDs,
+		})
+	}
+
+	// Build canonical Decapod verification lookup for exact candidate matching.
+	eligibleSHA := selectedRev
+	if eligibleSHA == "" {
+		eligibleSHA = strings.TrimSpace(snap.Source.HeadSHA)
+	}
+	verifiedProofByID := map[string]snapshot.Proof{}
+	verifiedProofs := []CrossHarnessProofRef{}
+	unresolvedChecks := []CrossHarnessCheckRef{}
+	authGaps := []CrossHarnessGap{}
+	snapLive := strings.ToLower(strings.TrimSpace(snap.Source.Freshness)) == "live" || strings.ToLower(strings.TrimSpace(snap.Source.Freshness)) == "fixture"
+
+	for _, p := range snap.Proofs {
+		if p.IsNonProofRecord() {
+			continue
+		}
+		if taskID != "" && strings.TrimSpace(p.TargetRef) != "" && strings.TrimSpace(p.TargetRef) != taskID {
+			continue
+		}
+		st := strings.ToLower(strings.TrimSpace(p.Status))
+		app := strings.ToLower(strings.TrimSpace(p.Applicability))
+		candApp := strings.ToLower(strings.TrimSpace(p.CandidateApplicability))
+		cand := strings.TrimSpace(p.CandidateSHA)
+		candMatches := eligibleSHA == "" || cand == "" || strings.EqualFold(cand, eligibleSHA)
+		isCurrentValid := snapLive &&
+			!p.Revoked &&
+			(st == "verified" || st == "pass" || st == "passed" || st == "ok") &&
+			candApp != "stale" && candApp != "historical_stale_head" && candApp != "wrong_candidate" &&
+			app != "stale" && app != "historical_stale_head" && app != "custody_retired" && app != "wrong_candidate" && !strings.HasPrefix(app, "mismatched_") &&
+			candMatches
+		if isCurrentValid {
+			verifiedProofByID[p.ID] = p
+			verifiedProofs = append(verifiedProofs, CrossHarnessProofRef{
+				ProofID:      p.ID,
+				Status:       "verified",
+				CandidateSHA: cand,
+				Freshness:    nonEmptyOr(p.Applicability, "current"),
+				Provenance:   "decapod.proof:" + p.ID,
+			})
+		} else {
+			unresolvedChecks = append(unresolvedChecks, CrossHarnessCheckRef{
+				CheckID:      p.ID,
+				Label:        nonEmptyOr(p.Kind, p.ID),
+				Status:       nonEmptyOr(st, "unresolved"),
+				CandidateSHA: cand,
+				Provenance:   "decapod.proof:" + p.ID,
+			})
+		}
+	}
+	if taskID != "" {
+		for _, t := range snap.Tasks {
+			if t.ID != taskID {
+				continue
+			}
+			if t.VerificationState != "verified" && len(verifiedProofs) == 0 {
+				unresolvedChecks = append(unresolvedChecks, CrossHarnessCheckRef{
+					CheckID:      "task:" + t.ID + ":verification",
+					Label:        "Task verification gate (" + t.ID + ")",
+					Status:       nonEmptyOr(t.VerificationState, "unverified"),
+					CandidateSHA: eligibleSHA,
+					Provenance:   "decapod.task:" + t.ID,
+				})
+			}
+		}
+	}
+
+	// Detect orphaned parents, cycles, and late arrivals across ALL deduplicated spans,
+	// while aggregating non-overlapping usage totals honestly (unknown never becomes zero!).
+	parentMap := make(map[string]string, len(orderedIDs))
+	hasChildren := make(map[string]bool, len(orderedIDs))
+	for _, sid := range orderedIDs {
+		p := strings.TrimSpace(seenSpans[sid].raw.ParentSpanID)
+		if p != "" {
+			parentMap[sid] = p
+			hasChildren[p] = true
+		}
+	}
+
+	// Cycle-safe depth resolver (O(N) memoized, safe for 25,000+ spans without recursion stack overflow).
+	depthMemo := make(map[string]int, len(orderedIDs))
+	cycleBrokenMap := make(map[string]bool)
+	orphanMap := make(map[string]bool)
+	orphanIDs := []string{}
+	cycleIDs := []string{}
+	lateIDs := []string{}
+
+	resolveDepth := func(startID string) int {
+		if d, ok := depthMemo[startID]; ok {
+			return d
+		}
+		path := []string{}
+		inPath := map[string]int{}
+		cur := startID
+		for {
+			if d, ok := depthMemo[cur]; ok {
+				for i := len(path) - 1; i >= 0; i-- {
+					d++
+					depthMemo[path[i]] = d
+				}
+				return depthMemo[startID]
+			}
+			if idx, seen := inPath[cur]; seen {
+				// Cycle detected! Break cycle cleanly at cur.
+				cycleBrokenMap[cur] = true
+				if len(cycleIDs) < maxCrossHarnessGapSpanIDs {
+					cycleIDs = append(cycleIDs, cur)
+				}
+				for j := idx; j < len(path); j++ {
+					depthMemo[path[j]] = j - idx
+				}
+				base := 0
+				for j := idx - 1; j >= 0; j-- {
+					base++
+					depthMemo[path[j]] = base
+				}
+				return depthMemo[startID]
+			}
+			inPath[cur] = len(path)
+			path = append(path, cur)
+			p := parentMap[cur]
+			if p == "" {
+				d := 0
+				for i := len(path) - 1; i >= 0; i-- {
+					depthMemo[path[i]] = d
+					d++
+				}
+				return depthMemo[startID]
+			}
+			if _, exists := seenSpans[p]; !exists {
+				orphanMap[cur] = true
+				if len(orphanIDs) < maxCrossHarnessGapSpanIDs {
+					orphanIDs = append(orphanIDs, cur)
+				}
+				d := 0
+				for i := len(path) - 1; i >= 0; i-- {
+					depthMemo[path[i]] = d
+					d++
+				}
+				return depthMemo[startID]
+			}
+			cur = p
+		}
+	}
+
+	// Build normalized span slice and sort chronologically while flagging late arrivals.
+	allSpans := make([]CrossHarnessSpan, 0, len(orderedIDs))
+	var maxPrevTS time.Time
+	hasRetries := false
+	hasWaiting := false
+	hasActive := false
+
+	// Metric accumulators: leaf-only token/cost summation avoids double-counting parent rollups.
+	var (
+		durObservedSum, durEstimatedSum int64
+		durObservedCnt, durEstimatedCnt int
+		durUnknownCnt                   int
+
+		inTokSum, outTokSum, cacheReadSum, cacheWriteSum int64
+		inTokCnt, outTokCnt, cacheReadCnt, cacheWriteCnt int
+		tokEstimated                                     bool
+
+		costSum       float64
+		costCnt       int
+		costEstimated bool
+	)
+
+	sessionCostBasis := normalizeCostBasis(raw.CostBasis)
+	for _, sid := range orderedIDs {
+		acc := seenSpans[sid]
+		sp := acc.raw
+		depth := resolveDepth(sid)
+		kind := normalizeSpanKind(sp.Kind)
+
+		if strings.TrimSpace(sp.RawPrompt) != "" {
+			secretsRedacted++
+		}
+		if strings.TrimSpace(sp.HiddenReasoning) != "" {
+			secretsRedacted++
+		}
+		cleanTitle, titleRedacted := scrubCrossHarnessText(nonEmptyOr(sp.Title, kind+" "+sid))
+		secretsRedacted += titleRedacted
+		cleanTool, toolRedacted := scrubCrossHarnessText(sp.ToolName)
+		secretsRedacted += toolRedacted
+
+		late := sp.LateArrival
+		if t, err := time.Parse(time.RFC3339Nano, strings.TrimSpace(sp.StartedAt)); err == nil {
+			if !maxPrevTS.IsZero() && t.Before(maxPrevTS) {
+				late = true
+			} else if t.After(maxPrevTS) {
+				maxPrevTS = t
+			}
+		}
+		if late && len(lateIDs) < maxCrossHarnessGapSpanIDs {
+			lateIDs = append(lateIDs, sid)
+		}
+
+		durQual := normalizeMetricQuality(sp.DurationQuality, sp.DurationMs != nil, sessionStale)
+		var durVal *int64
+		if sp.DurationMs != nil && durQual != "unknown" {
+			v := *sp.DurationMs
+			if v < 0 {
+				v = 0
+			}
+			durVal = &v
+			if !hasChildren[sid] {
+				if durQual == "estimated" {
+					durEstimatedSum += v
+					durEstimatedCnt++
+				} else {
+					durObservedSum += v
+					durObservedCnt++
+				}
+			}
+		} else if !hasChildren[sid] {
+			durUnknownCnt++
+		}
+
+		isLeaf := !hasChildren[sid]
+		inQual := normalizeMetricQuality(sp.TokenQuality, sp.InputTokens != nil, sessionStale)
+		var inVal *int64
+		if sp.InputTokens != nil && inQual != "unknown" {
+			v := *sp.InputTokens
+			inVal = &v
+			if isLeaf {
+				inTokSum += v
+				inTokCnt++
+				if inQual == "estimated" {
+					tokEstimated = true
+				}
+			}
+		}
+		outQual := normalizeMetricQuality(sp.TokenQuality, sp.OutputTokens != nil, sessionStale)
+		var outVal *int64
+		if sp.OutputTokens != nil && outQual != "unknown" {
+			v := *sp.OutputTokens
+			outVal = &v
+			if isLeaf {
+				outTokSum += v
+				outTokCnt++
+				if outQual == "estimated" {
+					tokEstimated = true
+				}
+			}
+		}
+		crQual := normalizeMetricQuality(sp.TokenQuality, sp.CacheReadTokens != nil, sessionStale)
+		var crVal *int64
+		if sp.CacheReadTokens != nil && crQual != "unknown" {
+			v := *sp.CacheReadTokens
+			crVal = &v
+			if isLeaf {
+				cacheReadSum += v
+				cacheReadCnt++
+			}
+		}
+		cwQual := normalizeMetricQuality(sp.TokenQuality, sp.CacheWriteTokens != nil, sessionStale)
+		var cwVal *int64
+		if sp.CacheWriteTokens != nil && cwQual != "unknown" {
+			v := *sp.CacheWriteTokens
+			cwVal = &v
+			if isLeaf {
+				cacheWriteSum += v
+				cacheWriteCnt++
+			}
+		}
+
+		spCostBasis := normalizeCostBasis(sp.CostBasis)
+		if spCostBasis == "unknown" {
+			spCostBasis = sessionCostBasis
+		}
+		costQual := normalizeMetricQuality(sp.CostQuality, sp.CostUSD != nil, sessionStale)
+		var costVal *float64
+		if sp.CostUSD != nil && costQual != "unknown" {
+			v := *sp.CostUSD
+			costVal = &v
+			if isLeaf {
+				costSum += v
+				costCnt++
+				if costQual == "estimated" || spCostBasis == "list_equivalent_estimate" {
+					costEstimated = true
+				}
+			}
+		}
+
+		// Independent verification requires an actual canonical Decapod proof for the exact candidate!
+		verifiedSpan := false
+		if kind == "verified_outcome" && strings.TrimSpace(sp.ProofRef) != "" && revMatch != "mismatch" && bindingState == "bound_verified" {
+			if _, ok := verifiedProofByID[strings.TrimSpace(sp.ProofRef)]; ok {
+				verifiedSpan = true
+			}
+		}
+
+		st := strings.ToLower(strings.TrimSpace(sp.Status))
+		if st == "" {
+			st = "ok"
+		}
+		if sessionStale && st == "ok" {
+			st = "stale"
+		}
+		if kind == "retry" || st == "retry" {
+			hasRetries = true
+		}
+		if kind == "waiting" || st == "waiting" {
+			hasWaiting = true
+		}
+		if st == "running" || st == "active" {
+			hasActive = true
+		}
+
+		parentOut := strings.TrimSpace(sp.ParentSpanID)
+		if cycleBrokenMap[sid] {
+			parentOut = ""
+		}
+
+		allSpans = append(allSpans, CrossHarnessSpan{
+			SpanID:       sid,
+			ParentSpanID: parentOut,
+			Kind:         kind,
+			Title:        cleanTitle,
+			StartedAt:    strings.TrimSpace(sp.StartedAt),
+			EndedAt:      strings.TrimSpace(sp.EndedAt),
+			Seq:          sp.Seq,
+			Status:       st,
+			DurationMs: CrossHarnessIntMetric{
+				Value:       durVal,
+				Unit:        "ms",
+				Status:      durQual,
+				Denominator: "1 span",
+				Provenance:  nonEmptyOr(sp.Provenance, adapterID),
+			},
+			InputTokens: CrossHarnessIntMetric{
+				Value:       inVal,
+				Unit:        "tokens",
+				Status:      inQual,
+				Denominator: "1 span",
+				Provenance:  nonEmptyOr(sp.Provenance, adapterID),
+			},
+			OutputTokens: CrossHarnessIntMetric{
+				Value:       outVal,
+				Unit:        "tokens",
+				Status:      outQual,
+				Denominator: "1 span",
+				Provenance:  nonEmptyOr(sp.Provenance, adapterID),
+			},
+			CacheReadTokens: CrossHarnessIntMetric{
+				Value:       crVal,
+				Unit:        "tokens",
+				Status:      crQual,
+				Denominator: "1 span",
+				Provenance:  nonEmptyOr(sp.Provenance, adapterID),
+			},
+			CacheWriteTokens: CrossHarnessIntMetric{
+				Value:       cwVal,
+				Unit:        "tokens",
+				Status:      cwQual,
+				Denominator: "1 span",
+				Provenance:  nonEmptyOr(sp.Provenance, adapterID),
+			},
+			CostUSD: CrossHarnessFloatMetric{
+				Value:       costVal,
+				Unit:        "usd",
+				Status:      costQual,
+				Denominator: spCostBasis,
+				Provenance:  nonEmptyOr(sp.Provenance, adapterID),
+			},
+			CostBasis:             spCostBasis,
+			Harness:               nonEmptyOr(strings.ToLower(strings.TrimSpace(sp.Harness)), harness),
+			Provider:              nonEmptyOr(strings.TrimSpace(sp.Provider), providerName),
+			Model:                 nonEmptyOr(strings.TrimSpace(sp.Model), modelName),
+			AdapterID:             nonEmptyOr(strings.TrimSpace(sp.AdapterID), adapterID),
+			ToolName:              cleanTool,
+			Attempt:               sp.Attempt,
+			Depth:                 depth,
+			OrphanedParent:        orphanMap[sid],
+			LateArrival:           late,
+			CycleBroken:           cycleBrokenMap[sid],
+			DuplicateCount:        acc.dupCount,
+			IndependentlyVerified: verifiedSpan,
+			ActivityOnly:          !verifiedSpan,
+			ProofRef:              strings.TrimSpace(sp.ProofRef),
+			StableRef:             buildRedactedStableRef(nonEmptyOr(repoID, defaultRepoID), sessionID, obsRev, sid),
+		})
+	}
+
+	if len(orphanIDs) > 0 {
+		sourceGaps = append(sourceGaps, CrossHarnessGap{
+			Code:     "lost_or_orphaned_spans",
+			Severity: "warning",
+			Summary:  fmt.Sprintf("%d span(s) reference a missing/lost parent span.", len(orphanMap)),
+			SpanIDs:  orphanIDs,
+		})
+	}
+	if len(lateIDs) > 0 {
+		sourceGaps = append(sourceGaps, CrossHarnessGap{
+			Code:     "late_spans",
+			Severity: "info",
+			Summary:  fmt.Sprintf("%d span(s) arrived out of chronological order.", len(lateIDs)),
+			SpanIDs:  lateIDs,
+		})
+	}
+	if len(cycleIDs) > 0 {
+		sourceGaps = append(sourceGaps, CrossHarnessGap{
+			Code:     "cyclic_span_refs_broken",
+			Severity: "warning",
+			Summary:  fmt.Sprintf("Broke %d cyclic parent_span_id reference(s) to preserve finite causal inspection.", len(cycleBrokenMap)),
+			SpanIDs:  cycleIDs,
+		})
+	}
+	if secretsRedacted > 0 {
+		sourceGaps = append(sourceGaps, CrossHarnessGap{
+			Code:     "sensitive_content_omitted",
+			Severity: "info",
+			Summary:  "Raw conversations, hidden reasoning, or credential-like tokens were omitted before projection.",
+		})
+	}
+
+	// Build honest usage summary (NEVER blend observed+estimated silently, NEVER equate unknown with 0!).
+	mkIntMetric := func(sum int64, cnt int, est bool, unit, denom, prov string) CrossHarnessIntMetric {
+		if cnt == 0 {
+			return CrossHarnessIntMetric{Value: nil, Unit: unit, Status: "unknown", Denominator: denom, Provenance: "not_observed"}
+		}
+		v := sum
+		st := "observed"
+		if sessionStale {
+			st = "stale"
+		} else if est {
+			st = "estimated"
+		}
+		return CrossHarnessIntMetric{Value: &v, Unit: unit, Status: st, Denominator: denom, Provenance: prov}
+	}
+
+	durMetric := CrossHarnessIntMetric{Value: nil, Unit: "ms", Status: "unknown", Denominator: fmt.Sprintf("0/%d spans", len(allSpans)), Provenance: "not_observed"}
+	if durObservedCnt > 0 && durEstimatedCnt == 0 {
+		v := durObservedSum
+		st := "observed"
+		if sessionStale {
+			st = "stale"
+		}
+		durMetric = CrossHarnessIntMetric{Value: &v, Unit: "ms", Status: st, Denominator: fmt.Sprintf("%d leaf span(s), %d unknown", durObservedCnt, durUnknownCnt), Provenance: adapterID}
+	} else if durObservedCnt > 0 || durEstimatedCnt > 0 {
+		v := durObservedSum + durEstimatedSum
+		st := "estimated"
+		if sessionStale {
+			st = "stale"
+		}
+		durMetric = CrossHarnessIntMetric{Value: &v, Unit: "ms", Status: st, Denominator: fmt.Sprintf("%d observed + %d estimated leaf span(s)", durObservedCnt, durEstimatedCnt), Provenance: adapterID}
+	}
+
+	costMetric := CrossHarnessFloatMetric{Value: nil, Unit: "usd", Status: "unknown", Denominator: sessionCostBasis, Provenance: "not_observed"}
+	if costCnt > 0 {
+		v := float64(int64(costSum*100000+0.5)) / 100000.0
+		st := "observed"
+		if sessionStale {
+			st = "stale"
+		} else if costEstimated || sessionCostBasis == "list_equivalent_estimate" {
+			st = "estimated"
+		}
+		costMetric = CrossHarnessFloatMetric{Value: &v, Unit: "usd", Status: st, Denominator: fmt.Sprintf("%d leaf span(s) (%s)", costCnt, sessionCostBasis), Provenance: adapterID}
+	}
+
+	// Strictly separate execution activity status from Decapod verification authority!
+	activityStatus := "spans_completed"
+	if len(allSpans) == 0 {
+		activityStatus = "no_activity_observed"
+	} else if sessionStale {
+		activityStatus = "stale_observation"
+	} else if hasActive {
+		activityStatus = "active"
+	} else if hasWaiting {
+		activityStatus = "waiting"
+	} else if hasRetries {
+		activityStatus = "retries_observed"
+	}
+
+	verStatus := "unverified_activity_only"
+	exactVerified := false
+	explanation := "Execution activity was observed, but no canonical Decapod verification receipt binds this session to the exact eligible candidate."
+
+	if bindingState == "unbound_external" {
+		verStatus = "unverified_activity_only"
+		authGaps = append(authGaps, CrossHarnessGap{
+			Code:     "no_decapod_candidate_binding",
+			Severity: "warning",
+			Summary:  "Unbound external session cannot establish verification or admission authority in Decapod.",
+		})
+	} else if revMatch == "mismatch" {
+		verStatus = "stale_revision_mismatch"
+		authGaps = append(authGaps, CrossHarnessGap{
+			Code:     "candidate_revision_mismatch",
+			Severity: "warning",
+			Summary:  "Observed session revision differs from selected candidate revision; historical trace cannot verify current candidate.",
+		})
+		explanation = "Session belongs to a different revision than the selected candidate; activity is not valid verification for the active candidate."
+	} else if !snapLive {
+		verStatus = "unknown"
+		authGaps = append(authGaps, CrossHarnessGap{
+			Code:     "verification_authority_stale",
+			Severity: "warning",
+			Summary:  "Decapod verification authority is stale or disconnected; verification status remains unknown.",
+		})
+		explanation = "Decapod ledger is not live; verification cannot be claimed from cached or external activity."
+	} else if len(unresolvedChecks) > 0 {
+		hasFailed := false
+		for _, chk := range unresolvedChecks {
+			if chk.Status == "fail" || chk.Status == "failed" || chk.Status == "error" {
+				hasFailed = true
+				break
+			}
+		}
+		if hasFailed {
+			verStatus = "failed_checks"
+			explanation = "One or more required Decapod verification checks failed for the candidate; green execution spans do not override failed checks."
+		} else {
+			verStatus = "unresolved_checks"
+			explanation = "Decapod verification checks remain unresolved for the exact eligible candidate; execution activity is not completion."
+		}
+		authGaps = append(authGaps, CrossHarnessGap{
+			Code:     "unresolved_decapod_checks",
+			Severity: "warning",
+			Summary:  fmt.Sprintf("%d Decapod check(s) remain unresolved for candidate %s.", len(unresolvedChecks), shortSHA(eligibleSHA)),
+		})
+	} else if len(verifiedProofs) > 0 && bindingState == "bound_verified" && revMatch != "mismatch" {
+		verStatus = "verified_exact_candidate"
+		exactVerified = true
+		explanation = "Independently verified by canonical Decapod proof bound to the exact eligible candidate revision (separate from execution activity)."
+	} else {
+		authGaps = append(authGaps, CrossHarnessGap{
+			Code:     "missing_canonical_proof",
+			Severity: "info",
+			Summary:  "No canonical Decapod proof receipt is linked to this session yet.",
+		})
+	}
+
+	// Apply bounded window slice (supports 25,000+ active events cleanly).
+	totalSpans := len(allSpans)
+	start := offset
+	if start > totalSpans {
+		start = totalSpans
+	}
+	end := start + limit
+	if end > totalSpans {
+		end = totalSpans
+	}
+	windowSpans := allSpans[start:end]
+
+	return CrossHarnessSession{
+		SessionID:         sessionID,
+		StableRef:         buildRedactedStableRef(nonEmptyOr(repoID, defaultRepoID), sessionID, obsRev, ""),
+		Harness:           harness,
+		AdapterID:         adapterID,
+		AdapterKind:       adapterKind,
+		Provider:          providerName,
+		Model:             modelName,
+		RepoID:            repoID,
+		TaskID:            taskID,
+		ObservedRevision:  obsRev,
+		SelectedRevision:  selectedRev,
+		RevisionMatch:     revMatch,
+		BindingState:      bindingState,
+		Freshness:         freshness,
+		AuthorityBoundary: crossHarnessAuthorityBoundary,
+		StartedAt:         strings.TrimSpace(raw.StartedAt),
+		UpdatedAt:         strings.TrimSpace(raw.UpdatedAt),
+		Usage: CrossHarnessUsageSummary{
+			DurationMs:               durMetric,
+			InputTokens:              mkIntMetric(inTokSum, inTokCnt, tokEstimated, "tokens", fmt.Sprintf("%d leaf span(s)", inTokCnt), adapterID),
+			OutputTokens:             mkIntMetric(outTokSum, outTokCnt, tokEstimated, "tokens", fmt.Sprintf("%d leaf span(s)", outTokCnt), adapterID),
+			CacheReadTokens:          mkIntMetric(cacheReadSum, cacheReadCnt, tokEstimated, "tokens", fmt.Sprintf("%d leaf span(s)", cacheReadCnt), adapterID),
+			CacheWriteTokens:         mkIntMetric(cacheWriteSum, cacheWriteCnt, tokEstimated, "tokens", fmt.Sprintf("%d leaf span(s)", cacheWriteCnt), adapterID),
+			CostUSD:                  costMetric,
+			CostBasis:                sessionCostBasis,
+			CostDisclosure:           nonEmptyOr(raw.CostDisclosure, defaultCostDisclosure(sessionCostBasis)),
+			DuplicateCountsPrevented: true,
+		},
+		Verification: CrossHarnessVerificationBoundary{
+			ActivityStatus:                activityStatus,
+			DecapodVerificationStatus:     verStatus,
+			EligibleCandidateSHA:          eligibleSHA,
+			ExactCandidateVerified:        exactVerified,
+			ActivityNeverProvesCompletion: true,
+			UnresolvedChecks:              unresolvedChecks,
+			VerifiedProofs:                verifiedProofs,
+			AuthorityEvidenceGaps:         authGaps,
+			Explanation:                   explanation,
+		},
+		SourceGaps:        sourceGaps,
+		SpanTotal:         totalSpans,
+		DeduplicatedSpans: totalDuplicates,
+		OrphanedSpans:     len(orphanMap),
+		LateSpans:         len(lateIDs),
+		CyclicRefsBroken:  len(cycleBrokenMap),
+		SecretsRedacted:   secretsRedacted,
+		Window: CrossHarnessSpanWindow{
+			Offset:                 start,
+			Limit:                  limit,
+			Returned:               len(windowSpans),
+			Total:                  totalSpans,
+			HasMore:                end < totalSpans,
+			VirtualizedRecommended: totalSpans > 100,
+		},
+		Spans: windowSpans,
+	}
+}
+
+func shortSHA(sha string) string {
+	s := strings.TrimSpace(sha)
+	if len(s) > 12 {
+		return s[:12]
+	}
+	if s == "" {
+		return "unknown"
+	}
+	return s
+}
+
+func collectLocalCrossHarnessObservation(
+	ctx context.Context,
+	repoID string,
+	repoRoot string,
+	snap snapshot.Snapshot,
+	optInExternal bool,
+) CrossHarnessRawObservation {
+	out := CrossHarnessRawObservation{
+		Adapters: defaultCrossHarnessAdapters(optInExternal),
+	}
+
+	// 1. Read-only Amnion session projection from existing .decapod/data/decapod.db (never mutating, never emitting raw prompts).
+	if strings.TrimSpace(repoRoot) != "" {
+		dbPath := filepath.Join(repoRoot, ".decapod", "data", "decapod.db")
+		if amnSessions, err := readAmnionSessionsReadOnly(ctx, dbPath, repoID, snap.Source.HeadSHA); err == nil {
+			out.Sessions = append(out.Sessions, amnSessions...)
+		}
+
+		// 2. Opt-in Pincher portable host observation file (if present, read-only, zero background collector).
+		if optInExternal {
+			pincherPath := filepath.Join(repoRoot, ".decapod", "data", "pincher-observations.json")
+			if pincherSessions, gaps := readPincherObservationsReadOnly(pincherPath); len(pincherSessions) > 0 || len(gaps) > 0 {
+				out.Sessions = append(out.Sessions, pincherSessions...)
+				out.SourceGaps = append(out.SourceGaps, gaps...)
+			}
+		}
+	}
+
+	// 3. Reconcile Decapod ledger events into a read-only fallback session if no Amnion/Pincher session exists yet.
+	if len(out.Sessions) == 0 && len(snap.Events) > 0 {
+		out.Sessions = append(out.Sessions, buildDecapodLedgerSession(repoID, snap))
+	}
+
+	return out
+}
+
+func readAmnionSessionsReadOnly(ctx context.Context, dbPath, repoID, headSHA string) ([]CrossHarnessRawSession, error) {
+	st, err := os.Stat(dbPath)
+	if err != nil || !st.Mode().IsRegular() {
+		return nil, err
+	}
+	dsn := "file:" + filepath.ToSlash(dbPath) + "?mode=ro&_pragma=busy_timeout(200)"
+	db, err := sql.Open("sqlite", dsn)
+	if err != nil {
+		return nil, err
+	}
+	defer db.Close()
+
+	rows, err := db.QueryContext(ctx, `
+		SELECT id, repo_id, todo_ids_json, harness, model, state, run_id, created_at, updated_at
+		FROM amnion_sessions
+		ORDER BY updated_at DESC
+		LIMIT 32
+	`)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	var out []CrossHarnessRawSession
+	for rows.Next() {
+		var id, sRepo, todoJSON, harness, model, state, runID, createdAt, updatedAt string
+		if err := rows.Scan(&id, &sRepo, &todoJSON, &harness, &model, &state, &runID, &createdAt, &updatedAt); err != nil {
+			continue
+		}
+		var todoIDs []string
+		_ = json.Unmarshal([]byte(todoJSON), &todoIDs)
+		taskID := ""
+		if len(todoIDs) > 0 {
+			taskID = todoIDs[0]
+		}
+		if strings.TrimSpace(sRepo) == "" {
+			sRepo = repoID
+		}
+		out = append(out, CrossHarnessRawSession{
+			SessionID:        id,
+			Harness:          nonEmptyOr(harness, "antigravity"),
+			AdapterID:        "amnion.projection.v1",
+			AdapterKind:      "amnion_projection",
+			Provider:         inferProviderFromHarness(harness),
+			Model:            nonEmptyOr(model, "latest"),
+			RepoID:           sRepo,
+			TaskID:           taskID,
+			ObservedRevision: headSHA,
+			Freshness:        "observed",
+			StartedAt:        createdAt,
+			UpdatedAt:        updatedAt,
+			CostBasis:        "unknown",
+			Spans: []CrossHarnessRawSpan{
+				{
+					SpanID:     id + ":dispatch",
+					Kind:       "handoff",
+					Title:      "Amnion session route (" + nonEmptyOr(state, "recorded") + ")",
+					StartedAt:  createdAt,
+					EndedAt:    updatedAt,
+					Seq:        1,
+					Status:     "ok",
+					Harness:    nonEmptyOr(harness, "antigravity"),
+					Model:      nonEmptyOr(model, "latest"),
+					AdapterID:  "amnion.projection.v1",
+					Provenance: "amnion_sessions:" + id,
+				},
+			},
+		})
+	}
+	return out, nil
+}
+
+func readPincherObservationsReadOnly(path string) ([]CrossHarnessRawSession, []CrossHarnessGap) {
+	info, err := os.Stat(path)
+	if err != nil || !info.Mode().IsRegular() {
+		return nil, nil
+	}
+	if info.Size() > maxCrossHarnessObsFileBytes {
+		return nil, []CrossHarnessGap{{
+			Code:     "pincher_observation_cap_exceeded",
+			Severity: "warning",
+			Summary:  "Local Pincher observation file exceeded the 8 MiB read-only bound.",
+		}}
+	}
+	f, err := os.Open(path)
+	if err != nil {
+		return nil, nil
+	}
+	defer f.Close()
+	raw, err := io.ReadAll(io.LimitReader(f, maxCrossHarnessObsFileBytes+1))
+	if err != nil || len(raw) > maxCrossHarnessObsFileBytes {
+		return nil, nil
+	}
+	var payload struct {
+		Sessions []CrossHarnessRawSession `json:"sessions"`
+	}
+	if err := json.Unmarshal(raw, &payload); err != nil {
+		return nil, []CrossHarnessGap{{
+			Code:     "pincher_observation_malformed",
+			Severity: "warning",
+			Summary:  "Local Pincher observation JSON was malformed and ignored safely.",
+		}}
+	}
+	for i := range payload.Sessions {
+		payload.Sessions[i].ExternalOnly = true
+		if payload.Sessions[i].AdapterID == "" {
+			payload.Sessions[i].AdapterID = "pincher.observation.v1"
+		}
+		if payload.Sessions[i].AdapterKind == "" {
+			payload.Sessions[i].AdapterKind = "pincher_observation"
+		}
+	}
+	return payload.Sessions, nil
+}
+
+func buildDecapodLedgerSession(repoID string, snap snapshot.Snapshot) CrossHarnessRawSession {
+	spans := make([]CrossHarnessRawSpan, 0, len(snap.Events))
+	firstTS, lastTS := "", ""
+	taskID := ""
+	for i, ev := range snap.Events {
+		if firstTS == "" && ev.TS != "" {
+			firstTS = ev.TS
+		}
+		if ev.TS != "" {
+			lastTS = ev.TS
+		}
+		if taskID == "" && ev.TaskID != "" {
+			taskID = ev.TaskID
+		}
+		kind := "tool_call"
+		low := strings.ToLower(ev.Kind)
+		switch {
+		case strings.Contains(low, "proof") || strings.Contains(low, "validate"):
+			kind = "verified_outcome"
+		case strings.Contains(low, "retry"):
+			kind = "retry"
+		case strings.Contains(low, "wait") || strings.Contains(low, "approval"):
+			kind = "waiting"
+		case strings.Contains(low, "handoff") || strings.Contains(low, "claim"):
+			kind = "handoff"
+		}
+		spans = append(spans, CrossHarnessRawSpan{
+			SpanID:     nonEmptyOr(ev.EventID, fmt.Sprintf("evt_%06d", i+1)),
+			Kind:       kind,
+			Title:      nonEmptyOr(ev.Summary, ev.Kind),
+			StartedAt:  ev.TS,
+			Seq:        ev.Seq,
+			Status:     "ok",
+			Harness:    "decapod",
+			Provider:   "local",
+			Model:      "unknown",
+			AdapterID:  "decapod.ledger.v1",
+			Provenance: "decapod.event:" + ev.EventID,
+		})
+	}
+	return CrossHarnessRawSession{
+		SessionID:        "decapod-ledger-" + sanitizeStableRefSegment(repoID, "repo"),
+		Harness:          "decapod",
+		AdapterID:        "decapod.ledger.v1",
+		AdapterKind:      "decapod_ledger",
+		Provider:         "local",
+		Model:            "unknown",
+		RepoID:           repoID,
+		TaskID:           taskID,
+		ObservedRevision: snap.Source.HeadSHA,
+		Freshness:        nonEmptyOr(snap.Source.Freshness, "observed"),
+		StartedAt:        firstTS,
+		UpdatedAt:        lastTS,
+		CostBasis:        "local_compute",
+		Spans:            spans,
+	}
+}
+
+func inferProviderFromHarness(harness string) string {
+	switch strings.ToLower(strings.TrimSpace(harness)) {
+	case "claude", "claude-code":
+		return "anthropic"
+	case "codex":
+		return "openai"
+	case "antigravity", "gemini":
+		return "google"
+	case "pincher":
+		return "local_or_nim"
+	default:
+		return "unknown"
+	}
+}
+
+func buildFixtureCrossHarnessObservation(repoID, selectedRev string, optInExternal bool) CrossHarnessRawObservation {
+	int64Ptr := func(v int64) *int64 { return &v }
+	float64Ptr := func(v float64) *float64 { return &v }
+
+	rev := selectedRev
+	if rev == "" {
+		rev = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+	}
+
+	sessions := []CrossHarnessRawSession{
+		// Harness 1: Codex via Amnion read-only projection (metered API, exact candidate)
+		{
+			SessionID:        "sess_codex_fixture_01",
+			Harness:          "codex",
+			AdapterID:        "amnion.projection.v1",
+			AdapterKind:      "amnion_projection",
+			Provider:         "openai",
+			Model:            "gpt-5.4",
+			RepoID:           repoID,
+			TaskID:           "T-101",
+			ObservedRevision: rev,
+			Freshness:        "observed",
+			StartedAt:        "2026-12-23T10:00:00Z",
+			UpdatedAt:        "2026-12-23T10:04:12Z",
+			CostBasis:        "metered_api",
+			Spans: []CrossHarnessRawSpan{
+				{
+					SpanID:          "sp_cx_root",
+					Kind:            "model_call",
+					Title:           "Plan verification boundary diff",
+					StartedAt:       "2026-12-23T10:00:00Z",
+					EndedAt:         "2026-12-23T10:00:04Z",
+					Seq:             1,
+					Status:          "ok",
+					DurationMs:      int64Ptr(4000),
+					DurationQuality: "observed",
+					InputTokens:     int64Ptr(6200),
+					OutputTokens:    int64Ptr(840),
+					CacheReadTokens: int64Ptr(4100),
+					TokenQuality:    "observed",
+					CostUSD:         float64Ptr(0.0312),
+					CostQuality:     "observed",
+					CostBasis:       "metered_api",
+					ToolName:        "plan",
+					Provenance:      "amnion.projection.v1",
+				},
+				{
+					SpanID:          "sp_cx_tool",
+					ParentSpanID:    "sp_cx_root",
+					Kind:            "tool_call",
+					Title:           "Run targeted go test suite",
+					StartedAt:       "2026-12-23T10:00:05Z",
+					EndedAt:         "2026-12-23T10:01:20Z",
+					Seq:             2,
+					Status:          "ok",
+					DurationMs:      int64Ptr(75000),
+					DurationQuality: "observed",
+					ToolName:        "go test",
+					Provenance:      "amnion.projection.v1",
+				},
+				{
+					SpanID:          "sp_cx_wait",
+					ParentSpanID:    "sp_cx_root",
+					Kind:            "waiting",
+					Title:           "Waiting for canonical Decapod check",
+					StartedAt:       "2026-12-23T10:01:21Z",
+					EndedAt:         "2026-12-23T10:02:00Z",
+					Seq:             3,
+					Status:          "waiting",
+					DurationMs:      int64Ptr(39000),
+					DurationQuality: "observed",
+					Provenance:      "amnion.projection.v1",
+				},
+			},
+		},
+	}
+
+	if optInExternal {
+		// Harness 2: Claude Code via opt-in Pincher observation adapter (included subscription + list-equivalent estimate)
+		sessions = append(sessions, CrossHarnessRawSession{
+			SessionID:        "sess_claude_fixture_02",
+			Harness:          "claude-code",
+			AdapterID:        "pincher.observation.v1",
+			AdapterKind:      "pincher_observation",
+			Provider:         "anthropic",
+			Model:            "claude-sonnet-4-6",
+			RepoID:           repoID,
+			TaskID:           "T-102",
+			ObservedRevision: rev,
+			Freshness:        "observed",
+			StartedAt:        "2026-12-23T10:05:00Z",
+			UpdatedAt:        "2026-12-23T10:12:30Z",
+			CostBasis:        "included_subscription",
+			CostDisclosure:   "Included subscription session; list-equivalent cost estimate shown separately and never billed as metered spend.",
+			ExternalOnly:     true,
+			Spans: []CrossHarnessRawSpan{
+				{
+					SpanID:           "sp_cc_root",
+					Kind:             "model_call",
+					Title:            "Inspect cross-harness causal graph",
+					StartedAt:        "2026-12-23T10:05:00Z",
+					EndedAt:          "2026-12-23T10:05:03Z",
+					Seq:              1,
+					Status:           "ok",
+					DurationMs:       int64Ptr(3100),
+					DurationQuality:  "observed",
+					InputTokens:      int64Ptr(11800),
+					OutputTokens:     int64Ptr(1250),
+					CacheReadTokens:  int64Ptr(8400),
+					CacheWriteTokens: int64Ptr(1200),
+					TokenQuality:     "observed",
+					CostUSD:          float64Ptr(0.0485),
+					CostQuality:      "estimated",
+					CostBasis:        "list_equivalent_estimate",
+					Provenance:       "pincher.observation.v1",
+				},
+				{
+					SpanID:          "sp_cc_child",
+					ParentSpanID:    "sp_cc_root",
+					Kind:            "child_run",
+					Title:           "Subagent negative-control fixture check",
+					StartedAt:       "2026-12-23T10:05:05Z",
+					EndedAt:         "2026-12-23T10:06:15Z",
+					Seq:             2,
+					Status:          "ok",
+					DurationMs:      int64Ptr(70000),
+					DurationQuality: "observed",
+					Provenance:      "pincher.observation.v1",
+				},
+				{
+					SpanID:          "sp_cc_retry",
+					ParentSpanID:    "sp_cc_child",
+					Kind:            "retry",
+					Title:           "Retry flaky network read (attempt 2)",
+					StartedAt:       "2026-12-23T10:06:16Z",
+					EndedAt:         "2026-12-23T10:06:24Z",
+					Seq:             3,
+					Status:          "retry",
+					Attempt:         2,
+					DurationMs:      int64Ptr(8000),
+					DurationQuality: "estimated",
+					Provenance:      "pincher.observation.v1",
+				},
+				{
+					SpanID:          "sp_cc_compact",
+					ParentSpanID:    "sp_cc_root",
+					Kind:            "context_compaction",
+					Title:           "Context window compaction checkpoint",
+					StartedAt:       "2026-12-23T10:08:00Z",
+					EndedAt:         "2026-12-23T10:08:02Z",
+					Seq:             4,
+					Status:          "ok",
+					DurationMs:      int64Ptr(2000),
+					DurationQuality: "observed",
+					Provenance:      "pincher.observation.v1",
+				},
+				{
+					SpanID:       "sp_cc_handoff",
+					ParentSpanID: "sp_cc_root",
+					Kind:         "handoff",
+					Title:        "Handoff candidate to Decapod validate",
+					StartedAt:    "2026-12-23T10:12:00Z",
+					EndedAt:      "2026-12-23T10:12:30Z",
+					Seq:          5,
+					Status:       "ok",
+					Provenance:   "pincher.observation.v1",
+				},
+			},
+		})
+	}
+
+	return CrossHarnessRawObservation{
+		Adapters: defaultCrossHarnessAdapters(optInExternal),
+		Sessions: sessions,
+		Notice:   "Fixture cross-harness execution preview (read-only; activity never proves Decapod verification).",
+	}
+}

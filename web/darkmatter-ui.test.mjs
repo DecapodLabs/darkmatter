@@ -11292,3 +11292,293 @@ test('#113 Work view inspection: replays all 6 synthetic cases, enforces stale/p
   assert.ok(container.textContent.includes('Required Authority: 1'));
   handle.unmount();
 });
+
+test('#130 Cross-harness execution inspection: opt-in two-harness reconciliation, 25k virtualized dual view, unknown!=0 cost/tokens, activity!=verification, and all negative controls', async () => {
+  const {
+    CROSS_HARNESS_INSPECTION_SCHEMA,
+    CROSS_HARNESS_SPAN_KINDS,
+    CROSS_HARNESS_METRIC_QUALITIES,
+    CROSS_HARNESS_COST_BASES,
+    buildRedactedStableRef,
+    projectCrossHarnessExecution,
+    buildSynthetic25kCrossHarnessFixture,
+    mountDarkmatter: mountDM,
+  } = await import('./darkmatter-ui.js');
+  const substrate = await import('./morphogenesis/workspace_substrate.js');
+  const { renderCrossHarnessExecutionPanel } = await import('./morphogenesis/workspace_shell.js');
+  const { executeAmnionDirective } = await import('./morphogenesis/workspace_amnion.js');
+  const { createLocalHttpAdapter } = await import('./morphogenesis/local_http_adapter.js');
+
+  assert.equal(CROSS_HARNESS_INSPECTION_SCHEMA, 'darkmatter.cross_harness_sessions.v1');
+  assert.equal(substrate.CROSS_HARNESS_INSPECTION_SCHEMA, CROSS_HARNESS_INSPECTION_SCHEMA);
+  assert.deepEqual([...CROSS_HARNESS_METRIC_QUALITIES], ['observed', 'estimated', 'unknown', 'stale']);
+  assert.ok(CROSS_HARNESS_SPAN_KINDS.includes('context_compaction') && CROSS_HARNESS_SPAN_KINDS.includes('handoff') && CROSS_HARNESS_SPAN_KINDS.includes('verified_outcome'));
+  assert.ok(CROSS_HARNESS_COST_BASES.includes('included_subscription') && CROSS_HARNESS_COST_BASES.includes('metered_api') && CROSS_HARNESS_COST_BASES.includes('list_equivalent_estimate'));
+
+  const headSha = 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa';
+  const otherSha = 'bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb';
+
+  // 1. Negative-control torture fixture covering duplicates, lost/late spans, unbound external,
+  // retries, revision mismatch, offline/stale, malicious XSS, cyclic parent_span_id, secrets, raw conv/reasoning.
+  const negSessions = [
+    {
+      session_id: 'sess_claude_neg',
+      harness: 'claude-code',
+      adapter_id: 'pincher.observation.v1',
+      adapter_kind: 'pincher_observation',
+      provider: 'anthropic',
+      model: 'claude-sonnet-4-6',
+      repo_id: 'DecapodLabs/darkmatter',
+      task_id: 'T-unresolved',
+      observed_revision: headSha,
+      freshness: 'observed',
+      cost_basis: 'included_subscription',
+      external_only: true,
+      raw_conversation: 'PRIVATE_RAW_CONV_130',
+      hidden_reasoning: 'PRIVATE_THINKING_130',
+      spans: [
+        {
+          span_id: 's_root',
+          kind: 'model_call',
+          title: 'Plan with sk-ant-secret1234567890123456789012345 and <img src=x onerror=alert(1)>',
+          started_at: '2026-12-23T10:00:00Z',
+          seq: 1,
+          duration_ms: 1500,
+          duration_quality: 'observed',
+          input_tokens: 7000,
+          output_tokens: 700,
+          cache_read_tokens: 3000,
+          token_quality: 'observed',
+          cost_usd: 0.035,
+          cost_quality: 'estimated',
+          cost_basis: 'list_equivalent_estimate',
+          raw_prompt: 'PRIVATE_PROMPT_130',
+          hidden_reasoning: 'PRIVATE_SPAN_COT_130',
+        },
+        // Duplicate span_id must be deduplicated without doubling 7000 tokens
+        {
+          span_id: 's_root',
+          kind: 'model_call',
+          title: 'Duplicate span',
+          started_at: '2026-12-23T10:00:00Z',
+          seq: 1,
+          duration_ms: 1500,
+          duration_quality: 'observed',
+          input_tokens: 7000,
+          output_tokens: 700,
+          token_quality: 'observed',
+          cost_usd: 0.035,
+          cost_quality: 'estimated',
+          cost_basis: 'list_equivalent_estimate',
+        },
+        { span_id: 's_orphan', parent_span_id: 's_lost_parent', kind: 'tool_call', title: 'Orphan span', started_at: '2026-12-23T10:02:00Z', seq: 2 },
+        { span_id: 's_late', parent_span_id: 's_root', kind: 'retry', title: 'Late retry span', started_at: '2026-12-23T10:00:10Z', seq: 3, attempt: 2 },
+        { span_id: 's_cyc_a', parent_span_id: 's_cyc_b', kind: 'context_compaction', title: 'Cycle A', started_at: '2026-12-23T10:03:00Z', seq: 4 },
+        { span_id: 's_cyc_b', parent_span_id: 's_cyc_a', kind: 'handoff', title: 'Cycle B', started_at: '2026-12-23T10:04:00Z', seq: 5 },
+      ],
+    },
+    {
+      session_id: 'sess_unbound_offline',
+      harness: 'codex',
+      adapter_id: 'pincher.observation.v1',
+      provider: 'openai',
+      model: 'gpt-5.4',
+      offline: true,
+      external_only: true,
+      cost_basis: 'unknown',
+      spans: [{ span_id: 'u1', kind: 'waiting', title: 'Offline unbound wait', started_at: '2026-12-23T09:00:00Z', seq: 1 }],
+    },
+    {
+      session_id: 'sess_rev_mismatch',
+      harness: 'codex',
+      adapter_id: 'amnion.projection.v1',
+      provider: 'openai',
+      model: 'gpt-5.4',
+      repo_id: 'DecapodLabs/darkmatter',
+      task_id: 'T-verified',
+      observed_revision: otherSha,
+      freshness: 'observed',
+      cost_basis: 'metered_api',
+      spans: [{ span_id: 'm1', kind: 'verified_outcome', title: 'Wrong revision claim', started_at: '2026-12-23T08:00:00Z', seq: 1, proof_ref: 'proof_ok' }],
+    },
+  ];
+  const negProofs = [
+    { id: 'proof_pending', target_ref: 'T-unresolved', kind: 'decapod.validate', status: 'pending', applicability: 'pending', candidate_sha: headSha },
+    { id: 'proof_ok', target_ref: 'T-verified', kind: 'decapod.validate', status: 'verified', applicability: 'current_verified', candidate_sha: headSha },
+  ];
+
+  // Opt-in disabled omits external_only sessions!
+  const noOpt = projectCrossHarnessExecution({
+    sessions: negSessions,
+    proofs: negProofs,
+    selectedRevision: headSha,
+    repoId: 'DecapodLabs/darkmatter',
+    optIn: false,
+  });
+  assert.equal(noOpt.opt_in_enabled, false);
+  assert.equal(noOpt.total_sessions, 1);
+  assert.equal(noOpt.sessions[0].session_id, 'sess_rev_mismatch');
+
+  // Opt-in enabled projects all 3 with strict negative controls
+  const withOpt = projectCrossHarnessExecution({
+    sessions: negSessions,
+    proofs: negProofs,
+    selectedRevision: headSha,
+    repoId: 'DecapodLabs/darkmatter',
+    optIn: true,
+  });
+  assert.equal(withOpt.total_sessions, 3);
+  const serialized = JSON.stringify(withOpt);
+  for (const leak of ['PRIVATE_RAW_CONV_130', 'PRIVATE_THINKING_130', 'PRIVATE_PROMPT_130', 'PRIVATE_SPAN_COT_130', 'sk-ant-secret1234567890123456789012345']) {
+    assert.ok(!serialized.includes(leak), `projection must omit sensitive string ${leak}`);
+  }
+
+  const byId = new Map(withOpt.sessions.map((s) => [s.session_id, s]));
+  const sClaude = byId.get('sess_claude_neg');
+  assert.equal(sClaude.deduplicated_spans, 1);
+  assert.equal(sClaude.orphaned_spans, 1);
+  assert.equal(sClaude.late_spans, 1);
+  assert.ok(sClaude.cyclic_refs_broken >= 1);
+  assert.equal(sClaude.usage.input_tokens.value, 7000, 'duplicate span must not inflate token total');
+  assert.equal(sClaude.usage.cost_basis, 'included_subscription');
+  assert.equal(sClaude.verification.exact_candidate_verified, false, 'unresolved Decapod checks must stay separate from green spans');
+  assert.equal(sClaude.verification.decapod_verification_status, 'unresolved_checks');
+  assert.ok(sClaude.source_gaps.length > 0 && sClaude.verification.authority_evidence_gaps.length > 0);
+  assert.ok(sClaude.stable_ref.startsWith('dm-ref:v1:'));
+
+  const sUnbound = byId.get('sess_unbound_offline');
+  assert.equal(sUnbound.binding_state, 'unbound_external');
+  assert.equal(sUnbound.freshness, 'offline');
+  assert.equal(sUnbound.usage.duration_ms.status, 'unknown');
+  assert.equal(sUnbound.usage.duration_ms.value, null, 'unknown duration must never be coerced to 0');
+  assert.equal(sUnbound.usage.input_tokens.value, null, 'unknown tokens must never be coerced to 0');
+  assert.equal(sUnbound.usage.cost_usd.value, null, 'unknown cost must never be coerced to 0');
+
+  const sMismatch = byId.get('sess_rev_mismatch');
+  assert.equal(sMismatch.revision_match, 'mismatch');
+  assert.equal(sMismatch.verification.exact_candidate_verified, false);
+  assert.equal(sMismatch.verification.decapod_verification_status, 'stale_revision_mismatch');
+
+  // Wrong account, wrong repo, and revoked scope all fail closed with zero leakage!
+  for (const deniedAuth of [
+    { mode: 'hosted', accessRevoked: true, authorizedRepos: ['DecapodLabs/darkmatter'] },
+    { mode: 'hosted', authorizedRepos: ['other-org/other-repo'] },
+    { mode: 'hosted', authorizedRepos: ['DecapodLabs/darkmatter'], principalAccount: 'alice@acme.io', requestedAccount: 'bob@other.io' },
+  ]) {
+    const restricted = projectCrossHarnessExecution({
+      sessions: negSessions,
+      proofs: negProofs,
+      selectedRevision: headSha,
+      repoId: 'DecapodLabs/darkmatter',
+      optIn: true,
+      auth: deniedAuth,
+    });
+    assert.equal(restricted.access_restricted, true);
+    assert.equal(restricted.total_sessions, 0);
+    assert.ok(!JSON.stringify(restricted).includes('sess_claude_neg'));
+  }
+
+  // 2. Synthetic 25,000-event active slice virtualized inside existing Work/Trajectory shell!
+  const fix25k = buildSynthetic25kCrossHarnessFixture({ eventCount: 25000, repoId: 'DecapodLabs/darkmatter', headSha, otherSha });
+  const snap25k = sampleSnapshot({
+    source: { mode: 'local_sqlite', repository: 'DecapodLabs/darkmatter', freshness: 'live', head_sha: headSha, read_only: true },
+    proofs: fix25k.proofs,
+  });
+
+  const doc = createFakeDocument();
+  const container = doc.createElement('div');
+  let copiedRef = '';
+  const handle = mountDM(container, {
+    document: doc,
+    initialLens: 'work',
+    initialWorkView: 'execution',
+    crossHarnessOptIn: true,
+    crossHarnessSessions: fix25k.sessions,
+    onCopyStableRef: (ref) => { copiedRef = ref; },
+    fetchSnapshot: async () => snap25k,
+  });
+  await handle.refresh({ force: true });
+
+  const workExec = container.findAll((n) => n.getAttribute('data-cross-harness-work') === 'true');
+  assert.equal(workExec.length, 1, 'Work view must render cross-harness execution shell');
+  assert.equal(workExec[0].getAttribute('data-authority-boundary'), 'read_only_observation_never_authorizes_work');
+  const renderedRows = container.findAll((n) => Boolean(n.getAttribute('data-ch-span-id')));
+  assert.ok(renderedRows.length > 0 && renderedRows.length <= 60, `25k active slice must be virtualized to <=60 DOM rows, got ${renderedRows.length}`);
+  assert.ok(container.textContent.includes('25000'), 'virtual window bar must report full 25,000 span count');
+  assert.ok(container.textContent.includes('Execution Activity (Observation Only - Never Authorizes or Verifies Work)'));
+  assert.ok(container.textContent.includes('Decapod Verification & Eligible Candidate Authority'));
+
+  // Dual view toggle Chronological <-> Causal Waterfall + Copy Redacted Ref
+  const chronoBtn = container.findAll((n) => n.getAttribute('data-ch-mode') === 'chronological')[0];
+  assert.ok(chronoBtn);
+  chronoBtn.click();
+  assert.equal(handle.getCrossHarnessState().mode, 'chronological');
+
+  const copyBtn = container.findAll((n) => n.getAttribute('data-ch-copy-ref') === 'true')[0];
+  copyBtn.click();
+  assert.ok(copiedRef.startsWith('dm-ref:v1:'), `copy button must emit redacted stable ref, got ${copiedRef}`);
+  assert.equal(buildRedactedStableRef({ repoId: 'DecapodLabs/darkmatter', sessionId: 'sess_claude_25k', revisionSha: headSha }), copiedRef);
+
+  // Return to prior Work view on Escape / Return button
+  const returnBtn = container.findAll((n) => n.getAttribute('data-ch-return-selection') === 'true')[0];
+  returnBtn.click();
+  assert.equal(handle.getCrossHarnessState().workView, 'board');
+  handle.unmount();
+
+  // 3. Reconciled morphogenesis shell panel + Amnion read-only directive + local HTTP adapter
+  const morphProj = substrate.projectCrossHarnessExecution({
+    sessions: fix25k.sessions,
+    proofs: fix25k.proofs,
+    selectedRevision: headSha,
+    repoId: 'DecapodLabs/darkmatter',
+    optIn: true,
+  });
+  const morphRoot = doc.createElement('div');
+  const morphPanel = renderCrossHarnessExecutionPanel(morphRoot, morphProj, { windowSize: 50 });
+  assert.equal(morphPanel.getAttribute('data-ch-readonly'), 'true');
+  assert.ok(morphRoot.findAll((n) => Boolean(n.getAttribute('data-ch-span-id'))).length <= 50);
+
+  const amnionReply = await executeAmnionDirective({
+    model: null,
+    crossHarnessSource: morphProj,
+    recordAmnionExchange() {},
+  }, 'Inspect cross-harness execution waterfall and verification status');
+  assert.equal(amnionReply.ok, true);
+  assert.equal(amnionReply.intent, 'cross_harness_inspection');
+  assert.equal(amnionReply.readonly_guard.read_only, true);
+  assert.equal(amnionReply.readonly_guard.can_execute, false);
+
+  const fetchedUrls = [];
+  const adapter = createLocalHttpAdapter({
+    baseUrl: 'http://127.0.0.1:8787',
+    fetchImpl: async (url) => {
+      fetchedUrls.push(String(url));
+      return { ok: true, status: 200, async json() { return { schema_version: CROSS_HARNESS_INSPECTION_SCHEMA, sessions: [] }; } };
+    },
+  });
+  const apiRes = await adapter.fetchCrossHarnessSessions({ repoId: 'darkmatter', rev: headSha, optIn: true, limit: 60, offset: 120 });
+  assert.equal(apiRes.ok, true);
+  assert.ok(fetchedUrls[0].includes('/api/v1/sessions/cross-harness?') && fetchedUrls[0].includes('opt_in=true') && fetchedUrls[0].includes('limit=60') && fetchedUrls[0].includes('offset=120'));
+});
+
+test('Art direction convergence: obsidian architectural surfaces, 1px hairline borders, restrained Precision Vermilion datum accents, Geist typography, and embedded obsidian plate', () => {
+  const wsCss = fs.readFileSync(new URL('./morphogenesis/workspace.css', import.meta.url), 'utf8');
+  const uiCss = fs.readFileSync(new URL('./darkmatter-ui.css', import.meta.url), 'utf8');
+  const supCss = fs.readFileSync(new URL('./morphogenesis/superstructure.css', import.meta.url), 'utf8');
+  const stCss = fs.readFileSync(new URL('./standalone.css', import.meta.url), 'utf8');
+  const embedGo = fs.readFileSync(new URL('./embed.go', import.meta.url), 'utf8');
+
+  for (const [name, src] of [['workspace.css', wsCss], ['darkmatter-ui.css', uiCss], ['superstructure.css', supCss], ['standalone.css', stCss]]) {
+    assert.ok(src.includes('#070709'), `${name} must use obsidian void surface #070709`);
+    assert.ok(!src.includes('\u2014'), `${name} must contain zero U+2014 em-dashes`);
+  }
+  for (const [name, src] of [['workspace.css', wsCss], ['darkmatter-ui.css', uiCss], ['superstructure.css', supCss]]) {
+    assert.ok(src.includes('rgba(255, 255, 255, 0.08)'), `${name} must use hair-thin 1px structural border rgba(255, 255, 255, 0.08)`);
+    assert.ok(src.includes('#e0442b') && src.includes('#f05b37'), `${name} must define restrained Precision Vermilion datum tokens`);
+    assert.ok(src.includes('"Geist"') && src.includes('"Geist Mono"'), `${name} must use Geist / Geist Mono editorial typography`);
+  }
+
+  assert.ok(embedGo.includes('assets/obsidian-fluted-plate.jpg'), 'web/embed.go must embed optimized obsidian fluted plate');
+  const plateStat = fs.statSync(new URL('./assets/obsidian-fluted-plate.jpg', import.meta.url));
+  assert.ok(plateStat.size > 4096 && plateStat.size <= 100 * 1024, `obsidian plate must be optimized <= 100KB (got ${plateStat.size} bytes)`);
+});

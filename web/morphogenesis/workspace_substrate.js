@@ -14118,3 +14118,909 @@ export function buildAuthorizedShippedSearchHints(briefing) {
     ? Object.freeze(sanitizeNonEmptyStringList(briefing.search_hints))
     : Object.freeze([]);
 }
+
+export const CROSS_HARNESS_INSPECTION_SCHEMA = 'darkmatter.cross_harness_sessions.v1';
+
+export const CROSS_HARNESS_SPAN_KINDS = Object.freeze([
+  'model_call',
+  'tool_call',
+  'child_run',
+  'retry',
+  'waiting',
+  'context_compaction',
+  'handoff',
+  'verified_outcome',
+]);
+
+export const CROSS_HARNESS_METRIC_QUALITIES = Object.freeze([
+  'observed',
+  'estimated',
+  'unknown',
+  'stale',
+]);
+
+export const CROSS_HARNESS_COST_BASES = Object.freeze([
+  'included_subscription',
+  'local_compute',
+  'metered_api',
+  'list_equivalent_estimate',
+  'unknown',
+]);
+
+export const CROSS_HARNESS_READONLY_GUARD = Object.freeze({
+  read_only: true,
+  can_execute: false,
+  grants_authority: false,
+  external_observations_authorize_work: false,
+  raw_conversations_omitted: true,
+  hidden_reasoning_omitted: true,
+  individual_scoring_prohibited: true,
+  implicit_upload_disabled: true,
+  activity_equals_verification: false,
+  no_always_on_collector: true,
+  no_manual_slash_init_required: true,
+});
+
+const CROSS_HARNESS_SECRET_PATTERNS = Object.freeze([
+  /-----BEGIN [A-Z0-9 ]*PRIVATE KEY-----/g,
+  /\b(?:ghp|gho|ghu|ghs|ghr)_[A-Za-z0-9]{20,}\b/g,
+  /\bgithub_pat_[A-Za-z0-9_]{20,}\b/g,
+  /\b(?:AKIA|ASIA|AIDA|AROA)[0-9A-Z]{16}\b/g,
+  /\bsk-ant-[A-Za-z0-9_-]{20,}\b/g,
+  /\bsk-(?:proj-|live-|test-)?[A-Za-z0-9_-]{24,}\b/g,
+  /\b(?:sk|rk)_live_[A-Za-z0-9]{16,}\b/g,
+  /\bxox[baprs]-[A-Za-z0-9-]{10,}\b/g,
+  /\bAIza[0-9A-Za-z_-]{35}\b/g,
+  /\bhvs\.[A-Za-z0-9_-]{20,}\b/g,
+  /\beyJ[A-Za-z0-9_-]{10,}\.eyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\b/g,
+  /\bBearer\s+[A-Za-z0-9._~+/=-]{16,}/gi,
+  /\b(?:postgres(?:ql)?|mysql|mongodb(?:\+srv)?|redis|rediss|amqp|amqps|mssql|sqlserver):\/\/[^/\s:@]+:[^@\s]+@/gi,
+  /DARKMATTER_SECRET_CANARY_[A-Za-z0-9_-]+/g,
+]);
+
+function hashStableRefPrefix(input) {
+  let h = 2166136261;
+  const s = String(input || '');
+  for (let i = 0; i < s.length; i++) {
+    h ^= s.charCodeAt(i);
+    h = Math.imul(h, 16777619);
+  }
+  return (h >>> 0).toString(16).padStart(8, '0');
+}
+
+function sanitizeCrossHarnessRefSegment(raw, fallback) {
+  const cleaned = String(raw || '').trim().replace(/[^a-zA-Z0-9._-]/g, '').slice(0, 48);
+  return cleaned || fallback;
+}
+
+export function buildRedactedStableRef({ repoId = '', sessionId = '', revisionSha = '', spanId = '' } = {}) {
+  const repoDigest = String(repoId || '').trim() ? hashStableRefPrefix(`repo:${String(repoId).trim()}`) : 'unbound';
+  const sessSeg = sanitizeCrossHarnessRefSegment(sessionId, 'session');
+  const revRaw = String(revisionSha || '').trim().toLowerCase();
+  const revSeg = /^[0-9a-f]{7,64}$/.test(revRaw) ? revRaw.slice(0, 12) : 'unbound';
+  let ref = `dm-ref:v1:${repoDigest}:${sessSeg}@${revSeg}`;
+  if (String(spanId || '').trim()) {
+    ref += `#${sanitizeCrossHarnessRefSegment(spanId, 'span')}`;
+  }
+  return ref;
+}
+
+export function scrubCrossHarnessValue(rawText) {
+  let text = String(rawText ?? '').trim();
+  if (!text) return { text: '', redactedCount: 0 };
+  let redactedCount = 0;
+  for (const re of CROSS_HARNESS_SECRET_PATTERNS) {
+    re.lastIndex = 0;
+    if (re.test(text)) {
+      re.lastIndex = 0;
+      text = text.replace(re, '[redacted]');
+      redactedCount += 1;
+    }
+  }
+  if (text.length > 180) text = text.slice(0, 180);
+  return { text, redactedCount };
+}
+
+function normalizeCrossHarnessSpanKind(raw) {
+  const s = String(raw || '').trim().toLowerCase();
+  if (s === 'model_call' || s === 'model' || s === 'llm' || s === 'inference') return 'model_call';
+  if (s === 'tool_call' || s === 'tool' || s === 'exec' || s === 'command') return 'tool_call';
+  if (s === 'child_run' || s === 'subagent' || s === 'subtask' || s === 'child') return 'child_run';
+  if (s === 'retry' || s === 'attempt_retry' || s === 'backoff') return 'retry';
+  if (s === 'waiting' || s === 'wait' || s === 'blocked_wait' || s === 'approval_wait') return 'waiting';
+  if (s === 'context_compaction' || s === 'compaction' || s === 'compact') return 'context_compaction';
+  if (s === 'handoff' || s === 'delegation_handoff' || s === 'transfer') return 'handoff';
+  if (s === 'verified_outcome' || s === 'verification' || s === 'proof') return 'verified_outcome';
+  return 'tool_call';
+}
+
+function normalizeCrossHarnessMetricQuality(rawQuality, hasNumericValue, sessionStale) {
+  if (!hasNumericValue) return 'unknown';
+  if (sessionStale) return 'stale';
+  const q = String(rawQuality || '').trim().toLowerCase();
+  if (q === 'observed' || q === 'exact' || q === 'measured') return 'observed';
+  if (q === 'estimated' || q === 'approx' || q === 'list_equivalent') return 'estimated';
+  if (q === 'stale' || q === 'cached_stale') return 'stale';
+  if (q === 'unknown' || q === 'missing') return 'unknown';
+  return 'observed';
+}
+
+function normalizeCrossHarnessCostBasis(rawBasis) {
+  const b = String(rawBasis || '').trim().toLowerCase();
+  if (b === 'included' || b === 'included_subscription' || b === 'subscription') return 'included_subscription';
+  if (b === 'local' || b === 'local_compute') return 'local_compute';
+  if (b === 'metered' || b === 'metered_api' || b === 'api') return 'metered_api';
+  if (b === 'list_equivalent' || b === 'list_equivalent_estimate') return 'list_equivalent_estimate';
+  return 'unknown';
+}
+
+function describeCrossHarnessCostBasis(basis) {
+  if (basis === 'included_subscription') return 'Included in subscription plan; no metered per-token spend assumed.';
+  if (basis === 'local_compute') return 'Executed on local compute; no metered API spend assumed.';
+  if (basis === 'metered_api') return 'Metered API usage reported by host adapter; unknown spans remain unknown rather than zero.';
+  if (basis === 'list_equivalent_estimate') return 'List-equivalent estimate only (not billed spend).';
+  return 'Resource cost basis is unknown; Darkmatter never equates unknown cost with zero.';
+}
+
+export function buildCrossHarnessCausalTree(rawSpans = [], {
+  sessionId = 'session',
+  repoId = '',
+  revisionSha = '',
+  harness = 'unknown',
+  provider = 'unknown',
+  model = 'unknown',
+  adapterId = 'pincher.observation.v1',
+  costBasis = 'unknown',
+  sessionStale = false,
+  verifiedProofIds = null,
+  allowVerifiedOutcome = false,
+} = {}) {
+  const input = Array.isArray(rawSpans) ? rawSpans : [];
+  const byId = new Map();
+  const orderedIds = [];
+  let deduplicatedCount = 0;
+  let secretsRedacted = 0;
+  const dupIds = [];
+
+  for (let i = 0; i < input.length; i++) {
+    const sp = input[i];
+    if (!sp || typeof sp !== 'object') continue;
+    const sid = String(sp.span_id || sp.id || `span_${String(i + 1).padStart(6, '0')}`).trim();
+    if (byId.has(sid)) {
+      byId.get(sid).duplicateCount += 1;
+      deduplicatedCount += 1;
+      if (dupIds.length < 16) dupIds.push(sid);
+      continue;
+    }
+    byId.set(sid, { raw: sp, spanId: sid, duplicateCount: 0, orderIdx: i });
+    orderedIds.push(sid);
+  }
+
+  const parentMap = new Map();
+  const childrenMap = new Map();
+  const hasChildren = new Set();
+  for (const sid of orderedIds) {
+    const p = String(byId.get(sid).raw.parent_span_id || '').trim();
+    if (p) {
+      parentMap.set(sid, p);
+      hasChildren.add(p);
+    }
+  }
+
+  // Iterative O(N) cycle-safe depth resolver (safe on 25,000+ spans)
+  const depthMemo = new Map();
+  const cycleBroken = new Set();
+  const orphaned = new Set();
+  const cycleIds = [];
+  const orphanIds = [];
+
+  for (const startId of orderedIds) {
+    if (depthMemo.has(startId)) continue;
+    const chain = [];
+    const inChain = new Map();
+    let cur = startId;
+    while (true) {
+      if (depthMemo.has(cur)) {
+        let d = depthMemo.get(cur);
+        for (let j = chain.length - 1; j >= 0; j--) {
+          d += 1;
+          depthMemo.set(chain[j], d);
+        }
+        break;
+      }
+      if (inChain.has(cur)) {
+        const idx = inChain.get(cur);
+        cycleBroken.add(cur);
+        if (cycleIds.length < 16) cycleIds.push(cur);
+        for (let j = idx; j < chain.length; j++) depthMemo.set(chain[j], j - idx);
+        let d = 0;
+        for (let j = idx - 1; j >= 0; j--) {
+          d += 1;
+          depthMemo.set(chain[j], d);
+        }
+        break;
+      }
+      inChain.set(cur, chain.length);
+      chain.push(cur);
+      const p = parentMap.get(cur) || '';
+      if (!p) {
+        let d = 0;
+        for (let j = chain.length - 1; j >= 0; j--) {
+          depthMemo.set(chain[j], d);
+          d += 1;
+        }
+        break;
+      }
+      if (!byId.has(p)) {
+        orphaned.add(cur);
+        if (orphanIds.length < 16) orphanIds.push(cur);
+        let d = 0;
+        for (let j = chain.length - 1; j >= 0; j--) {
+          depthMemo.set(chain[j], d);
+          d += 1;
+        }
+        break;
+      }
+      cur = p;
+    }
+  }
+
+  let maxPrevMs = -Infinity;
+  const lateIds = [];
+  const spans = [];
+  const spanById = new Map();
+
+  let durObservedSum = 0;
+  let durObservedCount = 0;
+  let durEstimatedSum = 0;
+  let durEstimatedCount = 0;
+  let durUnknownCount = 0;
+
+  let inTokSum = 0;
+  let inTokCount = 0;
+  let outTokSum = 0;
+  let outTokCount = 0;
+  let cacheReadSum = 0;
+  let cacheReadCount = 0;
+  let cacheWriteSum = 0;
+  let cacheWriteCount = 0;
+  let tokEstimated = false;
+
+  let costSum = 0;
+  let costCount = 0;
+  let costEstimated = false;
+
+  const sessionCostBasis = normalizeCrossHarnessCostBasis(costBasis);
+
+  for (const sid of orderedIds) {
+    const entry = byId.get(sid);
+    const sp = entry.raw;
+    const kind = normalizeCrossHarnessSpanKind(sp.kind || sp.type);
+    if (sp.raw_prompt || sp.raw_conversation || sp.hidden_reasoning || sp.chain_of_thought || sp.thinking) {
+      secretsRedacted += 1;
+    }
+    const cleanTitle = scrubCrossHarnessValue(sp.title || `${kind} ${sid}`);
+    const cleanTool = scrubCrossHarnessValue(sp.tool_name || '');
+    secretsRedacted += cleanTitle.redactedCount + cleanTool.redactedCount;
+
+    const startedAt = String(sp.started_at || sp.ts || '').trim();
+    const parsedMs = startedAt ? Date.parse(startedAt) : NaN;
+    let isLate = sp.late_arrival === true;
+    if (Number.isFinite(parsedMs)) {
+      if (maxPrevMs !== -Infinity && parsedMs < maxPrevMs) {
+        isLate = true;
+      } else if (parsedMs > maxPrevMs) {
+        maxPrevMs = parsedMs;
+      }
+    }
+    if (isLate && lateIds.length < 16) lateIds.push(sid);
+
+    const rawDur = sp.duration_ms && typeof sp.duration_ms === 'object' ? sp.duration_ms.value : sp.duration_ms;
+    const rawDurQual = sp.duration_ms && typeof sp.duration_ms === 'object' ? sp.duration_ms.status : sp.duration_quality;
+    const hasDur = rawDur !== null && rawDur !== undefined && Number.isFinite(Number(rawDur));
+    const durQual = normalizeCrossHarnessMetricQuality(rawDurQual, hasDur, sessionStale);
+    const durVal = hasDur && durQual !== 'unknown' ? Math.max(0, Number(rawDur)) : null;
+
+    const isLeaf = !hasChildren.has(sid);
+    if (isLeaf) {
+      if (durVal !== null) {
+        if (durQual === 'estimated') {
+          durEstimatedSum += durVal;
+          durEstimatedCount += 1;
+        } else {
+          durObservedSum += durVal;
+          durObservedCount += 1;
+        }
+      } else {
+        durUnknownCount += 1;
+      }
+    }
+
+    const extractIntMetric = (rawVal, rawQual, unit) => {
+      const valObj = rawVal && typeof rawVal === 'object' ? rawVal : null;
+      const num = valObj ? valObj.value : rawVal;
+      const qRaw = valObj ? valObj.status : rawQual;
+      const has = num !== null && num !== undefined && Number.isFinite(Number(num));
+      const q = normalizeCrossHarnessMetricQuality(qRaw, has, sessionStale);
+      return {
+        value: has && q !== 'unknown' ? Math.max(0, Math.round(Number(num))) : null,
+        unit,
+        status: q,
+        provenance: String(sp.provenance || adapterId),
+      };
+    };
+
+    const inTok = extractIntMetric(sp.input_tokens, sp.token_quality, 'tokens');
+    const outTok = extractIntMetric(sp.output_tokens, sp.token_quality, 'tokens');
+    const cacheRead = extractIntMetric(sp.cache_read_tokens, sp.token_quality, 'tokens');
+    const cacheWrite = extractIntMetric(sp.cache_write_tokens, sp.token_quality, 'tokens');
+
+    if (isLeaf) {
+      if (inTok.value !== null) { inTokSum += inTok.value; inTokCount += 1; if (inTok.status === 'estimated') tokEstimated = true; }
+      if (outTok.value !== null) { outTokSum += outTok.value; outTokCount += 1; if (outTok.status === 'estimated') tokEstimated = true; }
+      if (cacheRead.value !== null) { cacheReadSum += cacheRead.value; cacheReadCount += 1; }
+      if (cacheWrite.value !== null) { cacheWriteSum += cacheWrite.value; cacheWriteCount += 1; }
+    }
+
+    const spCostBasis = normalizeCrossHarnessCostBasis(sp.cost_basis) !== 'unknown'
+      ? normalizeCrossHarnessCostBasis(sp.cost_basis)
+      : sessionCostBasis;
+    const rawCostObj = sp.cost_usd && typeof sp.cost_usd === 'object' ? sp.cost_usd : null;
+    const rawCost = rawCostObj ? rawCostObj.value : sp.cost_usd;
+    const rawCostQual = rawCostObj ? rawCostObj.status : sp.cost_quality;
+    const hasCost = rawCost !== null && rawCost !== undefined && Number.isFinite(Number(rawCost));
+    const costQual = normalizeCrossHarnessMetricQuality(rawCostQual, hasCost, sessionStale);
+    const costVal = hasCost && costQual !== 'unknown' ? Math.max(0, Number(rawCost)) : null;
+    if (isLeaf && costVal !== null) {
+      costSum += costVal;
+      costCount += 1;
+      if (costQual === 'estimated' || spCostBasis === 'list_equivalent_estimate') costEstimated = true;
+    }
+
+    const proofRef = String(sp.proof_ref || '').trim();
+    const indVerified = Boolean(
+      allowVerifiedOutcome
+      && kind === 'verified_outcome'
+      && proofRef
+      && verifiedProofIds
+      && verifiedProofIds.has(proofRef),
+    );
+
+    const parentOut = cycleBroken.has(sid) ? '' : (parentMap.get(sid) || '');
+    if (parentOut && byId.has(parentOut)) {
+      if (!childrenMap.has(parentOut)) childrenMap.set(parentOut, []);
+      childrenMap.get(parentOut).push(sid);
+    }
+
+    const normalized = {
+      span_id: sid,
+      parent_span_id: parentOut,
+      kind,
+      title: cleanTitle.text || `${kind} ${sid}`,
+      started_at: startedAt,
+      ended_at: String(sp.ended_at || '').trim(),
+      seq: Number.isFinite(Number(sp.seq)) ? Number(sp.seq) : (entry.orderIdx + 1),
+      status: sessionStale && (!sp.status || sp.status === 'ok') ? 'stale' : String(sp.status || 'ok').toLowerCase(),
+      duration_ms: { value: durVal, unit: 'ms', status: durQual, denominator: '1 span', provenance: String(sp.provenance || adapterId) },
+      input_tokens: inTok,
+      output_tokens: outTok,
+      cache_read_tokens: cacheRead,
+      cache_write_tokens: cacheWrite,
+      cost_usd: { value: costVal, unit: 'usd', status: costQual, denominator: spCostBasis, provenance: String(sp.provenance || adapterId) },
+      cost_basis: spCostBasis,
+      harness: String(sp.harness || harness).toLowerCase(),
+      provider: String(sp.provider || provider),
+      model: String(sp.model || model),
+      adapter_id: String(sp.adapter_id || adapterId),
+      tool_name: cleanTool.text,
+      attempt: Number.isFinite(Number(sp.attempt)) ? Math.max(0, Math.floor(Number(sp.attempt))) : 0,
+      depth: depthMemo.get(sid) || 0,
+      has_children: hasChildren.has(sid) && !cycleBroken.has(sid),
+      orphaned_parent: orphaned.has(sid),
+      late_arrival: isLate,
+      cycle_broken: cycleBroken.has(sid),
+      duplicate_count: entry.duplicateCount,
+      independently_verified: indVerified,
+      activity_only: !indVerified,
+      proof_ref: proofRef,
+      stable_ref: buildRedactedStableRef({ repoId, sessionId, revisionSha, spanId: sid }),
+    };
+    spans.push(normalized);
+    spanById.set(sid, normalized);
+  }
+
+  // Iterative preorder traversal for causal waterfall ordering
+  const waterfallOrder = [];
+  const visitedWf = new Set();
+  const roots = spans.filter((s) => !s.parent_span_id || !spanById.has(s.parent_span_id));
+  for (const r of roots) {
+    const stack = [r.span_id];
+    while (stack.length > 0) {
+      const curId = stack.pop();
+      if (visitedWf.has(curId)) continue;
+      visitedWf.add(curId);
+      const node = spanById.get(curId);
+      if (node) waterfallOrder.push(node);
+      const kids = childrenMap.get(curId) || [];
+      for (let k = kids.length - 1; k >= 0; k--) {
+        if (!visitedWf.has(kids[k])) stack.push(kids[k]);
+      }
+    }
+  }
+  for (const s of spans) {
+    if (!visitedWf.has(s.span_id)) waterfallOrder.push(s);
+  }
+
+  const mkSummaryInt = (sum, count, estimated, unit) => {
+    if (count === 0) return { value: null, unit, status: 'unknown', denominator: '0 leaf spans', provenance: 'not_observed' };
+    return {
+      value: Math.round(sum),
+      unit,
+      status: sessionStale ? 'stale' : (estimated ? 'estimated' : 'observed'),
+      denominator: `${count} leaf span(s)`,
+      provenance: adapterId,
+    };
+  };
+
+  let durationSummary = { value: null, unit: 'ms', status: 'unknown', denominator: `0/${spans.length} spans`, provenance: 'not_observed' };
+  if (durObservedCount > 0 && durEstimatedCount === 0) {
+    durationSummary = {
+      value: Math.round(durObservedSum),
+      unit: 'ms',
+      status: sessionStale ? 'stale' : 'observed',
+      denominator: `${durObservedCount} observed leaf span(s), ${durUnknownCount} unknown`,
+      provenance: adapterId,
+    };
+  } else if (durObservedCount > 0 || durEstimatedCount > 0) {
+    durationSummary = {
+      value: Math.round(durObservedSum + durEstimatedSum),
+      unit: 'ms',
+      status: sessionStale ? 'stale' : 'estimated',
+      denominator: `${durObservedCount} observed + ${durEstimatedCount} estimated leaf span(s)`,
+      provenance: adapterId,
+    };
+  }
+
+  const costSummary = costCount > 0
+    ? {
+      value: Math.round(costSum * 100000) / 100000,
+      unit: 'usd',
+      status: sessionStale ? 'stale' : ((costEstimated || sessionCostBasis === 'list_equivalent_estimate') ? 'estimated' : 'observed'),
+      denominator: `${costCount} leaf span(s) (${sessionCostBasis})`,
+      provenance: adapterId,
+    }
+    : { value: null, unit: 'usd', status: 'unknown', denominator: sessionCostBasis, provenance: 'not_observed' };
+
+  return {
+    chronological: spans,
+    waterfall: waterfallOrder,
+    childrenByParent: childrenMap,
+    usage: {
+      duration_ms: durationSummary,
+      input_tokens: mkSummaryInt(inTokSum, inTokCount, tokEstimated, 'tokens'),
+      output_tokens: mkSummaryInt(outTokSum, outTokCount, tokEstimated, 'tokens'),
+      cache_read_tokens: mkSummaryInt(cacheReadSum, cacheReadCount, tokEstimated, 'tokens'),
+      cache_write_tokens: mkSummaryInt(cacheWriteSum, cacheWriteCount, tokEstimated, 'tokens'),
+      cost_usd: costSummary,
+      cost_basis: sessionCostBasis,
+      cost_disclosure: describeCrossHarnessCostBasis(sessionCostBasis),
+      duplicate_counts_prevented: true,
+    },
+    anomalies: {
+      deduplicated_spans: deduplicatedCount,
+      duplicate_span_ids: dupIds,
+      orphaned_spans: orphaned.size,
+      orphan_span_ids: orphanIds,
+      late_spans: lateIds.length,
+      late_span_ids: lateIds,
+      cyclic_refs_broken: cycleBroken.size,
+      cyclic_span_ids: cycleIds,
+      secrets_redacted: secretsRedacted,
+    },
+  };
+}
+
+export function projectCrossHarnessExecution({
+  sessions = [],
+  proofs = [],
+  tasks = [],
+  selectedRevision = '',
+  repoId = '',
+  optIn = false,
+  snapshotFreshness = 'live',
+  auth = {},
+  filters = {},
+  windowOffset = 0,
+  windowLimit = 60,
+} = {}) {
+  const ctx = normalizeFleetAuthContext(auth);
+  const requestedAccount = String(filters.account || auth.requestedAccount || '').trim();
+  const wrongAccount = Boolean(
+    ctx.mode === 'hosted'
+    && requestedAccount
+    && auth.principalAccount
+    && requestedAccount !== String(auth.principalAccount).trim(),
+  );
+  const wrongRepo = Boolean(
+    ctx.mode === 'hosted'
+    && repoId
+    && ctx.authorizedRepos
+    && !ctx.authorizedRepos.has(String(repoId).trim()),
+  );
+
+  if (ctx.accessRevoked || auth.authorized === false || wrongAccount || wrongRepo) {
+    return Object.freeze({
+      schema: CROSS_HARNESS_INSPECTION_SCHEMA,
+      read_only: true,
+      opt_in_enabled: false,
+      opt_in_required: true,
+      authorization_scope: ctx.accessRevoked ? 'revoked' : 'unauthorized',
+      access_restricted: true,
+      access_notice: 'Access revoked, wrong account, or unauthorized repository scope. Cross-harness sessions, spans, counts, and references are omitted.',
+      readonly_guard: CROSS_HARNESS_READONLY_GUARD,
+      selected_revision: 'restricted',
+      repository: 'restricted',
+      source_gaps: Object.freeze([]),
+      authority_evidence_gaps: Object.freeze([]),
+      total_sessions: 0,
+      sessions: Object.freeze([]),
+    });
+  }
+
+  const selRev = String(selectedRevision || '').trim();
+  const snapLive = ['live', 'fixture'].includes(String(snapshotFreshness || 'live').toLowerCase());
+  const topSourceGaps = [];
+  const topAuthGaps = [];
+  if (!optIn) {
+    topSourceGaps.push({
+      code: 'external_observation_opt_in_disabled',
+      severity: 'info',
+      summary: 'External host harness observation is opt-in and currently disabled; no always-on collector is active.',
+    });
+  }
+  if (!snapLive) {
+    topAuthGaps.push({
+      code: 'decapod_snapshot_not_live',
+      severity: 'warning',
+      summary: `Decapod verification authority freshness is ${snapshotFreshness || 'unknown'}; activity cannot be promoted to current proof.`,
+    });
+  }
+
+  const rawList = Array.isArray(sessions) ? sessions : [];
+  const rawProofs = Array.isArray(proofs) ? proofs : [];
+  const rawTasks = Array.isArray(tasks) ? tasks : [];
+  const harnessFilter = String(filters.harness || '').trim().toLowerCase();
+  const providerFilter = String(filters.provider || '').trim().toLowerCase();
+  const modelFilter = String(filters.model || '').trim().toLowerCase();
+  const queryFilter = String(filters.q || '').trim().toLowerCase();
+  const boundedLimit = Math.max(1, Math.min(200, Math.floor(Number(windowLimit) || 60)));
+  const boundedOffset = Math.max(0, Math.floor(Number(windowOffset) || 0));
+
+  const projected = [];
+
+  for (const raw of rawList) {
+    if (!raw || typeof raw !== 'object') continue;
+    if (raw.external_only === true && !optIn) continue;
+    if (!isFleetRecordAuthorized(raw, ctx)) continue;
+    if (ctx.mode === 'hosted') {
+      const sRepo = String(raw.repo_id || '').trim();
+      if (!sRepo || (ctx.authorizedRepos && !ctx.authorizedRepos.has(sRepo))) continue;
+      if (raw.account_id && auth.principalAccount && String(raw.account_id).trim() !== String(auth.principalAccount).trim()) continue;
+    }
+
+    const sId = sanitizeCrossHarnessRefSegment(raw.session_id || raw.id, 'session');
+    const sRepo = String(raw.repo_id || '').trim();
+    const sTask = String(raw.task_id || '').trim();
+    const obsRev = String(raw.observed_revision || raw.revision_sha || '').trim();
+    const sHarness = String(raw.harness || 'unknown').trim().toLowerCase();
+    const sProvider = String(raw.provider || 'unknown').trim();
+    const sModel = String(raw.model || 'unknown').trim();
+    const sAdapter = String(raw.adapter_id || 'pincher.observation.v1').trim();
+
+    let revMatch = 'unknown';
+    if (obsRev && selRev) {
+      revMatch = obsRev.toLowerCase() === selRev.toLowerCase() ? 'exact' : 'mismatch';
+    }
+    let bindingState = 'bound_verified';
+    if (!sRepo || (!sTask && !obsRev)) bindingState = 'unbound_external';
+    else if (revMatch === 'mismatch') bindingState = 'revision_mismatch';
+
+    const freshness = raw.offline === true
+      ? 'offline'
+      : (raw.stale === true ? 'stale' : String(raw.freshness || 'observed').toLowerCase());
+    const sessionStale = freshness === 'stale' || freshness === 'offline';
+
+    // Match canonical Decapod proofs strictly for the exact candidate SHA
+    const verifiedProofIds = new Set();
+    const verifiedProofs = [];
+    const unresolvedChecks = [];
+    const authGaps = [];
+
+    for (const p of rawProofs) {
+      if (!p || typeof p !== 'object') continue;
+      if (!isFleetRecordAuthorized(p, ctx)) continue;
+      const targetRef = String(p.target_ref || p.task_id || '').trim();
+      if (sTask && targetRef && targetRef !== sTask) continue;
+      const st = String(p.status || '').toLowerCase();
+      const app = String(p.applicability || '').toLowerCase();
+      const cand = String(p.candidate_sha || '').trim();
+      const matchesCand = !selRev || !cand || cand.toLowerCase() === selRev.toLowerCase();
+      const isValid = snapLive
+        && !p.revoked
+        && (st === 'verified' || st === 'pass' || st === 'passed' || st === 'ok')
+        && app !== 'stale' && app !== 'historical_stale_head' && app !== 'wrong_candidate' && !app.startsWith('mismatched_')
+        && matchesCand;
+      if (isValid) {
+        const pid = String(p.id || p.proof_id || '').trim();
+        if (pid) verifiedProofIds.add(pid);
+        verifiedProofs.push({
+          proof_id: pid || 'proof',
+          status: 'verified',
+          candidate_sha: cand,
+          freshness: String(p.applicability || 'current'),
+          provenance: `decapod.proof:${pid || 'proof'}`,
+        });
+      } else {
+        unresolvedChecks.push({
+          check_id: String(p.id || p.check_id || 'check'),
+          label: String(p.kind || p.label || p.id || 'check'),
+          status: st || 'unresolved',
+          candidate_sha: cand,
+          provenance: `decapod.proof:${String(p.id || 'check')}`,
+        });
+      }
+    }
+
+    if (sTask) {
+      for (const t of rawTasks) {
+        if (!t || t.id !== sTask) continue;
+        if (t.verification_state !== 'verified' && verifiedProofs.length === 0) {
+          unresolvedChecks.push({
+            check_id: `task:${t.id}:verification`,
+            label: `Task verification gate (${t.id})`,
+            status: String(t.verification_state || 'unverified'),
+            candidate_sha: selRev,
+            provenance: `decapod.task:${t.id}`,
+          });
+        }
+      }
+    }
+
+    const tree = buildCrossHarnessCausalTree(raw.spans || [], {
+      sessionId: sId,
+      repoId: sRepo || repoId,
+      revisionSha: obsRev,
+      harness: sHarness,
+      provider: sProvider,
+      model: sModel,
+      adapterId: sAdapter,
+      costBasis: raw.cost_basis || 'unknown',
+      sessionStale,
+      verifiedProofIds,
+      allowVerifiedOutcome: bindingState === 'bound_verified' && revMatch !== 'mismatch' && snapLive,
+    });
+
+    const sourceGaps = Array.isArray(raw.source_gaps) ? [...raw.source_gaps] : [];
+    if (bindingState === 'unbound_external') {
+      sourceGaps.push({ code: 'unbound_external_session', severity: 'warning', summary: 'External session has no verified Decapod repo/task/revision binding.' });
+    }
+    if (revMatch === 'mismatch') {
+      sourceGaps.push({ code: 'revision_mismatch', severity: 'warning', summary: `Observed revision ${obsRev.slice(0, 12)} differs from selected revision ${selRev.slice(0, 12)}.` });
+    }
+    if (freshness === 'offline') {
+      sourceGaps.push({ code: 'source_offline', severity: 'warning', summary: 'External observation source is offline; cached spans are stale.' });
+    } else if (freshness === 'stale') {
+      sourceGaps.push({ code: 'source_stale', severity: 'warning', summary: 'External observation source is stale.' });
+    }
+    if (tree.anomalies.deduplicated_spans > 0) {
+      sourceGaps.push({ code: 'duplicate_spans_deduplicated', severity: 'info', summary: `Deduplicated ${tree.anomalies.deduplicated_spans} duplicate span(s).`, span_ids: tree.anomalies.duplicate_span_ids });
+    }
+    if (tree.anomalies.orphaned_spans > 0) {
+      sourceGaps.push({ code: 'lost_or_orphaned_spans', severity: 'warning', summary: `${tree.anomalies.orphaned_spans} span(s) reference a missing parent span.`, span_ids: tree.anomalies.orphan_span_ids });
+    }
+    if (tree.anomalies.late_spans > 0) {
+      sourceGaps.push({ code: 'late_spans', severity: 'info', summary: `${tree.anomalies.late_spans} span(s) arrived out of chronological order.`, span_ids: tree.anomalies.late_span_ids });
+    }
+    if (tree.anomalies.cyclic_refs_broken > 0) {
+      sourceGaps.push({ code: 'cyclic_span_refs_broken', severity: 'warning', summary: `Broke ${tree.anomalies.cyclic_refs_broken} cyclic parent_span_id reference(s).`, span_ids: tree.anomalies.cyclic_span_ids });
+    }
+
+    let verStatus = 'unverified_activity_only';
+    let exactVerified = false;
+    let explanation = 'Execution activity observed; no canonical Decapod verification receipt binds this session to the exact eligible candidate.';
+    if (bindingState === 'unbound_external') {
+      authGaps.push({ code: 'no_decapod_candidate_binding', severity: 'warning', summary: 'Unbound external session never establishes Decapod verification or admission.' });
+    } else if (revMatch === 'mismatch') {
+      verStatus = 'stale_revision_mismatch';
+      authGaps.push({ code: 'candidate_revision_mismatch', severity: 'warning', summary: 'Observed session revision mismatches selected candidate revision.' });
+      explanation = 'Revision mismatch: historical trace cannot verify the active candidate.';
+    } else if (!snapLive) {
+      verStatus = 'unknown';
+      authGaps.push({ code: 'verification_authority_stale', severity: 'warning', summary: 'Decapod verification ledger is not live.' });
+    } else if (unresolvedChecks.length > 0) {
+      const hasFailed = unresolvedChecks.some((c) => c.status === 'fail' || c.status === 'failed' || c.status === 'error');
+      verStatus = hasFailed ? 'failed_checks' : 'unresolved_checks';
+      explanation = hasFailed
+        ? 'Required Decapod verification checks failed; execution activity does not override failed checks.'
+        : 'Decapod verification checks remain unresolved; execution activity is not admission or completion.';
+      authGaps.push({ code: 'unresolved_decapod_checks', severity: 'warning', summary: `${unresolvedChecks.length} Decapod check(s) remain unresolved.` });
+    } else if (verifiedProofs.length > 0 && bindingState === 'bound_verified') {
+      verStatus = 'verified_exact_candidate';
+      exactVerified = true;
+      explanation = 'Independently verified by canonical Decapod proof for the exact eligible candidate.';
+    } else {
+      authGaps.push({ code: 'missing_canonical_proof', severity: 'info', summary: 'No canonical Decapod proof is linked yet.' });
+    }
+
+    if (harnessFilter && sHarness !== harnessFilter) continue;
+    if (providerFilter && sProvider.toLowerCase() !== providerFilter) continue;
+    if (modelFilter && !sModel.toLowerCase().includes(modelFilter)) continue;
+
+    const totalSpans = tree.chronological.length;
+    const sliceStart = Math.min(boundedOffset, totalSpans);
+    const sliceEnd = Math.min(totalSpans, sliceStart + boundedLimit);
+    const sessionObj = {
+      session_id: sId,
+      stable_ref: buildRedactedStableRef({ repoId: sRepo || repoId, sessionId: sId, revisionSha: obsRev }),
+      harness: sHarness,
+      adapter_id: sAdapter,
+      adapter_kind: String(raw.adapter_kind || 'pincher_observation'),
+      provider: sProvider,
+      model: sModel,
+      repo_id: sRepo,
+      task_id: sTask,
+      observed_revision: obsRev,
+      selected_revision: selRev,
+      revision_match: revMatch,
+      binding_state: bindingState,
+      freshness,
+      authority_boundary: 'read_only_observation_never_authorizes_work',
+      started_at: String(raw.started_at || ''),
+      updated_at: String(raw.updated_at || ''),
+      usage: tree.usage,
+      verification: {
+        activity_status: totalSpans === 0
+          ? 'no_activity_observed'
+          : (sessionStale ? 'stale_observation' : (tree.chronological.some((s) => s.kind === 'retry') ? 'retries_observed' : 'spans_completed')),
+        decapod_verification_status: verStatus,
+        eligible_candidate_sha: selRev,
+        exact_candidate_verified: exactVerified,
+        activity_never_proves_completion: true,
+        unresolved_checks: unresolvedChecks,
+        verified_proofs: verifiedProofs,
+        authority_evidence_gaps: authGaps,
+        explanation,
+      },
+      source_gaps: sourceGaps,
+      span_total: totalSpans,
+      deduplicated_spans: tree.anomalies.deduplicated_spans,
+      orphaned_spans: tree.anomalies.orphaned_spans,
+      late_spans: tree.anomalies.late_spans,
+      cyclic_refs_broken: tree.anomalies.cyclic_refs_broken,
+      secrets_redacted: tree.anomalies.secrets_redacted + (raw.raw_conversation ? 1 : 0) + (raw.hidden_reasoning ? 1 : 0),
+      window: {
+        offset: sliceStart,
+        limit: boundedLimit,
+        returned: sliceEnd - sliceStart,
+        total: totalSpans,
+        has_more: sliceEnd < totalSpans,
+        virtualized_recommended: totalSpans > 100,
+      },
+      spans: tree.chronological.slice(sliceStart, sliceEnd),
+      waterfall_spans: tree.waterfall.slice(sliceStart, sliceEnd),
+      _all_chronological: tree.chronological,
+      _all_waterfall: tree.waterfall,
+    };
+
+    if (queryFilter) {
+      const hay = `${sId} ${sHarness} ${sProvider} ${sModel} ${sRepo} ${sTask} ${obsRev} ${bindingState} ${verStatus}`.toLowerCase();
+      if (!hay.includes(queryFilter) && !tree.chronological.slice(0, 200).some((sp) => `${sp.title} ${sp.kind} ${sp.tool_name} ${sp.span_id}`.toLowerCase().includes(queryFilter))) {
+        continue;
+      }
+    }
+    projected.push(sessionObj);
+  }
+
+  return {
+    schema: CROSS_HARNESS_INSPECTION_SCHEMA,
+    read_only: true,
+    opt_in_enabled: Boolean(optIn),
+    opt_in_required: true,
+    authorization_scope: ctx.mode === 'hosted' ? 'hosted_authorized' : 'local_readonly',
+    access_restricted: false,
+    readonly_guard: CROSS_HARNESS_READONLY_GUARD,
+    repository: String(repoId || ''),
+    selected_revision: selRev,
+    source_gaps: topSourceGaps,
+    authority_evidence_gaps: topAuthGaps,
+    total_sessions: projected.length,
+    sessions: projected,
+  };
+}
+
+export function buildSynthetic25kCrossHarnessFixture({
+  eventCount = 25000,
+  repoId = 'DecapodLabs/darkmatter',
+  headSha = 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa',
+  otherSha = 'bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb',
+} = {}) {
+  const count = Math.max(100, Math.floor(Number(eventCount) || 25000));
+  const spans25k = new Array(count);
+  for (let i = 0; i < count; i++) {
+    const isRoot = i % 10 === 0;
+    const kind = isRoot
+      ? 'model_call'
+      : (i % 10 === 4 ? 'retry' : (i % 10 === 7 ? 'context_compaction' : (i % 10 === 9 ? 'handoff' : 'tool_call')));
+    spans25k[i] = {
+      span_id: `sp_25k_${String(i).padStart(5, '0')}`,
+      parent_span_id: isRoot ? '' : `sp_25k_${String(Math.floor(i / 10) * 10).padStart(5, '0')}`,
+      kind,
+      title: `Execution step ${i} (${kind})`,
+      started_at: new Date(Date.UTC(2026, 11, 23, 10, 0, 0) + i * 250).toISOString(),
+      seq: i + 1,
+      status: kind === 'retry' ? 'retry' : 'ok',
+      duration_ms: 45,
+      duration_quality: 'observed',
+      input_tokens: isRoot ? 320 : 120,
+      output_tokens: isRoot ? 64 : 24,
+      token_quality: 'observed',
+      cost_basis: 'included_subscription',
+    };
+  }
+  return {
+    repoId,
+    headSha,
+    proofs: [
+      { id: 'proof_25k_pending', target_ref: 'T-130-scale', kind: 'decapod.validate', status: 'pending', applicability: 'pending', candidate_sha: headSha },
+      { id: 'proof_codex_exact', target_ref: 'T-130-codex', kind: 'decapod.validate', status: 'verified', applicability: 'current_verified', candidate_sha: headSha },
+    ],
+    sessions: [
+      {
+        session_id: 'sess_claude_25k',
+        harness: 'claude-code',
+        adapter_id: 'pincher.observation.v1',
+        adapter_kind: 'pincher_observation',
+        provider: 'anthropic',
+        model: 'claude-sonnet-4-6',
+        repo_id: repoId,
+        task_id: 'T-130-scale',
+        observed_revision: headSha,
+        freshness: 'observed',
+        cost_basis: 'included_subscription',
+        external_only: true,
+        spans: spans25k,
+      },
+      {
+        session_id: 'sess_codex_verified',
+        harness: 'codex',
+        adapter_id: 'amnion.projection.v1',
+        adapter_kind: 'amnion_projection',
+        provider: 'openai',
+        model: 'gpt-5.4',
+        repo_id: repoId,
+        task_id: 'T-130-codex',
+        observed_revision: headSha,
+        freshness: 'observed',
+        cost_basis: 'metered_api',
+        spans: [
+          { span_id: 'cx_r1', kind: 'model_call', title: 'Audit patch', started_at: '2026-12-23T10:00:00Z', seq: 1, duration_ms: 1400, duration_quality: 'observed', input_tokens: 4800, output_tokens: 620, cache_read_tokens: 2100, token_quality: 'observed', cost_usd: 0.019, cost_quality: 'observed', cost_basis: 'metered_api' },
+          { span_id: 'cx_v1', parent_span_id: 'cx_r1', kind: 'verified_outcome', title: 'Decapod validate proof', started_at: '2026-12-23T10:01:00Z', seq: 2, duration_ms: 3200, duration_quality: 'observed', proof_ref: 'proof_codex_exact' },
+        ],
+      },
+      {
+        session_id: 'sess_mismatch_rev',
+        harness: 'codex',
+        adapter_id: 'pincher.observation.v1',
+        provider: 'openai',
+        model: 'gpt-5.4',
+        repo_id: repoId,
+        task_id: 'T-130-codex',
+        observed_revision: otherSha,
+        freshness: 'observed',
+        external_only: true,
+        cost_basis: 'unknown',
+        spans: [{ span_id: 'mm_1', kind: 'tool_call', title: 'Stale branch test', started_at: '2026-12-23T09:00:00Z', seq: 1 }],
+      },
+    ],
+  };
+}

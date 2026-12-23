@@ -1,5 +1,12 @@
 # Interfaces
 
+## Cross-Harness Execution Inspection (#130) & Architectural Asset Contracts
+
+- **Loopback & Remote-Scoped HTTP Route (`internal/server/cross_harness_handlers.go`, `internal/server/server.go`):** `GET/HEAD /api/v1/sessions/cross-harness` accepts `repo`, `opt_in`/`consent` (`true|false`, defaulting `false`), `rev`/`revision`, `session_id`, `harness`, `provider`, `model`, `task_id`, `q`, `account`, `limit` (`1..500`), and `offset`. Returns `darkmatter.cross_harness_sessions.v1` with `read_only: true`, `invariants` (`grants_authority: false`, `external_observations_authorize_work: false`, `raw_conversations_omitted: true`, `hidden_reasoning_omitted: true`, `activity_equals_verification: false`, `zero_secret_gate: true`, `no_always_on_collector: true`), `supported_adapters` (`pincher.observation.v1`, `amnion.projection.v1`, `decapod.ledger.v1`), separate `source_gaps` and `authority_evidence_gaps`, and bounded `sessions[]` with `stable_ref` (`dm-ref:v1:...`), `usage`, `verification`, `window`, and `spans[]`.
+- **Frontend & Adapter Contracts (`web/darkmatter-ui.js`, `web/morphogenesis/workspace_substrate.js`, `web/morphogenesis/workspace_shell.js`, `web/morphogenesis/local_http_adapter.js`, `web/standalone.js`):** Exposes `fetchCrossHarnessSessions`, `CROSS_HARNESS_INSPECTION_SCHEMA`, `CROSS_HARNESS_SPAN_KINDS`, `CROSS_HARNESS_METRIC_QUALITIES`, `CROSS_HARNESS_COST_BASES`, `CROSS_HARNESS_READONLY_GUARD`, `buildRedactedStableRef`, `buildCrossHarnessCausalTree`, `projectCrossHarnessExecution`, `buildSynthetic25kCrossHarnessFixture`, `renderCrossHarnessExecutionPanel`, and Work view controls (`[data-work-view="execution"]`, `[data-cross-harness-work="true"]`, `[data-ch-opt-in-toggle="true"]`, `[data-ch-mode="chronological|waterfall"]`, `[data-ch-copy-ref="true"]`, `[data-ch-return-selection="true"]`, `[data-ch-activity-boundary="true"]`, `[data-ch-verification-boundary="true"]`).
+- **Embedded Obsidian Plate Asset (`web/embed.go`, `internal/server/server.go`):** Serves `web/assets/obsidian-fluted-plate.jpg` at `GET /assets/obsidian-fluted-plate.jpg` (`image/jpeg`, `StrictCSP`).
+- **Automated Verification (`internal/server/cross_harness_handlers_test.go`, `internal/eval/scale_budget_test.go`, `web/darkmatter-ui.test.mjs`):** Qualifies two real supported harnesses, 25,000-event active slice virtualization & scale budgets, duplicates, lost/late spans, unbound external sessions, retries, revision mismatch, offline/stale sources, wrong account/repo, revoked scope, malicious XSS, cyclic parent refs, secret omission & `ZeroSecretGate` blocking, and obsidian-vermilion CSS craft invariants.
+
 ## Work View Intervention & Progress Inspection (#113) and Live Authorization Qualification (#80)
 
 - **`web/darkmatter-ui.js`**: Exports `WORK_INSPECTION_SCHEMA` (`darkmatter.work_inspection.v1`), `WORK_INTERVENTION_CATEGORIES` (`required_authority`, `required_clarification`, `avoidable_repair`, `unknown_cause`), and `projectWorkInspection(snapshot, options)` (also exposed on `globalThis.Darkmatter`), wired directly into `renderWorkLens` via `renderWorkInspectionStrip` (`[data-work-inspection="true"]`, `data-read-only="true"`, `data-authority-boundary="observation_only_not_delegation"`). Replayed across all 6 synthetic cases (unattended completion, repeated failure without changed inputs, necessary human authority, unneeded repeated instruction, resumed attempt after crash, and agent claiming done while publication remains pending) plus stale, partial, and revoked negative controls in `web/darkmatter-ui.test.mjs`.
@@ -153,7 +160,7 @@ Inspection frames in `web/morphogenesis/workspace_substrate.js` belong to a repo
 
 ## Codebase Contract Snapshot
 
-- CLI/RPC/protocol surfaces (59): `internal/server/activity_handlers.go`, `internal/server/activity_handlers_test.go`, `internal/server/adapter_evidence_handlers.go`, `internal/server/adapter_evidence_handlers_test.go`, `internal/server/capsules_handler_test.go`, `internal/server/cloud_account_handlers.go`, `internal/server/cloud_account_handlers_test.go`, `internal/server/cloud_connect.go`, `internal/server/cloud_connect_test.go`, `internal/server/cockpit_handlers.go`, `internal/server/cockpit_handlers_test.go`, `internal/server/codebase_handlers.go`, `internal/server/codebase_handlers_test.go`, `internal/server/connectors_delivery_handlers.go`, `internal/server/connectors_delivery_handlers_test.go`, `internal/server/controlplane_handlers.go`, (+43 more)
+- CLI/RPC/protocol surfaces (61): `internal/server/activity_handlers.go`, `internal/server/activity_handlers_test.go`, `internal/server/adapter_evidence_handlers.go`, `internal/server/adapter_evidence_handlers_test.go`, `internal/server/capsules_handler_test.go`, `internal/server/cloud_account_handlers.go`, `internal/server/cloud_account_handlers_test.go`, `internal/server/cloud_connect.go`, `internal/server/cloud_connect_test.go`, `internal/server/cockpit_handlers.go`, `internal/server/cockpit_handlers_test.go`, `internal/server/codebase_handlers.go`, `internal/server/codebase_handlers_test.go`, `internal/server/connectors_delivery_handlers.go`, `internal/server/connectors_delivery_handlers_test.go`, `internal/server/controlplane_handlers.go`, (+45 more)
 - Manifest authority path: `.decapod/managed/.manifest.json`
 <!-- decapod:codebase-contract:end -->
 
@@ -161,8 +168,8 @@ Inspection frames in `web/morphogenesis/workspace_substrate.js` belong to a repo
 
 ## Codebase Attestation
 
-- Repository signal fingerprint: `1ce05e55ed787e08e72a61fc82bc30d8e2b2fc2f969d4497a5fcd9dbac9a83a5`
-- Significant implementation surfaces: `.github/` (1 files), `README.md/` (1 files), `cmd/` (3 files), `desktop/` (1 files), `go.mod/` (1 files), `go.sum/` (1 files), `internal/` (276 files), `tests/` (2 files), `web/` (74 files)
+- Repository signal fingerprint: `941432a170c1846289804372ba2af634149d8d52d6ef77abf8f9443d41d88c31`
+- Significant implementation surfaces: `.github/` (1 files), `README.md/` (1 files), `cmd/` (3 files), `desktop/` (1 files), `go.mod/` (1 files), `go.sum/` (1 files), `internal/` (278 files), `tests/` (2 files), `web/` (75 files)
 - Refreshed from the current codebase by `decapod rpc --op specs.refresh`
 <!-- decapod:codebase-attestation:end -->
 
