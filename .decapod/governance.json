@@ -80,6 +80,11 @@
       "id": "chk-130-art-v4",
       "summary": "Fix shortSHA symbol clash, non-double-counting parent metric rollup, and fake-DOM click dispatch; rebind canonical spec reviews",
       "input_digest": "sha256:a6db5b3c7f8799ccd1f80d0b058767f42446860a4d54912e8ddd7541bc1679ee"
+    },
+    {
+      "id": "chk-130-art-v5",
+      "summary": "Use FakeNode-safe className toggles and direct keyboard handler calls; rebind final canonical spec reviews for publication readiness",
+      "input_digest": "sha256:6176f3a2c49f7c84a68b2b41fd7e0806d4bfb65fd15141e17c7eaf2fc8fd0568"
     }
   ],
   "intents": {
@@ -124,32 +129,32 @@
           "disposition": "updated",
           "path": ".decapod/managed/specs/ARCHITECTURE.md",
           "reason": "Documented cross_harness_handlers, ZeroSecretGate/RemoteView wiring, 25k scale budget, Work/Trajectory dual view, and obsidian-vermilion CSS/embedded plate architecture.",
-          "reviewed_code_fingerprint": "e194ea7fa505361d9653efba2fe1d0abe2798c7a4232ee63825e6a02ddaa11c2",
-          "reviewed_diff_fingerprint": "501dde1ca695cfebbd83f904ac2278625e649823696ab8b92efa80e64e59f0e0",
+          "reviewed_code_fingerprint": "a0aecdbbb173dcc2e7b5e4d85ad91ebff9693283d7d2d9d28ca845611f2d0e33",
+          "reviewed_diff_fingerprint": "9936216794a9a8e0b31b87cdae451dfb97c6e95a856811fc2559fc49a2728663",
           "spec_material_hash": "083bde997e36925a163765db61c7d6ec2c83067b0495d7a0c4dc88be47753e4f"
         },
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/INTERFACES.md",
           "reason": "Documented GET /api/v1/sessions/cross-harness, JS/DOM projection & Work execution contracts, /assets/obsidian-fluted-plate.jpg, and test qualification.",
-          "reviewed_code_fingerprint": "e194ea7fa505361d9653efba2fe1d0abe2798c7a4232ee63825e6a02ddaa11c2",
-          "reviewed_diff_fingerprint": "501dde1ca695cfebbd83f904ac2278625e649823696ab8b92efa80e64e59f0e0",
+          "reviewed_code_fingerprint": "a0aecdbbb173dcc2e7b5e4d85ad91ebff9693283d7d2d9d28ca845611f2d0e33",
+          "reviewed_diff_fingerprint": "9936216794a9a8e0b31b87cdae451dfb97c6e95a856811fc2559fc49a2728663",
           "spec_material_hash": "992a696f71e29148d0173f388d9e1f3388d30f7f30d5e87498aabb74b1697d9d"
         },
         {
           "disposition": "unchanged_with_reason",
           "path": ".decapod/managed/specs/OPERATIONS.md",
           "reason": "No new daemon, collector, or operational runtime dependency was introduced; cross-harness inspection runs strictly on demand and read-only.",
-          "reviewed_code_fingerprint": "e194ea7fa505361d9653efba2fe1d0abe2798c7a4232ee63825e6a02ddaa11c2",
-          "reviewed_diff_fingerprint": "501dde1ca695cfebbd83f904ac2278625e649823696ab8b92efa80e64e59f0e0",
+          "reviewed_code_fingerprint": "a0aecdbbb173dcc2e7b5e4d85ad91ebff9693283d7d2d9d28ca845611f2d0e33",
+          "reviewed_diff_fingerprint": "9936216794a9a8e0b31b87cdae451dfb97c6e95a856811fc2559fc49a2728663",
           "spec_material_hash": "a9fd4bd257fef8cd8c7c75f10822591366179c2c3541fb51770b1e478979acd0"
         },
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/SECURITY.md",
           "reason": "Documented server-side opt-in/auth/repo/account/revocation boundaries, ZeroSecretGate blocking, XSS/cycle safety, and activity-vs-verification separation.",
-          "reviewed_code_fingerprint": "e194ea7fa505361d9653efba2fe1d0abe2798c7a4232ee63825e6a02ddaa11c2",
-          "reviewed_diff_fingerprint": "501dde1ca695cfebbd83f904ac2278625e649823696ab8b92efa80e64e59f0e0",
+          "reviewed_code_fingerprint": "a0aecdbbb173dcc2e7b5e4d85ad91ebff9693283d7d2d9d28ca845611f2d0e33",
+          "reviewed_diff_fingerprint": "9936216794a9a8e0b31b87cdae451dfb97c6e95a856811fc2559fc49a2728663",
           "spec_material_hash": "00ca9a8dab956873267c5e4bd7e66b878bc533b4d4ab6e1d1ca9e99fa6b58ef2"
         }
       ],
@@ -161,16 +166,20 @@
       ],
       "unknowns": [],
       "unresolved_contradictions": [],
-      "updated_at": "1798063842Z"
+      "updated_at": "1798064405Z"
     },
     "trajectory": {
       "active_boundaries": [
         "Current claimed task and isolated work branch"
       ],
-      "artifact_hash": "sha256:ca7a584781628c28645715f4ec76898cff9b813e3e158f5d913e5113e79bdcb8",
+      "artifact_hash": "sha256:370d9901ef43ed6ed36beab8dbbb96dafc5e8e210abd992e440f9517c126c822",
       "checks": [
         {
           "name": "morphogenesis-tests",
+          "status": "passed"
+        },
+        {
+          "name": "ui-test",
           "status": "passed"
         }
       ],
@@ -202,10 +211,17 @@
             "intent_id": "intent:change_01MAJDKGDZZZBW4HA87R21NE53",
             "kind": "trajectory_step_recorded",
             "sequence": 5
+          },
+          {
+            "detail": "trajectory:branch_01MAJDKGJ2CHK7V00F4KH7TWC8",
+            "event_id": "event:6",
+            "intent_id": "intent:change_01MAJDKGDZZZBW4HA87R21NE53",
+            "kind": "trajectory_step_recorded",
+            "sequence": 6
           }
         ],
         "knowledge_candidates": [],
-        "next_sequence": 5,
+        "next_sequence": 6,
         "schema_version": "1.1.0",
         "trajectories": {
           "branch_01MAJDKGJ2CHK7V00F4KH7TWC8": {
@@ -273,6 +289,20 @@
                   "root"
                 ],
                 "sequence": 5,
+                "validation_findings": []
+              },
+              {
+                "action": "trajectory.record",
+                "custody_event_id": "event:6",
+                "observations": [],
+                "proof_refs": [
+                  "ui-test",
+                  "morphogenesis-tests"
+                ],
+                "scope": [
+                  "root"
+                ],
+                "sequence": 6,
                 "validation_findings": []
               }
             ]

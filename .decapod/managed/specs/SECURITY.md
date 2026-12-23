@@ -63,7 +63,7 @@ Keep credentials, session files, local databases and private proofs outside Git.
 
 ## Codebase Attestation
 
-- Repository signal fingerprint: `e194ea7fa505361d9653efba2fe1d0abe2798c7a4232ee63825e6a02ddaa11c2`
+- Repository signal fingerprint: `a0aecdbbb173dcc2e7b5e4d85ad91ebff9693283d7d2d9d28ca845611f2d0e33`
 - Significant implementation surfaces: `.github/` (1 files), `README.md/` (1 files), `cmd/` (3 files), `desktop/` (1 files), `go.mod/` (1 files), `go.sum/` (1 files), `internal/` (278 files), `tests/` (2 files), `web/` (75 files)
 - Refreshed from the current codebase by `decapod rpc --op specs.refresh`
 <!-- decapod:codebase-attestation:end -->

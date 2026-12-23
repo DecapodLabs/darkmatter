@@ -11574,7 +11574,7 @@ export function mountDarkmatter(container, options = {}) {
     const returnBtn = createEl(doc, 'button', 'dm-btn dm-btn--subtle', 'Return Selection (Esc)');
     returnBtn.type = 'button';
     returnBtn.setAttribute('data-ch-return-selection', 'true');
-    returnBtn.addEventListener('click', () => {
+    const handleReturnSelection = () => {
       const prior = state.crossHarnessPriorSelection;
       if (prior) {
         state.workView = prior.workView || 'board';
@@ -11585,7 +11585,8 @@ export function mountDarkmatter(container, options = {}) {
         state.workView = 'board';
       }
       renderWorkspaceOnly();
-    });
+    };
+    returnBtn.addEventListener('click', handleReturnSelection);
     rightGrp.appendChild(returnBtn);
     ctrlBar.appendChild(rightGrp);
     shell.appendChild(ctrlBar);
@@ -11615,12 +11616,13 @@ export function mountDarkmatter(container, options = {}) {
     let active = sessions.find((s) => s.session_id === state.crossHarnessSessionId) || sessions[0];
     state.crossHarnessSessionId = active.session_id;
 
-    copyBtn.addEventListener('click', () => {
+    const handleCopyRef = () => {
       const ref = active.stable_ref;
       state.crossHarnessCopiedRef = ref;
       if (typeof options.onCopyStableRef === 'function') options.onCopyStableRef(ref);
       renderWorkspaceOnly();
-    });
+    };
+    copyBtn.addEventListener('click', handleCopyRef);
 
     const sessTabs = createEl(doc, 'div', 'dm-ch-session-strip');
     for (const s of sessions) {
@@ -11802,9 +11804,9 @@ export function mountDarkmatter(container, options = {}) {
         e.preventDefault?.();
         searchInput.focus?.();
       } else if (e.key === 'c') {
-        copyBtn.dispatchEvent?.({ type: 'click' });
+        handleCopyRef();
       } else if (e.key === 'Escape') {
-        returnBtn.dispatchEvent?.({ type: 'click' });
+        handleReturnSelection();
       }
     });
 

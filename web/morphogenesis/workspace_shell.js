@@ -15647,8 +15647,8 @@ export function renderCrossHarnessExecutionPanel(container, projection, options 
 
   const renderBody = () => {
     clearEl(bodyHost);
-    modeChronoBtn.classList.toggle('is-active', viewMode === 'chronological');
-    modeWfBtn.classList.toggle('is-active', viewMode === 'waterfall');
+    modeChronoBtn.className = `dm-ki-filter-btn${viewMode === 'chronological' ? ' is-active' : ''}`;
+    modeWfBtn.className = `dm-ki-filter-btn${viewMode === 'waterfall' ? ' is-active' : ''}`;
 
     if (sessions.length === 0) {
       bodyHost.appendChild(mk('div', 'dm-ki-meta', 'No cross-harness sessions observed in current scope.'));
@@ -15783,16 +15783,18 @@ export function renderCrossHarnessExecutionPanel(container, projection, options 
   modeChronoBtn.addEventListener('click', () => { viewMode = 'chronological'; renderBody(); });
   modeWfBtn.addEventListener('click', () => { viewMode = 'waterfall'; renderBody(); });
   filterInput.addEventListener('input', (e) => { filterText = String(e.target?.value || ''); windowOffset = 0; renderBody(); });
-  copyRefBtn.addEventListener('click', () => {
+  const handleCopyRef = () => {
     const active = sessions[selectedSessionIdx];
     const ref = active?.stable_ref || '';
     statusLine.textContent = ref ? `Copied redacted reference: ${ref}` : 'No session selected.';
     options.onCopyRef?.(ref);
-  });
-  returnBtn.addEventListener('click', () => {
+  };
+  const handleReturnSelection = () => {
     statusLine.textContent = 'Returned to prior source/evidence selection.';
     options.onReturnSelection?.(priorSelection);
-  });
+  };
+  copyRefBtn.addEventListener('click', handleCopyRef);
+  returnBtn.addEventListener('click', handleReturnSelection);
 
   root.addEventListener('keydown', (e) => {
     if (e.key === '/') {
@@ -15807,9 +15809,9 @@ export function renderCrossHarnessExecutionPanel(container, projection, options 
       selectedSpanIdx = Math.max(0, selectedSpanIdx - 1);
       renderBody();
     } else if (e.key === 'c') {
-      copyRefBtn.dispatchEvent?.({ type: 'click' });
+      handleCopyRef();
     } else if (e.key === 'Escape') {
-      returnBtn.dispatchEvent?.({ type: 'click' });
+      handleReturnSelection();
     }
   });
 
