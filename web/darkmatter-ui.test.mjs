@@ -11511,17 +11511,17 @@ test('#130 Cross-harness execution inspection: opt-in two-harness reconciliation
   // Dual view toggle Chronological <-> Causal Waterfall + Copy Redacted Ref
   const chronoBtn = container.findAll((n) => n.getAttribute('data-ch-mode') === 'chronological')[0];
   assert.ok(chronoBtn);
-  chronoBtn.click();
+  chronoBtn.dispatchEvent({ type: 'click' });
   assert.equal(handle.getCrossHarnessState().mode, 'chronological');
 
   const copyBtn = container.findAll((n) => n.getAttribute('data-ch-copy-ref') === 'true')[0];
-  copyBtn.click();
+  copyBtn.dispatchEvent({ type: 'click' });
   assert.ok(copiedRef.startsWith('dm-ref:v1:'), `copy button must emit redacted stable ref, got ${copiedRef}`);
   assert.equal(buildRedactedStableRef({ repoId: 'DecapodLabs/darkmatter', sessionId: 'sess_claude_25k', revisionSha: headSha }), copiedRef);
 
   // Return to prior Work view on Escape / Return button
   const returnBtn = container.findAll((n) => n.getAttribute('data-ch-return-selection') === 'true')[0];
-  returnBtn.click();
+  returnBtn.dispatchEvent({ type: 'click' });
   assert.equal(handle.getCrossHarnessState().workView, 'board');
   handle.unmount();
 

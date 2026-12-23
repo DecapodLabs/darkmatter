@@ -15807,9 +15807,9 @@ export function renderCrossHarnessExecutionPanel(container, projection, options 
       selectedSpanIdx = Math.max(0, selectedSpanIdx - 1);
       renderBody();
     } else if (e.key === 'c') {
-      copyRefBtn.click?.();
+      copyRefBtn.dispatchEvent?.({ type: 'click' });
     } else if (e.key === 'Escape') {
-      returnBtn.click?.();
+      returnBtn.dispatchEvent?.({ type: 'click' });
     }
   });
 

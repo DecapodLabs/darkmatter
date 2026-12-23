@@ -75,6 +75,11 @@
       "id": "chk-130-art-v3",
       "summary": "Use synthetic repo default in workspace_substrate 25k fixture for shared-frontend confidentiality conformance and bind final canonical spec reviews",
       "input_digest": "sha256:f24261b8c50488dfead6ca33797c39e45eb7e135f253e1405f0605bf0bc2dd15"
+    },
+    {
+      "id": "chk-130-art-v4",
+      "summary": "Fix shortSHA symbol clash, non-double-counting parent metric rollup, and fake-DOM click dispatch; rebind canonical spec reviews",
+      "input_digest": "sha256:a6db5b3c7f8799ccd1f80d0b058767f42446860a4d54912e8ddd7541bc1679ee"
     }
   ],
   "intents": {
@@ -119,32 +124,32 @@
           "disposition": "updated",
           "path": ".decapod/managed/specs/ARCHITECTURE.md",
           "reason": "Documented cross_harness_handlers, ZeroSecretGate/RemoteView wiring, 25k scale budget, Work/Trajectory dual view, and obsidian-vermilion CSS/embedded plate architecture.",
-          "reviewed_code_fingerprint": "1fd30057bd668e185fb7b64b8cb13519b40c1de141fe3305052838b4efa826dd",
-          "reviewed_diff_fingerprint": "f435773c2853f379c6f64f4393985bfb3a107290698747fe00b5cd06fc286826",
+          "reviewed_code_fingerprint": "e194ea7fa505361d9653efba2fe1d0abe2798c7a4232ee63825e6a02ddaa11c2",
+          "reviewed_diff_fingerprint": "501dde1ca695cfebbd83f904ac2278625e649823696ab8b92efa80e64e59f0e0",
           "spec_material_hash": "083bde997e36925a163765db61c7d6ec2c83067b0495d7a0c4dc88be47753e4f"
         },
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/INTERFACES.md",
           "reason": "Documented GET /api/v1/sessions/cross-harness, JS/DOM projection & Work execution contracts, /assets/obsidian-fluted-plate.jpg, and test qualification.",
-          "reviewed_code_fingerprint": "1fd30057bd668e185fb7b64b8cb13519b40c1de141fe3305052838b4efa826dd",
-          "reviewed_diff_fingerprint": "f435773c2853f379c6f64f4393985bfb3a107290698747fe00b5cd06fc286826",
+          "reviewed_code_fingerprint": "e194ea7fa505361d9653efba2fe1d0abe2798c7a4232ee63825e6a02ddaa11c2",
+          "reviewed_diff_fingerprint": "501dde1ca695cfebbd83f904ac2278625e649823696ab8b92efa80e64e59f0e0",
           "spec_material_hash": "992a696f71e29148d0173f388d9e1f3388d30f7f30d5e87498aabb74b1697d9d"
         },
         {
           "disposition": "unchanged_with_reason",
           "path": ".decapod/managed/specs/OPERATIONS.md",
           "reason": "No new daemon, collector, or operational runtime dependency was introduced; cross-harness inspection runs strictly on demand and read-only.",
-          "reviewed_code_fingerprint": "1fd30057bd668e185fb7b64b8cb13519b40c1de141fe3305052838b4efa826dd",
-          "reviewed_diff_fingerprint": "f435773c2853f379c6f64f4393985bfb3a107290698747fe00b5cd06fc286826",
+          "reviewed_code_fingerprint": "e194ea7fa505361d9653efba2fe1d0abe2798c7a4232ee63825e6a02ddaa11c2",
+          "reviewed_diff_fingerprint": "501dde1ca695cfebbd83f904ac2278625e649823696ab8b92efa80e64e59f0e0",
           "spec_material_hash": "a9fd4bd257fef8cd8c7c75f10822591366179c2c3541fb51770b1e478979acd0"
         },
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/SECURITY.md",
           "reason": "Documented server-side opt-in/auth/repo/account/revocation boundaries, ZeroSecretGate blocking, XSS/cycle safety, and activity-vs-verification separation.",
-          "reviewed_code_fingerprint": "1fd30057bd668e185fb7b64b8cb13519b40c1de141fe3305052838b4efa826dd",
-          "reviewed_diff_fingerprint": "f435773c2853f379c6f64f4393985bfb3a107290698747fe00b5cd06fc286826",
+          "reviewed_code_fingerprint": "e194ea7fa505361d9653efba2fe1d0abe2798c7a4232ee63825e6a02ddaa11c2",
+          "reviewed_diff_fingerprint": "501dde1ca695cfebbd83f904ac2278625e649823696ab8b92efa80e64e59f0e0",
           "spec_material_hash": "00ca9a8dab956873267c5e4bd7e66b878bc533b4d4ab6e1d1ca9e99fa6b58ef2"
         }
       ],
@@ -156,7 +161,7 @@
       ],
       "unknowns": [],
       "unresolved_contradictions": [],
-      "updated_at": "1798063564Z"
+      "updated_at": "1798063842Z"
     },
     "trajectory": {
       "active_boundaries": [

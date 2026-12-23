@@ -905,7 +905,7 @@ func projectCrossHarnessSession(
 		sourceGaps = append(sourceGaps, CrossHarnessGap{
 			Code:     "revision_mismatch",
 			Severity: "warning",
-			Summary:  fmt.Sprintf("Session observed revision %s does not match selected revision %s.", shortSHA(obsRev), shortSHA(selectedRev)),
+			Summary:  fmt.Sprintf("Session observed revision %s does not match selected revision %s.", crossHarnessShortSHA(obsRev), crossHarnessShortSHA(selectedRev)),
 		})
 	}
 	if raw.Offline {
@@ -1028,12 +1028,23 @@ func projectCrossHarnessSession(
 	// Detect orphaned parents, cycles, and late arrivals across ALL deduplicated spans,
 	// while aggregating non-overlapping usage totals honestly (unknown never becomes zero!).
 	parentMap := make(map[string]string, len(orderedIDs))
-	hasChildren := make(map[string]bool, len(orderedIDs))
+	childHasDur := make(map[string]bool)
+	childHasTok := make(map[string]bool)
+	childHasCost := make(map[string]bool)
 	for _, sid := range orderedIDs {
-		p := strings.TrimSpace(seenSpans[sid].raw.ParentSpanID)
+		rawSp := seenSpans[sid].raw
+		p := strings.TrimSpace(rawSp.ParentSpanID)
 		if p != "" {
 			parentMap[sid] = p
-			hasChildren[p] = true
+			if rawSp.DurationMs != nil {
+				childHasDur[p] = true
+			}
+			if rawSp.InputTokens != nil || rawSp.OutputTokens != nil || rawSp.CacheReadTokens != nil || rawSp.CacheWriteTokens != nil {
+				childHasTok[p] = true
+			}
+			if rawSp.CostUSD != nil {
+				childHasCost[p] = true
+			}
 		}
 	}
 
@@ -1157,13 +1168,14 @@ func projectCrossHarnessSession(
 
 		durQual := normalizeMetricQuality(sp.DurationQuality, sp.DurationMs != nil, sessionStale)
 		var durVal *int64
+		countDur := !childHasDur[sid]
 		if sp.DurationMs != nil && durQual != "unknown" {
 			v := *sp.DurationMs
 			if v < 0 {
 				v = 0
 			}
 			durVal = &v
-			if !hasChildren[sid] {
+			if countDur {
 				if durQual == "estimated" {
 					durEstimatedSum += v
 					durEstimatedCnt++
@@ -1172,17 +1184,17 @@ func projectCrossHarnessSession(
 					durObservedCnt++
 				}
 			}
-		} else if !hasChildren[sid] {
+		} else if countDur {
 			durUnknownCnt++
 		}
 
-		isLeaf := !hasChildren[sid]
+		countTok := !childHasTok[sid]
 		inQual := normalizeMetricQuality(sp.TokenQuality, sp.InputTokens != nil, sessionStale)
 		var inVal *int64
 		if sp.InputTokens != nil && inQual != "unknown" {
 			v := *sp.InputTokens
 			inVal = &v
-			if isLeaf {
+			if countTok {
 				inTokSum += v
 				inTokCnt++
 				if inQual == "estimated" {
@@ -1195,7 +1207,7 @@ func projectCrossHarnessSession(
 		if sp.OutputTokens != nil && outQual != "unknown" {
 			v := *sp.OutputTokens
 			outVal = &v
-			if isLeaf {
+			if countTok {
 				outTokSum += v
 				outTokCnt++
 				if outQual == "estimated" {
@@ -1208,7 +1220,7 @@ func projectCrossHarnessSession(
 		if sp.CacheReadTokens != nil && crQual != "unknown" {
 			v := *sp.CacheReadTokens
 			crVal = &v
-			if isLeaf {
+			if countTok {
 				cacheReadSum += v
 				cacheReadCnt++
 			}
@@ -1218,7 +1230,7 @@ func projectCrossHarnessSession(
 		if sp.CacheWriteTokens != nil && cwQual != "unknown" {
 			v := *sp.CacheWriteTokens
 			cwVal = &v
-			if isLeaf {
+			if countTok {
 				cacheWriteSum += v
 				cacheWriteCnt++
 			}
@@ -1230,10 +1242,11 @@ func projectCrossHarnessSession(
 		}
 		costQual := normalizeMetricQuality(sp.CostQuality, sp.CostUSD != nil, sessionStale)
 		var costVal *float64
+		countCost := !childHasCost[sid]
 		if sp.CostUSD != nil && costQual != "unknown" {
 			v := *sp.CostUSD
 			costVal = &v
-			if isLeaf {
+			if countCost {
 				costSum += v
 				costCnt++
 				if costQual == "estimated" || spCostBasis == "list_equivalent_estimate" {
@@ -1477,7 +1490,7 @@ func projectCrossHarnessSession(
 		authGaps = append(authGaps, CrossHarnessGap{
 			Code:     "unresolved_decapod_checks",
 			Severity: "warning",
-			Summary:  fmt.Sprintf("%d Decapod check(s) remain unresolved for candidate %s.", len(unresolvedChecks), shortSHA(eligibleSHA)),
+			Summary:  fmt.Sprintf("%d Decapod check(s) remain unresolved for candidate %s.", len(unresolvedChecks), crossHarnessShortSHA(eligibleSHA)),
 		})
 	} else if len(verifiedProofs) > 0 && bindingState == "bound_verified" && revMatch != "mismatch" {
 		verStatus = "verified_exact_candidate"
@@ -1562,7 +1575,7 @@ func projectCrossHarnessSession(
 	}
 }
 
-func shortSHA(sha string) string {
+func crossHarnessShortSHA(sha string) string {
 	s := strings.TrimSpace(sha)
 	if len(s) > 12 {
 		return s[:12]

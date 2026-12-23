@@ -3619,11 +3619,18 @@ export function buildCrossHarnessCausalTree(rawSpans = [], {
   const parentMap = new Map();
   const childrenMap = new Map();
   const hasChildren = new Set();
+  const childHasDur = new Set();
+  const childHasTok = new Set();
+  const childHasCost = new Set();
   for (const sid of orderedIds) {
-    const p = String(byId.get(sid).raw.parent_span_id || '').trim();
+    const rawSp = byId.get(sid).raw;
+    const p = String(rawSp.parent_span_id || '').trim();
     if (p) {
       parentMap.set(sid, p);
       hasChildren.add(p);
+      if (rawSp.duration_ms !== null && rawSp.duration_ms !== undefined) childHasDur.add(p);
+      if (rawSp.input_tokens != null || rawSp.output_tokens != null || rawSp.cache_read_tokens != null || rawSp.cache_write_tokens != null) childHasTok.add(p);
+      if (rawSp.cost_usd !== null && rawSp.cost_usd !== undefined) childHasCost.add(p);
     }
   }
 
@@ -3735,8 +3742,8 @@ export function buildCrossHarnessCausalTree(rawSpans = [], {
     const durQual = chNormalizeQuality(rawDurQual, hasDur, sessionStale);
     const durVal = hasDur && durQual !== 'unknown' ? Math.max(0, Number(rawDur)) : null;
 
-    const isLeaf = !hasChildren.has(sid);
-    if (isLeaf) {
+    const countDur = !childHasDur.has(sid);
+    if (countDur) {
       if (durVal !== null) {
         if (durQual === 'estimated') { durEstimatedSum += durVal; durEstimatedCount += 1; }
         else { durObservedSum += durVal; durObservedCount += 1; }
@@ -3764,7 +3771,7 @@ export function buildCrossHarnessCausalTree(rawSpans = [], {
     const cacheRead = extractInt(sp.cache_read_tokens, sp.token_quality, 'tokens');
     const cacheWrite = extractInt(sp.cache_write_tokens, sp.token_quality, 'tokens');
 
-    if (isLeaf) {
+    if (!childHasTok.has(sid)) {
       if (inTok.value !== null) { inTokSum += inTok.value; inTokCount += 1; if (inTok.status === 'estimated') tokEstimated = true; }
       if (outTok.value !== null) { outTokSum += outTok.value; outTokCount += 1; if (outTok.status === 'estimated') tokEstimated = true; }
       if (cacheRead.value !== null) { cacheReadSum += cacheRead.value; cacheReadCount += 1; }
@@ -3780,7 +3787,7 @@ export function buildCrossHarnessCausalTree(rawSpans = [], {
     const hasCost = rawCost !== null && rawCost !== undefined && Number.isFinite(Number(rawCost));
     const costQual = chNormalizeQuality(rawCostQual, hasCost, sessionStale);
     const costVal = hasCost && costQual !== 'unknown' ? Math.max(0, Number(rawCost)) : null;
-    if (isLeaf && costVal !== null) {
+    if (!childHasCost.has(sid) && costVal !== null) {
       costSum += costVal;
       costCount += 1;
       if (costQual === 'estimated' || spCostBasis === 'list_equivalent_estimate') costEstimated = true;
@@ -11795,9 +11802,9 @@ export function mountDarkmatter(container, options = {}) {
         e.preventDefault?.();
         searchInput.focus?.();
       } else if (e.key === 'c') {
-        copyBtn.click?.();
+        copyBtn.dispatchEvent?.({ type: 'click' });
       } else if (e.key === 'Escape') {
-        returnBtn.click?.();
+        returnBtn.dispatchEvent?.({ type: 'click' });
       }
     });
 
