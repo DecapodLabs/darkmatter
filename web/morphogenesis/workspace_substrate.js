@@ -14940,7 +14940,7 @@ export function projectCrossHarnessExecution({
 
 export function buildSynthetic25kCrossHarnessFixture({
   eventCount = 25000,
-  repoId = 'DecapodLabs/darkmatter',
+  repoId = 'synthetic-org/synthetic-repo',
   headSha = 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa',
   otherSha = 'bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb',
 } = {}) {
