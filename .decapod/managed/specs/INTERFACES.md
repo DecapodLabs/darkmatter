@@ -1,5 +1,16 @@
 # Interfaces
 
+## AI-Native Workstation HTTP/WebSocket, Native Host & Frontend Contracts (#115-#129, #112)
+
+- **Loopback Workstation & Terminal API (`internal/server/workstation_handlers.go`):**
+  - `POST /api/v1/workstation/session`: mints per-process `X-Darkmatter-Workstation-Token` and reports `capabilities` (`terminal_enabled`, `read_only`, `air_gap`, `remote_view`, `grants_governed_proof: false`, `terminal_emulator: "@xterm/xterm@6.0.0"`, `escape_mediation_active: true`). Denied on cross-origin, cross-site, or remote-view requests.
+  - `GET/POST /api/v1/terminal/sessions`, `GET/DELETE /api/v1/terminal/sessions/{id}`, `POST /api/v1/terminal/sessions/{id}/resize`, `POST /api/v1/terminal/sessions/{id}/ticket`, `GET /api/v1/terminal/sessions/{id}/ws?ticket=...`: authenticated loopback-only real PTY lifecycle (`darkmatter.terminal_session.v1`); fail-closed `403` in read-only, fixture, snapshot, remote-view, cross-origin, symlink-escape, or unauthorized-repo paths.
+  - `GET/PUT/DELETE /api/v1/workstation/journal` (`darkmatter.workspace_journal.v1`), `GET/POST/DELETE /api/v1/workstation/workloads` (`darkmatter.workload.v1`), `GET/POST /api/v1/workstation/resources` (`darkmatter.workstation_resources.v1`), `GET /api/v1/workstation/runtime-adapters` (`darkmatter.runtime_adapters.v1`), and `GET/POST /api/v1/workstation/friction` (`darkmatter.dogfood_friction.v1`).
+- **Native macOS Host Bridge (`desktop/macos/DarkmatterApp.swift`):** Registers `isolatedBrowser` main-frame-only loopback `WKScriptMessageHandler` (`openTab`, `navigate`, `activateTab`, `closeTab`, `back`, `forward`, `reload`, `find`, `setBounds`, `setVisible`, `openExternal`, `clearData`) guarded by `IsolatedBrowserPolicy.evaluate` and `Ctrl+Shift+Esc` host escape focus restoration (`desktop/macos/test-security.sh`).
+- **Release Parity Contract (`scripts/build-release.sh`, `desktop/macos/build-app.sh`):** Produces `darkmatter_<ver>_darwin_arm64.tar.gz` containing `darkmatter`, `Darkmatter.app/`, `THIRD_PARTY_NOTICES.md`, and `LICENSE`, verified by `verify_archive_parity` (`tar -tzf`), plus `release-manifest.json` (`darkmatter.release.v1`) and `SHA256SUMS`.
+- **Frontend Workstation Exports (`web/morphogenesis/workspace_shell.js` & `workstation_*.js`, `terminal_surface.js`, `browser_surface.js`):** Exports `createComposableWorkspaceController`, `createModalCommandSystem`, `buildDisambiguatedTargetHints`, `createWorkstationPerfMonitor`, `createVisibilityRenderScheduler`, `createTerminalSurfaceController`, `classifyBrowserNavigationUrl`, and `createIsolatedBrowserController`; serves vendored `/vendor/xterm/{xterm.mjs,addon-fit.mjs,xterm.css}` under `StrictCSP` (`web/embed.go`).
+- **Qualification & Regression Proof:** `internal/eval/workstation_baseline_test.go`, `internal/bundle/release_parity_test.go`, `internal/terminal/terminal_test.go`, `internal/workstation/workstation_test.go`, `internal/server/workstation_security_test.go`, `desktop/macos/test-security.sh`, `web/morphogenesis/workstation_{shell,commands,perf}.test.mjs`, `web/morphogenesis/terminal_browser_surface.test.mjs`, `scripts/workstation-baseline.mjs`, and `scripts/workstation-e2e-qualify.mjs`.
+
 ## Work View Intervention & Progress Inspection (#113) and Live Authorization Qualification (#80)
 
 - **`web/darkmatter-ui.js`**: Exports `WORK_INSPECTION_SCHEMA` (`darkmatter.work_inspection.v1`), `WORK_INTERVENTION_CATEGORIES` (`required_authority`, `required_clarification`, `avoidable_repair`, `unknown_cause`), and `projectWorkInspection(snapshot, options)` (also exposed on `globalThis.Darkmatter`), wired directly into `renderWorkLens` via `renderWorkInspectionStrip` (`[data-work-inspection="true"]`, `data-read-only="true"`, `data-authority-boundary="observation_only_not_delegation"`). Replayed across all 6 synthetic cases (unattended completion, repeated failure without changed inputs, necessary human authority, unneeded repeated instruction, resumed attempt after crash, and agent claiming done while publication remains pending) plus stale, partial, and revoked negative controls in `web/darkmatter-ui.test.mjs`.
@@ -153,7 +164,7 @@ Inspection frames in `web/morphogenesis/workspace_substrate.js` belong to a repo
 
 ## Codebase Contract Snapshot
 
-- CLI/RPC/protocol surfaces (59): `internal/server/activity_handlers.go`, `internal/server/activity_handlers_test.go`, `internal/server/adapter_evidence_handlers.go`, `internal/server/adapter_evidence_handlers_test.go`, `internal/server/capsules_handler_test.go`, `internal/server/cloud_account_handlers.go`, `internal/server/cloud_account_handlers_test.go`, `internal/server/cloud_connect.go`, `internal/server/cloud_connect_test.go`, `internal/server/cockpit_handlers.go`, `internal/server/cockpit_handlers_test.go`, `internal/server/codebase_handlers.go`, `internal/server/codebase_handlers_test.go`, `internal/server/connectors_delivery_handlers.go`, `internal/server/connectors_delivery_handlers_test.go`, `internal/server/controlplane_handlers.go`, (+43 more)
+- CLI/RPC/protocol surfaces (61): `internal/server/activity_handlers.go`, `internal/server/activity_handlers_test.go`, `internal/server/adapter_evidence_handlers.go`, `internal/server/adapter_evidence_handlers_test.go`, `internal/server/capsules_handler_test.go`, `internal/server/cloud_account_handlers.go`, `internal/server/cloud_account_handlers_test.go`, `internal/server/cloud_connect.go`, `internal/server/cloud_connect_test.go`, `internal/server/cockpit_handlers.go`, `internal/server/cockpit_handlers_test.go`, `internal/server/codebase_handlers.go`, `internal/server/codebase_handlers_test.go`, `internal/server/connectors_delivery_handlers.go`, `internal/server/connectors_delivery_handlers_test.go`, `internal/server/controlplane_handlers.go`, (+45 more)
 - Manifest authority path: `.decapod/managed/.manifest.json`
 <!-- decapod:codebase-contract:end -->
 
@@ -161,8 +172,8 @@ Inspection frames in `web/morphogenesis/workspace_substrate.js` belong to a repo
 
 ## Codebase Attestation
 
-- Repository signal fingerprint: `1ce05e55ed787e08e72a61fc82bc30d8e2b2fc2f969d4497a5fcd9dbac9a83a5`
-- Significant implementation surfaces: `.github/` (1 files), `README.md/` (1 files), `cmd/` (3 files), `desktop/` (1 files), `go.mod/` (1 files), `go.sum/` (1 files), `internal/` (276 files), `tests/` (2 files), `web/` (74 files)
+- Repository signal fingerprint: `64e3990ec29fdacbcf53d22ce9ba29490b25dd4319937a0405eaae192c452974`
+- Significant implementation surfaces: `.github/` (1 files), `README.md/` (1 files), `cmd/` (3 files), `desktop/` (1 files), `go.mod/` (1 files), `go.sum/` (1 files), `internal/` (291 files), `tests/` (2 files), `web/` (86 files)
 - Refreshed from the current codebase by `decapod rpc --op specs.refresh`
 <!-- decapod:codebase-attestation:end -->
 

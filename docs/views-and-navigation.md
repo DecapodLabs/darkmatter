@@ -49,3 +49,26 @@ Adjust flight speed and reading speed for your session in **Settings**.
 - **Source:** Inspect the exact import, file tree, and patch that introduced a change at the selected revision.
 - **Custody:** See which Decapod task, agent, and verification checks apply to that commit. A passing check on a later commit never retroactively marks an earlier unverified commit as verified, and external CI or runtime observations never establish Decapod proof on their own.
 - **Incomplete-scan disclosure:** Darkmatter explicitly tells you when an analysis hit a file or byte limit. If a scan was partial, a missing edge alone is never presented as proof that two modules are independent.
+
+---
+
+## AI-Native Workstation: Composable Shell, Modal Commands, Terminal & Isolated Browser
+
+Darkmatter extends the spatial observatory into a daily-driver engineering workspace without replacing 3D architecture inspection or weakening Decapod governance boundaries:
+
+| Action | Control |
+|---|---|
+| Open Command Palette (fuzzy search + enabled/disabled reasons) | `:` or `Cmd + Shift + P` |
+| Toggle active repository's real PTY terminal | `` ` `` (backtick, in app navigation context) |
+| Exit Terminal or Isolated Browser focus back to workspace navigation | `Ctrl + Shift + Esc` |
+| Toggle Native Isolated Browser surface | `Cmd + Shift + B` |
+| Show keyboard target hints (with duplicate repo/module disambiguation) | `f` (in repository views) |
+| Vim-style target navigation & tab cycling | `j` / `k`, `gg` / `G`, `gt` / `gT` |
+| Split active workspace horizontally / toggle focus mode | `Cmd + \` / `z` |
+| Open new workspace tab | `Cmd + Shift + T` |
+
+- **Strict input arbitration:** Backtick and single-key navigation commands only fire in app navigation (`NORMAL`) context. They never steal literal characters from your shell, text inputs, IME composition, or isolated browser pages.
+- **Real repo-scoped PTY:** Backtick launches a persistent shell bound to the active repository's canonical root (`--read-only`, `--fixture`, `--snapshot`, and remote views fail closed). Ordinary local shells are explicitly labeled `Local Human Shell · No Governed Proof` and never mint Decapod verification proof.
+- **Native isolated browser:** In the packaged macOS `Darkmatter.app`, external web pages run in separate `WKWebView` instances with non-persistent storage, zero Darkmatter IPC handlers, strict denial of Darkmatter's loopback origin and `file:`/`javascript:`/metadata URLs, and automatic system-browser handoff for OAuth and checkout pages.
+- **Truthful continuity after restart or OS reboot:** Local native workspaces restore tabs, splits, selected repository, and sanitized browser tabs under exact local user + account + canonical repository identity. After an OS reboot (`kern.boottime` change), previously running terminals reconcile explicitly as `killed_after_reboot` rather than falsely claiming to be running or silently re-executing commands.
+- **0 Hz idle rendering:** When the window is hidden or the 3D scene settles, Darkmatter drops its WebGL2 frame loop to `0 Hz` and resumes instantaneously on pointer, wheel, keyboard, or state activity.

@@ -29,8 +29,10 @@ import (
 	"github.com/DecapodLabs/darkmatter/internal/sdlc/connectors"
 	"github.com/DecapodLabs/darkmatter/internal/snapshot"
 	"github.com/DecapodLabs/darkmatter/internal/sqliteadapter"
+	"github.com/DecapodLabs/darkmatter/internal/terminal"
 	"github.com/DecapodLabs/darkmatter/internal/vaultbridge"
 	"github.com/DecapodLabs/darkmatter/internal/warroom"
+	"github.com/DecapodLabs/darkmatter/internal/workstation"
 	"github.com/DecapodLabs/darkmatter/web"
 )
 
@@ -528,6 +530,10 @@ type Options struct {
 	AirGapBundlePath            string
 	SovereignRegion             string
 	PartnerGrants               []diligence.PartnerGrant
+	TerminalManager             *terminal.Manager
+	WorkstationJournal          *workstation.JournalStore
+	WorkloadReconciler          *workstation.WorkloadReconciler
+	FrictionLog                 *workstation.FrictionLog
 	ShutdownCh                  <-chan struct{}
 }
 
@@ -603,6 +609,7 @@ func NewHandler(opts Options) http.Handler {
 	sceneCache := newSceneObservationCache(maxSceneCacheEntries)
 	govTrajCache := newGovTrajectoryObservationCache(maxGovTrajectoryCacheEntries)
 	sseGate := newSSELimiter(opts.MaxSSEStreams)
+	wsRuntime := newWorkstationRuntime(opts)
 
 	staticFiles := map[string]string{
 		"/":                                           "morphogenesis/index.html",
@@ -636,8 +643,16 @@ func NewHandler(opts Options) http.Handler {
 		"/morphogenesis/workspace_mesh3d.js":          "morphogenesis/workspace_mesh3d.js",
 		"/morphogenesis/workspace_planar.js":          "morphogenesis/workspace_planar.js",
 		"/morphogenesis/workspace_amnion.js":          "morphogenesis/workspace_amnion.js",
+		"/morphogenesis/workstation_perf.js":          "morphogenesis/workstation_perf.js",
+		"/morphogenesis/workstation_shell.js":         "morphogenesis/workstation_shell.js",
+		"/morphogenesis/workstation_commands.js":      "morphogenesis/workstation_commands.js",
+		"/morphogenesis/terminal_surface.js":          "morphogenesis/terminal_surface.js",
+		"/morphogenesis/browser_surface.js":           "morphogenesis/browser_surface.js",
 		"/morphogenesis/workspace_shell.js":           "morphogenesis/workspace_shell.js",
 		"/morphogenesis/workspace.css":                "morphogenesis/workspace.css",
+		"/vendor/xterm/xterm.mjs":                     "vendor/xterm/xterm.mjs",
+		"/vendor/xterm/addon-fit.mjs":                 "vendor/xterm/addon-fit.mjs",
+		"/vendor/xterm/xterm.css":                     "vendor/xterm/xterm.css",
 	}
 	contentTypes := map[string]string{
 		"index.html":                                 "text/html; charset=utf-8",
@@ -665,8 +680,16 @@ func NewHandler(opts Options) http.Handler {
 		"morphogenesis/workspace_mesh3d.js":          "application/javascript; charset=utf-8",
 		"morphogenesis/workspace_planar.js":          "application/javascript; charset=utf-8",
 		"morphogenesis/workspace_amnion.js":          "application/javascript; charset=utf-8",
+		"morphogenesis/workstation_perf.js":          "application/javascript; charset=utf-8",
+		"morphogenesis/workstation_shell.js":         "application/javascript; charset=utf-8",
+		"morphogenesis/workstation_commands.js":      "application/javascript; charset=utf-8",
+		"morphogenesis/terminal_surface.js":          "application/javascript; charset=utf-8",
+		"morphogenesis/browser_surface.js":           "application/javascript; charset=utf-8",
 		"morphogenesis/workspace_shell.js":           "application/javascript; charset=utf-8",
 		"morphogenesis/workspace.css":                "text/css; charset=utf-8",
+		"vendor/xterm/xterm.mjs":                     "application/javascript; charset=utf-8",
+		"vendor/xterm/addon-fit.mjs":                 "application/javascript; charset=utf-8",
+		"vendor/xterm/xterm.css":                     "text/css; charset=utf-8",
 	}
 
 	remoteViewActive := opts.RemoteView != nil && opts.RemoteView.Enabled()
@@ -839,6 +862,16 @@ func NewHandler(opts Options) http.Handler {
 
 			if opts.AmnionHandler != nil && r.URL.Path != "/api/amnion/v1/spatial-query" && (r.URL.Path == "/api/amnion/v1" || strings.HasPrefix(r.URL.Path, "/api/amnion/v1/")) {
 				opts.AmnionHandler.ServeHTTP(w, r)
+				return
+			}
+
+			if r.URL.Path == "/api/v1/workstation" || strings.HasPrefix(r.URL.Path, "/api/v1/workstation/") {
+				wsRuntime.handleWorkstationRoute(w, r)
+				return
+			}
+
+			if r.URL.Path == "/api/v1/terminal/sessions" || strings.HasPrefix(r.URL.Path, "/api/v1/terminal/sessions/") {
+				wsRuntime.handleTerminalRoute(w, r)
 				return
 			}
 

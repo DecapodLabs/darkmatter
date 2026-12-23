@@ -1,0 +1,601 @@
+package server
+
+import (
+	"crypto/rand"
+	"crypto/subtle"
+	"encoding/hex"
+	"encoding/json"
+	"errors"
+	"io"
+	"net/http"
+	"os"
+	"runtime"
+	"strings"
+	"sync"
+	"time"
+
+	"github.com/DecapodLabs/darkmatter/internal/loopback"
+	"github.com/DecapodLabs/darkmatter/internal/terminal"
+	"github.com/DecapodLabs/darkmatter/internal/workstation"
+)
+
+const (
+	WorkstationTokenHeader = "X-Darkmatter-Workstation-Token"
+	wsTicketTTL            = 30 * time.Second
+)
+
+type wsTicketEntry struct {
+	sessionID string
+	expiresAt time.Time
+}
+
+type workstationRuntime struct {
+	sessionToken string
+	terminalMgr  *terminal.Manager
+	journalStore *workstation.JournalStore
+	workloads    *workstation.WorkloadReconciler
+	hotCache     *workstation.BoundedCache
+	frictionLog  *workstation.FrictionLog
+	readOnly     bool
+	airGapMode   bool
+	remoteView   bool
+
+	ticketMu sync.Mutex
+	tickets  map[string]wsTicketEntry
+}
+
+func newWorkstationRuntime(opts Options) *workstationRuntime {
+	var raw [32]byte
+	_, _ = rand.Read(raw[:])
+	jStore := opts.WorkstationJournal
+	if jStore == nil {
+		jStore = workstation.NewJournalStore("")
+	}
+	wl := opts.WorkloadReconciler
+	if wl == nil {
+		wl = workstation.NewWorkloadReconciler()
+	}
+	fLog := opts.FrictionLog
+	if fLog == nil {
+		fLog = workstation.NewFrictionLog("")
+	}
+	return &workstationRuntime{
+		sessionToken: hex.EncodeToString(raw[:]),
+		terminalMgr:  opts.TerminalManager,
+		journalStore: jStore,
+		workloads:    wl,
+		hotCache:     workstation.NewBoundedCache(128, 8*1024*1024, 30*time.Second),
+		frictionLog:  fLog,
+		readOnly:     opts.TerminalManager == nil || !opts.TerminalManager.Enabled(),
+		airGapMode:   opts.AirGapMode,
+		remoteView:   opts.RemoteView != nil && opts.RemoteView.Enabled(),
+		tickets:      make(map[string]wsTicketEntry),
+	}
+}
+
+func (rt *workstationRuntime) validToken(candidate string) bool {
+	if rt == nil || rt.sessionToken == "" || candidate == "" {
+		return false
+	}
+	return subtle.ConstantTimeCompare([]byte(rt.sessionToken), []byte(candidate)) == 1
+}
+
+func (rt *workstationRuntime) mintWSTicket(sessionID string) string {
+	var raw [24]byte
+	_, _ = rand.Read(raw[:])
+	ticket := hex.EncodeToString(raw[:])
+	now := time.Now().UTC()
+
+	rt.ticketMu.Lock()
+	defer rt.ticketMu.Unlock()
+	for k, v := range rt.tickets {
+		if now.After(v.expiresAt) {
+			delete(rt.tickets, k)
+		}
+	}
+	rt.tickets[ticket] = wsTicketEntry{
+		sessionID: sessionID,
+		expiresAt: now.Add(wsTicketTTL),
+	}
+	return ticket
+}
+
+func (rt *workstationRuntime) consumeWSTicket(ticket, sessionID string) bool {
+	t := strings.TrimSpace(ticket)
+	if t == "" {
+		return false
+	}
+	rt.ticketMu.Lock()
+	defer rt.ticketMu.Unlock()
+	entry, ok := rt.tickets[t]
+	if !ok {
+		return false
+	}
+	delete(rt.tickets, t)
+	if time.Now().UTC().After(entry.expiresAt) {
+		return false
+	}
+	return entry.sessionID == sessionID
+}
+
+func (rt *workstationRuntime) enforceLocalAuth(w http.ResponseWriter, r *http.Request, requireToken bool) bool {
+	if rt.remoteView {
+		writeJSONError(w, http.StatusForbidden, "remote_view_forbidden", "Workstation local terminal and control surfaces are disabled in remote view.")
+		return false
+	}
+	if reason := loopback.RequestRejection(r); reason != "" {
+		writeJSONError(w, http.StatusForbidden, "loopback_origin_required", reason)
+		return false
+	}
+	if requireToken && !rt.validToken(r.Header.Get(WorkstationTokenHeader)) {
+		writeJSONError(w, http.StatusUnauthorized, "workstation_token_required", "Valid local workstation session token required.")
+		return false
+	}
+	return true
+}
+
+func (rt *workstationRuntime) handleWorkstationSession(w http.ResponseWriter, r *http.Request) {
+	if !rt.enforceLocalAuth(w, r, false) {
+		return
+	}
+	if r.Method != http.MethodPost {
+		w.Header().Set("Allow", "POST")
+		writeJSONError(w, http.StatusMethodNotAllowed, "method_not_allowed", "Use POST for /api/v1/workstation/session.")
+		return
+	}
+	w.Header().Set("Cache-Control", "no-store")
+	writeJSON(w, http.StatusOK, map[string]any{
+		"schema_version": "darkmatter.workstation_session.v1",
+		"token":          rt.sessionToken,
+		"capabilities": map[string]any{
+			"terminal_enabled":        rt.terminalMgr != nil && rt.terminalMgr.Enabled(),
+			"read_only":               rt.readOnly,
+			"air_gap":                 rt.airGapMode,
+			"remote_view":             rt.remoteView,
+			"grants_governed_proof":   false,
+			"terminal_emulator":       "@xterm/xterm@6.0.0",
+			"escape_mediation_active": true,
+		},
+	})
+}
+
+func (rt *workstationRuntime) handleTerminalRoute(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set("Cache-Control", "no-store")
+	path := r.URL.Path
+
+	// WebSocket upgrade path: /api/v1/terminal/sessions/{id}/ws
+	if strings.HasPrefix(path, "/api/v1/terminal/sessions/") && strings.HasSuffix(path, "/ws") {
+		rt.handleTerminalWS(w, r)
+		return
+	}
+
+	if !rt.enforceLocalAuth(w, r, true) {
+		return
+	}
+	if rt.terminalMgr == nil || !rt.terminalMgr.Enabled() {
+		writeJSONError(w, http.StatusForbidden, "terminal_disabled", terminal.ErrTerminalDisabled.Error())
+		return
+	}
+
+	if path == "/api/v1/terminal/sessions" {
+		switch r.Method {
+		case http.MethodGet:
+			repoID := strings.TrimSpace(r.URL.Query().Get("repo"))
+			items := rt.terminalMgr.List(repoID, true)
+			if items == nil {
+				items = []terminal.SessionInfo{}
+			}
+			writeJSON(w, http.StatusOK, map[string]any{
+				"schema_version": terminal.SessionSchemaVersion,
+				"sessions":       items,
+				"active_count":   rt.terminalMgr.ActiveCount(),
+			})
+		case http.MethodPost:
+			var req terminal.CreateRequest
+			if err := json.NewDecoder(io.LimitReader(r.Body, 32*1024)).Decode(&req); err != nil {
+				writeJSONError(w, http.StatusBadRequest, "invalid_request_body", "Invalid terminal creation payload.")
+				return
+			}
+			sess, err := rt.terminalMgr.Create(req)
+			if err != nil {
+				status := http.StatusBadRequest
+				code := "terminal_create_failed"
+				switch {
+				case errors.Is(err, terminal.ErrTerminalDisabled), errors.Is(err, terminal.ErrRepoForbidden), errors.Is(err, terminal.ErrInvalidAuthority):
+					status = http.StatusForbidden
+					code = "terminal_forbidden"
+				case errors.Is(err, terminal.ErrSessionLimit):
+					status = http.StatusTooManyRequests
+					code = "terminal_session_limit"
+				case errors.Is(err, terminal.ErrInvalidWorkdir):
+					status = http.StatusBadRequest
+					code = "invalid_workdir"
+				}
+				writeJSONError(w, status, code, err.Error())
+				return
+			}
+			info := sess.Info(true)
+			ticket := rt.mintWSTicket(info.SessionID)
+			writeJSON(w, http.StatusCreated, map[string]any{
+				"session":   info,
+				"ws_ticket": ticket,
+			})
+		default:
+			w.Header().Set("Allow", "GET, POST")
+			writeJSONError(w, http.StatusMethodNotAllowed, "method_not_allowed", "Use GET or POST.")
+		}
+		return
+	}
+
+	// Subpaths: /api/v1/terminal/sessions/{id}[/resize|/ticket]
+	rest := strings.TrimPrefix(path, "/api/v1/terminal/sessions/")
+	parts := strings.Split(rest, "/")
+	if len(parts) == 0 || parts[0] == "" {
+		writeJSONError(w, http.StatusNotFound, "not_found", "Unknown terminal endpoint.")
+		return
+	}
+	sid := parts[0]
+
+	if len(parts) == 1 {
+		switch r.Method {
+		case http.MethodGet:
+			sess, ok := rt.terminalMgr.Get(sid)
+			if !ok {
+				writeJSONError(w, http.StatusNotFound, "session_not_found", "Terminal session not found.")
+				return
+			}
+			writeJSON(w, http.StatusOK, map[string]any{"session": sess.Info(true)})
+		case http.MethodDelete:
+			if err := rt.terminalMgr.Terminate(sid, "user_requested_delete"); err != nil {
+				if errors.Is(err, terminal.ErrSessionNotFound) {
+					writeJSONError(w, http.StatusNotFound, "session_not_found", "Terminal session not found.")
+					return
+				}
+				writeJSONError(w, http.StatusInternalServerError, "terminate_failed", err.Error())
+				return
+			}
+			writeJSON(w, http.StatusOK, map[string]any{"ok": true, "session_id": sid, "state": terminal.StateTerminated})
+		default:
+			w.Header().Set("Allow", "GET, DELETE")
+			writeJSONError(w, http.StatusMethodNotAllowed, "method_not_allowed", "Use GET or DELETE.")
+		}
+		return
+	}
+
+	if len(parts) == 2 && parts[1] == "resize" && r.Method == http.MethodPost {
+		sess, ok := rt.terminalMgr.Get(sid)
+		if !ok {
+			writeJSONError(w, http.StatusNotFound, "session_not_found", "Terminal session not found.")
+			return
+		}
+		var payload struct {
+			Cols uint16 `json:"cols"`
+			Rows uint16 `json:"rows"`
+		}
+		if err := json.NewDecoder(io.LimitReader(r.Body, 4096)).Decode(&payload); err != nil {
+			writeJSONError(w, http.StatusBadRequest, "invalid_resize", "Invalid resize body.")
+			return
+		}
+		if err := sess.Resize(payload.Cols, payload.Rows); err != nil {
+			writeJSONError(w, http.StatusInternalServerError, "resize_failed", err.Error())
+			return
+		}
+		writeJSON(w, http.StatusOK, map[string]any{"ok": true, "session": sess.Info(false)})
+		return
+	}
+
+	if len(parts) == 2 && parts[1] == "ticket" && r.Method == http.MethodPost {
+		if _, ok := rt.terminalMgr.Get(sid); !ok {
+			writeJSONError(w, http.StatusNotFound, "session_not_found", "Terminal session not found.")
+			return
+		}
+		writeJSON(w, http.StatusOK, map[string]any{
+			"session_id": sid,
+			"ws_ticket":  rt.mintWSTicket(sid),
+		})
+		return
+	}
+
+	writeJSONError(w, http.StatusNotFound, "not_found", "Unknown terminal endpoint.")
+}
+
+func (rt *workstationRuntime) handleTerminalWS(w http.ResponseWriter, r *http.Request) {
+	// Strict loopback origin + Sec-Fetch-Site + explicit Origin presence for browser WebSockets (#121)
+	if !rt.enforceLocalAuth(w, r, false) {
+		return
+	}
+	if rt.terminalMgr == nil || !rt.terminalMgr.Enabled() {
+		writeJSONError(w, http.StatusForbidden, "terminal_disabled", terminal.ErrTerminalDisabled.Error())
+		return
+	}
+	// Require either valid header token or single-use WS ticket bound to the exact session ID
+	rest := strings.TrimPrefix(r.URL.Path, "/api/v1/terminal/sessions/")
+	sid := strings.TrimSuffix(rest, "/ws")
+	if sid == "" || strings.ContainsRune(sid, '/') {
+		writeJSONError(w, http.StatusNotFound, "session_not_found", "Invalid session path.")
+		return
+	}
+	// Browser WebSocket connections MUST present a same-origin loopback Origin header (no cross-origin WS!)
+	origin := strings.TrimSpace(r.Header.Get("Origin"))
+	if origin == "" {
+		// Allow non-browser local clients only if carrying the explicit workstation header token
+		if !rt.validToken(r.Header.Get(WorkstationTokenHeader)) {
+			writeJSONError(w, http.StatusForbidden, "websocket_origin_required", "WebSocket origin or session token header required.")
+			return
+		}
+	}
+	ticket := r.URL.Query().Get("ticket")
+	authed := rt.validToken(r.Header.Get(WorkstationTokenHeader)) || rt.consumeWSTicket(ticket, sid)
+	if !authed {
+		writeJSONError(w, http.StatusUnauthorized, "websocket_unauthorized", "Valid workstation token or single-use WebSocket ticket required.")
+		return
+	}
+
+	sess, ok := rt.terminalMgr.Get(sid)
+	if !ok {
+		writeJSONError(w, http.StatusNotFound, "session_not_found", "Terminal session not found.")
+		return
+	}
+
+	ws, err := terminal.UpgradeWebSocket(w, r)
+	if err != nil {
+		writeJSONError(w, http.StatusBadRequest, "websocket_upgrade_failed", err.Error())
+		return
+	}
+	defer ws.Close()
+
+	sub, replay := sess.Subscribe()
+	defer sess.Unsubscribe(sub)
+
+	if len(replay) > 0 {
+		if err := ws.WriteBinary(replay); err != nil {
+			return
+		}
+	}
+
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		for {
+			select {
+			case chunk := <-sub.C():
+				if err := ws.WriteBinary(chunk); err != nil {
+					return
+				}
+			case <-sub.Done():
+				statusBytes, _ := json.Marshal(map[string]any{
+					"type":    "session_closed",
+					"session": sess.Info(false),
+				})
+				_ = ws.WriteText(statusBytes)
+				return
+			}
+		}
+	}()
+
+	for {
+		op, payload, err := ws.ReadMessage()
+		if err != nil {
+			return
+		}
+		if op == 0x1 {
+			// JSON control message: { "type": "resize", "cols": N, "rows": M } or { "type": "input", "data": "..." }
+			var msg struct {
+				Type string `json:"type"`
+				Data string `json:"data"`
+				Cols uint16 `json:"cols"`
+				Rows uint16 `json:"rows"`
+			}
+			if json.Unmarshal(payload, &msg) == nil && msg.Type != "" {
+				switch msg.Type {
+				case "resize":
+					_ = sess.Resize(msg.Cols, msg.Rows)
+				case "input":
+					_ = sess.WriteInput([]byte(msg.Data))
+				}
+				continue
+			}
+		}
+		_ = sess.WriteInput(payload)
+	}
+}
+
+func (rt *workstationRuntime) handleWorkstationRoute(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set("Cache-Control", "no-store")
+	switch {
+	case r.URL.Path == "/api/v1/workstation/session":
+		rt.handleWorkstationSession(w, r)
+	case r.URL.Path == "/api/v1/workstation/journal":
+		rt.handleJournal(w, r)
+	case r.URL.Path == "/api/v1/workstation/workloads" || strings.HasPrefix(r.URL.Path, "/api/v1/workstation/workloads/"):
+		rt.handleWorkloads(w, r)
+	case r.URL.Path == "/api/v1/workstation/resources":
+		rt.handleResources(w, r)
+	case r.URL.Path == "/api/v1/workstation/runtime-adapters":
+		rt.handleRuntimeAdapters(w, r)
+	case r.URL.Path == "/api/v1/workstation/friction":
+		rt.handleFriction(w, r)
+	default:
+		writeJSONError(w, http.StatusNotFound, "not_found", "Unknown workstation endpoint.")
+	}
+}
+
+func (rt *workstationRuntime) handleJournal(w http.ResponseWriter, r *http.Request) {
+	if !rt.enforceLocalAuth(w, r, true) {
+		return
+	}
+	switch r.Method {
+	case http.MethodGet:
+		scope := workstation.JournalScope{
+			LocalUserID:       strings.TrimSpace(r.URL.Query().Get("user_id")),
+			AccountID:         strings.TrimSpace(r.URL.Query().Get("account_id")),
+			CanonicalRepoRoot: strings.TrimSpace(r.URL.Query().Get("repo_root")),
+			TemporaryView:     strings.EqualFold(r.URL.Query().Get("temporary"), "true"),
+		}
+		snap, status, err := rt.journalStore.LoadAndReconcile(scope, rt.terminalMgr)
+		if err != nil {
+			code := http.StatusBadRequest
+			if errors.Is(err, workstation.ErrJournalTemporaryDenied) {
+				code = http.StatusForbidden
+			}
+			writeJSONError(w, code, status, err.Error())
+			return
+		}
+		writeJSON(w, http.StatusOK, map[string]any{"status": status, "journal": snap})
+	case http.MethodPut, http.MethodPost:
+		var snap workstation.WorkspaceJournalSnapshot
+		if err := json.NewDecoder(io.LimitReader(r.Body, 512*1024)).Decode(&snap); err != nil {
+			writeJSONError(w, http.StatusBadRequest, "invalid_journal_body", "Invalid workspace journal JSON.")
+			return
+		}
+		saved, err := rt.journalStore.Save(snap)
+		if err != nil {
+			code := http.StatusBadRequest
+			if errors.Is(err, workstation.ErrJournalTemporaryDenied) {
+				code = http.StatusForbidden
+			}
+			writeJSONError(w, code, "journal_save_failed", err.Error())
+			return
+		}
+		writeJSON(w, http.StatusOK, map[string]any{"ok": true, "journal": saved})
+	case http.MethodDelete:
+		scope := workstation.JournalScope{
+			LocalUserID:       strings.TrimSpace(r.URL.Query().Get("user_id")),
+			AccountID:         strings.TrimSpace(r.URL.Query().Get("account_id")),
+			CanonicalRepoRoot: strings.TrimSpace(r.URL.Query().Get("repo_root")),
+		}
+		if err := rt.journalStore.ResetScope(scope); err != nil {
+			writeJSONError(w, http.StatusInternalServerError, "journal_reset_failed", err.Error())
+			return
+		}
+		writeJSON(w, http.StatusOK, map[string]any{"ok": true, "status": "reset"})
+	default:
+		w.Header().Set("Allow", "GET, PUT, POST, DELETE")
+		writeJSONError(w, http.StatusMethodNotAllowed, "method_not_allowed", "Use GET, PUT, POST, or DELETE.")
+	}
+}
+
+func (rt *workstationRuntime) handleWorkloads(w http.ResponseWriter, r *http.Request) {
+	if !rt.enforceLocalAuth(w, r, true) {
+		return
+	}
+	if r.URL.Path == "/api/v1/workstation/workloads" {
+		switch r.Method {
+		case http.MethodGet:
+			list := rt.workloads.Reconcile(rt.terminalMgr)
+			writeJSON(w, http.StatusOK, map[string]any{
+				"schema_version":                workstation.WorkloadSchemaVersion,
+				"workloads":                     list,
+				"grants_authority":              false,
+				"establishes_verified_complete": false,
+			})
+		case http.MethodPost:
+			var spec workstation.WorkloadSpec
+			if err := json.NewDecoder(io.LimitReader(r.Body, 32*1024)).Decode(&spec); err != nil {
+				writeJSONError(w, http.StatusBadRequest, "invalid_workload_body", "Invalid workload spec.")
+				return
+			}
+			st, err := rt.workloads.Register(spec)
+			if err != nil {
+				writeJSONError(w, http.StatusBadRequest, "workload_register_failed", err.Error())
+				return
+			}
+			writeJSON(w, http.StatusCreated, map[string]any{"workload": st})
+		default:
+			w.Header().Set("Allow", "GET, POST")
+			writeJSONError(w, http.StatusMethodNotAllowed, "method_not_allowed", "Use GET or POST.")
+		}
+		return
+	}
+	wid := strings.TrimPrefix(r.URL.Path, "/api/v1/workstation/workloads/")
+	if r.Method == http.MethodDelete && wid != "" {
+		st, ok := rt.workloads.RequestCancel(wid, "user_cancelled", rt.terminalMgr)
+		if !ok {
+			writeJSONError(w, http.StatusNotFound, "workload_not_found", "Workload not found.")
+			return
+		}
+		writeJSON(w, http.StatusOK, map[string]any{"ok": true, "workload": st})
+		return
+	}
+	writeJSONError(w, http.StatusNotFound, "not_found", "Unknown workload endpoint.")
+}
+
+func (rt *workstationRuntime) handleResources(w http.ResponseWriter, r *http.Request) {
+	if !rt.enforceLocalAuth(w, r, true) {
+		return
+	}
+	if r.Method == http.MethodPost {
+		rt.hotCache.Flush()
+		runtime.GC()
+	} else if r.Method != http.MethodGet {
+		w.Header().Set("Allow", "GET, POST")
+		writeJSONError(w, http.StatusMethodNotAllowed, "method_not_allowed", "Use GET or POST.")
+		return
+	}
+	var m runtime.MemStats
+	runtime.ReadMemStats(&m)
+	activeTerms := 0
+	if rt.terminalMgr != nil {
+		activeTerms = rt.terminalMgr.ActiveCount()
+	}
+	writeJSON(w, http.StatusOK, map[string]any{
+		"schema_version":          "darkmatter.workstation_resources.v1",
+		"pid":                     os.Getpid(),
+		"goroutines":              runtime.NumGoroutine(),
+		"heap_alloc_bytes":        m.HeapAlloc,
+		"heap_inuse_bytes":        m.HeapInuse,
+		"active_terminal_sessions": activeTerms,
+		"cache":                   rt.hotCache.Stats(),
+		"reclaimed":               r.Method == http.MethodPost,
+	})
+}
+
+func (rt *workstationRuntime) handleRuntimeAdapters(w http.ResponseWriter, r *http.Request) {
+	if !rt.enforceLocalAuth(w, r, true) {
+		return
+	}
+	if r.Method != http.MethodGet {
+		w.Header().Set("Allow", "GET")
+		writeJSONError(w, http.StatusMethodNotAllowed, "method_not_allowed", "Use GET.")
+		return
+	}
+	writeJSON(w, http.StatusOK, workstation.InventoryRuntimeAdapters())
+}
+
+func (rt *workstationRuntime) handleFriction(w http.ResponseWriter, r *http.Request) {
+	if !rt.enforceLocalAuth(w, r, true) {
+		return
+	}
+	switch r.Method {
+	case http.MethodGet:
+		items, err := rt.frictionLog.List()
+		if err != nil {
+			writeJSONError(w, http.StatusInternalServerError, "friction_read_failed", err.Error())
+			return
+		}
+		writeJSON(w, http.StatusOK, map[string]any{
+			"schema_version":   workstation.FrictionSchemaVersion,
+			"telemetry_upload": false,
+			"entries":          items,
+		})
+	case http.MethodPost:
+		var rec workstation.FrictionRecord
+		if err := json.NewDecoder(io.LimitReader(r.Body, 32*1024)).Decode(&rec); err != nil {
+			writeJSONError(w, http.StatusBadRequest, "invalid_friction_body", "Invalid friction payload.")
+			return
+		}
+		saved, err := rt.frictionLog.Record(rec)
+		if err != nil {
+			code := http.StatusBadRequest
+			if errors.Is(err, workstation.ErrFrictionConsentRequired) {
+				code = http.StatusForbidden
+			}
+			writeJSONError(w, code, "friction_record_denied", err.Error())
+			return
+		}
+		writeJSON(w, http.StatusCreated, map[string]any{"entry": saved})
+	default:
+		w.Header().Set("Allow", "GET, POST")
+		writeJSONError(w, http.StatusMethodNotAllowed, "method_not_allowed", "Use GET or POST.")
+	}
+}

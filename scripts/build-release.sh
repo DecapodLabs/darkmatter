@@ -15,7 +15,14 @@ verify_release_notices() {
     echo "error: THIRD_PARTY_NOTICES.md is required for release packaging" >&2
     exit 1
   fi
+  if [[ ! -f "${ROOT_DIR}/LICENSE" ]]; then
+    echo "error: LICENSE is required for release packaging" >&2
+    exit 1
+  fi
 }
+
+MACOS_APP_PATH="${MACOS_APP_PATH:-}"
+SKIP_MACOS_APP_BUILD="${SKIP_MACOS_APP_BUILD:-0}"
 
 PINCHER_BIN="${PINCHER_BIN:-}"
 AMNION_BIN="${AMNION_BIN:-}"
@@ -62,6 +69,8 @@ Usage: $0 [options]
   --expected-decapod-version <ver>
                              Expected decapod release version for freshness check
   --build-siblings           Build pincher, amnion, and decapod from sibling ../ repos
+  --macos-app <path>         Path to prebuilt Darkmatter.app bundle for darwin packaging
+  --skip-macos-app-build     Skip building Darkmatter.app on darwin (requires --macos-app or non-darwin target)
   --out-dir <dir>            Output directory (default: ${OUT_DIR})
   --keep-payload             Keep generated internal/bundle/payload after build
 
@@ -89,6 +98,8 @@ while [[ $# -gt 0 ]]; do
     --expected-amnion-version) EXPECTED_AMNION_VERSION="$2"; shift 2 ;;
     --expected-decapod-version) EXPECTED_DECAPOD_VERSION="$2"; shift 2 ;;
     --build-siblings) BUILD_SIBLINGS=1; shift ;;
+    --macos-app) MACOS_APP_PATH="$2"; shift 2 ;;
+    --skip-macos-app-build) SKIP_MACOS_APP_BUILD=1; shift ;;
     --out-dir) OUT_DIR="$2"; shift 2 ;;
     --keep-payload) KEEP_PAYLOAD=1; shift ;;
     -h|--help) usage; exit 0 ;;
@@ -255,28 +266,131 @@ echo "Building Darkmatter ${VERSION} (${TARGET_OS}/${TARGET_ARCH}) with bundled_
 )
 
 cp "${ROOT_DIR}/THIRD_PARTY_NOTICES.md" "${STAGE_DIR}/THIRD_PARTY_NOTICES.md"
+cp "${ROOT_DIR}/LICENSE" "${STAGE_DIR}/LICENSE"
+
+INCLUDE_MACOS_APP=0
+if [[ "${TARGET_OS}" == "darwin" ]]; then
+  if [[ -n "${MACOS_APP_PATH}" ]]; then
+    if [[ ! -d "${MACOS_APP_PATH}" || ! -x "${MACOS_APP_PATH}/Contents/MacOS/DarkmatterDesktop" ]]; then
+      echo "error: --macos-app must point to a valid Darkmatter.app bundle containing Contents/MacOS/DarkmatterDesktop" >&2
+      exit 1
+    fi
+    cp -R "${MACOS_APP_PATH}" "${STAGE_DIR}/Darkmatter.app"
+    INCLUDE_MACOS_APP=1
+  elif [[ "${SKIP_MACOS_APP_BUILD}" -eq 0 ]]; then
+    if [[ "$(uname -s)" != "Darwin" ]]; then
+      echo "error: darwin release packaging requires --macos-app <path> when building off macOS" >&2
+      exit 1
+    fi
+    bash "${ROOT_DIR}/desktop/macos/build-app.sh" \
+      --version "${VERSION}" \
+      --out "${STAGE_DIR}/Darkmatter.app"
+    INCLUDE_MACOS_APP=1
+  else
+    echo "error: darwin release packaging requires Darkmatter.app for Homebrew parity (provide --macos-app or omit --skip-macos-app-build)" >&2
+    exit 1
+  fi
+fi
+
 ARCHIVE_TEMP="$(mktemp "${OUT_DIR}/.darkmatter-archive.XXXXXX")"
-python3 - "${BUILD_EPOCH}" "${STAGE_DIR}" "${ARCHIVE_TEMP}" <<'PY'
+python3 - "${BUILD_EPOCH}" "${STAGE_DIR}" "${ARCHIVE_TEMP}" "${INCLUDE_MACOS_APP}" <<'PY'
 import gzip
 from pathlib import Path
+import stat
 import sys
 import tarfile
 
-epoch, stage, output = int(sys.argv[1]), Path(sys.argv[2]), Path(sys.argv[3])
+epoch = int(sys.argv[1])
+stage = Path(sys.argv[2])
+output = Path(sys.argv[3])
+include_app = sys.argv[4] == "1"
+
+def add_file(archive, src, arcname, mode):
+    with src.open("rb") as entry:
+        info = tarfile.TarInfo(arcname)
+        info.size = src.stat().st_size
+        info.mode = mode
+        info.mtime = epoch
+        info.uid = 0
+        info.gid = 0
+        info.uname = ""
+        info.gname = ""
+        archive.addfile(info, entry)
+
+def add_tree(archive, root, prefix):
+    dir_info = tarfile.TarInfo(prefix)
+    dir_info.type = tarfile.DIRTYPE
+    dir_info.mode = 0o755
+    dir_info.mtime = epoch
+    dir_info.uid = 0
+    dir_info.gid = 0
+    dir_info.uname = ""
+    dir_info.gname = ""
+    archive.addfile(dir_info)
+    for item in sorted(root.rglob("*")):
+        rel = item.relative_to(root).as_posix()
+        arcname = f"{prefix}/{rel}"
+        st = item.lstat()
+        if stat.S_ISDIR(st.st_mode):
+            info = tarfile.TarInfo(arcname)
+            info.type = tarfile.DIRTYPE
+            info.mode = 0o755
+            info.mtime = epoch
+            info.uid = 0
+            info.gid = 0
+            info.uname = ""
+            info.gname = ""
+            archive.addfile(info)
+        elif stat.S_ISLNK(st.st_mode):
+            info = tarfile.TarInfo(arcname)
+            info.type = tarfile.SYMTYPE
+            info.linkname = item.readlink().as_posix()
+            info.mode = 0o777
+            info.mtime = epoch
+            info.uid = 0
+            info.gid = 0
+            info.uname = ""
+            info.gname = ""
+            archive.addfile(info)
+        elif stat.S_ISREG(st.st_mode):
+            mode = 0o755 if (st.st_mode & 0o111) else 0o644
+            add_file(archive, item, arcname, mode)
+
 with output.open("wb") as raw:
     with gzip.GzipFile(filename="", fileobj=raw, mode="wb", mtime=0) as compressed:
         with tarfile.open(fileobj=compressed, mode="w", format=tarfile.USTAR_FORMAT) as archive:
-            for name, mode in (("darkmatter", 0o755), ("THIRD_PARTY_NOTICES.md", 0o644)):
-                with (stage / name).open("rb") as entry:
-                    info = tarfile.TarInfo(name)
-                    info.size = (stage / name).stat().st_size
-                    info.mode = mode
-                    info.mtime = epoch
-                    archive.addfile(info, entry)
+            add_file(archive, stage / "darkmatter", "darkmatter", 0o755)
+            add_file(archive, stage / "THIRD_PARTY_NOTICES.md", "THIRD_PARTY_NOTICES.md", 0o644)
+            add_file(archive, stage / "LICENSE", "LICENSE", 0o644)
+            if include_app:
+                add_tree(archive, stage / "Darkmatter.app", "Darkmatter.app")
 PY
 chmod 0644 "${ARCHIVE_TEMP}"
 mv "${ARCHIVE_TEMP}" "${ARCHIVE_PATH}"
 ARCHIVE_TEMP=""
+
+verify_archive_parity() {
+  local entries
+  entries="$(tar -tzf "${ARCHIVE_PATH}")"
+  for required in "darkmatter" "THIRD_PARTY_NOTICES.md" "LICENSE"; do
+    if ! printf '%s\n' "${entries}" | grep -qx "${required}"; then
+      echo "error: release archive missing required entry '${required}'" >&2
+      exit 1
+    fi
+  done
+  if [[ "${INCLUDE_MACOS_APP}" -eq 1 ]]; then
+    for required in \
+      "Darkmatter.app/Contents/Info.plist" \
+      "Darkmatter.app/Contents/MacOS/DarkmatterDesktop"; do
+      if ! printf '%s\n' "${entries}" | grep -qx "${required}"; then
+        echo "error: darwin release archive missing required Homebrew parity entry '${required}'" >&2
+        exit 1
+      fi
+    done
+  fi
+}
+
+verify_archive_parity
 
 ARCHIVE_SHA="$(sha256_file "${ARCHIVE_PATH}")"
 SUMS_FILE="${OUT_DIR}/SHA256SUMS"
@@ -286,7 +400,64 @@ if [[ -f "${SUMS_FILE}" ]]; then
 fi
 printf '%s  %s\n' "${ARCHIVE_SHA}" "${ARCHIVE_NAME}" >> "${SUMS_FILE}"
 
+RELEASE_MANIFEST="${OUT_DIR}/release-manifest.json"
+python3 - "${RELEASE_MANIFEST}" "${VERSION}" "${TARGET_OS}" "${TARGET_ARCH}" "${BUILT_AT}" "${ARCHIVE_NAME}" "${ARCHIVE_SHA}" "${ARCHIVE_PATH}" "${INCLUDE_MACOS_APP}" "${PINCHER_VERSION}" "${PINCHER_COMMIT}" "${PINCHER_SHA}" "${PINCHER_PROTOCOL}" "${PINCHER_EMBEDDED_DECAPOD_VERSION}" "${AMNION_VERSION}" "${AMNION_COMMIT}" "${AMNION_SHA}" "${DECAPOD_VERSION}" "${DECAPOD_COMMIT}" "${DECAPOD_SHA}" <<'PY'
+import json
+import sys
+import tarfile
+from pathlib import Path
+
+(
+    manifest_path, version, target_os, target_arch, built_at,
+    archive_name, archive_sha, archive_path, include_app,
+    pincher_ver, pincher_commit, pincher_sha, pincher_proto, pincher_decapod,
+    amnion_ver, amnion_commit, amnion_sha,
+    decapod_ver, decapod_commit, decapod_sha,
+) = sys.argv[1:21]
+
+with tarfile.open(archive_path, "r:gz") as tf:
+    members = sorted(m.name for m in tf.getmembers())
+
+doc = {
+    "schema_version": "darkmatter.release.v1",
+    "version": version,
+    "target_os": target_os,
+    "target_arch": target_arch,
+    "built_at": built_at,
+    "archive": {
+        "filename": archive_name,
+        "sha256": archive_sha,
+        "homebrew_parity_verified": include_app == "1" if target_os == "darwin" else False,
+        "includes_macos_app": include_app == "1",
+        "includes_license": "LICENSE" in members,
+        "includes_third_party_notices": "THIRD_PARTY_NOTICES.md" in members,
+        "entry_count": len(members),
+    },
+    "components": {
+        "pincher": {
+            "version": pincher_ver,
+            "commit": pincher_commit,
+            "sha256": pincher_sha,
+            "protocol": pincher_proto,
+            "embedded_decapod": pincher_decapod,
+        },
+        "amnion": {
+            "version": amnion_ver,
+            "commit": amnion_commit,
+            "sha256": amnion_sha,
+        },
+        "decapod": {
+            "version": decapod_ver,
+            "commit": decapod_commit,
+            "sha256": decapod_sha,
+        },
+    },
+}
+Path(manifest_path).write_text(json.dumps(doc, indent=2) + "\n", encoding="utf-8")
+PY
+
 echo "Release artifact ready:"
-echo "  Archive: ${ARCHIVE_PATH}"
-echo "  SHA256:  ${ARCHIVE_SHA}"
-echo "  Bundle:  pincher=${PINCHER_VERSION} (${PINCHER_SHA:0:12}) amnion=${AMNION_VERSION} (${AMNION_SHA:0:12}) decapod=${DECAPOD_VERSION} (${DECAPOD_SHA:0:12})"
+echo "  Archive:  ${ARCHIVE_PATH}"
+echo "  SHA256:   ${ARCHIVE_SHA}"
+echo "  Manifest: ${RELEASE_MANIFEST}"
+echo "  Bundle:   pincher=${PINCHER_VERSION} (${PINCHER_SHA:0:12}) amnion=${AMNION_VERSION} (${AMNION_SHA:0:12}) decapod=${DECAPOD_VERSION} (${DECAPOD_SHA:0:12})"

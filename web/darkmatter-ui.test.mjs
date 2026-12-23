@@ -11292,3 +11292,87 @@ test('#113 Work view inspection: replays all 6 synthetic cases, enforces stale/p
   assert.ok(container.textContent.includes('Required Authority: 1'));
   handle.unmount();
 });
+
+test('#117/#118/#119 workstation Slice 1: composable shell, modal command system, 200-overlap hints, backtick arbitration, and perf monitor', async () => {
+  const {
+    WORKSTATION_LAYOUT_SCHEMA,
+    WORKSTATION_SURFACE_KINDS,
+    createComposableWorkspaceController,
+    COMMAND_MODES,
+    buildDisambiguatedTargetHints,
+    createModalCommandSystem,
+    WORKSTATION_PERF_SCHEMA,
+    createWorkstationPerfMonitor,
+    createVisibilityRenderScheduler,
+  } = await import('./morphogenesis/workspace_shell.js');
+
+  assert.equal(WORKSTATION_LAYOUT_SCHEMA, 'darkmatter.workstation_layout.v1');
+  assert.ok(WORKSTATION_SURFACE_KINDS.includes('terminal'));
+  assert.ok(WORKSTATION_SURFACE_KINDS.includes('browser'));
+
+  const ws = createComposableWorkspaceController({
+    initialScope: {
+      localUserKey: 'local',
+      accountKey: 'acct-1',
+      canonicalRepoId: 'DecapodLabs/darkmatter',
+      isNativeHost: true,
+      isTemporaryView: false,
+    },
+  });
+  assert.equal(ws.splitActiveTab('terminal', 'split-horizontal').ok, true);
+  assert.equal(ws.toggleFocusMode(true), true);
+  assert.equal(ws.openTab({ surfaceKind: 'browser', title: 'Docs' }).ok, true);
+  const saved = ws.exportPersistedLayout();
+  assert.equal(saved.schema_version, WORKSTATION_LAYOUT_SCHEMA);
+  ws.setScope({ isTemporaryView: true });
+  assert.equal(ws.exportPersistedLayout(), null, 'temporary views must never persist layout');
+
+  let termToggles = 0;
+  const cmds = createModalCommandSystem({ getContext: () => ({ reducedMotion: true }) });
+  cmds.registerCommand({ id: 'terminal.toggle', title: 'Toggle Terminal', defaultChord: '`', run: () => { termToggles += 1; } });
+  assert.equal(cmds.handleKeyDown({ key: '`', code: 'Backquote' }).handled, true);
+  assert.equal(termToggles, 1);
+  assert.equal(cmds.handleKeyDown({ key: '`', code: 'Backquote' }, { activeElement: { tagName: 'INPUT' } }).handled, false);
+  cmds.setMode(COMMAND_MODES.TERMINAL);
+  assert.equal(cmds.handleKeyDown({ key: '`', code: 'Backquote' }).handled, false);
+  assert.equal(termToggles, 1);
+  assert.equal(cmds.handleKeyDown({ key: 'Escape', ctrlKey: true, shiftKey: true }).handled, true);
+  assert.equal(cmds.getState().mode, COMMAND_MODES.NORMAL);
+
+  const hints = buildDisambiguatedTargetHints(
+    Array.from({ length: 200 }, (_, i) => ({
+      id: `t-${i}`,
+      name: i % 2 === 0 ? 'main.go' : `mod-${i}`,
+      repo: `org/r-${i % 4}`,
+      module: `pkg-${i % 10}`,
+      x: 100,
+      y: 100,
+      authorized: true,
+      visible: true,
+    })),
+  );
+  assert.equal(hints.length, 200);
+  assert.equal(new Set(hints.map((h) => h.hint)).size, 200);
+  assert.ok(hints.some((h) => h.duplicate && h.displayLabel.includes('org/r-')));
+
+  const perf = createWorkstationPerfMonitor();
+  perf.markInteractive();
+  perf.recordInputAck(12);
+  perf.recordWarmNavigation(25);
+  assert.equal(perf.exportSanitizedJSON().reason, 'opt_in_required');
+  perf.setOptInExport(true);
+  const exportedPerf = JSON.parse(perf.exportSanitizedJSON().json);
+  assert.equal(exportedPerf.schema_version, WORKSTATION_PERF_SCHEMA);
+  assert.equal(exportedPerf.telemetry_upload, false);
+
+  let rafCb = null;
+  const sched = createVisibilityRenderScheduler({
+    doc: { hidden: true, addEventListener() {}, removeEventListener() {} },
+    requestFrame: (cb) => { rafCb = cb; return 1; },
+    cancelFrame() {},
+  });
+  sched.wake();
+  assert.equal(sched.isRunning(), false, 'hidden document must stay at 0 Hz');
+  assert.equal(rafCb, null);
+  sched.destroy();
+});
