@@ -56,6 +56,11 @@
       "id": "chk-130-art-v1",
       "summary": "Implement cross-harness execution inspection (#130) and obsidian-vermilion art convergence with embedded relief plate, tests, and living spec updates",
       "input_digest": "sha256:edb19431b1a53e8594edfd4b1925481e71d194baa2e386dd0cf846cf8b2815b6"
+    },
+    {
+      "id": "chk-130-art-v2",
+      "summary": "Refresh release-bound Decapod 0.200.0 entrypoints and specs manifest",
+      "input_digest": "sha256:9917bd56619a4228f681adfd83048195e7b0702f0f9438e952489e33f848894c"
     }
   ],
   "intents": {
