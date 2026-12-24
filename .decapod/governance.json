@@ -80,6 +80,11 @@
       "id": "ckpt-139-127-initial",
       "summary": "Implement Darkmatter #139 return-to-work briefing & automation proxy and #127 runtime adapters & cold-vs-warm immutable execution layers with measurements and specs",
       "input_digest": "sha256:ec4f71f54066bae7a466e8cb4044b77461ff3fb2a3cf757ca6cd98fd14f10daf"
+    },
+    {
+      "id": "ckpt-139-127-reconciled-main",
+      "summary": "Reconcile origin/main (c298a0f) with #139 briefing/automation proxy and #127 runtime adapters/immutable execution layers",
+      "input_digest": "sha256:fbb68ccf4c4872577be133a47fcc5f4dab2bdf28847f84be93b5207b49295d5e"
     }
   ],
   "intents": {
@@ -126,33 +131,33 @@
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/ARCHITECTURE.md",
-          "reason": "Documented briefing engine, thin automation proxy, pinned cursor journal, CLI/TUI/Web wiring, live runtime probes, and content-addressed execution layers.",
-          "reviewed_code_fingerprint": "c3133619469ee40d599e7d7d2a8f43d965e0b4933a297f125a77aa2cc4c70b1f",
-          "reviewed_diff_fingerprint": "1a4817ef854bf216de9e048a7d1f916c07512771ffce0d328bb2459ae582b74a",
-          "spec_material_hash": "eb45a4d62f25058f76fb2d2699f418babed3cf1611478c14ef372129939ce65b"
+          "reason": "Reconciled #139/#127 architecture with origin/main #3/#7 spatial qualification",
+          "reviewed_code_fingerprint": "cd22748eec0f67715e87f566a984a635984f04a8066732dbeff7b123b9fb2970",
+          "reviewed_diff_fingerprint": "215304357ea22f06a95822ab4d17e0cfd7f63ef66fb3a0716d8e9ff55ae9b0ac",
+          "spec_material_hash": "dce8a60cd74a11899aba6d08fd8db781b79af9fbb56dafdd4f0cd1d5961aab64"
         },
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/INTERFACES.md",
-          "reason": "Documented /api/scene/v1/return-to-work-briefing, /api/amnion/v1/automation/*, --view briefing CLI, TUI Briefing view, adapter exports, and runtime-adapters/workloads admission APIs.",
-          "reviewed_code_fingerprint": "c3133619469ee40d599e7d7d2a8f43d965e0b4933a297f125a77aa2cc4c70b1f",
-          "reviewed_diff_fingerprint": "1a4817ef854bf216de9e048a7d1f916c07512771ffce0d328bb2459ae582b74a",
-          "spec_material_hash": "c7f1c03d4837a7a133501af38a89b1fac7ecdeaa455e414fef77b4b0bf5887f3"
+          "reason": "Reconciled #139/#127 interfaces with origin/main #3/#7 spatial qualification",
+          "reviewed_code_fingerprint": "cd22748eec0f67715e87f566a984a635984f04a8066732dbeff7b123b9fb2970",
+          "reviewed_diff_fingerprint": "215304357ea22f06a95822ab4d17e0cfd7f63ef66fb3a0716d8e9ff55ae9b0ac",
+          "spec_material_hash": "45e666952e8fbd8163b6a908ef99f28aa58103878e0ac2166792427a22987b9b"
         },
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/OPERATIONS.md",
-          "reason": "Documented headless/TUI briefing usage, Clack/Amnion automation lifecycle hygiene, macOS Linux VM operation, and warm layer eviction/cleanup.",
-          "reviewed_code_fingerprint": "c3133619469ee40d599e7d7d2a8f43d965e0b4933a297f125a77aa2cc4c70b1f",
-          "reviewed_diff_fingerprint": "1a4817ef854bf216de9e048a7d1f916c07512771ffce0d328bb2459ae582b74a",
+          "reason": "Refreshed #139/#127 operations spec post-merge with origin/main",
+          "reviewed_code_fingerprint": "cd22748eec0f67715e87f566a984a635984f04a8066732dbeff7b123b9fb2970",
+          "reviewed_diff_fingerprint": "215304357ea22f06a95822ab4d17e0cfd7f63ef66fb3a0716d8e9ff55ae9b0ac",
           "spec_material_hash": "6f89d684a8d3b192c65c7376a33952dc5dd98ccbfd697699187007c2483e0203"
         },
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/SECURITY.md",
-          "reason": "Documented pre-aggregation principal filtering, ZeroSecretGate enforcement, scoped prerequisite rejection, fail-closed adapter admission, and warm-layer non-inheritance guards.",
-          "reviewed_code_fingerprint": "c3133619469ee40d599e7d7d2a8f43d965e0b4933a297f125a77aa2cc4c70b1f",
-          "reviewed_diff_fingerprint": "1a4817ef854bf216de9e048a7d1f916c07512771ffce0d328bb2459ae582b74a",
+          "reason": "Refreshed #139/#127 security spec post-merge with origin/main",
+          "reviewed_code_fingerprint": "cd22748eec0f67715e87f566a984a635984f04a8066732dbeff7b123b9fb2970",
+          "reviewed_diff_fingerprint": "215304357ea22f06a95822ab4d17e0cfd7f63ef66fb3a0716d8e9ff55ae9b0ac",
           "spec_material_hash": "16c3cf5fa15691ef253119bfbebd057a87b2cf48b2a19ca9b4bfb43f43fbf7e8"
         }
       ],
@@ -164,7 +169,7 @@
       ],
       "unknowns": [],
       "unresolved_contradictions": [],
-      "updated_at": "1798147698Z"
+      "updated_at": "1798148161Z"
     },
     "trajectory": {
       "active_boundaries": [

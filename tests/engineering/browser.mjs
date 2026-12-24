@@ -12,6 +12,8 @@ import { cloud, desktop, hostScripts, inject } from './hosts.mjs';
 const seed = Number(process.argv[2] || 1);
 const profile = process.argv[3] || 'small';
 const fault = process.argv[4] || '';
+const inputMode = process.env.INPUT_MODE || 'keyboard';
+assert.ok(['keyboard', 'touch'].includes(inputMode), 'INPUT_MODE must be keyboard or touch');
 const pickRoute = process.env.PICK_ROUTE || '';
 assert.ok(['','beacon','wheel'].includes(pickRoute), 'unknown galaxy input route');
 assert.ok(!pickRoute || fault !== 'decoy', 'decoy uses the chooser');
@@ -23,7 +25,16 @@ const repoRoot = process.env.CANDIDATE_DIR || process.cwd();
 const exported = exportSharedFrontend({ repoRoot, writeFiles: false, sourceCommit: process.env.CANDIDATE_SHA });
 const { manifest } = exported;
 assert.ok(/^[0-9a-f]{40}$/.test(manifest.source_commit));
-for (const file of [...manifest.allowlist.map(name=>'morphogenesis/'+name),'morphogenesis/local_http_adapter.js','amnion-ui.js']) {
+const extraRuntimeAssets = [
+  'morphogenesis/local_http_adapter.js',
+  'morphogenesis/workstation_perf.js',
+  'morphogenesis/workstation_shell.js',
+  'morphogenesis/workstation_commands.js',
+  'morphogenesis/terminal_surface.js',
+  'morphogenesis/browser_surface.js',
+  'amnion-ui.js',
+];
+for (const file of [...manifest.allowlist.map(name=>'morphogenesis/'+name), ...extraRuntimeAssets]) {
   const expected = execFileSync('git', ['show', manifest.source_commit + ':web/' + file], { maxBuffer: 4 << 20 });
   assert.equal(digest(readFileSync(join(repoRoot,'web',file))), digest(expected), 'wrong candidate asset ' + file);
 }
@@ -35,7 +46,7 @@ const limited = {
   revoked: hosted ? 'unresolved' : 'inapplicable',
   stale: 'mismatched',
 };
-assert.ok(Object.hasOwn(limited, fault) || (!fault || (hosted ? ['denied','partial-edges'] : ['decoy','replay']).includes(fault)), 'unknown control for host');
+assert.ok(Object.hasOwn(limited, fault) || (!fault || (hosted ? ['denied','partial-edges'] : ['decoy','replay','changed-line']).includes(fault)), 'unknown control for host');
 const browser = await chromium.launch({
   executablePath: process.env.CHROME_PATH || (process.platform === 'darwin' ?
     '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome' : '/usr/bin/google-chrome'),
@@ -45,15 +56,35 @@ const fixture = generate(seed, profile);
 const read = transport(fixture);
 const host = hosted ? cloud(fixture, read, fault !== 'denied') : desktop(read, fixture.manifest.revisions.C);
 const viewport = seed % 2 ? { width: 1440, height: 900 } : { width: 1024, height: 768 };
-const context = await browser.newContext({ viewport, deviceScaleFactor: 0.75, serviceWorkers: 'block' });
+const context = await browser.newContext({ viewport, deviceScaleFactor: 0.75, hasTouch: inputMode === 'touch', serviceWorkers: 'block' });
 if (dir) {
   mkdirSync(dir, { recursive: true });
   await context.tracing.start({ screenshots: true, snapshots: true });
 }
 const page = await context.newPage();
 page.setDefaultTimeout(60000);
+const activate = async (locator) => {
+  if (inputMode === 'touch') {
+    await locator.tap();
+  } else {
+    await locator.click();
+  }
+};
+const captureFocusState = () => page.evaluate(() => {
+  const el = document.activeElement;
+  const store = window.__DARKMATTER_WORKSPACE__?.store;
+  return {
+    activeTag: el?.tagName?.toLowerCase() || '',
+    activeId: el?.id || '',
+    activeClass: typeof el?.className === 'string' ? el.className : '',
+    activePaneId: store?.activePaneId || '',
+    representation: store?.getActivePane?.()?.representation || '',
+    scaleMode: store?.scaleMode || '',
+    viewport: { width: window.innerWidth, height: window.innerHeight },
+  };
+});
 const report = { graphics:'software / SwiftShader requested', host:host.id, hostCommit:process.env.HOST_SHA,
-  hostFiles:Object.fromEntries([...scripts].map(([name, bytes]) => [name, digest(bytes)])), visits:[], fixture: fixture.digest, seed, profile, fault, viewport, browser: browser.version(),
+  hostFiles:Object.fromEntries([...scripts].map(([name, bytes]) => [name, digest(bytes)])), visits:[], fixture: fixture.digest, seed, profile, fault, inputMode, viewport, browser: browser.version(),
   commit: manifest.source_commit, bundle: exported.manifestSha256, errors: [], requests: [], steps: [] };
 page.on('pageerror', err => report.errors.push(err.message));
 const html = `<!doctype html><meta charset="utf-8"><link rel="stylesheet" href="/morphogenesis/workspace.css">
@@ -74,7 +105,7 @@ await page.route('**/*', async route => {
   if (path === '/') return route.fulfill({ body: html, contentType: 'text/html' });
   if (scripts.has(path)) return route.fulfill({ body:scripts.get(path), contentType:'text/javascript' });
   const name = path.split('/').at(-1);
-  if (manifest.allowlist.includes(name) || ['local_http_adapter.js', 'amnion-ui.js'].includes(name)) {
+  if (manifest.allowlist.includes(name) || extraRuntimeAssets.some(rel => path === '/' + rel)) {
     const body = readFileSync(join(repoRoot, 'web' + path));
     if (manifest.files[name] && digest(body) !== manifest.files[name].sha256) return route.abort();
     return route.fulfill({ body, contentType: name.endsWith('.css') ? 'text/css' : 'text/javascript' });
@@ -82,6 +113,9 @@ await page.route('**/*', async route => {
   const body = route.request().method() === 'POST' ? route.request().postDataJSON() : null;
   if (url.pathname === '/api/investigations/v1' && body) report.saved = body.workspace;
   const json = host.respond(url, body);
+  if (fault === 'changed-line' && json && typeof json.diff === 'string' && json.sha === fixture.manifest.revisions.B.sha) {
+    json.diff = json.diff.replace(rules.B, 'return gap >= 9999 ? 111 : gap; // mutated-line-control');
+  }
   const incomplete = fault === 'partial-edges' && path === '/mock/repo-structural-projection' &&
     json?.commit_sha === fixture.manifest.revisions.A.sha;
   if (incomplete) json.completeness = { status:'partial', partial_coverage:true };
@@ -97,6 +131,7 @@ const step = async (name, action) => {
   report.steps.push(result);
   await action();
   result.ms = Math.round(performance.now() - started);
+  result.focusState = await captureFocusState().catch(() => null);
   started = performance.now();
 };
 try {
@@ -129,8 +164,9 @@ try {
     assert.equal(actual, mobile, 'Repository selection diverged at reader-mobile');
     await page.locator('#estate-label', { hasText: 'reader-mobile' }).waitFor();
     await page.waitForFunction(() => window.__DARKMATTER_WORKSPACE__.store.model?.repository === 'lantern-audio/reader-mobile');
-    const routes = await page.evaluate(() => window.__DARKMATTER_WORKSPACE__.store.model.edges.map(e=>[e.from,e.to]));
-    for (const from of ['book','interview']) assert.ok(routes.some(([src,to]) => src === from && to === 'audio'), from + ' → exporter');
+    const routes = await page.evaluate(() => window.__DARKMATTER_WORKSPACE__.store.model.edges.map(e=>[e.from,e.to,e.edgeKind || e.edge_kind || 'import']));
+    for (const from of ['book','interview']) assert.ok(routes.some(([src,to,kind]) => src === from && to === 'audio' && kind === 'import'), from + ' -> exporter (code import)');
+    assert.ok(routes.every(([, , kind]) => kind !== 'infra_provisions'), 'code imports must remain distinct from infrastructure references');
   });
 
   for (const title of ['book -> audio', 'interview -> audio', 'audio']) {
@@ -249,7 +285,7 @@ try {
       report.visits.push(visit);
       armed = expected !== 'observed';
       const button = row.getByText('Custody');
-      await button.click({ timeout:8000 });
+      await activate(button);
       const card = page.locator('.gov-card').filter({ has:page.locator('.gov-item-body') });
       if (expected !== 'observed') {
         await card.getByText('Historical decision · ' + expected, { exact:true }).waitFor();
@@ -260,9 +296,9 @@ try {
       } else {
         await card.getByText('Granting Contributor · ' + record.contributor, { exact:true }).waitFor();
         const body = await card.innerText();
-        for (const value of ['Decision · ' + record.grant, 'Executing agent · ' + record.agent,
+        for (const value of ['Decision · ' + record.grant, 'Execution · ' + record.agent,
           'Reviewer · ' + record.reviewer, 'Committer · ' + record.committer, 'Scope · update · ' + target,
-          'Original instruction v1 · ' + record.instruction]) assert.ok(body.includes(value), 'missing ' + value);
+          'Original intent · v1 · ' + record.instruction]) assert.ok(body.includes(value), 'missing ' + value);
         const expectedInputs = hosted ? ['sha256:' + digest(record.checks.join(','))]
           : record.checks.map(kind => kind + '-' + digest(kind));
         const inputs = body.split('\n').filter(line => line.startsWith('Input '));
@@ -273,9 +309,11 @@ try {
         visit.inputs = inputs;
       }
       visit.actual = await card.innerText();
-      await page.getByText('Return to Source', { exact:true }).click();
+      visit.focusStateBeforeReturn = await captureFocusState();
+      await activate(page.getByText('Return to Source', { exact:true }));
       assert.ok(await row.isVisible());
       assert.ok(await button.evaluate(element => element === document.activeElement), 'lost original line focus');
+      visit.focusStateAfterReturn = await captureFocusState();
       assert.equal(await card.count(), 0);
       if (fault === 'replay' && report.visits.length === 1) {
         await page.locator('#btn-investigations').click();

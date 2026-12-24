@@ -7700,6 +7700,20 @@ export function mountMesh3DView(containerEl, store, paneId, options = {}) {
     const firstLabelIdx = placedBoxes.length;
 
 
+    let anchorPosBySidCache = null;
+    const getAnchorPosBySid = () => {
+      if (anchorPosBySidCache) return anchorPosBySidCache;
+      const map = new Map();
+      for (const a of macroComponentAnchors) {
+        if (a.kind === 'component' && a.title && a.worldPos) map.set(a.title, a.worldPos);
+      }
+      for (const a of labelAnchors) {
+        if (a.kind === 'component' && a.title && a.worldPos) map.set(a.title, a.worldPos);
+      }
+      anchorPosBySidCache = map;
+      return map;
+    };
+
     const hoverArcsAllowed =
       (activeReprKey === 'mesh' && activeVf.showEdges !== false) ||
       (activeReprKey === 'field' && activeVf.showEdges !== false) ||
@@ -7716,13 +7730,7 @@ export function mountMesh3DView(containerEl, store, paneId, options = {}) {
         ? (hRec.metadata?.shortId || hRec.metadata?.componentId)
         : null;
       const hComp = hSid ? sceneCtx.model.compById.get(hSid) : null;
-      const anchorPosBySid = new Map();
-      for (const a of macroComponentAnchors) {
-        if (a.kind === 'component' && a.title && a.worldPos) anchorPosBySid.set(a.title, a.worldPos);
-      }
-      for (const a of labelAnchors) {
-        if (a.kind === 'component' && a.title && a.worldPos) anchorPosBySid.set(a.title, a.worldPos);
-      }
+      const anchorPosBySid = getAnchorPosBySid();
       const originWorld = hSid ? anchorPosBySid.get(hSid) : null;
       if (hComp && originWorld) {
         const origin2d = projectPoint(originWorld, cam.viewProj, cssW, cssH);
@@ -7790,9 +7798,10 @@ export function mountMesh3DView(containerEl, store, paneId, options = {}) {
       else selectionPulse.stop();
     }
     const kp = selectionPulse.getState();
-    if (kp.active && selSid && sceneCtx.model && anchorPosBySid.has(selSid)) {
+    const selAnchorPosBySid = (kp.active && selSid && sceneCtx.model) ? getAnchorPosBySid() : null;
+    if (selAnchorPosBySid && selAnchorPosBySid.has(selSid)) {
       const sComp = sceneCtx.model.compById.get(selSid);
-      const sWorld = anchorPosBySid.get(selSid);
+      const sWorld = selAnchorPosBySid.get(selSid);
       const s2d = sWorld ? projectPoint(sWorld, cam.viewProj, cssW, cssH) : null;
       if (sComp && s2d && s2d.visible) {
         const vermilion = currentTheme === 'light' ? '#c23620' : '#f05b37';
@@ -7808,7 +7817,7 @@ export function mountMesh3DView(containerEl, store, paneId, options = {}) {
           hudCtx.stroke();
         }
         const drawPulseArc = (otherSid, isIncoming) => {
-          const otherW = anchorPosBySid.get(otherSid);
+          const otherW = selAnchorPosBySid.get(otherSid);
           if (!otherW) return;
           const other2d = projectPoint(otherW, cam.viewProj, cssW, cssH);
           if (!other2d || !other2d.visible) return;
