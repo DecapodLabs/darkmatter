@@ -3854,10 +3854,21 @@ function createSourceView(containerEl, store, paneId) {
       renderReaderError(data?.error || 'Commit diff not available.');
       return;
     }
+    let parsedRows;
+    try {
+      parsedRows = parseComparison(data);
+    } catch (parseErr) {
+      renderReaderError(parseErr?.message || 'Comparison unavailable or unsupported.');
+      return;
+    }
 
     const head = el('div', 'source-reader-head');
     const headLeft = el('div', 'source-reader-title-wrap');
     headLeft.appendChild(el('span', 'source-mode-pill diff', 'Diff'));
+    const repoLabel = data.repository || store.model?.repository || data.repo_id || '';
+    if (repoLabel) {
+      headLeft.appendChild(el('span', 'source-reader-meta mono', repoLabel));
+    }
     if (data.sha) {
       headLeft.appendChild(createMachinedCopyBar({
         doc: document,
@@ -3878,14 +3889,66 @@ function createSourceView(containerEl, store, paneId) {
       button.addEventListener('click', () => loadDiffIntoReader(data.sha, title, {path, offset:start, parentSha:data.parent_sha, treeSha:data.tree_sha}));
       head.appendChild(button);
     };
-    head.appendChild(el('span', 'source-reader-meta mono',
-      (data.parent_sha ? `${data.comparison === 'selected_parent' ? 'Parent' : 'First parent'} ${data.parent_sha.slice(0,8)}` : 'Root') + ' · ' +
-      (data.limit || (data.truncated ? 'Partial comparison' : data.total_lines + ' lines'))));
+    const parentLabel = data.parent_sha ? `${data.comparison === 'selected_parent' ? 'Parent' : 'First parent'} ${data.parent_sha.slice(0,8)}` : 'Root';
+    const rowEnd = Math.min(data.total_lines || (offset + parsedRows.length), offset + parsedRows.length);
+    const windowSummary = data.limit
+      ? `Unavailable · ${data.limit}`
+      : (data.truncated
+          ? `Partial comparison · rows ${offset + 1}-${rowEnd} of ${data.total_lines || rowEnd}`
+          : `${data.total_lines || parsedRows.length} lines`);
+    head.appendChild(el('span', 'source-reader-meta mono', `${parentLabel} · ${windowSummary}`));
+    const citationBtn = el('button', 'source-copy-btn', 'Copy citation');
+    citationBtn.type = 'button';
+    citationBtn.setAttribute('data-diff-action', 'copy-citation');
+    citationBtn.addEventListener('click', () => {
+      const paneCmp = store.getPane(paneId)?.comparison;
+      const citePath = paneCmp?.file || data.path || data.new_path || data.old_path || '';
+      const citeLine = paneCmp?.number ? `:${paneCmp.side === 'old' ? '-' : '+'}${paneCmp.number}` : '';
+      const citeHunk = paneCmp?.hunk || data.hunk || '';
+      const parentPart = data.parent_sha ? `parent:${data.parent_sha}` : 'root';
+      const citation = [repoLabel || data.repo_id, data.sha, parentPart, citePath ? citePath + citeLine : '', citeHunk].filter(Boolean).join(' · ');
+      copyTextWithFallback(citation, { doc: document, win: globalThis.window }).then((res) => {
+        if (res.ok) {
+          citationBtn.textContent = 'Copied';
+          setTimeout(() => { citationBtn.textContent = 'Copy citation'; }, 1400);
+        }
+      }).catch(() => {});
+    });
+    head.appendChild(citationBtn);
     if (activeFile && !data.path) page('Selected file',activeFile,0);
     if (data.path) page('Whole comparison','',0);
     if (offset) page('Previous',data.path,offset-200);
     if (data.truncated && (!data.limit || data.next_offset === offset + 200) && Number.isInteger(data.offset)) page('Next',data.path,offset+200);
     reader.appendChild(head);
+    const renamePair = (() => {
+      if (data.old_path && data.new_path && data.old_path !== data.new_path) return [data.old_path, data.new_path];
+      for (const r of parsedRows) {
+        if (r.oldPath && r.newPath && r.oldPath !== r.newPath) return [r.oldPath, r.newPath];
+      }
+      return null;
+    })();
+    if (renamePair) {
+      const renameBar = el('div', 'source-parent-bar');
+      renameBar.setAttribute('data-diff-rename', `${renamePair[0]} -> ${renamePair[1]}`);
+      renameBar.appendChild(el('span', 'mono', `Renamed: ${renamePair[0]} -> ${renamePair[1]}`));
+      reader.appendChild(renameBar);
+    }
+    const matchingContrib = (store.model?.contributions || []).find((u) => u.source_rev === data.sha);
+    const changedFiles = Array.isArray(matchingContrib?.files_changed) ? matchingContrib.files_changed : [];
+    if (!data.path && changedFiles.length > 1) {
+      const fileBar = el('div', 'source-parent-bar');
+      fileBar.setAttribute('data-diff-files', 'true');
+      fileBar.appendChild(el('span', 'mono', `Files (${changedFiles.length}):`));
+      for (const fc of changedFiles.slice(0, 12)) {
+        const fBtn = el('button', 'planar-mini-btn source-diff-file-pill', fc.path);
+        fBtn.type = 'button';
+        fBtn.addEventListener('click', () => {
+          loadDiffIntoReader(data.sha, title, { path: fc.path, offset: 0, parentSha: data.parent_sha, treeSha: data.tree_sha });
+        });
+        fileBar.appendChild(fBtn);
+      }
+      reader.appendChild(fileBar);
+    }
     if (Array.isArray(data.parents) && data.parents.length > 1) {
       const parentBar = el('div', 'source-parent-bar');
       parentBar.appendChild(el('span', 'mono', `Merge commit (${data.parents.length} parents):`));
@@ -3905,7 +3968,7 @@ function createSourceView(containerEl, store, paneId) {
     const pane = store.getPane(paneId);
     let cancelActiveVisit = null;
     let restored;
-    for (const {line,style,gutter:gutterText,side,number,oldPath,newPath,hunk} of parseComparison(data)) {
+    for (const {line,style,gutter:gutterText,side,number,oldPath,newPath,hunk} of parsedRows) {
       const row = el('div', 'code-line ' + style);
       if (side && number && (side === 'old' ? oldPath : newPath)) {
         row.dataset.side = side;

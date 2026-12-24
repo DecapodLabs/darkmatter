@@ -59,29 +59,48 @@
     }
   },
   "change": {
-    "id": "change_01MAMRQPW2DG5DP0S78ASH35AR",
+    "id": "change_01MAMSK4N31AC8XVXQGF18YHZN",
     "base_commit": "5f1c2b06ceb10be619c24cbb2f98a5facb4d73d2",
     "target_base": "origin/main"
   },
+  "claims": {
+    "wave1-112-20-2-8-9": {
+      "statement": "Wave 1 closes Darkmatter #112 (build-release.sh --verify-archive Homebrew parity, manifest enrichment, and tar/rollback verification), #20 (read-only darkmatter query CLI with offline missing/incomplete/complete evidence, visual parity, signed-in zero-network guarantee, and unauthenticated fail-closed exit 5), #2 (Lantern Audio expected manifest, evidence classification, and single reset-and-replay command), #8 (ambiguous abbreviation HTTP 409, host/repo/commit/tree/merge-parent/root diff guards, and warm-cache/revocation rechecks), and #9 (200-row diff continuation with hunk/next_offset/rename paths, missing-continuation and swapped-side rejection, bounded cache, cancellation, and zero reads when source disabled).",
+      "falsifier": "Fails if any test in internal/bundle, cmd/darkmatter, internal/manifold, internal/server, tests/engineering/*.test.mjs, web/morphogenesis/*.test.mjs, web/darkmatter-ui.test.mjs, scripts/build-release.sh --check-freshness, or decapod validate fails.",
+      "status": "supported",
+      "proof_refs": [
+        "internal/bundle/release_parity_test.go,cmd/darkmatter/query_test.go,internal/manifold/workspace_inspect_test.go,internal/server/workspace_handlers_test.go,web/morphogenesis/investigation.test.mjs,tests/engineering/estate.test.mjs,tests/engineering/replay-lantern.mjs"
+      ]
+    }
+  },
   "checkpoints": [
     {
-      "id": "chk_130_outcome_proof",
-      "summary": "Add 4-column outcome/resource/proof inspection, 6 adverse controls on pinned task, compact per-attempt/aggregate without double-counting, suppressed cost-per-outcome, and 25k O(window) optimization (#130)",
-      "input_digest": "sha256:4cc5989bce43a9b7fd14d3bbeb0ddd88dc8847f36380d6d32b6aae4625a14f26"
+      "id": "cp-wave1-112-20-2-8-9",
+      "summary": "Wave 1 implementation and tests for #112, #20, #2, #8, and #9 with updated living specs and reconciled reviewed_sources_digest",
+      "input_digest": "sha256:35130b0922e47bd497b1f813e82e12d16d0e387fb60e89b0e0f2b79819548842",
+      "proof_refs": [
+        "internal/bundle/release_parity_test.go,cmd/darkmatter/query_test.go,internal/manifold/workspace_inspect_test.go,internal/server/workspace_handlers_test.go,web/morphogenesis/investigation.test.mjs,tests/engineering/estate.test.mjs"
+      ]
     },
     {
-      "id": "chk_130_plan_approved",
-      "summary": "Approve governed plan for #130 cross-harness outcome/resource/proof qualification",
-      "input_digest": "sha256:81e27a28b3a878773985174d09c9bd41ad4d14cda99a804cb6355eeffc78cc2a"
+      "id": "cp-wave1-merge-sync",
+      "summary": "Merge origin/main (c85d85d) with reconciled managed specs and canonical reviews",
+      "input_digest": "sha256:fac3a4a2fbb12138812607fc075dabaa8984e5d96f73204732ee7962ee04795d",
+      "proof_refs": [
+        "internal/bundle/release_parity_test.go,cmd/darkmatter/query_test.go,internal/manifold/workspace_inspect_test.go,internal/server/workspace_handlers_test.go,web/morphogenesis/investigation.test.mjs,tests/engineering/estate.test.mjs"
+      ]
     },
     {
-      "id": "chk_130_spec_reviews",
-      "summary": "Re-bound canonical spec reviews for #130",
-      "input_digest": "sha256:792c6d0eac47d3032add542970d4a6e9086356f3cacd4d8fe174e3e39b0d5e65"
+      "id": "cp-wave1-spec-reviews",
+      "summary": "Bound canonical living spec reviews to merged Wave 1 candidate",
+      "input_digest": "sha256:c7c795ed99781d2d27e6cbfa480e219308fdae52dcbecc11844a7fa3c6e69a0e",
+      "proof_refs": [
+        "internal/bundle/release_parity_test.go,cmd/darkmatter/query_test.go,internal/manifold/workspace_inspect_test.go,internal/server/workspace_handlers_test.go,web/morphogenesis/investigation.test.mjs,tests/engineering/estate.test.mjs"
+      ]
     }
   ],
   "intents": {
-    "intent:change_01MAMRQPW2DG5DP0S78ASH35AR": {
+    "intent:change_01MAMSK4N31AC8XVXQGF18YHZN": {
       "acceptance_criteria": [],
       "assumptions": [],
       "boundaries": [
@@ -91,14 +110,14 @@
         "root"
       ],
       "created_sequence": 1,
-      "id": "intent:change_01MAMRQPW2DG5DP0S78ASH35AR",
+      "id": "intent:change_01MAMSK4N31AC8XVXQGF18YHZN",
       "instruction_origin": {
         "source_ref": "caller:unverified"
       },
       "out_of_scope": [],
       "proof_requirements": [],
-      "raw_intent": "Implement #130: cross-harness execution inspection without confusing activity with verification",
-      "refined_intent": "Implement #130: cross-harness execution inspection without confusing activity with verification",
+      "raw_intent": "Darkmatter Wave 1: packaging parity (#112), CLI local query (#20), Lantern Audio reproducibility (#2), patch identity guards (#8), and diff pagination (#9)",
+      "refined_intent": "Darkmatter Wave 1: packaging parity (#112), CLI local query (#20), Lantern Audio reproducibility (#2), patch identity guards (#8), and diff pagination (#9)",
       "status": "refined",
       "updated_sequence": 3
     }
@@ -111,7 +130,7 @@
       },
       "deferred_questions": [],
       "human_questions": [],
-      "intent": "Implement #130: cross-harness execution inspection without confusing activity with verification",
+      "intent": "Darkmatter Wave 1: packaging parity (#112), CLI local query (#20), Lantern Audio reproducibility (#2), patch identity guards (#8), and diff pagination (#9)",
       "phases": [],
       "proof_hooks": [
         "decapod validate"
@@ -121,89 +140,197 @@
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/ARCHITECTURE.md",
-          "reason": "Updated #130 architecture with CrossHarnessOutcomeProjection, O(window) 25k optimization, and 4-column UI grid",
-          "reviewed_code_fingerprint": "b5b2ddbdb34f55095b14dc11a7e42a6482e4c029d951722d0c21dacc2c65116d",
-          "reviewed_diff_fingerprint": "4304e301ea6b178d7bb5c739e6fbd959a0816cf8b56f0e4c86b86952fc51801f",
-          "spec_material_hash": "ad44e30e798e0be134f64ba9f962e1aa28e087fdad712748ff9cce46a9ffc695"
+          "reason": "Verified Wave 1 (#112, #20, #2, #8, #9) architecture against merged candidate 1b48380",
+          "reviewed_code_fingerprint": "00c724abf4ea2309c05b0498560c2f1a0472dc5d8f50217047e7fe44b6c314d4",
+          "reviewed_diff_fingerprint": "5110a92f9a33d48c81700c45c06ac01ce2e038cbdc883fcd3e78c6637a7d955b",
+          "spec_material_hash": "b0f358f5e3ef66f765f47e7793c64552767e2df5f72b87c2d53093e49d1de82e"
         },
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/INTERFACES.md",
-          "reason": "Updated #130 HTTP/UI contracts with outcome_projection, cost_class, attempts/aggregate, cost_per_outcome suppression, and data-ch-col hooks",
-          "reviewed_code_fingerprint": "b5b2ddbdb34f55095b14dc11a7e42a6482e4c029d951722d0c21dacc2c65116d",
-          "reviewed_diff_fingerprint": "4304e301ea6b178d7bb5c739e6fbd959a0816cf8b56f0e4c86b86952fc51801f",
-          "spec_material_hash": "af2caa1f0f73769476dbdf077102c8673932338730eba8d6e44aad47dfbc6241"
+          "reason": "Verified Wave 1 (#112, #20, #2, #8, #9) interface contracts against merged candidate 1b48380",
+          "reviewed_code_fingerprint": "00c724abf4ea2309c05b0498560c2f1a0472dc5d8f50217047e7fe44b6c314d4",
+          "reviewed_diff_fingerprint": "5110a92f9a33d48c81700c45c06ac01ce2e038cbdc883fcd3e78c6637a7d955b",
+          "spec_material_hash": "4a61cf6898ad2667b48b18baedd5a67f827e483b8ce7ec2b0849f95e002f31c0"
         },
         {
           "disposition": "unchanged_with_reason",
           "path": ".decapod/managed/specs/OPERATIONS.md",
-          "reason": "No runtime deployment or operational topology changes in #130",
-          "reviewed_code_fingerprint": "b5b2ddbdb34f55095b14dc11a7e42a6482e4c029d951722d0c21dacc2c65116d",
-          "reviewed_diff_fingerprint": "4304e301ea6b178d7bb5c739e6fbd959a0816cf8b56f0e4c86b86952fc51801f",
+          "reason": "Operational runbooks unchanged on merged candidate 1b48380",
+          "reviewed_code_fingerprint": "00c724abf4ea2309c05b0498560c2f1a0472dc5d8f50217047e7fe44b6c314d4",
+          "reviewed_diff_fingerprint": "5110a92f9a33d48c81700c45c06ac01ce2e038cbdc883fcd3e78c6637a7d955b",
           "spec_material_hash": "df81dae655d19662bc02b6dc04109dd80dd7d1f8f55b3f0601e3bd620c52a093"
         },
         {
           "disposition": "unchanged_with_reason",
           "path": ".decapod/managed/specs/SECURITY.md",
-          "reason": "Existing read-only, ZeroSecretGate, and RemoteViewAuthorizer boundaries preserved without weakening",
-          "reviewed_code_fingerprint": "b5b2ddbdb34f55095b14dc11a7e42a6482e4c029d951722d0c21dacc2c65116d",
-          "reviewed_diff_fingerprint": "4304e301ea6b178d7bb5c739e6fbd959a0816cf8b56f0e4c86b86952fc51801f",
+          "reason": "Security invariants preserved on merged candidate 1b48380",
+          "reviewed_code_fingerprint": "00c724abf4ea2309c05b0498560c2f1a0472dc5d8f50217047e7fe44b6c314d4",
+          "reviewed_diff_fingerprint": "5110a92f9a33d48c81700c45c06ac01ce2e038cbdc883fcd3e78c6637a7d955b",
           "spec_material_hash": "3f91528eba11494eb37696b9be10b123622056bf688d08335a5b2f007785ccf0"
         }
       ],
       "state": "APPROVED",
       "stop_conditions": [],
-      "title": "Implement #130: cross-harness execution inspection without confusing activity with verification",
+      "title": "Darkmatter Wave 1: packaging parity (#112), CLI local query (#20), Lantern Audio reproducibility (#2), patch identity guards (#8), and diff pagination (#9)",
       "todo_ids": [
-        "feat_01mamrnmmvh2mdza"
+        "cicd_01mamshmav0w6e05"
       ],
       "unknowns": [],
       "unresolved_contradictions": [],
-      "updated_at": "1798141510Z"
+      "updated_at": "1798142963Z"
     },
     "trajectory": {
       "active_boundaries": [
         "Current claimed task and isolated work branch"
       ],
-      "artifact_hash": "sha256:cbb2c2b942887a89a50ee4cecb80e3d4434b355759444bfc754be9706074da21",
-      "checks": [],
-      "current_phase": "intent",
+      "artifact_hash": "sha256:33ad52f99d16047c489ba030468525a13157a7658df9776d54b38ea3e3c5d489",
+      "checks": [
+        {
+          "name": "release_freshness",
+          "status": "passed"
+        },
+        {
+          "name": "wave1_engineering_lantern",
+          "status": "passed"
+        },
+        {
+          "name": "wave1_go_targeted",
+          "status": "passed"
+        },
+        {
+          "name": "wave1_spatial_and_ui_407",
+          "status": "passed"
+        }
+      ],
+      "current_phase": "verification",
       "custody": {
         "events": [
           {
             "event_id": "event:2",
-            "intent_id": "intent:change_01MAMRQPW2DG5DP0S78ASH35AR",
+            "intent_id": "intent:change_01MAMSK4N31AC8XVXQGF18YHZN",
             "kind": "created",
             "sequence": 2
           },
           {
             "event_id": "event:3",
-            "intent_id": "intent:change_01MAMRQPW2DG5DP0S78ASH35AR",
+            "intent_id": "intent:change_01MAMSK4N31AC8XVXQGF18YHZN",
             "kind": "refined",
             "sequence": 3
+          },
+          {
+            "detail": "trajectory:branch_01MAMSK4W3SBZ5S2P1BWD1XP2Q",
+            "event_id": "event:4",
+            "intent_id": "intent:change_01MAMSK4N31AC8XVXQGF18YHZN",
+            "kind": "trajectory_step_recorded",
+            "sequence": 4
           }
         ],
         "knowledge_candidates": [],
-        "next_sequence": 3,
+        "next_sequence": 4,
         "schema_version": "1.1.0",
-        "trajectories": {}
+        "trajectories": {
+          "branch_01MAMSK4W3SBZ5S2P1BWD1XP2Q": {
+            "evidence_only": true,
+            "id": "branch_01MAMSK4W3SBZ5S2P1BWD1XP2Q",
+            "intent_id": "intent:change_01MAMSK4N31AC8XVXQGF18YHZN",
+            "steps": [
+              {
+                "action": "verification",
+                "custody_event_id": "event:4",
+                "observations": [
+                  "scripts/build-release.sh",
+                  "internal/bundle/release_parity_test.go",
+                  "cmd/darkmatter/main.go",
+                  "internal/manifold/history_anchor.go",
+                  "internal/manifold/workspace_inspect.go",
+                  "internal/server/workspace_handlers.go",
+                  "web/morphogenesis/workspace_substrate.js",
+                  "web/morphogenesis/workspace_planar.js",
+                  "tests/engineering/estate.mjs",
+                  "scripts/build-release.sh",
+                  "internal/bundle/release_parity_test.go",
+                  "cmd/darkmatter/main.go",
+                  "cmd/darkmatter/query.go",
+                  "cmd/darkmatter/query_test.go",
+                  "internal/manifold/history_anchor.go",
+                  "internal/manifold/workspace_inspect.go",
+                  "internal/manifold/workspace_inspect_test.go",
+                  "internal/server/workspace_handlers_test.go",
+                  "web/morphogenesis/workspace_substrate.js",
+                  "web/morphogenesis/workspace_planar.js",
+                  "web/morphogenesis/investigation.test.mjs",
+                  "tests/engineering/estate.mjs",
+                  "tests/engineering/estate.test.mjs",
+                  "tests/engineering/replay-lantern.mjs",
+                  "tests/engineering/lantern-audio-expected.json",
+                  "docs/cli-and-troubleshooting.md",
+                  ".decapod/config.toml",
+                  "All targeted Go tests (internal/bundle, cmd/darkmatter, internal/manifold, internal/server), engineering tests (estate/epoch/hosts/observation + replay-lantern.mjs), 291 morphogenesis tests, and 407 darkmatter-ui tests passed."
+                ],
+                "proof_refs": [
+                  "wave1_go_targeted",
+                  "wave1_engineering_lantern",
+                  "wave1_spatial_and_ui_407",
+                  "release_freshness"
+                ],
+                "scope": [
+                  "root"
+                ],
+                "sequence": 4,
+                "validation_findings": []
+              }
+            ]
+          }
+        }
       },
       "declared_commands": [],
       "destination": "pull request",
-      "evidence": [],
-      "inspected_files": [],
-      "intent_id": "intent:change_01MAMRQPW2DG5DP0S78ASH35AR",
-      "modified_files": [],
+      "evidence": [
+        "All targeted Go tests (internal/bundle, cmd/darkmatter, internal/manifold, internal/server), engineering tests (estate/epoch/hosts/observation + replay-lantern.mjs), 291 morphogenesis tests, and 407 darkmatter-ui tests passed."
+      ],
+      "inspected_files": [
+        "cmd/darkmatter/main.go",
+        "internal/bundle/release_parity_test.go",
+        "internal/manifold/history_anchor.go",
+        "internal/manifold/workspace_inspect.go",
+        "internal/server/workspace_handlers.go",
+        "scripts/build-release.sh",
+        "tests/engineering/estate.mjs",
+        "web/morphogenesis/workspace_planar.js",
+        "web/morphogenesis/workspace_substrate.js"
+      ],
+      "intent_id": "intent:change_01MAMSK4N31AC8XVXQGF18YHZN",
+      "modified_files": [
+        ".decapod/config.toml",
+        "cmd/darkmatter/main.go",
+        "cmd/darkmatter/query.go",
+        "cmd/darkmatter/query_test.go",
+        "docs/cli-and-troubleshooting.md",
+        "internal/bundle/release_parity_test.go",
+        "internal/manifold/history_anchor.go",
+        "internal/manifold/workspace_inspect.go",
+        "internal/manifold/workspace_inspect_test.go",
+        "internal/server/workspace_handlers_test.go",
+        "scripts/build-release.sh",
+        "tests/engineering/estate.mjs",
+        "tests/engineering/estate.test.mjs",
+        "tests/engineering/lantern-audio-expected.json",
+        "tests/engineering/replay-lantern.mjs",
+        "web/morphogenesis/investigation.test.mjs",
+        "web/morphogenesis/workspace_planar.js",
+        "web/morphogenesis/workspace_substrate.js"
+      ],
       "next_transitions": [
         "Refine plan and declare falsifiable checks"
       ],
       "repo_scope": [
         "root"
       ],
-      "run_id": "branch_01MAMRQQ29BZWZZMZ89XNR6388",
+      "run_id": "branch_01MAMSK4W3SBZ5S2P1BWD1XP2Q",
       "schema_version": "1.1.0",
       "shortcut_risk_signals": [],
-      "task_id": "feat_01mamrnmmvh2mdza",
+      "task_id": "cicd_01mamshmav0w6e05",
       "tool_calls": [],
       "unresolved_assumptions": []
     }

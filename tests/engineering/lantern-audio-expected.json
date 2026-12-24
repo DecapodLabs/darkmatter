@@ -1,0 +1,53 @@
+{
+  "schema_version": "darkmatter.lantern_replay.v1",
+  "fixture": true,
+  "mobile": "lantern-audio/reader-mobile",
+  "decoy": "lantern-studios/reader-mobile",
+  "target": "audio/exporter.mjs",
+  "sample_rate_hz": 48000,
+  "negative_control_rejected": true,
+  "seeds": {
+    "1": {
+      "seed": 1,
+      "digest": "2613fb5ed7af302bbc328aa0f7bbfbf5e8ff23abd3e29269091273458c288155",
+      "reordered_repositories": false,
+      "unrelated_commit_before_C": false,
+      "revisions": {
+        "A": "e3d3a95ff13dfac0a337da7cc8b6acdcf274cab1",
+        "B": "29cdb8500930d75a89b4841f9e565618ca05482b",
+        "C": "23df4edf2ca5d090b55e50b0e17d204c27786f06"
+      },
+      "book_interval_2_to_3_frames": [
+        288000,
+        18000,
+        288000
+      ],
+      "interview_interval_2_to_3_frames": [
+        288000,
+        18000,
+        18000
+      ]
+    },
+    "2": {
+      "seed": 2,
+      "digest": "9de3a2745bcddcfcf39bc2a12620c7a4b8de97fc45df96daa192a1ff56112d6d",
+      "reordered_repositories": true,
+      "unrelated_commit_before_C": true,
+      "revisions": {
+        "A": "e3d3a95ff13dfac0a337da7cc8b6acdcf274cab1",
+        "B": "29cdb8500930d75a89b4841f9e565618ca05482b",
+        "C": "7aa9df2c71255abc5571cc26cb79a603ccfa7600"
+      },
+      "book_interval_2_to_3_frames": [
+        288000,
+        18000,
+        288000
+      ],
+      "interview_interval_2_to_3_frames": [
+        288000,
+        18000,
+        18000
+      ]
+    }
+  }
+}

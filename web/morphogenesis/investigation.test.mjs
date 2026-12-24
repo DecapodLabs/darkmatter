@@ -709,3 +709,285 @@ test('issue #14: navigate B -> C -> B restores exact file, hunk, pane, selection
   const delayedOutcome = await inFlight;
   assert.equal(delayedOutcome.status, 'stale');
 });
+
+test('issue #8: reject swapped responses, identical commit+label across repos, merge parents, root, access revocation, warm cache recheck, and advancing HEAD', async () => {
+  const sha = 'b'.repeat(40);
+  const p1 = '1'.repeat(40);
+  const p2 = '2'.repeat(40);
+  const tree = 'e'.repeat(40);
+  const head2 = 'c'.repeat(40);
+
+  // 1. Two repositories with the SAME commit SHA and SAME display label, differentiated ONLY by stable repo_id.
+  let responseForCall = null;
+  let callCount = 0;
+  let pendingResolve = null;
+  const adapter = {
+    id: 'local_desktop',
+    fetchCommitDiff: async (req) => {
+      callCount++;
+      if (typeof responseForCall === 'function') return responseForCall(req);
+      return responseForCall;
+    },
+  };
+  const store = new WorkspaceStore({ initialRepo: 'repo-alpha', adapter });
+  store.model = {
+    repoKey: 'repo-alpha',
+    repository: 'lantern/shared-label',
+    headSha: sha,
+    contributions: [{ source_rev: sha, parent_sha: p1, parents: [p1, p2], tree_sha: tree }],
+  };
+
+  // Pre-dispatch guards: reject short/ambiguous commit, short parent, non-parent, or bad path BEFORE calling adapter.
+  assert.ok((await store.fetchDiff(sha.slice(0, 8))).error);
+  assert.ok((await store.fetchDiff(sha, { parentSha: p1.slice(0, 8) })).error);
+  assert.ok((await store.fetchDiff(sha, { parentSha: '9'.repeat(40) })).error);
+  assert.ok((await store.fetchDiff(sha, { parentSha: p1, path: '../escape.go' })).error);
+  assert.equal(callCount, 0, 'invalid/ambiguous pre-dispatch requests must not hit adapter');
+
+  // Swapped response from repo-beta with SAME sha and SAME display label 'lantern/shared-label' MUST be rejected before caching.
+  responseForCall = {
+    host: 'local_desktop', repo_id: 'repo-beta', repository: 'lantern/shared-label',
+    sha, tree_sha: tree, parent_sha: p1, parents: [p1, p2], comparison: 'first_parent',
+    offset: 0, path: 'pkg/a.go', total_lines: 4,
+    diff: 'diff --git a/pkg/a.go b/pkg/a.go\n--- a/pkg/a.go\n+++ b/pkg/a.go\n@@ -1,1 +1,1 @@\n-old\n+beta',
+  };
+  const swappedRepo = await store.fetchDiff(sha, { parentSha: p1, treeSha: tree, path: 'pkg/a.go' });
+  assert.ok(swappedRepo.error, 'swapped repo_id with identical commit and display label must be rejected');
+  assert.equal(store.diffCache.size, 0);
+
+  // Swapped host MUST be rejected before caching.
+  responseForCall = { ...responseForCall, repo_id: 'repo-alpha', host: 'remote_host' };
+  const swappedHost = await store.fetchDiff(sha, { parentSha: p1, treeSha: tree, path: 'pkg/a.go' });
+  assert.ok(swappedHost.error, 'swapped host must be rejected');
+  assert.equal(store.diffCache.size, 0);
+
+  // Subsequent correct response for Parent 1 succeeds and caches.
+  responseForCall = {
+    host: 'local_desktop', repo_id: 'repo-alpha', repository: 'lantern/shared-label',
+    sha, tree_sha: tree, parent_sha: p1, parents: [p1, p2], comparison: 'first_parent',
+    offset: 0, path: 'pkg/a.go', total_lines: 6,
+    diff: 'diff --git a/pkg/a.go b/pkg/a.go\n--- a/pkg/a.go\n+++ b/pkg/a.go\n@@ -1,1 +1,1 @@\n-old\n+alpha_p1',
+  };
+  const goodP1 = await store.fetchDiff(sha, { parentSha: p1, treeSha: tree, path: 'pkg/a.go' });
+  assert.equal(goodP1.error, undefined);
+  assert.equal(goodP1.parent_sha, p1);
+  assert.equal(store.diffCache.size, 1);
+
+  // Merge commit Parent 2 MUST succeed with its own distinct patch (not falsely rejected by first-parent index).
+  responseForCall = {
+    host: 'local_desktop', repo_id: 'repo-alpha', repository: 'lantern/shared-label',
+    sha, tree_sha: tree, parent_sha: p2, parents: [p1, p2], comparison: 'selected_parent',
+    offset: 0, path: 'pkg/a.go', total_lines: 6,
+    diff: 'diff --git a/pkg/a.go b/pkg/a.go\n--- a/pkg/a.go\n+++ b/pkg/a.go\n@@ -1,1 +1,1 @@\n-side\n+alpha_p2',
+  };
+  const goodP2 = await store.fetchDiff(sha, { parentSha: p2, treeSha: tree, path: 'pkg/a.go' });
+  assert.equal(goodP2.error, undefined);
+  assert.equal(goodP2.parent_sha, p2);
+  assert.equal(goodP2.comparison, 'selected_parent');
+
+  // Explicit root commit comparison works when commit has no parents, and rejects mismatched parent_sha.
+  const rootSha = '0'.repeat(40);
+  const rootTree = 'd'.repeat(40);
+  responseForCall = {
+    host: 'local_desktop', repo_id: 'repo-alpha', repository: 'lantern/shared-label',
+    sha: rootSha, tree_sha: rootTree, parent_sha: '', parents: [], comparison: 'root',
+    offset: 0, path: '', total_lines: 5,
+    diff: 'diff --git a/init.go b/init.go\n--- /dev/null\n+++ b/init.go\n@@ -0,0 +1,1 @@\n+package init',
+  };
+  const rootOk = await store.fetchDiff(rootSha, { parentSha: '', treeSha: rootTree });
+  assert.equal(rootOk.error, undefined);
+  assert.equal(rootOk.comparison, 'root');
+
+  // Revoking access (account scope change) invalidates warm cache and blocks delayed response from repopulating cache.
+  const delayedResponse = { ...goodP1 };
+  responseForCall = () => new Promise((resolve) => { pendingResolve = () => resolve(delayedResponse); });
+  store.diffCache.clear();
+  const pendingRead = store.fetchDiff(sha, { parentSha: p1, treeSha: tree, path: 'pkg/a.go' });
+  store.setAccountScope('revoked-or-switched-account');
+  pendingResolve();
+  const afterRevoke = await pendingRead;
+  assert.equal(afterRevoke.superseded, true);
+  assert.equal(store.diffCache.size, 0, 'delayed response after access revocation must not repopulate cache');
+
+  // Historical selection remains usable after branch HEAD advances to head2.
+  store.model = {
+    ...store.model,
+    headSha: head2,
+    contributions: [
+      { source_rev: head2, parent_sha: sha, parents: [sha], tree_sha: 'f'.repeat(40) },
+      { source_rev: sha, parent_sha: p1, parents: [p1, p2], tree_sha: tree },
+    ],
+  };
+  responseForCall = goodP1;
+  const historicalStillOk = await store.fetchDiff(sha, { parentSha: p1, treeSha: tree, path: 'pkg/a.go' });
+  assert.equal(historicalStillOk.error, undefined);
+  assert.equal(historicalStillOk.sha, sha);
+  assert.equal(historicalStillOk.parent_sha, p1);
+});
+
+test('issue #9: traverse rows 199-201 in both directions, reject missing continuation and swapped sides, bound cache/requests/cancellation, and zero reads when source disabled', async () => {
+  const sha = '9'.repeat(40);
+  const parent = '8'.repeat(40);
+  const tree = '7'.repeat(40);
+
+  // Build synthetic >200-row diff with split hunk across 199/200/201, long line, blank line, missing final newline, and rename.
+  const diffLines = [
+    'diff --git a/old_name.go b/new_name.go',
+    'similarity index 80%',
+    'rename from old_name.go',
+    'rename to new_name.go',
+    '--- a/old_name.go',
+    '+++ b/new_name.go',
+    '@@ -1,210 +1,210 @@',
+  ];
+  for (let i = 1; i <= 210; i++) {
+    if (i === 198) diffLines.push(' '); // blank context line
+    else if (i === 199) diffLines.push('+' + 'L'.repeat(4096)); // long line at row ~200
+    else if (i === 200) diffLines.push('-old_row_200');
+    else if (i === 201) diffLines.push('+new_row_201');
+    else diffLines.push(' context_' + i);
+  }
+  diffLines.push('\\ No newline at end of file');
+
+  // Compute exact continuation at offset 200.
+  const fullParsed = parseComparison({ diff: diffLines.join('\n') });
+  const page0Text = diffLines.slice(0, 200).join('\n');
+  const page1Text = diffLines.slice(200).join('\n');
+  // Compute old_line / new_line entering row 200 (index 200):
+  let cOld = 1, cNew = 1;
+  for (const ln of diffLines.slice(7, 200)) {
+    if (ln.startsWith(' ') || ln.startsWith('-')) cOld++;
+    if (ln.startsWith(' ') || ln.startsWith('+')) cNew++;
+  }
+
+  // Missing continuation at offset 200 MUST throw / be rejected.
+  assert.throws(
+    () => parseComparison({ offset: 200, diff: page1Text }),
+    /Missing comparison continuation/,
+  );
+
+  // Swapped sides MUST be rejected.
+  assert.throws(
+    () => parseComparison({ diff: 'diff --git a/x b/x\n--- b/x\n+++ a/x\n@@ -1,1 +1,1 @@\n-a\n+b' }),
+    /Swapped comparison file headers/,
+  );
+  assert.throws(
+    () => parseComparison({ diff: '@@ +1,1 -1,1 @@\n-a\n+b' }),
+    /Swapped comparison hunk sides/,
+  );
+
+  // Valid page 0 and page 200 match exact line numbers & rename paths across 199, 200, 201!
+  const p0Rows = parseComparison({ offset: 0, diff: page0Text });
+  const p1Rows = parseComparison({
+    offset: 200,
+    old_line: cOld,
+    new_line: cNew,
+    old_path: 'old_name.go',
+    new_path: 'new_name.go',
+    hunk: '@@ -1,210 +1,210 @@',
+    diff: page1Text,
+  });
+  assert.equal(p0Rows[198].gutter, fullParsed[198].gutter);
+  assert.equal(p0Rows[199].gutter, fullParsed[199].gutter);
+  assert.equal(p1Rows[0].gutter, fullParsed[200].gutter);
+  assert.equal(p1Rows[0].oldPath, 'old_name.go');
+  assert.equal(p1Rows[0].newPath, 'new_name.go');
+  assert.equal(p1Rows[0].hunk, '@@ -1,210 +1,210 @@');
+  assert.equal(p1Rows.at(-1).line, '\\ No newline at end of file');
+  assert.equal(p1Rows.at(-1).gutter, '');
+
+  // Exercise store pagination, cancellation, cache cap (max 8 entries), and rejection of missing continuation / swapped sides.
+  let requests = 0;
+  let abortedSignals = 0;
+  let mode = 'good';
+  const store = new WorkspaceStore({
+    initialRepo: 'repo-large',
+    adapter: {
+      id: 'local_desktop',
+      fetchCommitDiff: async ({ offset, signal }) => {
+        requests++;
+        if (signal) signal.addEventListener('abort', () => { abortedSignals++; });
+        if (mode === 'missing_cont') {
+          return {
+            repo_id: 'repo-large', sha, tree_sha: tree, parent_sha: parent,
+            comparison: 'first_parent', offset, diff: page1Text, total_lines: diffLines.length,
+          };
+        }
+        if (mode === 'swapped_sides') {
+          return {
+            repo_id: 'repo-large', sha, tree_sha: tree, parent_sha: parent,
+            comparison: 'first_parent', offset: 0, diff: '--- b/x\n+++ a/x\n@@ -1,1 +1,1 @@\n-a\n+b', total_lines: 5,
+          };
+        }
+        if (mode === 'slow') {
+          return new Promise((resolve, reject) => {
+            signal?.addEventListener('abort', () => {
+              const err = new Error('aborted'); err.name = 'AbortError'; reject(err);
+            });
+          });
+        }
+        const slice = offset === 0 ? page0Text : page1Text;
+        return {
+          repo_id: 'repo-large', sha, tree_sha: tree, parent_sha: parent,
+          comparison: 'first_parent', offset,
+          next_offset: offset === 0 ? 200 : undefined,
+          truncated: offset === 0,
+          old_line: offset === 0 ? 0 : cOld,
+          new_line: offset === 0 ? 0 : cNew,
+          old_path: offset === 0 ? '' : 'old_name.go',
+          new_path: offset === 0 ? '' : 'new_name.go',
+          hunk: offset === 0 ? '' : '@@ -1,210 +1,210 @@',
+          total_lines: diffLines.length,
+          diff: slice,
+        };
+      },
+    },
+  });
+
+  // Missing continuation and swapped sides rejected by store BEFORE caching.
+  mode = 'missing_cont';
+  assert.ok((await store.fetchDiff(sha, { parentSha: parent, treeSha: tree, offset: 200 })).error);
+  assert.equal(store.diffCache.size, 0);
+
+  mode = 'swapped_sides';
+  assert.ok((await store.fetchDiff(sha, { parentSha: parent, treeSha: tree, offset: 0 })).error);
+  assert.equal(store.diffCache.size, 0);
+
+  // Forward 0 -> 200 -> backward 0 (warm cache hit = 0 extra requests!).
+  mode = 'good';
+  const beforeReqs = requests;
+  const r0 = await store.fetchDiff(sha, { parentSha: parent, treeSha: tree, offset: 0 });
+  const r200 = await store.fetchDiff(sha, { parentSha: parent, treeSha: tree, offset: 200 });
+  const r0Again = await store.fetchDiff(sha, { parentSha: parent, treeSha: tree, offset: 0 });
+  assert.equal(r0.error, undefined);
+  assert.equal(r200.error, undefined);
+  assert.equal(r0Again.diff, r0.diff);
+  assert.equal(requests - beforeReqs, 2, 'returning to cached page 0 must not issue an extra request');
+
+  // Cancellation on rapid page switch via AbortController.
+  mode = 'slow';
+  const ac = new AbortController();
+  const slowReq = store.fetchDiff(sha, { parentSha: parent, treeSha: tree, offset: 400, signal: ac.signal });
+  ac.abort();
+  const cancelled = await slowReq;
+  assert.equal(cancelled.superseded, true);
+  assert.ok(abortedSignals >= 1);
+
+  // Cache stays bounded to <= 8 entries even across 12 distinct pages (constant 200-row page size).
+  mode = 'good';
+  for (let i = 0; i < 12; i++) {
+    const off = i * 200;
+    await store.fetchDiff(sha, { parentSha: parent, treeSha: tree, offset: off });
+  }
+  assert.ok(store.diffCache.size <= 8, 'diffCache must remain bounded to <= 8 pages');
+
+  // Source-disabled (sourceFree) view MUST make ZERO patch requests.
+  let disabledCalls = 0;
+  const disabledStore = new WorkspaceStore({
+    initialRepo: 'repo-disabled',
+    adapter: { sourceFree: true, fetchCommitDiff: async () => { disabledCalls++; return {}; } },
+  });
+  const blocked = await disabledStore.fetchDiff(sha, { parentSha: parent, treeSha: tree, offset: 0 });
+  assert.ok(blocked.error);
+  assert.equal(disabledCalls, 0);
+});

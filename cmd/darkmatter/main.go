@@ -102,6 +102,8 @@ func runWithIO(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 			return runAmnionSubcommand(args[1:], stdin, stdout, stderr)
 		case "tui":
 			return runTUISubcommand(args[1:], stdin, stdout, stderr)
+		case "query":
+			return runQuerySubcommand(args[1:], stdout, stderr)
 		}
 	}
 

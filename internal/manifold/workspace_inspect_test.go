@@ -4,6 +4,8 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"os"
+	"path/filepath"
 	"strconv"
 	"strings"
 	"testing"
@@ -355,5 +357,212 @@ func TestImportTargetBeyondSymbolPreview(t *testing.T) {
 	}
 	if len(found) != 2 || !found["src/Book.mjs"] || !found["src/Interview.mjs"] {
 		t.Fatalf("import links: %v", found)
+	}
+}
+
+func TestDiffIdentityAbbreviationMergeAndRoot8(t *testing.T) {
+	dir := initTempGitRepo(t)
+	ctx := context.Background()
+
+	writeAnchorTestFile(t, dir, "pkg/target.go", "package pkg\n\nfunc Value() int { return 1 }\n")
+	cRoot := commitAll(t, dir, "root commit")
+
+	runGitCmd(t, dir, "checkout", "-b", "side")
+	writeAnchorTestFile(t, dir, "pkg/side.go", "package pkg\n\nfunc Side() int { return 2 }\n")
+	cSide := commitAll(t, dir, "side commit")
+
+	runGitCmd(t, dir, "checkout", "main")
+	writeAnchorTestFile(t, dir, "pkg/target.go", "package pkg\n\nfunc Value() int { return 3 }\n")
+	cMain := commitAll(t, dir, "main update")
+
+	runGitCmd(t, dir, "merge", "--no-ff", "side", "-m", "merge side into main")
+	cMerge := strings.TrimSpace(runGitCmd(t, dir, "rev-parse", "HEAD"))
+
+	// Root commit reports explicit root comparison and rejects non-existent parent.
+	rootDiff, err := ReadWorkspaceDiffPageWithParent(ctx, dir, cRoot[:10], "", "", 0)
+	if err != nil || rootDiff.SHA != cRoot || rootDiff.Comparison != "root" || rootDiff.ParentSHA != "" {
+		t.Fatalf("root diff mismatch: err=%v resp=%+v", err, rootDiff)
+	}
+	if _, err := ReadWorkspaceDiffPageWithParent(ctx, dir, cRoot, cMain, "", 0); !errors.Is(err, ErrWorkspaceNotFound) {
+		t.Fatalf("expected ErrWorkspaceNotFound for parent on root commit, got %v", err)
+	}
+
+	// Merge commit resolves unique abbreviated commit & parent SHAs cleanly for both parents.
+	p1Diff, err := ReadWorkspaceDiffPageWithParent(ctx, dir, cMerge[:10], cMain[:10], "", 0)
+	if err != nil || p1Diff.SHA != cMerge || p1Diff.ParentSHA != cMain || p1Diff.Comparison != "first_parent" {
+		t.Fatalf("merge p1 diff mismatch: err=%v resp=%+v", err, p1Diff)
+	}
+	if !strings.Contains(p1Diff.Diff, "pkg/side.go") {
+		t.Fatalf("expected p1 diff to show side.go, got:\n%s", p1Diff.Diff)
+	}
+
+	p2Diff, err := ReadWorkspaceDiffPageWithParent(ctx, dir, cMerge[:10], cSide[:10], "", 0)
+	if err != nil || p2Diff.SHA != cMerge || p2Diff.ParentSHA != cSide || p2Diff.Comparison != "selected_parent" {
+		t.Fatalf("merge p2 diff mismatch: err=%v resp=%+v", err, p2Diff)
+	}
+	if !strings.Contains(p2Diff.Diff, "return 3") {
+		t.Fatalf("expected p2 diff to show main's target.go change, got:\n%s", p2Diff.Diff)
+	}
+
+	// Ambiguous abbreviation on either sha or parent MUST fail with ErrWorkspaceAmbiguousRevision.
+	ambPrefix := cMerge[:8]
+	fakeTail := strings.Repeat("f", 32)
+	if cMerge[8:] == fakeTail {
+		fakeTail = strings.Repeat("0", 32)
+	}
+	ambObjPath := filepath.Join(dir, ".git", "objects", ambPrefix[:2], ambPrefix[2:]+fakeTail)
+	if err := os.MkdirAll(filepath.Dir(ambObjPath), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(ambObjPath, []byte("ambiguous"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := ReadWorkspaceDiffPageWithParent(ctx, dir, ambPrefix, "", "", 0); !errors.Is(err, ErrWorkspaceAmbiguousRevision) {
+		t.Fatalf("expected ErrWorkspaceAmbiguousRevision for ambiguous sha %q, got %v", ambPrefix, err)
+	}
+
+	// Ambiguous parent abbreviation also returns ErrWorkspaceAmbiguousRevision.
+	parentAmb := cSide[:8]
+	parentTail := strings.Repeat("e", 32)
+	if cSide[8:] == parentTail {
+		parentTail = strings.Repeat("1", 32)
+	}
+	parentAmbPath := filepath.Join(dir, ".git", "objects", parentAmb[:2], parentAmb[2:]+parentTail)
+	if err := os.MkdirAll(filepath.Dir(parentAmbPath), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(parentAmbPath, []byte("ambiguous"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := ReadWorkspaceDiffPageWithParent(ctx, dir, cMerge, parentAmb, "", 0); !errors.Is(err, ErrWorkspaceAmbiguousRevision) {
+		t.Fatalf("expected ErrWorkspaceAmbiguousRevision for ambiguous parent %q, got %v", parentAmb, err)
+	}
+}
+
+func TestDiffPagination200BoundarySplitHunkRenameNoNewlineAndLongLines9(t *testing.T) {
+	dir := initTempGitRepo(t)
+	ctx := context.Background()
+
+	// Create base files: an early large file, a rename candidate, and a small target file without trailing newline.
+	var baseLarge strings.Builder
+	for i := 1; i <= 215; i++ {
+		if i%17 == 0 {
+			baseLarge.WriteString("\n") // blank line
+		} else {
+			baseLarge.WriteString("old_line_" + strconv.Itoa(i) + "\n")
+		}
+	}
+	renameBase := "package m\n\n// Shared header lines for deterministic Git rename detection.\n" + strings.Repeat("const pad = 1\n", 12)
+	writeAnchorTestFile(t, dir, "a_large.txt", baseLarge.String())
+	writeAnchorTestFile(t, dir, "m_before.go", renameBase+"func OldName() string { return \"before\" }\n")
+	writeAnchorTestFile(t, dir, "z_target.go", "package z\n\nconst Mode = \"old\"") // missing final newline
+	baseSHA := commitAll(t, dir, "base")
+
+	// Modify a_large.txt across >200 rows (including long line > 8 KiB, blank lines, split hunk across 199/200/201),
+	// rename + edit m_before.go -> m_after.go, and edit z_target.go without trailing newline.
+	var nextLarge strings.Builder
+	longLine := "long_" + strings.Repeat("L", 9000)
+	for i := 1; i <= 215; i++ {
+		if i == 195 {
+			nextLarge.WriteString(longLine + "\n")
+		} else if i%17 == 0 {
+			nextLarge.WriteString("\n")
+		} else {
+			nextLarge.WriteString("new_line_" + strconv.Itoa(i) + "\n")
+		}
+	}
+	writeAnchorTestFile(t, dir, "a_large.txt", nextLarge.String())
+	runGitCmd(t, dir, "mv", "m_before.go", "m_after.go")
+	writeAnchorTestFile(t, dir, "m_after.go", renameBase+"func OldName() string { return \"after\" }\n")
+	writeAnchorTestFile(t, dir, "z_target.go", "package z\n\nconst Mode = \"new\"") // still missing final newline
+	nextSHA := commitAll(t, dir, "large change before small target")
+
+	// Ground-truth full git diff-tree patch for exact coordinate comparison.
+	rawGitDiff := strings.TrimSuffix(runGitCmd(t, dir, "-c", "core.quotePath=false", "diff-tree", "--root", "--no-commit-id", "-r", "--find-renames", "--unified=2", "--patch", "--no-ext-diff", "--no-textconv", "--no-color", baseSHA, nextSHA), "\n")
+	gitLines := strings.Split(rawGitDiff, "\n")
+
+	// Traverse page 0 -> page 200 -> page 400 -> page 200 -> page 0 (both directions!).
+	p0, err := ReadWorkspaceDiffPage(ctx, dir, nextSHA, "", 0)
+	if err != nil {
+		t.Fatalf("page 0: %v", err)
+	}
+	if !p0.Truncated || p0.NextOffset == nil || *p0.NextOffset != 200 {
+		t.Fatalf("expected truncated page 0 with next_offset=200, got truncated=%v next=%v", p0.Truncated, p0.NextOffset)
+	}
+	p0Lines := strings.Split(p0.Diff, "\n")
+	if len(p0Lines) != 200 {
+		t.Fatalf("expected 200 lines on page 0, got %d", len(p0Lines))
+	}
+
+	p200, err := ReadWorkspaceDiffPage(ctx, dir, nextSHA, "", 200)
+	if err != nil {
+		t.Fatalf("page 200: %v", err)
+	}
+	if p200.OldPath != "a_large.txt" || p200.NewPath != "a_large.txt" {
+		t.Fatalf("page 200 lost split-hunk paths: old=%q new=%q", p200.OldPath, p200.NewPath)
+	}
+	if p200.OldLine <= 0 && p200.NewLine <= 0 {
+		t.Fatalf("page 200 lost line coordinates: old=%d new=%d", p200.OldLine, p200.NewLine)
+	}
+	if !strings.HasPrefix(p200.Hunk, "@@ ") {
+		t.Fatalf("page 200 lost split-hunk header continuation: hunk=%q", p200.Hunk)
+	}
+	p200Lines := strings.Split(p200.Diff, "\n")
+
+	// Verify exact row continuity at 199 (index 198), 200 (index 199), and 201 (index 200) against Git.
+	if p0Lines[198] != gitLines[198] || p0Lines[199] != gitLines[199] || p200Lines[0] != gitLines[200] {
+		t.Fatalf("rows 199/200/201 diverged from git:\n199: %q vs %q\n200: %q vs %q\n201: %q vs %q",
+			p0Lines[198], gitLines[198], p0Lines[199], gitLines[199], p200Lines[0], gitLines[200])
+	}
+
+	// Traverse remaining pages forward, then backward to page 0, collecting all lines and verifying 100% identity with Git.
+	var reassembled []string
+	for off := 0; off < p0.TotalLines; off += 200 {
+		pg, pgErr := ReadWorkspaceDiffPage(ctx, dir, nextSHA, "", off)
+		if pgErr != nil {
+			t.Fatalf("forward page %d: %v", off, pgErr)
+		}
+		reassembled = append(reassembled, strings.Split(pg.Diff, "\n")...)
+	}
+	if strings.Join(reassembled, "\n") != rawGitDiff {
+		t.Fatalf("reassembled paged diff did not match git ground truth (len %d vs %d)", len(reassembled), len(gitLines))
+	}
+	// Verify long line, blank line, missing final newline, rename, and z_target all survived intact.
+	fullJoined := strings.Join(reassembled, "\n")
+	for _, needle := range []string{longLine, "\\ No newline at end of file", "rename from m_before.go", "rename to m_after.go", "const Mode = \"new\""} {
+		if !strings.Contains(fullJoined, needle) {
+			t.Fatalf("reassembled diff missing expected content %q", needle[:minInt(len(needle), 40)])
+		}
+	}
+
+	// Traverse backward (200 -> 0) and confirm identical deterministic results.
+	p0Back, err := ReadWorkspaceDiffPage(ctx, dir, nextSHA, "", 0)
+	if err != nil || p0Back.Diff != p0.Diff {
+		t.Fatalf("backward return to page 0 diverged: err=%v", err)
+	}
+
+	// Direct focus on the small target file past the early 200+ row file succeeds in one page.
+	targetDiff, err := ReadWorkspaceDiffPage(ctx, dir, nextSHA, "z_target.go", 0)
+	if err != nil || targetDiff.Truncated || !strings.Contains(targetDiff.Diff, "const Mode = \"old\"") || !strings.Contains(targetDiff.Diff, "const Mode = \"new\"") {
+		t.Fatalf("focused z_target.go diff failed: err=%v resp=%+v", err, targetDiff)
+	}
+
+	// Direct focus on renamed file from EITHER old or new path preserves both sides.
+	for _, rp := range []string{"m_before.go", "m_after.go"} {
+		rd, rErr := ReadWorkspaceDiffPage(ctx, dir, nextSHA, rp, 0)
+		if rErr != nil || !strings.Contains(rd.Diff, "rename from m_before.go") || !strings.Contains(rd.Diff, "rename to m_after.go") {
+			t.Fatalf("focused rename %q lost sides: err=%v diff=%s", rp, rErr, rd.Diff)
+		}
+	}
+
+	// Unsupported binary/non-UTF-8 patch reports explicit Limit instead of corrupting output.
+	writeAnchorTestFile(t, dir, "bad_utf8.txt", string([]byte{0xff, 0xfe, 0x00, 0x80, '\n'}))
+	badSHA := commitAll(t, dir, "non-utf8 content")
+	badDiff, err := ReadWorkspaceDiffPage(ctx, dir, badSHA, "", 0)
+	if err != nil {
+		t.Fatalf("non-utf8 diff returned hard error instead of explicit limit/binary handling: %v", err)
+	}
+	if badDiff.Limit == "" && !strings.Contains(badDiff.Diff, "Binary files") {
+		t.Fatalf("expected explicit unsupported/binary indication, got %+v", badDiff)
 	}
 }

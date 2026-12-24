@@ -1,5 +1,13 @@
 # Intent
 
+## Wave 1 Reliability, Packaging Parity, Offline CLI Query & Reproducible Fixtures (#112, #20, #2, #8, #9)
+
+- **Homebrew packaging parity & archive verification (#112):** `scripts/build-release.sh` supports standalone `--verify-archive <tarball> [--manifest <path>]` verification alongside `darwin/arm64` packaging of `darkmatter`, `Darkmatter.app/`, `THIRD_PARTY_NOTICES.md`, `LICENSE`, `SHA256SUMS`, and `release-manifest.json` (`darkmatter.release.v1` enriched with `homebrew_formula_parity`, `qualified_surfaces`, `lifecycle`, and `tar_list_sha256`), failing closed on missing Homebrew entries, SHA mismatches, or unqualified external terminal/browser binaries.
+- **Read-only local CLI query (`darkmatter query`, #20):** Exposes repository and synthetic fixture observations to terminal users and scripts via deterministic machine-readable JSON (`darkmatter.local_query.v1`) on `stdout` with all diagnostics separated onto `stderr`, explicit repository and revision resolution, bounded collections (`--limit 1..200`), and meaningful exit codes (`0`/`1`/`2`/`3`/`4`/`5`). Works offline on plain Git checkouts without `.decapod/data/decapod.db` (`missing` vs `incomplete` vs `complete` evidence), makes zero network requests even when signed in with GitHub, leaves checkouts byte-for-byte unchanged, and fails closed (exit `5`, zero project data) when `--require-session` is invoked on a fresh unauthenticated session.
+- **Reproducible Lantern Audio regression (`tests/engineering/replay-lantern.mjs`, #2):** Publishes an independently derived expected-results manifest (`tests/engineering/lantern-audio-expected.json`), explicitly classifies `measured_playback`, `static_imports`, and `deployment_references` with `fixture: true`, and documents one zero-network reset-and-replay command exercising seeds `1` and `2` (reordered repositories + unrelated commit), the 48 kHz impulse oracle (`288,000 / 18,000 / 288,000` book frames; `18,000` interview frame at C), and a wrong-pause-rule negative control.
+- **Patch identity & merge-parent guards (#8):** Preserves `ErrWorkspaceAmbiguousRevision` (HTTP `409 ambiguous_revision`) across commit and parent abbreviation resolution in `internal/manifold/history_anchor.go` and `internal/manifold/workspace_inspect.go`, binds host, stable `repo_id`, account scope, full commit, tree, explicit root or merge parent, path, and page before dispatch and on cache reuse in `WorkspaceStore.fetchDiff`, fixes merge second-parent comparisons, rejects swapped responses before caching/rendering/citation/Custody, and keeps valid historical selections usable after branch `HEAD` advances.
+- **Paged diff continuation beyond 200 rows (#9):** Propagates `hunk`, `next_offset`, `old_line`, `new_line`, `old_path`, `new_path`, and `rename from`/`rename to` paths across 200-row boundaries in `ReadWorkspaceDiffPageWithParent`, rejects missing continuation metadata and swapped sides (`--- b/`, `+++ a/`, `@@ +... -... @@`) in `parseComparison` and `fetchDiff`, surfaces visible rename badges, file-focus pills, row ranges, and copyable identity citations in `renderDiffContent`, enforces zero patch reads when source is disabled, and bounds cache memory (`<= 8` pages) and request cancellation without increasing the 200-row page limit.
+
 ## Repository-Scoped Source Read Diagnostics & Pinned Source Recovery (#135)
 
 - **Truthful classification & redacted diagnostics (`internal/server/source_diagnostics.go`, `internal/server/workspace_handlers.go`, `internal/server/codebase_handlers.go`, `internal/server/sdlc_handlers.go`, `internal/server/server.go`, `internal/sdlc/connectors/registry.go`):** Diagnoses repository-scoped source reads (tree/file, revision comparison, component detail, and GitHub Actions where supported) across local and hosted remote-view paths. Captures redacted request class, selected repo/ref, resource, HTTP status, and `X-Darkmatter-Correlation-Id`, distinguishing `unavailable`, `inaccessible`, `not_found`, `invalid_input`, and `partial` without leaking private resource existence (`existence_redacted: true` on hosted `401`/`403`) or misattributing HTTP `404`/`422` to forge outages or unconfigured credentials.
@@ -148,7 +156,7 @@ Transitions `web/darkmatter-ui.test.mjs` to admit the unified `Enable Darkmatter
 
 ## Codebase Contract Snapshot
 
-- Tracked significant codebase files: 397 across `.github/` (1), `README.md/` (1), `cmd/` (3), `desktop/` (1), `go.mod/` (1), `go.sum/` (1), `internal/` (298), `scripts/` (1), `tests/` (2), `web/` (88)
+- Tracked significant codebase files: 399 across `.github/` (1), `README.md/` (1), `cmd/` (5), `desktop/` (1), `go.mod/` (1), `go.sum/` (1), `internal/` (298), `scripts/` (1), `tests/` (2), `web/` (88)
 - Core modules: 0 | Workflows: 1 | Integration targets: 0
 <!-- decapod:codebase-contract:end -->
 
@@ -156,8 +164,8 @@ Transitions `web/darkmatter-ui.test.mjs` to admit the unified `Enable Darkmatter
 
 ## Codebase Attestation
 
-- Repository signal fingerprint: `b5b2ddbdb34f55095b14dc11a7e42a6482e4c029d951722d0c21dacc2c65116d`
-- Significant implementation surfaces: `.github/` (1 files), `README.md/` (1 files), `cmd/` (3 files), `desktop/` (1 files), `go.mod/` (1 files), `go.sum/` (1 files), `internal/` (298 files), `scripts/` (1 files), `tests/` (2 files), `web/` (88 files)
+- Repository signal fingerprint: `00c724abf4ea2309c05b0498560c2f1a0472dc5d8f50217047e7fe44b6c314d4`
+- Significant implementation surfaces: `.github/` (1 files), `README.md/` (1 files), `cmd/` (5 files), `desktop/` (1 files), `go.mod/` (1 files), `go.sum/` (1 files), `internal/` (298 files), `scripts/` (1 files), `tests/` (2 files), `web/` (88 files)
 - Refreshed from the current codebase by `decapod rpc --op specs.refresh`
 <!-- decapod:codebase-attestation:end -->
 

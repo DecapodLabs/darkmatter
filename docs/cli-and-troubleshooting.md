@@ -40,6 +40,47 @@ Open the read-only terminal workspace. Accepts at most one source flag (`--repo 
 - `--once` — Render a single deterministic frame to stdout and exit.
 - `--width <n>` / `--height <n>` — Override terminal dimensions for deterministic rendering.
 
+### `darkmatter query [flags]`
+Run a strictly read-only local repository or fixture observation query with deterministic machine-readable JSON (`darkmatter.local_query.v1`) on `stdout` and all diagnostics/warnings separated onto `stderr`. Works offline even on plain Git checkouts without `.decapod/data/decapod.db`, makes zero network requests, and never modifies the checkout.
+
+- `--repo <path>` — Local Git checkout to inspect (mutually exclusive with `--fixture`).
+- `--fixture` — Query the built-in synthetic demonstration fixture (explicitly marked `"fixture": true`).
+- `--rev <sha>` — Explicit Git revision (defaults to accepted default-branch `HEAD`; resolves to full 40-hex commit and tree SHAs).
+- `--view <name>` — Observation slice: `summary`, `components`, `dependencies`, `governance`, `proofs`, or `all` (default `all`).
+- `--component <id>` — Filter to one exact component ID.
+- `--limit <n>` — Bound each returned collection (`1..200`, default `50`), reporting exact totals and truncation flags.
+- `--require-session` — Require a valid local GitHub sign-in session (`--session-file` / `DARKMATTER_CLOUD_SESSION_FILE`). Fresh unauthenticated sessions exit with code `5` and emit zero project data.
+
+**Exit codes:** `0` success, `1` read error, `2` invalid flags/path/revision syntax, `3` ambiguous revision abbreviation, `4` revision or component not found, `5` unauthenticated session (`--require-session`).
+
+```bash
+# Offline query on a checkout with or without .decapod/
+darkmatter query --repo /path/to/repo --rev HEAD --limit 50
+
+# Synthetic fixture query (structured JSON on stdout, fixture notice on stderr)
+darkmatter query --fixture --view proofs --limit 20
+```
+
+---
+
+## Reproducible Fixtures & Release Parity Verification
+
+### Lantern Audio Deterministic Reset & Replay (Fixture)
+Replay the zero-network synthetic Lantern Audio download-pause regression from a clean disposable checkout (seeds `1` and `2`, including reordered inputs, an unrelated commit, an independent 48 kHz impulse oracle, and a wrong-pause-rule negative control) and verify against the independently derived expected-results manifest (`tests/engineering/lantern-audio-expected.json`):
+
+```bash
+node tests/engineering/replay-lantern.mjs
+```
+
+All fixture records remain explicitly marked (`"fixture": true`) and separate measured 48 kHz impulse playback from static imports and deployment references.
+
+### Release Archive Homebrew Parity Verification
+Verify any built release tarball and `release-manifest.json` (`darkmatter.release.v1`) against `Formula/darkmatter.rb` expectations (`darkmatter`, `Darkmatter.app/`, `THIRD_PARTY_NOTICES.md`, `LICENSE`, and zero unqualified stray binaries):
+
+```bash
+scripts/build-release.sh --verify-archive dist/darkmatter_<ver>_darwin_arm64.tar.gz --manifest dist/release-manifest.json --os darwin
+```
+
 ---
 
 ## Troubleshooting
