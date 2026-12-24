@@ -116,6 +116,11 @@
       "id": "pro-funnel-desktop-implementation",
       "summary": "Unify desktop GitHub cloudaccount entitlement/billing/init-backend, add purchase-first focus-preserving live USD Settings Pro planner with promo suppression, scrub /signup/ fallbacks and jargon, refresh docs and living specs.",
       "input_digest": "sha256:240836c0784769433841c0711d54b29502ccd1d5ffdcab2033a32eef8ad86f19"
+    },
+    {
+      "id": "pro-funnel-spec-reviews",
+      "summary": "Bind current-content living spec reviews for publication readiness.",
+      "input_digest": "sha256:4630a5593cd51729eb03ecbefb017b189a7ff29db39130f4472b3bce4b444864"
     }
   ],
   "intents": {
@@ -155,6 +160,40 @@
         "decapod validate"
       ],
       "schema_version": "1.1.0",
+      "spec_reviews": [
+        {
+          "disposition": "updated",
+          "path": ".decapod/managed/specs/ARCHITECTURE.md",
+          "reason": "Documented cloudaccount entitlement/billing bridge in internal/cloudaccount and internal/server/cloud_connect.go plus in-place syncProPlannerLiveUI in web/morphogenesis/workspace_shell.js.",
+          "reviewed_code_fingerprint": "66b88fa59094e7e1b866003c6eddc2d65d3748570fedca63deae3ce9acd84340",
+          "reviewed_diff_fingerprint": "67b22f177ed10314da5d8d7f0a4a8b23b56ccf1a0c7afc25fc8d9e1415f7c564",
+          "spec_material_hash": "3ef71ee99847d2d723e61a40e84084be8b0b92c5a808515aa3d8ac8d88ae19b0"
+        },
+        {
+          "disposition": "updated",
+          "path": ".decapod/managed/specs/INTERFACES.md",
+          "reason": "Documented purchase_contract=darkmatter_pro URL contract, calculateDarkmatterProEstimate, shouldShowLocalProDiscovery promo suppression flags, and bridged /api/v1/cloud/* HTTP/Go interfaces.",
+          "reviewed_code_fingerprint": "66b88fa59094e7e1b866003c6eddc2d65d3748570fedca63deae3ce9acd84340",
+          "reviewed_diff_fingerprint": "67b22f177ed10314da5d8d7f0a4a8b23b56ccf1a0c7afc25fc8d9e1415f7c564",
+          "spec_material_hash": "f186a0ba29365542944a269ec10a794480416ea6caccf163d572058705d66d65"
+        },
+        {
+          "disposition": "unchanged_with_reason",
+          "path": ".decapod/managed/specs/OPERATIONS.md",
+          "reason": "No runtime operations, deployment, or release packaging changes outside desktop Pro funnel and auth unification.",
+          "reviewed_code_fingerprint": "66b88fa59094e7e1b866003c6eddc2d65d3748570fedca63deae3ce9acd84340",
+          "reviewed_diff_fingerprint": "67b22f177ed10314da5d8d7f0a4a8b23b56ccf1a0c7afc25fc8d9e1415f7c564",
+          "spec_material_hash": "6f89d684a8d3b192c65c7376a33952dc5dd98ccbfd697699187007c2483e0203"
+        },
+        {
+          "disposition": "updated",
+          "path": ".decapod/managed/specs/SECURITY.md",
+          "reason": "Documented fail-closed entitlement verification, --read-only init-backend denial, --air-gap zero-egress guarantee, pinned API failover origin validation, and strict portal URL allowlisting.",
+          "reviewed_code_fingerprint": "66b88fa59094e7e1b866003c6eddc2d65d3748570fedca63deae3ce9acd84340",
+          "reviewed_diff_fingerprint": "67b22f177ed10314da5d8d7f0a4a8b23b56ccf1a0c7afc25fc8d9e1415f7c564",
+          "spec_material_hash": "63a18b668321eb3c0c06650b8f789ccb243ba4854201116d8bc2521b84badffe"
+        }
+      ],
       "state": "APPROVED",
       "stop_conditions": [],
       "title": "Optimize Darkmatter Pro commercial funnel in desktop client for purchase-first checkout, auth unification, and zero-jargon UX",
@@ -163,7 +202,7 @@
       ],
       "unknowns": [],
       "unresolved_contradictions": [],
-      "updated_at": "1798154909Z"
+      "updated_at": "1798155872Z"
     },
     "trajectory": {
       "active_boundaries": [
