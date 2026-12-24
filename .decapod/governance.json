@@ -54,6 +54,11 @@
       "id": "inquiry",
       "summary": "Bind read-only answers to selected evidence and report local Source errors without disclosure",
       "input_digest": "sha256:4809e2dce57908d1c5f57e7b13ff892f44f22cbdd65565c60aaa4b9e5bd85ba8"
+    },
+    {
+      "id": "specs-review",
+      "summary": "Review interfaces, architecture and read-only boundaries for the candidate",
+      "input_digest": "sha256:7e4b551e0a47a6de4e524c095fd41d9fb25ecc9fe29b68dff489206e64dd597f"
     }
   ],
   "intents": {
@@ -93,6 +98,32 @@
         "decapod validate"
       ],
       "schema_version": "1.1.0",
+      "spec_reviews": [
+        {
+          "disposition": "unchanged_with_reason",
+          "path": ".decapod/managed/specs/ARCHITECTURE.md",
+          "reason": "Current local HTTP adapter, planar reader and workspace inquiry routing remain the sole owners. No new source stores or transport introduced.",
+          "reviewed_code_fingerprint": "a13b87bf43b5ed25147581f18d1f181fef70ac558e66c2c5e6e29198e864ce19",
+          "reviewed_diff_fingerprint": "a3fa8d6ebb49ed2781f3090cd0e133f1fbcf632636f05636833f0b5527cf81a6",
+          "spec_material_hash": "18ee68ea352f3cfa2c0f909a9dbf150d6ca5589cd4d9b06794405219ad81ba93"
+        },
+        {
+          "disposition": "updated",
+          "path": ".decapod/managed/specs/INTERFACES.md",
+          "reason": "Read-only investigation recovery documents the Source adapter error results and selection-specific workspace inquiries.",
+          "reviewed_code_fingerprint": "a13b87bf43b5ed25147581f18d1f181fef70ac558e66c2c5e6e29198e864ce19",
+          "reviewed_diff_fingerprint": "a3fa8d6ebb49ed2781f3090cd0e133f1fbcf632636f05636833f0b5527cf81a6",
+          "spec_material_hash": "d0d57de399d46426be845593d739df47b4cce32497bf96fd99b8ca933c1dfbee"
+        },
+        {
+          "disposition": "unchanged_with_reason",
+          "path": ".decapod/managed/specs/SECURITY.md",
+          "reason": "Existing read-only grant and selection checks remain in place. Source exceptions exclude response bodies, access failures cannot retain stale content, and the new observation paths dispatch no work.",
+          "reviewed_code_fingerprint": "a13b87bf43b5ed25147581f18d1f181fef70ac558e66c2c5e6e29198e864ce19",
+          "reviewed_diff_fingerprint": "a3fa8d6ebb49ed2781f3090cd0e133f1fbcf632636f05636833f0b5527cf81a6",
+          "spec_material_hash": "9d5a49bd6f6c23293e1e57fa52630f060b9e85996e5e87a1bdc49951cc1badd8"
+        }
+      ],
       "state": "APPROVED",
       "stop_conditions": [],
       "title": "Evidence-bound reads",
@@ -101,7 +132,7 @@
       ],
       "unknowns": [],
       "unresolved_contradictions": [],
-      "updated_at": "1798086492Z"
+      "updated_at": "1798086716Z"
     },
     "trajectory": {
       "active_boundaries": [
