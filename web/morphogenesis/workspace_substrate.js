@@ -5000,12 +5000,278 @@ function executionInputs(milestones, scope, decision) {
   return {checks, checks_status:status, checks_limits:limits};
 }
 
+export const SOURCE_READ_CLASSIFICATIONS = Object.freeze([
+  'unavailable',
+  'inaccessible',
+  'not_found',
+  'invalid_input',
+  'partial',
+]);
+
+let _sourceDiagFallbackSeq = 0;
+
+function redactSourceDiagToken(raw, maxLen = 128) {
+  let s = String(raw ?? '').trim();
+  if (!s) return '';
+  s = s.replace(/Bearer\s+[A-Za-z0-9._~+/=-]+/gi, 'Bearer [REDACTED]');
+  s = s.replace(/(?:ghp|gho|ghu|ghs|ghr|github_pat)_[A-Za-z0-9_]+/g, '[REDACTED]');
+  s = s.replace(/([?&](?:token|access_token|api_key|key|secret|password)=)[^&#\s]+/gi, '$1[REDACTED]');
+  if (s.includes('..') || s.startsWith('/') || s.startsWith('\\') || /[\x00\r\n]/.test(s)) {
+    return '[redacted]';
+  }
+  return s.length > maxLen ? s.slice(0, maxLen) : s;
+}
+
+function nextClientCorrelationId() {
+  _sourceDiagFallbackSeq += 1;
+  return `dm-src-cli-${String(_sourceDiagFallbackSeq).padStart(4, '0')}`;
+}
+
+export function classifySourceReadError(errOrPayload, context = {}) {
+  const ctx = context && typeof context === 'object' ? context : {};
+  const payload = errOrPayload && typeof errOrPayload === 'object' ? errOrPayload : {};
+  const serverDiag = payload.diagnostic && typeof payload.diagnostic === 'object' ? payload.diagnostic : null;
+
+  const status = Number(payload.status ?? serverDiag?.http_status ?? 0) || 0;
+  const code = String(payload.code ?? (typeof payload.error === 'string' && /^[a-z0-9_]+$/.test(payload.error) ? payload.error : '') ?? '').toLowerCase();
+  const rawMessage = String(payload.message ?? (typeof payload.error === 'string' ? payload.error : '') ?? '').trim();
+  const pathMode = ctx.pathMode === 'hosted' ? 'hosted' : 'local';
+  const requestClass = String(serverDiag?.request_class || ctx.requestClass || 'source_file');
+  const correlationId = redactSourceDiagToken(
+    serverDiag?.correlation_id || payload.correlationId || payload.correlation_id || ctx.correlationId || nextClientCorrelationId(),
+    64,
+  );
+  const isTimeout = Boolean(
+    status === 408
+    || status === 504
+    || code === 'source_read_timeout'
+    || code === 'timeout'
+    || payload.code === 'ETIMEDOUT'
+    || (payload.name === 'TimeoutError')
+    || /\b(timed?\s*out|deadline exceeded)\b/i.test(rawMessage)
+  );
+  const isRateLimited = status === 429 || code === 'rate_limited';
+  const isInaccessible = status === 401
+    || status === 403
+    || [
+      'unauthorized',
+      'forbidden',
+      'repository_forbidden',
+      'missing_token',
+      'invalid_token',
+      'token_revoked',
+      'auth_expired',
+      'permission_denied',
+      'remote_view_unauthorized',
+      'remote_view_forbidden',
+      'sensitive_path_excluded',
+    ].includes(code);
+  const isInvalidInput = status === 400
+    || status === 409
+    || status === 422
+    || code.startsWith('invalid_')
+    || code.startsWith('unprocessable_')
+    || code === 'ambiguous_revision'
+    || code === 'path_not_a_file'
+    || code === 'path_not_a_tree';
+  const isNotFound = status === 404 && !code.includes('unavailable');
+  const isPartial = Boolean(payload.partial === true || code === 'partial_observation' || serverDiag?.classification === 'partial');
+
+  let classification = 'unavailable';
+  let retryable = false;
+  let autoRetryEligible = false;
+  let recoveryAction = 'return_to_pinned';
+  let existenceRedacted = Boolean(serverDiag?.existence_redacted);
+  let reasonCode = code || 'source_read_failed';
+  let message = '';
+
+  if (isInaccessible) {
+    classification = 'inaccessible';
+    retryable = false;
+    autoRetryEligible = false;
+    recoveryAction = 'recover_access';
+    existenceRedacted = true;
+    reasonCode = status === 401 ? 'auth_revoked' : 'access_denied';
+    message = 'Access to the selected source is not authorized or was revoked. Your pinned location is preserved; authorize explicitly to retry.';
+  } else if (isInvalidInput) {
+    classification = 'invalid_input';
+    retryable = false;
+    autoRetryEligible = false;
+    recoveryAction = 'inspect_pinned_target';
+    reasonCode = code || (status === 422 ? 'unprocessable_source_request' : 'invalid_input');
+    message = rawMessage
+      ? redactSourceDiagToken(rawMessage, 220)
+      : (status === 422
+        ? 'The requested revision or source path could not be processed (HTTP 422). Your pinned location is preserved.'
+        : 'The source request parameters are invalid. Your pinned location is preserved.');
+  } else if (isNotFound) {
+    classification = 'not_found';
+    retryable = false;
+    autoRetryEligible = false;
+    recoveryAction = 'return_to_pinned';
+    existenceRedacted = existenceRedacted || (pathMode === 'hosted' && Boolean(ctx.privateScope));
+    reasonCode = code || 'not_found';
+    message = existenceRedacted
+      ? 'The requested revision or resource could not be resolved in the authorized scope. Your pinned location is preserved.'
+      : (rawMessage
+        ? redactSourceDiagToken(rawMessage, 220)
+        : 'The requested revision or source resource was not found. Your pinned location is preserved.');
+  } else if (isPartial) {
+    classification = 'partial';
+    retryable = true;
+    autoRetryEligible = false;
+    recoveryAction = 'retry';
+    reasonCode = code || 'partial_observation';
+    message = rawMessage
+      ? redactSourceDiagToken(rawMessage, 220)
+      : 'Only partial source data was returned. Retry to complete the read.';
+  } else if (isRateLimited) {
+    classification = 'unavailable';
+    retryable = true;
+    autoRetryEligible = true;
+    recoveryAction = 'retry';
+    reasonCode = 'rate_limited';
+    message = 'Source read was rate limited (HTTP 429). Retry after the cooldown window; pinned state is preserved.';
+  } else if (isTimeout) {
+    classification = 'unavailable';
+    retryable = true;
+    autoRetryEligible = true;
+    recoveryAction = 'retry';
+    reasonCode = 'timeout';
+    message = 'Source read timed out before completing. Retry when available; pinned state is preserved.';
+  } else {
+    classification = 'unavailable';
+    const transientStatus = status === 0 || status === 502 || status === 503 || status === 504 || status >= 500;
+    retryable = transientStatus && !code.includes('unsupported');
+    autoRetryEligible = status === 0 || status === 502 || status === 503 || status === 504;
+    recoveryAction = retryable ? 'retry' : 'return_to_pinned';
+    reasonCode = code || (status >= 500 ? 'service_unavailable' : 'transport_unavailable');
+    message = rawMessage
+      ? redactSourceDiagToken(rawMessage, 220)
+      : 'Source read is currently unavailable. Retry when available; pinned state is preserved.';
+  }
+
+  const safeRepo = existenceRedacted ? '' : redactSourceDiagToken(serverDiag?.repo || ctx.repo || '', 96);
+  const safeRef = existenceRedacted ? '' : redactSourceDiagToken(serverDiag?.ref || ctx.ref || '', 64);
+  const safeResource = existenceRedacted ? '' : redactSourceDiagToken(serverDiag?.resource || ctx.resource || '', 160);
+
+  return Object.freeze({
+    classification,
+    request_class: requestClass,
+    repo: safeRepo,
+    ref: safeRef,
+    resource: safeResource,
+    http_status: status,
+    code: reasonCode,
+    correlation_id: correlationId,
+    retryable,
+    auto_retry_eligible: autoRetryEligible,
+    existence_redacted: existenceRedacted,
+    path_mode: pathMode,
+    recovery_action: recoveryAction,
+    retry_after_ms: Number(payload.retryAfterMs || 0) || 0,
+    message,
+    pinned_context: Object.freeze({
+      repo: redactSourceDiagToken(ctx.repo || '', 96),
+      ref: redactSourceDiagToken(ctx.ref || '', 64),
+      component_id: redactSourceDiagToken(ctx.componentId || '', 120),
+      resource: redactSourceDiagToken(ctx.resource || '', 160),
+      line: Number.isInteger(ctx.line) && ctx.line > 0 ? ctx.line : 1,
+      return_path: redactSourceDiagToken(ctx.returnPath || '', 160),
+    }),
+  });
+}
+
+function cancellableDelay(ms, signal) {
+  const wait = Math.max(0, Number(ms) || 0);
+  if (wait <= 0) return Promise.resolve();
+  return new Promise((resolve, reject) => {
+    if (signal?.aborted) {
+      const abortErr = new Error('Source read aborted.');
+      abortErr.name = 'AbortError';
+      reject(abortErr);
+      return;
+    }
+    const timer = setTimeout(() => {
+      signal?.removeEventListener?.('abort', onAbort);
+      resolve();
+    }, wait);
+    const onAbort = () => {
+      clearTimeout(timer);
+      const abortErr = new Error('Source read aborted.');
+      abortErr.name = 'AbortError';
+      reject(abortErr);
+    };
+    signal?.addEventListener?.('abort', onAbort, { once: true });
+  });
+}
+
+export async function executeBoundedSourceRead(fn, options = {}) {
+  const maxAttempts = Math.max(1, Math.min(3, Number(options.maxAttempts) || 2));
+  const baseDelayMs = Math.max(0, Math.min(2000, Number(options.baseDelayMs ?? 15)));
+  const maxDelayMs = Math.max(baseDelayMs, Math.min(5000, Number(options.maxDelayMs ?? 250)));
+  const signal = options.signal;
+  const isStillCurrent = typeof options.isStillCurrent === 'function' ? options.isStillCurrent : () => true;
+  const context = options.context && typeof options.context === 'object' ? options.context : {};
+
+  let attempts = 0;
+  let lastDiag = null;
+  while (attempts < maxAttempts) {
+    if (signal?.aborted || !isStillCurrent()) {
+      return { ok: false, data: null, attempts, superseded: true, diagnostic: null };
+    }
+    attempts += 1;
+    try {
+      const data = await fn({ attempt: attempts, signal });
+      if (signal?.aborted || !isStillCurrent()) {
+        return { ok: false, data: null, attempts, superseded: true, diagnostic: null };
+      }
+      if (data && typeof data === 'object' && data.error) {
+        const diag = classifySourceReadError(data, context);
+        lastDiag = diag;
+        if (!diag.auto_retry_eligible || attempts >= maxAttempts) {
+          return { ok: false, data, attempts, superseded: false, diagnostic: diag };
+        }
+        const delayMs = Math.min(maxDelayMs, Math.max(baseDelayMs * attempts, diag.retry_after_ms || 0));
+        await cancellableDelay(delayMs, signal);
+        continue;
+      }
+      return { ok: true, data, attempts, superseded: false, diagnostic: null };
+    } catch (err) {
+      if (signal?.aborted || err?.name === 'AbortError' || !isStillCurrent()) {
+        if (err?.name === 'TimeoutError' || /\b(timed?\s*out|deadline exceeded)\b/i.test(String(err?.message || ''))) {
+          // Treat explicit timeout errors as transient unavailability unless caller cancelled.
+          if (signal?.aborted || !isStillCurrent()) {
+            return { ok: false, data: null, attempts, superseded: true, diagnostic: null };
+          }
+        } else {
+          return { ok: false, data: null, attempts, superseded: true, diagnostic: null };
+        }
+      }
+      const diag = classifySourceReadError(err, context);
+      lastDiag = diag;
+      if (!diag.auto_retry_eligible || attempts >= maxAttempts) {
+        return { ok: false, data: null, attempts, superseded: false, diagnostic: diag };
+      }
+      const delayMs = Math.min(maxDelayMs, Math.max(baseDelayMs * attempts, diag.retry_after_ms || 0));
+      try {
+        await cancellableDelay(delayMs, signal);
+      } catch (_) {
+        return { ok: false, data: null, attempts, superseded: true, diagnostic: null };
+      }
+    }
+  }
+  return { ok: false, data: null, attempts, superseded: false, diagnostic: lastDiag };
+}
+
 export class WorkspaceStore {
   constructor(options = {}) {
     this.adapter = options.adapter && typeof options.adapter === 'object' ? options.adapter : {};
     this.estate = [];
     this.discovery = null;
     this.repoKey = String(options.initialRepo || '');
+    this._sourceScopeSeq = 0;
+    this._accountScope = String(options.accountScope || '');
     this.scaleMode = options.initialView === 'galaxy' ? 'galaxy' : 'repo';
     this.constellation = {
       organizations: [],
@@ -7453,6 +7719,7 @@ export class WorkspaceStore {
     const load = (this._loadSequence || 0) + 1;
     for (const pane of this.panes) this._epochRequests.get(pane)?.abort();
     this._loadSequence = load;
+    this._sourceScopeSeq = (this._sourceScopeSeq || 0) + 1;
     this.loading = true;
     this.loadingRepoKey = key;
     this.error = null;
@@ -8576,93 +8843,167 @@ export class WorkspaceStore {
     this._sourceRevisionFocus.delete(paneId);
   }
 
+  setAccountScope(scope = '') {
+    const next = String(scope || '').trim();
+    if (next !== this._accountScope) {
+      this._accountScope = next;
+      this._sourceScopeSeq = (this._sourceScopeSeq || 0) + 1;
+      this.sourceCache?.clear?.();
+      this.diffCache?.clear?.();
+      this.trackedContextCache?.clear?.();
+    }
+    return this._sourceScopeSeq;
+  }
+
+  bumpSourceScope() {
+    this._sourceScopeSeq = (this._sourceScopeSeq || 0) + 1;
+    return this._sourceScopeSeq;
+  }
+
+  _sourcePathMode() {
+    if (this._hasBrowserSource() || this._isSourceFree() || this.adapter?.surface === 'hosted' || this.adapter?.surface === 'remote_view') {
+      return 'hosted';
+    }
+    return 'local';
+  }
+
+  captureSourceScopeToken({ repoId = this.repoKey, rev = '', paneId = '' } = {}) {
+    return Object.freeze({
+      scopeSeq: this._sourceScopeSeq || 0,
+      loadSequence: this._loadSequence || 0,
+      accountScope: this._accountScope || '',
+      repoKey: String(repoId || ''),
+      adapter: this.adapter,
+      browserSource: this._hasBrowserSource(),
+      pinnedRevision: String(this.pinnedRevision || ''),
+      requestedRev: String(rev || ''),
+      paneId: String(paneId || ''),
+    });
+  }
+
+  isSourceScopeCurrent(token, { signal } = {}) {
+    if (!token || signal?.aborted) return false;
+    if ((this._sourceScopeSeq || 0) !== token.scopeSeq) return false;
+    if ((this._loadSequence || 0) !== token.loadSequence) return false;
+    if ((this._accountScope || '') !== token.accountScope) return false;
+    if (String(this.repoKey || '') !== token.repoKey) return false;
+    if (this.adapter !== token.adapter) return false;
+    if (this._hasBrowserSource() !== token.browserSource) return false;
+    if (token.pinnedRevision && this.pinnedRevision && this.pinnedRevision !== token.pinnedRevision) return false;
+    return true;
+  }
+
+  _formatSourceReadFailure(diag, fallbackMsg = 'Source read unavailable.') {
+    if (!diag) return { error: fallbackMsg };
+    return {
+      error: diag.message || fallbackMsg,
+      code: diag.code || '',
+      status: diag.http_status || 0,
+      retryable: Boolean(diag.retryable),
+      auth_required: diag.classification === 'inaccessible',
+      correlation_id: diag.correlation_id || '',
+      diagnostic: diag,
+    };
+  }
+
   async fetchGitRefs({ signal } = {}) {
     const repoId = this.repoKey;
-    const sequence = this._loadSequence;
+    const token = this.captureSourceScopeToken({ repoId });
     const fn = this._adapterMethod('fetchGitRefs');
     if (this.loading || !fn) return { error: 'Git ref browsing is unavailable for this workspace.' };
-    try {
-      const data = await fn({ repoId, signal });
-      if (signal?.aborted || sequence !== this._loadSequence || this.repoKey !== repoId) {
-        return { error: 'Ref list superseded.' };
-      }
-      return data || { error: 'Git refs unavailable.' };
-    } catch (err) {
-      return { error: err?.message || 'Unable to load Git refs.' };
-    }
+    const outcome = await executeBoundedSourceRead(
+      ({ signal: s }) => fn({ repoId, signal: s }),
+      {
+        signal,
+        isStillCurrent: () => this.isSourceScopeCurrent(token, { signal }),
+        context: { requestClass: 'git_refs', repo: repoId, pathMode: this._sourcePathMode() },
+      },
+    );
+    if (outcome.superseded) return { error: 'Ref list superseded.', superseded: true };
+    if (!outcome.ok) return this._formatSourceReadFailure(outcome.diagnostic, 'Unable to load Git refs.');
+    return outcome.data || { error: 'Git refs unavailable.' };
   }
 
   async fetchRepoHead({ signal } = {}) {
     const repoId = this.repoKey;
-    const sequence = this._loadSequence;
+    const token = this.captureSourceScopeToken({ repoId });
     const fn = this._adapterMethod('fetchRepoHead');
     if (this.loading || !fn) return { error: 'Live head refresh is unavailable for this workspace.' };
-    try {
-      const data = await fn({ repoId, signal });
-      if (signal?.aborted || sequence !== this._loadSequence || this.repoKey !== repoId) {
-        return { error: 'Head refresh superseded.' };
-      }
-      return data || { error: 'Live head unavailable.' };
-    } catch (err) {
-      return { error: err?.message || 'Unable to refresh repository head.' };
-    }
+    const outcome = await executeBoundedSourceRead(
+      ({ signal: s }) => fn({ repoId, signal: s }),
+      {
+        signal,
+        isStillCurrent: () => this.isSourceScopeCurrent(token, { signal }),
+        context: { requestClass: 'git_refs', repo: repoId, pathMode: this._sourcePathMode() },
+      },
+    );
+    if (outcome.superseded) return { error: 'Head refresh superseded.', superseded: true };
+    if (!outcome.ok) return this._formatSourceReadFailure(outcome.diagnostic, 'Unable to refresh repository head.');
+    return outcome.data || { error: 'Live head unavailable.' };
   }
 
   async fetchGitCommits({ ref = '', page = 1, perPage = 25, signal } = {}) {
     const repoId = this.repoKey;
-    const sequence = this._loadSequence;
+    const token = this.captureSourceScopeToken({ repoId, rev: ref });
     const fn = this._adapterMethod('fetchGitCommits');
     if (this.loading || !fn) return { error: 'Git commit history is unavailable for this workspace.' };
-    try {
-      const data = await fn({ repoId, ref, page, perPage, signal });
-      if (signal?.aborted || sequence !== this._loadSequence || this.repoKey !== repoId) {
-        return { error: 'Commit list superseded.' };
-      }
-      return data || { error: 'Commit history unavailable.' };
-    } catch (err) {
-      return { error: err?.message || 'Unable to load Git commits.' };
-    }
+    const outcome = await executeBoundedSourceRead(
+      ({ signal: s }) => fn({ repoId, ref, page, perPage, signal: s }),
+      {
+        signal,
+        isStillCurrent: () => this.isSourceScopeCurrent(token, { signal }),
+        context: { requestClass: 'git_commits', repo: repoId, ref, pathMode: this._sourcePathMode() },
+      },
+    );
+    if (outcome.superseded) return { error: 'Commit list superseded.', superseded: true };
+    if (!outcome.ok) return this._formatSourceReadFailure(outcome.diagnostic, 'Unable to load Git commits.');
+    return outcome.data || { error: 'Commit history unavailable.' };
   }
 
   async fetchGitCommit({ ref = '', signal } = {}) {
     const repoId = this.repoKey;
-    const sequence = this._loadSequence;
     const cleanRef = String(ref || '').trim();
     if (!cleanRef) return { error: 'Enter a commit SHA, branch, or tag to inspect.' };
+    const token = this.captureSourceScopeToken({ repoId, rev: cleanRef });
     const fn = this._adapterMethod('fetchGitCommit');
     if (this.loading || !fn) return { error: 'Commit lookup is unavailable for this workspace.' };
-    try {
-      const data = await fn({ repoId, ref: cleanRef, signal });
-      if (signal?.aborted || sequence !== this._loadSequence || this.repoKey !== repoId) {
-        return { error: 'Commit lookup superseded.' };
-      }
-      if (data?.error) return { error: data.error, code: data.code || '' };
-      if (!data?.sha || !FULL_SHA.test(data.sha)) {
-        return { error: 'Requested revision could not be resolved to an exact commit.' };
-      }
-      return data;
-    } catch (err) {
-      return { error: err?.message || 'Unable to resolve requested revision.' };
+    const outcome = await executeBoundedSourceRead(
+      ({ signal: s }) => fn({ repoId, ref: cleanRef, signal: s }),
+      {
+        signal,
+        isStillCurrent: () => this.isSourceScopeCurrent(token, { signal }),
+        context: { requestClass: 'git_commit', repo: repoId, ref: cleanRef, pathMode: this._sourcePathMode() },
+      },
+    );
+    if (outcome.superseded) return { error: 'Commit lookup superseded.', superseded: true };
+    if (!outcome.ok) return this._formatSourceReadFailure(outcome.diagnostic, 'Unable to resolve requested revision.');
+    const data = outcome.data;
+    if (!data?.sha || !FULL_SHA.test(data.sha)) {
+      return { error: 'Requested revision could not be resolved to an exact commit.' };
     }
+    return data;
   }
 
   async fetchGitTree({ rev = '', path = '', signal } = {}) {
     const repoId = this.repoKey;
-    const sequence = this._loadSequence;
+    const token = this.captureSourceScopeToken({ repoId, rev });
     const fn = this._adapterMethod('fetchGitTree');
     if (this.loading || !fn) return { error: 'Tree browsing is unavailable for this workspace.' };
-    try {
-      const data = await fn({ repoId, rev, path, signal });
-      if (signal?.aborted || sequence !== this._loadSequence || this.repoKey !== repoId) {
-        return { error: 'Tree listing superseded.' };
-      }
-      return data || { error: 'Tree listing unavailable.' };
-    } catch (err) {
-      return { error: err?.message || 'Unable to load repository tree.' };
-    }
+    const outcome = await executeBoundedSourceRead(
+      ({ signal: s }) => fn({ repoId, rev, path, signal: s }),
+      {
+        signal,
+        isStillCurrent: () => this.isSourceScopeCurrent(token, { signal }),
+        context: { requestClass: 'source_tree', repo: repoId, ref: rev, resource: path, pathMode: this._sourcePathMode() },
+      },
+    );
+    if (outcome.superseded) return { error: 'Tree listing superseded.', superseded: true };
+    if (!outcome.ok) return this._formatSourceReadFailure(outcome.diagnostic, 'Unable to load repository tree.');
+    return outcome.data || { error: 'Tree listing unavailable.' };
   }
 
   async resetGitAccess() {
+    this._sourceScopeSeq = (this._sourceScopeSeq || 0) + 1;
     this.sourceCache.clear();
     this.diffCache.clear();
     this.trackedContextCache.clear();
@@ -8974,21 +9315,48 @@ export class WorkspaceStore {
     };
   }
 
-  async fetchSource(filePath, rev = '', line = 1) {
+  async fetchSource(filePath, rev = '', line = 1, options = {}) {
     if (!rev || rev === 'HEAD') rev = this.pinnedRevision || rev;
-    const key = `${this.repoKey}:${rev || 'HEAD'}:${filePath}:${line}`;
+    const repoId = this.repoKey;
+    const cleanPath = String(filePath || '');
+    const cleanRev = rev ? String(rev) : '';
+    const focusLine = Math.max(1, Number(line) || 1);
+    const signal = options?.signal;
+    const bypassCache = Boolean(options?.bypassCache);
+    const key = `${this._accountScope || ''}:${repoId}:${cleanRev || 'HEAD'}:${cleanPath}:${focusLine}`;
     if (!this.canReadSource()) return this._capabilityError('source');
-    if (!this._hasBrowserSource() && this.sourceCache.has(key)) return this.sourceCache.get(key);
-    const generation = this._loadSequence;
+    if (!bypassCache && !this._hasBrowserSource() && this.sourceCache.has(key)) return this.sourceCache.get(key);
+    const token = this.captureSourceScopeToken({ repoId, rev: cleanRev });
     const fn = this._adapterMethod('fetchFileSource');
     if (!this.canReadSource() || !fn) return this._capabilityError('source');
-    const data = await fn({
-      repoId: this.repoKey,
-      path: String(filePath || ''),
-      rev: rev ? String(rev) : '',
-      line: Math.max(1, Number(line) || 1),
-    });
-    if (generation !== this._loadSequence || !this.canReadSource()) return {error:'Source superseded.'};
+    const outcome = await executeBoundedSourceRead(
+      ({ signal: s }) => fn({
+        repoId,
+        path: cleanPath,
+        rev: cleanRev,
+        line: focusLine,
+        signal: s,
+      }),
+      {
+        signal,
+        maxAttempts: options?.maxAttempts,
+        baseDelayMs: options?.baseDelayMs,
+        isStillCurrent: () => this.isSourceScopeCurrent(token, { signal }) && this.canReadSource(),
+        context: {
+          requestClass: 'source_file',
+          repo: repoId,
+          ref: cleanRev || 'HEAD',
+          resource: cleanPath,
+          componentId: options?.componentId || '',
+          line: focusLine,
+          returnPath: options?.returnPath || '',
+          pathMode: this._sourcePathMode(),
+        },
+      },
+    );
+    if (outcome.superseded) return { error: 'Source superseded.', superseded: true };
+    if (!outcome.ok) return this._formatSourceReadFailure(outcome.diagnostic, 'Source unavailable at this revision.');
+    const data = outcome.data;
     if (data && !data.error && !this._hasBrowserSource()) this.sourceCache.set(key, data);
     return data || { error: 'Source unavailable at this revision.' };
   }
@@ -9015,15 +9383,42 @@ export class WorkspaceStore {
     if (parents.size > 1 || trees.size > 1) return {error:'Conflicting comparison identity. Reload history.'};
     const [parent] = parents;
     const [tree] = trees;
-    const key = JSON.stringify([repoId, sequence, sha, parent, tree, path, offset, paneId, epoch]);
+    const key = JSON.stringify([this._accountScope || '', repoId, sequence, sha, parent, tree, path, offset, paneId, epoch]);
     if (this.diffCacheAdapter !== adapter || browser) this.diffCache.clear();
     this.diffCacheAdapter = adapter;
-    const data = this.diffCache.get(key) || await fn({repoId, sha, path, offset, parentSha:parent, signal});
+    let data = this.diffCache.get(key);
+    if (!data) {
+      const token = this.captureSourceScopeToken({ repoId, rev: sha, paneId });
+      const stillCurrent = () => this.isSourceScopeCurrent(token, { signal })
+        && allowed()
+        && (!paneId || (this.getPane(paneId) === pane && pane?.epochId === epoch));
+      const outcome = await executeBoundedSourceRead(
+        ({ signal: s }) => fn({ repoId, sha, path, offset, parentSha: parent, signal: s }),
+        {
+          signal,
+          isStillCurrent: stillCurrent,
+          context: {
+            requestClass: 'revision_compare',
+            repo: repoId,
+            ref: sha,
+            resource: path,
+            pathMode: this._sourcePathMode(),
+          },
+        },
+      );
+      if (outcome.superseded || !stillCurrent()) {
+        return { error: 'Comparison superseded. Select the change again.', superseded: true };
+      }
+      if (!outcome.ok) {
+        return this._formatSourceReadFailure(outcome.diagnostic, 'Unable to load revision comparison.');
+      }
+      data = outcome.data;
+    }
     if (signal?.aborted || !allowed() || adapter !== this.adapter || browser !== this._hasBrowserSource() || sequence !== this._loadSequence || this.repoKey !== repoId ||
         (paneId && (this.getPane(paneId) !== pane || pane?.epochId !== epoch))) {
-      return {error:'Comparison superseded. Select the change again.'};
+      return { error: 'Comparison superseded. Select the change again.', superseded: true };
     }
-    if (data?.error) return {error:data.error};
+    if (data?.error) return { error: data.error, diagnostic: data.diagnostic };
     const root = data?.comparison === 'root' && data.parent_sha === '';
     const first = (data?.comparison === 'first_parent' || data?.comparison === 'selected_parent') && FULL_SHA.test(data.parent_sha) && data.parent_sha !== sha;
     if (data?.sha !== sha || data.repo_id !== repoId || (!root && !first) ||

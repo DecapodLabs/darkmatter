@@ -49,10 +49,11 @@ const (
 )
 
 var (
-	ErrWorkspaceInvalidPath = errors.New("workspace: invalid path")
-	ErrWorkspaceInvalidRev  = errors.New("workspace: invalid revision")
-	ErrWorkspaceInvalidSHA  = errors.New("workspace: invalid commit sha")
-	ErrWorkspaceNotFound    = errors.New("workspace: not found")
+	ErrWorkspaceInvalidPath   = errors.New("workspace: invalid path")
+	ErrWorkspaceInvalidRev    = errors.New("workspace: invalid revision")
+	ErrWorkspaceInvalidSHA    = errors.New("workspace: invalid commit sha")
+	ErrWorkspaceNotFound      = errors.New("workspace: not found")
+	ErrWorkspaceUnprocessable = errors.New("workspace: unprocessable request")
 )
 
 var (
@@ -1659,7 +1660,7 @@ func ReadWorkspaceDiffPageWithParent(ctx context.Context, repoRoot, sha, parentS
 			}
 		}
 		if matchedParent == "" {
-			return WorkspaceDiffResponse{}, ErrWorkspaceNotFound
+			return WorkspaceDiffResponse{}, ErrWorkspaceUnprocessable
 		}
 		result.ParentSHA = matchedParent
 		if len(parents) > 0 && matchedParent == parents[0] {

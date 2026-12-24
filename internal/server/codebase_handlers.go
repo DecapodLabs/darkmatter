@@ -212,25 +212,27 @@ func serveCodebaseOverlay(w http.ResponseWriter, r *http.Request, provider Snaps
 
 func serveCodebaseComponentDetail(w http.ResponseWriter, r *http.Request, provider SnapshotProvider) {
 	w.Header().Set("Cache-Control", "no-store")
+	attachSourceCorrelationHeader(w, r)
+	q := r.URL.Query()
+	repoID := strings.TrimSpace(q.Get("repo"))
+	comp := strings.TrimSpace(q.Get("component"))
+	rev := strings.TrimSpace(q.Get("rev"))
 	repoRoot, isFixture, status, errCode, errMsg := resolveCodebaseRepoRoot(r, provider)
 	if status != http.StatusOK {
-		writeJSONError(w, status, errCode, errMsg)
+		writeSourceReadError(w, r, status, errCode, errMsg, "component_detail", repoID, rev, comp, false)
 		return
 	}
-	q := r.URL.Query()
-	comp := strings.TrimSpace(q.Get("component"))
 	if comp == "" || !manifold.ValidateComponentParam(comp) {
-		writeJSONError(w, http.StatusBadRequest, "invalid_component", "A valid component identifier is required.")
+		writeSourceReadError(w, r, http.StatusBadRequest, "invalid_component", "A valid component identifier is required.", "component_detail", repoID, rev, comp, false)
 		return
 	}
-	rev := strings.TrimSpace(q.Get("rev"))
 	if !validateOptionalCodebaseRev(rev) {
-		writeJSONError(w, http.StatusBadRequest, "invalid_rev", "Invalid rev parameter.")
+		writeSourceReadError(w, r, http.StatusBadRequest, "invalid_rev", "Invalid rev parameter.", "component_detail", repoID, rev, comp, false)
 		return
 	}
 	pinnedHead := strings.TrimSpace(q.Get("pinned_head"))
 	if pinnedHead != "" && !manifold.ValidateRevParam(pinnedHead) {
-		writeJSONError(w, http.StatusBadRequest, "invalid_pinned_head", "Invalid pinned_head parameter.")
+		writeSourceReadError(w, r, http.StatusBadRequest, "invalid_pinned_head", "Invalid pinned_head parameter.", "component_detail", repoID, pinnedHead, comp, false)
 		return
 	}
 	if isFixture {
@@ -245,7 +247,7 @@ func serveCodebaseComponentDetail(w http.ResponseWriter, r *http.Request, provid
 		PinnedHeadSHA: pinnedHead,
 	})
 	if err != nil {
-		writeJSONError(w, http.StatusInternalServerError, "component_detail_error", "Unable to extract committed source structure for the requested component.")
+		workspaceInspectErrorDiagnostic(w, r, err, "component_detail", repoID, rev, comp, "component_detail_error", "Unable to extract committed source structure for the requested component.")
 		return
 	}
 	writeJSON(w, http.StatusOK, resp)

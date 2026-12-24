@@ -405,14 +405,55 @@ export function createLocalHttpAdapter({ baseUrl = '', fetchImpl = null } = {}) 
     return `${prefix}${path}${qs ? `?${qs}` : ''}`;
   }
 
+  function parseRetryAfterMs(raw) {
+    const text = String(raw || '').trim();
+    if (!text) return 0;
+    const secs = Number(text);
+    if (Number.isFinite(secs) && secs > 0) return Math.min(Math.round(secs * 1000), 10000);
+    const ts = Date.parse(text);
+    if (Number.isFinite(ts)) {
+      const delta = ts - Date.now();
+      return delta > 0 ? Math.min(delta, 10000) : 0;
+    }
+    return 0;
+  }
+
   async function getJSON(path, params = null, signal = undefined) {
     const resp = await doFetch(buildUrl(path, params), { cache: 'no-store', signal });
+    const corrHeader = readResponseHeader(resp, 'X-Darkmatter-Correlation-Id')
+      || readResponseHeader(resp, 'X-Request-Id');
     if (!resp.ok) {
-      const err = new Error(`HTTP ${resp.status} on ${path}`);
+      let payload = null;
+      try {
+        if (typeof resp.json === 'function') {
+          payload = await resp.json();
+        }
+      } catch (_) {
+        payload = null;
+      }
+      const rawCode = (payload && typeof payload.error === 'string' ? payload.error : payload?.error?.code)
+        || payload?.code
+        || '';
+      const rawMsg = (payload && typeof payload.message === 'string' ? payload.message : payload?.error?.message)
+        || `HTTP ${resp.status} on ${path}`;
+      const err = new Error(redactAmnionSensitiveText(String(rawMsg)));
       err.status = resp.status;
+      err.code = String(rawCode || '');
+      err.correlationId = String(payload?.correlation_id || payload?.diagnostic?.correlation_id || corrHeader || '');
+      err.diagnostic = payload?.diagnostic && typeof payload.diagnostic === 'object' ? payload.diagnostic : null;
+      err.retryAfterMs = parseRetryAfterMs(readResponseHeader(resp, 'Retry-After'));
+      err.payload = payload;
       throw err;
     }
-    return resp.json();
+    const data = await resp.json();
+    if (corrHeader && data && typeof data === 'object' && !Array.isArray(data) && !data.correlation_id) {
+      try {
+        data.correlation_id = corrHeader;
+      } catch (_) {
+        // Frozen or non-extensible payload; ignore.
+      }
+    }
+    return data;
   }
 
   async function postJSON(path, params = null, body = null, signal = undefined) {

@@ -125,27 +125,29 @@ func serveCodebaseSource(w http.ResponseWriter, r *http.Request, provider Snapsh
 	if !workspaceRequireGET(w, r) {
 		return
 	}
-	repoRoot, isFixture, status, errCode, errMsg := resolveCodebaseRepoRoot(r, provider)
-	if status != http.StatusOK {
-		writeJSONError(w, status, errCode, errMsg)
-		return
-	}
+	attachSourceCorrelationHeader(w, r)
 	q := r.URL.Query()
+	repoID := strings.TrimSpace(q.Get("repo"))
 	filePath := q.Get("path")
 	rev := strings.TrimSpace(q.Get("rev"))
+	repoRoot, isFixture, status, errCode, errMsg := resolveCodebaseRepoRoot(r, provider)
+	if status != http.StatusOK {
+		writeSourceReadError(w, r, status, errCode, errMsg, "source_file", repoID, rev, filePath, false)
+		return
+	}
 	if err := manifold.ValidateWorkspacePath(filePath); err != nil {
-		workspaceInspectErrorStatus(w, err, "", "")
+		workspaceInspectErrorDiagnostic(w, r, err, "source_file", repoID, rev, filePath, "", "")
 		return
 	}
 	if err := manifold.ValidateWorkspaceRev(rev); err != nil {
-		workspaceInspectErrorStatus(w, err, "", "")
+		workspaceInspectErrorDiagnostic(w, r, err, "source_file", repoID, rev, filePath, "", "")
 		return
 	}
 	line := 1
 	if raw := strings.TrimSpace(q.Get("line")); raw != "" {
 		n, err := strconv.Atoi(raw)
 		if err != nil {
-			writeJSONError(w, http.StatusBadRequest, "invalid_line", "line must be an integer.")
+			writeSourceReadError(w, r, http.StatusBadRequest, "invalid_line", "line must be an integer.", "source_file", repoID, rev, filePath, false)
 			return
 		}
 		if n > 1 {
@@ -155,7 +157,7 @@ func serveCodebaseSource(w http.ResponseWriter, r *http.Request, provider Snapsh
 	if isFixture {
 		resp, found := fixtureWorkspaceSource(filePath, line)
 		if !found {
-			writeJSONError(w, http.StatusNotFound, "not_found", "Requested object was not found at the selected revision.")
+			writeSourceReadError(w, r, http.StatusNotFound, "not_found", "Requested object was not found at the selected revision.", "source_file", repoID, rev, filePath, false)
 			return
 		}
 		writeJSON(w, http.StatusOK, resp)
@@ -163,7 +165,7 @@ func serveCodebaseSource(w http.ResponseWriter, r *http.Request, provider Snapsh
 	}
 	resp, err := manifold.ReadWorkspaceSource(r.Context(), repoRoot, rev, filePath, line)
 	if err != nil {
-		workspaceInspectErrorStatus(w, err, "workspace_source_error", "Unable to read committed source.")
+		workspaceInspectErrorDiagnostic(w, r, err, "source_file", repoID, rev, filePath, "workspace_source_error", "Unable to read committed source.")
 		return
 	}
 	writeJSON(w, http.StatusOK, resp)
@@ -173,49 +175,53 @@ func serveCodebaseDiff(w http.ResponseWriter, r *http.Request, provider Snapshot
 	if !workspaceRequireGET(w, r) {
 		return
 	}
+	attachSourceCorrelationHeader(w, r)
+	q := r.URL.Query()
+	repoID := strings.TrimSpace(q.Get("repo"))
+	sha := strings.TrimSpace(q.Get("sha"))
+	diffPath := q.Get("path")
 	repoRoot, isFixture, status, errCode, errMsg := resolveCodebaseRepoRoot(r, provider)
 	if status != http.StatusOK {
-		writeJSONError(w, status, errCode, errMsg)
+		writeSourceReadError(w, r, status, errCode, errMsg, "revision_compare", repoID, sha, diffPath, false)
 		return
 	}
-	sha := strings.TrimSpace(r.URL.Query().Get("sha"))
 	if err := manifold.ValidateWorkspaceSHA(sha); err != nil {
-		workspaceInspectErrorStatus(w, err, "", "")
+		workspaceInspectErrorDiagnostic(w, r, err, "revision_compare", repoID, sha, diffPath, "", "")
 		return
 	}
 	if isFixture {
 		resp, found := fixtureWorkspaceDiff(sha)
 		if !found {
-			writeJSONError(w, http.StatusNotFound, "not_found", "Requested object was not found at the selected revision.")
+			writeSourceReadError(w, r, http.StatusNotFound, "not_found", "Requested object was not found at the selected revision.", "revision_compare", repoID, sha, diffPath, false)
 			return
 		}
 		writeJSON(w, http.StatusOK, resp)
 		return
 	}
 	offset := 0
-	if raw := r.URL.Query().Get("offset"); raw != "" {
+	if raw := q.Get("offset"); raw != "" {
 		value, e := strconv.Atoi(raw)
 		if e != nil {
-			writeJSONError(w, 400, "invalid_offset", "Invalid diff offset.")
+			writeSourceReadError(w, r, http.StatusBadRequest, "invalid_offset", "Invalid diff offset.", "revision_compare", repoID, sha, diffPath, false)
 			return
 		}
 		offset = value
 	}
-	parentSha := strings.TrimSpace(r.URL.Query().Get("parent"))
+	parentSha := strings.TrimSpace(q.Get("parent"))
 	if parentSha != "" {
 		if err := manifold.ValidateWorkspaceSHA(parentSha); err != nil {
-			workspaceInspectErrorStatus(w, err, "", "")
+			workspaceInspectErrorDiagnostic(w, r, err, "revision_compare", repoID, parentSha, diffPath, "", "")
 			return
 		}
 	}
-	resp, err := manifold.ReadWorkspaceDiffPageWithParent(r.Context(), repoRoot, sha, parentSha, r.URL.Query().Get("path"), offset)
+	resp, err := manifold.ReadWorkspaceDiffPageWithParent(r.Context(), repoRoot, sha, parentSha, diffPath, offset)
 
-	resp.RepoID = strings.TrimSpace(r.URL.Query().Get("repo"))
+	resp.RepoID = repoID
 	if resp.RepoID == "" {
 		resp.RepoID = "default"
 	}
 	if err != nil {
-		workspaceInspectErrorStatus(w, err, "workspace_diff_error", "Unable to read committed diff.")
+		workspaceInspectErrorDiagnostic(w, r, err, "revision_compare", repoID, sha, diffPath, "workspace_diff_error", "Unable to read committed diff.")
 		return
 	}
 	writeJSON(w, http.StatusOK, resp)
@@ -225,26 +231,28 @@ func serveCodebaseSymbols(w http.ResponseWriter, r *http.Request, provider Snaps
 	if !workspaceRequireGET(w, r) {
 		return
 	}
-	repoRoot, isFixture, status, errCode, errMsg := resolveCodebaseRepoRoot(r, provider)
-	if status != http.StatusOK {
-		writeJSONError(w, status, errCode, errMsg)
-		return
-	}
+	attachSourceCorrelationHeader(w, r)
 	q := r.URL.Query()
+	repoID := strings.TrimSpace(q.Get("repo"))
 	filePath := q.Get("path")
 	rev := strings.TrimSpace(q.Get("rev"))
+	repoRoot, isFixture, status, errCode, errMsg := resolveCodebaseRepoRoot(r, provider)
+	if status != http.StatusOK {
+		writeSourceReadError(w, r, status, errCode, errMsg, "source_symbols", repoID, rev, filePath, false)
+		return
+	}
 	if err := manifold.ValidateWorkspacePath(filePath); err != nil {
-		workspaceInspectErrorStatus(w, err, "", "")
+		workspaceInspectErrorDiagnostic(w, r, err, "source_symbols", repoID, rev, filePath, "", "")
 		return
 	}
 	if err := manifold.ValidateWorkspaceRev(rev); err != nil {
-		workspaceInspectErrorStatus(w, err, "", "")
+		workspaceInspectErrorDiagnostic(w, r, err, "source_symbols", repoID, rev, filePath, "", "")
 		return
 	}
 	if isFixture {
 		resp, found := fixtureWorkspaceSymbols(filePath)
 		if !found {
-			writeJSONError(w, http.StatusNotFound, "not_found", "Requested object was not found at the selected revision.")
+			writeSourceReadError(w, r, http.StatusNotFound, "not_found", "Requested object was not found at the selected revision.", "source_symbols", repoID, rev, filePath, false)
 			return
 		}
 		writeJSON(w, http.StatusOK, resp)
@@ -252,7 +260,7 @@ func serveCodebaseSymbols(w http.ResponseWriter, r *http.Request, provider Snaps
 	}
 	resp, err := manifold.ReadWorkspaceFileSymbols(r.Context(), repoRoot, rev, filePath)
 	if err != nil {
-		workspaceInspectErrorStatus(w, err, "workspace_symbols_error", "Unable to read committed symbols.")
+		workspaceInspectErrorDiagnostic(w, r, err, "source_symbols", repoID, rev, filePath, "workspace_symbols_error", "Unable to read committed symbols.")
 		return
 	}
 	writeJSON(w, http.StatusOK, resp)
@@ -416,9 +424,11 @@ func serveCodebaseGitRefs(w http.ResponseWriter, r *http.Request, provider Snaps
 	if !workspaceRequireGET(w, r) {
 		return
 	}
+	attachSourceCorrelationHeader(w, r)
+	repoID := strings.TrimSpace(r.URL.Query().Get("repo"))
 	repoRoot, isFixture, status, errCode, errMsg := resolveCodebaseRepoRoot(r, provider)
 	if status != http.StatusOK {
-		writeJSONError(w, status, errCode, errMsg)
+		writeSourceReadError(w, r, status, errCode, errMsg, "git_refs", repoID, "", "", false)
 		return
 	}
 	if isFixture {
@@ -438,7 +448,7 @@ func serveCodebaseGitRefs(w http.ResponseWriter, r *http.Request, provider Snaps
 	}
 	resp, err := manifold.ReadWorkspaceGitRefs(r.Context(), repoRoot)
 	if err != nil {
-		workspaceInspectErrorStatus(w, err, "workspace_git_refs_error", "Unable to read Git refs.")
+		workspaceInspectErrorDiagnostic(w, r, err, "git_refs", repoID, "", "", "workspace_git_refs_error", "Unable to read Git refs.")
 		return
 	}
 	writeJSON(w, http.StatusOK, resp)
@@ -448,13 +458,15 @@ func serveCodebaseGitCommits(w http.ResponseWriter, r *http.Request, provider Sn
 	if !workspaceRequireGET(w, r) {
 		return
 	}
+	attachSourceCorrelationHeader(w, r)
+	q := r.URL.Query()
+	repoID := strings.TrimSpace(q.Get("repo"))
+	ref := strings.TrimSpace(q.Get("ref"))
 	repoRoot, isFixture, status, errCode, errMsg := resolveCodebaseRepoRoot(r, provider)
 	if status != http.StatusOK {
-		writeJSONError(w, status, errCode, errMsg)
+		writeSourceReadError(w, r, status, errCode, errMsg, "git_commits", repoID, ref, "", false)
 		return
 	}
-	q := r.URL.Query()
-	ref := strings.TrimSpace(q.Get("ref"))
 	page, _ := strconv.Atoi(strings.TrimSpace(q.Get("page")))
 	perPage, _ := strconv.Atoi(strings.TrimSpace(q.Get("per_page")))
 	if isFixture {
@@ -475,11 +487,7 @@ func serveCodebaseGitCommits(w http.ResponseWriter, r *http.Request, provider Sn
 	}
 	resp, err := manifold.ReadWorkspaceGitCommits(r.Context(), repoRoot, ref, page, perPage)
 	if err != nil {
-		if errors.Is(err, manifold.ErrWorkspaceAmbiguousRevision) {
-			writeJSONError(w, http.StatusConflict, "ambiguous_revision", "Revision abbreviation matches multiple commits. Provide a longer or full 40-hex SHA.")
-			return
-		}
-		workspaceInspectErrorStatus(w, err, "workspace_git_commits_error", "Unable to read Git commits.")
+		workspaceInspectErrorDiagnostic(w, r, err, "git_commits", repoID, ref, "", "workspace_git_commits_error", "Unable to read Git commits.")
 		return
 	}
 	writeJSON(w, http.StatusOK, resp)
@@ -489,15 +497,18 @@ func serveCodebaseGitCommit(w http.ResponseWriter, r *http.Request, provider Sna
 	if !workspaceRequireGET(w, r) {
 		return
 	}
+	attachSourceCorrelationHeader(w, r)
+	q := r.URL.Query()
+	repoID := strings.TrimSpace(q.Get("repo"))
+	ref := strings.TrimSpace(q.Get("ref"))
 	repoRoot, isFixture, status, errCode, errMsg := resolveCodebaseRepoRoot(r, provider)
 	if status != http.StatusOK {
-		writeJSONError(w, status, errCode, errMsg)
+		writeSourceReadError(w, r, status, errCode, errMsg, "git_commit", repoID, ref, "", false)
 		return
 	}
-	ref := strings.TrimSpace(r.URL.Query().Get("ref"))
 	if isFixture {
 		if ref != "" && !strings.HasPrefix(fixtureWorkspaceHeadSHA, ref) && ref != "main" && ref != "HEAD" {
-			writeJSONError(w, http.StatusNotFound, "not_found", "Requested revision was not found.")
+			writeSourceReadError(w, r, http.StatusNotFound, "not_found", "Requested revision was not found.", "git_commit", repoID, ref, "", false)
 			return
 		}
 		writeJSON(w, http.StatusOK, manifold.WorkspaceGitCommitDetailResponse{
@@ -516,11 +527,7 @@ func serveCodebaseGitCommit(w http.ResponseWriter, r *http.Request, provider Sna
 	}
 	resp, err := manifold.ReadWorkspaceGitCommit(r.Context(), repoRoot, ref)
 	if err != nil {
-		if errors.Is(err, manifold.ErrWorkspaceAmbiguousRevision) {
-			writeJSONError(w, http.StatusConflict, "ambiguous_revision", "Revision abbreviation matches multiple commits. Provide a longer or full 40-hex SHA.")
-			return
-		}
-		workspaceInspectErrorStatus(w, err, "workspace_git_commit_error", "Unable to resolve requested revision.")
+		workspaceInspectErrorDiagnostic(w, r, err, "git_commit", repoID, ref, "", "workspace_git_commit_error", "Unable to resolve requested revision.")
 		return
 	}
 	writeJSON(w, http.StatusOK, resp)
@@ -530,14 +537,16 @@ func serveCodebaseGitTree(w http.ResponseWriter, r *http.Request, provider Snaps
 	if !workspaceRequireGET(w, r) {
 		return
 	}
-	repoRoot, isFixture, status, errCode, errMsg := resolveCodebaseRepoRoot(r, provider)
-	if status != http.StatusOK {
-		writeJSONError(w, status, errCode, errMsg)
-		return
-	}
+	attachSourceCorrelationHeader(w, r)
 	q := r.URL.Query()
+	repoID := strings.TrimSpace(q.Get("repo"))
 	rev := strings.TrimSpace(q.Get("rev"))
 	treePath := strings.TrimSpace(q.Get("path"))
+	repoRoot, isFixture, status, errCode, errMsg := resolveCodebaseRepoRoot(r, provider)
+	if status != http.StatusOK {
+		writeSourceReadError(w, r, status, errCode, errMsg, "source_tree", repoID, rev, treePath, false)
+		return
+	}
 	if isFixture {
 		writeJSON(w, http.StatusOK, manifold.WorkspaceGitTreeResponse{
 			SchemaVersion: manifold.WorkspaceGitTreeSchemaVersion,
@@ -551,11 +560,7 @@ func serveCodebaseGitTree(w http.ResponseWriter, r *http.Request, provider Snaps
 	}
 	resp, err := manifold.ReadWorkspaceGitTree(r.Context(), repoRoot, rev, treePath)
 	if err != nil {
-		if errors.Is(err, manifold.ErrWorkspaceAmbiguousRevision) {
-			writeJSONError(w, http.StatusConflict, "ambiguous_revision", "Revision abbreviation matches multiple commits. Provide a longer or full 40-hex SHA.")
-			return
-		}
-		workspaceInspectErrorStatus(w, err, "workspace_git_tree_error", "Unable to read Git tree.")
+		workspaceInspectErrorDiagnostic(w, r, err, "source_tree", repoID, rev, treePath, "workspace_git_tree_error", "Unable to read Git tree.")
 		return
 	}
 	writeJSON(w, http.StatusOK, resp)
@@ -565,14 +570,16 @@ func serveCodebaseTrackedContext(w http.ResponseWriter, r *http.Request, provide
 	if !workspaceRequireGET(w, r) {
 		return
 	}
-	repoRoot, isFixture, status, errCode, errMsg := resolveCodebaseRepoRoot(r, provider)
-	if status != http.StatusOK {
-		writeJSONError(w, status, errCode, errMsg)
-		return
-	}
+	attachSourceCorrelationHeader(w, r)
 	q := r.URL.Query()
+	repoID := strings.TrimSpace(q.Get("repo"))
 	rev := strings.TrimSpace(q.Get("rev"))
 	parentSha := strings.TrimSpace(q.Get("parent"))
+	repoRoot, isFixture, status, errCode, errMsg := resolveCodebaseRepoRoot(r, provider)
+	if status != http.StatusOK {
+		writeSourceReadError(w, r, status, errCode, errMsg, "tracked_context", repoID, rev, "", false)
+		return
+	}
 	if isFixture {
 		writeJSON(w, http.StatusOK, manifold.TrackedDecapodContextResponse{
 			SchemaVersion:                 manifold.TrackedDecapodContextSchemaVersion,
@@ -602,11 +609,7 @@ func serveCodebaseTrackedContext(w http.ResponseWriter, r *http.Request, provide
 	}
 	resp, err := manifold.ReadTrackedDecapodContext(r.Context(), repoRoot, rev, parentSha)
 	if err != nil {
-		if errors.Is(err, manifold.ErrWorkspaceAmbiguousRevision) {
-			writeJSONError(w, http.StatusConflict, "ambiguous_revision", "Revision abbreviation matches multiple commits. Provide a longer or full 40-hex SHA.")
-			return
-		}
-		workspaceInspectErrorStatus(w, err, "workspace_tracked_context_error", "Unable to read tracked Decapod context at the selected revision.")
+		workspaceInspectErrorDiagnostic(w, r, err, "tracked_context", repoID, rev, "", "workspace_tracked_context_error", "Unable to read tracked Decapod context at the selected revision.")
 		return
 	}
 	writeJSON(w, http.StatusOK, resp)

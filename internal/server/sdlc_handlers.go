@@ -75,12 +75,14 @@ func serveSDLCStatus(w http.ResponseWriter, r *http.Request, provider SnapshotPr
 }
 
 func serveSDLCObservation(w http.ResponseWriter, r *http.Request, provider SnapshotProvider, host *sdlc.Host) {
+	attachSourceCorrelationHeader(w, r)
+	repoID := strings.TrimSpace(r.URL.Query().Get("repo"))
+	extID := strings.TrimSpace(r.URL.Query().Get("extension"))
 	target, isFixture, status, code, msg := resolveSDLCTarget(r, provider)
 	if status != http.StatusOK {
-		writeJSONError(w, status, code, msg)
+		writeSourceReadError(w, r, status, code, msg, "actions_runs", repoID, "", extID, false)
 		return
 	}
-	extID := strings.TrimSpace(r.URL.Query().Get("extension"))
 	if isFixture {
 		agg := sdlc.CorrelateAndAggregate(sdlc.Anchor{RepoID: "fixture"}, host.Status(r.Context(), sdlc.RepoTarget{RepoID: "fixture"}).Extensions, nil, nil, "")
 		writeJSON(w, http.StatusOK, agg)
@@ -93,10 +95,10 @@ func serveSDLCObservation(w http.ResponseWriter, r *http.Request, provider Snaps
 	})
 	if err != nil {
 		if errors.Is(err, sdlc.ErrExtensionNotFound) {
-			writeJSONError(w, http.StatusNotFound, "extension_not_found", "Requested SDLC extension is not registered.")
+			writeSourceReadError(w, r, http.StatusNotFound, "extension_not_found", "Requested SDLC extension is not registered.", "actions_runs", repoID, "", extID, false)
 			return
 		}
-		writeJSONError(w, http.StatusInternalServerError, "sdlc_observation_error", "Unable to collect SDLC observation.")
+		writeSourceReadError(w, r, http.StatusInternalServerError, "sdlc_observation_error", "Unable to collect SDLC observation.", "actions_runs", repoID, "", extID, false)
 		return
 	}
 	writeJSON(w, http.StatusOK, agg)
