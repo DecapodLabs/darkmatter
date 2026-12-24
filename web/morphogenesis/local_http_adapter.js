@@ -1624,6 +1624,53 @@ export function createLocalHttpAdapter({ baseUrl = '', fetchImpl = null } = {}) 
       return getAmnionAdapter().createTodo(repoParam(repoId), payload, { signal });
     },
 
+    async fetchCrossHarnessSessions({
+      repoId = '',
+      rev = '',
+      optIn = false,
+      sessionId = '',
+      harness = '',
+      provider = '',
+      model = '',
+      taskId = '',
+      q = '',
+      limit = 100,
+      offset = 0,
+      account = '',
+      signal = undefined,
+    } = {}) {
+      const params = {
+        repo: repoParam(repoId),
+        opt_in: optIn ? 'true' : 'false',
+        limit: String(Math.max(1, Math.min(500, Math.floor(Number(limit) || 100)))),
+        offset: String(Math.max(0, Math.floor(Number(offset) || 0))),
+      };
+      if (rev) params.rev = String(rev);
+      if (sessionId) params.session_id = String(sessionId);
+      if (harness) params.harness = String(harness);
+      if (provider) params.provider = String(provider);
+      if (model) params.model = String(model);
+      if (taskId) params.task_id = String(taskId);
+      if (q) params.q = String(q);
+      if (account) params.account = String(account);
+      const resp = await doFetch(buildUrl('/api/v1/sessions/cross-harness', params), {
+        method: 'GET',
+        cache: 'no-store',
+        signal,
+      });
+      const data = await resp.json().catch(() => null);
+      if (!resp.ok || !data || typeof data !== 'object') {
+        return {
+          ok: false,
+          status: resp.status,
+          error: data?.error || `http_${resp.status}`,
+          message: data?.message || `Cross-harness session inspection unavailable (HTTP ${resp.status}).`,
+          read_only: true,
+        };
+      }
+      return { ok: true, ...data };
+    },
+
     mountAmnionPanel(containerEl, opts = {}) {
       const amnionAdapter = getAmnionAdapter();
       return mountLocalAmnionPanel(containerEl, {

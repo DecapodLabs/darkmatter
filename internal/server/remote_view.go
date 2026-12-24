@@ -895,6 +895,7 @@ func isSingleRepoObservationRoute(path string) bool {
 		"/api/v1/evolution-map",
 		"/api/v1/intent-coverage",
 		"/api/v1/adapter/evidence",
+		"/api/v1/sessions/cross-harness",
 		"/api/v1/evolution-capsules",
 		"/api/v1/atlas",
 		"/api/manifold", "/api/v1/manifold",

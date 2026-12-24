@@ -1,5 +1,13 @@
 # Operations
 
+## Exact-Version SHA-256-Verified Decapod CI Controller (`decapod#2675`)
+
+`.github/workflows/decapod-validate.yml` parses the exact `<!-- decapod-release: X.Y.Z -->` pin from `AGENTS.md`, caches strictly by `${{ runner.os }}-decapod-release-v2-${version}`, downloads the exact Linux release tarball and `.sha256` from `DecapodLabs/decapod` GitHub Releases, enforces `sha256sum --check --status` before extraction, and verifies `decapod system version` equals the declared pin (failing closed with `INCOMPATIBLE_CONTROLLER_CONTRACT` on drift or stale cache) instead of floating `cargo binstall`.
+
+## Deterministic Release-Pinned CI Validation
+
+`.github/workflows/decapod-validate.yml` installs `decapod` deterministically by parsing `<!-- decapod-release: X.Y.Z -->` from `AGENTS.md` (failing closed if absent), downloading the matching `decapod-x86_64-unknown-linux-gnu.tar.xz` archive and `.sha256` checksum from `DecapodLabs/decapod` GitHub Releases, verifying integrity with `sha256sum -c`, extracting `~/.cargo/bin/decapod` under a release-bound cache key (`${{ runner.os }}-decapod-release-v2-${{ hashFiles('AGENTS.md') }}`), and asserting `decapod system version` matches the declared release on every run before executing `decapod validate --refresh-specs` and the spec/entrypoint drift check. `.decapod/config.toml` binds `.github/workflows/decapod-validate.yml` via `reviewed_sources_digest` and keeps `source_coverage` mapped to `build`, `go-test`, and `ui-test` without weakening any proof commands.
+
 ## Visual & Interaction Regression Qualification (#93)
 
 Reconcile `.decapod/config.toml` `reviewed_sources_digest` to include `scripts/ux-craft-qualify.mjs`, which drives headless Chromium against the deterministic `-fixture` loopback server to capture desktop/mobile screenshots and verify zero unstyled controls, zero WCAG AA contrast failures, zero clipped controls, and zero overlay viewport overflows.
@@ -52,8 +60,8 @@ When a comparison looks stale, check the selected repository, commit and tree be
 
 ## Codebase Attestation
 
-- Repository signal fingerprint: `64e3990ec29fdacbcf53d22ce9ba29490b25dd4319937a0405eaae192c452974`
-- Significant implementation surfaces: `.github/` (1 files), `README.md/` (1 files), `cmd/` (3 files), `desktop/` (1 files), `go.mod/` (1 files), `go.sum/` (1 files), `internal/` (291 files), `tests/` (2 files), `web/` (86 files)
+- Repository signal fingerprint: `40bc5543f4e3b7c89314b6c2af47ad8511d4660ddb07c0292751516f5178d592`
+- Significant implementation surfaces: `.github/` (1 files), `README.md/` (1 files), `cmd/` (3 files), `desktop/` (1 files), `go.mod/` (1 files), `go.sum/` (1 files), `internal/` (293 files), `tests/` (2 files), `web/` (87 files)
 - Refreshed from the current codebase by `decapod rpc --op specs.refresh`
 <!-- decapod:codebase-attestation:end -->
 

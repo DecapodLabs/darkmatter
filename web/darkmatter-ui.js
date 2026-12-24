@@ -1,3 +1,35 @@
+import {
+  EXPERIENTIAL_MOTION_SCHEMA,
+  SPRING_PRESETS,
+  prefersReducedMotion,
+  stepSpring,
+  createSpringValue,
+  createSpringGroup,
+  createGlidingPillController,
+  installAffectiveSurfaceDelegation,
+  triggerSpringReveal,
+  createKineticPulseController,
+  tokenizeCopySnippet,
+  copyTextWithFallback,
+  createMachinedCopyBar,
+} from './morphogenesis/workspace_substrate.js';
+
+export {
+  EXPERIENTIAL_MOTION_SCHEMA,
+  SPRING_PRESETS,
+  prefersReducedMotion,
+  stepSpring,
+  createSpringValue,
+  createSpringGroup,
+  createGlidingPillController,
+  installAffectiveSurfaceDelegation,
+  triggerSpringReveal,
+  createKineticPulseController,
+  tokenizeCopySnippet,
+  copyTextWithFallback,
+  createMachinedCopyBar,
+};
+
 export const VERSION = '4.0.0';
 export const VIRTUAL_LIST_DEFAULT_WINDOW = 60;
 export const VIRTUAL_LIST_MAX_WINDOW = 100;
@@ -3439,6 +3471,836 @@ export function projectWorkInspection(snapshot, options = {}) {
   };
 }
 
+export const CROSS_HARNESS_INSPECTION_SCHEMA = 'darkmatter.cross_harness_sessions.v1';
+
+export const CROSS_HARNESS_SPAN_KINDS = Object.freeze([
+  'model_call',
+  'tool_call',
+  'child_run',
+  'retry',
+  'waiting',
+  'context_compaction',
+  'handoff',
+  'verified_outcome',
+]);
+
+export const CROSS_HARNESS_METRIC_QUALITIES = Object.freeze([
+  'observed',
+  'estimated',
+  'unknown',
+  'stale',
+]);
+
+export const CROSS_HARNESS_COST_BASES = Object.freeze([
+  'included_subscription',
+  'local_compute',
+  'metered_api',
+  'list_equivalent_estimate',
+  'unknown',
+]);
+
+export const CROSS_HARNESS_READONLY_GUARD = Object.freeze({
+  read_only: true,
+  can_execute: false,
+  grants_authority: false,
+  external_observations_authorize_work: false,
+  raw_conversations_omitted: true,
+  hidden_reasoning_omitted: true,
+  individual_scoring_prohibited: true,
+  implicit_upload_disabled: true,
+  activity_equals_verification: false,
+  no_always_on_collector: true,
+  no_manual_slash_init_required: true,
+});
+
+const CH_SECRET_PATTERNS = Object.freeze([
+  /-----BEGIN [A-Z0-9 ]*PRIVATE KEY-----/g,
+  /\b(?:ghp|gho|ghu|ghs|ghr)_[A-Za-z0-9]{20,}\b/g,
+  /\bgithub_pat_[A-Za-z0-9_]{20,}\b/g,
+  /\b(?:AKIA|ASIA|AIDA|AROA)[0-9A-Z]{16}\b/g,
+  /\bsk-ant-[A-Za-z0-9_-]{20,}\b/g,
+  /\bsk-(?:proj-|live-|test-)?[A-Za-z0-9_-]{24,}\b/g,
+  /\b(?:sk|rk)_live_[A-Za-z0-9]{16,}\b/g,
+  /\bxox[baprs]-[A-Za-z0-9-]{10,}\b/g,
+  /\bAIza[0-9A-Za-z_-]{35}\b/g,
+  /\bhvs\.[A-Za-z0-9_-]{20,}\b/g,
+  /\beyJ[A-Za-z0-9_-]{10,}\.eyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\b/g,
+  /\bBearer\s+[A-Za-z0-9._~+/=-]{16,}/gi,
+  /\b(?:postgres(?:ql)?|mysql|mongodb(?:\+srv)?|redis|rediss|amqp|amqps|mssql|sqlserver):\/\/[^/\s:@]+:[^@\s]+@/gi,
+  /DARKMATTER_SECRET_CANARY_[A-Za-z0-9_-]+/g,
+]);
+
+function chHashPrefix(input) {
+  let h = 2166136261;
+  const s = String(input || '');
+  for (let i = 0; i < s.length; i++) {
+    h ^= s.charCodeAt(i);
+    h = Math.imul(h, 16777619);
+  }
+  return (h >>> 0).toString(16).padStart(8, '0');
+}
+
+function chSanitizeSeg(raw, fallback) {
+  const cleaned = String(raw || '').trim().replace(/[^a-zA-Z0-9._-]/g, '').slice(0, 48);
+  return cleaned || fallback;
+}
+
+export function buildRedactedStableRef({ repoId = '', sessionId = '', revisionSha = '', spanId = '' } = {}) {
+  const repoDigest = String(repoId || '').trim() ? chHashPrefix(`repo:${String(repoId).trim()}`) : 'unbound';
+  const sessSeg = chSanitizeSeg(sessionId, 'session');
+  const revRaw = String(revisionSha || '').trim().toLowerCase();
+  const revSeg = /^[0-9a-f]{7,64}$/.test(revRaw) ? revRaw.slice(0, 12) : 'unbound';
+  let ref = `dm-ref:v1:${repoDigest}:${sessSeg}@${revSeg}`;
+  if (String(spanId || '').trim()) {
+    ref += `#${chSanitizeSeg(spanId, 'span')}`;
+  }
+  return ref;
+}
+
+function chScrubText(rawText) {
+  let text = String(rawText ?? '').trim();
+  if (!text) return { text: '', redactedCount: 0 };
+  let redactedCount = 0;
+  for (const re of CH_SECRET_PATTERNS) {
+    re.lastIndex = 0;
+    if (re.test(text)) {
+      re.lastIndex = 0;
+      text = text.replace(re, '[redacted]');
+      redactedCount += 1;
+    }
+  }
+  if (text.length > 180) text = text.slice(0, 180);
+  return { text, redactedCount };
+}
+
+function chNormalizeKind(raw) {
+  const s = String(raw || '').trim().toLowerCase();
+  if (s === 'model_call' || s === 'model' || s === 'llm' || s === 'inference') return 'model_call';
+  if (s === 'tool_call' || s === 'tool' || s === 'exec' || s === 'command') return 'tool_call';
+  if (s === 'child_run' || s === 'subagent' || s === 'subtask' || s === 'child') return 'child_run';
+  if (s === 'retry' || s === 'attempt_retry' || s === 'backoff') return 'retry';
+  if (s === 'waiting' || s === 'wait' || s === 'blocked_wait' || s === 'approval_wait') return 'waiting';
+  if (s === 'context_compaction' || s === 'compaction' || s === 'compact') return 'context_compaction';
+  if (s === 'handoff' || s === 'delegation_handoff' || s === 'transfer') return 'handoff';
+  if (s === 'verified_outcome' || s === 'verification' || s === 'proof') return 'verified_outcome';
+  return 'tool_call';
+}
+
+function chNormalizeQuality(rawQuality, hasNumericValue, sessionStale) {
+  if (!hasNumericValue) return 'unknown';
+  if (sessionStale) return 'stale';
+  const q = String(rawQuality || '').trim().toLowerCase();
+  if (q === 'observed' || q === 'exact' || q === 'measured') return 'observed';
+  if (q === 'estimated' || q === 'approx' || q === 'list_equivalent') return 'estimated';
+  if (q === 'stale' || q === 'cached_stale') return 'stale';
+  if (q === 'unknown' || q === 'missing') return 'unknown';
+  return 'observed';
+}
+
+function chNormalizeCostBasis(rawBasis) {
+  const b = String(rawBasis || '').trim().toLowerCase();
+  if (b === 'included' || b === 'included_subscription' || b === 'subscription') return 'included_subscription';
+  if (b === 'local' || b === 'local_compute') return 'local_compute';
+  if (b === 'metered' || b === 'metered_api' || b === 'api') return 'metered_api';
+  if (b === 'list_equivalent' || b === 'list_equivalent_estimate') return 'list_equivalent_estimate';
+  return 'unknown';
+}
+
+function chDescribeCostBasis(basis) {
+  if (basis === 'included_subscription') return 'Included in subscription plan; no metered per-token spend assumed.';
+  if (basis === 'local_compute') return 'Executed on local compute; no metered API spend assumed.';
+  if (basis === 'metered_api') return 'Metered API usage reported by host adapter; unknown spans remain unknown rather than zero.';
+  if (basis === 'list_equivalent_estimate') return 'List-equivalent estimate only (not billed spend).';
+  return 'Resource cost basis is unknown; Darkmatter never equates unknown cost with zero.';
+}
+
+export function buildCrossHarnessCausalTree(rawSpans = [], {
+  sessionId = 'session',
+  repoId = '',
+  revisionSha = '',
+  harness = 'unknown',
+  provider = 'unknown',
+  model = 'unknown',
+  adapterId = 'pincher.observation.v1',
+  costBasis = 'unknown',
+  sessionStale = false,
+  verifiedProofIds = null,
+  allowVerifiedOutcome = false,
+} = {}) {
+  const input = Array.isArray(rawSpans) ? rawSpans : [];
+  const byId = new Map();
+  const orderedIds = [];
+  let deduplicatedCount = 0;
+  let secretsRedacted = 0;
+  const dupIds = [];
+
+  for (let i = 0; i < input.length; i++) {
+    const sp = input[i];
+    if (!sp || typeof sp !== 'object') continue;
+    const sid = String(sp.span_id || sp.id || `span_${String(i + 1).padStart(6, '0')}`).trim();
+    if (byId.has(sid)) {
+      byId.get(sid).duplicateCount += 1;
+      deduplicatedCount += 1;
+      if (dupIds.length < 16) dupIds.push(sid);
+      continue;
+    }
+    byId.set(sid, { raw: sp, spanId: sid, duplicateCount: 0, orderIdx: i });
+    orderedIds.push(sid);
+  }
+
+  const parentMap = new Map();
+  const childrenMap = new Map();
+  const hasChildren = new Set();
+  const childHasDur = new Set();
+  const childHasTok = new Set();
+  const childHasCost = new Set();
+  for (const sid of orderedIds) {
+    const rawSp = byId.get(sid).raw;
+    const p = String(rawSp.parent_span_id || '').trim();
+    if (p) {
+      parentMap.set(sid, p);
+      hasChildren.add(p);
+      if (rawSp.duration_ms !== null && rawSp.duration_ms !== undefined) childHasDur.add(p);
+      if (rawSp.input_tokens != null || rawSp.output_tokens != null || rawSp.cache_read_tokens != null || rawSp.cache_write_tokens != null) childHasTok.add(p);
+      if (rawSp.cost_usd !== null && rawSp.cost_usd !== undefined) childHasCost.add(p);
+    }
+  }
+
+  const depthMemo = new Map();
+  const cycleBroken = new Set();
+  const orphaned = new Set();
+  const cycleIds = [];
+  const orphanIds = [];
+
+  for (const startId of orderedIds) {
+    if (depthMemo.has(startId)) continue;
+    const chain = [];
+    const inChain = new Map();
+    let cur = startId;
+    while (true) {
+      if (depthMemo.has(cur)) {
+        let d = depthMemo.get(cur);
+        for (let j = chain.length - 1; j >= 0; j--) {
+          d += 1;
+          depthMemo.set(chain[j], d);
+        }
+        break;
+      }
+      if (inChain.has(cur)) {
+        const idx = inChain.get(cur);
+        cycleBroken.add(cur);
+        if (cycleIds.length < 16) cycleIds.push(cur);
+        for (let j = idx; j < chain.length; j++) depthMemo.set(chain[j], j - idx);
+        let d = 0;
+        for (let j = idx - 1; j >= 0; j--) {
+          d += 1;
+          depthMemo.set(chain[j], d);
+        }
+        break;
+      }
+      inChain.set(cur, chain.length);
+      chain.push(cur);
+      const p = parentMap.get(cur) || '';
+      if (!p) {
+        let d = 0;
+        for (let j = chain.length - 1; j >= 0; j--) {
+          depthMemo.set(chain[j], d);
+          d += 1;
+        }
+        break;
+      }
+      if (!byId.has(p)) {
+        orphaned.add(cur);
+        if (orphanIds.length < 16) orphanIds.push(cur);
+        let d = 0;
+        for (let j = chain.length - 1; j >= 0; j--) {
+          depthMemo.set(chain[j], d);
+          d += 1;
+        }
+        break;
+      }
+      cur = p;
+    }
+  }
+
+  let maxPrevMs = -Infinity;
+  const lateIds = [];
+  const spans = [];
+  const spanById = new Map();
+
+  let durObservedSum = 0;
+  let durObservedCount = 0;
+  let durEstimatedSum = 0;
+  let durEstimatedCount = 0;
+  let durUnknownCount = 0;
+  let inTokSum = 0;
+  let inTokCount = 0;
+  let outTokSum = 0;
+  let outTokCount = 0;
+  let cacheReadSum = 0;
+  let cacheReadCount = 0;
+  let cacheWriteSum = 0;
+  let cacheWriteCount = 0;
+  let tokEstimated = false;
+  let costSum = 0;
+  let costCount = 0;
+  let costEstimated = false;
+
+  const sessionCostBasis = chNormalizeCostBasis(costBasis);
+
+  for (const sid of orderedIds) {
+    const entry = byId.get(sid);
+    const sp = entry.raw;
+    const kind = chNormalizeKind(sp.kind || sp.type);
+    if (sp.raw_prompt || sp.raw_conversation || sp.hidden_reasoning || sp.chain_of_thought || sp.thinking) {
+      secretsRedacted += 1;
+    }
+    const cleanTitle = chScrubText(sp.title || `${kind} ${sid}`);
+    const cleanTool = chScrubText(sp.tool_name || '');
+    secretsRedacted += cleanTitle.redactedCount + cleanTool.redactedCount;
+
+    const startedAt = String(sp.started_at || sp.ts || '').trim();
+    const parsedMs = startedAt ? Date.parse(startedAt) : NaN;
+    let isLate = sp.late_arrival === true;
+    if (Number.isFinite(parsedMs)) {
+      if (maxPrevMs !== -Infinity && parsedMs < maxPrevMs) isLate = true;
+      else if (parsedMs > maxPrevMs) maxPrevMs = parsedMs;
+    }
+    if (isLate && lateIds.length < 16) lateIds.push(sid);
+
+    const rawDur = sp.duration_ms && typeof sp.duration_ms === 'object' ? sp.duration_ms.value : sp.duration_ms;
+    const rawDurQual = sp.duration_ms && typeof sp.duration_ms === 'object' ? sp.duration_ms.status : sp.duration_quality;
+    const hasDur = rawDur !== null && rawDur !== undefined && Number.isFinite(Number(rawDur));
+    const durQual = chNormalizeQuality(rawDurQual, hasDur, sessionStale);
+    const durVal = hasDur && durQual !== 'unknown' ? Math.max(0, Number(rawDur)) : null;
+
+    const countDur = !childHasDur.has(sid);
+    if (countDur) {
+      if (durVal !== null) {
+        if (durQual === 'estimated') { durEstimatedSum += durVal; durEstimatedCount += 1; }
+        else { durObservedSum += durVal; durObservedCount += 1; }
+      } else {
+        durUnknownCount += 1;
+      }
+    }
+
+    const extractInt = (rawVal, rawQual, unit) => {
+      const valObj = rawVal && typeof rawVal === 'object' ? rawVal : null;
+      const num = valObj ? valObj.value : rawVal;
+      const qRaw = valObj ? valObj.status : rawQual;
+      const has = num !== null && num !== undefined && Number.isFinite(Number(num));
+      const q = chNormalizeQuality(qRaw, has, sessionStale);
+      return {
+        value: has && q !== 'unknown' ? Math.max(0, Math.round(Number(num))) : null,
+        unit,
+        status: q,
+        provenance: String(sp.provenance || adapterId),
+      };
+    };
+
+    const inTok = extractInt(sp.input_tokens, sp.token_quality, 'tokens');
+    const outTok = extractInt(sp.output_tokens, sp.token_quality, 'tokens');
+    const cacheRead = extractInt(sp.cache_read_tokens, sp.token_quality, 'tokens');
+    const cacheWrite = extractInt(sp.cache_write_tokens, sp.token_quality, 'tokens');
+
+    if (!childHasTok.has(sid)) {
+      if (inTok.value !== null) { inTokSum += inTok.value; inTokCount += 1; if (inTok.status === 'estimated') tokEstimated = true; }
+      if (outTok.value !== null) { outTokSum += outTok.value; outTokCount += 1; if (outTok.status === 'estimated') tokEstimated = true; }
+      if (cacheRead.value !== null) { cacheReadSum += cacheRead.value; cacheReadCount += 1; }
+      if (cacheWrite.value !== null) { cacheWriteSum += cacheWrite.value; cacheWriteCount += 1; }
+    }
+
+    const spCostBasis = chNormalizeCostBasis(sp.cost_basis) !== 'unknown'
+      ? chNormalizeCostBasis(sp.cost_basis)
+      : sessionCostBasis;
+    const rawCostObj = sp.cost_usd && typeof sp.cost_usd === 'object' ? sp.cost_usd : null;
+    const rawCost = rawCostObj ? rawCostObj.value : sp.cost_usd;
+    const rawCostQual = rawCostObj ? rawCostObj.status : sp.cost_quality;
+    const hasCost = rawCost !== null && rawCost !== undefined && Number.isFinite(Number(rawCost));
+    const costQual = chNormalizeQuality(rawCostQual, hasCost, sessionStale);
+    const costVal = hasCost && costQual !== 'unknown' ? Math.max(0, Number(rawCost)) : null;
+    if (!childHasCost.has(sid) && costVal !== null) {
+      costSum += costVal;
+      costCount += 1;
+      if (costQual === 'estimated' || spCostBasis === 'list_equivalent_estimate') costEstimated = true;
+    }
+
+    const proofRef = String(sp.proof_ref || '').trim();
+    const indVerified = Boolean(allowVerifiedOutcome && kind === 'verified_outcome' && proofRef && verifiedProofIds && verifiedProofIds.has(proofRef));
+    const parentOut = cycleBroken.has(sid) ? '' : (parentMap.get(sid) || '');
+    if (parentOut && byId.has(parentOut)) {
+      if (!childrenMap.has(parentOut)) childrenMap.set(parentOut, []);
+      childrenMap.get(parentOut).push(sid);
+    }
+
+    const normalized = {
+      span_id: sid,
+      parent_span_id: parentOut,
+      kind,
+      title: cleanTitle.text || `${kind} ${sid}`,
+      started_at: startedAt,
+      ended_at: String(sp.ended_at || '').trim(),
+      seq: Number.isFinite(Number(sp.seq)) ? Number(sp.seq) : (entry.orderIdx + 1),
+      status: sessionStale && (!sp.status || sp.status === 'ok') ? 'stale' : String(sp.status || 'ok').toLowerCase(),
+      duration_ms: { value: durVal, unit: 'ms', status: durQual, denominator: '1 span', provenance: String(sp.provenance || adapterId) },
+      input_tokens: inTok,
+      output_tokens: outTok,
+      cache_read_tokens: cacheRead,
+      cache_write_tokens: cacheWrite,
+      cost_usd: { value: costVal, unit: 'usd', status: costQual, denominator: spCostBasis, provenance: String(sp.provenance || adapterId) },
+      cost_basis: spCostBasis,
+      harness: String(sp.harness || harness).toLowerCase(),
+      provider: String(sp.provider || provider),
+      model: String(sp.model || model),
+      adapter_id: String(sp.adapter_id || adapterId),
+      tool_name: cleanTool.text,
+      attempt: Number.isFinite(Number(sp.attempt)) ? Math.max(0, Math.floor(Number(sp.attempt))) : 0,
+      depth: depthMemo.get(sid) || 0,
+      has_children: hasChildren.has(sid) && !cycleBroken.has(sid),
+      orphaned_parent: orphaned.has(sid),
+      late_arrival: isLate,
+      cycle_broken: cycleBroken.has(sid),
+      duplicate_count: entry.duplicateCount,
+      independently_verified: indVerified,
+      activity_only: !indVerified,
+      proof_ref: proofRef,
+      stable_ref: buildRedactedStableRef({ repoId, sessionId, revisionSha, spanId: sid }),
+    };
+    spans.push(normalized);
+    spanById.set(sid, normalized);
+  }
+
+  const waterfallOrder = [];
+  const visitedWf = new Set();
+  const roots = spans.filter((s) => !s.parent_span_id || !spanById.has(s.parent_span_id));
+  for (const r of roots) {
+    const stack = [r.span_id];
+    while (stack.length > 0) {
+      const curId = stack.pop();
+      if (visitedWf.has(curId)) continue;
+      visitedWf.add(curId);
+      const node = spanById.get(curId);
+      if (node) waterfallOrder.push(node);
+      const kids = childrenMap.get(curId) || [];
+      for (let k = kids.length - 1; k >= 0; k--) {
+        if (!visitedWf.has(kids[k])) stack.push(kids[k]);
+      }
+    }
+  }
+  for (const s of spans) {
+    if (!visitedWf.has(s.span_id)) waterfallOrder.push(s);
+  }
+
+  const mkSummaryInt = (sum, count, estimated, unit) => {
+    if (count === 0) return { value: null, unit, status: 'unknown', denominator: '0 leaf spans', provenance: 'not_observed' };
+    return { value: Math.round(sum), unit, status: sessionStale ? 'stale' : (estimated ? 'estimated' : 'observed'), denominator: `${count} leaf span(s)`, provenance: adapterId };
+  };
+
+  let durationSummary = { value: null, unit: 'ms', status: 'unknown', denominator: `0/${spans.length} spans`, provenance: 'not_observed' };
+  if (durObservedCount > 0 && durEstimatedCount === 0) {
+    durationSummary = { value: Math.round(durObservedSum), unit: 'ms', status: sessionStale ? 'stale' : 'observed', denominator: `${durObservedCount} observed leaf span(s), ${durUnknownCount} unknown`, provenance: adapterId };
+  } else if (durObservedCount > 0 || durEstimatedCount > 0) {
+    durationSummary = { value: Math.round(durObservedSum + durEstimatedSum), unit: 'ms', status: sessionStale ? 'stale' : 'estimated', denominator: `${durObservedCount} observed + ${durEstimatedCount} estimated leaf span(s)`, provenance: adapterId };
+  }
+
+  const costSummary = costCount > 0
+    ? { value: Math.round(costSum * 100000) / 100000, unit: 'usd', status: sessionStale ? 'stale' : ((costEstimated || sessionCostBasis === 'list_equivalent_estimate') ? 'estimated' : 'observed'), denominator: `${costCount} leaf span(s) (${sessionCostBasis})`, provenance: adapterId }
+    : { value: null, unit: 'usd', status: 'unknown', denominator: sessionCostBasis, provenance: 'not_observed' };
+
+  return {
+    chronological: spans,
+    waterfall: waterfallOrder,
+    childrenByParent: childrenMap,
+    usage: {
+      duration_ms: durationSummary,
+      input_tokens: mkSummaryInt(inTokSum, inTokCount, tokEstimated, 'tokens'),
+      output_tokens: mkSummaryInt(outTokSum, outTokCount, tokEstimated, 'tokens'),
+      cache_read_tokens: mkSummaryInt(cacheReadSum, cacheReadCount, tokEstimated, 'tokens'),
+      cache_write_tokens: mkSummaryInt(cacheWriteSum, cacheWriteCount, tokEstimated, 'tokens'),
+      cost_usd: costSummary,
+      cost_basis: sessionCostBasis,
+      cost_disclosure: chDescribeCostBasis(sessionCostBasis),
+      duplicate_counts_prevented: true,
+    },
+    anomalies: {
+      deduplicated_spans: deduplicatedCount,
+      duplicate_span_ids: dupIds,
+      orphaned_spans: orphaned.size,
+      orphan_span_ids: orphanIds,
+      late_spans: lateIds.length,
+      late_span_ids: lateIds,
+      cyclic_refs_broken: cycleBroken.size,
+      cyclic_span_ids: cycleIds,
+      secrets_redacted: secretsRedacted,
+    },
+  };
+}
+
+export function projectCrossHarnessExecution({
+  sessions = [],
+  proofs = [],
+  tasks = [],
+  selectedRevision = '',
+  repoId = '',
+  optIn = false,
+  snapshotFreshness = 'live',
+  auth = {},
+  filters = {},
+  windowOffset = 0,
+  windowLimit = 60,
+} = {}) {
+  const authObj = (auth && typeof auth === 'object') ? auth : {};
+  const authMode = String(authObj.mode || 'local').toLowerCase();
+  const authRevoked = authObj.revoked === true || authObj.accessRevoked === true;
+  const authDenied = authObj.authorized === false;
+  const allowedRepos = Array.isArray(authObj.authorizedRepos) ? new Set(authObj.authorizedRepos.map((r) => String(r).trim()).filter(Boolean)) : null;
+  const allowedScopes = Array.isArray(authObj.authorizedScopes) ? new Set(authObj.authorizedScopes.map((s) => String(s).trim()).filter(Boolean)) : null;
+  const requestedAccount = String(filters.account || authObj.requestedAccount || '').trim();
+  const wrongAccount = Boolean(authMode === 'hosted' && requestedAccount && authObj.principalAccount && requestedAccount !== String(authObj.principalAccount).trim());
+  const wrongRepo = Boolean(authMode === 'hosted' && repoId && allowedRepos && !allowedRepos.has(String(repoId).trim()));
+
+  if (authRevoked || authDenied || wrongAccount || wrongRepo) {
+    return Object.freeze({
+      schema: CROSS_HARNESS_INSPECTION_SCHEMA,
+      read_only: true,
+      opt_in_enabled: false,
+      opt_in_required: true,
+      authorization_scope: authRevoked ? 'revoked' : 'unauthorized',
+      access_restricted: true,
+      access_notice: 'Access revoked, wrong account, or unauthorized repository scope. Cross-harness sessions, spans, counts, and references are omitted.',
+      readonly_guard: CROSS_HARNESS_READONLY_GUARD,
+      selected_revision: 'restricted',
+      repository: 'restricted',
+      source_gaps: Object.freeze([]),
+      authority_evidence_gaps: Object.freeze([]),
+      total_sessions: 0,
+      sessions: Object.freeze([]),
+    });
+  }
+
+  const selRev = String(selectedRevision || '').trim();
+  const snapLive = ['live', 'fixture'].includes(String(snapshotFreshness || 'live').toLowerCase());
+  const topSourceGaps = [];
+  const topAuthGaps = [];
+  if (!optIn) {
+    topSourceGaps.push({
+      code: 'external_observation_opt_in_disabled',
+      severity: 'info',
+      summary: 'External host harness observation is opt-in and currently disabled; no always-on collector is active.',
+    });
+  }
+  if (!snapLive) {
+    topAuthGaps.push({
+      code: 'decapod_snapshot_not_live',
+      severity: 'warning',
+      summary: `Decapod verification authority freshness is ${snapshotFreshness || 'unknown'}; activity cannot be promoted to current proof.`,
+    });
+  }
+
+  const isAuthRec = (rec) => {
+    if (!rec || typeof rec !== 'object') return false;
+    if (rec.authorized === false || rec.restricted === true) return false;
+    if (allowedRepos && rec.repo_id && !allowedRepos.has(String(rec.repo_id).trim())) return false;
+    if (allowedScopes && rec.scope_id && !allowedScopes.has(String(rec.scope_id).trim())) return false;
+    return true;
+  };
+
+  const rawList = Array.isArray(sessions) ? sessions : [];
+  const rawProofs = Array.isArray(proofs) ? proofs : [];
+  const rawTasks = Array.isArray(tasks) ? tasks : [];
+  const harnessFilter = String(filters.harness || '').trim().toLowerCase();
+  const providerFilter = String(filters.provider || '').trim().toLowerCase();
+  const modelFilter = String(filters.model || '').trim().toLowerCase();
+  const queryFilter = String(filters.q || '').trim().toLowerCase();
+  const boundedLimit = Math.max(1, Math.min(200, Math.floor(Number(windowLimit) || 60)));
+  const boundedOffset = Math.max(0, Math.floor(Number(windowOffset) || 0));
+
+  const projected = [];
+
+  for (const raw of rawList) {
+    if (!raw || typeof raw !== 'object') continue;
+    if (raw.external_only === true && !optIn) continue;
+    if (!isAuthRec(raw)) continue;
+    if (authMode === 'hosted') {
+      const sRepo = String(raw.repo_id || '').trim();
+      if (!sRepo || (allowedRepos && !allowedRepos.has(sRepo))) continue;
+      if (raw.account_id && authObj.principalAccount && String(raw.account_id).trim() !== String(authObj.principalAccount).trim()) continue;
+    }
+
+    const sId = chSanitizeSeg(raw.session_id || raw.id, 'session');
+    const sRepo = String(raw.repo_id || '').trim();
+    const sTask = String(raw.task_id || '').trim();
+    const obsRev = String(raw.observed_revision || raw.revision_sha || '').trim();
+    const sHarness = String(raw.harness || 'unknown').trim().toLowerCase();
+    const sProvider = String(raw.provider || 'unknown').trim();
+    const sModel = String(raw.model || 'unknown').trim();
+    const sAdapter = String(raw.adapter_id || 'pincher.observation.v1').trim();
+
+    let revMatch = 'unknown';
+    if (obsRev && selRev) revMatch = obsRev.toLowerCase() === selRev.toLowerCase() ? 'exact' : 'mismatch';
+    let bindingState = 'bound_verified';
+    if (!sRepo || (!sTask && !obsRev)) bindingState = 'unbound_external';
+    else if (revMatch === 'mismatch') bindingState = 'revision_mismatch';
+
+    const freshness = raw.offline === true ? 'offline' : (raw.stale === true ? 'stale' : String(raw.freshness || 'observed').toLowerCase());
+    const sessionStale = freshness === 'stale' || freshness === 'offline';
+
+    const verifiedProofIds = new Set();
+    const verifiedProofs = [];
+    const unresolvedChecks = [];
+    const authGaps = [];
+
+    for (const p of rawProofs) {
+      if (!isAuthRec(p)) continue;
+      const targetRef = String(p.target_ref || p.task_id || '').trim();
+      if (sTask && targetRef && targetRef !== sTask) continue;
+      const st = String(p.status || '').toLowerCase();
+      const app = String(p.applicability || '').toLowerCase();
+      const cand = String(p.candidate_sha || '').trim();
+      const matchesCand = !selRev || !cand || cand.toLowerCase() === selRev.toLowerCase();
+      const isValid = snapLive
+        && !p.revoked
+        && (st === 'verified' || st === 'pass' || st === 'passed' || st === 'ok')
+        && app !== 'stale' && app !== 'historical_stale_head' && app !== 'wrong_candidate' && !app.startsWith('mismatched_')
+        && matchesCand;
+      if (isValid) {
+        const pid = String(p.id || p.proof_id || '').trim();
+        if (pid) verifiedProofIds.add(pid);
+        verifiedProofs.push({ proof_id: pid || 'proof', status: 'verified', candidate_sha: cand, freshness: String(p.applicability || 'current'), provenance: `decapod.proof:${pid || 'proof'}` });
+      } else {
+        unresolvedChecks.push({ check_id: String(p.id || p.check_id || 'check'), label: String(p.kind || p.label || p.id || 'check'), status: st || 'unresolved', candidate_sha: cand, provenance: `decapod.proof:${String(p.id || 'check')}` });
+      }
+    }
+
+    if (sTask) {
+      for (const t of rawTasks) {
+        if (!t || t.id !== sTask) continue;
+        if (t.verification_state !== 'verified' && verifiedProofs.length === 0) {
+          unresolvedChecks.push({ check_id: `task:${t.id}:verification`, label: `Task verification gate (${t.id})`, status: String(t.verification_state || 'unverified'), candidate_sha: selRev, provenance: `decapod.task:${t.id}` });
+        }
+      }
+    }
+
+    const tree = buildCrossHarnessCausalTree(raw.spans || [], {
+      sessionId: sId,
+      repoId: sRepo || repoId,
+      revisionSha: obsRev,
+      harness: sHarness,
+      provider: sProvider,
+      model: sModel,
+      adapterId: sAdapter,
+      costBasis: raw.cost_basis || 'unknown',
+      sessionStale,
+      verifiedProofIds,
+      allowVerifiedOutcome: bindingState === 'bound_verified' && revMatch !== 'mismatch' && snapLive,
+    });
+
+    const sourceGaps = Array.isArray(raw.source_gaps) ? [...raw.source_gaps] : [];
+    if (bindingState === 'unbound_external') sourceGaps.push({ code: 'unbound_external_session', severity: 'warning', summary: 'External session has no verified Decapod repo/task/revision binding.' });
+    if (revMatch === 'mismatch') sourceGaps.push({ code: 'revision_mismatch', severity: 'warning', summary: `Observed revision ${obsRev.slice(0, 12)} differs from selected revision ${selRev.slice(0, 12)}.` });
+    if (freshness === 'offline') sourceGaps.push({ code: 'source_offline', severity: 'warning', summary: 'External observation source is offline; cached spans are stale.' });
+    else if (freshness === 'stale') sourceGaps.push({ code: 'source_stale', severity: 'warning', summary: 'External observation source is stale.' });
+    if (tree.anomalies.deduplicated_spans > 0) sourceGaps.push({ code: 'duplicate_spans_deduplicated', severity: 'info', summary: `Deduplicated ${tree.anomalies.deduplicated_spans} duplicate span(s).`, span_ids: tree.anomalies.duplicate_span_ids });
+    if (tree.anomalies.orphaned_spans > 0) sourceGaps.push({ code: 'lost_or_orphaned_spans', severity: 'warning', summary: `${tree.anomalies.orphaned_spans} span(s) reference a missing parent span.`, span_ids: tree.anomalies.orphan_span_ids });
+    if (tree.anomalies.late_spans > 0) sourceGaps.push({ code: 'late_spans', severity: 'info', summary: `${tree.anomalies.late_spans} span(s) arrived out of chronological order.`, span_ids: tree.anomalies.late_span_ids });
+    if (tree.anomalies.cyclic_refs_broken > 0) sourceGaps.push({ code: 'cyclic_span_refs_broken', severity: 'warning', summary: `Broke ${tree.anomalies.cyclic_refs_broken} cyclic parent_span_id reference(s).`, span_ids: tree.anomalies.cyclic_span_ids });
+
+    let verStatus = 'unverified_activity_only';
+    let exactVerified = false;
+    let explanation = 'Execution activity observed; no canonical Decapod verification receipt binds this session to the exact eligible candidate.';
+    if (bindingState === 'unbound_external') {
+      authGaps.push({ code: 'no_decapod_candidate_binding', severity: 'warning', summary: 'Unbound external session never establishes Decapod verification or admission.' });
+    } else if (revMatch === 'mismatch') {
+      verStatus = 'stale_revision_mismatch';
+      authGaps.push({ code: 'candidate_revision_mismatch', severity: 'warning', summary: 'Observed session revision mismatches selected candidate revision.' });
+      explanation = 'Revision mismatch: historical trace cannot verify the active candidate.';
+    } else if (!snapLive) {
+      verStatus = 'unknown';
+      authGaps.push({ code: 'verification_authority_stale', severity: 'warning', summary: 'Decapod verification ledger is not live.' });
+    } else if (unresolvedChecks.length > 0) {
+      const hasFailed = unresolvedChecks.some((c) => c.status === 'fail' || c.status === 'failed' || c.status === 'error');
+      verStatus = hasFailed ? 'failed_checks' : 'unresolved_checks';
+      explanation = hasFailed
+        ? 'Required Decapod verification checks failed; execution activity does not override failed checks.'
+        : 'Decapod verification checks remain unresolved; execution activity is not admission or completion.';
+      authGaps.push({ code: 'unresolved_decapod_checks', severity: 'warning', summary: `${unresolvedChecks.length} Decapod check(s) remain unresolved.` });
+    } else if (verifiedProofs.length > 0 && bindingState === 'bound_verified') {
+      verStatus = 'verified_exact_candidate';
+      exactVerified = true;
+      explanation = 'Independently verified by canonical Decapod proof for the exact eligible candidate.';
+    } else {
+      authGaps.push({ code: 'missing_canonical_proof', severity: 'info', summary: 'No canonical Decapod proof is linked yet.' });
+    }
+
+    if (harnessFilter && harnessFilter !== 'all' && sHarness !== harnessFilter) continue;
+    if (providerFilter && sProvider.toLowerCase() !== providerFilter) continue;
+    if (modelFilter && !sModel.toLowerCase().includes(modelFilter)) continue;
+
+    const totalSpans = tree.chronological.length;
+    const sliceStart = Math.min(boundedOffset, totalSpans);
+    const sliceEnd = Math.min(totalSpans, sliceStart + boundedLimit);
+    const sessionObj = {
+      session_id: sId,
+      stable_ref: buildRedactedStableRef({ repoId: sRepo || repoId, sessionId: sId, revisionSha: obsRev }),
+      harness: sHarness,
+      adapter_id: sAdapter,
+      adapter_kind: String(raw.adapter_kind || 'pincher_observation'),
+      provider: sProvider,
+      model: sModel,
+      repo_id: sRepo,
+      task_id: sTask,
+      observed_revision: obsRev,
+      selected_revision: selRev,
+      revision_match: revMatch,
+      binding_state: bindingState,
+      freshness,
+      authority_boundary: 'read_only_observation_never_authorizes_work',
+      started_at: String(raw.started_at || ''),
+      updated_at: String(raw.updated_at || ''),
+      usage: tree.usage,
+      verification: {
+        activity_status: totalSpans === 0 ? 'no_activity_observed' : (sessionStale ? 'stale_observation' : (tree.chronological.some((s) => s.kind === 'retry') ? 'retries_observed' : 'spans_completed')),
+        decapod_verification_status: verStatus,
+        eligible_candidate_sha: selRev,
+        exact_candidate_verified: exactVerified,
+        activity_never_proves_completion: true,
+        unresolved_checks: unresolvedChecks,
+        verified_proofs: verifiedProofs,
+        authority_evidence_gaps: authGaps,
+        explanation,
+      },
+      source_gaps: sourceGaps,
+      span_total: totalSpans,
+      deduplicated_spans: tree.anomalies.deduplicated_spans,
+      orphaned_spans: tree.anomalies.orphaned_spans,
+      late_spans: tree.anomalies.late_spans,
+      cyclic_refs_broken: tree.anomalies.cyclic_refs_broken,
+      secrets_redacted: tree.anomalies.secrets_redacted + (raw.raw_conversation ? 1 : 0) + (raw.hidden_reasoning ? 1 : 0),
+      window: {
+        offset: sliceStart,
+        limit: boundedLimit,
+        returned: sliceEnd - sliceStart,
+        total: totalSpans,
+        has_more: sliceEnd < totalSpans,
+        virtualized_recommended: totalSpans > 100,
+      },
+      spans: tree.chronological.slice(sliceStart, sliceEnd),
+      waterfall_spans: tree.waterfall.slice(sliceStart, sliceEnd),
+      _all_chronological: tree.chronological,
+      _all_waterfall: tree.waterfall,
+    };
+
+    if (queryFilter) {
+      const hay = `${sId} ${sHarness} ${sProvider} ${sModel} ${sRepo} ${sTask} ${obsRev} ${bindingState} ${verStatus}`.toLowerCase();
+      if (!hay.includes(queryFilter) && !tree.chronological.slice(0, 200).some((sp) => `${sp.title} ${sp.kind} ${sp.tool_name} ${sp.span_id}`.toLowerCase().includes(queryFilter))) {
+        continue;
+      }
+    }
+    projected.push(sessionObj);
+  }
+
+  return {
+    schema: CROSS_HARNESS_INSPECTION_SCHEMA,
+    read_only: true,
+    opt_in_enabled: Boolean(optIn),
+    opt_in_required: true,
+    authorization_scope: authMode === 'hosted' ? 'hosted_authorized' : 'local_readonly',
+    access_restricted: false,
+    readonly_guard: CROSS_HARNESS_READONLY_GUARD,
+    repository: String(repoId || ''),
+    selected_revision: selRev,
+    source_gaps: topSourceGaps,
+    authority_evidence_gaps: topAuthGaps,
+    total_sessions: projected.length,
+    sessions: projected,
+  };
+}
+
+export function buildSynthetic25kCrossHarnessFixture({
+  eventCount = 25000,
+  repoId = 'DecapodLabs/darkmatter',
+  headSha = 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa',
+  otherSha = 'bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb',
+} = {}) {
+  const count = Math.max(100, Math.floor(Number(eventCount) || 25000));
+  const spans25k = new Array(count);
+  for (let i = 0; i < count; i++) {
+    const isRoot = i % 10 === 0;
+    const kind = isRoot ? 'model_call' : (i % 10 === 4 ? 'retry' : (i % 10 === 7 ? 'context_compaction' : (i % 10 === 9 ? 'handoff' : 'tool_call')));
+    spans25k[i] = {
+      span_id: `sp_25k_${String(i).padStart(5, '0')}`,
+      parent_span_id: isRoot ? '' : `sp_25k_${String(Math.floor(i / 10) * 10).padStart(5, '0')}`,
+      kind,
+      title: `Execution step ${i} (${kind})`,
+      started_at: new Date(Date.UTC(2026, 11, 23, 10, 0, 0) + i * 250).toISOString(),
+      seq: i + 1,
+      status: kind === 'retry' ? 'retry' : 'ok',
+      duration_ms: 45,
+      duration_quality: 'observed',
+      input_tokens: isRoot ? 320 : 120,
+      output_tokens: isRoot ? 64 : 24,
+      token_quality: 'observed',
+      cost_basis: 'included_subscription',
+    };
+  }
+  return {
+    repoId,
+    headSha,
+    proofs: [
+      { id: 'proof_25k_pending', target_ref: 'T-130-scale', kind: 'decapod.validate', status: 'pending', applicability: 'pending', candidate_sha: headSha },
+      { id: 'proof_codex_exact', target_ref: 'T-130-codex', kind: 'decapod.validate', status: 'verified', applicability: 'current_verified', candidate_sha: headSha },
+    ],
+    sessions: [
+      {
+        session_id: 'sess_claude_25k',
+        harness: 'claude-code',
+        adapter_id: 'pincher.observation.v1',
+        adapter_kind: 'pincher_observation',
+        provider: 'anthropic',
+        model: 'claude-sonnet-4-6',
+        repo_id: repoId,
+        task_id: 'T-130-scale',
+        observed_revision: headSha,
+        freshness: 'observed',
+        cost_basis: 'included_subscription',
+        external_only: true,
+        spans: spans25k,
+      },
+      {
+        session_id: 'sess_codex_verified',
+        harness: 'codex',
+        adapter_id: 'amnion.projection.v1',
+        adapter_kind: 'amnion_projection',
+        provider: 'openai',
+        model: 'gpt-5.4',
+        repo_id: repoId,
+        task_id: 'T-130-codex',
+        observed_revision: headSha,
+        freshness: 'observed',
+        cost_basis: 'metered_api',
+        spans: [
+          { span_id: 'cx_r1', kind: 'model_call', title: 'Audit patch', started_at: '2026-12-23T10:00:00Z', seq: 1, duration_ms: 1400, duration_quality: 'observed', input_tokens: 4800, output_tokens: 620, cache_read_tokens: 2100, token_quality: 'observed', cost_usd: 0.019, cost_quality: 'observed', cost_basis: 'metered_api' },
+          { span_id: 'cx_v1', parent_span_id: 'cx_r1', kind: 'verified_outcome', title: 'Decapod validate proof', started_at: '2026-12-23T10:01:00Z', seq: 2, duration_ms: 3200, duration_quality: 'observed', proof_ref: 'proof_codex_exact' },
+        ],
+      },
+      {
+        session_id: 'sess_mismatch_rev',
+        harness: 'codex',
+        adapter_id: 'pincher.observation.v1',
+        provider: 'openai',
+        model: 'gpt-5.4',
+        repo_id: repoId,
+        task_id: 'T-130-codex',
+        observed_revision: otherSha,
+        freshness: 'observed',
+        external_only: true,
+        cost_basis: 'unknown',
+        spans: [{ span_id: 'mm_1', kind: 'tool_call', title: 'Stale branch test', started_at: '2026-12-23T09:00:00Z', seq: 1 }],
+      },
+    ],
+  };
+}
+
 export function mountDarkmatter(container, options = {}) {
   if (!container) {
     throw new Error('Darkmatter.mount requires a target container element');
@@ -3564,7 +4426,21 @@ export function mountDarkmatter(container, options = {}) {
     explorerSelectedOutcome: '',
     explorerEpoch: 0,
     explorerAbortCtrl: null,
-    workView: 'board',
+    workView: ['board', 'list', 'execution'].includes(options.initialWorkView) ? options.initialWorkView : 'board',
+    crossHarnessOptIn: Boolean(options.crossHarnessOptIn),
+    crossHarnessMode: options.initialCrossHarnessMode === 'chronological' ? 'chronological' : 'waterfall',
+    crossHarnessSessionId: '',
+    crossHarnessHarnessFilter: 'all',
+    crossHarnessSearch: '',
+    crossHarnessWindowOffset: 0,
+    crossHarnessSelectedSpanId: '',
+    crossHarnessCollapsedParents: new Set(),
+    crossHarnessExpandedSpans: new Set(),
+    crossHarnessCopiedRef: '',
+    crossHarnessPriorSelection: null,
+    crossHarnessRemoteData: null,
+    crossHarnessLoading: false,
+    crossHarnessError: '',
     topologyView: 'map',
     atlasData: options.atlas || null,
     atlasScope: normalizeAtlasScope(options.initialAtlasScope || 'repository'),
@@ -3694,6 +4570,13 @@ export function mountDarkmatter(container, options = {}) {
   let inspectorInvoker = null;
   let horizonAssemblyOrigin = null;
   let assemblyRequestEpoch = 0;
+
+  const glidingPills = createGlidingPillController({ win, reducedMotion: () => state.reducedMotion });
+  const affectiveSurfaces = installAffectiveSurfaceDelegation(root, { win, reducedMotion: () => state.reducedMotion });
+  const manifoldPulse = createKineticPulseController({ win, reducedMotion: () => state.reducedMotion, durationMs: 1350 });
+  let lastManifoldPulseKey = '';
+  let lastInspectorRevealKey = '';
+  let inspectorRevealCtrl = null;
 
   function amnionAvailableForSource() {
     const source = state.snapshot.source;
@@ -5722,6 +6605,7 @@ export function mountDarkmatter(container, options = {}) {
 
     const nav = createEl(doc, 'nav', 'dm-lens-tabs');
     nav.setAttribute('aria-label', 'Darkmatter lenses');
+    let activeLensBtn = null;
     for (const l of LENSES) {
       const isActive = !onHorizon && state.lens === l.id;
       const btn = createEl(doc, 'button', 'dm-lens-tab' + (isActive ? ' dm-lens-tab--active' : ''), l.label);
@@ -5737,6 +6621,12 @@ export function mountDarkmatter(container, options = {}) {
         }
       });
       nav.appendChild(btn);
+      if (isActive) activeLensBtn = btn;
+    }
+    if (typeof win?.requestAnimationFrame === 'function') {
+      win.requestAnimationFrame(() => glidingPills.sync(nav, activeLensBtn, { scopeKey: 'dm-lens-tabs', doc }));
+    } else {
+      glidingPills.sync(nav, activeLensBtn, { scopeKey: 'dm-lens-tabs', doc, immediate: true });
     }
     bar.appendChild(nav);
 
@@ -5969,9 +6859,24 @@ export function mountDarkmatter(container, options = {}) {
         ? 'Choose folder to scan a different project directory, or select a checkout explicitly with --repo (read-only; nothing is initialized or uploaded).'
         : 'Choose folder in the Darkmatter Mac app (Darkmatter -> Choose Project Folder...), or launch Darkmatter with an explicit --repo directory (read-only; nothing is initialized or uploaded).',
     ));
-    setupOpts.appendChild(createEl(doc, 'code', 'dm-mono-id', discovery?.recovery?.explicit_repo_cmd || 'darkmatter --repo "/path/to/project"'));
+    const explicitRepoCmd = discovery?.recovery?.explicit_repo_cmd || 'darkmatter --repo "/path/to/project"';
+    setupOpts.appendChild(createMachinedCopyBar({
+      doc,
+      win,
+      text: explicitRepoCmd,
+      kind: 'command',
+      codeClass: 'dm-mono-id',
+      ariaLabel: `Copy command: ${explicitRepoCmd}`,
+    }));
     setupOpts.appendChild(createEl(doc, 'span', '', 'To explore sample data, launch the offline fixture.'));
-    setupOpts.appendChild(createEl(doc, 'code', 'dm-mono-id', 'darkmatter --fixture'));
+    setupOpts.appendChild(createMachinedCopyBar({
+      doc,
+      win,
+      text: 'darkmatter --fixture',
+      kind: 'command',
+      codeClass: 'dm-mono-id',
+      ariaLabel: 'Copy command: darkmatter --fixture',
+    }));
     panel.appendChild(setupOpts);
     scroll.appendChild(panel);
     workspaceNode.appendChild(scroll);
@@ -10629,6 +11534,368 @@ export function mountDarkmatter(container, options = {}) {
     workspaceNode.appendChild(scroll);
   }
 
+  function renderCrossHarnessWorkExecution(workspaceNode, snap) {
+    const rawSessions = Array.isArray(options.crossHarnessSessions)
+      ? options.crossHarnessSessions
+      : (Array.isArray(state.crossHarnessRemoteData?.sessions) ? state.crossHarnessRemoteData.sessions : []);
+
+    const proj = projectCrossHarnessExecution({
+      sessions: rawSessions,
+      proofs: snap.proofs || [],
+      tasks: snap.tasks || [],
+      selectedRevision: snap.source?.head_sha || snap.cockpit_overview?.observation?.head_sha || '',
+      repoId: state.selectedRepoId || snap.source?.repository || '',
+      optIn: state.crossHarnessOptIn,
+      snapshotFreshness: snap.source?.freshness || 'unknown',
+      auth: options.crossHarnessAuth || options.workInspectionAuth || (state.remoteAuthError ? { mode: 'hosted', authorized: false, revoked: true } : { mode: 'local', authorized: true }),
+      filters: {
+        harness: state.crossHarnessHarnessFilter,
+        q: state.crossHarnessSearch,
+      },
+      windowOffset: 0,
+      windowLimit: 60,
+    });
+
+    const shell = createEl(doc, 'section', 'dm-ch-work-shell');
+    shell.setAttribute('data-cross-harness-work', 'true');
+    shell.setAttribute('data-read-only', 'true');
+    shell.setAttribute('data-authority-boundary', 'read_only_observation_never_authorizes_work');
+    shell.setAttribute('aria-label', 'Cross-harness execution inspection');
+
+    const ctrlBar = createEl(doc, 'div', 'dm-subbar dm-ch-ctrl-bar');
+    const leftGrp = createEl(doc, 'div', 'dm-subbar-group');
+
+    const optBtn = createEl(doc, 'button', 'dm-pill-btn' + (state.crossHarnessOptIn ? ' dm-pill-btn--active' : ''), state.crossHarnessOptIn ? 'Opt-In Host Observation: On' : 'Opt-In Host Observation: Off');
+    optBtn.type = 'button';
+    optBtn.setAttribute('data-ch-opt-in-toggle', 'true');
+    optBtn.setAttribute('aria-pressed', String(state.crossHarnessOptIn));
+    optBtn.addEventListener('click', () => {
+      state.crossHarnessOptIn = !state.crossHarnessOptIn;
+      state.crossHarnessWindowOffset = 0;
+      if (state.crossHarnessOptIn && typeof options.fetchCrossHarnessSessions === 'function') {
+        Promise.resolve(options.fetchCrossHarnessSessions({
+          repoId: state.selectedRepoId || '',
+          rev: snap.source?.head_sha || '',
+          optIn: true,
+        })).then((res) => {
+          if (!state.unmounted && res && Array.isArray(res.sessions)) {
+            state.crossHarnessRemoteData = res;
+            renderWorkspaceOnly();
+          }
+        }).catch(() => {});
+      }
+      renderWorkspaceOnly();
+    });
+    leftGrp.appendChild(optBtn);
+
+    const searchInput = createEl(doc, 'input', 'dm-input dm-ch-search');
+    searchInput.type = 'search';
+    searchInput.placeholder = 'Search sessions, tools, spans (/ to jump)';
+    searchInput.value = state.crossHarnessSearch;
+    searchInput.setAttribute('aria-label', 'Filter cross-harness sessions and spans');
+    searchInput.setAttribute('data-ch-filter-input', 'true');
+    searchInput.addEventListener('input', (e) => {
+      state.crossHarnessSearch = e.target.value;
+      state.crossHarnessWindowOffset = 0;
+      renderWorkspaceOnly();
+    });
+    leftGrp.appendChild(searchInput);
+
+    for (const hName of ['all', 'claude-code', 'codex', 'antigravity', 'pincher']) {
+      const hBtn = createEl(doc, 'button', 'dm-pill-btn' + (state.crossHarnessHarnessFilter === hName ? ' dm-pill-btn--active' : ''), hName === 'all' ? 'All Harnesses' : hName);
+      hBtn.type = 'button';
+      hBtn.setAttribute('data-ch-harness-filter', hName);
+      hBtn.addEventListener('click', () => {
+        state.crossHarnessHarnessFilter = hName;
+        state.crossHarnessWindowOffset = 0;
+        renderWorkspaceOnly();
+      });
+      leftGrp.appendChild(hBtn);
+    }
+    ctrlBar.appendChild(leftGrp);
+
+    const rightGrp = createEl(doc, 'div', 'dm-subbar-group');
+    for (const m of [{ id: 'chronological', lbl: 'Chronological' }, { id: 'waterfall', lbl: 'Causal Waterfall' }]) {
+      const mb = createEl(doc, 'button', 'dm-btn' + (state.crossHarnessMode === m.id ? ' dm-btn--active' : ''), m.lbl);
+      mb.type = 'button';
+      mb.setAttribute('data-ch-mode', m.id);
+      mb.addEventListener('click', () => {
+        state.crossHarnessMode = m.id;
+        state.crossHarnessWindowOffset = 0;
+        renderWorkspaceOnly();
+      });
+      rightGrp.appendChild(mb);
+    }
+
+    const copyRefBar = createMachinedCopyBar({
+      doc,
+      win,
+      text: '',
+      displayText: 'Redacted Ref',
+      kind: 'receipt',
+      compact: true,
+      buttonLabel: 'Copy Redacted Ref (c)',
+      copiedLabel: 'Copied',
+      buttonAttrs: { 'data-ch-copy-ref': 'true' },
+      ariaLabel: 'Copy redacted cross-harness session reference',
+    });
+    rightGrp.appendChild(copyRefBar);
+
+    const returnBtn = createEl(doc, 'button', 'dm-btn dm-btn--subtle', 'Return Selection (Esc)');
+    returnBtn.type = 'button';
+    returnBtn.setAttribute('data-ch-return-selection', 'true');
+    const handleReturnSelection = () => {
+      const prior = state.crossHarnessPriorSelection;
+      if (prior) {
+        state.workView = prior.workView || 'board';
+        state.selectedTaskId = prior.selectedTaskId || null;
+        state.workVerifyFilter = prior.workVerifyFilter || 'all';
+        state.search = prior.search || '';
+      } else {
+        state.workView = 'board';
+      }
+      renderWorkspaceOnly();
+    };
+    returnBtn.addEventListener('click', handleReturnSelection);
+    rightGrp.appendChild(returnBtn);
+    ctrlBar.appendChild(rightGrp);
+    shell.appendChild(ctrlBar);
+
+    if (proj.access_restricted) {
+      const denied = createEl(doc, 'div', 'dm-work-inspection-notice dm-work-inspection-notice--warn', proj.access_notice);
+      denied.setAttribute('data-ch-restricted', 'true');
+      shell.appendChild(denied);
+      workspaceNode.appendChild(shell);
+      return;
+    }
+
+    const sessions = proj.sessions || [];
+    if (sessions.length === 0) {
+      const emptyWrap = createEl(doc, 'div', 'dm-scroll-view');
+      emptyWrap.appendChild(renderEmpty(
+        state.crossHarnessOptIn ? 'No authorized cross-harness sessions match current filter' : 'External host harness observation is opt-in',
+        state.crossHarnessOptIn
+          ? 'Select another harness or clear filters. External observations never authorize work.'
+          : 'Enable Opt-In Host Observation above to inspect supported local Pincher/Amnion session projections without an always-on collector.',
+      ));
+      shell.appendChild(emptyWrap);
+      workspaceNode.appendChild(shell);
+      return;
+    }
+
+    let active = sessions.find((s) => s.session_id === state.crossHarnessSessionId) || sessions[0];
+    state.crossHarnessSessionId = active.session_id;
+    if (copyRefBar?.dlCopyBar) {
+      copyRefBar.dlCopyBar.setText(active.stable_ref, active.stable_ref);
+    }
+
+    const handleCopyRef = () => {
+      const ref = active.stable_ref;
+      state.crossHarnessCopiedRef = ref;
+      if (typeof options.onCopyStableRef === 'function') options.onCopyStableRef(ref);
+      renderWorkspaceOnly();
+    };
+    copyRefBar.dlCopyBar.button.addEventListener('click', handleCopyRef);
+
+    const sessTabs = createEl(doc, 'div', 'dm-ch-session-strip');
+    let activeSessBtn = null;
+    for (const s of sessions) {
+      const isActSess = s.session_id === active.session_id;
+      const tb = createEl(doc, 'button', 'dm-pill-btn' + (isActSess ? ' dm-pill-btn--active' : ''), `${s.harness} · ${s.model} · ${s.session_id}`);
+      tb.type = 'button';
+      tb.setAttribute('data-ch-session-tab', s.session_id);
+      tb.addEventListener('click', () => {
+        state.crossHarnessSessionId = s.session_id;
+        state.crossHarnessWindowOffset = 0;
+        renderWorkspaceOnly();
+      });
+      sessTabs.appendChild(tb);
+      if (isActSess) activeSessBtn = tb;
+    }
+    if (typeof win?.requestAnimationFrame === 'function') {
+      win.requestAnimationFrame(() => glidingPills.sync(sessTabs, activeSessBtn, { scopeKey: 'dm-ch-session-strip', doc }));
+    } else {
+      glidingPills.sync(sessTabs, activeSessBtn, { scopeKey: 'dm-ch-session-strip', doc, immediate: true });
+    }
+    if (state.crossHarnessCopiedRef) {
+      const copiedBadge = createEl(doc, 'span', 'dm-badge dm-badge--neutral', `Copied: ${state.crossHarnessCopiedRef}`);
+      copiedBadge.setAttribute('data-ch-copied-ref', state.crossHarnessCopiedRef);
+      sessTabs.appendChild(copiedBadge);
+    }
+    shell.appendChild(sessTabs);
+
+    const fmtMetric = (m, prefix = '') => {
+      if (!m || m.value === null || m.value === undefined || m.status === 'unknown') return 'unknown';
+      return `${prefix}${m.value} (${m.status})`;
+    };
+
+    const split = createEl(doc, 'div', 'dm-ch-boundary-grid');
+    const actCard = createEl(doc, 'div', 'dm-ch-boundary-card dm-ch-boundary-card--activity');
+    actCard.setAttribute('data-ch-activity-boundary', 'true');
+    actCard.appendChild(createEl(doc, 'div', 'dm-work-inspection-label', 'Execution Activity (Observation Only - Never Authorizes or Verifies Work)'));
+    actCard.appendChild(createEl(doc, 'div', 'dm-work-inspection-value', `${active.harness} / ${active.provider} / ${active.model}`));
+    actCard.appendChild(createEl(doc, 'div', 'dm-work-inspection-detail', `Adapter: ${active.adapter_id} | Binding: ${active.binding_state} (rev: ${active.revision_match}) | Freshness: ${active.freshness} | Ref: ${active.stable_ref}`));
+    actCard.appendChild(createEl(doc, 'div', 'dm-work-inspection-detail', `Time: ${fmtMetric(active.usage?.duration_ms)} ms | Tokens in/out/cache-r/cache-w: ${fmtMetric(active.usage?.input_tokens)} / ${fmtMetric(active.usage?.output_tokens)} / ${fmtMetric(active.usage?.cache_read_tokens)} / ${fmtMetric(active.usage?.cache_write_tokens)}`));
+    actCard.appendChild(createEl(doc, 'div', 'dm-work-inspection-detail', `Resource Cost: ${fmtMetric(active.usage?.cost_usd, '$')} | Basis: ${active.usage?.cost_basis || 'unknown'} | ${active.usage?.cost_disclosure || ''}`));
+    if (Array.isArray(active.source_gaps) && active.source_gaps.length > 0) {
+      const sg = createEl(doc, 'div', 'dm-ch-gap-note', `Source Gaps: ${active.source_gaps.map((g) => `${g.code}: ${g.summary}`).join(' | ')}`);
+      sg.setAttribute('data-ch-source-gaps', 'true');
+      actCard.appendChild(sg);
+    }
+    split.appendChild(actCard);
+
+    const ver = active.verification || {};
+    const verCard = createEl(doc, 'div', 'dm-ch-boundary-card dm-ch-boundary-card--verification');
+    verCard.setAttribute('data-ch-verification-boundary', 'true');
+    verCard.appendChild(createEl(doc, 'div', 'dm-work-inspection-label', 'Decapod Verification & Eligible Candidate Authority'));
+    verCard.appendChild(createEl(doc, 'div', 'dm-work-inspection-value dm-work-inspection-value--' + (ver.exact_candidate_verified ? 'emerald' : 'amber'), ver.decapod_verification_status || 'unverified_activity_only'));
+    verCard.appendChild(createEl(doc, 'div', 'dm-work-inspection-detail', `Eligible Candidate: ${truncateText(ver.eligible_candidate_sha || 'none', 12)} | Exact Verified: ${ver.exact_candidate_verified ? 'yes' : 'no'} | ${ver.explanation || ''}`));
+    if (Array.isArray(ver.unresolved_checks) && ver.unresolved_checks.length > 0) {
+      verCard.appendChild(createEl(doc, 'div', 'dm-work-inspection-detail', `Unresolved Decapod Checks: ${ver.unresolved_checks.map((c) => `${c.label} (${c.status})`).join(', ')}`));
+    }
+    if (Array.isArray(ver.verified_proofs) && ver.verified_proofs.length > 0) {
+      verCard.appendChild(createEl(doc, 'div', 'dm-work-inspection-detail', `Verified Proofs: ${ver.verified_proofs.map((p) => `${p.proof_id} (${p.status})`).join(', ')}`));
+    }
+    if (Array.isArray(ver.authority_evidence_gaps) && ver.authority_evidence_gaps.length > 0) {
+      const ag = createEl(doc, 'div', 'dm-ch-gap-note', `Authority & Evidence Gaps: ${ver.authority_evidence_gaps.map((g) => `${g.code}: ${g.summary}`).join(' | ')}`);
+      ag.setAttribute('data-ch-authority-gaps', 'true');
+      verCard.appendChild(ag);
+    }
+    split.appendChild(verCard);
+    shell.appendChild(split);
+
+    const rawSpanSource = state.crossHarnessMode === 'waterfall'
+      ? (active._all_waterfall || active.waterfall_spans || active.spans || [])
+      : (active._all_chronological || active.spans || []);
+
+    const qLow = state.crossHarnessSearch.trim().toLowerCase();
+    const visibleSpans = [];
+    for (const sp of rawSpanSource) {
+      if (state.crossHarnessMode === 'waterfall' && sp.parent_span_id && state.crossHarnessCollapsedParents.has(sp.parent_span_id)) continue;
+      if (qLow && !`${sp.span_id} ${sp.kind} ${sp.title} ${sp.tool_name || ''}`.toLowerCase().includes(qLow)) continue;
+      visibleSpans.push(sp);
+    }
+
+    const SPAN_ROW_HEIGHT = 40;
+    const winSpec = computeVirtualWindow({
+      totalCount: visibleSpans.length,
+      rowHeight: SPAN_ROW_HEIGHT,
+      maxWindow: VIRTUAL_LIST_DEFAULT_WINDOW,
+      offsetIndex: state.crossHarnessWindowOffset,
+    });
+    state.crossHarnessWindowOffset = winSpec.start;
+
+    if (winSpec.virtualized) {
+      shell.appendChild(renderVirtualWindowBar(doc, 'cross-harness-spans', 'spans', winSpec, (nextOff) => {
+        state.crossHarnessWindowOffset = nextOff;
+        renderWorkspaceOnly();
+      }));
+    }
+
+    const scroll = createEl(doc, 'div', 'dm-scroll-view dm-ch-scroll');
+    const table = createEl(doc, 'div', 'dm-list-table dm-ch-span-table');
+    table.setAttribute('data-ch-span-list', state.crossHarnessMode);
+
+    const renderSpanSlice = (sliceWin) => {
+      clearNode(table);
+      if (sliceWin.virtualized && sliceWin.topSpacerPx > 0) {
+        const topSpacer = createEl(doc, 'div', 'dm-virtual-spacer');
+        topSpacer.setAttribute('aria-hidden', 'true');
+        topSpacer.style.height = `${sliceWin.topSpacerPx}px`;
+        table.appendChild(topSpacer);
+      }
+      for (let i = sliceWin.start; i < sliceWin.end; i++) {
+        const sp = visibleSpans[i];
+        const row = createEl(doc, 'div', 'dm-list-row dm-ch-span-row' + (state.crossHarnessSelectedSpanId === sp.span_id ? ' dm-ch-span-row--selected' : ''));
+        row.setAttribute('data-ch-span-id', sp.span_id);
+        row.setAttribute('data-ch-span-kind', sp.kind);
+        row.setAttribute('data-ch-depth', String(sp.depth || 0));
+
+        if (state.crossHarnessMode === 'waterfall' && sp.depth > 0) {
+          row.style.paddingLeft = `${12 + Math.min(sp.depth, 8) * 16}px`;
+        }
+
+        if (state.crossHarnessMode === 'waterfall' && sp.has_children) {
+          const toggleBtn = createEl(doc, 'button', 'dm-pill-btn dm-ch-expand-btn', state.crossHarnessCollapsedParents.has(sp.span_id) ? '+' : '-');
+          toggleBtn.type = 'button';
+          toggleBtn.setAttribute('data-ch-toggle-children', sp.span_id);
+          toggleBtn.addEventListener('click', (ev) => {
+            ev.stopPropagation?.();
+            if (state.crossHarnessCollapsedParents.has(sp.span_id)) state.crossHarnessCollapsedParents.delete(sp.span_id);
+            else state.crossHarnessCollapsedParents.add(sp.span_id);
+            renderWorkspaceOnly();
+          });
+          row.appendChild(toggleBtn);
+        }
+
+        row.appendChild(createEl(doc, 'span', 'dm-badge dm-badge--neutral', sp.kind));
+        row.appendChild(createEl(doc, 'span', 'dm-task-title', sp.title));
+        row.appendChild(createEl(doc, 'span', 'dm-mono-id', `${fmtMetric(sp.duration_ms)} ms`));
+        row.appendChild(createEl(doc, 'span', 'dm-badge ' + (sp.independently_verified ? 'dm-badge--emerald' : 'dm-badge--neutral'), sp.independently_verified ? `Verified Proof (${sp.proof_ref})` : 'Activity Only'));
+
+        if (sp.orphaned_parent) row.appendChild(createEl(doc, 'span', 'dm-badge dm-badge--amber', 'Orphaned'));
+        if (sp.late_arrival) row.appendChild(createEl(doc, 'span', 'dm-badge dm-badge--amber', 'Late'));
+        if (sp.cycle_broken) row.appendChild(createEl(doc, 'span', 'dm-badge dm-badge--rose', 'Cycle Broken'));
+        if (sp.duplicate_count > 0) row.appendChild(createEl(doc, 'span', 'dm-badge dm-badge--neutral', `Dedup x${sp.duplicate_count + 1}`));
+
+        row.addEventListener('click', () => {
+          state.crossHarnessSelectedSpanId = sp.span_id;
+          if (state.crossHarnessExpandedSpans.has(sp.span_id)) state.crossHarnessExpandedSpans.delete(sp.span_id);
+          else state.crossHarnessExpandedSpans.add(sp.span_id);
+          renderWorkspaceOnly();
+        });
+        table.appendChild(row);
+
+        if (state.crossHarnessExpandedSpans.has(sp.span_id)) {
+          const det = createEl(doc, 'div', 'dm-ch-span-detail');
+          det.setAttribute('data-ch-span-detail', sp.span_id);
+          det.textContent = `Ref: ${sp.stable_ref} | Seq: ${sp.seq} | Tokens in/out/cache: ${fmtMetric(sp.input_tokens)} / ${fmtMetric(sp.output_tokens)} / ${fmtMetric(sp.cache_read_tokens)} | Cost: ${fmtMetric(sp.cost_usd, '$')} (${sp.cost_basis || 'unknown'})`;
+          table.appendChild(det);
+        }
+      }
+      if (sliceWin.virtualized && sliceWin.bottomSpacerPx > 0) {
+        const bottomSpacer = createEl(doc, 'div', 'dm-virtual-spacer');
+        bottomSpacer.setAttribute('aria-hidden', 'true');
+        bottomSpacer.style.height = `${sliceWin.bottomSpacerPx}px`;
+        table.appendChild(bottomSpacer);
+      }
+    };
+
+    renderSpanSlice(winSpec);
+    if (winSpec.virtualized) {
+      let lastStart = winSpec.start;
+      scroll.addEventListener('scroll', () => {
+        const nextWin = computeVirtualWindow({
+          totalCount: visibleSpans.length,
+          scrollTop: scroll.scrollTop || 0,
+          viewportHeight: scroll.clientHeight || 600,
+          rowHeight: SPAN_ROW_HEIGHT,
+          maxWindow: VIRTUAL_LIST_DEFAULT_WINDOW,
+        });
+        if (nextWin.start !== lastStart) {
+          lastStart = nextWin.start;
+          state.crossHarnessWindowOffset = nextWin.start;
+          renderSpanSlice(nextWin);
+        }
+      });
+    }
+
+    shell.addEventListener('keydown', (e) => {
+      if (e.key === '/') {
+        e.preventDefault?.();
+        searchInput.focus?.();
+      } else if (e.key === 'c') {
+        handleCopyRef();
+      } else if (e.key === 'Escape') {
+        handleReturnSelection();
+      }
+    });
+
+    scroll.appendChild(table);
+    shell.appendChild(scroll);
+    workspaceNode.appendChild(shell);
+  }
+
   function renderWorkInspectionStrip(workspaceNode, inspection) {
     if (!inspection) return;
     const panel = createEl(doc, 'section', 'dm-work-inspection');
@@ -10756,10 +12023,23 @@ export function mountDarkmatter(container, options = {}) {
     sub.appendChild(left);
 
     const right = createEl(doc, 'div', 'dm-subbar-group');
-    for (const v of [{ id: 'board', lbl: 'Board' }, { id: 'list', lbl: 'List' }]) {
+    for (const v of [{ id: 'board', lbl: 'Board' }, { id: 'list', lbl: 'List' }, { id: 'execution', lbl: 'Execution' }]) {
       const btn = createEl(doc, 'button', 'dm-btn' + (state.workView === v.id ? ' dm-btn--active' : ''), v.lbl);
       btn.type = 'button';
-      btn.addEventListener('click', () => { state.workView = v.id; renderWorkspaceOnly(); });
+      btn.setAttribute('data-work-view', v.id);
+      btn.addEventListener('click', () => {
+        if (v.id === 'execution' && state.workView !== 'execution') {
+          state.crossHarnessPriorSelection = {
+            lens: state.lens,
+            workView: state.workView,
+            selectedTaskId: state.selectedTaskId || '',
+            workVerifyFilter: state.workVerifyFilter,
+            search: state.search,
+          };
+        }
+        state.workView = v.id;
+        renderWorkspaceOnly();
+      });
       right.appendChild(btn);
     }
     sub.appendChild(right);
@@ -10767,6 +12047,11 @@ export function mountDarkmatter(container, options = {}) {
     renderWorkInspectionStrip(workspaceNode, inspection);
 
     if (inspection.access_restricted) {
+      return;
+    }
+
+    if (state.workView === 'execution') {
+      renderCrossHarnessWorkExecution(workspaceNode, snap);
       return;
     }
 
@@ -15108,6 +16393,100 @@ export function mountDarkmatter(container, options = {}) {
       nodesLayer.appendChild(g);
     }
     viewport.appendChild(nodesLayer);
+
+    const pulseSelId = state.manifoldSelectedComponent || ctx.isolatedId || '';
+    const pulseLayer = createSvg(doc, 'g', { class: 'dm-mf-pulses-layer', 'aria-hidden': 'true' });
+    viewport.appendChild(pulseLayer);
+    const pulseKey = pulseSelId ? `${mf.selected_rev || ''}:${pulseSelId}` : '';
+    if (pulseKey !== lastManifoldPulseKey) {
+      lastManifoldPulseKey = pulseKey;
+      if (pulseSelId && posById.has(pulseSelId)) {
+        const focusedEdgeEls = [];
+        for (const ch of edgesLayer.children || []) {
+          if (ch.getAttribute?.('data-relationship-from') === pulseSelId || ch.getAttribute?.('data-relationship-to') === pulseSelId) {
+            focusedEdgeEls.push(ch);
+          }
+        }
+        const originPos = posById.get(pulseSelId);
+        const ringEl = createSvg(doc, 'rect', {
+          x: (originPos.x - nodeW / 2 - 4).toFixed(1),
+          y: (originPos.y - nodeH / 2 - 4).toFixed(1),
+          width: (nodeW + 8).toFixed(1),
+          height: (nodeH + 8).toFixed(1),
+          rx: 10,
+          class: 'dm-mf-pulse-ring',
+        });
+        const packetEls = [];
+        for (const edgeEl of focusedEdgeEls.slice(0, 14)) {
+          const isOut = edgeEl.getAttribute?.('data-relationship-from') === pulseSelId;
+          for (let pIdx = 0; pIdx < 2; pIdx++) {
+            const dot = createSvg(doc, 'circle', {
+              cx: originPos.x.toFixed(1),
+              cy: originPos.y.toFixed(1),
+              r: '3.2',
+              class: isOut ? 'dm-mf-pulse-dot dm-mf-pulse-dot--out' : 'dm-mf-pulse-dot dm-mf-pulse-dot--in',
+            });
+            packetEls.push({ dot, edgeEl, pIdx });
+          }
+        }
+        const updatePulseSvg = (st) => {
+          if (!pulseLayer) return;
+          if (!st.active) {
+            clearNode(pulseLayer);
+            return;
+          }
+          if (pulseLayer.children.length === 0) {
+            pulseLayer.appendChild(ringEl);
+            for (const item of packetEls) pulseLayer.appendChild(item.dot);
+          }
+          const pad = 4 + (st.ringScale - 0.85) * 14;
+          ringEl.setAttribute('x', (originPos.x - nodeW / 2 - pad).toFixed(1));
+          ringEl.setAttribute('y', (originPos.y - nodeH / 2 - pad).toFixed(1));
+          ringEl.setAttribute('width', (nodeW + pad * 2).toFixed(1));
+          ringEl.setAttribute('height', (nodeH + pad * 2).toFixed(1));
+          ringEl.setAttribute('opacity', (0.8 * st.ringAlpha).toFixed(3));
+          for (const item of packetEls) {
+            const pkt = st.packets.find((p) => p.index === item.pIdx);
+            if (!pkt) {
+              item.dot.setAttribute('opacity', '0');
+              continue;
+            }
+            let px = originPos.x;
+            let py = originPos.y;
+            if (typeof item.edgeEl.getTotalLength === 'function' && typeof item.edgeEl.getPointAtLength === 'function') {
+              try {
+                const totalLen = item.edgeEl.getTotalLength();
+                const pt = item.edgeEl.getPointAtLength(totalLen * pkt.t);
+                if (pt && Number.isFinite(pt.x) && Number.isFinite(pt.y)) {
+                  px = pt.x;
+                  py = pt.y;
+                }
+              } catch (_) {}
+            } else {
+              const fromPos = posById.get(item.edgeEl.getAttribute?.('data-relationship-from') || '');
+              const toPos = posById.get(item.edgeEl.getAttribute?.('data-relationship-to') || '');
+              if (fromPos && toPos) {
+                px = fromPos.x + (toPos.x - fromPos.x) * pkt.t;
+                py = fromPos.y + (toPos.y - fromPos.y) * pkt.t;
+              }
+            }
+            item.dot.setAttribute('cx', px.toFixed(1));
+            item.dot.setAttribute('cy', py.toFixed(1));
+            item.dot.setAttribute('opacity', (0.92 * pkt.alpha).toFixed(3));
+          }
+        };
+        const svgPulseCtrl = createKineticPulseController({
+          win,
+          reducedMotion: () => state.reducedMotion,
+          durationMs: 1350,
+          onFrame: updatePulseSvg,
+        });
+        manifoldPulse.stop();
+        svgPulseCtrl.trigger(pulseKey);
+      } else {
+        manifoldPulse.stop();
+      }
+    }
     return svg;
   }
 
@@ -17232,10 +18611,16 @@ export function mountDarkmatter(container, options = {}) {
       if (e.target === backdrop) closeInspector();
     });
 
-    const drawer = createEl(doc, 'aside', 'dm-drawer' + (isManifoldInspector ? ' dm-drawer--manifold' : ''));
+    const drawer = createEl(doc, 'aside', 'dm-drawer dl-affective' + (isManifoldInspector ? ' dm-drawer--manifold' : ''));
     drawer.setAttribute('role', 'dialog');
     drawer.setAttribute('aria-label', isManifoldInspector ? 'Architectural inspector' : 'Provenance inspector');
     drawer.setAttribute('data-drawer', isManifoldInspector ? kind : 'provenance');
+    const inspRevealKey = `${kind}:${data?.id || title || ''}`;
+    if (inspRevealKey !== lastInspectorRevealKey) {
+      lastInspectorRevealKey = inspRevealKey;
+      if (inspectorRevealCtrl) inspectorRevealCtrl.destroy();
+      inspectorRevealCtrl = triggerSpringReveal(drawer, { win, reducedMotion: () => state.reducedMotion, fromY: 10, fromScale: 0.994 });
+    }
 
     const head = createEl(doc, 'div', 'dm-drawer-head');
     const headLeft = createEl(doc, 'div', 'dm-subbar-group');
@@ -17362,7 +18747,30 @@ export function mountDarkmatter(container, options = {}) {
             }
             return Array.isArray(val) ? val.join(', ') : String(val);
           };
-          kv.appendChild(createEl(doc, 'div', 'dm-kv-val', formatVal(k, v)));
+          const formattedVal = formatVal(k, v);
+          const copyKind = (k === 'commit_sha' || k === 'head_sha' || k === 'candidate_sha' || k === 'revision_sha' || k === 'rev' || k === 'sha')
+            ? 'sha'
+            : (k === 'branch' || k === 'worktree_path' || k === 'worktree_id' || k === 'path')
+              ? 'path'
+              : (k === 'receipt_id' || k === 'stable_ref')
+                ? 'receipt'
+                : (k === 'command' || k === 'cli_handoff')
+                  ? 'command'
+                  : '';
+          if (copyKind && formattedVal && !Array.isArray(v)) {
+            const valWrap = createEl(doc, 'div', 'dm-kv-val');
+            valWrap.appendChild(createMachinedCopyBar({
+              doc,
+              win,
+              text: formattedVal,
+              kind: copyKind,
+              compact: true,
+              ariaLabel: `Copy ${formatFieldLabel(k)}: ${formattedVal}`,
+            }));
+            kv.appendChild(valWrap);
+          } else {
+            kv.appendChild(createEl(doc, 'div', 'dm-kv-val', formattedVal));
+          }
         }
         if (kv.children.length > 0) body.appendChild(kv);
 
@@ -17821,17 +19229,24 @@ export function mountDarkmatter(container, options = {}) {
     });
     modeBar.appendChild(localModeBtn);
     modeBar.appendChild(fleetModeBtn);
+    if (typeof win?.requestAnimationFrame === 'function') {
+      win.requestAnimationFrame(() => glidingPills.sync(modeBar, state.cloudFleetActive ? fleetModeBtn : localModeBtn, { scopeKey: 'dm-pro-mode-bar', doc }));
+    } else {
+      glidingPills.sync(modeBar, state.cloudFleetActive ? fleetModeBtn : localModeBtn, { scopeKey: 'dm-pro-mode-bar', doc, immediate: true });
+    }
     card.appendChild(modeBar);
     card.appendChild(createEl(doc, 'div', 'dm-pro-boundary-note', 'Switching view changes observation only. Local repositories remain local-only until you explicitly enroll and enable Darkmatter Pro.'));
 
 
     const tabRow = createEl(doc, 'div', 'dm-pro-tabs');
+    let activeProTabBtn = null;
     for (const t of [
       { id: 'upgrade', label: '1. Sign up & Connect' },
       { id: 'repos', label: '2. Repositories' },
       { id: 'users', label: '3. Team & Users' },
     ]) {
-      const tb = createEl(doc, 'button', 'dm-pill-btn' + (state.cloudModalTab === t.id ? ' dm-pill-btn--active' : ''), t.label);
+      const isActProTab = state.cloudModalTab === t.id;
+      const tb = createEl(doc, 'button', 'dm-pill-btn' + (isActProTab ? ' dm-pill-btn--active' : ''), t.label);
       tb.type = 'button';
       tb.setAttribute('data-cloud-tab', t.id);
       tb.addEventListener('click', () => {
@@ -17839,6 +19254,12 @@ export function mountDarkmatter(container, options = {}) {
         render();
       });
       tabRow.appendChild(tb);
+      if (isActProTab) activeProTabBtn = tb;
+    }
+    if (typeof win?.requestAnimationFrame === 'function') {
+      win.requestAnimationFrame(() => glidingPills.sync(tabRow, activeProTabBtn, { scopeKey: 'dm-pro-tabs', doc }));
+    } else {
+      glidingPills.sync(tabRow, activeProTabBtn, { scopeKey: 'dm-pro-tabs', doc, immediate: true });
     }
     card.appendChild(tabRow);
 
@@ -18134,6 +19555,27 @@ export function mountDarkmatter(container, options = {}) {
     refreshAssembly,
     refreshAtlas,
     setAtlasScope,
+    setWorkView(view) {
+      if (['board', 'list', 'execution'].includes(view)) {
+        state.workView = view;
+        renderWorkspaceOnly();
+      }
+    },
+    setCrossHarnessOptIn(enabled) {
+      state.crossHarnessOptIn = Boolean(enabled);
+      state.crossHarnessWindowOffset = 0;
+      renderWorkspaceOnly();
+    },
+    getCrossHarnessState() {
+      return {
+        workView: state.workView,
+        optIn: state.crossHarnessOptIn,
+        mode: state.crossHarnessMode,
+        sessionId: state.crossHarnessSessionId,
+        copiedRef: state.crossHarnessCopiedRef,
+        windowOffset: state.crossHarnessWindowOffset,
+      };
+    },
     setEvolutionView(view) {
       if (['capsules', 'map', 'canvas', 'list', 'delivery'].includes(view)) {
         state.evolutionView = view;
@@ -18239,10 +19681,22 @@ export function mountDarkmatter(container, options = {}) {
       state.remoteAuthError = null;
       state.seatRequired = false;
       state.seatNotice = '';
+      state.crossHarnessRemoteData = null;
+      state.crossHarnessOptIn = false;
+      state.crossHarnessCopiedRef = '';
+      state.crossHarnessSessionId = '';
+      state.crossHarnessWindowOffset = 0;
       render();
     },
     unmount() {
       state.unmounted = true;
+      glidingPills.destroy();
+      affectiveSurfaces.destroy();
+      manifoldPulse.destroy();
+      if (inspectorRevealCtrl) {
+        try { inspectorRevealCtrl.destroy(); } catch (_) {}
+        inspectorRevealCtrl = null;
+      }
       unsubscribeSnapshot();
       cancelInFlight();
       if (state.constellationAbortCtrl) {
@@ -18278,8 +19732,30 @@ if (typeof globalThis !== 'undefined') {
     WORK_INSPECTION_SCHEMA,
     WORK_INTERVENTION_CATEGORIES,
     projectWorkInspection,
+    CROSS_HARNESS_INSPECTION_SCHEMA,
+    CROSS_HARNESS_SPAN_KINDS,
+    CROSS_HARNESS_METRIC_QUALITIES,
+    CROSS_HARNESS_COST_BASES,
+    CROSS_HARNESS_READONLY_GUARD,
+    buildRedactedStableRef,
+    buildCrossHarnessCausalTree,
+    projectCrossHarnessExecution,
+    buildSynthetic25kCrossHarnessFixture,
     classifySemanticStatus,
     createSemanticBadge,
     renderStatePanel,
+    EXPERIENTIAL_MOTION_SCHEMA,
+    SPRING_PRESETS,
+    prefersReducedMotion,
+    stepSpring,
+    createSpringValue,
+    createSpringGroup,
+    createGlidingPillController,
+    installAffectiveSurfaceDelegation,
+    triggerSpringReveal,
+    createKineticPulseController,
+    tokenizeCopySnippet,
+    copyTextWithFallback,
+    createMachinedCopyBar,
   };
 }

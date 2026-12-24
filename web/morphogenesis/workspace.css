@@ -1,117 +1,149 @@
 .workspace-app,
 .workspace-app[data-theme="dark"] {
+  --obsidian-void: #070709;
   --bg: #070b13;
-  --bg-radial: radial-gradient(ellipse 80% 60% at 50% 0%, #10192b 0%, #070b13 68%);
-  --surface: rgba(12, 18, 31, 0.78);
-  --surface-2: rgba(24, 36, 58, 0.78);
-  --surface-solid: #0d1423;
-  --surface-elevated: rgba(16, 24, 41, 0.90);
-  --surface-hover: rgba(28, 42, 68, 0.72);
-  --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Inter", system-ui, sans-serif;
-  --font-mono: "JetBrains Mono", "SF Mono", ui-monospace, Menlo, monospace;
+  --bg-radial: radial-gradient(ellipse 84% 58% at 50% -8%, rgba(56, 189, 248, 0.085) 0%, #10192b 32%, #0a101d 68%, #070b13 100%);
+  --surface: rgba(13, 21, 38, 0.86);
+  --surface-2: rgba(19, 30, 52, 0.84);
+  --surface-1: #0d1526;
+  --surface-solid: #0d1526;
+  --surface-elevated: rgba(19, 30, 52, 0.94);
+  --surface-hover: rgba(29, 44, 74, 0.86);
+  --surface-recessed: #080d17;
+  --font-sans: "Geist", -apple-system, BlinkMacSystemFont, "SF Pro Display", "Inter", system-ui, sans-serif;
+  --font-mono: "Geist Mono", "JetBrains Mono", "SF Mono", ui-monospace, Menlo, monospace;
   --emerald: #4ade80;
-  --amber: #eab054;
-  --crimson: #f45b69;
+  --amber: #f0b756;
+  --crimson: #fb7185;
+  --vermilion: #e0442b;
+  --vermilion-bright: #f05b37;
+  --vermilion-soft: rgba(224, 68, 43, 0.13);
+  --vermilion-border: rgba(240, 91, 55, 0.42);
+  --brand-blue: #38bdf8;
+  --brand-blue-hi: #60a5fa;
+  --brand-blue-soft: rgba(56, 189, 248, 0.15);
+  --brand-blue-border: rgba(96, 165, 250, 0.44);
   --tok-kw: #c084fc;
   --tok-str: #7dd3fc;
-  --tok-com: #64748b;
-  --tok-typ: #45d3c5;
-  --tok-fn: #60a5fa;
+  --tok-com: #7b8ea9;
+  --tok-typ: #60a5fa;
+  --tok-fn: #93c5fd;
   --tok-num: #fbbf24;
-  --border: rgba(148, 179, 224, 0.14);
-  --border-strong: rgba(148, 179, 224, 0.26);
-  --hairline: rgba(148, 179, 224, 0.12);
-  --text: #e8eff9;
-  --text-muted: #8b9db8;
-  --text-faint: #5e708b;
-  --accent: #45d3c5;
-  --accent-text: #5eead4;
+  --border: rgba(255, 255, 255, 0.08);
+  --border-subtle: rgba(186, 214, 255, 0.10);
+  --border-strong: rgba(186, 214, 255, 0.19);
+  --hairline: rgba(186, 214, 255, 0.09);
+  --specular-top: inset 0 1px 0 rgba(226, 240, 255, 0.13);
+  --specular-top-strong: inset 0 1px 0 rgba(226, 240, 255, 0.18);
+  --recess-shadow: inset 0 1px 2px rgba(2, 6, 14, 0.42);
+  --text: #f1f5fb;
+  --text-primary: #f1f5fb;
+  --text-muted: #9fb0c9;
+  --text-faint: #8396b3;
+  --accent: #38bdf8;
+  --accent-text: #7dd3fc;
   --on-accent: #06141a;
-  --accent-soft: rgba(69, 211, 197, 0.14);
-  --accent-border: rgba(69, 211, 197, 0.42);
-  --focus-ring: #7dd3fc;
-  --focus-ring-soft: rgba(125, 211, 252, 0.24);
-  --control-bg: rgba(255, 255, 255, 0.04);
-  --control-bg-hover: rgba(28, 42, 68, 0.72);
+  --accent-soft: rgba(56, 189, 248, 0.14);
+  --accent-border: rgba(96, 165, 250, 0.44);
+  --focus-ring: #38bdf8;
+  --focus-ring-soft: rgba(56, 189, 248, 0.28);
+  --control-bg: rgba(186, 214, 255, 0.045);
+  --control-bg-hover: rgba(29, 44, 74, 0.86);
   --control-h-sm: 28px;
   --control-h-md: 32px;
   --radius-control: 8px;
-  --radius-panel: 14px;
+  --radius-panel: 12px;
   --radius-pill: 999px;
+  --ease-out-expo: cubic-bezier(0.23, 1, 0.32, 1);
   --ok: #4ade80;
   --ok-soft: rgba(74, 222, 128, 0.14);
-  --warn: #eab054;
-  --warn-soft: rgba(234, 176, 84, 0.15);
-  --danger: #f45b69;
-  --danger-soft: rgba(244, 91, 105, 0.16);
+  --warn: #f0b756;
+  --warn-soft: rgba(240, 183, 86, 0.15);
+  --danger: #fb7185;
+  --danger-soft: rgba(251, 113, 133, 0.16);
   --violet: #a78bfa;
   --violet-soft: rgba(167, 139, 250, 0.18);
   --violet-border: rgba(167, 139, 250, 0.48);
   --sky: #38bdf8;
-  --shadow-glass: 0 12px 36px rgba(0, 0, 0, 0.46), 0 1px 0 rgba(255, 255, 255, 0.04) inset;
-  --shadow-modal: 0 28px 80px rgba(0, 0, 0, 0.68), 0 1px 0 rgba(255, 255, 255, 0.06) inset;
+  --shadow-glass: 0 14px 38px rgba(2, 6, 16, 0.58), inset 0 1px 0 rgba(226, 240, 255, 0.13);
+  --shadow-modal: 0 28px 80px rgba(2, 6, 16, 0.76), inset 0 1px 0 rgba(226, 240, 255, 0.16);
   --code-bg: #080d17;
-  --code-focus: rgba(69, 211, 197, 0.16);
+  --code-focus: rgba(56, 189, 248, 0.14);
   --diff-add: rgba(74, 222, 128, 0.12);
-  --diff-del: rgba(244, 91, 105, 0.13);
-  --diff-hunk: rgba(56, 189, 248, 0.12);
+  --diff-del: rgba(251, 113, 133, 0.13);
+  --diff-hunk: rgba(56, 189, 248, 0.13);
 }
 
 .workspace-app[data-theme="light"] {
-  --bg: #f5f2ea;
-  --bg-radial: radial-gradient(ellipse 80% 60% at 50% 0%, #fcfaf5 0%, #f1ede3 72%);
-  --surface: rgba(251, 249, 244, 0.86);
-  --surface-2: rgba(232, 227, 215, 0.78);
-  --surface-solid: #faf8f3;
-  --surface-elevated: rgba(253, 252, 249, 0.96);
-  --surface-hover: rgba(232, 227, 215, 0.82);
-  --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Inter", system-ui, sans-serif;
-  --font-mono: "JetBrains Mono", "SF Mono", ui-monospace, Menlo, monospace;
-  --emerald: #15803d;
-  --amber: #b4690e;
-  --crimson: #c92a3e;
+  --bg: #f8f6f0;
+  --bg-radial: radial-gradient(ellipse 84% 58% at 50% -8%, rgba(2, 132, 199, 0.06) 0%, #fcfbf7 44%, #f8f6f0 78%, #f1ede3 100%);
+  --surface: rgba(252, 251, 247, 0.88);
+  --surface-2: rgba(240, 236, 226, 0.82);
+  --surface-1: #fcfbf7;
+  --surface-solid: #fcfbf7;
+  --surface-elevated: rgba(254, 253, 250, 0.96);
+  --surface-hover: rgba(235, 230, 218, 0.86);
+  --surface-recessed: #f3efe6;
+  --font-sans: "Geist", -apple-system, BlinkMacSystemFont, "SF Pro Display", "Inter", system-ui, sans-serif;
+  --font-mono: "Geist Mono", "JetBrains Mono", "SF Mono", ui-monospace, Menlo, monospace;
+  --emerald: #146c35;
+  --amber: #9a5608;
+  --crimson: #be2438;
+  --vermilion: #c23620;
+  --vermilion-bright: #e0442b;
+  --vermilion-soft: rgba(194, 54, 32, 0.10);
+  --vermilion-border: rgba(194, 54, 32, 0.36);
+  --brand-blue: #0284c7;
+  --brand-blue-hi: #0369a1;
+  --brand-blue-soft: rgba(2, 132, 199, 0.11);
+  --brand-blue-border: rgba(2, 132, 199, 0.38);
   --tok-kw: #7c3aed;
   --tok-str: #0369a1;
-  --tok-com: #7c889d;
-  --tok-typ: #0e7c7b;
+  --tok-com: #55637a;
+  --tok-typ: #0369a1;
   --tok-fn: #1d4ed8;
-  --tok-num: #b45309;
-  --border: rgba(20, 27, 41, 0.12);
-  --border-strong: rgba(20, 27, 41, 0.24);
-  --hairline: rgba(20, 27, 41, 0.11);
-  --text: #141b29;
-  --text-muted: #526077;
-  --text-faint: #7c889d;
-  --accent: #0e7c7b;
+  --tok-num: #9a5608;
+  --border: rgba(18, 26, 40, 0.11);
+  --border-subtle: rgba(18, 26, 40, 0.11);
+  --border-strong: rgba(18, 26, 40, 0.22);
+  --hairline: rgba(18, 26, 40, 0.10);
+  --specular-top: inset 0 1px 0 rgba(255, 255, 255, 0.94);
+  --specular-top-strong: inset 0 1px 0 rgba(255, 255, 255, 0.98);
+  --recess-shadow: inset 0 1px 2px rgba(18, 26, 40, 0.06);
+  --text: #121a28;
+  --text-primary: #121a28;
+  --text-muted: #425066;
+  --text-faint: #55637a;
+  --accent: #0369a1;
   --accent-text: #0a5f5e;
   --on-accent: #ffffff;
-  --accent-soft: rgba(14, 124, 123, 0.11);
-  --accent-border: rgba(14, 124, 123, 0.38);
+  --accent-soft: rgba(2, 132, 199, 0.11);
+  --accent-border: rgba(2, 132, 199, 0.38);
   --focus-ring: #0369a1;
-  --focus-ring-soft: rgba(3, 105, 161, 0.20);
-  --control-bg: rgba(20, 27, 41, 0.04);
-  --control-bg-hover: rgba(232, 227, 215, 0.82);
+  --focus-ring-soft: rgba(2, 132, 199, 0.22);
+  --control-bg: rgba(18, 26, 40, 0.04);
+  --control-bg-hover: rgba(235, 230, 218, 0.86);
   --control-h-sm: 28px;
   --control-h-md: 32px;
   --radius-control: 8px;
   --radius-panel: 14px;
   --radius-pill: 999px;
-  --ok: #15803d;
-  --ok-soft: rgba(21, 128, 61, 0.12);
-  --warn: #b4690e;
-  --warn-soft: rgba(180, 105, 14, 0.13);
-  --danger: #c92a3e;
-  --danger-soft: rgba(201, 42, 62, 0.12);
+  --ok: #146c35;
+  --ok-soft: rgba(20, 108, 53, 0.12);
+  --warn: #9a5608;
+  --warn-soft: rgba(154, 86, 8, 0.12);
+  --danger: #be2438;
+  --danger-soft: rgba(190, 36, 56, 0.11);
   --violet: #6d28d9;
   --violet-soft: rgba(109, 40, 217, 0.12);
   --violet-border: rgba(109, 40, 217, 0.42);
   --sky: #0369a1;
-  --shadow-glass: 0 10px 30px rgba(20, 27, 41, 0.09), 0 1px 0 rgba(255, 255, 255, 0.85) inset;
-  --shadow-modal: 0 24px 68px rgba(20, 27, 41, 0.18), 0 1px 0 rgba(255, 255, 255, 0.9) inset;
+  --shadow-glass: 0 10px 30px rgba(18, 26, 40, 0.09), inset 0 1px 0 rgba(255, 255, 255, 0.92);
+  --shadow-modal: 0 24px 68px rgba(18, 26, 40, 0.17), inset 0 1px 0 rgba(255, 255, 255, 0.96);
   --code-bg: #f8f6f0;
-  --code-focus: rgba(14, 124, 123, 0.14);
-  --diff-add: rgba(21, 128, 61, 0.11);
-  --diff-del: rgba(201, 42, 62, 0.10);
+  --code-focus: rgba(2, 132, 199, 0.13);
+  --diff-add: rgba(20, 108, 53, 0.10);
+  --diff-del: rgba(190, 36, 56, 0.10);
   --diff-hunk: rgba(3, 105, 161, 0.10);
 }
 
@@ -126,20 +158,25 @@
   overflow: hidden;
   background: var(--bg);
   color: var(--text);
-  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Inter", system-ui, sans-serif;
+  font-family: var(--font-sans);
   font-size: 13px;
   line-height: 1.45;
+  font-synthesis: none;
   font-variant-numeric: tabular-nums;
+  text-rendering: optimizeLegibility;
   -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
 }
 
 .workspace-app :is(button, a, select, input, textarea, [tabindex]):focus-visible {
   outline: 2px solid var(--focus-ring);
   outline-offset: 2px;
+  box-shadow: 0 0 0 4px var(--focus-ring-soft);
 }
 
 .workspace-app .mono {
-  font-family: "SF Mono", ui-monospace, Menlo, Monaco, Consolas, monospace;
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
 }
 
 .workspace-app .hidden,
@@ -409,13 +446,13 @@
 .mesh-lens-btn.is-active {
   color: var(--accent);
   background: var(--accent-soft);
-  border-color: var(--border-strong);
-  box-shadow: inset 0 1px 0 rgba(168, 248, 240, 0.24), 0 0 14px rgba(69, 211, 197, 0.18);
+  border-color: var(--accent-border);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08);
 }
 
 .mesh-lens-play {
   border-color: var(--border);
-  background: rgba(69, 211, 197, 0.08);
+  background: var(--accent-soft);
   color: var(--text);
   padding: 4px 11px;
 }
@@ -545,14 +582,27 @@
   height: 11px;
   border-radius: 3px;
   transform: rotate(45deg);
-  border: 1.5px solid var(--accent);
-  box-shadow: 0 0 10px var(--accent-soft);
+  border: 1.5px solid var(--brand-blue, #38bdf8);
+  background: linear-gradient(135deg, rgba(56, 189, 248, 0.24) 0%, rgba(96, 165, 250, 0.06) 100%);
+  box-shadow: 0 0 0 1px rgba(56, 189, 248, 0.14), inset 0 1px 0 rgba(226, 244, 255, 0.26);
+  transition: transform 160ms var(--ease-out-expo), border-color 160ms var(--ease-out-expo), box-shadow 160ms var(--ease-out-expo);
+}
+
+.brand-mark:hover .brand-glyph {
+  border-color: var(--brand-blue-hi, #60a5fa);
+  box-shadow: 0 0 8px rgba(56, 189, 248, 0.28), inset 0 1px 0 rgba(226, 244, 255, 0.38);
+}
+
+.workspace-app[data-theme="light"] .brand-glyph {
+  border-color: var(--brand-blue, #0284c7);
+  background: linear-gradient(135deg, rgba(2, 132, 199, 0.18) 0%, rgba(3, 105, 161, 0.05) 100%);
+  box-shadow: 0 0 0 1px rgba(2, 132, 199, 0.14), inset 0 1px 0 rgba(255, 255, 255, 0.72);
 }
 
 .brand-name {
   font-size: 10.5px;
-  font-weight: 600;
-  letter-spacing: 0.18em;
+  font-weight: 700;
+  letter-spacing: 0.16em;
   color: var(--text);
 }
 
@@ -578,9 +628,10 @@
   color: var(--text-muted);
   font-size: 12px;
   font-weight: 500;
+  letter-spacing: -0.005em;
   white-space: nowrap;
   overflow: hidden;
-  transition: background 140ms ease, color 140ms ease, border-color 140ms ease;
+  transition: background-color 160ms var(--ease-out-expo), color 160ms var(--ease-out-expo), border-color 160ms var(--ease-out-expo), box-shadow 160ms var(--ease-out-expo), transform 150ms var(--ease-out-expo);
 }
 
 .crumb-btn:hover,
@@ -588,13 +639,21 @@
 .crumb-btn.is-open,
 .util-btn.is-open {
   background: var(--surface-hover);
+  border-color: var(--border);
   color: var(--text);
+  box-shadow: var(--specular-top);
+}
+
+.crumb-btn:active,
+.util-btn:active {
+  transform: scale(0.97);
 }
 
 .util-btn.is-active {
   background: var(--accent-soft);
   border-color: var(--accent-border);
-  color: var(--accent);
+  color: var(--accent-text, var(--accent));
+  box-shadow: var(--specular-top);
 }
 
 .pill-top-right {
@@ -7883,5 +7942,942 @@
   .dm-ws-palette-card {
     transition: none !important;
     animation: none !important;
+/* Obsidian fluted architectural backdrop strictly on fallback / welcome chrome (never blocks 3D/planar graph) */
+.workspace-app:not([data-theme="light"]) .dm-render-fallback::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background-image: url("/assets/obsidian-fluted-plate.jpg");
+  background-size: cover;
+  background-position: center bottom;
+  opacity: 0.14;
+  pointer-events: none;
+  z-index: 0;
+}
+
+.workspace-app:not([data-theme="light"]) .dm-render-fallback > * {
+  position: relative;
+  z-index: 1;
+}
+
+/* #130 Cross-Harness Execution Panel in Morphogenesis Shell */
+.dm-ch-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.dm-ch-controls,
+.dm-ch-session-tabs,
+.dm-ch-window-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.dm-ch-filter-input {
+  height: 28px;
+  min-width: 200px;
+  flex: 1 1 220px;
+  padding: 0 9px;
+  border-radius: 6px;
+  border: 1px solid var(--border);
+  background: var(--surface-solid);
+  color: var(--text);
+  font-size: 12px;
+}
+
+.dm-ch-split-boundary {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.dm-ch-boundary-card {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 8px 10px;
+  border-radius: 6px;
+  border: 1px solid var(--border);
+  background: var(--surface-solid);
+}
+
+.dm-ch-boundary-card--activity {
+  border-left: 2px solid var(--vermilion, #e0442b);
+}
+
+.dm-ch-boundary-card--verification {
+  border-left: 2px solid var(--emerald, #4ade80);
+}
+
+.dm-ch-span-list {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.dm-ch-span-row.is-selected {
+  border-color: var(--vermilion-border, rgba(240, 91, 55, 0.42));
+  background: var(--surface-elevated);
+}
+
+@media (max-width: 820px) {
+  .dm-ch-split-boundary {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* ==========================================================================
+   Experiential Motion Core & Unified Machined Copy Bar (Obsidian-Vermilion)
+   ========================================================================== */
+
+.dl-sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+.dl-copy-fallback-ta {
+  position: fixed;
+  top: -9999px;
+  left: -9999px;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+  pointer-events: none;
+}
+
+/* Gliding Spring Tab & Mode Pill Indicators */
+.workspace-app .dl-glide-host {
+  position: relative;
+  isolation: isolate;
+}
+
+.workspace-app .dl-glide-indicator {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: var(--dl-pill-w, 0px);
+  height: var(--dl-pill-h, 0px);
+  transform: translate3d(var(--dl-pill-x, 0px), var(--dl-pill-y, 0px), 0);
+  opacity: var(--dl-pill-o, 0);
+  border-radius: 999px;
+  background: linear-gradient(180deg, rgba(56, 189, 248, 0.22) 0%, rgba(96, 165, 250, 0.11) 100%);
+  border: 1px solid var(--brand-blue-border, rgba(96, 165, 250, 0.44));
+  box-shadow: inset 0 1px 0 rgba(226, 244, 255, 0.22), inset 0 -1.5px 0 var(--brand-blue, #38bdf8), 0 2px 12px rgba(56, 189, 248, 0.18);
+  pointer-events: none;
+  z-index: 0;
+  will-change: transform, width, height, opacity;
+}
+
+.workspace-app[data-theme="light"] .dl-glide-indicator {
+  background: linear-gradient(180deg, rgba(2, 132, 199, 0.14) 0%, rgba(3, 105, 161, 0.07) 100%);
+  border-color: var(--brand-blue-border, rgba(2, 132, 199, 0.38));
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.90), inset 0 -1.5px 0 var(--brand-blue-hi, #0369a1);
+}
+
+.workspace-app .dm-settings-nav-list.dl-glide-host .dl-glide-indicator,
+.workspace-app .wave3b-tabbar.dl-glide-host .dl-glide-indicator,
+.workspace-app .dm-ch-session-tabs.dl-glide-host .dl-glide-indicator {
+  border-radius: 8px;
+}
+
+.workspace-app .dl-glide-host > button,
+.workspace-app .dl-glide-host > [role="tab"] {
+  position: relative;
+  z-index: 1;
+}
+
+.workspace-app .repr-segment.dl-glide-ready .repr-btn.active,
+.workspace-app .dm-settings-nav-list.dl-glide-ready .dm-settings-tab.is-active,
+.workspace-app .wave3b-tabbar.dl-glide-ready .wave3b-tab-btn.is-active,
+.workspace-app .dm-ch-session-tabs.dl-glide-ready .dm-ki-filter-btn.is-active {
+  background: transparent;
+  border-color: transparent;
+  box-shadow: none;
+}
+
+/* Affective Spatial Cards & Drawers (Pointer-Tracked Specular Hairline Rim) */
+.workspace-app .dl-affective,
+.workspace-app .glass-drawer,
+.workspace-app .gov-card,
+.workspace-app .gov-four-reality,
+.workspace-app .cp-action-card,
+.workspace-app .day0-gov-box,
+.workspace-app .dm-ch-boundary-card,
+.workspace-app .dm-settings-card,
+.workspace-app .dm-load-error-card {
+  position: relative;
+}
+
+.workspace-app [data-dl-affective-active="true"] {
+  background-image: radial-gradient(
+    260px circle at var(--dl-mx, 50%) var(--dl-my, 50%),
+    rgba(56, 189, 248, calc(var(--dl-glow, 0) * 0.11)),
+    transparent 68%
+  );
+  border-color: rgba(96, 165, 250, calc(0.14 + var(--dl-glow, 0) * 0.28));
+}
+
+.workspace-app[data-theme="light"] [data-dl-affective-active="true"] {
+  background-image: radial-gradient(
+    260px circle at var(--dl-mx, 50%) var(--dl-my, 50%),
+    rgba(2, 132, 199, calc(var(--dl-glow, 0) * 0.08)),
+    transparent 68%
+  );
+  border-color: rgba(2, 132, 199, calc(0.14 + var(--dl-glow, 0) * 0.24));
+}
+
+.workspace-app .dl-spring-revealing {
+  transform: translate3d(0, var(--dl-reveal-y, 0px), 0) scale(var(--dl-reveal-s, 1));
+  opacity: var(--dl-reveal-o, 1);
+  will-change: transform, opacity;
+}
+
+/* Unified Machined Copy Bar (dl-copybar) */
+.workspace-app .dl-copybar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  width: 100%;
+  padding: 5px 6px 5px 10px;
+  border-radius: 9px;
+  border: 1px solid rgba(186, 214, 255, 0.11);
+  background: linear-gradient(180deg, rgba(16, 25, 43, 0.96) 0%, rgba(8, 13, 23, 0.99) 100%);
+  box-shadow: inset 0 1px 0 rgba(226, 240, 255, 0.10), inset 0 -1px 0 rgba(2, 6, 14, 0.45), 0 2px 10px rgba(2, 6, 16, 0.36);
+  transition: border-color 150ms cubic-bezier(0.22, 1, 0.36, 1), box-shadow 180ms ease;
+}
+
+.workspace-app .dl-copybar:hover {
+  border-color: rgba(96, 165, 250, 0.32);
+  box-shadow: inset 0 1px 0 rgba(226, 244, 255, 0.15), 0 4px 16px rgba(2, 6, 16, 0.44);
+}
+
+.workspace-app .dl-copybar.is-copied {
+  border-color: rgba(74, 222, 128, 0.48);
+  box-shadow: inset 0 1px 0 rgba(74, 222, 128, 0.18), 0 0 0 1px rgba(74, 222, 128, 0.16);
+}
+
+.workspace-app[data-theme="light"] .dl-copybar {
+  border-color: rgba(20, 27, 41, 0.14);
+  background: linear-gradient(180deg, #ffffff 0%, #f5f2ea 100%);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.92), 0 1px 4px rgba(20, 27, 41, 0.07);
+}
+
+.workspace-app[data-theme="light"] .dl-copybar:hover {
+  border-color: rgba(20, 27, 41, 0.26);
+}
+
+.workspace-app[data-theme="light"] .dl-copybar.is-copied {
+  border-color: rgba(21, 128, 61, 0.45);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.9), 0 0 0 1px rgba(21, 128, 61, 0.14);
+}
+
+.workspace-app .dl-copybar--compact {
+  padding: 3px 4px 3px 8px;
+  gap: 6px;
+  border-radius: 7px;
+}
+
+.workspace-app .dl-copybar--multiline {
+  align-items: flex-start;
+  padding: 8px 8px 8px 10px;
+}
+
+.workspace-app .dl-copybar-sigil {
+  flex-shrink: 0;
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  font-weight: 700;
+  line-height: 1;
+  user-select: none;
+  color: var(--vermilion-bright, #f05b37);
+}
+
+.workspace-app .dl-copybar-sigil--sha,
+.workspace-app .dl-copybar-sigil--path {
+  color: var(--text-faint);
+}
+
+.workspace-app .dl-copybar-sigil--receipt {
+  color: var(--emerald, #4ade80);
+  font-size: 10.5px;
+}
+
+.workspace-app .dl-copybar-tag {
+  flex-shrink: 0;
+  padding: 1px 5px;
+  border-radius: 4px;
+  font-size: 9.5px;
+  font-weight: 600;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.workspace-app[data-theme="light"] .dl-copybar-tag {
+  background: rgba(20, 27, 41, 0.05);
+  border-color: rgba(20, 27, 41, 0.11);
+}
+
+.workspace-app .dl-copybar-track {
+  position: relative;
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow-x: auto;
+  scrollbar-width: none;
+  -webkit-mask-image: linear-gradient(to right, #000 0, #000 calc(100% - 16px), transparent 100%);
+  mask-image: linear-gradient(to right, #000 0, #000 calc(100% - 16px), transparent 100%);
+}
+
+.workspace-app .dl-copybar-track::-webkit-scrollbar {
+  display: none;
+}
+
+.workspace-app .dl-copybar--multiline .dl-copybar-track {
+  white-space: pre-wrap;
+  overflow-x: hidden;
+  -webkit-mask-image: none;
+  mask-image: none;
+}
+
+.workspace-app .dl-copybar-code {
+  display: inline-block;
+  padding-right: 16px;
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  line-height: 1.45;
+  white-space: nowrap;
+  color: var(--text);
+  background: transparent;
+}
+
+.workspace-app .dl-copybar--compact .dl-copybar-code {
+  font-size: 11px;
+}
+
+.workspace-app .dl-copybar--multiline .dl-copybar-code {
+  display: block;
+  padding-right: 4px;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.workspace-app .dl-tok--cmd {
+  color: var(--text);
+  font-weight: 600;
+}
+
+.workspace-app .dl-tok--subcmd {
+  color: #e4e4e7;
+}
+
+.workspace-app .dl-tok--flag {
+  color: var(--vermilion-bright, #f05b37);
+}
+
+.workspace-app .dl-tok--string {
+  color: var(--tok-str, #7dd3fc);
+}
+
+.workspace-app .dl-tok--arg {
+  color: var(--text-muted);
+}
+
+.workspace-app .dl-tok--op,
+.workspace-app .dl-tok--prefix {
+  color: var(--vermilion-bright, #f05b37);
+}
+
+.workspace-app .dl-tok--sha-head,
+.workspace-app .dl-tok--leaf {
+  color: var(--text);
+  font-weight: 600;
+}
+
+.workspace-app .dl-tok--sha-tail,
+.workspace-app .dl-tok--dir,
+.workspace-app .dl-tok--sep {
+  color: var(--text-muted);
+}
+
+.workspace-app[data-theme="light"] .dl-tok--subcmd {
+  color: #1e293b;
+}
+
+.workspace-app[data-theme="light"] .dl-tok--flag,
+.workspace-app[data-theme="light"] .dl-tok--op,
+.workspace-app[data-theme="light"] .dl-tok--prefix {
+  color: var(--vermilion, #c23620);
+}
+
+.workspace-app .dl-copybar-btn {
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  height: 26px;
+  min-width: 74px;
+  padding: 0 9px;
+  border-radius: 6px;
+  border: 1px solid rgba(255, 255, 255, 0.10);
+  background: rgba(255, 255, 255, 0.045);
+  color: var(--text-muted);
+  font-family: var(--font-sans);
+  font-size: 11px;
+  font-weight: 500;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background 140ms ease, border-color 140ms ease, color 140ms ease, transform 90ms ease;
+}
+
+.workspace-app .dl-copybar--compact .dl-copybar-btn {
+  height: 22px;
+  min-width: 68px;
+  padding: 0 7px;
+  font-size: 10.5px;
+}
+
+.workspace-app .clock-box {
+  min-width: 0;
+  overflow: hidden;
+}
+
+.workspace-app .clock-box .dl-copybar--compact .dl-copybar-btn {
+  min-width: 24px;
+  width: 24px;
+  padding: 0;
+}
+
+.workspace-app .clock-box .dl-copybar--compact .dl-copybar-btn-label {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+.workspace-app .dl-copybar-btn:hover {
+  background: rgba(255, 255, 255, 0.09);
+  border-color: rgba(255, 255, 255, 0.22);
+  color: var(--text);
+}
+
+.workspace-app .dl-copybar-btn:active {
+  transform: scale(0.97);
+}
+
+.workspace-app .dl-copybar-btn.is-copied {
+  background: rgba(74, 222, 128, 0.14);
+  border-color: rgba(74, 222, 128, 0.45);
+  color: var(--emerald, #4ade80);
+}
+
+.workspace-app[data-theme="light"] .dl-copybar-btn {
+  border-color: rgba(20, 27, 41, 0.14);
+  background: rgba(20, 27, 41, 0.04);
+  color: var(--text-muted);
+}
+
+.workspace-app[data-theme="light"] .dl-copybar-btn:hover {
+  background: rgba(20, 27, 41, 0.09);
+  border-color: rgba(20, 27, 41, 0.26);
+  color: var(--text);
+}
+
+.workspace-app[data-theme="light"] .dl-copybar-btn.is-copied {
+  background: rgba(21, 128, 61, 0.12);
+  border-color: rgba(21, 128, 61, 0.42);
+  color: var(--emerald, #15803d);
+}
+
+.workspace-app .dl-copybar-icon-stack {
+  position: relative;
+  width: 13px;
+  height: 13px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.workspace-app .dl-copybar-icon {
+  position: absolute;
+  inset: 0;
+  width: 13px;
+  height: 13px;
+}
+
+.workspace-app .dl-copybar-icon-copy {
+  opacity: calc(1 - var(--dl-check-p, 0));
+  transform: scale(calc(1 - var(--dl-check-p, 0) * 0.35));
+}
+
+.workspace-app .dl-copybar-icon-check {
+  opacity: var(--dl-check-p, 0);
+  transform: scale(calc(0.65 + var(--dl-check-p, 0) * 0.35));
+  color: var(--emerald, #4ade80);
+}
+
+.workspace-app[data-theme="light"] .dl-copybar-icon-check {
+  color: var(--emerald, #15803d);
+}
+
+.workspace-app .gov-card-row--stack {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 5px;
+}
+
+.workspace-app .source-reader-title-wrap .dl-copybar {
+  width: auto;
+  max-width: min(520px, 54vw);
+}
+
+.workspace-app .dm-ch-controls .dl-copybar {
+  width: auto;
+  flex: 0 1 340px;
+}
+
+.workspace-app .permalink-bar .dl-copybar {
+  flex: 1 1 auto;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .workspace-app .dl-glide-indicator,
+  .workspace-app .dl-spring-revealing,
+  .workspace-app .dl-copybar,
+  .workspace-app .dl-copybar-btn {
+    transition: none !important;
+    will-change: auto !important;
+  }
+}
+
+/* ==========================================================================
+   Hallmark x Impeccable x Taste-Skill Observatory Craft Layer
+   ========================================================================== */
+
+.workspace-app[data-theme="light"] {
+  --accent-text: #0369a1;
+}
+
+/* 1. Optical Typography, Balanced Headings & Pretty Prose */
+.workspace-app :is(h1, h2, h3, h4),
+.workspace-app .insp-title,
+.workspace-app .pop-title,
+.workspace-app .dm-settings-heading,
+.workspace-app .dm-settings-card-title,
+.workspace-app .gov-card-title,
+.workspace-app .day0-title,
+.workspace-app .dm-load-error-title,
+.workspace-app .dm-replay-title,
+.workspace-app .dm-pro-panel-title,
+.workspace-app .dm-empty-title {
+  text-wrap: balance;
+  font-synthesis: none;
+}
+
+.workspace-app .insp-title,
+.workspace-app .dm-settings-heading,
+.workspace-app .day0-title,
+.workspace-app .dm-load-error-title {
+  font-weight: 700;
+  letter-spacing: -0.024em;
+  line-height: 1.2;
+}
+
+.workspace-app p,
+.workspace-app .insp-prose,
+.workspace-app .insp-sub,
+.workspace-app .insp-facts li,
+.workspace-app .gov-card-note,
+.workspace-app .gov-card-sub,
+.workspace-app .dm-settings-subheading,
+.workspace-app .dm-settings-card-copy,
+.workspace-app .dm-theme-swatch-desc,
+.workspace-app .action-guidance-popover p,
+.workspace-app .observer-banner,
+.workspace-app .source-reader-empty {
+  text-wrap: pretty;
+}
+
+/* 2. Universal Swiss Tabular Numerals & Crisp Mono Separation */
+.workspace-app .code-line,
+.workspace-app .code-gutter,
+.workspace-app .crumb-rev,
+.workspace-app .crumb-rev-btn,
+.workspace-app .crumb-count,
+.workspace-app .mesh-lens-stat,
+.workspace-app .mesh-lens-step,
+.workspace-app .clock-val,
+.workspace-app .gov-group-cnt,
+.workspace-app .gov-clock-chip,
+.workspace-app .gov-sha,
+.workspace-app .gov-badge,
+.workspace-app .gov-fr-cell strong,
+.workspace-app .source-comp-cnt,
+.workspace-app .source-sym-badge,
+.workspace-app .sym-line,
+.workspace-app .source-diff-stat,
+.workspace-app .source-reader-meta,
+.workspace-app .insp-badge,
+.workspace-app .kbd-hint,
+.workspace-app .dm-settings-kbd,
+.workspace-app .dl-copybar-code,
+.workspace-app .dm-pro-price,
+.workspace-app .dm-pro-seat-total,
+.workspace-app .dm-ki-badge,
+.workspace-app .dm-ch-span-row {
+  font-variant-numeric: tabular-nums;
+  font-feature-settings: "tnum" 1;
+}
+
+.workspace-app .kbd-hint,
+.workspace-app .gov-group-cnt,
+.workspace-app .gov-clock-chip,
+.workspace-app .gov-fr-cell strong,
+.workspace-app .source-comp-cnt,
+.workspace-app .source-sym-badge,
+.workspace-app .code-gutter {
+  font-family: var(--font-mono);
+}
+
+/* 3. Layered Specular 1px Top-Edge Glass Catchlights & Recessed Hairlines */
+.workspace-app .float-pill,
+.workspace-app .mesh-lens-bar,
+.workspace-app .safety-pill,
+.workspace-app .capability-banner {
+  box-shadow: inset 0 1px 0 rgba(226, 240, 255, 0.14), var(--shadow-glass);
+}
+
+.workspace-app[data-theme="light"] .float-pill,
+.workspace-app[data-theme="light"] .mesh-lens-bar,
+.workspace-app[data-theme="light"] .safety-pill,
+.workspace-app[data-theme="light"] .capability-banner {
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.94), var(--shadow-glass);
+}
+
+.workspace-app .glass-popover,
+.workspace-app .glass-drawer,
+.workspace-app .glass-inspector,
+.workspace-app .dm-settings-modal,
+.workspace-app .amnion-horizon,
+.workspace-app .loading-card,
+.workspace-app .dm-replay-drawer,
+.workspace-app .action-guidance-popover,
+.workspace-app .cockpits-popover,
+.workspace-app .dm-stashed-popover,
+.workspace-app .dm-isolate-popover {
+  box-shadow: inset 0 1px 0 rgba(226, 240, 255, 0.15), var(--shadow-modal);
+}
+
+.workspace-app[data-theme="light"] .glass-popover,
+.workspace-app[data-theme="light"] .glass-drawer,
+.workspace-app[data-theme="light"] .glass-inspector,
+.workspace-app[data-theme="light"] .dm-settings-modal,
+.workspace-app[data-theme="light"] .amnion-horizon,
+.workspace-app[data-theme="light"] .loading-card,
+.workspace-app[data-theme="light"] .dm-replay-drawer,
+.workspace-app[data-theme="light"] .action-guidance-popover,
+.workspace-app[data-theme="light"] .cockpits-popover,
+.workspace-app[data-theme="light"] .dm-stashed-popover,
+.workspace-app[data-theme="light"] .dm-isolate-popover {
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.96), var(--shadow-modal);
+}
+
+.workspace-app .gov-card,
+.workspace-app .gov-four-reality,
+.workspace-app .dm-settings-card,
+.workspace-app .dm-ch-boundary-card,
+.workspace-app .tracked-context-card,
+.workspace-app .source-comp-block,
+.workspace-app .source-diff-btn {
+  box-shadow: inset 0 1px 0 rgba(226, 240, 255, 0.08);
+}
+
+.workspace-app[data-theme="light"] .gov-card,
+.workspace-app[data-theme="light"] .gov-four-reality,
+.workspace-app[data-theme="light"] .dm-settings-card,
+.workspace-app[data-theme="light"] .dm-ch-boundary-card,
+.workspace-app[data-theme="light"] .tracked-context-card,
+.workspace-app[data-theme="light"] .source-comp-block,
+.workspace-app[data-theme="light"] .source-diff-btn {
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.92), 0 1px 3px rgba(18, 26, 40, 0.05);
+}
+
+.workspace-app .clock-box,
+.workspace-app .glass-input,
+.workspace-app .glass-select,
+.workspace-app .amnion-input-row,
+.workspace-app .dm-appearance-seg,
+.workspace-app .dm-ch-filter-input,
+.workspace-app .gov-fr-cell {
+  box-shadow: var(--recess-shadow);
+}
+
+/* 4. Subtle Pure-CSS Scroll-Shadow Fades (0Hz Idle) */
+.workspace-app .dm-settings-body {
+  background:
+    linear-gradient(var(--surface-solid) 28%, transparent) center top / 100% 24px no-repeat local,
+    linear-gradient(transparent, var(--surface-solid) 72%) center bottom / 100% 24px no-repeat local,
+    radial-gradient(farthest-side at 50% 0, rgba(2, 6, 16, 0.42), transparent) center top / 100% 10px no-repeat scroll,
+    radial-gradient(farthest-side at 50% 100%, rgba(2, 6, 16, 0.42), transparent) center bottom / 100% 10px no-repeat scroll;
+  background-color: var(--surface-solid);
+}
+
+.workspace-app[data-theme="light"] .dm-settings-body {
+  background:
+    linear-gradient(var(--surface-solid) 28%, transparent) center top / 100% 24px no-repeat local,
+    linear-gradient(transparent, var(--surface-solid) 72%) center bottom / 100% 24px no-repeat local,
+    radial-gradient(farthest-side at 50% 0, rgba(18, 26, 40, 0.12), transparent) center top / 100% 10px no-repeat scroll,
+    radial-gradient(farthest-side at 50% 100%, rgba(18, 26, 40, 0.12), transparent) center bottom / 100% 10px no-repeat scroll;
+  background-color: var(--surface-solid);
+}
+
+.workspace-app .tree-scroll {
+  -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 10px, #000 calc(100% - 14px), transparent 100%);
+  mask-image: linear-gradient(to bottom, transparent 0, #000 10px, #000 calc(100% - 14px), transparent 100%);
+  padding: 6px 2px 10px;
+}
+
+.workspace-app .glass-popover,
+.workspace-app .glass-inspector,
+.workspace-app .tree-scroll,
+.workspace-app .source-nav,
+.workspace-app .dm-settings-body {
+  scrollbar-width: thin;
+  scrollbar-color: var(--border-strong) transparent;
+}
+
+/* 5. Emil Kowalski Tactile Motion, Origin-Aware Surfaces & Deslop Instrument Restraint */
+@keyframes dm-ws-popover-in {
+  from {
+    opacity: 0;
+    transform: translate3d(0, -4px, 0) scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+@keyframes dm-ws-popover-up {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 4px, 0) scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+@keyframes dm-ws-drawer-in {
+  from {
+    opacity: 0;
+    transform: translate3d(10px, 0, 0) scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+@keyframes dm-ws-modal-in {
+  from {
+    opacity: 0;
+    transform: scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+.workspace-app .popover-left,
+.workspace-app .popover-slice {
+  transform-origin: top left;
+  animation: dm-ws-popover-in 175ms var(--ease-out-expo) both;
+}
+
+.workspace-app .popover-right,
+.workspace-app .action-guidance-popover,
+.workspace-app .cockpits-popover,
+.workspace-app .dm-isolate-popover {
+  transform-origin: top right;
+  animation: dm-ws-popover-in 175ms var(--ease-out-expo) both;
+}
+
+.workspace-app .lens-explorer-popover,
+.workspace-app .dm-stashed-popover,
+.workspace-app .camera-presets-popover,
+.workspace-app .view-layers-popover,
+.workspace-app .view-guide-popover {
+  transform-origin: bottom center;
+  animation: dm-ws-popover-up 175ms var(--ease-out-expo) both;
+}
+
+.workspace-app .glass-drawer,
+.workspace-app .glass-inspector,
+.workspace-app .dm-replay-drawer {
+  transform-origin: right center;
+  animation: dm-ws-drawer-in 185ms var(--ease-out-expo) both;
+}
+
+.workspace-app .dm-settings-modal {
+  transform-origin: center;
+  animation: dm-ws-modal-in 180ms var(--ease-out-expo) both;
+}
+
+.workspace-app .amnion-horizon {
+  transform-origin: top center;
+  animation: dm-ws-popover-in 180ms var(--ease-out-expo) both;
+  box-shadow: inset 0 1px 0 rgba(226, 240, 255, 0.15), var(--shadow-modal);
+}
+
+.workspace-app .mesh-lens-stat.is-explorable.is-open {
+  box-shadow: var(--specular-top);
+}
+
+/* Calm, instrument-grade panel labels (deslop: no shouty tracked all-caps eyebrows everywhere) */
+.workspace-app .pop-title,
+.workspace-app .dm-settings-nav-title,
+.workspace-app .tree-group-head {
+  text-transform: none;
+  letter-spacing: -0.01em;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text);
+}
+
+.workspace-app .pop-label,
+.workspace-app .gov-fr-title,
+.workspace-app .clock-label {
+  text-transform: none;
+  letter-spacing: 0.01em;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--text-muted);
+}
+
+.workspace-app .repr-btn,
+.workspace-app .primary-btn,
+.workspace-app .ghost-btn,
+.workspace-app .insp-action-btn,
+.workspace-app .smart-chip,
+.workspace-app .mesh-lens-btn,
+.workspace-app .dm-settings-tab,
+.workspace-app .dm-appearance-opt,
+.workspace-app .amnion-trigger,
+.workspace-app .amnion-mic-trigger,
+.workspace-app .crumb-rev-btn {
+  transition: background-color 160ms var(--ease-out-expo), border-color 160ms var(--ease-out-expo), color 160ms var(--ease-out-expo), box-shadow 160ms var(--ease-out-expo), transform 150ms var(--ease-out-expo);
+}
+
+.workspace-app .repr-btn:active:not(:disabled),
+.workspace-app .primary-btn:active:not(:disabled),
+.workspace-app .ghost-btn:active:not(:disabled),
+.workspace-app .insp-action-btn:active:not(:disabled),
+.workspace-app .smart-chip:active:not(:disabled),
+.workspace-app .mesh-lens-btn:active:not(:disabled),
+.workspace-app .amnion-trigger:active:not(:disabled),
+.workspace-app .amnion-mic-trigger:active:not(:disabled),
+.workspace-app .crumb-rev-btn:active:not(:disabled),
+.workspace-app .dm-settings-tab:active:not(:disabled),
+.workspace-app .dm-appearance-opt:active:not(:disabled) {
+  transform: scale(0.97);
+}
+
+.workspace-app .dm-stashed-card.is-selected {
+  border-color: var(--brand-blue-border, rgba(96, 165, 250, 0.56));
+  background: var(--brand-blue-soft, rgba(56, 189, 248, 0.12));
+}
+
+.workspace-app .dm-theme-swatch-preview.is-light {
+  background: linear-gradient(135deg, #fcfbf7 0%, #f8f6f0 56%, #ebe6d9 100%);
+}
+
+.workspace-app .dm-theme-swatch-preview.is-dark {
+  background: linear-gradient(135deg, #070b13 0%, #0d1526 52%, #131e34 100%);
+}
+
+.workspace-app .dm-theme-swatch-preview.is-system {
+  background: linear-gradient(135deg, #fcfbf7 0%, #f8f6f0 50%, #070b13 50%, #131e34 100%);
+}
+
+/* 6. Refined Empty & Loading State Poise */
+.workspace-app .loading-veil {
+  background: rgba(7, 11, 19, 0.52);
+}
+
+.workspace-app .loading-card {
+  padding: 12px 20px;
+  font-weight: 500;
+  letter-spacing: -0.01em;
+}
+
+.workspace-app .gov-empty-box {
+  padding: 18px 16px;
+  border-radius: 12px;
+  border: 1px dashed var(--border-strong);
+  background: color-mix(in srgb, var(--surface-solid) 70%, transparent);
+  line-height: 1.5;
+}
+
+.workspace-app .source-reader-empty {
+  padding: 48px 28px;
+  line-height: 1.55;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .workspace-app .brand-glyph,
+  .workspace-app .crumb-btn,
+  .workspace-app .util-btn,
+  .workspace-app .repr-btn,
+  .workspace-app .primary-btn,
+  .workspace-app .ghost-btn,
+  .workspace-app .insp-action-btn,
+  .workspace-app .smart-chip,
+  .workspace-app .mesh-lens-btn,
+  .workspace-app .amnion-trigger,
+  .workspace-app .amnion-mic-trigger,
+  .workspace-app .crumb-rev-btn,
+  .workspace-app .dm-settings-tab,
+  .workspace-app .dm-appearance-opt,
+  .workspace-app .popover-left,
+  .workspace-app .popover-slice,
+  .workspace-app .popover-right,
+  .workspace-app .action-guidance-popover,
+  .workspace-app .cockpits-popover,
+  .workspace-app .dm-isolate-popover,
+  .workspace-app .lens-explorer-popover,
+  .workspace-app .dm-stashed-popover,
+  .workspace-app .camera-presets-popover,
+  .workspace-app .view-layers-popover,
+  .workspace-app .view-guide-popover,
+  .workspace-app .glass-drawer,
+  .workspace-app .glass-inspector,
+  .workspace-app .dm-replay-drawer,
+  .workspace-app .dm-settings-modal,
+  .workspace-app .amnion-horizon {
+    animation: none !important;
+    transition: none !important;
+    transform: none !important;
   }
 }

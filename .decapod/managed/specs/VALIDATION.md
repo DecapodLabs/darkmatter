@@ -1,5 +1,15 @@
 # Validation
 
+## Hallmark x Impeccable x Taste-Skill Craft Qualification
+
+- **Automated CSS & WCAG AA regression suite (`web/darkmatter-ui.test.mjs`, `web/morphogenesis/workspace_webgl_fallback.test.mjs`, `web/morphogenesis/shared_release_conformance.test.mjs`):** Verifies `font-synthesis: none`, `text-wrap: balance`, `text-wrap: pretty`, universal `tabular-nums` + `"tnum" 1`, cosmic slate-blue obsidian (`#070b13` / `#0d1526` / `#131e34`) and archival paper (`#f8f6f0` / `#fcfbf7`) palettes, Electric Observatory Blue (`.brand-glyph`, `#38bdf8` / `#60a5fa` dark, `#0284c7` / `#0369a1` light), `1px` specular bevels, pure-CSS 0Hz scroll-shadows, Emil Kowalski `:active { transform: scale(0.97); }` and `cubic-bezier(0.23, 1, 0.32, 1)` motion curves, suppression of decorative `.dm-cockpit-panel-num` numbering, programmatic WCAG AA (`>= 4.5:1`) luminance contrast across dark and light ink/status pairs, CSS brace balance, zero `U+2014` em-dashes, and the exact 17-file `SHARED_FRONTEND_ALLOWLIST` (429/429 JS tests passing).
+- **Live headless Chrome visual & computed-style audit:** Verified against a real local Darkmatter loopback server (`-repo` local checkout) across Spatial Workspace (`/morphogenesis/`, dark & light themes, Settings modal) and Classic UI (`/`) with `0` console errors, `0` page errors, `0` low-contrast controls (`22-28` visible controls audited per view), and confirmed computed `font-synthesis: none`, `font-variant-numeric: tabular-nums`, Electric Observatory Blue `.brand-glyph` border (`rgb(56, 189, 248)` dark / `rgb(2, 132, 199)` light), and specular `inset 0 1px 0` catchlights.
+
+## Experiential Motion & Copy-Bar Qualification
+
+- **Unit & DOM regression suite (`web/darkmatter-ui.test.mjs`):** Verifies damped spring convergence across all 5 `SPRING_PRESETS`, deterministic rAF queue termination to strictly 0Hz idle (`isRunning() === false`, zero pending callbacks), instant synchronous settle with zero rAF allocations under `prefers-reduced-motion: reduce`, gliding pill geometry across DOM re-renders, delegated affective surface hover/leave 0Hz settle, spring reveal class cleanup, bounded kinetic pulse termination, syntax tokenization across all 5 copy-bar kinds, primary clipboard copy, `execCommand('copy')` fallback + `<textarea>` cleanup, `Copied -> Copy` reset, transient `canCopy()` blocking, and Classic UI local-setup copy-bar rendering.
+- **Shared-frontend conformance & live browser audit (`web/morphogenesis/shared_release_conformance.test.mjs`, headless Chrome):** Confirms the exact 17-file `SHARED_FRONTEND_ALLOWLIST`, zero `U+2014` em-dashes, CSS brace balance, and live headless-Chrome rendering on a local checkout across dark obsidian and light themes with zero console/page errors, verified gliding pill transitions across representations, and sub-pixel copy-button width stability.
+
 ## Proof Surfaces
 
 Use the repository build, full Go suite and JavaScript checks declared in the Decapod project configuration. Run the shared browser regressions under `web/morphogenesis` when renderer behavior changes. Check actual desktop and mobile presentation separately. Synthetic data exercises the interface without proving hosted access.
@@ -36,7 +46,7 @@ Keep the approved plan, claims and spec reviews in the current governance record
 
 ## Codebase Attestation
 
-- Repository signal fingerprint: `64e3990ec29fdacbcf53d22ce9ba29490b25dd4319937a0405eaae192c452974`
-- Significant implementation surfaces: `.github/` (1 files), `README.md/` (1 files), `cmd/` (3 files), `desktop/` (1 files), `go.mod/` (1 files), `go.sum/` (1 files), `internal/` (291 files), `tests/` (2 files), `web/` (86 files)
+- Repository signal fingerprint: `40bc5543f4e3b7c89314b6c2af47ad8511d4660ddb07c0292751516f5178d592`
+- Significant implementation surfaces: `.github/` (1 files), `README.md/` (1 files), `cmd/` (3 files), `desktop/` (1 files), `go.mod/` (1 files), `go.sum/` (1 files), `internal/` (293 files), `tests/` (2 files), `web/` (87 files)
 - Refreshed from the current codebase by `decapod rpc --op specs.refresh`
 <!-- decapod:codebase-attestation:end -->

@@ -1,34 +1,39 @@
 .dm-superstructure-root {
-  --void: #090c12;
-  --void-2: #0f141e;
-  --glass: rgba(13, 18, 28, 0.84);
-  --glass-strong: rgba(11, 16, 25, 0.94);
-  --glass-soft: rgba(17, 23, 35, 0.72);
-  --glass-hover: rgba(255, 255, 255, 0.07);
-  --surface-elev: rgba(22, 30, 44, 0.92);
-  --border: rgba(214, 224, 240, 0.14);
-  --border-strong: rgba(214, 224, 240, 0.26);
-  --ink: #eef2f8;
-  --ink-dim: #b4bfd1;
-  --ink-muted: #8b98ae;
-  --accent: #7cc4fa;
-  --accent-ink: #081523;
-  --accent-soft: rgba(124, 196, 250, 0.16);
-  --accent-border: rgba(124, 196, 250, 0.42);
-  --jade: #4ec49a;
-  --jade-soft: rgba(78, 196, 154, 0.16);
-  --amber: #e2b45a;
-  --amber-soft: rgba(226, 180, 90, 0.18);
-  --rose: #e37272;
-  --rose-soft: rgba(227, 114, 114, 0.18);
+  --obsidian-void: #070709;
+  --void: #070b13;
+  --void-2: #0d1526;
+  --glass: rgba(13, 21, 38, 0.86);
+  --glass-strong: rgba(13, 21, 38, 0.95);
+  --glass-soft: rgba(19, 30, 52, 0.78);
+  --glass-hover: rgba(186, 214, 255, 0.08);
+  --surface-elev: rgba(19, 30, 52, 0.94);
+  --border: rgba(255, 255, 255, 0.08);
+  --border-strong: rgba(186, 214, 255, 0.19);
+  --ink: #f1f5fb;
+  --ink-dim: #9fb0c9;
+  --ink-muted: #8396b3;
+  --datum: #e0442b;
+  --datum-bright: #f05b37;
+  --brand-blue: #38bdf8;
+  --brand-blue-hi: #60a5fa;
+  --accent: #38bdf8;
+  --accent-ink: #06141a;
+  --accent-soft: rgba(56, 189, 248, 0.14);
+  --accent-border: rgba(96, 165, 250, 0.44);
+  --jade: #4ade80;
+  --jade-soft: rgba(74, 222, 128, 0.15);
+  --amber: #f0b756;
+  --amber-soft: rgba(240, 183, 86, 0.16);
+  --rose: #fb7185;
+  --rose-soft: rgba(251, 113, 133, 0.16);
   --violet: #b69ef5;
-  --shadow-sm: 0 4px 16px rgba(0, 0, 0, 0.36);
-  --shadow-lg: 0 18px 48px rgba(0, 0, 0, 0.56);
+  --shadow-sm: 0 6px 18px rgba(2, 6, 16, 0.46), inset 0 1px 0 rgba(226, 240, 255, 0.13);
+  --shadow-lg: 0 20px 52px rgba(2, 6, 16, 0.68), inset 0 1px 0 rgba(226, 240, 255, 0.15);
   --radius-pill: 10px;
   --radius-card: 12px;
   --radius-btn: 7px;
-  --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Inter", "Segoe UI", system-ui, sans-serif;
-  --font-mono: ui-monospace, "SF Mono", Menlo, Monaco, Consolas, monospace;
+  --font-sans: "Geist", -apple-system, BlinkMacSystemFont, "SF Pro Text", "Inter", "Segoe UI", system-ui, sans-serif;
+  --font-mono: "Geist Mono", "JetBrains Mono", ui-monospace, "SF Mono", Menlo, Monaco, Consolas, monospace;
 
   position: relative;
   width: 100%;
@@ -40,7 +45,11 @@
   font-family: var(--font-sans);
   font-size: 13px;
   line-height: 1.45;
+  font-synthesis: none;
+  font-variant-numeric: tabular-nums;
+  text-rendering: optimizeLegibility;
   -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
   box-sizing: border-box;
 }
 
@@ -55,31 +64,33 @@
 }
 
 .dm-superstructure-root[data-theme="light"] {
-  --void: #f5f2eb;
-  --void-2: #ebe6dc;
-  --glass: rgba(251, 249, 244, 0.90);
-  --glass-strong: rgba(253, 251, 247, 0.97);
+  --void: #f8f6f0;
+  --void-2: #efeae0;
+  --glass: rgba(252, 251, 247, 0.90);
+  --glass-strong: rgba(254, 253, 250, 0.97);
   --glass-soft: rgba(244, 240, 232, 0.86);
-  --glass-hover: rgba(20, 29, 44, 0.065);
+  --glass-hover: rgba(18, 26, 40, 0.065);
   --surface-elev: rgba(255, 255, 255, 0.96);
-  --border: rgba(26, 36, 52, 0.14);
-  --border-strong: rgba(26, 36, 52, 0.28);
-  --ink: #161d28;
-  --ink-dim: #3d4859;
-  --ink-muted: #525f73;
-  --accent: #1d4e78;
+  --border: rgba(18, 26, 40, 0.12);
+  --border-strong: rgba(18, 26, 40, 0.24);
+  --ink: #121a28;
+  --ink-dim: #425066;
+  --ink-muted: #55637a;
+  --brand-blue: #0284c7;
+  --brand-blue-hi: #0369a1;
+  --accent: #0369a1;
   --accent-ink: #ffffff;
-  --accent-soft: rgba(29, 78, 120, 0.12);
-  --accent-border: rgba(29, 78, 120, 0.40);
-  --jade: #1b6e4e;
-  --jade-soft: rgba(27, 110, 78, 0.13);
-  --amber: #8a5b14;
-  --amber-soft: rgba(138, 91, 20, 0.14);
-  --rose: #a52e2e;
-  --rose-soft: rgba(165, 46, 46, 0.14);
+  --accent-soft: rgba(2, 132, 199, 0.11);
+  --accent-border: rgba(2, 132, 199, 0.38);
+  --jade: #146c35;
+  --jade-soft: rgba(20, 108, 53, 0.12);
+  --amber: #9a5608;
+  --amber-soft: rgba(154, 86, 8, 0.12);
+  --rose: #be2438;
+  --rose-soft: rgba(190, 36, 56, 0.12);
   --violet: #5a3ca8;
-  --shadow-sm: 0 4px 14px rgba(20, 29, 44, 0.09);
-  --shadow-lg: 0 16px 40px rgba(20, 29, 44, 0.16);
+  --shadow-sm: 0 4px 14px rgba(18, 26, 40, 0.09), inset 0 1px 0 rgba(255, 255, 255, 0.92);
+  --shadow-lg: 0 16px 40px rgba(18, 26, 40, 0.16), inset 0 1px 0 rgba(255, 255, 255, 0.96);
 }
 
 .dm-superstructure-root[data-reduced-motion="true"] *,
@@ -217,13 +228,17 @@
   letter-spacing: -0.01em;
   cursor: pointer;
   box-shadow: var(--shadow-sm);
-  transition: background 0.14s ease, border-color 0.14s ease, color 0.14s ease;
+  transition: background-color 160ms cubic-bezier(0.23, 1, 0.32, 1), border-color 160ms cubic-bezier(0.23, 1, 0.32, 1), color 160ms cubic-bezier(0.23, 1, 0.32, 1), transform 150ms cubic-bezier(0.23, 1, 0.32, 1);
   white-space: nowrap;
 }
 
 .dm-superstructure-root .dm-hair-btn:hover {
   background: var(--glass-strong);
   border-color: var(--border-strong);
+}
+
+.dm-superstructure-root .dm-hair-btn:active:not(:disabled) {
+  transform: scale(0.97);
 }
 
 .dm-superstructure-root .dm-hair-btn:focus-visible,
@@ -2331,4 +2346,14 @@
   line-height: 1.4;
   color: var(--ink-dim);
   overflow-wrap: anywhere;
+  text-wrap: pretty;
+}
+
+.dm-superstructure-root :is(h1, h2, h3, h4) {
+  text-wrap: balance;
+  font-synthesis: none;
+}
+
+.dm-superstructure-root p {
+  text-wrap: pretty;
 }

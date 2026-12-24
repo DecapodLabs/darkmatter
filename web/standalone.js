@@ -518,6 +518,26 @@ if (root) {
         }
         return resp.json();
       },
+      async fetchCrossHarnessSessions({ repoId, rev, optIn = false, limit = 100, offset = 0, signal } = {}) {
+        const qp = new URLSearchParams();
+        if (repoId && repoId !== 'default') qp.set('repo', repoId);
+        if (rev) qp.set('rev', rev);
+        qp.set('opt_in', optIn ? 'true' : 'false');
+        qp.set('limit', String(limit));
+        qp.set('offset', String(offset));
+        const resp = await fetch('/api/v1/sessions/cross-harness?' + qp.toString(), {
+          method: 'GET',
+          headers: { Accept: 'application/json' },
+          cache: 'no-store',
+          signal,
+        });
+        if (!resp.ok) {
+          const err = new Error('HTTP ' + resp.status);
+          err.status = resp.status;
+          throw err;
+        }
+        return resp.json();
+      },
     });
 
     if (paramInspect === 'first') {

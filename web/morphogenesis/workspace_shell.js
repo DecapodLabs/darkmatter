@@ -27,6 +27,11 @@ import {
   KNOWLEDGE_INSPECTION_INTERACTION_LIMITS,
   projectDecisionKnowledgeInspection,
   drillDownFleetOutcome,
+  createGlidingPillController,
+  installAffectiveSurfaceDelegation,
+  triggerSpringReveal,
+  createMachinedCopyBar,
+  copyTextWithFallback,
 } from './workspace_substrate.js';
 import {
   executeAmnionDirective,
@@ -1394,6 +1399,9 @@ export function mountWorkspace({
 
   const appRoot = buildWorkspaceSkeleton(doc, rootEl);
   const $id = (id) => appRoot.querySelector(`#${id}`);
+  const glidingPills = createGlidingPillController({ win });
+  const affectiveSurfaces = installAffectiveSurfaceDelegation(appRoot, { win, signal: lifecycle.signal });
+  let inspectorRevealCtrl = null;
 
   function el(tag, className = '', text = null) {
     const node = doc.createElement(tag);
@@ -1452,6 +1460,15 @@ export function mountWorkspace({
     }
     const explicitCmd = String(discovery.recovery?.explicit_repo_cmd || 'darkmatter --repo "/path/to/project"').trim();
     parent.appendChild(el('p', 'dm-discovery-recovery', `Read-only recovery: choose another folder or run ${explicitCmd}. Nothing is initialized or uploaded.`));
+    parent.appendChild(createMachinedCopyBar({
+      doc,
+      win,
+      text: explicitCmd,
+      kind: 'command',
+      compact: true,
+      ariaLabel: `Copy read-only recovery command: ${explicitCmd}`,
+      extraClass: 'dm-discovery-copybar',
+    }));
   }
 
   function renderCapabilityBanner() {
@@ -5882,6 +5899,7 @@ export function mountWorkspace({
 
 
     reprSegment.replaceChildren();
+    let activeReprBtn = null;
     for (let idx = 0; idx < REPRESENTATIONS.length; idx++) {
       const r = REPRESENTATIONS[idx];
       const isActiveRepr = isGalaxy ? r.id === 'mesh' : activePane?.representation === r.id;
@@ -5898,7 +5916,9 @@ export function mountWorkspace({
         store.setPaneRepresentation(store.activePaneId, r.id);
       });
       reprSegment.appendChild(btn);
+      if (isActiveRepr) activeReprBtn = btn;
     }
+    glidingPills.sync(reprSegment, activeReprBtn, { scopeKey: 'repr-segment', doc });
 
 
     contextBannerWrap.replaceChildren();
@@ -6444,6 +6464,7 @@ export function mountWorkspace({
     nav.appendChild(el('div', 'dm-settings-nav-title', 'Settings'));
 
     const navList = el('div', 'dm-settings-nav-list');
+    let activeSettingsTabBtn = null;
     for (const sec of SETTINGS_SECTIONS) {
       const tabBtn = el('button', `dm-settings-tab${sec.id === activeTab.id ? ' is-active' : ''}`, sec.label);
       tabBtn.type = 'button';
@@ -6455,10 +6476,16 @@ export function mountWorkspace({
         renderSettingsModal();
       });
       navList.appendChild(tabBtn);
+      if (sec.id === activeTab.id) activeSettingsTabBtn = tabBtn;
     }
     nav.appendChild(navList);
     appendBuild(nav);
     settingsModal.appendChild(nav);
+    if (typeof win?.requestAnimationFrame === 'function') {
+      win.requestAnimationFrame(() => glidingPills.sync(navList, activeSettingsTabBtn, { scopeKey: 'settings-nav', doc }));
+    } else {
+      glidingPills.sync(navList, activeSettingsTabBtn, { scopeKey: 'settings-nav', doc, immediate: true });
+    }
 
     const content = el('div', 'dm-settings-content');
     content.setAttribute('role', 'tabpanel');
@@ -7495,11 +7522,19 @@ export function mountWorkspace({
       });
     }
     if (!open) {
+      if (inspectorRevealCtrl) {
+        inspectorRevealCtrl.destroy();
+        inspectorRevealCtrl = null;
+      }
       inspectorPanel.classList.add('hidden');
       inspectorPanel.replaceChildren();
       return;
     }
     inspectorPanel.classList.remove('hidden');
+    if (!wasOpen) {
+      if (inspectorRevealCtrl) inspectorRevealCtrl.destroy();
+      inspectorRevealCtrl = triggerSpringReveal(inspectorPanel, { win, fromY: 12, fromScale: 0.992 });
+    }
     inspectorPanel.replaceChildren();
     const model = store.model;
 
@@ -7594,19 +7629,60 @@ export function mountWorkspace({
       rec.primitive_kind === 'delivery_arc_node',
     );
     const clocks = el('div', hasCustodyClock ? 'clock-grid' : 'clock-grid is-single');
-    const srcBox = el('div', 'clock-box');
+    const srcBox = el('div', 'clock-box dl-affective');
     srcBox.appendChild(el('span', 'clock-label', 'Revision'));
-    srcBox.appendChild(el('span', 'clock-val mono', String(rec.revision_clock?.source_rev || model.headShort).slice(0, 10)));
+    const fullSourceRev = String(rec.revision_clock?.source_rev || model.headSha || model.headShort || '').trim();
+    const shortSourceRev = String(rec.revision_clock?.source_rev || model.headShort).slice(0, 10);
+    if (fullSourceRev) {
+      srcBox.appendChild(createMachinedCopyBar({
+        doc,
+        win,
+        text: fullSourceRev,
+        displayText: shortSourceRev,
+        kind: 'sha',
+        compact: true,
+        codeClass: 'clock-val',
+        ariaLabel: `Copy revision SHA ${fullSourceRev}`,
+      }));
+    } else {
+      srcBox.appendChild(el('span', 'clock-val mono', shortSourceRev));
+    }
     srcBox.appendChild(el('span', 'clock-val mono', (rec.revision_clock?.source_clock || '').slice(0, 10) || 'current'));
     clocks.appendChild(srcBox);
     if (hasCustodyClock) {
-      const govBox = el('div', 'clock-box');
+      const govBox = el('div', 'clock-box dl-affective');
       govBox.appendChild(el('span', 'clock-label', 'Custody'));
-      govBox.appendChild(el('span', 'clock-val mono', rec.revision_clock?.governance_rev ? String(rec.revision_clock.governance_rev).slice(0, 10) : 'Not linked'));
+      const fullGovRev = rec.revision_clock?.governance_rev ? String(rec.revision_clock.governance_rev) : '';
+      if (fullGovRev) {
+        govBox.appendChild(createMachinedCopyBar({
+          doc,
+          win,
+          text: fullGovRev,
+          displayText: fullGovRev.slice(0, 10),
+          kind: 'sha',
+          compact: true,
+          codeClass: 'clock-val',
+          ariaLabel: `Copy custody revision ${fullGovRev}`,
+        }));
+      } else {
+        govBox.appendChild(el('span', 'clock-val mono', 'Not linked'));
+      }
       govBox.appendChild(el('span', 'clock-val mono', rec.revision_clock?.governance_clock ? rec.revision_clock.governance_clock.slice(0, 10) : 'No receipt'));
       clocks.appendChild(govBox);
     }
     inspectorPanel.appendChild(clocks);
+    const inspCopyPath = rec.metadata?.worktreePath || rec.metadata?.worktree_path || rec.metadata?.branch || rec.metadata?.filePath || rec.metadata?.path || '';
+    if (inspCopyPath) {
+      inspectorPanel.appendChild(createMachinedCopyBar({
+        doc,
+        win,
+        text: String(inspCopyPath),
+        kind: 'path',
+        compact: true,
+        label: rec.metadata?.branch && inspCopyPath === rec.metadata.branch ? 'BRANCH' : 'PATH',
+        ariaLabel: `Copy path ${inspCopyPath}`,
+      }));
+    }
 
 
     const actionsWrap = el('div', 'insp-actions');
@@ -8154,9 +8230,17 @@ export function mountWorkspace({
       proofCard.appendChild(shaRow);
     }
     if (ps.receipt_id) {
-      const recRow = el('div', 'gov-card-row');
+      const recRow = el('div', 'gov-card-row gov-card-row--stack');
       recRow.appendChild(el('span', 'gov-card-key', 'Receipt'));
-      recRow.appendChild(el('span', 'gov-card-val mono', ps.receipt_id));
+      recRow.appendChild(createMachinedCopyBar({
+        doc,
+        win,
+        text: String(ps.receipt_id),
+        kind: 'receipt',
+        compact: true,
+        codeClass: 'gov-card-val',
+        ariaLabel: `Copy validation receipt ${ps.receipt_id}`,
+      }));
       proofCard.appendChild(recRow);
     }
     const counts = [];
@@ -8176,10 +8260,25 @@ export function mountWorkspace({
       const contractDet = el('details', 'gov-mini-details');
       contractDet.appendChild(el('summary', 'gov-mini-summary', `Proof Contract (${ps.proof_contract.proof_commands.length} commands)`));
       for (const cmd of ps.proof_contract.proof_commands.slice(0, 6)) {
-        const crow = el('div', 'gov-cmd-row mono');
-        crow.appendChild(el('span', 'gov-cmd-name', cmd.name || 'gate'));
-        crow.appendChild(el('span', 'gov-cmd-text', cmd.command || ''));
-        contractDet.appendChild(crow);
+        const cmdText = String(cmd.command || '');
+        if (cmdText) {
+          contractDet.appendChild(createMachinedCopyBar({
+            doc,
+            win,
+            text: cmdText,
+            kind: 'command',
+            compact: true,
+            label: cmd.name || 'gate',
+            extraClass: 'gov-cmd-row',
+            codeClass: 'gov-cmd-text',
+            ariaLabel: `Copy proof command ${cmd.name || 'gate'}`,
+          }));
+        } else {
+          const crow = el('div', 'gov-cmd-row mono');
+          crow.appendChild(el('span', 'gov-cmd-name', cmd.name || 'gate'));
+          crow.appendChild(el('span', 'gov-cmd-text', ''));
+          contractDet.appendChild(crow);
+        }
       }
       proofCard.appendChild(contractDet);
     }
@@ -8991,29 +9090,27 @@ export function mountWorkspace({
 
     const linkRow = el('div', 'permalink-bar');
     linkRow.setAttribute('data-secret-free', 'true');
-    linkRow.appendChild(el('code', 'permalink-code mono', currentLink.canonical_hash));
-    const copyBtn = el('button', 'ghost-btn', 'Copy Link');
-    copyBtn.type = 'button';
-    copyBtn.dataset.perspectiveAction = 'copy_permalink';
-    copyBtn.addEventListener('click', async () => {
-      if (!canCreatePerspectivePermalink()) return;
-      try {
-        if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
-          await navigator.clipboard.writeText(currentLink.canonical_hash);
-        }
+    const permBar = createMachinedCopyBar({
+      doc,
+      win,
+      text: currentLink.canonical_hash,
+      kind: 'receipt',
+      compact: true,
+      codeClass: 'permalink-code',
+      buttonLabel: 'Copy Link',
+      copiedLabel: 'Copied',
+      buttonDataset: { perspectiveAction: 'copy_permalink' },
+      canCopy: () => canCreatePerspectivePermalink(),
+      onCopy: (res) => {
         if (!canCreatePerspectivePermalink()) return;
-        if (win?.history?.replaceState) {
+        if (res?.ok && win?.history?.replaceState) {
           try { win.history.replaceState(null, '', currentLink.canonical_hash); } catch {}
         }
-        uiState.permalinkNotice = 'Copied secret-free perspective permalink.';
+        uiState.permalinkNotice = res?.ok ? 'Copied secret-free perspective permalink.' : currentLink.canonical_hash;
         renderRolePerspectivePopover();
-      } catch {
-        if (!canCreatePerspectivePermalink()) return;
-        uiState.permalinkNotice = currentLink.canonical_hash;
-        renderRolePerspectivePopover();
-      }
+      },
     });
-    linkRow.appendChild(copyBtn);
+    linkRow.appendChild(permBar);
 
     const saveBtn = el('button', 'ghost-btn', 'Bookmark');
     saveBtn.type = 'button';
@@ -9653,6 +9750,8 @@ export function mountWorkspace({
   function makeWave3BTabs(tabs, activeId, onSelect) {
     const bar = el('div', 'wave3b-tabbar');
     bar.setAttribute('role', 'tablist');
+    const scopeKey = `wave3b:${tabs.map((t) => t.id).join('|')}`;
+    let activeBtn = null;
     for (const t of tabs) {
       const isAct = activeId === t.id;
       const btn = el('button', `wave3b-tab-btn${isAct ? ' is-active' : ''}`, t.label);
@@ -9662,6 +9761,12 @@ export function mountWorkspace({
       btn.setAttribute('aria-selected', String(isAct));
       btn.addEventListener('click', () => onSelect(t.id));
       bar.appendChild(btn);
+      if (isAct) activeBtn = btn;
+    }
+    if (typeof win?.requestAnimationFrame === 'function') {
+      win.requestAnimationFrame(() => glidingPills.sync(bar, activeBtn, { scopeKey, doc }));
+    } else {
+      glidingPills.sync(bar, activeBtn, { scopeKey, doc, immediate: true });
     }
     return bar;
   }
@@ -11611,18 +11716,21 @@ export function mountWorkspace({
       const snipWrap = el('div', 'ext-list');
       for (const [k, cmd] of Object.entries(snippets)) {
         const card = el('div', 'cp-action-card');
-        const row = el('div', 'cockpit-card-top');
-        row.appendChild(el('span', 'cockpit-card-title mono', cmd));
-        const copyBtn = el('button', 'ext-action-btn', 'Copy');
-        copyBtn.type = 'button';
-        copyBtn.dataset.cpCopySnippet = k;
-        copyBtn.addEventListener('click', () => {
-          try { win?.navigator?.clipboard?.writeText?.(cmd); } catch (_) {}
-          uiState.controlPlaneNotice = `Copied command: ${cmd}`;
-          renderControlPlaneDrawer();
-        });
-        row.appendChild(copyBtn);
-        card.appendChild(row);
+        card.appendChild(createMachinedCopyBar({
+          doc,
+          win,
+          text: String(cmd || ''),
+          kind: 'command',
+          label: k.replace(/_/g, ' '),
+          codeClass: 'cockpit-card-title',
+          buttonDataset: { cpCopySnippet: k },
+          ariaLabel: `Copy CLI snippet ${k}: ${cmd}`,
+          onCopy: () => {
+            uiState.controlPlaneNotice = `Copied command: ${cmd}`;
+            const existingNotice = drawerControlPlane?.querySelector?.('[data-cp-notice="true"]');
+            if (existingNotice) existingNotice.textContent = uiState.controlPlaneNotice;
+          },
+        }));
         snipWrap.appendChild(card);
       }
       sec.appendChild(snipWrap);
@@ -11644,6 +11752,17 @@ export function mountWorkspace({
           card.appendChild(el('div', 'cockpit-card-title mono', `${rcpt.receipt_id} · ${rcpt.domain_id}/${rcpt.action_id} · ${rcpt.decision}`));
           card.appendChild(el('div', 'gov-subline mono', `actor=${rcpt.actor_principal} (${rcpt.actor_role}/${rcpt.actor_aal}) · sha256=${String(rcpt.receipt_sha256 || '').slice(0, 12)} · grants_readiness=false`));
           if (rcpt.summary) card.appendChild(el('div', 'cockpit-card-desc', rcpt.summary));
+          if (rcpt.receipt_id || rcpt.receipt_sha256) {
+            card.appendChild(createMachinedCopyBar({
+              doc,
+              win,
+              text: String(rcpt.receipt_sha256 || rcpt.receipt_id),
+              displayText: rcpt.receipt_sha256 ? `sha256:${String(rcpt.receipt_sha256).slice(0, 16)}` : String(rcpt.receipt_id),
+              kind: 'receipt',
+              compact: true,
+              ariaLabel: `Copy audit receipt ${rcpt.receipt_id || rcpt.receipt_sha256}`,
+            }));
+          }
           sec.appendChild(card);
         }
       }
@@ -11905,20 +12024,16 @@ export function mountWorkspace({
     govBox.appendChild(govTop);
     if (gov.explanation) govBox.appendChild(el('div', 'day0-note', gov.explanation));
     if (!gov.initialized && gov.cli_handoff) {
-      const cliRow = el('div', 'day0-cli-row');
-      cliRow.appendChild(el('code', 'day0-cli-code mono', gov.cli_handoff));
-      const cpBtn = el('button', 'ghost-btn', 'Copy');
-      cpBtn.type = 'button';
-      cpBtn.addEventListener('click', async () => {
-        try {
-          if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
-            await navigator.clipboard.writeText(gov.cli_handoff);
-          }
-          cpBtn.textContent = 'Copied';
-        } catch {}
-      });
-      cliRow.appendChild(cpBtn);
-      govBox.appendChild(cliRow);
+      govBox.appendChild(createMachinedCopyBar({
+        doc,
+        win,
+        text: String(gov.cli_handoff),
+        kind: 'command',
+        compact: true,
+        extraClass: 'day0-cli-row',
+        codeClass: 'day0-cli-code',
+        ariaLabel: `Copy governance setup command: ${gov.cli_handoff}`,
+      }));
     }
     day0Panel.appendChild(govBox);
 
@@ -13016,11 +13131,7 @@ export function mountWorkspace({
       copyLinkBtn.addEventListener('click', async () => {
         const link = getCurrentPerspectivePermalink();
         if (!link) return;
-        try {
-          if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
-            await navigator.clipboard.writeText(link.canonical_hash);
-          }
-        } catch {}
+        await copyTextWithFallback(link.canonical_hash, { doc, win });
         copyLinkBtn.textContent = 'Permalink Copied';
       });
       perspRow.appendChild(copyLinkBtn);
@@ -13083,7 +13194,7 @@ export function mountWorkspace({
       card.appendChild(el('p', 'insp-prose', r.summary || ''));
 
       if (r.intent === 'decapod_todo_created' && r.data?.agent_prompt) {
-        const handoff = el('div', 'amnion-todo-handoff');
+        const handoff = el('div', 'amnion-todo-handoff dl-affective');
         handoff.setAttribute('data-amnion-todo-handoff', r.data.id || 'true');
         const hHead = el('div', 'item-top');
         hHead.appendChild(el('span', 'pop-label', 'Agent Handoff Prompt'));
@@ -13091,19 +13202,18 @@ export function mountWorkspace({
           hHead.appendChild(el('span', 'insp-badge mono', r.data.backend.label));
         }
         handoff.appendChild(hHead);
-        handoff.appendChild(el('div', 'amnion-recipe mono', r.data.agent_prompt));
-        const copyBtn = el('button', 'ghost-btn', 'Copy Agent Prompt');
-        copyBtn.type = 'button';
-        copyBtn.setAttribute('data-amnion-action', 'copy-agent-prompt');
-        copyBtn.addEventListener('click', async () => {
-          try {
-            if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
-              await navigator.clipboard.writeText(r.data.agent_prompt);
-            }
-            copyBtn.textContent = 'Copied Agent Prompt';
-          } catch {}
-        });
-        handoff.appendChild(copyBtn);
+        handoff.appendChild(createMachinedCopyBar({
+          doc,
+          win,
+          text: String(r.data.agent_prompt),
+          kind: 'prompt',
+          multiline: true,
+          codeClass: 'amnion-recipe',
+          buttonLabel: 'Copy Agent Prompt',
+          copiedLabel: 'Copied Agent Prompt',
+          buttonAttrs: { 'data-amnion-action': 'copy-agent-prompt' },
+          ariaLabel: 'Copy agent handoff prompt',
+        }));
         card.appendChild(handoff);
       }
 
@@ -15216,6 +15326,12 @@ export function mountWorkspace({
       stopSpacetimePlayback();
       terminalSurface.destroy();
       isolatedBrowser.clearIsolatedData('workspace_destroy');
+      glidingPills.destroy();
+      affectiveSurfaces.destroy();
+      if (inspectorRevealCtrl) {
+        try { inspectorRevealCtrl.destroy(); } catch (_) {}
+        inspectorRevealCtrl = null;
+      }
       if (trajectoryReplayMount) {
         try { trajectoryReplayMount.destroy(); } catch (_) {}
         trajectoryReplayMount = null;
@@ -16161,6 +16277,300 @@ export function renderAmnionShippedBriefingPanel(container, briefing, options = 
     }
   });
 
+  container.appendChild(root);
+  return root;
+}
+
+export function renderCrossHarnessExecutionPanel(container, projection, options = {}) {
+  if (!container || !projection || typeof projection !== 'object') return null;
+  const doc = container.ownerDocument || (typeof document !== 'undefined' ? document : null);
+  if (!doc) return null;
+
+  const mk = (tag, className, text) => {
+    const el = doc.createElement(tag);
+    if (className) el.className = className;
+    if (text !== undefined && text !== null) el.textContent = String(text);
+    return el;
+  };
+  const clearEl = (el) => {
+    if (!el) return;
+    if (typeof el.replaceChildren === 'function') el.replaceChildren();
+    else el.textContent = '';
+  };
+
+  clearEl(container);
+  const root = mk('section', 'dm-ki-panel dm-ch-panel');
+  root.setAttribute('role', 'region');
+  root.setAttribute('aria-label', 'Cross-Harness Execution Inspection (Read-Only)');
+  root.setAttribute('data-ch-schema', projection.schema || 'darkmatter.cross_harness_sessions.v1');
+  root.setAttribute('data-ch-readonly', 'true');
+  root.setAttribute('data-ch-authority-boundary', 'read_only_observation_never_authorizes_work');
+  root.setAttribute('data-ch-scope', projection.authorization_scope || 'unknown');
+
+  if (projection.access_restricted === true || projection.authorization_scope === 'revoked') {
+    const restricted = mk('div', 'dm-ki-restricted', projection.access_notice || 'Access revoked or unauthorized.');
+    restricted.setAttribute('role', 'status');
+    restricted.setAttribute('data-ch-restricted', 'true');
+    root.appendChild(restricted);
+    container.appendChild(root);
+    return root;
+  }
+
+  const sessions = Array.isArray(projection.sessions) ? projection.sessions : [];
+  let selectedSessionIdx = 0;
+  let viewMode = options.initialView === 'chronological' ? 'chronological' : 'waterfall';
+  let filterText = '';
+  let windowOffset = 0;
+  const WINDOW_SIZE = Math.max(10, Math.min(80, Number(options.windowSize) || 60));
+  let selectedSpanIdx = 0;
+  const expandedSpans = new Set();
+  const collapsedParents = new Set();
+  const priorSelection = options.priorSelection || null;
+
+  const header = mk('header', 'dm-ki-header dm-ch-header');
+  const titleEl = mk('h3', 'dm-ki-title', 'Cross-Harness Execution');
+  titleEl.setAttribute('tabindex', '-1');
+  header.appendChild(titleEl);
+  header.appendChild(mk('span', 'dm-ki-badge is-readonly', 'Observation Only · Never Authorizes Work'));
+  header.appendChild(mk('span', 'dm-ki-badge', projection.opt_in_enabled ? 'Host Opt-In: On' : 'Host Opt-In: Off'));
+  root.appendChild(header);
+
+  const controls = mk('div', 'dm-ch-controls');
+  const filterInput = mk('input', 'dm-ch-filter-input');
+  filterInput.type = 'search';
+  filterInput.placeholder = 'Filter spans, tools, harnesses (/ to jump)';
+  filterInput.setAttribute('aria-label', 'Filter cross-harness spans');
+  filterInput.setAttribute('data-ch-filter-input', 'true');
+  controls.appendChild(filterInput);
+
+  const modeChronoBtn = mk('button', 'dm-ki-filter-btn', 'Chronological');
+  modeChronoBtn.type = 'button';
+  modeChronoBtn.setAttribute('data-ch-mode', 'chronological');
+  const modeWfBtn = mk('button', 'dm-ki-filter-btn', 'Causal Waterfall');
+  modeWfBtn.type = 'button';
+  modeWfBtn.setAttribute('data-ch-mode', 'waterfall');
+  controls.appendChild(modeChronoBtn);
+  controls.appendChild(modeWfBtn);
+
+  const copyRefBar = createMachinedCopyBar({
+    doc,
+    win: doc?.defaultView || globalThis.window,
+    text: String(sessions[0]?.stable_ref || ''),
+    displayText: String(sessions[0]?.stable_ref || 'No session ref'),
+    kind: 'receipt',
+    compact: true,
+    buttonLabel: 'Copy Redacted Ref (c)',
+    copiedLabel: 'Copied',
+    buttonAttrs: { 'data-ch-copy-ref': 'true' },
+    ariaLabel: 'Copy redacted cross-harness session reference',
+    onCopy: (_res, ref) => {
+      statusLine.textContent = ref ? `Copied redacted reference: ${ref}` : 'No session selected.';
+      options.onCopyRef?.(ref);
+    },
+  });
+  controls.appendChild(copyRefBar);
+
+  const returnBtn = mk('button', 'dm-ki-filter-btn', 'Return to Prior Selection (Esc)');
+  returnBtn.type = 'button';
+  returnBtn.setAttribute('data-ch-return-selection', 'true');
+  controls.appendChild(returnBtn);
+  root.appendChild(controls);
+
+  const statusLine = mk('div', 'dm-ki-meta dm-ch-status-line');
+  statusLine.setAttribute('data-ch-status', 'true');
+  root.appendChild(statusLine);
+
+  const bodyHost = mk('div', 'dm-ch-body');
+  root.appendChild(bodyHost);
+
+  const chPills = createGlidingPillController({ win: doc?.defaultView || globalThis.window });
+
+  const fmtMetric = (m, prefix = '') => {
+    if (!m || m.value === null || m.value === undefined || m.status === 'unknown') return 'unknown';
+    return `${prefix}${m.value} [${m.status}]`;
+  };
+
+  const renderBody = () => {
+    clearEl(bodyHost);
+    modeChronoBtn.className = `dm-ki-filter-btn${viewMode === 'chronological' ? ' is-active' : ''}`;
+    modeWfBtn.className = `dm-ki-filter-btn${viewMode === 'waterfall' ? ' is-active' : ''}`;
+
+    if (sessions.length === 0) {
+      bodyHost.appendChild(mk('div', 'dm-ki-meta', 'No cross-harness sessions observed in current scope.'));
+      return;
+    }
+
+    const sessionBar = mk('div', 'dm-ch-session-tabs');
+    let activeSessionBtn = null;
+    sessions.forEach((s, idx) => {
+      const btn = mk('button', `dm-ki-filter-btn${idx === selectedSessionIdx ? ' is-active' : ''}`, `${s.harness} · ${s.model} (${s.session_id})`);
+      btn.type = 'button';
+      btn.setAttribute('data-ch-select-session', s.session_id);
+      btn.addEventListener('click', () => {
+        selectedSessionIdx = idx;
+        windowOffset = 0;
+        selectedSpanIdx = 0;
+        renderBody();
+      });
+      sessionBar.appendChild(btn);
+      if (idx === selectedSessionIdx) activeSessionBtn = btn;
+    });
+    bodyHost.appendChild(sessionBar);
+    chPills.sync(sessionBar, activeSessionBtn, { scopeKey: 'ch-session-tabs', doc });
+
+    const active = sessions[selectedSessionIdx] || sessions[0];
+    if (copyRefBar?.dlCopyBar) {
+      copyRefBar.dlCopyBar.setText(String(active?.stable_ref || ''), String(active?.stable_ref || 'No session ref'));
+    }
+    const ver = active.verification || {};
+    const usage = active.usage || {};
+
+    const splitGrid = mk('div', 'dm-ch-split-boundary');
+
+    const actBox = mk('div', 'dm-ch-boundary-card dm-ch-boundary-card--activity');
+    actBox.setAttribute('data-ch-activity-boundary', 'true');
+    actBox.appendChild(mk('div', 'dm-ki-row-title', 'Execution Activity (Not Verification or Admission)'));
+    actBox.appendChild(mk('div', 'dm-ki-meta', `Harness: ${active.harness} (${active.provider} / ${active.model}) | Adapter: ${active.adapter_id} | Binding: ${active.binding_state} (${active.revision_match})`));
+    actBox.appendChild(mk('div', 'dm-ki-meta', `Time: ${fmtMetric(usage.duration_ms)} ms | Tokens in/out/cache: ${fmtMetric(usage.input_tokens)} / ${fmtMetric(usage.output_tokens)} / ${fmtMetric(usage.cache_read_tokens)}`));
+    actBox.appendChild(mk('div', 'dm-ki-meta', `Resource cost: ${fmtMetric(usage.cost_usd, '$')} (${usage.cost_basis || 'unknown'}) | ${usage.cost_disclosure || ''}`));
+    if (Array.isArray(active.source_gaps) && active.source_gaps.length > 0) {
+      actBox.appendChild(mk('div', 'dm-ki-uncertainty', `Source gaps: ${active.source_gaps.map((g) => `${g.code}: ${g.summary}`).join(' | ')}`));
+    }
+    splitGrid.appendChild(actBox);
+
+    const verBox = mk('div', 'dm-ch-boundary-card dm-ch-boundary-card--verification');
+    verBox.setAttribute('data-ch-verification-boundary', 'true');
+    verBox.appendChild(mk('div', 'dm-ki-row-title', `Decapod Verification Authority: ${ver.decapod_verification_status || 'unknown'}`));
+    verBox.appendChild(mk('div', 'dm-ki-meta', `Eligible candidate: ${ver.eligible_candidate_sha || 'none'} | Exact verified: ${ver.exact_candidate_verified ? 'yes' : 'no'}`));
+    verBox.appendChild(mk('div', 'dm-ki-meta', ver.explanation || 'Execution activity never proves completion.'));
+    if (Array.isArray(ver.unresolved_checks) && ver.unresolved_checks.length > 0) {
+      verBox.appendChild(mk('div', 'dm-ki-meta', `Unresolved checks: ${ver.unresolved_checks.map((c) => `${c.label} (${c.status})`).join(', ')}`));
+    }
+    if (Array.isArray(ver.authority_evidence_gaps) && ver.authority_evidence_gaps.length > 0) {
+      verBox.appendChild(mk('div', 'dm-ki-uncertainty', `Authority/evidence gaps: ${ver.authority_evidence_gaps.map((g) => `${g.code}: ${g.summary}`).join(' | ')}`));
+    }
+    splitGrid.appendChild(verBox);
+    bodyHost.appendChild(splitGrid);
+
+    const rawSourceList = viewMode === 'waterfall'
+      ? (active._all_waterfall || active.waterfall_spans || active.spans || [])
+      : (active._all_chronological || active.spans || []);
+
+    const qLow = filterText.trim().toLowerCase();
+    const visibleAll = [];
+    for (const sp of rawSourceList) {
+      if (viewMode === 'waterfall' && sp.parent_span_id && collapsedParents.has(sp.parent_span_id)) continue;
+      if (qLow && !`${sp.span_id} ${sp.kind} ${sp.title} ${sp.tool_name || ''} ${sp.harness || ''}`.toLowerCase().includes(qLow)) continue;
+      visibleAll.push(sp);
+    }
+
+    const total = visibleAll.length;
+    const maxStart = Math.max(0, total - WINDOW_SIZE);
+    if (windowOffset > maxStart) windowOffset = maxStart;
+    const end = Math.min(total, windowOffset + WINDOW_SIZE);
+    const slice = visibleAll.slice(windowOffset, end);
+
+    const navBar = mk('div', 'dm-ch-window-bar');
+    navBar.setAttribute('data-ch-virtual-window', 'true');
+    navBar.appendChild(mk('span', 'dm-ki-mono', `Showing ${total === 0 ? 0 : windowOffset + 1}-${end} of ${total} spans (total observed: ${active.span_total || total})`));
+    const prevBtn = mk('button', 'dm-ki-filter-btn', 'Prev');
+    prevBtn.type = 'button';
+    prevBtn.disabled = windowOffset <= 0;
+    prevBtn.addEventListener('click', () => { windowOffset = Math.max(0, windowOffset - WINDOW_SIZE); renderBody(); });
+    const nextBtn = mk('button', 'dm-ki-filter-btn', 'Next');
+    nextBtn.type = 'button';
+    nextBtn.disabled = end >= total;
+    nextBtn.addEventListener('click', () => { windowOffset = Math.min(maxStart, windowOffset + WINDOW_SIZE); renderBody(); });
+    navBar.appendChild(prevBtn);
+    navBar.appendChild(nextBtn);
+    bodyHost.appendChild(navBar);
+
+    const listEl = mk('div', 'dm-ch-span-list');
+    listEl.setAttribute('data-ch-span-list', viewMode);
+    slice.forEach((sp, localIdx) => {
+      const globalIdx = windowOffset + localIdx;
+      const row = mk('div', `dm-ki-row dm-ch-span-row${globalIdx === selectedSpanIdx ? ' is-selected' : ''}`);
+      row.setAttribute('data-ch-span-id', sp.span_id);
+      row.setAttribute('data-ch-span-kind', sp.kind);
+      row.setAttribute('data-ch-depth', String(sp.depth || 0));
+      const top = mk('div', 'dm-ki-row-top');
+      if (viewMode === 'waterfall' && sp.has_children) {
+        const expBtn = mk('button', 'dm-ki-filter-btn', collapsedParents.has(sp.span_id) ? '+' : '-');
+        expBtn.type = 'button';
+        expBtn.setAttribute('data-ch-toggle-children', sp.span_id);
+        expBtn.addEventListener('click', () => {
+          if (collapsedParents.has(sp.span_id)) collapsedParents.delete(sp.span_id);
+          else collapsedParents.add(sp.span_id);
+          renderBody();
+        });
+        top.appendChild(expBtn);
+      }
+      top.appendChild(mk('span', 'dm-ki-badge', sp.kind));
+      top.appendChild(mk('span', 'dm-ki-row-title', sp.title));
+      top.appendChild(mk('span', 'dm-ki-mono', `${fmtMetric(sp.duration_ms)} ms`));
+      if (sp.independently_verified) {
+        top.appendChild(mk('span', 'dm-ki-badge is-recorded', `Verified Proof (${sp.proof_ref})`));
+      } else {
+        top.appendChild(mk('span', 'dm-ki-badge', 'Activity Only'));
+      }
+      row.appendChild(top);
+      row.addEventListener('click', () => {
+        selectedSpanIdx = globalIdx;
+        if (expandedSpans.has(sp.span_id)) expandedSpans.delete(sp.span_id);
+        else expandedSpans.add(sp.span_id);
+        renderBody();
+      });
+      if (expandedSpans.has(sp.span_id)) {
+        const det = mk('div', 'dm-ki-meta dm-ch-span-detail');
+        det.setAttribute('data-ch-span-detail', sp.span_id);
+        det.textContent = `Ref: ${sp.stable_ref} | Tokens: ${fmtMetric(sp.input_tokens)}/${fmtMetric(sp.output_tokens)} | Cost: ${fmtMetric(sp.cost_usd, '$')} (${sp.cost_basis || 'unknown'})`;
+        row.appendChild(det);
+      }
+      listEl.appendChild(row);
+    });
+    bodyHost.appendChild(listEl);
+  };
+
+  modeChronoBtn.addEventListener('click', () => { viewMode = 'chronological'; renderBody(); });
+  modeWfBtn.addEventListener('click', () => { viewMode = 'waterfall'; renderBody(); });
+  filterInput.addEventListener('input', (e) => { filterText = String(e.target?.value || ''); windowOffset = 0; renderBody(); });
+  const handleCopyRef = () => {
+    const active = sessions[selectedSessionIdx];
+    const ref = active?.stable_ref || '';
+    if (copyRefBar?.dlCopyBar) {
+      copyRefBar.dlCopyBar.setText(ref, ref || 'No session ref');
+      void copyRefBar.dlCopyBar.copy();
+    } else {
+      statusLine.textContent = ref ? `Copied redacted reference: ${ref}` : 'No session selected.';
+      options.onCopyRef?.(ref);
+    }
+  };
+  const handleReturnSelection = () => {
+    statusLine.textContent = 'Returned to prior source/evidence selection.';
+    options.onReturnSelection?.(priorSelection);
+  };
+  returnBtn.addEventListener('click', handleReturnSelection);
+
+  root.addEventListener('keydown', (e) => {
+    if (e.key === '/') {
+      e.preventDefault?.();
+      filterInput.focus?.();
+    } else if (e.key === 'j' || e.key === 'ArrowDown') {
+      e.preventDefault?.();
+      selectedSpanIdx += 1;
+      renderBody();
+    } else if (e.key === 'k' || e.key === 'ArrowUp') {
+      e.preventDefault?.();
+      selectedSpanIdx = Math.max(0, selectedSpanIdx - 1);
+      renderBody();
+    } else if (e.key === 'c') {
+      handleCopyRef();
+    } else if (e.key === 'Escape') {
+      handleReturnSelection();
+    }
+  });
+
+  renderBody();
   container.appendChild(root);
   return root;
 }

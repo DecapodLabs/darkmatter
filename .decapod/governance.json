@@ -116,6 +116,11 @@
       "id": "workstation-115-utf8-validated",
       "summary": "Complete Darkmatter AI-native workstation initiative (#115, #112, #116-#129): UTF-8 default locale for GUI/minimal-env PTY sessions, hermetic PTY tests, reproducible USTAR_FORMAT macOS Darkmatter.app Homebrew parity archive, reconciled reviewed_sources_digest, 0.200.0 entrypoints, and updated living specs.",
       "input_digest": "sha256:5a2acd05a94352aa3e3b8a4888ed74efdd5bd54292490e75a6ab1db7d0176c58"
+    },
+    {
+      "id": "chk-dm131-merge-8cf166e-ci2675",
+      "summary": "Sync Darkmatter #131 with origin/main (8cf166e / #136), upgrade decapod-validate.yml to exact-version SHA-256 installer, and refresh projections to Decapod 0.201.0",
+      "input_digest": "sha256:e4fd47886c2935885da20650f632b98650928d6b55cf41a13b1ae97c47193893"
     }
   ],
   "intents": {

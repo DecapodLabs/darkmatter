@@ -11375,4 +11375,750 @@ test('#117/#118/#119 workstation Slice 1: composable shell, modal command system
   assert.equal(sched.isRunning(), false, 'hidden document must stay at 0 Hz');
   assert.equal(rafCb, null);
   sched.destroy();
+test('#130 Cross-harness execution inspection: opt-in two-harness reconciliation, 25k virtualized dual view, unknown!=0 cost/tokens, activity!=verification, and all negative controls', async () => {
+  const {
+    CROSS_HARNESS_INSPECTION_SCHEMA,
+    CROSS_HARNESS_SPAN_KINDS,
+    CROSS_HARNESS_METRIC_QUALITIES,
+    CROSS_HARNESS_COST_BASES,
+    buildRedactedStableRef,
+    projectCrossHarnessExecution,
+    buildSynthetic25kCrossHarnessFixture,
+    mountDarkmatter: mountDM,
+  } = await import('./darkmatter-ui.js');
+  const substrate = await import('./morphogenesis/workspace_substrate.js');
+  const { renderCrossHarnessExecutionPanel } = await import('./morphogenesis/workspace_shell.js');
+  const { executeAmnionDirective } = await import('./morphogenesis/workspace_amnion.js');
+  const { createLocalHttpAdapter } = await import('./morphogenesis/local_http_adapter.js');
+
+  assert.equal(CROSS_HARNESS_INSPECTION_SCHEMA, 'darkmatter.cross_harness_sessions.v1');
+  assert.equal(substrate.CROSS_HARNESS_INSPECTION_SCHEMA, CROSS_HARNESS_INSPECTION_SCHEMA);
+  assert.deepEqual([...CROSS_HARNESS_METRIC_QUALITIES], ['observed', 'estimated', 'unknown', 'stale']);
+  assert.ok(CROSS_HARNESS_SPAN_KINDS.includes('context_compaction') && CROSS_HARNESS_SPAN_KINDS.includes('handoff') && CROSS_HARNESS_SPAN_KINDS.includes('verified_outcome'));
+  assert.ok(CROSS_HARNESS_COST_BASES.includes('included_subscription') && CROSS_HARNESS_COST_BASES.includes('metered_api') && CROSS_HARNESS_COST_BASES.includes('list_equivalent_estimate'));
+
+  const headSha = 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa';
+  const otherSha = 'bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb';
+
+  // 1. Negative-control torture fixture covering duplicates, lost/late spans, unbound external,
+  // retries, revision mismatch, offline/stale, malicious XSS, cyclic parent_span_id, secrets, raw conv/reasoning.
+  const negSessions = [
+    {
+      session_id: 'sess_claude_neg',
+      harness: 'claude-code',
+      adapter_id: 'pincher.observation.v1',
+      adapter_kind: 'pincher_observation',
+      provider: 'anthropic',
+      model: 'claude-sonnet-4-6',
+      repo_id: 'DecapodLabs/darkmatter',
+      task_id: 'T-unresolved',
+      observed_revision: headSha,
+      freshness: 'observed',
+      cost_basis: 'included_subscription',
+      external_only: true,
+      raw_conversation: 'PRIVATE_RAW_CONV_130',
+      hidden_reasoning: 'PRIVATE_THINKING_130',
+      spans: [
+        {
+          span_id: 's_root',
+          kind: 'model_call',
+          title: 'Plan with sk-ant-secret1234567890123456789012345 and <img src=x onerror=alert(1)>',
+          started_at: '2026-12-23T10:00:00Z',
+          seq: 1,
+          duration_ms: 1500,
+          duration_quality: 'observed',
+          input_tokens: 7000,
+          output_tokens: 700,
+          cache_read_tokens: 3000,
+          token_quality: 'observed',
+          cost_usd: 0.035,
+          cost_quality: 'estimated',
+          cost_basis: 'list_equivalent_estimate',
+          raw_prompt: 'PRIVATE_PROMPT_130',
+          hidden_reasoning: 'PRIVATE_SPAN_COT_130',
+        },
+        // Duplicate span_id must be deduplicated without doubling 7000 tokens
+        {
+          span_id: 's_root',
+          kind: 'model_call',
+          title: 'Duplicate span',
+          started_at: '2026-12-23T10:00:00Z',
+          seq: 1,
+          duration_ms: 1500,
+          duration_quality: 'observed',
+          input_tokens: 7000,
+          output_tokens: 700,
+          token_quality: 'observed',
+          cost_usd: 0.035,
+          cost_quality: 'estimated',
+          cost_basis: 'list_equivalent_estimate',
+        },
+        { span_id: 's_orphan', parent_span_id: 's_lost_parent', kind: 'tool_call', title: 'Orphan span', started_at: '2026-12-23T10:02:00Z', seq: 2 },
+        { span_id: 's_late', parent_span_id: 's_root', kind: 'retry', title: 'Late retry span', started_at: '2026-12-23T10:00:10Z', seq: 3, attempt: 2 },
+        { span_id: 's_cyc_a', parent_span_id: 's_cyc_b', kind: 'context_compaction', title: 'Cycle A', started_at: '2026-12-23T10:03:00Z', seq: 4 },
+        { span_id: 's_cyc_b', parent_span_id: 's_cyc_a', kind: 'handoff', title: 'Cycle B', started_at: '2026-12-23T10:04:00Z', seq: 5 },
+      ],
+    },
+    {
+      session_id: 'sess_unbound_offline',
+      harness: 'codex',
+      adapter_id: 'pincher.observation.v1',
+      provider: 'openai',
+      model: 'gpt-5.4',
+      offline: true,
+      external_only: true,
+      cost_basis: 'unknown',
+      spans: [{ span_id: 'u1', kind: 'waiting', title: 'Offline unbound wait', started_at: '2026-12-23T09:00:00Z', seq: 1 }],
+    },
+    {
+      session_id: 'sess_rev_mismatch',
+      harness: 'codex',
+      adapter_id: 'amnion.projection.v1',
+      provider: 'openai',
+      model: 'gpt-5.4',
+      repo_id: 'DecapodLabs/darkmatter',
+      task_id: 'T-verified',
+      observed_revision: otherSha,
+      freshness: 'observed',
+      cost_basis: 'metered_api',
+      spans: [{ span_id: 'm1', kind: 'verified_outcome', title: 'Wrong revision claim', started_at: '2026-12-23T08:00:00Z', seq: 1, proof_ref: 'proof_ok' }],
+    },
+  ];
+  const negProofs = [
+    { id: 'proof_pending', target_ref: 'T-unresolved', kind: 'decapod.validate', status: 'pending', applicability: 'pending', candidate_sha: headSha },
+    { id: 'proof_ok', target_ref: 'T-verified', kind: 'decapod.validate', status: 'verified', applicability: 'current_verified', candidate_sha: headSha },
+  ];
+
+  // Opt-in disabled omits external_only sessions!
+  const noOpt = projectCrossHarnessExecution({
+    sessions: negSessions,
+    proofs: negProofs,
+    selectedRevision: headSha,
+    repoId: 'DecapodLabs/darkmatter',
+    optIn: false,
+  });
+  assert.equal(noOpt.opt_in_enabled, false);
+  assert.equal(noOpt.total_sessions, 1);
+  assert.equal(noOpt.sessions[0].session_id, 'sess_rev_mismatch');
+
+  // Opt-in enabled projects all 3 with strict negative controls
+  const withOpt = projectCrossHarnessExecution({
+    sessions: negSessions,
+    proofs: negProofs,
+    selectedRevision: headSha,
+    repoId: 'DecapodLabs/darkmatter',
+    optIn: true,
+  });
+  assert.equal(withOpt.total_sessions, 3);
+  const serialized = JSON.stringify(withOpt);
+  for (const leak of ['PRIVATE_RAW_CONV_130', 'PRIVATE_THINKING_130', 'PRIVATE_PROMPT_130', 'PRIVATE_SPAN_COT_130', 'sk-ant-secret1234567890123456789012345']) {
+    assert.ok(!serialized.includes(leak), `projection must omit sensitive string ${leak}`);
+  }
+
+  const byId = new Map(withOpt.sessions.map((s) => [s.session_id, s]));
+  const sClaude = byId.get('sess_claude_neg');
+  assert.equal(sClaude.deduplicated_spans, 1);
+  assert.equal(sClaude.orphaned_spans, 1);
+  assert.equal(sClaude.late_spans, 1);
+  assert.ok(sClaude.cyclic_refs_broken >= 1);
+  assert.equal(sClaude.usage.input_tokens.value, 7000, 'duplicate span must not inflate token total');
+  assert.equal(sClaude.usage.cost_basis, 'included_subscription');
+  assert.equal(sClaude.verification.exact_candidate_verified, false, 'unresolved Decapod checks must stay separate from green spans');
+  assert.equal(sClaude.verification.decapod_verification_status, 'unresolved_checks');
+  assert.ok(sClaude.source_gaps.length > 0 && sClaude.verification.authority_evidence_gaps.length > 0);
+  assert.ok(sClaude.stable_ref.startsWith('dm-ref:v1:'));
+
+  const sUnbound = byId.get('sess_unbound_offline');
+  assert.equal(sUnbound.binding_state, 'unbound_external');
+  assert.equal(sUnbound.freshness, 'offline');
+  assert.equal(sUnbound.usage.duration_ms.status, 'unknown');
+  assert.equal(sUnbound.usage.duration_ms.value, null, 'unknown duration must never be coerced to 0');
+  assert.equal(sUnbound.usage.input_tokens.value, null, 'unknown tokens must never be coerced to 0');
+  assert.equal(sUnbound.usage.cost_usd.value, null, 'unknown cost must never be coerced to 0');
+
+  const sMismatch = byId.get('sess_rev_mismatch');
+  assert.equal(sMismatch.revision_match, 'mismatch');
+  assert.equal(sMismatch.verification.exact_candidate_verified, false);
+  assert.equal(sMismatch.verification.decapod_verification_status, 'stale_revision_mismatch');
+
+  // Wrong account, wrong repo, and revoked scope all fail closed with zero leakage!
+  for (const deniedAuth of [
+    { mode: 'hosted', accessRevoked: true, authorizedRepos: ['DecapodLabs/darkmatter'] },
+    { mode: 'hosted', authorizedRepos: ['other-org/other-repo'] },
+    { mode: 'hosted', authorizedRepos: ['DecapodLabs/darkmatter'], principalAccount: 'alice@acme.io', requestedAccount: 'bob@other.io' },
+  ]) {
+    const restricted = projectCrossHarnessExecution({
+      sessions: negSessions,
+      proofs: negProofs,
+      selectedRevision: headSha,
+      repoId: 'DecapodLabs/darkmatter',
+      optIn: true,
+      auth: deniedAuth,
+    });
+    assert.equal(restricted.access_restricted, true);
+    assert.equal(restricted.total_sessions, 0);
+    assert.ok(!JSON.stringify(restricted).includes('sess_claude_neg'));
+  }
+
+  // 2. Synthetic 25,000-event active slice virtualized inside existing Work/Trajectory shell!
+  const fix25k = buildSynthetic25kCrossHarnessFixture({ eventCount: 25000, repoId: 'DecapodLabs/darkmatter', headSha, otherSha });
+  const snap25k = sampleSnapshot({
+    source: { mode: 'local_sqlite', repository: 'DecapodLabs/darkmatter', freshness: 'live', head_sha: headSha, read_only: true },
+    proofs: fix25k.proofs,
+  });
+
+  const doc = createFakeDocument();
+  const container = doc.createElement('div');
+  let copiedRef = '';
+  const handle = mountDM(container, {
+    document: doc,
+    initialLens: 'work',
+    initialWorkView: 'execution',
+    crossHarnessOptIn: true,
+    crossHarnessSessions: fix25k.sessions,
+    onCopyStableRef: (ref) => { copiedRef = ref; },
+    fetchSnapshot: async () => snap25k,
+  });
+  await handle.refresh({ force: true });
+
+  const workExec = container.findAll((n) => n.getAttribute('data-cross-harness-work') === 'true');
+  assert.equal(workExec.length, 1, 'Work view must render cross-harness execution shell');
+  assert.equal(workExec[0].getAttribute('data-authority-boundary'), 'read_only_observation_never_authorizes_work');
+  const renderedRows = container.findAll((n) => Boolean(n.getAttribute('data-ch-span-id')));
+  assert.ok(renderedRows.length > 0 && renderedRows.length <= 60, `25k active slice must be virtualized to <=60 DOM rows, got ${renderedRows.length}`);
+  assert.ok(container.textContent.includes('25000'), 'virtual window bar must report full 25,000 span count');
+  assert.ok(container.textContent.includes('Execution Activity (Observation Only - Never Authorizes or Verifies Work)'));
+  assert.ok(container.textContent.includes('Decapod Verification & Eligible Candidate Authority'));
+
+  // Dual view toggle Chronological <-> Causal Waterfall + Copy Redacted Ref
+  const chronoBtn = container.findAll((n) => n.getAttribute('data-ch-mode') === 'chronological')[0];
+  assert.ok(chronoBtn);
+  chronoBtn.dispatch('click');
+  assert.equal(handle.getCrossHarnessState().mode, 'chronological');
+
+  const copyBtn = container.findAll((n) => n.getAttribute('data-ch-copy-ref') === 'true')[0];
+  copyBtn.dispatch('click');
+  assert.ok(copiedRef.startsWith('dm-ref:v1:'), `copy button must emit redacted stable ref, got ${copiedRef}`);
+  assert.equal(buildRedactedStableRef({ repoId: 'DecapodLabs/darkmatter', sessionId: 'sess_claude_25k', revisionSha: headSha }), copiedRef);
+
+  // Return to prior Work view on Escape / Return button
+  const returnBtn = container.findAll((n) => n.getAttribute('data-ch-return-selection') === 'true')[0];
+  returnBtn.dispatch('click');
+  assert.equal(handle.getCrossHarnessState().workView, 'board');
+  handle.unmount();
+
+  // 3. Reconciled morphogenesis shell panel + Amnion read-only directive + local HTTP adapter
+  const morphProj = substrate.projectCrossHarnessExecution({
+    sessions: fix25k.sessions,
+    proofs: fix25k.proofs,
+    selectedRevision: headSha,
+    repoId: 'DecapodLabs/darkmatter',
+    optIn: true,
+  });
+  const morphRoot = doc.createElement('div');
+  const morphPanel = renderCrossHarnessExecutionPanel(morphRoot, morphProj, { windowSize: 50 });
+  assert.equal(morphPanel.getAttribute('data-ch-readonly'), 'true');
+  assert.ok(morphRoot.findAll((n) => Boolean(n.getAttribute('data-ch-span-id'))).length <= 50);
+
+  const amnionReply = await executeAmnionDirective({
+    model: null,
+    crossHarnessSource: morphProj,
+    recordAmnionExchange() {},
+  }, 'Inspect cross-harness execution waterfall and verification status');
+  assert.equal(amnionReply.ok, true);
+  assert.equal(amnionReply.intent, 'cross_harness_inspection');
+  assert.equal(amnionReply.readonly_guard.read_only, true);
+  assert.equal(amnionReply.readonly_guard.can_execute, false);
+
+  const fetchedUrls = [];
+  const adapter = createLocalHttpAdapter({
+    baseUrl: 'http://127.0.0.1:8787',
+    fetchImpl: async (url) => {
+      fetchedUrls.push(String(url));
+      return { ok: true, status: 200, async json() { return { schema_version: CROSS_HARNESS_INSPECTION_SCHEMA, sessions: [] }; } };
+    },
+  });
+  const apiRes = await adapter.fetchCrossHarnessSessions({ repoId: 'darkmatter', rev: headSha, optIn: true, limit: 60, offset: 120 });
+  assert.equal(apiRes.ok, true);
+  assert.ok(fetchedUrls[0].includes('/api/v1/sessions/cross-harness?') && fetchedUrls[0].includes('opt_in=true') && fetchedUrls[0].includes('limit=60') && fetchedUrls[0].includes('offset=120'));
+});
+
+test('Art direction convergence: obsidian architectural surfaces, 1px hairline borders, restrained Precision Vermilion datum accents, Geist typography, and embedded obsidian plate', () => {
+  const wsCss = fs.readFileSync(new URL('./morphogenesis/workspace.css', import.meta.url), 'utf8');
+  const uiCss = fs.readFileSync(new URL('./darkmatter-ui.css', import.meta.url), 'utf8');
+  const supCss = fs.readFileSync(new URL('./morphogenesis/superstructure.css', import.meta.url), 'utf8');
+  const stCss = fs.readFileSync(new URL('./standalone.css', import.meta.url), 'utf8');
+  const embedGo = fs.readFileSync(new URL('./embed.go', import.meta.url), 'utf8');
+
+  for (const [name, src] of [['workspace.css', wsCss], ['darkmatter-ui.css', uiCss], ['superstructure.css', supCss], ['standalone.css', stCss]]) {
+    assert.ok(src.includes('#070709'), `${name} must use obsidian void surface #070709`);
+    assert.ok(!src.includes('\u2014'), `${name} must contain zero U+2014 em-dashes`);
+  }
+  for (const [name, src] of [['workspace.css', wsCss], ['darkmatter-ui.css', uiCss], ['superstructure.css', supCss]]) {
+    assert.ok(src.includes('rgba(255, 255, 255, 0.08)'), `${name} must use hair-thin 1px structural border rgba(255, 255, 255, 0.08)`);
+    assert.ok(src.includes('#e0442b') && src.includes('#f05b37'), `${name} must define restrained Precision Vermilion datum tokens`);
+    assert.ok(src.includes('"Geist"') && src.includes('"Geist Mono"'), `${name} must use Geist / Geist Mono editorial typography`);
+  }
+
+  assert.ok(embedGo.includes('assets/obsidian-fluted-plate.jpg'), 'web/embed.go must embed optimized obsidian fluted plate');
+  const plateStat = fs.statSync(new URL('./assets/obsidian-fluted-plate.jpg', import.meta.url));
+  assert.ok(plateStat.size > 4096 && plateStat.size <= 100 * 1024, `obsidian plate must be optimized <= 100KB (got ${plateStat.size} bytes)`);
+});
+
+test('Experiential motion core: damped spring convergence, strictly 0Hz idle rAF termination, prefers-reduced-motion instant settle, gliding pills, affective surfaces, and bounded kinetic pulses', async () => {
+  const {
+    EXPERIENTIAL_MOTION_SCHEMA,
+    SPRING_PRESETS,
+    stepSpring,
+    createSpringValue,
+    createSpringGroup,
+    createGlidingPillController,
+    installAffectiveSurfaceDelegation,
+    triggerSpringReveal,
+    createKineticPulseController,
+  } = await import('./morphogenesis/workspace_substrate.js');
+
+  assert.equal(EXPERIENTIAL_MOTION_SCHEMA, 'darkmatter.experiential_motion.v1');
+  assert.ok(SPRING_PRESETS.tactile && SPRING_PRESETS.drawer && SPRING_PRESETS.ambient && SPRING_PRESETS.kinetic && SPRING_PRESETS.snappy);
+
+  // Deterministic fake rAF harness proving 0Hz idle termination
+  function makeRafHarness() {
+    let nowMs = 1000;
+    let nextId = 1;
+    let totalScheduled = 0;
+    const queue = new Map();
+    return {
+      now: () => nowMs,
+      requestAnimationFrame: (cb) => {
+        const id = nextId++;
+        totalScheduled += 1;
+        queue.set(id, cb);
+        return id;
+      },
+      cancelAnimationFrame: (id) => {
+        queue.delete(id);
+      },
+      pendingCount: () => queue.size,
+      totalScheduled: () => totalScheduled,
+      tick(stepMs = 16.6667) {
+        nowMs += stepMs;
+        const entries = [...queue.entries()];
+        queue.clear();
+        for (const [, cb] of entries) cb(nowMs);
+        return entries.length;
+      },
+      drain(maxFrames = 300, stepMs = 16.6667) {
+        let frames = 0;
+        while (queue.size > 0 && frames < maxFrames) {
+          this.tick(stepMs);
+          frames += 1;
+        }
+        return frames;
+      },
+    };
+  }
+
+  // 1. Pure stepSpring convergence for every preset
+  for (const [presetName, cfg] of Object.entries(SPRING_PRESETS)) {
+    let s = { value: 0, velocity: 0, target: 100, settled: false };
+    let iters = 0;
+    while (!s.settled && iters < 300) {
+      s = stepSpring(s, 1 / 60, cfg);
+      iters += 1;
+    }
+    assert.equal(s.settled, true, `preset ${presetName} must converge within 300 frames`);
+    assert.equal(s.value, 100, `preset ${presetName} must snap cleanly to exact target`);
+    assert.equal(s.velocity, 0, `preset ${presetName} must settle velocity to 0`);
+  }
+
+  // 2. createSpringValue: active rAF during motion, strictly 0Hz at rest
+  const rafA = makeRafHarness();
+  const seenA = [];
+  const sv = createSpringValue(0, SPRING_PRESETS.tactile, {
+    requestAnimationFrame: rafA.requestAnimationFrame,
+    cancelAnimationFrame: rafA.cancelAnimationFrame,
+    now: rafA.now,
+    reducedMotion: false,
+  });
+  sv.subscribe((v) => seenA.push(v));
+  assert.equal(sv.isSettled(), true);
+  assert.equal(sv.isRunning(), false);
+  assert.equal(rafA.pendingCount(), 0);
+
+  sv.setTarget(120);
+  assert.equal(sv.isRunning(), true);
+  assert.equal(rafA.pendingCount(), 1, 'spring must schedule exactly 1 rAF when active');
+  const framesToSettle = rafA.drain(240);
+  assert.ok(framesToSettle > 5 && framesToSettle < 240, `spring should animate and converge smoothly (got ${framesToSettle} frames)`);
+  assert.equal(sv.isSettled(), true);
+  assert.equal(sv.isRunning(), false, 'spring must stop rAF loop at rest (0Hz idle)');
+  assert.equal(rafA.pendingCount(), 0, 'zero pending rAF callbacks allowed after settle');
+  assert.equal(sv.get(), 120);
+  assert.equal(rafA.tick(), 0, 'advancing time at idle executes zero frames');
+  sv.destroy();
+
+  // 3. prefers-reduced-motion: reduce -> instant synchronous settle with 0 rAF frames
+  const rafRM = makeRafHarness();
+  const rmSpring = createSpringValue(10, SPRING_PRESETS.tactile, {
+    requestAnimationFrame: rafRM.requestAnimationFrame,
+    cancelAnimationFrame: rafRM.cancelAnimationFrame,
+    now: rafRM.now,
+    reducedMotion: true,
+  });
+  rmSpring.setTarget(250);
+  assert.equal(rmSpring.get(), 250);
+  assert.equal(rmSpring.getVelocity(), 0);
+  assert.equal(rmSpring.isSettled(), true);
+  assert.equal(rmSpring.isRunning(), false);
+  assert.equal(rafRM.totalScheduled(), 0, 'reduced-motion must schedule zero rAF frames');
+  rmSpring.destroy();
+
+  // 4. createSpringGroup: multi-channel shared rAF settles cleanly to 0Hz
+  const rafG = makeRafHarness();
+  const grp = createSpringGroup({ x: 0, w: 60, o: 0 }, SPRING_PRESETS.tactile, {
+    requestAnimationFrame: rafG.requestAnimationFrame,
+    cancelAnimationFrame: rafG.cancelAnimationFrame,
+    now: rafG.now,
+    reducedMotion: false,
+  });
+  grp.setTargets({ x: 140, w: 92, o: 1 });
+  assert.equal(grp.isRunning(), true);
+  assert.equal(rafG.pendingCount(), 1);
+  rafG.drain(240);
+  assert.equal(grp.isSettled(), true);
+  assert.equal(grp.isRunning(), false);
+  assert.equal(rafG.pendingCount(), 0);
+  assert.deepEqual(grp.getValues(), { x: 140, w: 92, o: 1 });
+  grp.destroy();
+
+  // 5. Gliding Spring Tab Pill Controller across DOM re-renders + 0Hz settle
+  const doc = createFakeDocument();
+  const rafP = makeRafHarness();
+  const pills = createGlidingPillController({
+    requestAnimationFrame: rafP.requestAnimationFrame,
+    cancelAnimationFrame: rafP.cancelAnimationFrame,
+    now: rafP.now,
+    reducedMotion: false,
+  });
+  const nav = doc.createElement('div');
+  nav.id = 'repr-segment';
+  nav.getBoundingClientRect = () => ({ left: 0, top: 0, width: 320, height: 34 });
+  const tabA = doc.createElement('button');
+  tabA.getBoundingClientRect = () => ({ left: 4, top: 2, width: 64, height: 30 });
+  const tabB = doc.createElement('button');
+  tabB.getBoundingClientRect = () => ({ left: 74, top: 2, width: 82, height: 30 });
+  nav.appendChild(tabA);
+  nav.appendChild(tabB);
+
+  // Initial sync snaps with zero rAF
+  assert.equal(pills.sync(nav, tabA, { scopeKey: 'repr-segment', doc }), true);
+  assert.equal(pills.isRunning(), false);
+  assert.equal(rafP.totalScheduled(), 0);
+  const indicator = nav.findAll((n) => n.getAttribute('data-dl-glide-indicator') === 'true')[0];
+  assert.ok(indicator, 'gliding pill indicator must be injected');
+  assert.equal(indicator.style['--dl-pill-x'], '4.00px');
+  assert.equal(indicator.style['--dl-pill-w'], '64.00px');
+
+  // Switching to tabB glides via damped spring and settles to 0Hz
+  assert.equal(pills.sync(nav, tabB, { scopeKey: 'repr-segment', doc }), true);
+  assert.equal(pills.isRunning(), true);
+  rafP.drain(240);
+  assert.equal(pills.isRunning(), false);
+  assert.equal(rafP.pendingCount(), 0);
+  assert.equal(indicator.style['--dl-pill-x'], '74.00px');
+  assert.equal(indicator.style['--dl-pill-w'], '82.00px');
+  pills.destroy();
+
+  // 6. Affective surface delegation + spring reveal settle cleanly to 0Hz
+  const rafAff = makeRafHarness();
+  const host = doc.createElement('div');
+  const card = doc.createElement('div');
+  card.className = 'dl-affective';
+  card.getBoundingClientRect = () => ({ left: 100, top: 50, width: 200, height: 100 });
+  card.closest = (sel) => (sel.includes('.dl-affective') ? card : null);
+  host.contains = (n) => n === card || n === host;
+  host.appendChild(card);
+  const aff = installAffectiveSurfaceDelegation(host, {
+    requestAnimationFrame: rafAff.requestAnimationFrame,
+    cancelAnimationFrame: rafAff.cancelAnimationFrame,
+    now: rafAff.now,
+    reducedMotion: false,
+  });
+  host.dispatch('pointermove', { target: card, clientX: 200, clientY: 100 });
+  assert.equal(card.getAttribute('data-dl-affective-active'), 'true');
+  rafAff.drain(240);
+  assert.equal(aff.isRunning(), false, 'pointer hover spring must settle at 0Hz');
+  host.dispatch('pointerleave', { target: host });
+  rafAff.drain(240);
+  assert.equal(aff.isRunning(), false, 'pointer leave spring must settle at 0Hz');
+  assert.equal(card.getAttribute('data-dl-affective-active'), null);
+  aff.destroy();
+
+  const rafRev = makeRafHarness();
+  const drawer = doc.createElement('aside');
+  const revCtrl = triggerSpringReveal(drawer, {
+    requestAnimationFrame: rafRev.requestAnimationFrame,
+    cancelAnimationFrame: rafRev.cancelAnimationFrame,
+    now: rafRev.now,
+    reducedMotion: false,
+  });
+  assert.equal(drawer.className.split(/\s+/).includes('dl-spring-revealing'), true);
+  rafRev.drain(240);
+  assert.equal(revCtrl.isRunning(), false);
+  assert.equal(drawer.className.split(/\s+/).includes('dl-spring-revealing'), false, 'spring reveal must clean up transient class at settle');
+
+  // 7. Kinetic causal provenance pulse controller: bounded duration -> 0Hz idle + reduced-motion zero-rAF
+  const rafK = makeRafHarness();
+  const pulseFrames = [];
+  const kCtrl = createKineticPulseController({
+    requestAnimationFrame: rafK.requestAnimationFrame,
+    cancelAnimationFrame: rafK.cancelAnimationFrame,
+    now: rafK.now,
+    reducedMotion: false,
+    durationMs: 600,
+    onFrame: (st) => pulseFrames.push(st),
+  });
+  kCtrl.trigger('comp:core');
+  assert.equal(kCtrl.isRunning(), true);
+  assert.ok(pulseFrames[0].active === true);
+  rafK.drain(120, 20);
+  assert.equal(kCtrl.isRunning(), false, 'kinetic causal pulse must cancel rAF at duration end (0Hz idle)');
+  assert.equal(rafK.pendingCount(), 0);
+  assert.equal(pulseFrames[pulseFrames.length - 1].active, false);
+  assert.equal(pulseFrames[pulseFrames.length - 1].ringAlpha, 0);
+  kCtrl.destroy();
+
+  const rafKRM = makeRafHarness();
+  const rmPulseFrames = [];
+  const kCtrlRM = createKineticPulseController({
+    requestAnimationFrame: rafKRM.requestAnimationFrame,
+    cancelAnimationFrame: rafKRM.cancelAnimationFrame,
+    now: rafKRM.now,
+    reducedMotion: true,
+    onFrame: (st) => rmPulseFrames.push(st),
+  });
+  kCtrlRM.trigger('comp:core');
+  assert.equal(rafKRM.totalScheduled(), 0, 'reduced-motion kinetic pulse must schedule zero rAF frames');
+  assert.equal(rmPulseFrames.length, 1);
+  assert.equal(rmPulseFrames[0].active, false);
+  assert.equal(rmPulseFrames[0].reducedMotion, true);
+  kCtrlRM.destroy();
+});
+
+test('Machined copy-bar component: syntax tokenization, clipboard copy, execCommand fallback, state reset, keyboard/ARIA accessibility, and Classic UI integration', async () => {
+  const {
+    tokenizeCopySnippet,
+    copyTextWithFallback,
+    createMachinedCopyBar,
+  } = await import('./morphogenesis/workspace_substrate.js');
+
+  // 1. Tokenization across command, sha, path, receipt, prompt
+  const cmdTokens = tokenizeCopySnippet('darkmatter --repo "/path/to/project" --fixture', 'command');
+  assert.equal(cmdTokens.find((t) => t.type === 'cmd')?.text, 'darkmatter');
+  assert.equal(cmdTokens.filter((t) => t.type === 'flag').length, 2);
+  assert.equal(cmdTokens.find((t) => t.type === 'string')?.text, '"/path/to/project"');
+
+  const shaTokens = tokenizeCopySnippet('3fbe52bcad6cc35d06c4618b4dd8f31823a9942e', 'sha');
+  assert.equal(shaTokens[0].type, 'sha-head');
+  assert.equal(shaTokens[0].text, '3fbe52bc');
+  assert.equal(shaTokens[1].type, 'sha-tail');
+
+  const pathTokens = tokenizeCopySnippet('web/morphogenesis/workspace_shell.js', 'path');
+  assert.equal(pathTokens[pathTokens.length - 1].type, 'leaf');
+  assert.equal(pathTokens[pathTokens.length - 1].text, 'workspace_shell.js');
+
+  const rcptTokens = tokenizeCopySnippet('dm-ref:v1:abc123def456', 'receipt');
+  assert.equal(rcptTokens[0].type, 'prefix');
+  assert.equal(rcptTokens[0].text, 'dm-ref:v1:');
+  assert.equal(rcptTokens[1].text, 'abc123def456');
+
+  // 2. Primary clipboard write + tactile Copied state + scheduled reset
+  const doc = createFakeDocument();
+  const copiedValues = [];
+  const timers = new Map();
+  let timerSeq = 1;
+  const bar = createMachinedCopyBar({
+    doc,
+    text: 'decapod auth status --format json',
+    kind: 'command',
+    label: 'CLI',
+    resetMs: 1200,
+    reducedMotion: true,
+    navigator: {
+      clipboard: {
+        writeText: async (txt) => { copiedValues.push(txt); },
+      },
+    },
+    setTimeout: (fn) => {
+      const id = timerSeq++;
+      timers.set(id, fn);
+      return id;
+    },
+    clearTimeout: (id) => { timers.delete(id); },
+  });
+
+  assert.equal(bar.getAttribute('data-dl-copybar'), 'command');
+  const sigil = bar.findAll((n) => n.className.split(/\s+/).includes('dl-copybar-sigil'))[0];
+  assert.equal(sigil.textContent, '$');
+  assert.equal(sigil.getAttribute('aria-hidden'), 'true');
+  const copyBtn = bar.findAll((n) => n.getAttribute('data-dl-copybar-btn') === 'true')[0];
+  assert.ok(copyBtn);
+  assert.equal(copyBtn.textContent, 'Copy');
+
+  const res1 = await bar.dlCopyBar.copy();
+  assert.deepEqual(res1, { ok: true, method: 'clipboard' });
+  assert.deepEqual(copiedValues, ['decapod auth status --format json'], 'must copy exact command without $ sigil');
+  assert.equal(bar.dlCopyBar.isCopied(), true);
+  assert.equal(bar.className.split(/\s+/).includes('is-copied'), true);
+  assert.equal(copyBtn.getAttribute('data-copied'), 'true');
+  assert.equal(copyBtn.textContent, 'Copied');
+  const liveStatus = bar.findAll((n) => n.getAttribute('aria-live') === 'polite')[0];
+  assert.ok(liveStatus && liveStatus.textContent.includes('Copied'));
+
+  // Fire reset timer -> returns cleanly to Copy
+  assert.equal(timers.size, 1);
+  for (const fn of [...timers.values()]) fn();
+  assert.equal(bar.dlCopyBar.isCopied(), false);
+  assert.equal(bar.className.split(/\s+/).includes('is-copied'), false);
+  assert.equal(copyBtn.getAttribute('data-copied'), 'false');
+  assert.equal(copyBtn.textContent, 'Copy');
+  bar.dlCopyBar.destroy();
+
+  // 3. Fallback to execCommand('copy') when navigator.clipboard fails or is unavailable
+  const fallbackDoc = createFakeDocument();
+  fallbackDoc.body = fallbackDoc.createElement('body');
+  let execCaptured = '';
+  fallbackDoc.execCommand = (cmd) => {
+    assert.equal(cmd, 'copy');
+    const ta = fallbackDoc.body.children.find((n) => n.tagName === 'TEXTAREA');
+    assert.ok(ta, 'fallback must append temporary textarea before execCommand');
+    execCaptured = ta.value;
+    return true;
+  };
+  const fallbackRes = await copyTextWithFallback('darkmatter --fixture', {
+    doc: fallbackDoc,
+    navigator: {
+      clipboard: {
+        writeText: async () => { throw new Error('clipboard denied'); },
+      },
+    },
+  });
+  assert.deepEqual(fallbackRes, { ok: true, method: 'execCommand' });
+  assert.equal(execCaptured, 'darkmatter --fixture');
+  assert.equal(fallbackDoc.body.children.filter((n) => n.tagName === 'TEXTAREA').length, 0, 'temporary textarea must be cleaned up after execCommand');
+
+  // 4. canCopy guard blocks copy on transient views
+  let blockedCalls = 0;
+  const guardedBar = createMachinedCopyBar({
+    doc,
+    text: '#dm=transient',
+    kind: 'receipt',
+    canCopy: () => false,
+    navigator: { clipboard: { writeText: async () => { blockedCalls += 1; } } },
+  });
+  const blockedRes = await guardedBar.dlCopyBar.copy();
+  assert.deepEqual(blockedRes, { ok: false, method: 'blocked' });
+  assert.equal(blockedCalls, 0);
+  assert.equal(guardedBar.dlCopyBar.isCopied(), false);
+  guardedBar.dlCopyBar.destroy();
+
+  // 5. Classic UI Local Setup renders machined dl-copybar snippets for --repo and --fixture
+  const uiDoc = createFakeDocument();
+  const container = uiDoc.createElement('div');
+  const handle = mountDarkmatter(container, {
+    mode: 'local',
+    initialLens: 'evolution',
+    async fetchSnapshot() {
+      return {
+        ...sampleSnapshot(),
+        source: {
+          mode: 'local',
+          freshness: 'disconnected',
+          local_state: 'no_repositories',
+          repository: '',
+          notice: 'No repositories found yet.',
+          discovery: {
+            status: 'empty',
+            summary: 'No Git repositories found in scanned root.',
+            scanned_paths: ['/tmp/example-root'],
+            issues: [],
+            recovery: {
+              explicit_repo_cmd: 'darkmatter --repo "/tmp/example-project"',
+            },
+          },
+        },
+      };
+    },
+  });
+  await handle.refresh({ force: true });
+  const copybars = container.findAll((n) => n.getAttribute('data-dl-copybar') === 'command');
+  assert.ok(copybars.length >= 2, `expected machined copybars for --repo and --fixture, got ${copybars.length}`);
+  assert.ok(copybars.some((b) => b.textContent.includes('darkmatter --repo "/tmp/example-project"')));
+  assert.ok(copybars.some((b) => b.textContent.includes('darkmatter --fixture')));
+  handle.unmount();
+});
+
+test('Hallmark x Impeccable x Taste-Skill design craft: optical typography, tabular numerals, Electric Observatory Blue signature, specular bevels, scroll-shadows, and Emil Kowalski tactile motion', () => {
+  const wsCss = fs.readFileSync(new URL('./morphogenesis/workspace.css', import.meta.url), 'utf8');
+  const uiCss = fs.readFileSync(new URL('./darkmatter-ui.css', import.meta.url), 'utf8');
+  const supCss = fs.readFileSync(new URL('./morphogenesis/superstructure.css', import.meta.url), 'utf8');
+  const stCss = fs.readFileSync(new URL('./standalone.css', import.meta.url), 'utf8');
+
+  // 1. Optical typography precision across Spatial Workspace and Classic UI
+  for (const [name, src] of [['workspace.css', wsCss], ['darkmatter-ui.css', uiCss]]) {
+    assert.ok(src.includes('font-synthesis: none;'), `${name} must disable faux bold/italic via font-synthesis: none`);
+    assert.ok(src.includes('text-wrap: balance;'), `${name} must balance headings with text-wrap: balance`);
+    assert.ok(src.includes('text-wrap: pretty;'), `${name} must set prose/guidance copy with text-wrap: pretty`);
+    assert.ok(src.includes('font-variant-numeric: tabular-nums;'), `${name} must enforce tabular-nums alignment`);
+    assert.ok(src.includes('font-feature-settings: "tnum" 1;'), `${name} must explicitly reinforce tnum across metrics/badges/line numbers`);
+    assert.ok(src.includes('cubic-bezier(0.23, 1, 0.32, 1)'), `${name} must use crisp exponential ease-out motion curve`);
+    assert.ok(src.includes('transform: scale(0.97);'), `${name} must apply Emil Kowalski tactile :active scale(0.97) press response`);
+    assert.ok(src.includes('scale(0.96)'), `${name} must use GPU-only origin-aware scale(0.96) popover/modal entry`);
+    assert.ok(src.includes('inset 0 1px 0 rgba('), `${name} must apply 1px specular top-edge glass catchlights`);
+    assert.ok(src.includes('no-repeat local') && src.includes('no-repeat scroll'), `${name} must implement pure-CSS 0Hz scroll-shadow fades`);
+    assert.ok(!src.includes('\u2014'), `${name} must remain free of U+2014 em-dashes`);
+  }
+
+  // 2. Electric Observatory Blue brand signature & cosmic obsidian / archival paper surface hierarchy
+  assert.ok(wsCss.includes('--bg: #070b13;') && wsCss.includes('#0d1526') && wsCss.includes('rgba(19, 30, 52,'), 'workspace.css must layer cosmic slate-blue obsidian surfaces');
+  assert.ok(wsCss.includes('--bg: #f8f6f0;') && wsCss.includes('#fcfbf7'), 'workspace.css must define warm archival light paper surfaces');
+  assert.ok(wsCss.includes('--brand-blue: #38bdf8;') && wsCss.includes('--brand-blue-hi: #60a5fa;'), 'workspace.css dark theme must define Electric Observatory Blue signature tokens');
+  assert.ok(wsCss.includes('--brand-blue: #0284c7;') && wsCss.includes('--accent-text: #0369a1;'), 'workspace.css light theme must define deep sapphire AA tokens');
+  assert.ok(wsCss.includes('.brand-glyph {') && wsCss.includes('transform: rotate(45deg);') && wsCss.includes('var(--brand-blue, #38bdf8)'), '.brand-glyph diamond must harmonize on Electric Observatory Blue');
+  assert.ok(wsCss.includes('--focus-ring: #38bdf8;') && wsCss.includes('--focus-ring: #0369a1;'), 'workspace.css must define dual-theme optical focus rings');
+
+  assert.ok(uiCss.includes('--dm-bg: #070b13;') && uiCss.includes('--dm-surface: #0d1526;') && uiCss.includes('--dm-surface-elevated: #131e34;'), 'darkmatter-ui.css must layer cosmic slate-blue obsidian surfaces');
+  assert.ok(uiCss.includes('--dm-bg: #f8f6f0;') && uiCss.includes('--dm-surface: #fcfbf7;'), 'darkmatter-ui.css must define warm archival light paper surfaces');
+  assert.ok(uiCss.includes('--dm-brand-blue: #38bdf8;') && uiCss.includes('--dm-brand-blue-hi: #60a5fa;'), 'darkmatter-ui.css dark theme must define Electric Observatory Blue tokens');
+  assert.ok(uiCss.includes('--dm-brand-blue: #0284c7;') && uiCss.includes('--dm-focus-ring: #0369a1;'), 'darkmatter-ui.css light theme must define deep sapphire AA tokens');
+  assert.ok(uiCss.includes('.dm-root .dm-cockpit-panel-num {\n  display: none;'), 'darkmatter-ui.css must suppress decorative 01/02/03 cockpit numbering');
+  assert.ok(supCss.includes('--void: #070b13;') && supCss.includes('--brand-blue: #38bdf8;') && supCss.includes('font-synthesis: none;'), 'superstructure.css must stay harmonized with cosmic obsidian and Electric Observatory Blue');
+  assert.ok(stCss.includes('background: #070b13;') && stCss.includes('background: #f8f6f0;'), 'standalone.css must match cosmic obsidian dark and archival paper light roots');
+
+  // 3. Programmatic WCAG AA (>= 4.5:1) contrast check for dark & light ink and semantic status tokens
+  function relLum(hex) {
+    const n = parseInt(hex.slice(1), 16);
+    const [r, g, b] = [(n >> 16) & 255, (n >> 8) & 255, n & 255].map((v) => {
+      const s = v / 255;
+      return s <= 0.03928 ? s / 12.92 : Math.pow((s + 0.055) / 1.055, 2.4);
+    });
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+  }
+  function contrastRatio(a, b) {
+    const l1 = relLum(a);
+    const l2 = relLum(b);
+    return (Math.max(l1, l2) + 0.05) / (Math.min(l1, l2) + 0.05);
+  }
+  for (const bg of ['#070b13', '#0d1526', '#131e34']) {
+    for (const fg of ['#f1f5fb', '#9fb0c9', '#8396b3', '#38bdf8', '#60a5fa', '#4ade80', '#f0b756', '#fb7185']) {
+      assert.ok(contrastRatio(fg, bg) >= 4.5, `dark pair ${fg} on ${bg} must satisfy WCAG AA >= 4.5:1`);
+    }
+  }
+  assert.ok(contrastRatio('#06141a', '#38bdf8') >= 4.5, '--on-accent dark ink on #38bdf8 must satisfy WCAG AA');
+  for (const bg of ['#f8f6f0', '#fcfbf7']) {
+    for (const fg of ['#121a28', '#425066', '#55637a', '#0369a1', '#146c35', '#9a5608', '#be2438']) {
+      assert.ok(contrastRatio(fg, bg) >= 4.5, `light pair ${fg} on ${bg} must satisfy WCAG AA >= 4.5:1`);
+    }
+  }
+  assert.ok(contrastRatio('#ffffff', '#0369a1') >= 4.5, '--on-accent white ink on #0369a1 must satisfy WCAG AA');
 });
