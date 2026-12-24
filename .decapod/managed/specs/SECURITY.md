@@ -1,5 +1,12 @@
 # Security
 
+## Workstation Terminal, Isolated Browser, Continuity & Workload Security Boundaries (#116, #120–#127)
+
+- **Authenticated loopback & cross-origin isolation (`internal/server/workstation_handlers.go`, `internal/server/workstation_security_test.go`)**: All workstation mutating endpoints (`/api/v1/terminal/*`, `/api/v1/workstation/*`) require cryptographic session tokens (`X-Darkmatter-Workstation-Token`) issued only after `loopback.RequestRejection` passes, plus single-use 30-second WebSocket tickets (`/api/v1/terminal/sessions/{id}/ws-ticket`). Cross-origin HTTP/WebSocket requests, missing/forged tokens, and `--read-only`/`--fixture`/`--snapshot`/remote-view modes fail closed (`403 Forbidden`).
+- **Repository-scoped PTY & escape-sequence mediation (`internal/terminal/session.go`, `internal/terminal/escape_filter.go`, `web/morphogenesis/terminal_surface.js`)**: Terminal sessions execute only inside canonicalized, symlink-resolved registered worktrees with isolated POSIX process groups (`Setsid` PGID) for deterministic orphan reaping. Both server-side `EscapeSanitizer` and client-side `@xterm/xterm` OSC handlers block OSC 52 clipboard exfiltration, unsafe OSC 8 URI schemes (`javascript:`, `file:`, `data:`), and OSC 7/1337 host-integration sequences. Every session explicitly carries `grants_governed_proof: false`; terminal output never confers governance approval or verified completion.
+- **Native isolated browser surface (`desktop/macos/DarkmatterApp.swift`, `desktop/macos/test-security.sh`, `web/morphogenesis/browser_surface.js`)**: Isolated browser tabs run in a dedicated non-persistent `WKWebView` data store (`WKWebsiteDataStore.nonPersistent()`) with zero Darkmatter IPC handlers (`userContentController`), rejecting `file://`, `javascript:`, `data:`, `blob:`, `about:`, and Darkmatter loopback origins. Web mode never embeds arbitrary cross-origin `<iframe>` tags.
+- **Continuity, bounded cache & runtime adapter fail-closed posture (`internal/workstation/*.go`)**: Continuity journals write atomically (`0600`) with query strings/fragments stripped, zero transcripts/credentials persisted, temporary-view isolation (`#21`), and OS `kern.boottime` reconciliation that never fabricates running state or silently re-executes commands. Runtime adapter admission (`EvaluateAdapterAdmission`) fails closed without silent downgrade, and optional dogfood friction logging (`internal/workstation/friction.go`) requires explicit consent and redacts secrets before persistence.
+
 ## Experiential Motion & Machined Copy-Bar Security Boundaries
 
 - **Zero unsafe DOM sinks & StrictCSP compliance (`web/morphogenesis/workspace_substrate.js`, `web/morphogenesis/workspace.css`, `web/darkmatter-ui.css`):** All copy-bar token spans and SVG icons are built solely via `createElement` / `createElementNS` and `textContent` (zero `innerHTML` / `outerHTML` / `eval`), dynamic spring CSS custom properties use `CSSStyleDeclaration.setProperty` rather than inline `style` attributes (`StrictCSP` `style-src 'self'`), and all 17 files in `SHARED_FRONTEND_ALLOWLIST` continue passing `auditSharedFrontendFile` fail-closed with zero external URLs or confidential identifiers.
@@ -61,15 +68,15 @@ Keep credentials, session files, local databases and private proofs outside Git.
 
 ## Codebase Contract Snapshot
 
-- Security/policy/auth surfaces (13): `internal/delivery/policy.go`, `internal/eval/comprehension_eval.go`, `internal/eval/comprehension_eval_test.go`, `internal/eval/comprehension_test.go`, `internal/eval/human_study_protocol.go`, `internal/eval/human_study_protocol_test.go`, `internal/eval/release_gate.go`, `internal/eval/release_gate_test.go`, `internal/eval/scale_budget.go`, `internal/eval/scale_budget_test.go`, `internal/lenses/security.go`, `internal/scene/comprehension_eval_test.go`, `internal/server/security_hardening_test.go`
+- Security/policy/auth surfaces (16): `internal/delivery/policy.go`, `internal/eval/comprehension_eval.go`, `internal/eval/comprehension_eval_test.go`, `internal/eval/comprehension_test.go`, `internal/eval/human_study_protocol.go`, `internal/eval/human_study_protocol_test.go`, `internal/eval/release_gate.go`, `internal/eval/release_gate_test.go`, `internal/eval/scale_budget.go`, `internal/eval/scale_budget_test.go`, `internal/eval/workstation_baseline.go`, `internal/eval/workstation_baseline_test.go`, `internal/lenses/security.go`, `internal/scene/comprehension_eval_test.go`, `internal/server/security_hardening_test.go`, `internal/server/workstation_security_test.go`
 <!-- decapod:codebase-contract:end -->
 
 <!-- decapod:codebase-attestation:start -->
 
 ## Codebase Attestation
 
-- Repository signal fingerprint: `8bc88a8785142481e99bc3ebad7850bc72ac9bddc0863cc72460d7147453d1b0`
-- Significant implementation surfaces: `.github/` (1 files), `README.md/` (1 files), `cmd/` (3 files), `desktop/` (1 files), `go.mod/` (1 files), `go.sum/` (1 files), `internal/` (278 files), `tests/` (2 files), `web/` (75 files)
+- Repository signal fingerprint: `1d61720e81c4e4544c662e1b5c10e68f09efb159d5a478ff1a5532c1f9802dbd`
+- Significant implementation surfaces: `.github/` (1 files), `README.md/` (1 files), `cmd/` (3 files), `desktop/` (1 files), `go.mod/` (1 files), `go.sum/` (1 files), `internal/` (293 files), `tests/` (2 files), `web/` (87 files)
 - Refreshed from the current codebase by `decapod rpc --op specs.refresh`
 <!-- decapod:codebase-attestation:end -->
 

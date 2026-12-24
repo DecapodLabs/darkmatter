@@ -2976,7 +2976,50 @@ export function mountMesh3DView(containerEl, store, paneId, options = {}) {
   let fpsSmoothed = 60;
   let lastRafTs = 0;
   let startTs = performance.now();
+  let lastActivityMs = startTs;
   let rafId = 0;
+
+  function isSceneSettled(timeSec) {
+    if (dragMode !== null || inspectionDrag !== null) return false;
+    const keys = options.flightInput?.(paneId);
+    if (keys && keys.size > 0) return false;
+    if (Math.abs(cam.tYaw - cam.yaw) > 1e-4 || Math.abs(cam.tPitch - cam.pitch) > 1e-4 || Math.abs(cam.tDist - cam.dist) > 1e-3) {
+      return false;
+    }
+    for (let i = 0; i < 3; i += 1) {
+      if (Math.abs(cam.tTarget[i] - cam.target[i]) > 1e-3) return false;
+    }
+    if ((timeSec - morphStartSec) < (morphDurationSec + 0.08)) return false;
+    for (const sl of shellSlices) {
+      if (Math.abs((sl.targetVeil || 0) - (sl.veil || 0)) > 0.01) return false;
+    }
+    return (performance.now() - lastActivityMs) >= 650;
+  }
+
+  function wakeRender() {
+    if (destroyed) return;
+    lastActivityMs = performance.now();
+    if (typeof document !== 'undefined' && document.hidden) return;
+    if (!rafId && glContextOk && typeof window !== 'undefined' && typeof window.requestAnimationFrame === 'function') {
+      lastRafTs = 0;
+      rafId = window.requestAnimationFrame(renderFrame);
+    }
+  }
+
+  function onVisibilityChange() {
+    if (destroyed) return;
+    if (typeof document !== 'undefined' && document.hidden) {
+      if (rafId && typeof window !== 'undefined' && typeof window.cancelAnimationFrame === 'function') {
+        window.cancelAnimationFrame(rafId);
+        rafId = 0;
+      }
+      return;
+    }
+    wakeRender();
+  }
+  if (typeof document !== 'undefined' && typeof document.addEventListener === 'function') {
+    document.addEventListener('visibilitychange', onVisibilityChange);
+  }
 
 
   let sceneCtx = {
@@ -3077,6 +3120,7 @@ export function mountMesh3DView(containerEl, store, paneId, options = {}) {
     cam.tDist = pose.dist;
     cam.tTarget = [...pose.target];
     notifyCameraPreset(chosen.id);
+    wakeRender();
     if (immediate || window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) {
       cam.yaw = pose.yaw;
       cam.tYaw = pose.yaw;
@@ -8330,10 +8374,13 @@ export function mountMesh3DView(containerEl, store, paneId, options = {}) {
       cam.tDist = clamp(cam.tDist * Math.exp(step * zoom * 1.35), galaxy ? 2 : 1.5, Math.max(far, cam.tDist));
     }
     if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) snapCamera();
+    wakeRender();
   }
 
   function renderFrame(ts) {
+    rafId = 0;
     if (destroyed) return;
+    if (typeof document !== 'undefined' && document.hidden) return;
     const dtRaw = lastRafTs > 0 ? (ts - lastRafTs) * 0.001 : 0.016;
     const dt = clamp(dtRaw, 0.001, 0.05);
     lastRafTs = ts;
@@ -8348,7 +8395,9 @@ export function mountMesh3DView(containerEl, store, paneId, options = {}) {
     renderHud(timeSec);
     paintTarget();
 
-    rafId = window.requestAnimationFrame(renderFrame);
+    if (!isSceneSettled(timeSec)) {
+      rafId = window.requestAnimationFrame(renderFrame);
+    }
   }
 
 
@@ -8424,6 +8473,7 @@ export function mountMesh3DView(containerEl, store, paneId, options = {}) {
   }
 
   function onPointerDown(ev) {
+    wakeRender();
     clearTarget();
     if (destroyed || inspectionDrag) return;
     store.setActivePane(paneId);
@@ -8503,6 +8553,7 @@ export function mountMesh3DView(containerEl, store, paneId, options = {}) {
 
   function onPointerMove(ev) {
     if (destroyed || (inspectionDrag && inspectionDrag.pointerId !== ev.pointerId)) return;
+    wakeRender();
     const rect = glCanvas.getBoundingClientRect();
     const x = ev.clientX - rect.left;
     const y = ev.clientY - rect.top;
@@ -8837,6 +8888,7 @@ export function mountMesh3DView(containerEl, store, paneId, options = {}) {
   function onWheel(ev) {
     if (destroyed) return;
     ev.preventDefault();
+    wakeRender();
     if (currentMode !== 'galaxy_constellation' && ev.altKey && !ev.ctrlKey && !ev.metaKey) {
       const record = store.selectedRecord;
       const componentId = record?.metadata?.componentId;
@@ -8967,6 +9019,7 @@ export function mountMesh3DView(containerEl, store, paneId, options = {}) {
 
   function resize() {
     if (destroyed) return;
+    wakeRender();
     const rect = containerEl.getBoundingClientRect();
     cssW = Math.max(1, Math.round(rect.width || containerEl.clientWidth || 640));
     cssH = Math.max(1, Math.round(rect.height || containerEl.clientHeight || 420));
@@ -9005,6 +9058,7 @@ export function mountMesh3DView(containerEl, store, paneId, options = {}) {
 
   function updateHover() {
     if (destroyed || !sceneCtx.model || !sceneCtx.slice) return;
+    wakeRender();
     const hi = computeHighlightState(store.getState(), sceneCtx.model, sceneCtx.slice);
     for (const sl of shellSlices) {
       sl.targetVeil = hi.hoveredCommIds.has(sl.commId)
@@ -9057,6 +9111,7 @@ export function mountMesh3DView(containerEl, store, paneId, options = {}) {
 
   function update() {
     if (destroyed) return;
+    wakeRender();
     const sig = rebuildSceneSignature();
     if (sig === lastRebuildEpochToken && gpuBuffers) return;
     lastRebuildEpochToken = sig;
@@ -9256,6 +9311,9 @@ export function mountMesh3DView(containerEl, store, paneId, options = {}) {
     if (destroyed) return;
     destroyed = true;
     if (rafId) window.cancelAnimationFrame(rafId);
+    if (typeof document !== 'undefined' && typeof document.removeEventListener === 'function') {
+      document.removeEventListener('visibilitychange', onVisibilityChange);
+    }
     unsubscribe();
     if (resizeObserver) resizeObserver.disconnect();
 

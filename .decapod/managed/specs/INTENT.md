@@ -1,5 +1,15 @@
 # Intent
 
+## AI-Native Daily-Driver Engineering Workstation (#115-#129, #112)
+
+Darkmatter evolves from a read-only spatial observatory into a lightweight, keyboard-native, AI-native daily engineering workstation while strictly preserving Decapod as the sole independent governance kernel and keeping free offline local use independent of hosted accounts:
+- **Whole-workstation empirical baseline & scale budgets (#118, #6, #7):** Establishes machine-verifiable budgets across 1, 10, 550 (25k events), and 4,000-repository stress estates preserving identical control-repository results at every scale, p95 input acknowledgment <= 50 ms, warm cached navigation <= 100 ms, 60 Hz interactive frame pacing, and <= 2 Hz (0 Hz settled/hidden) idle rendering, backed by local opt-in sanitized telemetry with zero upload or identifier leakage.
+- **Homebrew packaging parity (#112):** `scripts/build-release.sh` and `desktop/macos/build-app.sh` compile, codesign, and package `Darkmatter.app`, `darkmatter`, `LICENSE`, `THIRD_PARTY_NOTICES.md`, and `release-manifest.json` (`darkmatter.release.v1`) directly with fail-closed `tar -tzf` parity verification matching `Formula/darkmatter.rb`.
+- **Composable workspace shell & unified modal command system (#117, #119, #49, #50):** Adds typed tabs, horizontal/vertical splits, stack layout, resize clamping, focus mode (`z`), contextual focus-return, and peer `terminal`/`browser` surface slots without replacing the observatory or persisting temporary hosted views (`#21`). Unifies named commands with enabled/disabled reasons, collision-checked remapping, fuzzy Command Palette (`:` / `Cmd+Shift+P`), Vim navigation (`j/k`, `gg`/`G`, `gt`/`gT`), 200-overlap collision-free disambiguated target hints (`f`), reduced-motion stopping, and strict input/IME/terminal/browser focus arbitration so backtick never steals literal text.
+- **Real repo-scoped persistent PTY & qualified terminal emulator (#116, #123):** Backtick opens an authentic `creack/pty` session bound to canonical repository root, worktree, user, and explicit authority profile (`trusted_local_human_shell` vs `managed_agent_execution`), fail-closed in `--read-only`, `--fixture`, `--snapshot`, and remote views, with PGID orphan reaping, SIGWINCH resize, output backpressure, scrollback reattach, and server+client OSC 52/8 escape mediation. Head-to-head qualification selects vendored MIT `@xterm/xterm@6.0.0` + `@xterm/addon-fit@0.11.0` over `ghostty-web@0.4.0` because `@xterm/xterm` preserves `StrictCSP` without `'wasm-unsafe-eval'`, provides screen-reader accessibility, exposes OSC mediation hooks, and ships at 354 KB vs 1,079 KB.
+- **Native isolated browser surface & independent security isolation (#122, #121):** Packaged macOS `Darkmatter.app` hosts external web browsing in separate isolated `WKWebView` tabs with non-persistent storage, zero Darkmatter IPC handlers, strict denial of Darkmatter's loopback origin, private localhost, `file:`, `javascript:`, `data:`, and metadata hosts, explicit OAuth/checkout system-browser handoff, and zero arbitrary cross-origin universal iframes. Independent adversarial tests verify cross-origin WebSocket/CSRF denial, single-use ticket replay rejection, symlink traversal denial, and escape sanitization.
+- **Continuity, 0 Hz idle resources, workload reconciliation, state/runtime qualification & dogfood friction (#120, #124, #125, #126, #127, #128, #129):** Atomic local continuity journals (`kern.boottime` boot-ID aware) reconcile interrupted/live sessions truthfully (`live_reattachable`, `killed_after_reboot`, `interrupted`, `recoverable_governed_task`) with zero implicit command re-execution or cross-account leakage; visibility-aware WebGL2 rendering drops idle RAF from 58.5 Hz to 0.0 Hz; declarative desired-vs-observed workload reconciliation blocks blind retries of ambiguous external effects without creating a second scheduler or authority; bounded in-process caching disqualifies mandatory Valkey; runtime adapter inventory discloses macOS OCI Linux-VM overhead and fails closed without silent isolation downgrade; and opt-in local dogfood friction logging enforces explicit consent and credential redaction.
+
 ## Hallmark x Impeccable x Taste-Skill Observatory Craft & Electric Observatory Blue Alignment
 
 - **Optical typography & Swiss instrument telemetry (`web/morphogenesis/workspace.css`, `web/darkmatter-ui.css`, `web/morphogenesis/superstructure.css`):** Enforces `font-synthesis: none`, `text-wrap: balance` across drawer, panel, card, and modal headings, `text-wrap: pretty` across prose descriptions and guidance copy, universal `font-variant-numeric: tabular-nums` + `font-feature-settings: "tnum" 1` across telemetry metrics, commit counts, durations, timestamps, SHAs, diff line numbers, pricing/seat totals, and badges, refined optical tracking and weight hierarchy, calm sentence-case panel titles with zero decorative `01`/`02`/`03` cockpit numbering, and dual-theme optical `:focus-visible` focus rings.
@@ -122,7 +132,7 @@ Transitions `web/darkmatter-ui.test.mjs` to admit the unified `Enable Darkmatter
 
 ## Codebase Contract Snapshot
 
-- Tracked significant codebase files: 363 across `.github/` (1), `README.md/` (1), `cmd/` (3), `desktop/` (1), `go.mod/` (1), `go.sum/` (1), `internal/` (278), `tests/` (2), `web/` (75)
+- Tracked significant codebase files: 390 across `.github/` (1), `README.md/` (1), `cmd/` (3), `desktop/` (1), `go.mod/` (1), `go.sum/` (1), `internal/` (293), `tests/` (2), `web/` (87)
 - Core modules: 0 | Workflows: 1 | Integration targets: 0
 <!-- decapod:codebase-contract:end -->
 
@@ -130,8 +140,8 @@ Transitions `web/darkmatter-ui.test.mjs` to admit the unified `Enable Darkmatter
 
 ## Codebase Attestation
 
-- Repository signal fingerprint: `8bc88a8785142481e99bc3ebad7850bc72ac9bddc0863cc72460d7147453d1b0`
-- Significant implementation surfaces: `.github/` (1 files), `README.md/` (1 files), `cmd/` (3 files), `desktop/` (1 files), `go.mod/` (1 files), `go.sum/` (1 files), `internal/` (278 files), `tests/` (2 files), `web/` (75 files)
+- Repository signal fingerprint: `1d61720e81c4e4544c662e1b5c10e68f09efb159d5a478ff1a5532c1f9802dbd`
+- Significant implementation surfaces: `.github/` (1 files), `README.md/` (1 files), `cmd/` (3 files), `desktop/` (1 files), `go.mod/` (1 files), `go.sum/` (1 files), `internal/` (293 files), `tests/` (2 files), `web/` (87 files)
 - Refreshed from the current codebase by `decapod rpc --op specs.refresh`
 <!-- decapod:codebase-attestation:end -->
 

@@ -33,6 +33,7 @@ import (
 	"github.com/DecapodLabs/darkmatter/internal/server"
 	"github.com/DecapodLabs/darkmatter/internal/snapshot"
 	"github.com/DecapodLabs/darkmatter/internal/sqliteadapter"
+	"github.com/DecapodLabs/darkmatter/internal/terminal"
 	"github.com/DecapodLabs/darkmatter/internal/tui"
 	"github.com/DecapodLabs/darkmatter/internal/vaultbridge"
 )
@@ -417,6 +418,17 @@ func runWithIO(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 		AllowedProviders: vbSettings.AllowedProviders,
 	})
 
+	var termMgr *terminal.Manager
+	if allowAmnion {
+		if resolver, ok := provider.(server.ManifoldRepoResolver); ok {
+			termMgr = terminal.NewManager(terminal.ManagerOptions{
+				Enabled:      true,
+				RepoResolver: resolver,
+			})
+			defer termMgr.Close()
+		}
+	}
+
 	handler := server.NewHandler(server.Options{
 		Provider:                 provider,
 		SDLCHost:                 sdlcHost,
@@ -424,6 +436,7 @@ func runWithIO(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 		DeliveryPlane:            deliveryPlane,
 		VaultBridge:              vBridge,
 		AmnionHandler:            amnionHandler,
+		TerminalManager:          termMgr,
 		AmnionStartupUnavailable: allowAmnion && amnionHandler == nil,
 		ComponentsMode:           componentsMode,
 		InteractionDegraded:      interactionDegraded,
@@ -481,6 +494,9 @@ func runWithIO(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 		}
 		if amnionBridge != nil {
 			_ = amnionBridge.Close()
+		}
+		if termMgr != nil {
+			_ = termMgr.Close()
 		}
 	}()
 

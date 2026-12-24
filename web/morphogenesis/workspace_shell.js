@@ -48,6 +48,55 @@ import {
 } from './workspace_amnion.js';
 import { mountMesh3DView, SPATIAL_MESH_REPRESENTATIONS, getCameraPresetsForView } from './workspace_mesh3d.js';
 import { mountPlanarView } from './workspace_planar.js';
+import {
+  WORKSTATION_PERF_SCHEMA,
+  WORKSTATION_PERF_BUDGETS,
+  createWorkstationPerfMonitor,
+  createVisibilityRenderScheduler,
+} from './workstation_perf.js';
+import {
+  WORKSTATION_LAYOUT_SCHEMA,
+  WORKSTATION_SURFACE_KINDS,
+  createComposableWorkspaceController,
+} from './workstation_shell.js';
+import {
+  COMMAND_SYSTEM_SCHEMA,
+  COMMAND_MODES,
+  generateTargetHintLabels,
+  buildDisambiguatedTargetHints,
+  createModalCommandSystem,
+} from './workstation_commands.js';
+import {
+  TERMINAL_SURFACE_SCHEMA,
+  TERMINAL_EMULATOR_ENGINE,
+  createTerminalSurfaceController,
+} from './terminal_surface.js';
+import {
+  BROWSER_SURFACE_SCHEMA,
+  classifyBrowserNavigationUrl,
+  createIsolatedBrowserController,
+} from './browser_surface.js';
+
+export {
+  WORKSTATION_PERF_SCHEMA,
+  WORKSTATION_PERF_BUDGETS,
+  createWorkstationPerfMonitor,
+  createVisibilityRenderScheduler,
+  WORKSTATION_LAYOUT_SCHEMA,
+  WORKSTATION_SURFACE_KINDS,
+  createComposableWorkspaceController,
+  COMMAND_SYSTEM_SCHEMA,
+  COMMAND_MODES,
+  generateTargetHintLabels,
+  buildDisambiguatedTargetHints,
+  createModalCommandSystem,
+  TERMINAL_SURFACE_SCHEMA,
+  TERMINAL_EMULATOR_ENGINE,
+  createTerminalSurfaceController,
+  BROWSER_SURFACE_SCHEMA,
+  classifyBrowserNavigationUrl,
+  createIsolatedBrowserController,
+};
 
 const SPATIAL_REPR_SET = new Set(SPATIAL_MESH_REPRESENTATIONS);
 
@@ -1236,6 +1285,15 @@ function buildWorkspaceSkeleton(doc, rootEl) {
   app.appendChild(mk('div', { id: 'shortcuts-backdrop', className: 'amnion-backdrop hidden', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Keyboard Shortcuts' }, [
     mk('div', { id: 'shortcuts-card', className: 'dm-shortcuts-card' }),
   ]));
+  app.appendChild(mk('div', { id: 'dm-workstation-tabstrip', className: 'dm-ws-tabstrip hidden', role: 'tablist', 'aria-label': 'Workstation Tabs' }));
+  app.appendChild(mk('section', { id: 'dm-terminal-dock', className: 'dm-ws-terminal-dock hidden', role: 'region', 'aria-label': 'Repository Terminal', 'data-surface-kind': 'terminal' }));
+  app.appendChild(mk('section', { id: 'dm-browser-dock', className: 'dm-ws-browser-dock hidden', role: 'region', 'aria-label': 'Isolated Browser Surface', 'data-surface-kind': 'browser' }));
+  app.appendChild(mk('div', { id: 'dm-workstation-mode-pill', className: 'dm-ws-mode-pill hidden', role: 'status', 'aria-live': 'polite' }));
+  app.appendChild(mk('div', { id: 'dm-target-hints-layer', className: 'dm-ws-hints-layer hidden', role: 'dialog', 'aria-label': 'Keyboard Target Hints' }));
+  app.appendChild(mk('div', { id: 'dm-command-palette-backdrop', className: 'amnion-backdrop hidden', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Command Palette' }, [
+    mk('div', { id: 'dm-command-palette-card', className: 'dm-spotlight-card dm-ws-palette-card' }),
+  ]));
+
   app.appendChild(mk('div', { id: 'settings-backdrop', className: 'amnion-backdrop dm-settings-backdrop hidden', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Settings' }, [
     mk('div', { id: 'settings-modal', className: 'dm-settings-modal' }),
   ]));
@@ -14016,6 +14074,31 @@ export function mountWorkspace({
     const tag = (doc.activeElement?.tagName || '').toLowerCase();
     const inInput = tag === 'input' || tag === 'textarea' || tag === 'select' || doc.activeElement?.isContentEditable;
     if (e.defaultPrevented || e.isComposing) return;
+    const wsMode = workstationCommands.getState().mode;
+    const isHostEscape = e.key === 'Escape' && e.shiftKey && (e.ctrlKey || e.metaKey || e.altKey);
+    const isWorkstationModChord = (e.metaKey || e.ctrlKey) && (e.shiftKey || e.key === '\\');
+    if (
+      wsMode === COMMAND_MODES.TERMINAL ||
+      wsMode === COMMAND_MODES.BROWSER ||
+      wsMode === COMMAND_MODES.HINTS ||
+      isHostEscape ||
+      isWorkstationModChord
+    ) {
+      const wsEarly = workstationCommands.handleKeyDown(e, { activeElement: doc.activeElement });
+      if (wsEarly?.handled) {
+        if (wsEarly.action === 'host_escape_to_normal') {
+          const active = doc.activeElement;
+          if (active && (active.closest?.('#dm-terminal-dock') || active.closest?.('#dm-browser-dock'))) {
+            try { active.blur(); } catch {}
+          }
+        }
+        return;
+      }
+      if (wsMode === COMMAND_MODES.TERMINAL || wsMode === COMMAND_MODES.BROWSER) {
+        // Strict focus arbitration (#119): never steal literal keys (including Esc/backtick/j/k) from live terminal or browser
+        return;
+      }
+    }
     const key = e.key.toLowerCase();
     if (e.metaKey && !e.shiftKey && !e.altKey && !e.ctrlKey && key === 'a') {
       if (!inInput) commandAmnion(e);
@@ -14109,6 +14192,16 @@ export function mountWorkspace({
     }
 
     if (e.key === 'Escape') {
+      if (wsCommandPaletteOpen) {
+        e.preventDefault?.();
+        openCommandPalette(false);
+        return;
+      }
+      if (workstationCommands.getState().mode === COMMAND_MODES.HINTS) {
+        e.preventDefault?.();
+        closeTargetHints({ restoreFocus: true });
+        return;
+      }
       if (actionGuidanceOpen) {
         e.preventDefault?.();
         closeActionGuidancePopover({ restoreFocus: true });
@@ -14266,6 +14359,11 @@ export function mountWorkspace({
 
     if (e.key === 't' || e.key === 'T') {
       store.toggleTheme();
+      return;
+    }
+
+    const wsKeyResult = workstationCommands.handleKeyDown(e, { activeElement: doc.activeElement });
+    if (wsKeyResult?.handled) {
       return;
     }
 
@@ -14524,7 +14622,521 @@ export function mountWorkspace({
 
 
 
+  const wsTabstripEl = appRoot.querySelector('#dm-workstation-tabstrip');
+  const wsTerminalDockEl = appRoot.querySelector('#dm-terminal-dock');
+  const wsBrowserDockEl = appRoot.querySelector('#dm-browser-dock');
+  const wsModePillEl = appRoot.querySelector('#dm-workstation-mode-pill');
+  const wsHintsLayerEl = appRoot.querySelector('#dm-target-hints-layer');
+  const wsPaletteBackdropEl = appRoot.querySelector('#dm-command-palette-backdrop');
+  const wsPaletteCardEl = appRoot.querySelector('#dm-command-palette-card');
+  let wsCommandPaletteOpen = false;
+  let wsPaletteReturnFocus = null;
+  let wsBrowserOpen = false;
+
+  const terminalSurface = createTerminalSurfaceController({
+    onStateChange: () => renderWorkstationTerminalDock(),
+  });
+  const isolatedBrowser = createIsolatedBrowserController({
+    nativeBridge: win?.webkit?.messageHandlers?.isolatedBrowser || null,
+    darkmatterLoopbackPort: win?.location?.port ? Number(win.location.port) : null,
+    onOpenExternal: (url) => {
+      if (win && typeof win.open === 'function') {
+        win.open(url, '_blank', 'noopener,noreferrer');
+      }
+    },
+    onStateChange: () => renderWorkstationBrowserDock(),
+  });
+
+  const workstationPerf = createWorkstationPerfMonitor();
+  const workstationShell = createComposableWorkspaceController({
+    initialScope: {
+      localUserKey: typeof win?.darkmatterDesktopBuild === 'string' ? 'desktop-local' : '',
+      accountKey: '',
+      canonicalRepoId: initialRepo || store.repoKey || '',
+      isNativeHost: Boolean(win?.webkit?.messageHandlers || typeof win?.darkmatterDesktopBuild === 'string'),
+      isTemporaryView: Boolean(adapter?.transientRepository),
+      isHostedGuest: Boolean(adapter?.capabilities?.hosted && !adapter?.capabilities?.authenticated),
+    },
+  });
+
+  function renderWorkstationTabstrip() {
+    if (!wsTabstripEl) return;
+    const st = workstationShell.getState();
+    const showStrip = st.tabs.length > 1 || st.activeTab.panes.length > 1 || st.focusMode || st.terminalDockOpen;
+    wsTabstripEl.classList.toggle('hidden', !showStrip);
+    while (wsTabstripEl.firstChild) wsTabstripEl.removeChild(wsTabstripEl.firstChild);
+    if (!showStrip) return;
+    for (const tab of st.tabs) {
+      const btn = el('button', `dm-ws-tab-btn${tab.tabId === st.activeTabId ? ' is-active' : ''}`, tab.title);
+      btn.type = 'button';
+      btn.setAttribute('role', 'tab');
+      btn.setAttribute('aria-selected', tab.tabId === st.activeTabId ? 'true' : 'false');
+      btn.dataset.wsTabId = tab.tabId;
+      btn.addEventListener('click', () => workstationShell.activateTab(tab.tabId));
+      wsTabstripEl.appendChild(btn);
+    }
+    const splitBadge = el('span', 'dm-ws-layout-badge mono', st.focusMode ? 'focus' : st.activeTab.layoutMode);
+    wsTabstripEl.appendChild(splitBadge);
+  }
+
+  function renderWorkstationTerminalDock() {
+    if (!wsTerminalDockEl) return;
+    const st = workstationShell.getState();
+    const ts = terminalSurface.getState();
+    wsTerminalDockEl.classList.toggle('hidden', !st.terminalDockOpen);
+    wsTerminalDockEl.dataset.repoKey = store.repoKey || st.scope.canonicalRepoId || '';
+    if (!st.terminalDockOpen) return;
+    const rawRepoLabel = String(store.model?.repo_name || store.model?.name || store.model?.repository || store.repoKey || 'No active repository');
+    const repoLabel = rawRepoLabel.startsWith('checkout-') && rawRepoLabel.length > 24
+      ? `${rawRepoLabel.slice(0, 17)}…`
+      : rawRepoLabel;
+    const authorityText = ts.session?.authority_profile === 'managed_agent_execution'
+      ? 'Managed Agent'
+      : 'Local Human Shell · No Governed Proof';
+    if (!wsTerminalDockEl.firstChild) {
+      const hdr = el('div', 'dm-ws-terminal-header');
+      const titleEl = el('span', 'dm-ws-terminal-title mono', `Terminal · ${repoLabel}`);
+      titleEl.title = rawRepoLabel;
+      hdr.appendChild(titleEl);
+      hdr.appendChild(el('span', 'dm-ki-badge dm-ws-term-authority', authorityText));
+      const actions = el('div', 'dm-ws-terminal-actions');
+      const termBtn = el('button', 'dm-ws-terminal-close', 'Terminate');
+      termBtn.type = 'button';
+      termBtn.addEventListener('click', () => { void terminalSurface.terminateSession(); });
+      const closeBtn = el('button', 'dm-ws-terminal-close', 'Hide (Ctrl+Shift+Esc)');
+      closeBtn.type = 'button';
+      closeBtn.addEventListener('click', () => toggleTerminalSurface(false));
+      actions.appendChild(termBtn);
+      actions.appendChild(closeBtn);
+      hdr.appendChild(actions);
+      wsTerminalDockEl.appendChild(hdr);
+      const body = el('div', 'dm-ws-terminal-body');
+      body.setAttribute('data-terminal-slot', 'true');
+      wsTerminalDockEl.appendChild(body);
+    } else {
+      const title = wsTerminalDockEl.querySelector('.dm-ws-terminal-title');
+      if (title) {
+        title.textContent = `Terminal · ${repoLabel}${ts.session?.state ? ` (${ts.session.state})` : ''}`;
+        title.title = rawRepoLabel;
+      }
+      const auth = wsTerminalDockEl.querySelector('.dm-ws-term-authority');
+      if (auth) auth.textContent = authorityText;
+    }
+  }
+
+  function renderWorkstationBrowserDock() {
+    if (!wsBrowserDockEl) return;
+    const bs = isolatedBrowser.getState();
+    wsBrowserDockEl.classList.toggle('hidden', !wsBrowserOpen);
+    while (wsBrowserDockEl.firstChild) wsBrowserDockEl.removeChild(wsBrowserDockEl.firstChild);
+    if (!wsBrowserOpen) {
+      isolatedBrowser.setVisible(false);
+      return;
+    }
+    const bar = el('div', 'dm-ws-browser-bar');
+    const backBtn = el('button', 'dm-ws-terminal-close', 'Back');
+    backBtn.type = 'button';
+    backBtn.disabled = !bs.activeTab?.canGoBack;
+    backBtn.addEventListener('click', () => isolatedBrowser.goBack());
+    const fwdBtn = el('button', 'dm-ws-terminal-close', 'Fwd');
+    fwdBtn.type = 'button';
+    fwdBtn.disabled = !bs.activeTab?.canGoForward;
+    fwdBtn.addEventListener('click', () => isolatedBrowser.goForward());
+    const reloadBtn = el('button', 'dm-ws-terminal-close', 'Reload');
+    reloadBtn.type = 'button';
+    reloadBtn.addEventListener('click', () => isolatedBrowser.reload());
+    const urlInput = doc.createElement('input');
+    urlInput.type = 'url';
+    urlInput.className = 'dm-ws-browser-url';
+    urlInput.value = bs.activeTab?.url || '';
+    urlInput.placeholder = 'Enter a secure web URL or search query';
+    urlInput.setAttribute('aria-label', 'Isolated browser URL');
+    urlInput.addEventListener('keydown', (ev) => {
+      if (ev.key === 'Enter') {
+        ev.preventDefault();
+        isolatedBrowser.navigate(urlInput.value);
+      }
+    });
+    const extBtn = el('button', 'dm-ws-terminal-close', 'External');
+    extBtn.type = 'button';
+    extBtn.addEventListener('click', () => {
+      if (bs.activeTab?.url) isolatedBrowser.openExternal(bs.activeTab.url);
+    });
+    const closeBtn = el('button', 'dm-ws-terminal-close', 'Close');
+    closeBtn.type = 'button';
+    closeBtn.addEventListener('click', () => toggleBrowserSurface(false));
+    bar.appendChild(backBtn);
+    bar.appendChild(fwdBtn);
+    bar.appendChild(reloadBtn);
+    bar.appendChild(urlInput);
+    bar.appendChild(extBtn);
+    bar.appendChild(closeBtn);
+    wsBrowserDockEl.appendChild(bar);
+
+    const viewport = el('div', 'dm-ws-browser-viewport');
+    viewport.setAttribute('data-isolated-browser-viewport', 'true');
+    if (bs.nativeIsolated) {
+      viewport.appendChild(el('div', 'dm-ki-mono', 'Isolated native WKWebView surface active (zero Darkmatter IPC privileges).'));
+      if (typeof viewport.getBoundingClientRect === 'function') {
+        isolatedBrowser.setVisible(true);
+        isolatedBrowser.syncBounds(viewport.getBoundingClientRect());
+      }
+    } else {
+      viewport.appendChild(el('div', 'dm-ki-mono', bs.notice || 'Native isolated browser requires packaged macOS host; arbitrary cross-origin iframes are disabled for security.'));
+    }
+    wsBrowserDockEl.appendChild(viewport);
+  }
+
+  function toggleBrowserSurface(explicit = null, initialUrl = '') {
+    const next = explicit === null ? !wsBrowserOpen : Boolean(explicit);
+    wsBrowserOpen = next;
+    if (next) {
+      if (initialUrl && isolatedBrowser.getState().tabs.length === 0) {
+        isolatedBrowser.openTab(initialUrl);
+      }
+      workstationCommands.setMode(COMMAND_MODES.BROWSER, { focusTarget: doc.activeElement || null });
+    } else {
+      isolatedBrowser.setVisible(false);
+      workstationCommands.exitToNormal({ restoreFocus: true });
+    }
+    renderWorkstationBrowserDock();
+    renderWorkstationModePill();
+    return wsBrowserOpen;
+  }
+
+  function renderWorkstationModePill() {
+    if (!wsModePillEl) return;
+    const cs = workstationCommands.getState();
+    const ws = workstationShell.getState();
+    const parts = [];
+    if (cs.mode !== COMMAND_MODES.NORMAL) parts.push(cs.mode.toUpperCase());
+    if (cs.sequenceBuffer) parts.push(`chord:${cs.sequenceBuffer}`);
+    if (ws.focusMode) parts.push('FOCUS');
+    wsModePillEl.textContent = parts.join(' · ');
+    wsModePillEl.classList.toggle('hidden', parts.length === 0);
+  }
+
+  function renderTargetHintsOverlay() {
+    if (!wsHintsLayerEl) return;
+    const cs = workstationCommands.getState();
+    const show = cs.mode === COMMAND_MODES.HINTS;
+    wsHintsLayerEl.classList.toggle('hidden', !show);
+    while (wsHintsLayerEl.firstChild) wsHintsLayerEl.removeChild(wsHintsLayerEl.firstChild);
+    if (!show) return;
+    const matches = workstationCommands.getMatchingHints();
+    const card = el('div', 'dm-ws-hints-card');
+    card.appendChild(el('div', 'dm-ws-hints-header', `Target Hints (${matches.length}) · Filter: ${cs.hintFilter || '(type hint key)'} · Esc to cancel`));
+    const list = el('div', 'dm-ws-hints-list');
+    for (const item of matches.slice(0, 24)) {
+      const row = el('button', 'dm-ws-hint-row');
+      row.type = 'button';
+      row.dataset.hintCode = item.hint;
+      row.appendChild(el('kbd', 'dm-ws-hint-kbd', item.hint));
+      row.appendChild(el('span', 'dm-ws-hint-label', item.displayLabel));
+      row.addEventListener('click', () => {
+        closeTargetHints({ restoreFocus: false });
+        item.activate?.(item);
+      });
+      list.appendChild(row);
+    }
+    card.appendChild(list);
+    wsHintsLayerEl.appendChild(card);
+  }
+
+  function renderCommandPalette(query = '') {
+    if (!wsPaletteBackdropEl || !wsPaletteCardEl) return;
+    wsPaletteBackdropEl.classList.toggle('hidden', !wsCommandPaletteOpen);
+    while (wsPaletteCardEl.firstChild) wsPaletteCardEl.removeChild(wsPaletteCardEl.firstChild);
+    if (!wsCommandPaletteOpen) return;
+    const input = doc.createElement('input');
+    input.type = 'search';
+    input.id = 'dm-command-palette-input';
+    input.className = 'dm-ws-palette-input';
+    input.placeholder = 'Run a workspace command...';
+    input.value = query;
+    input.setAttribute('aria-label', 'Command palette search');
+    wsPaletteCardEl.appendChild(input);
+
+    const list = el('div', 'dm-ws-palette-list');
+    list.setAttribute('role', 'listbox');
+    const renderItems = (q) => {
+      while (list.firstChild) list.removeChild(list.firstChild);
+      const items = workstationCommands.listCommands(q);
+      for (const item of items.slice(0, 18)) {
+        const row = el('button', `dm-ws-palette-item${item.enabled ? '' : ' is-disabled'}`);
+        row.type = 'button';
+        row.setAttribute('role', 'option');
+        row.dataset.commandId = item.id;
+        row.appendChild(el('span', 'dm-ws-palette-title', item.title));
+        if (!item.enabled && item.disabledReason) {
+          row.appendChild(el('span', 'dm-ws-palette-reason', item.disabledReason));
+        }
+        if (item.chord) {
+          row.appendChild(el('kbd', 'kbd-hint', item.chord));
+        }
+        row.addEventListener('click', () => {
+          if (!item.enabled) return;
+          openCommandPalette(false);
+          workstationCommands.executeCommand(item.id);
+        });
+        list.appendChild(row);
+      }
+    };
+    renderItems(query);
+    input.addEventListener('input', () => renderItems(input.value));
+    input.addEventListener('keydown', (ev) => {
+      if (ev.key === 'Escape') {
+        ev.preventDefault();
+        openCommandPalette(false);
+      } else if (ev.key === 'Enter') {
+        ev.preventDefault();
+        const firstEnabled = workstationCommands.listCommands(input.value).find((c) => c.enabled);
+        if (firstEnabled) {
+          openCommandPalette(false);
+          workstationCommands.executeCommand(firstEnabled.id);
+        }
+      }
+    });
+    wsPaletteCardEl.appendChild(list);
+    if (typeof input.focus === 'function') input.focus({ preventScroll: true });
+  }
+
+  function collectVisibleHintTargets() {
+    const out = [];
+    const seen = new Set();
+    const recs = workspaceTreeRecords(store) || [];
+    for (let i = 0; i < recs.length && out.length < 240; i += 1) {
+      const r = recs[i];
+      if (!r || !r.primitive_id || seen.has(r.primitive_id)) continue;
+      seen.add(r.primitive_id);
+      out.push({
+        id: r.primitive_id,
+        name: r.title || r.primitive_id,
+        repo: store.model?.repository || store.repoKey || '',
+        module: r.metadata?.componentId || r.metadata?.path || r.representation || '',
+        kind: r.primitive_kind || 'record',
+        authorized: true,
+        visible: true,
+        x: (i % 12) * 80,
+        y: Math.floor(i / 12) * 32,
+        activate: () => store.selectRecord(r),
+      });
+    }
+    return out;
+  }
+
+  function openCommandPalette(open = true, initialQuery = '') {
+    const next = Boolean(open);
+    if (next && !wsCommandPaletteOpen) {
+      wsPaletteReturnFocus = doc.activeElement || null;
+      workstationCommands.setMode(COMMAND_MODES.PALETTE, { focusTarget: wsPaletteReturnFocus });
+    } else if (!next && wsCommandPaletteOpen) {
+      workstationCommands.exitToNormal({ restoreFocus: true });
+    }
+    wsCommandPaletteOpen = next;
+    renderCommandPalette(initialQuery);
+    renderWorkstationModePill();
+  }
+
+  function openTargetHints(targets = null) {
+    const resolved = Array.isArray(targets) ? targets : collectVisibleHintTargets();
+    workstationCommands.setMode(COMMAND_MODES.HINTS, {
+      focusTarget: doc.activeElement || null,
+      targets: resolved,
+    });
+    renderTargetHintsOverlay();
+    renderWorkstationModePill();
+    return workstationCommands.getMatchingHints();
+  }
+
+  function closeTargetHints({ restoreFocus = true } = {}) {
+    workstationCommands.exitToNormal({ restoreFocus });
+    renderTargetHintsOverlay();
+    renderWorkstationModePill();
+  }
+
+  function toggleTerminalSurface(explicit = null) {
+    const res = workstationShell.toggleTerminalDock(explicit, {
+      previousFocusId: doc.activeElement?.id || null,
+    });
+    if (res.open) {
+      workstationCommands.setMode(COMMAND_MODES.TERMINAL, { focusTarget: doc.activeElement || null });
+    } else {
+      terminalSurface.detachUI();
+      workstationCommands.exitToNormal({ restoreFocus: true });
+    }
+    renderWorkstationTerminalDock();
+    renderWorkstationTabstrip();
+    renderWorkstationModePill();
+    if (res.open && wsTerminalDockEl) {
+      const slot = wsTerminalDockEl.querySelector('[data-terminal-slot="true"]');
+      if (slot && typeof win?.WebSocket === 'function') {
+        void terminalSurface.mountInto(slot, {
+          repoId: store.repoKey || 'default',
+          theme: store.theme || 'dark',
+        });
+      }
+    }
+    return res;
+  }
+
+  const workstationCommands = createModalCommandSystem({
+    getContext: () => ({
+      scaleMode: store.scaleMode,
+      repoKey: store.repoKey,
+      hasModel: Boolean(store.model),
+      reducedMotion: Boolean(win?.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches),
+      visibleTargets: collectVisibleHintTargets(),
+    }),
+    onModeChange: () => {
+      renderTargetHintsOverlay();
+      renderWorkstationModePill();
+    },
+    onFocusRestore: (target) => {
+      if (target && typeof target.focus === 'function') {
+        try { target.focus({ preventScroll: true }); } catch {}
+      }
+    },
+  });
+
+  workstationCommands.registerCommand({
+    id: 'palette.open',
+    title: 'Open Command Palette',
+    category: 'Navigation',
+    defaultChord: ':',
+    run: () => openCommandPalette(true),
+  });
+  workstationCommands.registerCommand({
+    id: 'palette.open_mod',
+    title: 'Command Palette (Modifier)',
+    category: 'Navigation',
+    defaultChord: 'Mod+Shift+p',
+    allowInTerminal: true,
+    allowInBrowser: true,
+    allowInInput: true,
+    run: () => openCommandPalette(true),
+  });
+  workstationCommands.registerCommand({
+    id: 'terminal.toggle',
+    title: 'Toggle Repository Terminal',
+    category: 'Terminal',
+    defaultChord: '`',
+    run: () => toggleTerminalSurface(),
+  });
+  workstationCommands.registerCommand({
+    id: 'browser.toggle',
+    title: 'Toggle Isolated Browser Surface',
+    category: 'Browser',
+    defaultChord: 'Mod+Shift+b',
+    allowInTerminal: true,
+    allowInBrowser: true,
+    allowInInput: true,
+    run: () => toggleBrowserSurface(),
+  });
+  workstationCommands.registerCommand({
+    id: 'workspace.hints',
+    title: 'Show Keyboard Target Hints',
+    category: 'Navigation',
+    defaultChord: 'f',
+    enabled: (ctx) => ctx.scaleMode !== 'galaxy'
+      ? { ok: true }
+      : { ok: false, reason: 'In All Workspaces galaxy view, f opens Isolate; use Shift+F or palette for target hints' },
+    run: () => openTargetHints(),
+  });
+  workstationCommands.registerCommand({
+    id: 'workspace.tab_new',
+    title: 'Open New Workspace Tab',
+    category: 'Workspace',
+    defaultChord: 'Mod+Shift+t',
+    run: () => workstationShell.openTab({ surfaceKind: 'mesh', repoKey: store.repoKey }),
+  });
+  workstationCommands.registerCommand({
+    id: 'workspace.tab_next',
+    title: 'Next Workspace Tab',
+    category: 'Workspace',
+    defaultChord: 'gt',
+    run: () => workstationShell.cycleTab(1),
+  });
+  workstationCommands.registerCommand({
+    id: 'workspace.tab_prev',
+    title: 'Previous Workspace Tab',
+    category: 'Workspace',
+    defaultChord: 'gT',
+    run: () => workstationShell.cycleTab(-1),
+  });
+  workstationCommands.registerCommand({
+    id: 'workspace.split_horizontal',
+    title: 'Split Workspace Horizontally',
+    category: 'Workspace',
+    defaultChord: 'Mod+\\',
+    run: () => workstationShell.splitActiveTab('source', 'split-horizontal'),
+  });
+  workstationCommands.registerCommand({
+    id: 'workspace.focus_mode',
+    title: 'Toggle Focus Mode',
+    category: 'Workspace',
+    defaultChord: 'z',
+    enabled: (ctx) => ctx.scaleMode !== 'galaxy'
+      ? { ok: true }
+      : { ok: false, reason: 'Focus mode applies inside a repository workspace' },
+    run: () => workstationShell.toggleFocusMode(),
+  });
+  workstationCommands.registerCommand({
+    id: 'nav.down',
+    title: 'Next Target / Row',
+    category: 'Navigation',
+    defaultChord: 'j',
+    run: () => mountedPanes.get(store.activePaneId)?.controller?.browseTarget?.(1),
+  });
+  workstationCommands.registerCommand({
+    id: 'nav.up',
+    title: 'Previous Target / Row',
+    category: 'Navigation',
+    defaultChord: 'k',
+    run: () => mountedPanes.get(store.activePaneId)?.controller?.browseTarget?.(-1),
+  });
+  workstationCommands.registerCommand({
+    id: 'nav.top',
+    title: 'Jump to Top / Reset Framing',
+    category: 'Navigation',
+    defaultChord: 'gg',
+    run: () => mountedPanes.get(store.activePaneId)?.controller?.resetCamera?.(),
+  });
+  workstationCommands.registerCommand({
+    id: 'nav.bottom',
+    title: 'Jump to Latest Evidence / End',
+    category: 'Navigation',
+    defaultChord: 'G',
+    run: () => {
+      if (store.scaleMode !== 'galaxy') store.setPaneRepresentation(store.activePaneId, 'spacetime');
+    },
+  });
+
+  workstationShell.subscribe(() => {
+    renderWorkstationTabstrip();
+    renderWorkstationTerminalDock();
+    renderWorkstationModePill();
+  });
+
+  if (wsPaletteBackdropEl) {
+    wsPaletteBackdropEl.addEventListener('click', (ev) => {
+      if (ev.target === wsPaletteBackdropEl) openCommandPalette(false);
+    });
+  }
+
+  workstationPerf.markInteractive();
+
   const api = {
+    getWorkstationShell: () => workstationShell,
+    getCommandSystem: () => workstationCommands,
+    getWorkstationPerf: () => workstationPerf,
+    getTerminalSurface: () => terminalSurface,
+    getIsolatedBrowser: () => isolatedBrowser,
+    openCommandPalette,
+    openTargetHints,
+    closeTargetHints,
+    toggleTerminalSurface,
+    toggleBrowserSurface,
     store,
     getCapabilityDisclosure: () => store.getCapabilityDisclosure(),
     executeAmnion: async (text) => {
@@ -14712,6 +15324,8 @@ export function mountWorkspace({
     destroy() {
       stopVoice();
       stopSpacetimePlayback();
+      terminalSurface.destroy();
+      isolatedBrowser.clearIsolatedData('workspace_destroy');
       glidingPills.destroy();
       affectiveSurfaces.destroy();
       if (inspectorRevealCtrl) {
