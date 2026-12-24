@@ -96,6 +96,15 @@
         "docs/qualification/assurance-presentation-134.json",
         "web/assurance-projection-134.test.mjs"
       ]
+    },
+    {
+      "id": "cp-reconcile-sources-digest",
+      "summary": "Reconcile proof.required_profile.reviewed_sources_digest in .decapod/config.toml after adding scripts/render-brand-banner.py",
+      "input_digest": "sha256:864b9a4f9d989c900b4635271ef830ed9fb7cd2c40d29a55033d3b5e8e1e4316",
+      "proof_refs": [
+        ".decapod/config.toml",
+        "scripts/render-brand-banner.py"
+      ]
     }
   ],
   "intents": {
