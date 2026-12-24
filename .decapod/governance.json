@@ -121,6 +121,11 @@
       "id": "chk-dm131-merge-8cf166e-ci2675",
       "summary": "Sync Darkmatter #131 with origin/main (8cf166e / #136), upgrade decapod-validate.yml to exact-version SHA-256 installer, and refresh projections to Decapod 0.201.0",
       "input_digest": "sha256:e4fd47886c2935885da20650f632b98650928d6b55cf41a13b1ae97c47193893"
+    },
+    {
+      "id": "chk-dm131-bind-reviews-02010",
+      "summary": "Bind canonical spec reviews to merged Darkmatter #131 candidate at Decapod 0.201.0",
+      "input_digest": "sha256:908e1381b6f32fca86d8aa454a605fadfdf574713d92e174184c45910530912c"
     }
   ],
   "intents": {
@@ -164,34 +169,34 @@
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/ARCHITECTURE.md",
-          "reason": "Verified living spec after defaulting UTF-8 locale in buildSanitizedTerminalEnv for GUI launchd and hermetic minimal-environment PTY sessions (#116/#123).",
-          "reviewed_code_fingerprint": "64e3990ec29fdacbcf53d22ce9ba29490b25dd4319937a0405eaae192c452974",
-          "reviewed_diff_fingerprint": "8e6ddbe3afde165c6bbbf241598f5196e9b16f1a9879a31462c9c961453cb562",
-          "spec_material_hash": "fd876849b7349242ba93ab332cee37db5d1aa3428cfdc2780bbbc8ffa52a88ab"
+          "reason": "Merged workstation architecture with #130/#136 cross-harness inspection and observatory craft",
+          "reviewed_code_fingerprint": "40bc5543f4e3b7c89314b6c2af47ad8511d4660ddb07c0292751516f5178d592",
+          "reviewed_diff_fingerprint": "f855ba1156d6d168d6c302a14700ced349254801fbed426b5ce5263b608aa6f0",
+          "spec_material_hash": "eaf3c495bee070f58bdc53e7f69b2a98d344fd0740055fff50d977211dafa373"
         },
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/INTERFACES.md",
-          "reason": "Verified living spec after defaulting UTF-8 locale in buildSanitizedTerminalEnv for GUI launchd and hermetic minimal-environment PTY sessions (#116/#123).",
-          "reviewed_code_fingerprint": "64e3990ec29fdacbcf53d22ce9ba29490b25dd4319937a0405eaae192c452974",
-          "reviewed_diff_fingerprint": "8e6ddbe3afde165c6bbbf241598f5196e9b16f1a9879a31462c9c961453cb562",
-          "spec_material_hash": "01901a146852cea1cf98a3286d820e20631727bb2f366d875a45244de3d62b0c"
+          "reason": "Merged workstation APIs and cross-harness inspection contracts with origin/main",
+          "reviewed_code_fingerprint": "40bc5543f4e3b7c89314b6c2af47ad8511d4660ddb07c0292751516f5178d592",
+          "reviewed_diff_fingerprint": "f855ba1156d6d168d6c302a14700ced349254801fbed426b5ce5263b608aa6f0",
+          "spec_material_hash": "484f4428f1754c98a6523682524fadeecf720682a25378bc2e639fda30364be1"
         },
         {
-          "disposition": "unchanged_with_reason",
+          "disposition": "updated",
           "path": ".decapod/managed/specs/OPERATIONS.md",
-          "reason": "Verified OPERATIONS.md unchanged after UTF-8 locale fallback fix in internal/terminal/session.go.",
-          "reviewed_code_fingerprint": "64e3990ec29fdacbcf53d22ce9ba29490b25dd4319937a0405eaae192c452974",
-          "reviewed_diff_fingerprint": "8e6ddbe3afde165c6bbbf241598f5196e9b16f1a9879a31462c9c961453cb562",
-          "spec_material_hash": "a9fd4bd257fef8cd8c7c75f10822591366179c2c3541fb51770b1e478979acd0"
+          "reason": "Documented exact-version SHA-256-verified Decapod CI controller installer in decapod-validate.yml",
+          "reviewed_code_fingerprint": "40bc5543f4e3b7c89314b6c2af47ad8511d4660ddb07c0292751516f5178d592",
+          "reviewed_diff_fingerprint": "f855ba1156d6d168d6c302a14700ced349254801fbed426b5ce5263b608aa6f0",
+          "spec_material_hash": "df81dae655d19662bc02b6dc04109dd80dd7d1f8f55b3f0601e3bd620c52a093"
         },
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/SECURITY.md",
-          "reason": "Verified living spec after defaulting UTF-8 locale in buildSanitizedTerminalEnv for GUI launchd and hermetic minimal-environment PTY sessions (#116/#123).",
-          "reviewed_code_fingerprint": "64e3990ec29fdacbcf53d22ce9ba29490b25dd4319937a0405eaae192c452974",
-          "reviewed_diff_fingerprint": "8e6ddbe3afde165c6bbbf241598f5196e9b16f1a9879a31462c9c961453cb562",
-          "spec_material_hash": "708c913c2f64c721945a2483a65228fab1574dddda17deebac7c53c1ecb39544"
+          "reason": "Preserved workstation zero-secret, read-only, and SHA-256 CI binary verification boundaries",
+          "reviewed_code_fingerprint": "40bc5543f4e3b7c89314b6c2af47ad8511d4660ddb07c0292751516f5178d592",
+          "reviewed_diff_fingerprint": "f855ba1156d6d168d6c302a14700ced349254801fbed426b5ce5263b608aa6f0",
+          "spec_material_hash": "3f91528eba11494eb37696b9be10b123622056bf688d08335a5b2f007785ccf0"
         }
       ],
       "state": "APPROVED",
@@ -202,7 +207,7 @@
       ],
       "unknowns": [],
       "unresolved_contradictions": [],
-      "updated_at": "1798061703Z"
+      "updated_at": "1798093083Z"
     },
     "trajectory": {
       "active_boundaries": [
