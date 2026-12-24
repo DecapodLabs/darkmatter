@@ -1,7 +1,7 @@
 {
   "schema_version": "1.0.0",
   "baseline": {
-    "accepted_commit": "03065f23aa04fda358c802d15f75c8f092920ba8",
+    "accepted_commit": "e428cfe18a56acbc848fb2bdedbd28468386c9ca",
     "unresolved": {
       "claim:claim-47-replay": {
         "falsifier": "Fails if any unit/DOM/keyboard test in web/morphogenesis/workspace_trajectory_replay_47.test.mjs, web/morphogenesis/shared_release_conformance.test.mjs, or web/darkmatter-ui.test.mjs fails.",
@@ -19,6 +19,16 @@
       "claim:client-readiness": {
         "falsifier": "Any failed command, missing required coverage, private payload or misrepresented preview",
         "statement": "Preserve required client commands and verify revision-specific inspection, MIT notices, and local-only documentation using a reference preview.",
+        "status": "open"
+      },
+      "claim:darkmatter-127-runtime-adapters-and-execution-layers": {
+        "falsifier": "Fails if internal/workstation/runtime_adapters_test.go, internal/server/workstation_security_test.go, or docs/runtime-adapters-qualification.md fails on stale cache, changed base revision, corrupted layer digest, denied isolation boundary, shared external target contention, or post-cancellation cleanup.",
+        "statement": "Runtime adapter inventory probes host/OCI/remote K8s truthfully with macOS Linux VM disclosure and zero auto-cluster provisioning; content-addressed immutable layer manager verifies base revision, tool versions, SHA-256 digest, and TTL freshness while allocating fresh mutable worktrees and fresh scoped authority per attempt without cloning credentials, conversations, custody, process state, or shared external targets; empirical harness measures actual cold vs warm launch/disk/CPU/RSS/first-qualified-action metrics; and server admission fails closed without silent downgrade.",
+        "status": "open"
+      },
+      "claim:darkmatter-139-briefing-and-automation-proxy": {
+        "falsifier": "Fails if internal/scene/briefing_test.go, internal/amnionbridge/automation_test.go, cmd/darkmatter/query_test.go, internal/tui/tui_test.go, internal/server/scene_handlers_test.go, or web/darkmatter-ui.test.mjs fails on duplicate notifications, false completion controls, principal pre-filtering, stale/wrong prerequisite replies, or ZeroSecretGate/SHARED_FRONTEND_ALLOWLIST checks.",
+        "statement": "BuildReturnToWorkBriefing (darkmatter.return_to_work_briefing.v1) filters by principal scope before aggregating canonical evidence anchored to a pinned prior cursor, deduplicates notifications, separates running/idle/unknown, typed_external_prerequisite, waiting_for_authority, agent_reported_done, independently_qualified, published, attempted_failed_checks, stale_proof, changed_material_scope, unresolved_obligations, and missing_coverage, and thin fail-closed automation proxy enforces versioned rules, zero-cost dry-run preview, lifecycle controls, separated occurrence readback, and scoped prerequisite resolution without duplicating a scheduler or task store.",
         "status": "open"
       },
       "claim:qualification": {
@@ -59,58 +69,61 @@
     }
   },
   "change": {
-    "id": "change_01MAMY74BTE33CSVM04WTSGWMS",
-    "base_commit": "03065f23aa04fda358c802d15f75c8f092920ba8",
+    "id": "pro-convergence-pr",
+    "base_commit": "e428cfe18a56acbc848fb2bdedbd28468386c9ca",
     "target_base": "origin/main"
   },
   "claims": {
-    "darkmatter-127-runtime-adapters-and-execution-layers": {
-      "statement": "Runtime adapter inventory probes host/OCI/remote K8s truthfully with macOS Linux VM disclosure and zero auto-cluster provisioning; content-addressed immutable layer manager verifies base revision, tool versions, SHA-256 digest, and TTL freshness while allocating fresh mutable worktrees and fresh scoped authority per attempt without cloning credentials, conversations, custody, process state, or shared external targets; empirical harness measures actual cold vs warm launch/disk/CPU/RSS/first-qualified-action metrics; and server admission fails closed without silent downgrade.",
-      "falsifier": "Fails if internal/workstation/runtime_adapters_test.go, internal/server/workstation_security_test.go, or docs/runtime-adapters-qualification.md fails on stale cache, changed base revision, corrupted layer digest, denied isolation boundary, shared external target contention, or post-cancellation cleanup.",
-      "status": "open"
-    },
-    "darkmatter-139-briefing-and-automation-proxy": {
-      "statement": "BuildReturnToWorkBriefing (darkmatter.return_to_work_briefing.v1) filters by principal scope before aggregating canonical evidence anchored to a pinned prior cursor, deduplicates notifications, separates running/idle/unknown, typed_external_prerequisite, waiting_for_authority, agent_reported_done, independently_qualified, published, attempted_failed_checks, stale_proof, changed_material_scope, unresolved_obligations, and missing_coverage, and thin fail-closed automation proxy enforces versioned rules, zero-cost dry-run preview, lifecycle controls, separated occurrence readback, and scoped prerequisite resolution without duplicating a scheduler or task store.",
-      "falsifier": "Fails if internal/scene/briefing_test.go, internal/amnionbridge/automation_test.go, cmd/darkmatter/query_test.go, internal/tui/tui_test.go, internal/server/scene_handlers_test.go, or web/darkmatter-ui.test.mjs fails on duplicate notifications, false completion controls, principal pre-filtering, stale/wrong prerequisite replies, or ZeroSecretGate/SHARED_FRONTEND_ALLOWLIST checks.",
-      "status": "open"
+    "pro-contract-v1": {
+      "statement": "Darkmatter desktop and web clients emit canonical purchase_contract=v1 params, expose 7-stage activation progression with no-duplicate-charge guard, and preserve purchase intent across reload/cancel while resetting on account switch or sign-out",
+      "falsifier": "Fails if buildDarkmatterProCheckoutUrl emits non-canonical params, if a paid pending-activation user sees a duplicate purchase CTA, or if account switch/sign-out leaks persisted purchase intent",
+      "status": "supported",
+      "proof_refs": [
+        "node --test web/darkmatter-ui.test.mjs"
+      ]
     }
   },
   "checkpoints": [
     {
-      "id": "ckpt-139-127-initial",
-      "summary": "Implement Darkmatter #139 return-to-work briefing & automation proxy and #127 runtime adapters & cold-vs-warm immutable execution layers with measurements and specs",
-      "input_digest": "sha256:ec4f71f54066bae7a466e8cb4044b77461ff3fb2a3cf757ca6cd98fd14f10daf"
+      "id": "pro-convergence-1",
+      "summary": "Converged Darkmatter Pro purchase_contract=v1, 7-stage activation progression, no-duplicate-charge guard, and purchase-intent continuity",
+      "input_digest": "sha256:de1b9124967859f89aeaf65fec1531ddfcd94d3bf2536a3be0d02331f1b48b43"
     },
     {
-      "id": "ckpt-139-127-reconciled-main",
-      "summary": "Reconcile origin/main (c298a0f) with #139 briefing/automation proxy and #127 runtime adapters/immutable execution layers",
-      "input_digest": "sha256:fbb68ccf4c4872577be133a47fcc5f4dab2bdf28847f84be93b5207b49295d5e"
+      "id": "pro-convergence-2",
+      "summary": "Bound governed plan and trajectory for Darkmatter Pro commercial convergence",
+      "input_digest": "sha256:1c4915270f5de25c879100b767b35880b81795fe69d4c16d513deab0808bf1a5"
     },
     {
-      "id": "ckpt-139-127-post-merge-spec-review",
-      "summary": "Bind canonical spec reviews against committed post-merge candidate",
-      "input_digest": "sha256:c89b43fe0dbeb34724cab0a4ead74968099f9a9bf6b8e8b51ede3888b81f1a9f"
+      "id": "pro-convergence-3",
+      "summary": "Approved governed plan for Darkmatter Pro commercial convergence",
+      "input_digest": "sha256:2e2a08ff102f3a6b0f14fd46dba2100273c1c1bdd8a27ba49ced502ae6465b11"
+    },
+    {
+      "id": "pro-convergence-4",
+      "summary": "Bound canonical spec reviews for Darkmatter Pro commercial convergence",
+      "input_digest": "sha256:7e44f1518ea68fc41c2fa946412055ffcc33200c30aa32c41c43791d960d76b9"
     }
   ],
   "intents": {
-    "intent:change_01MAMY74BTE33CSVM04WTSGWMS": {
+    "intent:run-pro-convergence-1": {
       "acceptance_criteria": [],
       "assumptions": [],
       "boundaries": [
-        "Current claimed task and isolated work branch"
+        "Isolated work branch; zero internal strategy leaks"
       ],
       "constraints": [
         "root"
       ],
       "created_sequence": 1,
-      "id": "intent:change_01MAMY74BTE33CSVM04WTSGWMS",
+      "id": "intent:run-pro-convergence-1",
       "instruction_origin": {
         "source_ref": "caller:unverified"
       },
       "out_of_scope": [],
       "proof_requirements": [],
-      "raw_intent": "Implement Darkmatter #139 bounded unattended return-to-work briefing and automation proxy plus #127 cold-vs-warm immutable execution layers with measurements",
-      "refined_intent": "Implement Darkmatter #139 bounded unattended return-to-work briefing and automation proxy plus #127 cold-vs-warm immutable execution layers with measurements",
+      "raw_intent": "Converge Darkmatter Pro desktop-to-web purchase_contract=v1 and 7-stage activation continuity",
+      "refined_intent": "Emit canonical purchase_contract=v1 params, expose 7-stage activation progression with no-duplicate-charge guard, and persist/reset purchase intent across reload/cancel/account-switch/sign-out",
       "status": "refined",
       "updated_sequence": 3
     }
@@ -123,177 +136,117 @@
       },
       "deferred_questions": [],
       "human_questions": [],
-      "intent": "Implement #139 (canonical evidence return-to-work briefing, thin fail-closed automation control/observation proxy, exception-driven attention, pinned cursor journal, CLI/TUI/HTTP/Web surfaces) and #127 (live capability probes, content-addressed immutable layers with fresh per-attempt worktree/authority isolation, empirical cold-vs-warm measurements, server admission wiring, and qualification doc) without duplicating schedulers, durable task stores, or granting implicit authority.",
+      "intent": "Converge Darkmatter Pro desktop-to-web purchase_contract=v1 and 7-stage activation continuity with no-duplicate-charge guard",
       "phases": [],
       "proof_hooks": [
-        "decapod validate",
-        "go test -p=1 -count=1 ./...",
-        "node --test web/darkmatter-ui.test.mjs",
-        "node tools/export-shared-frontend.mjs"
+        "decapod validate"
       ],
       "schema_version": "1.1.0",
       "spec_reviews": [
         {
-          "disposition": "updated",
+          "disposition": "unchanged_with_reason",
           "path": ".decapod/managed/specs/ARCHITECTURE.md",
-          "reason": "Re-bind post-merge architecture spec review against origin/main c298a0f",
-          "reviewed_code_fingerprint": "cd22748eec0f67715e87f566a984a635984f04a8066732dbeff7b123b9fb2970",
-          "reviewed_diff_fingerprint": "328f63d50a2740e994f5fd9f338decc56fdb29d14ccce0487947cf0e2e07bfdb",
+          "reason": "No architectural boundary or server topology change; changes are scoped to embedded web Pro contract and UI state",
+          "reviewed_code_fingerprint": "4c5c878e6c3179c465fa8fcd1041f71cbeab3d80083cecc8d504258654ff8894",
+          "reviewed_diff_fingerprint": "dbcdda621defb788b45c75cbdb9bbce8018d9cc74cd07608ae0fdec596061ec9",
           "spec_material_hash": "dce8a60cd74a11899aba6d08fd8db781b79af9fbb56dafdd4f0cd1d5961aab64"
         },
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/INTERFACES.md",
-          "reason": "Re-bind post-merge interfaces spec review against origin/main c298a0f",
-          "reviewed_code_fingerprint": "cd22748eec0f67715e87f566a984a635984f04a8066732dbeff7b123b9fb2970",
-          "reviewed_diff_fingerprint": "328f63d50a2740e994f5fd9f338decc56fdb29d14ccce0487947cf0e2e07bfdb",
-          "spec_material_hash": "45e666952e8fbd8163b6a908ef99f28aa58103878e0ac2166792427a22987b9b"
+          "reason": "Documented workspace_shell.js and darkmatter-ui.js purchase_contract=v1 exports, DOM/CSS hooks, and injectable proIntentStorage",
+          "reviewed_code_fingerprint": "4c5c878e6c3179c465fa8fcd1041f71cbeab3d80083cecc8d504258654ff8894",
+          "reviewed_diff_fingerprint": "dbcdda621defb788b45c75cbdb9bbce8018d9cc74cd07608ae0fdec596061ec9",
+          "spec_material_hash": "52cfffb620a1a0aebb4d26468c7e16af3674469cb0f54de4d1fd019b14094f7d"
         },
         {
-          "disposition": "updated",
+          "disposition": "unchanged_with_reason",
           "path": ".decapod/managed/specs/OPERATIONS.md",
-          "reason": "Re-bind post-merge operations spec review against origin/main c298a0f",
-          "reviewed_code_fingerprint": "cd22748eec0f67715e87f566a984a635984f04a8066732dbeff7b123b9fb2970",
-          "reviewed_diff_fingerprint": "328f63d50a2740e994f5fd9f338decc56fdb29d14ccce0487947cf0e2e07bfdb",
+          "reason": "No operational deployment or runtime packaging change",
+          "reviewed_code_fingerprint": "4c5c878e6c3179c465fa8fcd1041f71cbeab3d80083cecc8d504258654ff8894",
+          "reviewed_diff_fingerprint": "dbcdda621defb788b45c75cbdb9bbce8018d9cc74cd07608ae0fdec596061ec9",
           "spec_material_hash": "6f89d684a8d3b192c65c7376a33952dc5dd98ccbfd697699187007c2483e0203"
         },
         {
-          "disposition": "updated",
+          "disposition": "unchanged_with_reason",
           "path": ".decapod/managed/specs/SECURITY.md",
-          "reason": "Re-bind post-merge security spec review against origin/main c298a0f",
-          "reviewed_code_fingerprint": "cd22748eec0f67715e87f566a984a635984f04a8066732dbeff7b123b9fb2970",
-          "reviewed_diff_fingerprint": "328f63d50a2740e994f5fd9f338decc56fdb29d14ccce0487947cf0e2e07bfdb",
+          "reason": "Preserved strict HTTPS allowlist for decapodlabs.ai/stripe URLs and zero direct localStorage in shared frontend audit",
+          "reviewed_code_fingerprint": "4c5c878e6c3179c465fa8fcd1041f71cbeab3d80083cecc8d504258654ff8894",
+          "reviewed_diff_fingerprint": "dbcdda621defb788b45c75cbdb9bbce8018d9cc74cd07608ae0fdec596061ec9",
           "spec_material_hash": "16c3cf5fa15691ef253119bfbebd057a87b2cf48b2a19ca9b4bfb43f43fbf7e8"
         }
       ],
       "state": "APPROVED",
       "stop_conditions": [],
-      "title": "Darkmatter #139 bounded unattended return-to-work briefing & automation proxy + #127 cold-vs-warm immutable execution layers",
+      "title": "Darkmatter Pro commercial convergence",
       "todo_ids": [
-        "feat_01mamy5pff558ge1"
+        "cicd_01man1h82cyf3r3b"
       ],
       "unknowns": [],
       "unresolved_contradictions": [],
-      "updated_at": "1798148311Z"
+      "updated_at": "1798152119Z"
     },
     "trajectory": {
       "active_boundaries": [
-        "Current claimed task and isolated work branch"
+        "Isolated work branch; zero internal strategy leaks"
       ],
-      "artifact_hash": "sha256:1978bb6a9e0346ed6ccd957b4bc31847dab719c852a4fe8c446b4c2c103e4ce7",
-      "checks": [],
-      "current_phase": "verification",
+      "artifact_hash": "sha256:464165d783595d72ed5e4a03cacd6b7219bac2fa7f953312cdc63b759d792f1d",
+      "checks": [
+        {
+          "name": "ui-test",
+          "status": "passed"
+        }
+      ],
       "custody": {
         "events": [
           {
             "event_id": "event:2",
-            "intent_id": "intent:change_01MAMY74BTE33CSVM04WTSGWMS",
+            "intent_id": "intent:run-pro-convergence-1",
             "kind": "created",
             "sequence": 2
           },
           {
             "event_id": "event:3",
-            "intent_id": "intent:change_01MAMY74BTE33CSVM04WTSGWMS",
+            "intent_id": "intent:run-pro-convergence-1",
             "kind": "refined",
             "sequence": 3
           },
           {
-            "detail": "trajectory:branch_01MAMY74GRPFK00PPBSTW9GNF2",
+            "detail": "trajectory:run-pro-convergence-1",
             "event_id": "event:4",
-            "intent_id": "intent:change_01MAMY74BTE33CSVM04WTSGWMS",
+            "intent_id": "intent:run-pro-convergence-1",
             "kind": "trajectory_step_recorded",
             "sequence": 4
-          },
-          {
-            "detail": "trajectory:branch_01MAMY74GRPFK00PPBSTW9GNF2",
-            "event_id": "event:5",
-            "intent_id": "intent:change_01MAMY74BTE33CSVM04WTSGWMS",
-            "kind": "trajectory_step_recorded",
-            "sequence": 5
           }
         ],
         "knowledge_candidates": [],
-        "next_sequence": 5,
+        "next_sequence": 4,
         "schema_version": "1.1.0",
         "trajectories": {
-          "branch_01MAMY74GRPFK00PPBSTW9GNF2": {
+          "run-pro-convergence-1": {
             "evidence_only": true,
-            "id": "branch_01MAMY74GRPFK00PPBSTW9GNF2",
-            "intent_id": "intent:change_01MAMY74BTE33CSVM04WTSGWMS",
+            "id": "run-pro-convergence-1",
+            "intent_id": "intent:run-pro-convergence-1",
             "steps": [
               {
-                "action": "design",
+                "action": "trajectory.record",
                 "custody_event_id": "event:4",
                 "observations": [
-                  "internal/scene/supervisory.go",
-                  "internal/scene/reentry.go",
-                  "internal/scene/schema.go",
-                  "internal/amnionbridge/bridge.go",
-                  "internal/amnionbridge/governance_state.go",
-                  "internal/server/scene_handlers.go",
-                  "internal/server/server.go",
-                  "internal/server/remote_view.go",
-                  "internal/server/zero_secret_gate.go",
-                  "internal/server/workstation_handlers.go",
-                  "internal/workstation/journal.go",
-                  "internal/workstation/runtime_adapters.go",
-                  "internal/workstation/workload.go",
-                  "cmd/darkmatter/query.go",
-                  "internal/tui/projection.go",
-                  "web/morphogenesis/local_http_adapter.js",
-                  "web/morphogenesis/preview_adapter.js",
+                  "web/morphogenesis/workspace_shell.js",
                   "web/darkmatter-ui.js",
-                  "web/darkmatter-ui.css",
-                  "tools/export-shared-frontend.mjs"
+                  "web/darkmatter-ui.test.mjs",
+                  "web/morphogenesis/workspace_shell.js",
+                  "web/darkmatter-ui.js",
+                  "web/morphogenesis/workspace.css",
+                  "web/darkmatter-ui.test.mjs"
                 ],
-                "proof_refs": [],
+                "proof_refs": [
+                  "ui-test"
+                ],
                 "scope": [
                   "root"
                 ],
                 "sequence": 4,
-                "validation_findings": []
-              },
-              {
-                "action": "verification",
-                "custody_event_id": "event:5",
-                "observations": [
-                  "internal/scene/briefing.go",
-                  "internal/scene/briefing_test.go",
-                  "internal/amnionbridge/automation.go",
-                  "internal/amnionbridge/automation_test.go",
-                  "internal/amnionbridge/bridge.go",
-                  "internal/server/scene_handlers.go",
-                  "internal/server/scene_handlers_test.go",
-                  "internal/server/server.go",
-                  "internal/server/remote_view.go",
-                  "internal/server/zero_secret_gate.go",
-                  "internal/server/workstation_handlers.go",
-                  "internal/server/workstation_security_test.go",
-                  "internal/workstation/journal.go",
-                  "internal/workstation/runtime_adapters.go",
-                  "internal/workstation/execution_layers.go",
-                  "internal/workstation/runtime_adapters_test.go",
-                  "internal/workstation/workload.go",
-                  "internal/workstation/workstation_test.go",
-                  "cmd/darkmatter/query.go",
-                  "cmd/darkmatter/query_test.go",
-                  "internal/tui/projection.go",
-                  "internal/tui/tui.go",
-                  "internal/tui/screen.go",
-                  "internal/tui/tui_test.go",
-                  "internal/tui/terminal_unix_test.go",
-                  "web/morphogenesis/local_http_adapter.js",
-                  "web/morphogenesis/preview_adapter.js",
-                  "web/darkmatter-ui.js",
-                  "web/darkmatter-ui.css",
-                  "web/darkmatter-ui.test.mjs",
-                  "docs/runtime-adapters-qualification.md"
-                ],
-                "proof_refs": [],
-                "scope": [
-                  "root"
-                ],
-                "sequence": 5,
                 "validation_findings": []
               }
             ]
@@ -301,76 +254,26 @@
         }
       },
       "declared_commands": [],
-      "destination": "pull request",
       "evidence": [],
       "inspected_files": [
-        "cmd/darkmatter/query.go",
-        "internal/amnionbridge/bridge.go",
-        "internal/amnionbridge/governance_state.go",
-        "internal/scene/reentry.go",
-        "internal/scene/schema.go",
-        "internal/scene/supervisory.go",
-        "internal/server/remote_view.go",
-        "internal/server/scene_handlers.go",
-        "internal/server/server.go",
-        "internal/server/workstation_handlers.go",
-        "internal/server/zero_secret_gate.go",
-        "internal/tui/projection.go",
-        "internal/workstation/journal.go",
-        "internal/workstation/runtime_adapters.go",
-        "internal/workstation/workload.go",
-        "tools/export-shared-frontend.mjs",
-        "web/darkmatter-ui.css",
-        "web/darkmatter-ui.js",
-        "web/morphogenesis/local_http_adapter.js",
-        "web/morphogenesis/preview_adapter.js"
-      ],
-      "intent_id": "intent:change_01MAMY74BTE33CSVM04WTSGWMS",
-      "modified_files": [
-        "cmd/darkmatter/query.go",
-        "cmd/darkmatter/query_test.go",
-        "docs/runtime-adapters-qualification.md",
-        "internal/amnionbridge/automation.go",
-        "internal/amnionbridge/automation_test.go",
-        "internal/amnionbridge/bridge.go",
-        "internal/scene/briefing.go",
-        "internal/scene/briefing_test.go",
-        "internal/server/remote_view.go",
-        "internal/server/scene_handlers.go",
-        "internal/server/scene_handlers_test.go",
-        "internal/server/server.go",
-        "internal/server/workstation_handlers.go",
-        "internal/server/workstation_security_test.go",
-        "internal/server/zero_secret_gate.go",
-        "internal/tui/projection.go",
-        "internal/tui/screen.go",
-        "internal/tui/terminal_unix_test.go",
-        "internal/tui/tui.go",
-        "internal/tui/tui_test.go",
-        "internal/workstation/execution_layers.go",
-        "internal/workstation/journal.go",
-        "internal/workstation/runtime_adapters.go",
-        "internal/workstation/runtime_adapters_test.go",
-        "internal/workstation/workload.go",
-        "internal/workstation/workstation_test.go",
-        "web/darkmatter-ui.css",
         "web/darkmatter-ui.js",
         "web/darkmatter-ui.test.mjs",
-        "web/morphogenesis/local_http_adapter.js",
-        "web/morphogenesis/preview_adapter.js"
+        "web/morphogenesis/workspace_shell.js"
       ],
-      "next_transitions": [
-        "Commit candidate and run plain decapod validate",
-        "Implement Part A (#139) and Part B (#127) across Go and Web modules with comprehensive tests",
-        "Refine plan and declare falsifiable checks"
+      "intent_id": "intent:run-pro-convergence-1",
+      "modified_files": [
+        "web/darkmatter-ui.js",
+        "web/darkmatter-ui.test.mjs",
+        "web/morphogenesis/workspace.css",
+        "web/morphogenesis/workspace_shell.js"
       ],
       "repo_scope": [
         "root"
       ],
-      "run_id": "branch_01MAMY74GRPFK00PPBSTW9GNF2",
+      "run_id": "run-pro-convergence-1",
       "schema_version": "1.1.0",
       "shortcut_risk_signals": [],
-      "task_id": "feat_01mamy5pff558ge1",
+      "task_id": "cicd_01man1h82cyf3r3b",
       "tool_calls": [],
       "unresolved_assumptions": []
     }

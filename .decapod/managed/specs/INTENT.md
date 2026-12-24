@@ -1,5 +1,11 @@
 # Intent
 
+## Darkmatter Pro Commercial Contract Convergence & Activation Continuity
+
+- **Canonical desktop-to-web purchase-intent contract (`purchase_contract=v1`):** `validateDarkmatterProSeatPlan` and `buildDarkmatterProCheckoutUrl` in `web/morphogenesis/workspace_shell.js` and the Darkmatter Pro modal in `web/darkmatter-ui.js` emit canonical query parameters (`purchase_contract=v1`, `source=desktop`, `seats`, `observers`, `billing`, `repos`, and optional `repository`) matching `decapodlabs.ai`, rejecting invalid seat counts, repository counts, or repository slugs fail-closed and never advertising disabled prepaid commitments.
+- **Durable 7-stage activation progression & no-duplicate-charge guard:** Both the Settings -> Darkmatter Pro surface (`web/morphogenesis/workspace_shell.js`) and the Darkmatter Pro modal (`web/darkmatter-ui.js`) expose the 7-stage progression (`Purchase -> Settlement verified -> Organization provisioned -> Repository authorized -> Seats assigned -> Workspace connected -> First shared evidence verified`) and separate payment confirmation from activation completion. When payment is verified while activation remains pending, Darkmatter shows the current stage, an explicit resume action, and confirmation that resuming activation will not charge twice, while suppressing duplicate purchase triggers.
+- **Purchase-intent continuity & clean account reset:** Selected seat plan and repository intent persist across navigation, reload, checkout cancellation, and restart via injectable storage (`persistDarkmatterProPurchaseIntent` / `restoreDarkmatterProPurchaseIntent`), and reset cleanly with storage cleared on account switch or sign-out (`clearDarkmatterProPurchaseIntent`, `reconcileDarkmatterProStatus`).
+
 ## Bounded Unattended Return-to-Work Briefing, Automation Control Proxy & Immutable Execution Layers (#139, #127)
 
 - **Return-to-Work Briefing & Exception-Driven Attention (#139):** Provides an optional, compact, inspectable return-to-work briefing (`darkmatter.return_to_work_briefing.v1` in `internal/scene/briefing.go`) anchored to a pinned prior observation cursor (`since_seq`, `since_revision`, `baseline_ref`, `window_id`, optionally persisted across restart via `PinnedBriefingCursor` with `GrantsAuthority: false` in `internal/workstation/journal.go` without duplicating event ledgers). Composes canonical Decapod/Darkmatter evidence (supervisory reentry, SQLite snapshot, scene coverage, cross-harness resource summaries, optional Amnion `#49` notifications, and optional Clack `#149` window/stop state — strictly rejecting conversation summaries), pre-filters by principal scope before aggregating (failing closed with zero leakage on revoked principals), deduplicates notifications by canonical key across restarts, and keeps `running | idle | unknown`, `typed_external_prerequisite`, `waiting_for_authority`, `agent_reported_done`, `independently_qualified`, `published`, `attempted_failed_checks`, `stale_proof`, `changed_material_scope`, `unresolved_obligations`, and `missing_coverage` explicitly separated across HTTP (`GET /api/scene/v1/return-to-work-briefing`), CLI (`darkmatter query --view briefing`), TUI (`Briefing` view), and the collapsed-by-default Classic UI drawer (`web/darkmatter-ui.js`). Never implies a mandatory morning ritual, never treats small changes or green checks as safe completion, and never mints authority.
@@ -175,7 +181,7 @@ Transitions `web/darkmatter-ui.test.mjs` to admit the unified `Enable Darkmatter
 
 ## Codebase Attestation
 
-- Repository signal fingerprint: `cd22748eec0f67715e87f566a984a635984f04a8066732dbeff7b123b9fb2970`
+- Repository signal fingerprint: `4c5c878e6c3179c465fa8fcd1041f71cbeab3d80083cecc8d504258654ff8894`
 - Significant implementation surfaces: `.github/` (1 files), `README.md/` (1 files), `cmd/` (5 files), `desktop/` (1 files), `go.mod/` (1 files), `go.sum/` (1 files), `internal/` (304 files), `scripts/` (1 files), `tests/` (2 files), `web/` (88 files)
 - Refreshed from the current codebase by `decapod rpc --op specs.refresh`
 <!-- decapod:codebase-attestation:end -->

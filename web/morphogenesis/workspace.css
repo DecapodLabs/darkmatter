@@ -6409,6 +6409,58 @@
   font-size: 12.5px;
   font-weight: 500;
 }
+.dm-pro-activation-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  background: var(--surface-solid);
+}
+.dm-pro-activation-title {
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--text);
+}
+.dm-pro-activation-steps {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+  gap: 4px 10px;
+}
+.dm-pro-activation-step {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11.5px;
+  color: var(--text-muted);
+}
+.dm-pro-activation-step.is-complete {
+  color: var(--text);
+}
+.dm-pro-activation-step.is-current {
+  color: var(--accent-text, var(--accent));
+  font-weight: 600;
+}
+.dm-pro-pending-banner {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  border: 1px solid var(--accent-border);
+  background: var(--accent-soft);
+  color: var(--text);
+  font-size: 12px;
+}
+.dm-pro-no-dup-note {
+  margin: 0;
+  color: var(--text);
+  font-size: 12px;
+}
 .dm-pro-error {
   padding: 7px 10px;
   border-radius: 8px;
