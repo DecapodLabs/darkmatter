@@ -1,3 +1,5 @@
+import { copyTextWithFallback, createMachinedCopyBar } from './morphogenesis/workspace_substrate.js';
+
 const PROVIDER_PRESETS = [
   { id: 'ollama', label: 'Ollama', baseUrl: 'http://127.0.0.1:11434/v1' },
   { id: 'nvidia_nim', label: 'NVIDIA NIM', baseUrl: 'https://integrate.api.nvidia.com/v1' },
@@ -1753,6 +1755,8 @@ export function mountAmnionPanel(container, opts = {}) {
       const clip = (opts.clipboard) || (typeof navigator !== 'undefined' ? navigator.clipboard : null);
       if (clip && typeof clip.writeText === 'function') {
         await clip.writeText(value);
+      } else {
+        await copyTextWithFallback(value, { doc });
       }
       if (!state.unmounted) {
         state.todoCopiedKey = key;
@@ -2690,19 +2694,37 @@ export function mountAmnionPanel(container, opts = {}) {
       top.appendChild(createEl(doc, 'span', 'dm-panel-heading', 'Queued ' + r.id));
       top.appendChild(createEl(doc, 'span', 'dm-badge dm-badge--emerald', rBackend));
       receiptCard.appendChild(top);
-      receiptCard.appendChild(createEl(doc, 'div', 'dm-mono-id dm-amnion-todo-prompt', promptText));
-      if (r.handoff_command) {
-        receiptCard.appendChild(createEl(doc, 'div', 'dm-amnion-note', 'Inspect: ' + String(r.handoff_command)));
-      }
       const copyKey = 'receipt:' + r.id;
-      const copyRow = createEl(doc, 'div', 'dm-amnion-form-actions');
-      const copyBtn = createEl(doc, 'button', 'dm-btn', state.todoCopiedKey === copyKey ? 'Copied Agent Prompt' : 'Copy Agent Prompt');
-      copyBtn.type = 'button';
-      copyBtn.setAttribute('data-amnion-action', 'copy-todo-prompt');
-      copyBtn.setAttribute('data-todo-id', r.id);
-      copyBtn.addEventListener('click', () => copyPromptText(copyKey, promptText));
-      copyRow.appendChild(copyBtn);
-      receiptCard.appendChild(copyRow);
+      receiptCard.appendChild(createMachinedCopyBar({
+        doc,
+        text: promptText,
+        kind: 'prompt',
+        multiline: true,
+        codeClass: 'dm-mono-id dm-amnion-todo-prompt',
+        buttonLabel: state.todoCopiedKey === copyKey ? 'Copied Agent Prompt' : 'Copy Agent Prompt',
+        copiedLabel: 'Copied Agent Prompt',
+        buttonAttrs: {
+          'data-amnion-action': 'copy-todo-prompt',
+          'data-todo-id': r.id,
+        },
+        navigator: opts.clipboard ? { clipboard: opts.clipboard } : undefined,
+        onCopy: () => {
+          if (!state.unmounted) {
+            state.todoCopiedKey = copyKey;
+            render();
+          }
+        },
+      }));
+      if (r.handoff_command) {
+        receiptCard.appendChild(createMachinedCopyBar({
+          doc,
+          text: String(r.handoff_command),
+          kind: 'command',
+          compact: true,
+          label: 'INSPECT',
+          ariaLabel: 'Copy handoff inspect command',
+        }));
+      }
       sec.appendChild(receiptCard);
     }
 

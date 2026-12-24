@@ -7110,3 +7110,368 @@
     grid-template-columns: 1fr;
   }
 }
+
+/* ==========================================================================
+   Experiential Motion Core & Unified Machined Copy Bar (Classic Obsidian UI)
+   ========================================================================== */
+
+.dm-root .dl-sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+.dl-copy-fallback-ta {
+  position: fixed;
+  top: -9999px;
+  left: -9999px;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+  pointer-events: none;
+}
+
+/* Gliding Spring Tab & Mode Pill Indicators */
+.dm-root .dl-glide-host {
+  position: relative;
+  isolation: isolate;
+}
+
+.dm-root .dl-glide-indicator {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: var(--dl-pill-w, 0px);
+  height: var(--dl-pill-h, 0px);
+  transform: translate3d(var(--dl-pill-x, 0px), var(--dl-pill-y, 0px), 0);
+  opacity: var(--dl-pill-o, 0);
+  border-radius: 5px;
+  background: var(--dm-surface-elevated);
+  border: 1px solid var(--dm-border-strong);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08), inset 0 -1.5px 0 var(--dm-vermilion);
+  pointer-events: none;
+  z-index: 0;
+  will-change: transform, width, height, opacity;
+}
+
+.dm-root .dl-glide-host > button {
+  position: relative;
+  z-index: 1;
+}
+
+.dm-root .dm-lens-tabs.dl-glide-ready .dm-lens-tab--active,
+.dm-root .dm-pro-mode-bar.dl-glide-ready .dm-pro-mode-opt--active,
+.dm-root .dm-pro-tabs.dl-glide-ready .dm-pill-btn--active,
+.dm-root .dm-ch-session-strip.dl-glide-ready .dm-pill-btn--active {
+  background: transparent;
+  border-color: transparent;
+  box-shadow: none;
+}
+
+/* Affective Spatial Cards & Drawers (Pointer-Tracked Specular Rim) */
+.dm-root .dl-affective,
+.dm-root .dm-drawer,
+.dm-root .dm-empty,
+.dm-root .dm-info-card,
+.dm-root .dm-ch-boundary-card,
+.dm-root .dm-pro-modal {
+  position: relative;
+}
+
+.dm-root [data-dl-affective-active="true"] {
+  background-image: radial-gradient(
+    260px circle at var(--dl-mx, 50%) var(--dl-my, 50%),
+    rgba(240, 91, 55, calc(var(--dl-glow, 0) * 0.11)),
+    transparent 68%
+  );
+  border-color: rgba(240, 91, 55, calc(0.10 + var(--dl-glow, 0) * 0.28));
+}
+
+.dm-root[data-theme="light"] [data-dl-affective-active="true"] {
+  background-image: radial-gradient(
+    260px circle at var(--dl-mx, 50%) var(--dl-my, 50%),
+    rgba(194, 54, 32, calc(var(--dl-glow, 0) * 0.08)),
+    transparent 68%
+  );
+  border-color: rgba(194, 54, 32, calc(0.14 + var(--dl-glow, 0) * 0.24));
+}
+
+.dm-root .dl-spring-revealing {
+  transform: translate3d(0, var(--dl-reveal-y, 0px), 0) scale(var(--dl-reveal-s, 1));
+  opacity: var(--dl-reveal-o, 1);
+  will-change: transform, opacity;
+}
+
+/* Manim / Two.js Kinetic Causal Provenance SVG Pulses */
+.dm-mf-pulses-layer {
+  pointer-events: none;
+}
+
+.dm-mf-pulse-ring {
+  fill: none;
+  stroke: var(--dm-vermilion-bright);
+  stroke-width: 1.8;
+}
+
+.dm-mf-pulse-dot--out {
+  fill: var(--dm-vermilion-bright);
+}
+
+.dm-mf-pulse-dot--in {
+  fill: var(--dm-emerald);
+}
+
+/* Unified Machined Copy Bar (dl-copybar) */
+.dm-root .dl-copybar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  width: 100%;
+  max-width: 100%;
+  padding: 5px 6px 5px 10px;
+  border-radius: 8px;
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  background: linear-gradient(180deg, rgba(16, 16, 21, 0.96) 0%, rgba(9, 9, 12, 0.99) 100%);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06), 0 2px 8px rgba(0, 0, 0, 0.34);
+  transition: border-color 150ms ease, box-shadow 180ms ease;
+}
+
+.dm-root .dl-copybar:hover {
+  border-color: rgba(255, 255, 255, 0.17);
+}
+
+.dm-root .dl-copybar.is-copied {
+  border-color: rgba(34, 197, 94, 0.48);
+  box-shadow: inset 0 1px 0 rgba(34, 197, 94, 0.16), 0 0 0 1px rgba(34, 197, 94, 0.14);
+}
+
+.dm-root[data-theme="light"] .dl-copybar {
+  border-color: rgba(20, 27, 41, 0.14);
+  background: linear-gradient(180deg, #ffffff 0%, #f5f2ea 100%);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.92), 0 1px 4px rgba(20, 27, 41, 0.07);
+}
+
+.dm-root[data-theme="light"] .dl-copybar.is-copied {
+  border-color: rgba(22, 163, 74, 0.45);
+}
+
+.dm-root .dl-copybar--compact {
+  padding: 3px 4px 3px 8px;
+  gap: 6px;
+  border-radius: 6px;
+}
+
+.dm-root .dl-copybar--multiline {
+  align-items: flex-start;
+  padding: 8px 8px 8px 10px;
+}
+
+.dm-root .dl-copybar-sigil {
+  flex-shrink: 0;
+  font-family: var(--dm-font-mono);
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1;
+  user-select: none;
+  color: var(--dm-vermilion-bright);
+}
+
+.dm-root .dl-copybar-sigil--sha,
+.dm-root .dl-copybar-sigil--path {
+  color: var(--dm-text-muted);
+}
+
+.dm-root .dl-copybar-sigil--receipt {
+  color: var(--dm-emerald);
+  font-size: 10.5px;
+}
+
+.dm-root .dl-copybar-tag {
+  flex-shrink: 0;
+  padding: 1px 5px;
+  border-radius: 4px;
+  font-size: 9.5px;
+  font-weight: 600;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--dm-text-secondary);
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid var(--dm-border);
+}
+
+.dm-root .dl-copybar-track {
+  position: relative;
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow-x: auto;
+  scrollbar-width: none;
+  -webkit-mask-image: linear-gradient(to right, #000 0, #000 calc(100% - 16px), transparent 100%);
+  mask-image: linear-gradient(to right, #000 0, #000 calc(100% - 16px), transparent 100%);
+}
+
+.dm-root .dl-copybar-track::-webkit-scrollbar {
+  display: none;
+}
+
+.dm-root .dl-copybar--multiline .dl-copybar-track {
+  white-space: pre-wrap;
+  overflow-x: hidden;
+  -webkit-mask-image: none;
+  mask-image: none;
+}
+
+.dm-root .dl-copybar-code {
+  display: inline-block;
+  padding-right: 16px;
+  font-family: var(--dm-font-mono);
+  font-size: 12px;
+  line-height: 1.45;
+  white-space: nowrap;
+  color: var(--dm-text);
+  background: transparent;
+}
+
+.dm-root .dl-copybar--compact .dl-copybar-code {
+  font-size: 11px;
+}
+
+.dm-root .dl-copybar--multiline .dl-copybar-code {
+  display: block;
+  padding-right: 4px;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.dm-root .dl-tok--cmd,
+.dm-root .dl-tok--sha-head,
+.dm-root .dl-tok--leaf {
+  color: var(--dm-text);
+  font-weight: 600;
+}
+
+.dm-root .dl-tok--subcmd {
+  color: var(--dm-text-secondary);
+}
+
+.dm-root .dl-tok--flag,
+.dm-root .dl-tok--op,
+.dm-root .dl-tok--prefix {
+  color: var(--dm-vermilion-bright);
+}
+
+.dm-root .dl-tok--string {
+  color: var(--dm-emerald);
+}
+
+.dm-root .dl-tok--arg,
+.dm-root .dl-tok--sha-tail,
+.dm-root .dl-tok--dir,
+.dm-root .dl-tok--sep {
+  color: var(--dm-text-muted);
+}
+
+.dm-root .dl-copybar-btn {
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  height: 26px;
+  min-width: 74px;
+  padding: 0 9px;
+  border-radius: 6px;
+  border: 1px solid rgba(255, 255, 255, 0.10);
+  background: rgba(255, 255, 255, 0.045);
+  color: var(--dm-text-secondary);
+  font-family: var(--dm-font-sans);
+  font-size: 11px;
+  font-weight: 500;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background 140ms ease, border-color 140ms ease, color 140ms ease, transform 90ms ease;
+}
+
+.dm-root .dl-copybar--compact .dl-copybar-btn {
+  height: 22px;
+  min-width: 68px;
+  padding: 0 7px;
+  font-size: 10.5px;
+}
+
+.dm-root .dl-copybar-btn:hover {
+  background: rgba(255, 255, 255, 0.09);
+  border-color: rgba(255, 255, 255, 0.22);
+  color: var(--dm-text);
+}
+
+.dm-root .dl-copybar-btn:active {
+  transform: scale(0.97);
+}
+
+.dm-root .dl-copybar-btn.is-copied {
+  background: rgba(34, 197, 94, 0.14);
+  border-color: rgba(34, 197, 94, 0.45);
+  color: var(--dm-emerald);
+}
+
+.dm-root[data-theme="light"] .dl-copybar-btn {
+  border-color: rgba(20, 27, 41, 0.14);
+  background: rgba(20, 27, 41, 0.04);
+  color: var(--dm-text-secondary);
+}
+
+.dm-root[data-theme="light"] .dl-copybar-btn:hover {
+  background: rgba(20, 27, 41, 0.09);
+  border-color: rgba(20, 27, 41, 0.26);
+  color: var(--dm-text);
+}
+
+.dm-root .dl-copybar-icon-stack {
+  position: relative;
+  width: 13px;
+  height: 13px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.dm-root .dl-copybar-icon {
+  position: absolute;
+  inset: 0;
+  width: 13px;
+  height: 13px;
+}
+
+.dm-root .dl-copybar-icon-copy {
+  opacity: calc(1 - var(--dl-check-p, 0));
+  transform: scale(calc(1 - var(--dl-check-p, 0) * 0.35));
+}
+
+.dm-root .dl-copybar-icon-check {
+  opacity: var(--dl-check-p, 0);
+  transform: scale(calc(0.65 + var(--dl-check-p, 0) * 0.35));
+  color: var(--dm-emerald);
+}
+
+.dm-root .dm-subbar-group .dl-copybar {
+  width: auto;
+  max-width: 340px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dm-root .dl-glide-indicator,
+  .dm-root .dl-spring-revealing,
+  .dm-root .dl-copybar,
+  .dm-root .dl-copybar-btn {
+    transition: none !important;
+    will-change: auto !important;
+  }
+}

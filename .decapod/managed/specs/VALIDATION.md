@@ -1,5 +1,10 @@
 # Validation
 
+## Experiential Motion & Copy-Bar Qualification
+
+- **Unit & DOM regression suite (`web/darkmatter-ui.test.mjs`):** Verifies damped spring convergence across all 5 `SPRING_PRESETS`, deterministic rAF queue termination to strictly 0Hz idle (`isRunning() === false`, zero pending callbacks), instant synchronous settle with zero rAF allocations under `prefers-reduced-motion: reduce`, gliding pill geometry across DOM re-renders, delegated affective surface hover/leave 0Hz settle, spring reveal class cleanup, bounded kinetic pulse termination, syntax tokenization across all 5 copy-bar kinds, primary clipboard copy, `execCommand('copy')` fallback + `<textarea>` cleanup, `Copied -> Copy` reset, transient `canCopy()` blocking, and Classic UI local-setup copy-bar rendering.
+- **Shared-frontend conformance & live browser audit (`web/morphogenesis/shared_release_conformance.test.mjs`, headless Chrome):** Confirms the exact 17-file `SHARED_FRONTEND_ALLOWLIST`, zero `U+2014` em-dashes, CSS brace balance, and live headless-Chrome rendering on a local checkout across dark obsidian and light themes with zero console/page errors, verified gliding pill transitions across representations, and sub-pixel copy-button width stability.
+
 ## Proof Surfaces
 
 Use the repository build, full Go suite and JavaScript checks declared in the Decapod project configuration. Run the shared browser regressions under `web/morphogenesis` when renderer behavior changes. Check actual desktop and mobile presentation separately. Synthetic data exercises the interface without proving hosted access.
@@ -36,7 +41,7 @@ Keep the approved plan, claims and spec reviews in the current governance record
 
 ## Codebase Attestation
 
-- Repository signal fingerprint: `13b9434dd098ece72ec360716096d83b5f6e4c78a7eb6e01d0e922c0db761d44`
+- Repository signal fingerprint: `2ab67da3145f8fb0ee76f39c50ff424168061d2c4e0ee6f26c0705e9fd0cbd1f`
 - Significant implementation surfaces: `.github/` (1 files), `README.md/` (1 files), `cmd/` (3 files), `desktop/` (1 files), `go.mod/` (1 files), `go.sum/` (1 files), `internal/` (278 files), `tests/` (2 files), `web/` (75 files)
 - Refreshed from the current codebase by `decapod rpc --op specs.refresh`
 <!-- decapod:codebase-attestation:end -->

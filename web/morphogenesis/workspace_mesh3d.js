@@ -7,6 +7,7 @@ import {
   normalizeLabelMode,
   isTestModuleId,
   stripCanonicalPrefix,
+  createKineticPulseController,
 } from './workspace_substrate.js';
 
 export const SPATIAL_MESH_REPRESENTATIONS = Object.freeze([
@@ -7736,6 +7737,71 @@ export function mountMesh3DView(containerEl, store, paneId, options = {}) {
       }
     }
 
+    const selRec = store.selectedRecord;
+    const selSid = selRec?.metadata?.shortId || selRec?.metadata?.componentId || '';
+    const nextKineticKey = selRec ? `${selRec.primitive_id || ''}:${selSid}` : '';
+    if (nextKineticKey !== lastKineticSelKey) {
+      lastKineticSelKey = nextKineticKey;
+      if (nextKineticKey && selSid) selectionPulse.trigger({ sid: selSid, kind: selRec.primitive_kind });
+      else selectionPulse.stop();
+    }
+    const kp = selectionPulse.getState();
+    if (kp.active && selSid && sceneCtx.model && anchorPosBySid.has(selSid)) {
+      const sComp = sceneCtx.model.compById.get(selSid);
+      const sWorld = anchorPosBySid.get(selSid);
+      const s2d = sWorld ? projectPoint(sWorld, cam.viewProj, cssW, cssH) : null;
+      if (sComp && s2d && s2d.visible) {
+        const vermilion = currentTheme === 'light' ? '#c23620' : '#f05b37';
+        const emerald = currentTheme === 'light' ? '#15803d' : '#4ade80';
+        const ringColor = sComp.fourRealityPosture === 'verified_current' ? emerald : vermilion;
+        hudCtx.save();
+        if (kp.ringAlpha > 0.01) {
+          hudCtx.beginPath();
+          hudCtx.arc(s2d.x, s2d.y, 16 * kp.ringScale, 0, Math.PI * 2);
+          hudCtx.strokeStyle = ringColor;
+          hudCtx.lineWidth = 2;
+          hudCtx.globalAlpha = 0.78 * kp.ringAlpha;
+          hudCtx.stroke();
+        }
+        const drawPulseArc = (otherSid, isIncoming) => {
+          const otherW = anchorPosBySid.get(otherSid);
+          if (!otherW) return;
+          const other2d = projectPoint(otherW, cam.viewProj, cssW, cssH);
+          if (!other2d || !other2d.visible) return;
+          const sxA = isIncoming ? other2d.x : s2d.x;
+          const syA = isIncoming ? other2d.y : s2d.y;
+          const sxB = isIncoming ? s2d.x : other2d.x;
+          const syB = isIncoming ? s2d.y : other2d.y;
+          const mx = (sxA + sxB) * 0.5;
+          const dist2d = Math.hypot(sxB - sxA, syB - syA);
+          const my = Math.min(syA, syB) - clamp(dist2d * 0.22, 20, 88);
+          const otherComp = sceneCtx.model.compById.get(otherSid);
+          const isCycle = Boolean(sComp.inScc && otherComp?.inScc && sComp.sccId === otherComp?.sccId);
+          const col = isCycle ? palette.hudScc : (isIncoming ? emerald : vermilion);
+          hudCtx.beginPath();
+          hudCtx.moveTo(sxA, syA);
+          hudCtx.quadraticCurveTo(mx, my, sxB, syB);
+          hudCtx.strokeStyle = col;
+          hudCtx.lineWidth = 1.6;
+          hudCtx.globalAlpha = 0.42 * kp.ringAlpha;
+          hudCtx.stroke();
+          for (const pkt of kp.packets) {
+            const mt = 1 - pkt.t;
+            const px = mt * mt * sxA + 2 * mt * pkt.t * mx + pkt.t * pkt.t * sxB;
+            const py = mt * mt * syA + 2 * mt * pkt.t * my + pkt.t * pkt.t * syB;
+            hudCtx.beginPath();
+            hudCtx.arc(px, py, 3.2, 0, Math.PI * 2);
+            hudCtx.fillStyle = col;
+            hudCtx.globalAlpha = 0.92 * pkt.alpha;
+            hudCtx.fill();
+          }
+        };
+        for (const caller of (sComp.inNeighbors || []).slice(0, 10)) drawPulseArc(caller, true);
+        for (const callee of (sComp.outNeighbors || []).slice(0, 10)) drawPulseArc(callee, false);
+        hudCtx.restore();
+      }
+    }
+
     const fontTitle = isCompactLabels
       ? '600 10px "Inter", -apple-system, BlinkMacSystemFont, sans-serif'
       : (isMacroMode && !macroRevealComponents
@@ -8168,6 +8234,8 @@ export function mountMesh3DView(containerEl, store, paneId, options = {}) {
   }
 
   let flightOrigin = null;
+  let lastKineticSelKey = '';
+  const selectionPulse = createKineticPulseController({ durationMs: 1400 });
   // Keep preview separate from pointer picking and committed inspector selection.
   const marker = document.createElement('div');
   marker.className = 'mesh-key-target';
@@ -9231,6 +9299,7 @@ export function mountMesh3DView(containerEl, store, paneId, options = {}) {
       if (loseExt) loseExt.loseContext();
     }
 
+    selectionPulse.destroy();
     if (glCanvas.parentNode === containerEl) containerEl.removeChild(glCanvas);
     if (marker.parentNode === containerEl) containerEl.removeChild(marker);
     if (hudCanvas.parentNode === containerEl) containerEl.removeChild(hudCanvas);

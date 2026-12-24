@@ -1,5 +1,11 @@
 # Interfaces
 
+## Experiential Motion Core & Unified Copy-Bar Interfaces
+
+- **Motion primitives (`web/morphogenesis/workspace_substrate.js`, re-exported by `web/darkmatter-ui.js` & `globalThis.Darkmatter`):** Exports `EXPERIENTIAL_MOTION_SCHEMA` (`darkmatter.experiential_motion.v1`), `SPRING_PRESETS`, `prefersReducedMotion(win)`, `stepSpring(state, dtSeconds, config)`, `createSpringValue(initialValue, config, env)`, `createSpringGroup(initialValues, config, env)`, `createGlidingPillController(options)`, `installAffectiveSurfaceDelegation(rootEl, options)`, `triggerSpringReveal(el, options)`, and `createKineticPulseController(options)`.
+- **Machined copy-bar contract (`web/morphogenesis/workspace_substrate.js`, `web/morphogenesis/workspace.css`, `web/darkmatter-ui.css`):** Exports `tokenizeCopySnippet(text, kind)` (`command | sha | path | receipt | prompt`), `copyTextWithFallback(text, env)` (async `navigator.clipboard.writeText` with read-only temporary `<textarea>` + `document.execCommand('copy')` fallback and cleanup), and `createMachinedCopyBar(options)` producing `[data-dl-copybar="<kind>"]`, `[data-dl-copybar-btn="true"]`, `[data-copied="true|false"]`, `[aria-live="polite"]` status updates, spring-morphed SVG clipboard/checkmark icons (`--dl-check-p`), and `el.dlCopyBar` programmatic API (`copy`, `reset`, `setText`, `destroy`, `isCopied`, `isRunning`).
+- **DOM & CSS surface hooks:** Gliding indicators inject `[data-dl-glide-indicator="true"]` inside `.dl-glide-host` / `.dl-glide-ready` tab containers; delegated affective surfaces toggle `[data-dl-affective-active="true"]` with `--dl-mx`, `--dl-my`, and `--dl-glow`; drawer reveals toggle `.dl-spring-revealing` while active; Classic Manifold SVG mounts transient `.dm-mf-pulses-layer` overlays that clear on settle. All existing `data-perspective-action`, `data-cmdk-action`, `data-cp-copy-snippet`, `data-ch-copy-ref`, and `data-amnion-action` selectors and transient-repository copy guards remain unchanged.
+
 ## Cross-Harness Execution Inspection (#130) & Architectural Asset Contracts
 
 - **Loopback & Remote-Scoped HTTP Route (`internal/server/cross_harness_handlers.go`, `internal/server/server.go`):** `GET/HEAD /api/v1/sessions/cross-harness` accepts `repo`, `opt_in`/`consent` (`true|false`, defaulting `false`), `rev`/`revision`, `session_id`, `harness`, `provider`, `model`, `task_id`, `q`, `account`, `limit` (`1..500`), and `offset`. Returns `darkmatter.cross_harness_sessions.v1` with `read_only: true`, `invariants` (`grants_authority: false`, `external_observations_authorize_work: false`, `raw_conversations_omitted: true`, `hidden_reasoning_omitted: true`, `activity_equals_verification: false`, `zero_secret_gate: true`, `no_always_on_collector: true`), `supported_adapters` (`pincher.observation.v1`, `amnion.projection.v1`, `decapod.ledger.v1`), separate `source_gaps` and `authority_evidence_gaps`, and bounded `sessions[]` with `stable_ref` (`dm-ref:v1:...`), `usage`, `verification`, `window`, and `spans[]`.
@@ -168,7 +174,7 @@ Inspection frames in `web/morphogenesis/workspace_substrate.js` belong to a repo
 
 ## Codebase Attestation
 
-- Repository signal fingerprint: `13b9434dd098ece72ec360716096d83b5f6e4c78a7eb6e01d0e922c0db761d44`
+- Repository signal fingerprint: `2ab67da3145f8fb0ee76f39c50ff424168061d2c4e0ee6f26c0705e9fd0cbd1f`
 - Significant implementation surfaces: `.github/` (1 files), `README.md/` (1 files), `cmd/` (3 files), `desktop/` (1 files), `go.mod/` (1 files), `go.sum/` (1 files), `internal/` (278 files), `tests/` (2 files), `web/` (75 files)
 - Refreshed from the current codebase by `decapod rpc --op specs.refresh`
 <!-- decapod:codebase-attestation:end -->

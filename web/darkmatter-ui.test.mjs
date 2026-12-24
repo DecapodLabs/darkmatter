@@ -11582,3 +11582,396 @@ test('Art direction convergence: obsidian architectural surfaces, 1px hairline b
   const plateStat = fs.statSync(new URL('./assets/obsidian-fluted-plate.jpg', import.meta.url));
   assert.ok(plateStat.size > 4096 && plateStat.size <= 100 * 1024, `obsidian plate must be optimized <= 100KB (got ${plateStat.size} bytes)`);
 });
+
+test('Experiential motion core: damped spring convergence, strictly 0Hz idle rAF termination, prefers-reduced-motion instant settle, gliding pills, affective surfaces, and bounded kinetic pulses', async () => {
+  const {
+    EXPERIENTIAL_MOTION_SCHEMA,
+    SPRING_PRESETS,
+    stepSpring,
+    createSpringValue,
+    createSpringGroup,
+    createGlidingPillController,
+    installAffectiveSurfaceDelegation,
+    triggerSpringReveal,
+    createKineticPulseController,
+  } = await import('./morphogenesis/workspace_substrate.js');
+
+  assert.equal(EXPERIENTIAL_MOTION_SCHEMA, 'darkmatter.experiential_motion.v1');
+  assert.ok(SPRING_PRESETS.tactile && SPRING_PRESETS.drawer && SPRING_PRESETS.ambient && SPRING_PRESETS.kinetic && SPRING_PRESETS.snappy);
+
+  // Deterministic fake rAF harness proving 0Hz idle termination
+  function makeRafHarness() {
+    let nowMs = 1000;
+    let nextId = 1;
+    let totalScheduled = 0;
+    const queue = new Map();
+    return {
+      now: () => nowMs,
+      requestAnimationFrame: (cb) => {
+        const id = nextId++;
+        totalScheduled += 1;
+        queue.set(id, cb);
+        return id;
+      },
+      cancelAnimationFrame: (id) => {
+        queue.delete(id);
+      },
+      pendingCount: () => queue.size,
+      totalScheduled: () => totalScheduled,
+      tick(stepMs = 16.6667) {
+        nowMs += stepMs;
+        const entries = [...queue.entries()];
+        queue.clear();
+        for (const [, cb] of entries) cb(nowMs);
+        return entries.length;
+      },
+      drain(maxFrames = 300, stepMs = 16.6667) {
+        let frames = 0;
+        while (queue.size > 0 && frames < maxFrames) {
+          this.tick(stepMs);
+          frames += 1;
+        }
+        return frames;
+      },
+    };
+  }
+
+  // 1. Pure stepSpring convergence for every preset
+  for (const [presetName, cfg] of Object.entries(SPRING_PRESETS)) {
+    let s = { value: 0, velocity: 0, target: 100, settled: false };
+    let iters = 0;
+    while (!s.settled && iters < 300) {
+      s = stepSpring(s, 1 / 60, cfg);
+      iters += 1;
+    }
+    assert.equal(s.settled, true, `preset ${presetName} must converge within 300 frames`);
+    assert.equal(s.value, 100, `preset ${presetName} must snap cleanly to exact target`);
+    assert.equal(s.velocity, 0, `preset ${presetName} must settle velocity to 0`);
+  }
+
+  // 2. createSpringValue: active rAF during motion, strictly 0Hz at rest
+  const rafA = makeRafHarness();
+  const seenA = [];
+  const sv = createSpringValue(0, SPRING_PRESETS.tactile, {
+    requestAnimationFrame: rafA.requestAnimationFrame,
+    cancelAnimationFrame: rafA.cancelAnimationFrame,
+    now: rafA.now,
+    reducedMotion: false,
+  });
+  sv.subscribe((v) => seenA.push(v));
+  assert.equal(sv.isSettled(), true);
+  assert.equal(sv.isRunning(), false);
+  assert.equal(rafA.pendingCount(), 0);
+
+  sv.setTarget(120);
+  assert.equal(sv.isRunning(), true);
+  assert.equal(rafA.pendingCount(), 1, 'spring must schedule exactly 1 rAF when active');
+  const framesToSettle = rafA.drain(240);
+  assert.ok(framesToSettle > 5 && framesToSettle < 240, `spring should animate and converge smoothly (got ${framesToSettle} frames)`);
+  assert.equal(sv.isSettled(), true);
+  assert.equal(sv.isRunning(), false, 'spring must stop rAF loop at rest (0Hz idle)');
+  assert.equal(rafA.pendingCount(), 0, 'zero pending rAF callbacks allowed after settle');
+  assert.equal(sv.get(), 120);
+  assert.equal(rafA.tick(), 0, 'advancing time at idle executes zero frames');
+  sv.destroy();
+
+  // 3. prefers-reduced-motion: reduce -> instant synchronous settle with 0 rAF frames
+  const rafRM = makeRafHarness();
+  const rmSpring = createSpringValue(10, SPRING_PRESETS.tactile, {
+    requestAnimationFrame: rafRM.requestAnimationFrame,
+    cancelAnimationFrame: rafRM.cancelAnimationFrame,
+    now: rafRM.now,
+    reducedMotion: true,
+  });
+  rmSpring.setTarget(250);
+  assert.equal(rmSpring.get(), 250);
+  assert.equal(rmSpring.getVelocity(), 0);
+  assert.equal(rmSpring.isSettled(), true);
+  assert.equal(rmSpring.isRunning(), false);
+  assert.equal(rafRM.totalScheduled(), 0, 'reduced-motion must schedule zero rAF frames');
+  rmSpring.destroy();
+
+  // 4. createSpringGroup: multi-channel shared rAF settles cleanly to 0Hz
+  const rafG = makeRafHarness();
+  const grp = createSpringGroup({ x: 0, w: 60, o: 0 }, SPRING_PRESETS.tactile, {
+    requestAnimationFrame: rafG.requestAnimationFrame,
+    cancelAnimationFrame: rafG.cancelAnimationFrame,
+    now: rafG.now,
+    reducedMotion: false,
+  });
+  grp.setTargets({ x: 140, w: 92, o: 1 });
+  assert.equal(grp.isRunning(), true);
+  assert.equal(rafG.pendingCount(), 1);
+  rafG.drain(240);
+  assert.equal(grp.isSettled(), true);
+  assert.equal(grp.isRunning(), false);
+  assert.equal(rafG.pendingCount(), 0);
+  assert.deepEqual(grp.getValues(), { x: 140, w: 92, o: 1 });
+  grp.destroy();
+
+  // 5. Gliding Spring Tab Pill Controller across DOM re-renders + 0Hz settle
+  const doc = createFakeDocument();
+  const rafP = makeRafHarness();
+  const pills = createGlidingPillController({
+    requestAnimationFrame: rafP.requestAnimationFrame,
+    cancelAnimationFrame: rafP.cancelAnimationFrame,
+    now: rafP.now,
+    reducedMotion: false,
+  });
+  const nav = doc.createElement('div');
+  nav.id = 'repr-segment';
+  nav.getBoundingClientRect = () => ({ left: 0, top: 0, width: 320, height: 34 });
+  const tabA = doc.createElement('button');
+  tabA.getBoundingClientRect = () => ({ left: 4, top: 2, width: 64, height: 30 });
+  const tabB = doc.createElement('button');
+  tabB.getBoundingClientRect = () => ({ left: 74, top: 2, width: 82, height: 30 });
+  nav.appendChild(tabA);
+  nav.appendChild(tabB);
+
+  // Initial sync snaps with zero rAF
+  assert.equal(pills.sync(nav, tabA, { scopeKey: 'repr-segment', doc }), true);
+  assert.equal(pills.isRunning(), false);
+  assert.equal(rafP.totalScheduled(), 0);
+  const indicator = nav.findAll((n) => n.getAttribute('data-dl-glide-indicator') === 'true')[0];
+  assert.ok(indicator, 'gliding pill indicator must be injected');
+  assert.equal(indicator.style['--dl-pill-x'], '4.00px');
+  assert.equal(indicator.style['--dl-pill-w'], '64.00px');
+
+  // Switching to tabB glides via damped spring and settles to 0Hz
+  assert.equal(pills.sync(nav, tabB, { scopeKey: 'repr-segment', doc }), true);
+  assert.equal(pills.isRunning(), true);
+  rafP.drain(240);
+  assert.equal(pills.isRunning(), false);
+  assert.equal(rafP.pendingCount(), 0);
+  assert.equal(indicator.style['--dl-pill-x'], '74.00px');
+  assert.equal(indicator.style['--dl-pill-w'], '82.00px');
+  pills.destroy();
+
+  // 6. Affective surface delegation + spring reveal settle cleanly to 0Hz
+  const rafAff = makeRafHarness();
+  const host = doc.createElement('div');
+  const card = doc.createElement('div');
+  card.className = 'dl-affective';
+  card.getBoundingClientRect = () => ({ left: 100, top: 50, width: 200, height: 100 });
+  card.closest = (sel) => (sel.includes('.dl-affective') ? card : null);
+  host.contains = (n) => n === card || n === host;
+  host.appendChild(card);
+  const aff = installAffectiveSurfaceDelegation(host, {
+    requestAnimationFrame: rafAff.requestAnimationFrame,
+    cancelAnimationFrame: rafAff.cancelAnimationFrame,
+    now: rafAff.now,
+    reducedMotion: false,
+  });
+  host.dispatch('pointermove', { target: card, clientX: 200, clientY: 100 });
+  assert.equal(card.getAttribute('data-dl-affective-active'), 'true');
+  rafAff.drain(240);
+  assert.equal(aff.isRunning(), false, 'pointer hover spring must settle at 0Hz');
+  host.dispatch('pointerleave', { target: host });
+  rafAff.drain(240);
+  assert.equal(aff.isRunning(), false, 'pointer leave spring must settle at 0Hz');
+  assert.equal(card.getAttribute('data-dl-affective-active'), null);
+  aff.destroy();
+
+  const rafRev = makeRafHarness();
+  const drawer = doc.createElement('aside');
+  const revCtrl = triggerSpringReveal(drawer, {
+    requestAnimationFrame: rafRev.requestAnimationFrame,
+    cancelAnimationFrame: rafRev.cancelAnimationFrame,
+    now: rafRev.now,
+    reducedMotion: false,
+  });
+  assert.equal(drawer.className.split(/\s+/).includes('dl-spring-revealing'), true);
+  rafRev.drain(240);
+  assert.equal(revCtrl.isRunning(), false);
+  assert.equal(drawer.className.split(/\s+/).includes('dl-spring-revealing'), false, 'spring reveal must clean up transient class at settle');
+
+  // 7. Kinetic causal provenance pulse controller: bounded duration -> 0Hz idle + reduced-motion zero-rAF
+  const rafK = makeRafHarness();
+  const pulseFrames = [];
+  const kCtrl = createKineticPulseController({
+    requestAnimationFrame: rafK.requestAnimationFrame,
+    cancelAnimationFrame: rafK.cancelAnimationFrame,
+    now: rafK.now,
+    reducedMotion: false,
+    durationMs: 600,
+    onFrame: (st) => pulseFrames.push(st),
+  });
+  kCtrl.trigger('comp:core');
+  assert.equal(kCtrl.isRunning(), true);
+  assert.ok(pulseFrames[0].active === true);
+  rafK.drain(120, 20);
+  assert.equal(kCtrl.isRunning(), false, 'kinetic causal pulse must cancel rAF at duration end (0Hz idle)');
+  assert.equal(rafK.pendingCount(), 0);
+  assert.equal(pulseFrames[pulseFrames.length - 1].active, false);
+  assert.equal(pulseFrames[pulseFrames.length - 1].ringAlpha, 0);
+  kCtrl.destroy();
+
+  const rafKRM = makeRafHarness();
+  const rmPulseFrames = [];
+  const kCtrlRM = createKineticPulseController({
+    requestAnimationFrame: rafKRM.requestAnimationFrame,
+    cancelAnimationFrame: rafKRM.cancelAnimationFrame,
+    now: rafKRM.now,
+    reducedMotion: true,
+    onFrame: (st) => rmPulseFrames.push(st),
+  });
+  kCtrlRM.trigger('comp:core');
+  assert.equal(rafKRM.totalScheduled(), 0, 'reduced-motion kinetic pulse must schedule zero rAF frames');
+  assert.equal(rmPulseFrames.length, 1);
+  assert.equal(rmPulseFrames[0].active, false);
+  assert.equal(rmPulseFrames[0].reducedMotion, true);
+  kCtrlRM.destroy();
+});
+
+test('Machined copy-bar component: syntax tokenization, clipboard copy, execCommand fallback, state reset, keyboard/ARIA accessibility, and Classic UI integration', async () => {
+  const {
+    tokenizeCopySnippet,
+    copyTextWithFallback,
+    createMachinedCopyBar,
+  } = await import('./morphogenesis/workspace_substrate.js');
+
+  // 1. Tokenization across command, sha, path, receipt, prompt
+  const cmdTokens = tokenizeCopySnippet('darkmatter --repo "/path/to/project" --fixture', 'command');
+  assert.equal(cmdTokens.find((t) => t.type === 'cmd')?.text, 'darkmatter');
+  assert.equal(cmdTokens.filter((t) => t.type === 'flag').length, 2);
+  assert.equal(cmdTokens.find((t) => t.type === 'string')?.text, '"/path/to/project"');
+
+  const shaTokens = tokenizeCopySnippet('3fbe52bcad6cc35d06c4618b4dd8f31823a9942e', 'sha');
+  assert.equal(shaTokens[0].type, 'sha-head');
+  assert.equal(shaTokens[0].text, '3fbe52bc');
+  assert.equal(shaTokens[1].type, 'sha-tail');
+
+  const pathTokens = tokenizeCopySnippet('web/morphogenesis/workspace_shell.js', 'path');
+  assert.equal(pathTokens[pathTokens.length - 1].type, 'leaf');
+  assert.equal(pathTokens[pathTokens.length - 1].text, 'workspace_shell.js');
+
+  const rcptTokens = tokenizeCopySnippet('dm-ref:v1:abc123def456', 'receipt');
+  assert.equal(rcptTokens[0].type, 'prefix');
+  assert.equal(rcptTokens[0].text, 'dm-ref:v1:');
+  assert.equal(rcptTokens[1].text, 'abc123def456');
+
+  // 2. Primary clipboard write + tactile Copied state + scheduled reset
+  const doc = createFakeDocument();
+  const copiedValues = [];
+  const timers = new Map();
+  let timerSeq = 1;
+  const bar = createMachinedCopyBar({
+    doc,
+    text: 'decapod auth status --format json',
+    kind: 'command',
+    label: 'CLI',
+    resetMs: 1200,
+    reducedMotion: true,
+    navigator: {
+      clipboard: {
+        writeText: async (txt) => { copiedValues.push(txt); },
+      },
+    },
+    setTimeout: (fn) => {
+      const id = timerSeq++;
+      timers.set(id, fn);
+      return id;
+    },
+    clearTimeout: (id) => { timers.delete(id); },
+  });
+
+  assert.equal(bar.getAttribute('data-dl-copybar'), 'command');
+  const sigil = bar.findAll((n) => n.className.split(/\s+/).includes('dl-copybar-sigil'))[0];
+  assert.equal(sigil.textContent, '$');
+  assert.equal(sigil.getAttribute('aria-hidden'), 'true');
+  const copyBtn = bar.findAll((n) => n.getAttribute('data-dl-copybar-btn') === 'true')[0];
+  assert.ok(copyBtn);
+  assert.equal(copyBtn.textContent, 'Copy');
+
+  const res1 = await bar.dlCopyBar.copy();
+  assert.deepEqual(res1, { ok: true, method: 'clipboard' });
+  assert.deepEqual(copiedValues, ['decapod auth status --format json'], 'must copy exact command without $ sigil');
+  assert.equal(bar.dlCopyBar.isCopied(), true);
+  assert.equal(bar.className.split(/\s+/).includes('is-copied'), true);
+  assert.equal(copyBtn.getAttribute('data-copied'), 'true');
+  assert.equal(copyBtn.textContent, 'Copied');
+  const liveStatus = bar.findAll((n) => n.getAttribute('aria-live') === 'polite')[0];
+  assert.ok(liveStatus && liveStatus.textContent.includes('Copied'));
+
+  // Fire reset timer -> returns cleanly to Copy
+  assert.equal(timers.size, 1);
+  for (const fn of [...timers.values()]) fn();
+  assert.equal(bar.dlCopyBar.isCopied(), false);
+  assert.equal(bar.className.split(/\s+/).includes('is-copied'), false);
+  assert.equal(copyBtn.getAttribute('data-copied'), 'false');
+  assert.equal(copyBtn.textContent, 'Copy');
+  bar.dlCopyBar.destroy();
+
+  // 3. Fallback to execCommand('copy') when navigator.clipboard fails or is unavailable
+  const fallbackDoc = createFakeDocument();
+  fallbackDoc.body = fallbackDoc.createElement('body');
+  let execCaptured = '';
+  fallbackDoc.execCommand = (cmd) => {
+    assert.equal(cmd, 'copy');
+    const ta = fallbackDoc.body.children.find((n) => n.tagName === 'TEXTAREA');
+    assert.ok(ta, 'fallback must append temporary textarea before execCommand');
+    execCaptured = ta.value;
+    return true;
+  };
+  const fallbackRes = await copyTextWithFallback('darkmatter --fixture', {
+    doc: fallbackDoc,
+    navigator: {
+      clipboard: {
+        writeText: async () => { throw new Error('clipboard denied'); },
+      },
+    },
+  });
+  assert.deepEqual(fallbackRes, { ok: true, method: 'execCommand' });
+  assert.equal(execCaptured, 'darkmatter --fixture');
+  assert.equal(fallbackDoc.body.children.filter((n) => n.tagName === 'TEXTAREA').length, 0, 'temporary textarea must be cleaned up after execCommand');
+
+  // 4. canCopy guard blocks copy on transient views
+  let blockedCalls = 0;
+  const guardedBar = createMachinedCopyBar({
+    doc,
+    text: '#dm=transient',
+    kind: 'receipt',
+    canCopy: () => false,
+    navigator: { clipboard: { writeText: async () => { blockedCalls += 1; } } },
+  });
+  const blockedRes = await guardedBar.dlCopyBar.copy();
+  assert.deepEqual(blockedRes, { ok: false, method: 'blocked' });
+  assert.equal(blockedCalls, 0);
+  assert.equal(guardedBar.dlCopyBar.isCopied(), false);
+  guardedBar.dlCopyBar.destroy();
+
+  // 5. Classic UI Local Setup renders machined dl-copybar snippets for --repo and --fixture
+  const uiDoc = createFakeDocument();
+  const container = uiDoc.createElement('div');
+  const handle = mountDarkmatter(container, {
+    mode: 'local',
+    initialLens: 'evolution',
+    async fetchSnapshot() {
+      return {
+        ...sampleSnapshot(),
+        source: {
+          mode: 'local',
+          freshness: 'disconnected',
+          local_state: 'no_repositories',
+          repository: '',
+          notice: 'No repositories found yet.',
+          discovery: {
+            status: 'empty',
+            summary: 'No Git repositories found in scanned root.',
+            scanned_paths: ['/tmp/example-root'],
+            issues: [],
+            recovery: {
+              explicit_repo_cmd: 'darkmatter --repo "/tmp/example-project"',
+            },
+          },
+        },
+      };
+    },
+  });
+  await handle.refresh({ force: true });
+  const copybars = container.findAll((n) => n.getAttribute('data-dl-copybar') === 'command');
+  assert.ok(copybars.length >= 2, `expected machined copybars for --repo and --fixture, got ${copybars.length}`);
+  assert.ok(copybars.some((b) => b.textContent.includes('darkmatter --repo "/tmp/example-project"')));
+  assert.ok(copybars.some((b) => b.textContent.includes('darkmatter --fixture')));
+  handle.unmount();
+});

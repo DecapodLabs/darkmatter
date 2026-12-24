@@ -1,3 +1,35 @@
+import {
+  EXPERIENTIAL_MOTION_SCHEMA,
+  SPRING_PRESETS,
+  prefersReducedMotion,
+  stepSpring,
+  createSpringValue,
+  createSpringGroup,
+  createGlidingPillController,
+  installAffectiveSurfaceDelegation,
+  triggerSpringReveal,
+  createKineticPulseController,
+  tokenizeCopySnippet,
+  copyTextWithFallback,
+  createMachinedCopyBar,
+} from './morphogenesis/workspace_substrate.js';
+
+export {
+  EXPERIENTIAL_MOTION_SCHEMA,
+  SPRING_PRESETS,
+  prefersReducedMotion,
+  stepSpring,
+  createSpringValue,
+  createSpringGroup,
+  createGlidingPillController,
+  installAffectiveSurfaceDelegation,
+  triggerSpringReveal,
+  createKineticPulseController,
+  tokenizeCopySnippet,
+  copyTextWithFallback,
+  createMachinedCopyBar,
+};
+
 export const VERSION = '4.0.0';
 export const VIRTUAL_LIST_DEFAULT_WINDOW = 60;
 export const VIRTUAL_LIST_MAX_WINDOW = 100;
@@ -4539,6 +4571,13 @@ export function mountDarkmatter(container, options = {}) {
   let horizonAssemblyOrigin = null;
   let assemblyRequestEpoch = 0;
 
+  const glidingPills = createGlidingPillController({ win, reducedMotion: () => state.reducedMotion });
+  const affectiveSurfaces = installAffectiveSurfaceDelegation(root, { win, reducedMotion: () => state.reducedMotion });
+  const manifoldPulse = createKineticPulseController({ win, reducedMotion: () => state.reducedMotion, durationMs: 1350 });
+  let lastManifoldPulseKey = '';
+  let lastInspectorRevealKey = '';
+  let inspectorRevealCtrl = null;
+
   function amnionAvailableForSource() {
     const source = state.snapshot.source;
     return state.amnionAvailable && !state.loading && !source.replayed && source.freshness !== 'disconnected'
@@ -6566,6 +6605,7 @@ export function mountDarkmatter(container, options = {}) {
 
     const nav = createEl(doc, 'nav', 'dm-lens-tabs');
     nav.setAttribute('aria-label', 'Darkmatter lenses');
+    let activeLensBtn = null;
     for (const l of LENSES) {
       const isActive = !onHorizon && state.lens === l.id;
       const btn = createEl(doc, 'button', 'dm-lens-tab' + (isActive ? ' dm-lens-tab--active' : ''), l.label);
@@ -6581,6 +6621,12 @@ export function mountDarkmatter(container, options = {}) {
         }
       });
       nav.appendChild(btn);
+      if (isActive) activeLensBtn = btn;
+    }
+    if (typeof win?.requestAnimationFrame === 'function') {
+      win.requestAnimationFrame(() => glidingPills.sync(nav, activeLensBtn, { scopeKey: 'dm-lens-tabs', doc }));
+    } else {
+      glidingPills.sync(nav, activeLensBtn, { scopeKey: 'dm-lens-tabs', doc, immediate: true });
     }
     bar.appendChild(nav);
 
@@ -6813,9 +6859,24 @@ export function mountDarkmatter(container, options = {}) {
         ? 'Choose folder to scan a different project directory, or select a checkout explicitly with --repo (read-only; nothing is initialized or uploaded).'
         : 'Choose folder in the Darkmatter Mac app (Darkmatter -> Choose Project Folder...), or launch Darkmatter with an explicit --repo directory (read-only; nothing is initialized or uploaded).',
     ));
-    setupOpts.appendChild(createEl(doc, 'code', 'dm-mono-id', discovery?.recovery?.explicit_repo_cmd || 'darkmatter --repo "/path/to/project"'));
+    const explicitRepoCmd = discovery?.recovery?.explicit_repo_cmd || 'darkmatter --repo "/path/to/project"';
+    setupOpts.appendChild(createMachinedCopyBar({
+      doc,
+      win,
+      text: explicitRepoCmd,
+      kind: 'command',
+      codeClass: 'dm-mono-id',
+      ariaLabel: `Copy command: ${explicitRepoCmd}`,
+    }));
     setupOpts.appendChild(createEl(doc, 'span', '', 'To explore sample data, launch the offline fixture.'));
-    setupOpts.appendChild(createEl(doc, 'code', 'dm-mono-id', 'darkmatter --fixture'));
+    setupOpts.appendChild(createMachinedCopyBar({
+      doc,
+      win,
+      text: 'darkmatter --fixture',
+      kind: 'command',
+      codeClass: 'dm-mono-id',
+      ariaLabel: 'Copy command: darkmatter --fixture',
+    }));
     panel.appendChild(setupOpts);
     scroll.appendChild(panel);
     workspaceNode.appendChild(scroll);
@@ -11566,10 +11627,19 @@ export function mountDarkmatter(container, options = {}) {
       rightGrp.appendChild(mb);
     }
 
-    const copyBtn = createEl(doc, 'button', 'dm-btn', 'Copy Redacted Ref (c)');
-    copyBtn.type = 'button';
-    copyBtn.setAttribute('data-ch-copy-ref', 'true');
-    rightGrp.appendChild(copyBtn);
+    const copyRefBar = createMachinedCopyBar({
+      doc,
+      win,
+      text: '',
+      displayText: 'Redacted Ref',
+      kind: 'receipt',
+      compact: true,
+      buttonLabel: 'Copy Redacted Ref (c)',
+      copiedLabel: 'Copied',
+      buttonAttrs: { 'data-ch-copy-ref': 'true' },
+      ariaLabel: 'Copy redacted cross-harness session reference',
+    });
+    rightGrp.appendChild(copyRefBar);
 
     const returnBtn = createEl(doc, 'button', 'dm-btn dm-btn--subtle', 'Return Selection (Esc)');
     returnBtn.type = 'button';
@@ -11615,6 +11685,9 @@ export function mountDarkmatter(container, options = {}) {
 
     let active = sessions.find((s) => s.session_id === state.crossHarnessSessionId) || sessions[0];
     state.crossHarnessSessionId = active.session_id;
+    if (copyRefBar?.dlCopyBar) {
+      copyRefBar.dlCopyBar.setText(active.stable_ref, active.stable_ref);
+    }
 
     const handleCopyRef = () => {
       const ref = active.stable_ref;
@@ -11622,11 +11695,13 @@ export function mountDarkmatter(container, options = {}) {
       if (typeof options.onCopyStableRef === 'function') options.onCopyStableRef(ref);
       renderWorkspaceOnly();
     };
-    copyBtn.addEventListener('click', handleCopyRef);
+    copyRefBar.dlCopyBar.button.addEventListener('click', handleCopyRef);
 
     const sessTabs = createEl(doc, 'div', 'dm-ch-session-strip');
+    let activeSessBtn = null;
     for (const s of sessions) {
-      const tb = createEl(doc, 'button', 'dm-pill-btn' + (s.session_id === active.session_id ? ' dm-pill-btn--active' : ''), `${s.harness} · ${s.model} · ${s.session_id}`);
+      const isActSess = s.session_id === active.session_id;
+      const tb = createEl(doc, 'button', 'dm-pill-btn' + (isActSess ? ' dm-pill-btn--active' : ''), `${s.harness} · ${s.model} · ${s.session_id}`);
       tb.type = 'button';
       tb.setAttribute('data-ch-session-tab', s.session_id);
       tb.addEventListener('click', () => {
@@ -11635,6 +11710,12 @@ export function mountDarkmatter(container, options = {}) {
         renderWorkspaceOnly();
       });
       sessTabs.appendChild(tb);
+      if (isActSess) activeSessBtn = tb;
+    }
+    if (typeof win?.requestAnimationFrame === 'function') {
+      win.requestAnimationFrame(() => glidingPills.sync(sessTabs, activeSessBtn, { scopeKey: 'dm-ch-session-strip', doc }));
+    } else {
+      glidingPills.sync(sessTabs, activeSessBtn, { scopeKey: 'dm-ch-session-strip', doc, immediate: true });
     }
     if (state.crossHarnessCopiedRef) {
       const copiedBadge = createEl(doc, 'span', 'dm-badge dm-badge--neutral', `Copied: ${state.crossHarnessCopiedRef}`);
@@ -16312,6 +16393,100 @@ export function mountDarkmatter(container, options = {}) {
       nodesLayer.appendChild(g);
     }
     viewport.appendChild(nodesLayer);
+
+    const pulseSelId = state.manifoldSelectedComponent || ctx.isolatedId || '';
+    const pulseLayer = createSvg(doc, 'g', { class: 'dm-mf-pulses-layer', 'aria-hidden': 'true' });
+    viewport.appendChild(pulseLayer);
+    const pulseKey = pulseSelId ? `${mf.selected_rev || ''}:${pulseSelId}` : '';
+    if (pulseKey !== lastManifoldPulseKey) {
+      lastManifoldPulseKey = pulseKey;
+      if (pulseSelId && posById.has(pulseSelId)) {
+        const focusedEdgeEls = [];
+        for (const ch of edgesLayer.children || []) {
+          if (ch.getAttribute?.('data-relationship-from') === pulseSelId || ch.getAttribute?.('data-relationship-to') === pulseSelId) {
+            focusedEdgeEls.push(ch);
+          }
+        }
+        const originPos = posById.get(pulseSelId);
+        const ringEl = createSvg(doc, 'rect', {
+          x: (originPos.x - nodeW / 2 - 4).toFixed(1),
+          y: (originPos.y - nodeH / 2 - 4).toFixed(1),
+          width: (nodeW + 8).toFixed(1),
+          height: (nodeH + 8).toFixed(1),
+          rx: 10,
+          class: 'dm-mf-pulse-ring',
+        });
+        const packetEls = [];
+        for (const edgeEl of focusedEdgeEls.slice(0, 14)) {
+          const isOut = edgeEl.getAttribute?.('data-relationship-from') === pulseSelId;
+          for (let pIdx = 0; pIdx < 2; pIdx++) {
+            const dot = createSvg(doc, 'circle', {
+              cx: originPos.x.toFixed(1),
+              cy: originPos.y.toFixed(1),
+              r: '3.2',
+              class: isOut ? 'dm-mf-pulse-dot dm-mf-pulse-dot--out' : 'dm-mf-pulse-dot dm-mf-pulse-dot--in',
+            });
+            packetEls.push({ dot, edgeEl, pIdx });
+          }
+        }
+        const updatePulseSvg = (st) => {
+          if (!pulseLayer) return;
+          if (!st.active) {
+            clearNode(pulseLayer);
+            return;
+          }
+          if (pulseLayer.children.length === 0) {
+            pulseLayer.appendChild(ringEl);
+            for (const item of packetEls) pulseLayer.appendChild(item.dot);
+          }
+          const pad = 4 + (st.ringScale - 0.85) * 14;
+          ringEl.setAttribute('x', (originPos.x - nodeW / 2 - pad).toFixed(1));
+          ringEl.setAttribute('y', (originPos.y - nodeH / 2 - pad).toFixed(1));
+          ringEl.setAttribute('width', (nodeW + pad * 2).toFixed(1));
+          ringEl.setAttribute('height', (nodeH + pad * 2).toFixed(1));
+          ringEl.setAttribute('opacity', (0.8 * st.ringAlpha).toFixed(3));
+          for (const item of packetEls) {
+            const pkt = st.packets.find((p) => p.index === item.pIdx);
+            if (!pkt) {
+              item.dot.setAttribute('opacity', '0');
+              continue;
+            }
+            let px = originPos.x;
+            let py = originPos.y;
+            if (typeof item.edgeEl.getTotalLength === 'function' && typeof item.edgeEl.getPointAtLength === 'function') {
+              try {
+                const totalLen = item.edgeEl.getTotalLength();
+                const pt = item.edgeEl.getPointAtLength(totalLen * pkt.t);
+                if (pt && Number.isFinite(pt.x) && Number.isFinite(pt.y)) {
+                  px = pt.x;
+                  py = pt.y;
+                }
+              } catch (_) {}
+            } else {
+              const fromPos = posById.get(item.edgeEl.getAttribute?.('data-relationship-from') || '');
+              const toPos = posById.get(item.edgeEl.getAttribute?.('data-relationship-to') || '');
+              if (fromPos && toPos) {
+                px = fromPos.x + (toPos.x - fromPos.x) * pkt.t;
+                py = fromPos.y + (toPos.y - fromPos.y) * pkt.t;
+              }
+            }
+            item.dot.setAttribute('cx', px.toFixed(1));
+            item.dot.setAttribute('cy', py.toFixed(1));
+            item.dot.setAttribute('opacity', (0.92 * pkt.alpha).toFixed(3));
+          }
+        };
+        const svgPulseCtrl = createKineticPulseController({
+          win,
+          reducedMotion: () => state.reducedMotion,
+          durationMs: 1350,
+          onFrame: updatePulseSvg,
+        });
+        manifoldPulse.stop();
+        svgPulseCtrl.trigger(pulseKey);
+      } else {
+        manifoldPulse.stop();
+      }
+    }
     return svg;
   }
 
@@ -18436,10 +18611,16 @@ export function mountDarkmatter(container, options = {}) {
       if (e.target === backdrop) closeInspector();
     });
 
-    const drawer = createEl(doc, 'aside', 'dm-drawer' + (isManifoldInspector ? ' dm-drawer--manifold' : ''));
+    const drawer = createEl(doc, 'aside', 'dm-drawer dl-affective' + (isManifoldInspector ? ' dm-drawer--manifold' : ''));
     drawer.setAttribute('role', 'dialog');
     drawer.setAttribute('aria-label', isManifoldInspector ? 'Architectural inspector' : 'Provenance inspector');
     drawer.setAttribute('data-drawer', isManifoldInspector ? kind : 'provenance');
+    const inspRevealKey = `${kind}:${data?.id || title || ''}`;
+    if (inspRevealKey !== lastInspectorRevealKey) {
+      lastInspectorRevealKey = inspRevealKey;
+      if (inspectorRevealCtrl) inspectorRevealCtrl.destroy();
+      inspectorRevealCtrl = triggerSpringReveal(drawer, { win, reducedMotion: () => state.reducedMotion, fromY: 10, fromScale: 0.994 });
+    }
 
     const head = createEl(doc, 'div', 'dm-drawer-head');
     const headLeft = createEl(doc, 'div', 'dm-subbar-group');
@@ -18566,7 +18747,30 @@ export function mountDarkmatter(container, options = {}) {
             }
             return Array.isArray(val) ? val.join(', ') : String(val);
           };
-          kv.appendChild(createEl(doc, 'div', 'dm-kv-val', formatVal(k, v)));
+          const formattedVal = formatVal(k, v);
+          const copyKind = (k === 'commit_sha' || k === 'head_sha' || k === 'candidate_sha' || k === 'revision_sha' || k === 'rev' || k === 'sha')
+            ? 'sha'
+            : (k === 'branch' || k === 'worktree_path' || k === 'worktree_id' || k === 'path')
+              ? 'path'
+              : (k === 'receipt_id' || k === 'stable_ref')
+                ? 'receipt'
+                : (k === 'command' || k === 'cli_handoff')
+                  ? 'command'
+                  : '';
+          if (copyKind && formattedVal && !Array.isArray(v)) {
+            const valWrap = createEl(doc, 'div', 'dm-kv-val');
+            valWrap.appendChild(createMachinedCopyBar({
+              doc,
+              win,
+              text: formattedVal,
+              kind: copyKind,
+              compact: true,
+              ariaLabel: `Copy ${formatFieldLabel(k)}: ${formattedVal}`,
+            }));
+            kv.appendChild(valWrap);
+          } else {
+            kv.appendChild(createEl(doc, 'div', 'dm-kv-val', formattedVal));
+          }
         }
         if (kv.children.length > 0) body.appendChild(kv);
 
@@ -19025,17 +19229,24 @@ export function mountDarkmatter(container, options = {}) {
     });
     modeBar.appendChild(localModeBtn);
     modeBar.appendChild(fleetModeBtn);
+    if (typeof win?.requestAnimationFrame === 'function') {
+      win.requestAnimationFrame(() => glidingPills.sync(modeBar, state.cloudFleetActive ? fleetModeBtn : localModeBtn, { scopeKey: 'dm-pro-mode-bar', doc }));
+    } else {
+      glidingPills.sync(modeBar, state.cloudFleetActive ? fleetModeBtn : localModeBtn, { scopeKey: 'dm-pro-mode-bar', doc, immediate: true });
+    }
     card.appendChild(modeBar);
     card.appendChild(createEl(doc, 'div', 'dm-pro-boundary-note', 'Switching view changes observation only. Local repositories remain local-only until you explicitly enroll and enable Darkmatter Pro.'));
 
 
     const tabRow = createEl(doc, 'div', 'dm-pro-tabs');
+    let activeProTabBtn = null;
     for (const t of [
       { id: 'upgrade', label: '1. Sign up & Connect' },
       { id: 'repos', label: '2. Repositories' },
       { id: 'users', label: '3. Team & Users' },
     ]) {
-      const tb = createEl(doc, 'button', 'dm-pill-btn' + (state.cloudModalTab === t.id ? ' dm-pill-btn--active' : ''), t.label);
+      const isActProTab = state.cloudModalTab === t.id;
+      const tb = createEl(doc, 'button', 'dm-pill-btn' + (isActProTab ? ' dm-pill-btn--active' : ''), t.label);
       tb.type = 'button';
       tb.setAttribute('data-cloud-tab', t.id);
       tb.addEventListener('click', () => {
@@ -19043,6 +19254,12 @@ export function mountDarkmatter(container, options = {}) {
         render();
       });
       tabRow.appendChild(tb);
+      if (isActProTab) activeProTabBtn = tb;
+    }
+    if (typeof win?.requestAnimationFrame === 'function') {
+      win.requestAnimationFrame(() => glidingPills.sync(tabRow, activeProTabBtn, { scopeKey: 'dm-pro-tabs', doc }));
+    } else {
+      glidingPills.sync(tabRow, activeProTabBtn, { scopeKey: 'dm-pro-tabs', doc, immediate: true });
     }
     card.appendChild(tabRow);
 
@@ -19473,6 +19690,13 @@ export function mountDarkmatter(container, options = {}) {
     },
     unmount() {
       state.unmounted = true;
+      glidingPills.destroy();
+      affectiveSurfaces.destroy();
+      manifoldPulse.destroy();
+      if (inspectorRevealCtrl) {
+        try { inspectorRevealCtrl.destroy(); } catch (_) {}
+        inspectorRevealCtrl = null;
+      }
       unsubscribeSnapshot();
       cancelInFlight();
       if (state.constellationAbortCtrl) {
@@ -19520,5 +19744,18 @@ if (typeof globalThis !== 'undefined') {
     classifySemanticStatus,
     createSemanticBadge,
     renderStatePanel,
+    EXPERIENTIAL_MOTION_SCHEMA,
+    SPRING_PRESETS,
+    prefersReducedMotion,
+    stepSpring,
+    createSpringValue,
+    createSpringGroup,
+    createGlidingPillController,
+    installAffectiveSurfaceDelegation,
+    triggerSpringReveal,
+    createKineticPulseController,
+    tokenizeCopySnippet,
+    copyTextWithFallback,
+    createMachinedCopyBar,
   };
 }

@@ -1,3 +1,4 @@
+import { copyTextWithFallback } from './workspace_substrate.js';
 import {
   CAPSULE_CAPTION_SCHEMA,
   EPISTEMIC_TIER_GRAMMAR,
@@ -4603,9 +4604,7 @@ export function mountSuperstructure({ rootEl, adapter, initialOptions = {} } = {
       const copyBtn = el('button', 'dm-tiny-btn dm-rr-interpret-btn', 'Copy JSON');
       copyBtn.type = 'button';
       copyBtn.addEventListener('click', () => {
-        if (win?.navigator?.clipboard?.writeText) {
-          win.navigator.clipboard.writeText(ta.value).catch(() => {});
-        }
+        void copyTextWithFallback(ta.value, { doc, win });
         statusLine.textContent = 'Copied portable JSON bundle to clipboard.';
       });
       btnRow.appendChild(copyBtn);
@@ -5542,9 +5541,7 @@ export function mountSuperstructure({ rootEl, adapter, initialOptions = {} } = {
   addListener(rrCopyRefBtn, 'click', () => {
     syncUrlHash();
     const ref = win?.location?.href || '';
-    if (win?.navigator?.clipboard?.writeText && ref) {
-      win.navigator.clipboard.writeText(ref).catch(() => {});
-    }
+    if (ref) void copyTextWithFallback(ref, { doc, win });
     setRibbonStatus(`Copied reproducible reference: ${win?.location?.hash || ref}`);
   });
   addListener(rrInterpretBtn, 'click', () => openDrawer('amnion'));
