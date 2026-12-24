@@ -1660,7 +1660,7 @@ func ReadWorkspaceDiffPageWithParent(ctx context.Context, repoRoot, sha, parentS
 			}
 		}
 		if matchedParent == "" {
-			return WorkspaceDiffResponse{}, ErrWorkspaceUnprocessable
+			return WorkspaceDiffResponse{}, ErrWorkspaceNotFound
 		}
 		result.ParentSHA = matchedParent
 		if len(parents) > 0 && matchedParent == parents[0] {

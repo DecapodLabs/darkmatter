@@ -121,12 +121,12 @@ func TestSourceDiagnostics135_LocalAndHostedReplayMatrix(t *testing.T) {
 
 	rec = httptest.NewRecorder()
 	localHandler.ServeHTTP(rec, localRequest(http.MethodGet, "/api/codebase/v1/diff?sha="+headSHA+"&parent="+missingSHA, nil))
-	if rec.Code != http.StatusUnprocessableEntity {
-		t.Fatalf("diff with non-parent SHA expected 422, got %d: %s", rec.Code, rec.Body.String())
+	if rec.Code != http.StatusNotFound {
+		t.Fatalf("diff with non-parent SHA expected 404, got %d: %s", rec.Code, rec.Body.String())
 	}
-	env422Diff := decodeSourceDiagError(t, rec)
-	if env422Diff.Diagnostic.Classification != sourceClassInvalidInput || env422Diff.Diagnostic.Retryable || env422Diff.Diagnostic.RequestClass != "revision_compare" || env422Diff.Diagnostic.HTTPStatus != 422 {
-		t.Fatalf("unexpected 422 diff diagnostic: %+v", env422Diff.Diagnostic)
+	env404Diff := decodeSourceDiagError(t, rec)
+	if env404Diff.Diagnostic.Classification != sourceClassNotFound || env404Diff.Diagnostic.Retryable || env404Diff.Diagnostic.RequestClass != "revision_compare" || env404Diff.Diagnostic.HTTPStatus != 404 {
+		t.Fatalf("unexpected 404 diff diagnostic: %+v", env404Diff.Diagnostic)
 	}
 
 	// 4. Timeout (context.DeadlineExceeded -> 504 unavailable, retryable=true)

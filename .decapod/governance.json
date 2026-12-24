@@ -90,6 +90,15 @@
         "internal/server/source_diagnostics_135_test.go",
         "web/darkmatter-ui.test.mjs"
       ]
+    },
+    {
+      "id": "cp_135_source_diagnostics_fix",
+      "summary": "Preserve ErrWorkspaceNotFound for non-parent diff while keeping 422 for blob-as-tree (#135)",
+      "input_digest": "sha256:cffd26eafb1cb9adac7de9380c4e8c75585ff546da4233bd346a5043b55f33a2",
+      "proof_refs": [
+        "internal/manifold/source_context_17_18_test.go",
+        "internal/server/source_diagnostics_135_test.go"
+      ]
     }
   ],
   "intents": {
@@ -133,33 +142,33 @@
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/ARCHITECTURE.md",
-          "reason": "Documented #135 redacted diagnostic envelope, semantic 422, bounded retries, scope tokens, and stale preservation.",
-          "reviewed_code_fingerprint": "19fda6a82c7a7db13c9b26262a3b7ab401a0f76cc30f49be8e56c6afb63a5adf",
-          "reviewed_diff_fingerprint": "c3e74064b22ec0587d6e3b7a7b75ae7d5839aeffdbc936b14f849e14867ef697",
-          "spec_material_hash": "fbbf8d9b6ebbb74a91838bcb3bd3e5a93956e8db39b012b7ded35a0f358e861f"
+          "reason": "Updated #135 architecture spec to reflect 422 on blob-as-tree and 404 on non-parent diff.",
+          "reviewed_code_fingerprint": "569bb019e66c7d51e0d7f73be74f6776b8fdd8a6bbf21da89823b68dc67cc9c8",
+          "reviewed_diff_fingerprint": "9dad56a96567927ed33222aad765011a6c7f4f2a4346471a87880f6f67ce3624",
+          "spec_material_hash": "40cab419e08e9ffe535d618c5577be7594f22e212c7808af092b0882389fbddf"
         },
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/INTERFACES.md",
-          "reason": "Documented #135 X-Darkmatter-Correlation-Id diagnostic envelope, JS exports, and planar DOM contracts.",
-          "reviewed_code_fingerprint": "19fda6a82c7a7db13c9b26262a3b7ab401a0f76cc30f49be8e56c6afb63a5adf",
-          "reviewed_diff_fingerprint": "c3e74064b22ec0587d6e3b7a7b75ae7d5839aeffdbc936b14f849e14867ef697",
+          "reason": "Confirmed #135 interface contract against updated tests.",
+          "reviewed_code_fingerprint": "569bb019e66c7d51e0d7f73be74f6776b8fdd8a6bbf21da89823b68dc67cc9c8",
+          "reviewed_diff_fingerprint": "9dad56a96567927ed33222aad765011a6c7f4f2a4346471a87880f6f67ce3624",
           "spec_material_hash": "25b986ccb1f80f89b3992d85e9cbfcf371d24ec9b1851029a04068b8e954b01f"
         },
         {
           "disposition": "unchanged_with_reason",
           "path": ".decapod/managed/specs/OPERATIONS.md",
           "reason": "No deployment topology or operational runbook changes required for #135.",
-          "reviewed_code_fingerprint": "19fda6a82c7a7db13c9b26262a3b7ab401a0f76cc30f49be8e56c6afb63a5adf",
-          "reviewed_diff_fingerprint": "c3e74064b22ec0587d6e3b7a7b75ae7d5839aeffdbc936b14f849e14867ef697",
+          "reviewed_code_fingerprint": "569bb019e66c7d51e0d7f73be74f6776b8fdd8a6bbf21da89823b68dc67cc9c8",
+          "reviewed_diff_fingerprint": "9dad56a96567927ed33222aad765011a6c7f4f2a4346471a87880f6f67ce3624",
           "spec_material_hash": "df81dae655d19662bc02b6dc04109dd80dd7d1f8f55b3f0601e3bd620c52a093"
         },
         {
           "disposition": "unchanged_with_reason",
           "path": ".decapod/managed/specs/SECURITY.md",
-          "reason": "Hosted 401/403 existence redaction upholds existing zero-leakage security model without changing security boundaries.",
-          "reviewed_code_fingerprint": "19fda6a82c7a7db13c9b26262a3b7ab401a0f76cc30f49be8e56c6afb63a5adf",
-          "reviewed_diff_fingerprint": "c3e74064b22ec0587d6e3b7a7b75ae7d5839aeffdbc936b14f849e14867ef697",
+          "reason": "Hosted 401/403 existence redaction upholds existing zero-leakage security model.",
+          "reviewed_code_fingerprint": "569bb019e66c7d51e0d7f73be74f6776b8fdd8a6bbf21da89823b68dc67cc9c8",
+          "reviewed_diff_fingerprint": "9dad56a96567927ed33222aad765011a6c7f4f2a4346471a87880f6f67ce3624",
           "spec_material_hash": "3f91528eba11494eb37696b9be10b123622056bf688d08335a5b2f007785ccf0"
         }
       ],
@@ -171,7 +180,7 @@
       ],
       "unknowns": [],
       "unresolved_contradictions": [],
-      "updated_at": "1798139778Z"
+      "updated_at": "1798140368Z"
     },
     "trajectory": {
       "active_boundaries": [
