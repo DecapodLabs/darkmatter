@@ -257,6 +257,17 @@
       "id": "local-team-sharing-main-e428cfe-reconcile",
       "summary": "Reconcile PR #26 (#25) with origin/main (e428cfe / PR #148 README update)",
       "input_digest": "sha256:df69a52526c202c202b573e612505c85dd0fc9970c6b701a6e85a15f11c3064e"
+    },
+    {
+      "id": "local-team-sharing-main-e428cfe-reviews",
+      "summary": "Bind canonical living spec reviews against origin/main (e428cfe) for #25",
+      "input_digest": "sha256:bf7668183300da176d2499fe896af162c1e555da5def9b58fe570962efe6f790",
+      "proof_refs": [
+        "web/morphogenesis/local_team_sharing.test.mjs",
+        "web/morphogenesis/renderer_bfcache.test.mjs",
+        "web/morphogenesis/workspace_observer_access_58_23.test.mjs",
+        "web/morphogenesis/workspace_webgl_fallback.test.mjs"
+      ]
     }
   ],
   "intents": {
@@ -304,33 +315,33 @@
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/ARCHITECTURE.md",
-          "reason": "Preserved #139/#127 briefing and execution layer architecture alongside #25 local team sharing disclosure, single visible workspace banner trigger, and BFCache lifecycle.",
-          "reviewed_code_fingerprint": "c93f1168c0bbf07b46bef16b126eb9a09ecc22631ef93d203cbf04b1dcb7e7fd",
-          "reviewed_diff_fingerprint": "e13a6f9d5bf8671866a72260fd1f972b73baf096a643f0b2f50e3c9653303728",
+          "reason": "Reconciled with origin/main e428cfe README update; #25 local workspace sharing architecture and single-trigger lifecycle unchanged.",
+          "reviewed_code_fingerprint": "2ad800b7272b85def4ac8c5f8fda0ff56939ac58bd01719f21f31f2b159a34ac",
+          "reviewed_diff_fingerprint": "c88a3022d4157e6e390f61527995032dca9759707cfda7a8b9927999e0c3695b",
           "spec_material_hash": "e74fc0877890237a10b5fa588f323db885b7534c4518c5fc7d3e43be371b8026"
         },
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/INTERFACES.md",
-          "reason": "Preserved #139/#127 interfaces alongside #25 getTeamSharingInformationURL, createLocalTeamSharing, evaluateLocalTeamSharingBanner, and host menu composition.",
-          "reviewed_code_fingerprint": "c93f1168c0bbf07b46bef16b126eb9a09ecc22631ef93d203cbf04b1dcb7e7fd",
-          "reviewed_diff_fingerprint": "e13a6f9d5bf8671866a72260fd1f972b73baf096a643f0b2f50e3c9653303728",
+          "reason": "Reconciled with origin/main e428cfe README update; #25 interfaces and tests unchanged.",
+          "reviewed_code_fingerprint": "2ad800b7272b85def4ac8c5f8fda0ff56939ac58bd01719f21f31f2b159a34ac",
+          "reviewed_diff_fingerprint": "c88a3022d4157e6e390f61527995032dca9759707cfda7a8b9927999e0c3695b",
           "spec_material_hash": "1cd9382cfdab1f5336aa552dc9ad54f92464755d2ef42703bab4cde51d08ec2e"
         },
         {
           "disposition": "unchanged_with_reason",
           "path": ".decapod/managed/specs/OPERATIONS.md",
-          "reason": "Preserved #139/#127 operational documentation unchanged; #25 local binary and live destination were verified separately.",
-          "reviewed_code_fingerprint": "c93f1168c0bbf07b46bef16b126eb9a09ecc22631ef93d203cbf04b1dcb7e7fd",
-          "reviewed_diff_fingerprint": "e13a6f9d5bf8671866a72260fd1f972b73baf096a643f0b2f50e3c9653303728",
+          "reason": "Operational behavior unchanged after e428cfe README merge; local binary and live destination verified separately.",
+          "reviewed_code_fingerprint": "2ad800b7272b85def4ac8c5f8fda0ff56939ac58bd01719f21f31f2b159a34ac",
+          "reviewed_diff_fingerprint": "c88a3022d4157e6e390f61527995032dca9759707cfda7a8b9927999e0c3695b",
           "spec_material_hash": "6f89d684a8d3b192c65c7376a33952dc5dd98ccbfd697699187007c2483e0203"
         },
         {
           "disposition": "unchanged_with_reason",
           "path": ".decapod/managed/specs/SECURITY.md",
-          "reason": "Preserved #139/#127 security boundaries unchanged alongside #25 loopback policy gating and feature-only outbound URL.",
-          "reviewed_code_fingerprint": "c93f1168c0bbf07b46bef16b126eb9a09ecc22631ef93d203cbf04b1dcb7e7fd",
-          "reviewed_diff_fingerprint": "e13a6f9d5bf8671866a72260fd1f972b73baf096a643f0b2f50e3c9653303728",
+          "reason": "Security and loopback policy boundaries unchanged after e428cfe README merge.",
+          "reviewed_code_fingerprint": "2ad800b7272b85def4ac8c5f8fda0ff56939ac58bd01719f21f31f2b159a34ac",
+          "reviewed_diff_fingerprint": "c88a3022d4157e6e390f61527995032dca9759707cfda7a8b9927999e0c3695b",
           "spec_material_hash": "16c3cf5fa15691ef253119bfbebd057a87b2cf48b2a19ca9b4bfb43f43fbf7e8"
         }
       ],
@@ -342,7 +353,7 @@
       ],
       "unknowns": [],
       "unresolved_contradictions": [],
-      "updated_at": "1798150743Z"
+      "updated_at": "1798151421Z"
     },
     "trajectory": {
       "active_boundaries": [
