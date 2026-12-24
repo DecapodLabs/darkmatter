@@ -1,5 +1,20 @@
 # Interfaces
 
+## Return-to-Work Briefing, Automation Proxy & Runtime Execution Layer Contracts (#139, #127)
+
+- **Return-to-Work Briefing HTTP, CLI & TUI Interfaces (`internal/scene/briefing.go`, `internal/server/scene_handlers.go`, `cmd/darkmatter/query.go`, `internal/tui/projection.go`):**
+  - `GET/HEAD /api/scene/v1/return-to-work-briefing` (behind `ZeroSecretGate` and `RemoteViewAuthorizer`) accepts `repo`, `since_seq`, `since_revision`, `baseline_ref`, and `window_id`, returning `darkmatter.return_to_work_briefing.v1` with `read_only: true`, `grants_authority: false`, `derived_from_conversation_summary: false`, `execution_state` (`running | idle | unknown`), `cursor`, `window_state`, `deduplication`, `summary`, `resources`, and separated buckets (`waiting_for_authority`, `typed_external_prerequisites`, `changed_material_scope`, `unresolved_obligations`, `attempted_failed_checks`, `stale_proof`, `agent_reported_done`, `independently_qualified`, `published`, `active_work`, `missing_coverage`).
+  - `darkmatter query --view briefing [--since-seq N] [--since-revision REV] [--baseline-ref REF] [--window-id ID]` embeds `briefing` in `darkmatter.local_query.v1` strictly read-only.
+  - `darkmatter tui` adds view `7` (`--view briefing` / `ViewBriefing`) projecting `scene.BuildReturnToWorkBriefing`.
+  - `WorkspaceJournalSnapshot` (`internal/workstation/journal.go`) adds optional `pinned_briefing_cursor` (`since_seq`, `since_revision`, `baseline_ref`, `window_id`, `pinned_at`, `grants_authority: false`).
+- **Automation Control Proxy HTTP & Web Adapter Interfaces (`internal/amnionbridge/automation.go`, `web/morphogenesis/{local_http_adapter,preview_adapter}.js`, `web/darkmatter-ui.js`):**
+  - Loopback + `X-Amnion-Token` routes: `GET/POST /api/amnion/v1/automation/rules`, `POST /api/amnion/v1/automation/preview` (dry-run zero dispatch/write/cost), `POST /api/amnion/v1/automation/rules/{ruleId}/{enable|pause|resume|cancel}`, `GET /api/amnion/v1/automation/occurrences`, and `POST /api/amnion/v1/automation/prerequisites/resolve`. Upstream absence fails closed with `501 unsupported` or `503 unavailable` (`local_scheduler_created: false`, `local_task_store_created: false`).
+  - `local_http_adapter.js` and allowlist-safe `preview_adapter.js` expose `fetchReturnToWorkBriefing`, `fetchAutomationRules`, `previewAutomationRule`, `controlAutomationRule`, `fetchAutomationOccurrences`, and `resolveScopedPrerequisite`.
+  - `web/darkmatter-ui.js` exports `RETURN_TO_WORK_BRIEFING_SCHEMA`, `ATTENTION_STATE_META`, `createAttentionStateBadge`, and `projectReturnToWorkBriefingFromSnapshot`, mounting `[data-action="briefing-toggle"]`, `[data-drawer="briefing"]`, `[data-attention-state]`, `[data-briefing-automation="true"]`, and `[data-automation-action="preview|pause|resume|cancel"]`.
+- **Runtime Adapter Admission & Execution Layer Interfaces (`internal/workstation/{runtime_adapters,execution_layers,workload}.go`, `internal/server/workstation_handlers.go`):**
+  - `GET /api/v1/workstation/runtime-adapters` returns `darkmatter.runtime_adapters.v1` enriched with live probe fields (`probe_status`, `probe_detail`, `probe_duration_ms`, `rootless`, `daemon_reachable`, `linux_vm_provider`, `linux_vm_accounted`, `supported_capabilities`, `unsupported_reasons`), `layer_diagnostics` (`darkmatter.execution_layer.v1`), `admission_policy: "fail_closed_no_downgrade"`, and `fallback_to_weaker: false`.
+  - `POST /api/v1/workstation/workloads` enforces `EvaluateAdapterAdmission`, returning `403 isolation_boundary_denied` (`fallback_occurred: false`) when a requested stronger profile is unavailable; `DELETE /api/v1/workstation/workloads/{id}` and `POST /api/v1/workstation/workloads/{id}/revoke` return `cleanup_verified` and `workload.cleanup_report`.
+
 ## Wave 1 CLI Query, Diff Continuation, Lantern Replay & Release Parity Contracts (#112, #20, #2, #8, #9)
 
 - **`darkmatter query` CLI contract (`cmd/darkmatter/query.go`, `docs/cli-and-troubleshooting.md`):** Accepts `--repo <path>` or `--fixture`, `--rev <sha>`, `--view summary|components|dependencies|governance|proofs|all`, `--component <id>`, `--limit 1..200`, `--require-session`, and `--session-file <path>`. Emits `darkmatter.local_query.v1` JSON (`read_only: true`, `source_mode`, `fixture`, `repository`, `revision`, `session`, `evidence: { status: missing|incomplete|complete, ... }`, `bounds`, and requested collections) strictly on `stdout`, diagnostics strictly on `stderr`, and exit codes `0` (ok), `1` (read error), `2` (invalid input), `3` (ambiguous revision), `4` (not found), `5` (unauthenticated).
@@ -223,8 +238,8 @@ Inspection frames in `web/morphogenesis/workspace_substrate.js` belong to a repo
 
 ## Codebase Attestation
 
-- Repository signal fingerprint: `00c724abf4ea2309c05b0498560c2f1a0472dc5d8f50217047e7fe44b6c314d4`
-- Significant implementation surfaces: `.github/` (1 files), `README.md/` (1 files), `cmd/` (5 files), `desktop/` (1 files), `go.mod/` (1 files), `go.sum/` (1 files), `internal/` (298 files), `scripts/` (1 files), `tests/` (2 files), `web/` (88 files)
+- Repository signal fingerprint: `c3133619469ee40d599e7d7d2a8f43d965e0b4933a297f125a77aa2cc4c70b1f`
+- Significant implementation surfaces: `.github/` (1 files), `README.md/` (1 files), `cmd/` (5 files), `desktop/` (1 files), `go.mod/` (1 files), `go.sum/` (1 files), `internal/` (304 files), `scripts/` (1 files), `tests/` (2 files), `web/` (88 files)
 - Refreshed from the current codebase by `decapod rpc --op specs.refresh`
 <!-- decapod:codebase-attestation:end -->
 

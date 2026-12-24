@@ -1,5 +1,11 @@
 # Intent
 
+## Bounded Unattended Return-to-Work Briefing, Automation Control Proxy & Immutable Execution Layers (#139, #127)
+
+- **Return-to-Work Briefing & Exception-Driven Attention (#139):** Provides an optional, compact, inspectable return-to-work briefing (`darkmatter.return_to_work_briefing.v1` in `internal/scene/briefing.go`) anchored to a pinned prior observation cursor (`since_seq`, `since_revision`, `baseline_ref`, `window_id`, optionally persisted across restart via `PinnedBriefingCursor` with `GrantsAuthority: false` in `internal/workstation/journal.go` without duplicating event ledgers). Composes canonical Decapod/Darkmatter evidence (supervisory reentry, SQLite snapshot, scene coverage, cross-harness resource summaries, optional Amnion `#49` notifications, and optional Clack `#149` window/stop state — strictly rejecting conversation summaries), pre-filters by principal scope before aggregating (failing closed with zero leakage on revoked principals), deduplicates notifications by canonical key across restarts, and keeps `running | idle | unknown`, `typed_external_prerequisite`, `waiting_for_authority`, `agent_reported_done`, `independently_qualified`, `published`, `attempted_failed_checks`, `stale_proof`, `changed_material_scope`, `unresolved_obligations`, and `missing_coverage` explicitly separated across HTTP (`GET /api/scene/v1/return-to-work-briefing`), CLI (`darkmatter query --view briefing`), TUI (`Briefing` view), and the collapsed-by-default Classic UI drawer (`web/darkmatter-ui.js`). Never implies a mandatory morning ritual, never treats small changes or green checks as safe completion, and never mints authority.
+- **Thin Fail-Closed Automation Control Proxy (#139):** Exposes `/api/amnion/v1/automation/*` (`internal/amnionbridge/automation.go`, `internal/amnionbridge/bridge.go`) as a thin schema validator and upstream proxy to Clack (`#149`) and Amnion (`#49`) with zero local scheduler, zero second durable task store, zero always-running model, and zero implicit authority. Validates versioned scoped rules (`github_issue`, `recurring_schedule`, `synthetic_ci_incident`), evaluates zero-dispatch/zero-write/zero-cost dry-run previews (`POST /api/amnion/v1/automation/preview`), proxies `enable`/`pause`/`resume`/`cancel` and separated occurrence readback (failing closed as `unsupported`/`unavailable` when upstream routes are absent), distinguishes UI closure from host shutdown catch-up, and enforces scoped prerequisite resolution that resolves only the exact scoped prerequisite while rejecting wrong, stale, duplicated, scope-drifted, revision-drifted, or blanket-authority replies.
+- **Host/OCI/Remote Execution Adapters & Cold-vs-Warm Immutable Layers (#127):** Enhances `InventoryRuntimeAdapters()` (`internal/workstation/runtime_adapters.go`) with bounded live capability probes, rootless/daemon/Linux-VM honesty on macOS (`requires_linux_vm_on_macos: true`, `linux_vm_accounted: true`), and explicit authorized remote Kubernetes verification (`auto_cluster_provisioning: false`), failing closed on denied isolation boundaries (`POST /api/v1/workstation/workloads`) with zero silent downgrade to `host_process`. Adds content-addressed immutable baseline layers (`internal/workstation/execution_layers.go`: `LayerSpec` pinning `base_revision`, tool versions, SHA-256 digest, and TTL) paired with fresh per-attempt mutable git worktrees and fresh scoped authority (`PrepareAttempt` / `CleanupAttempt`), strictly prohibiting inheritance of live credentials, agent conversations, mutable `.decapod/` custody, running process state, or concurrent non-disposable external targets, and qualifies measured cold-vs-warm overhead in `docs/runtime-adapters-qualification.md`.
+
 ## Wave 1 Reliability, Packaging Parity, Offline CLI Query & Reproducible Fixtures (#112, #20, #2, #8, #9)
 
 - **Homebrew packaging parity & archive verification (#112):** `scripts/build-release.sh` supports standalone `--verify-archive <tarball> [--manifest <path>]` verification alongside `darwin/arm64` packaging of `darkmatter`, `Darkmatter.app/`, `THIRD_PARTY_NOTICES.md`, `LICENSE`, `SHA256SUMS`, and `release-manifest.json` (`darkmatter.release.v1` enriched with `homebrew_formula_parity`, `qualified_surfaces`, `lifecycle`, and `tar_list_sha256`), failing closed on missing Homebrew entries, SHA mismatches, or unqualified external terminal/browser binaries.
@@ -156,7 +162,7 @@ Transitions `web/darkmatter-ui.test.mjs` to admit the unified `Enable Darkmatter
 
 ## Codebase Contract Snapshot
 
-- Tracked significant codebase files: 399 across `.github/` (1), `README.md/` (1), `cmd/` (5), `desktop/` (1), `go.mod/` (1), `go.sum/` (1), `internal/` (298), `scripts/` (1), `tests/` (2), `web/` (88)
+- Tracked significant codebase files: 405 across `.github/` (1), `README.md/` (1), `cmd/` (5), `desktop/` (1), `go.mod/` (1), `go.sum/` (1), `internal/` (304), `scripts/` (1), `tests/` (2), `web/` (88)
 - Core modules: 0 | Workflows: 1 | Integration targets: 0
 <!-- decapod:codebase-contract:end -->
 
@@ -164,8 +170,8 @@ Transitions `web/darkmatter-ui.test.mjs` to admit the unified `Enable Darkmatter
 
 ## Codebase Attestation
 
-- Repository signal fingerprint: `00c724abf4ea2309c05b0498560c2f1a0472dc5d8f50217047e7fe44b6c314d4`
-- Significant implementation surfaces: `.github/` (1 files), `README.md/` (1 files), `cmd/` (5 files), `desktop/` (1 files), `go.mod/` (1 files), `go.sum/` (1 files), `internal/` (298 files), `scripts/` (1 files), `tests/` (2 files), `web/` (88 files)
+- Repository signal fingerprint: `c3133619469ee40d599e7d7d2a8f43d965e0b4933a297f125a77aa2cc4c70b1f`
+- Significant implementation surfaces: `.github/` (1 files), `README.md/` (1 files), `cmd/` (5 files), `desktop/` (1 files), `go.mod/` (1 files), `go.sum/` (1 files), `internal/` (304 files), `scripts/` (1 files), `tests/` (2 files), `web/` (88 files)
 - Refreshed from the current codebase by `decapod rpc --op specs.refresh`
 <!-- decapod:codebase-attestation:end -->
 

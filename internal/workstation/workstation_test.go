@@ -48,12 +48,20 @@ func TestWorkspaceJournalContinuityRebootAndAccountIsolation120(t *testing.T) {
 		t.Fatalf("create live PTY: %v", err)
 	}
 
+	seqVal := uint64(88)
 	saved, err := store.Save(WorkspaceJournalSnapshot{
 		Scope:            scopeA,
 		SelectedRepoID:   "alpha",
 		SelectedRevision: "deadbeef1234",
 		LayoutMode:       "split-horizontal",
 		SplitRatio:       0.6,
+		PinnedBriefingCursor: &PinnedBriefingCursor{
+			SinceSeq:        &seqVal,
+			SinceRevision:   "11112222",
+			BaselineRef:     "baseline:overnight",
+			WindowID:        "win-overnight-01",
+			GrantsAuthority: true, // MUST be forced false!
+		},
 		Terminals: []PersistedTerminalMeta{
 			{
 				SessionID:        liveSess.Info(false).SessionID,
@@ -83,6 +91,9 @@ func TestWorkspaceJournalContinuityRebootAndAccountIsolation120(t *testing.T) {
 	}
 	if saved.Terminals[0].TranscriptStored {
 		t.Fatal("raw terminal transcripts must never be persisted by default")
+	}
+	if saved.PinnedBriefingCursor == nil || saved.PinnedBriefingCursor.GrantsAuthority || saved.PinnedBriefingCursor.WindowID != "win-overnight-01" || *saved.PinnedBriefingCursor.SinceSeq != 88 {
+		t.Fatalf("expected sanitized PinnedBriefingCursor with GrantsAuthority=false, got %+v", saved.PinnedBriefingCursor)
 	}
 	if len(saved.BrowserTabs) != 1 || strings.Contains(saved.BrowserTabs[0].URL, "secret123") {
 		t.Fatalf("expected sanitized single https browser tab without query/fragment, got %+v", saved.BrowserTabs)

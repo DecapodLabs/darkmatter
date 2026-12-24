@@ -306,6 +306,7 @@ func TestKeyboardNavigationAllSixViewsInspectorAndRefresh(t *testing.T) {
 		{tui.KeyView4, tui.ViewBlockers, "Blockers & Attention"},
 		{tui.KeyView5, tui.ViewSpecs, "Specs & Obligations"},
 		{tui.KeyView6, tui.ViewProofs, "Proofs"},
+		{tui.KeyView7, tui.ViewBriefing, "Briefing"},
 	}
 	for _, vk := range viewKeys {
 		if quit := m.HandleKey(ctx, vk.key); quit {
@@ -325,9 +326,10 @@ func TestKeyboardNavigationAllSixViewsInspectorAndRefresh(t *testing.T) {
 		t.Fatalf("expected Tab wrap to Overview, got %v", m.ActiveView)
 	}
 	m.HandleKey(ctx, tui.KeyPrevView)
-	if m.ActiveView != tui.ViewProofs {
-		t.Fatalf("expected Shift-Tab wrap to Proofs, got %v", m.ActiveView)
+	if m.ActiveView != tui.ViewBriefing {
+		t.Fatalf("expected Shift-Tab wrap to Briefing, got %v", m.ActiveView)
 	}
+	m.HandleKey(ctx, tui.KeyView6)
 
 	m.HandleKey(ctx, tui.KeyDown)
 	if m.Selected[tui.ViewProofs] != 1 {
@@ -372,6 +374,7 @@ func TestParseKeySequencesAndZeroMutatingKeys(t *testing.T) {
 	}{
 		{"1", tui.KeyView1, 1},
 		{"6", tui.KeyView6, 1},
+		{"7", tui.KeyView7, 1},
 		{"\t", tui.KeyNextView, 1},
 		{"\x1b[Z", tui.KeyPrevView, 3},
 		{"\x1b[A", tui.KeyUp, 3},
@@ -545,6 +548,38 @@ func TestTerminalEscapeInjectionSanitizedAndIncompatibleSchemaFailsClosed(t *tes
 	}
 	if len(proj.Snapshot.Tasks) != 0 || len(proj.Snapshot.Proofs) != 0 {
 		t.Fatalf("incompatible schema leaked %d tasks / %d proofs", len(proj.Snapshot.Tasks), len(proj.Snapshot.Proofs))
+	}
+}
+
+func TestTUIBriefingViewSeparatedStates139(t *testing.T) {
+	if vid, ok := tui.ParseView("briefing"); !ok || vid != tui.ViewBriefing {
+		t.Fatalf("expected ParseView(briefing)=ViewBriefing, got (%v, %v)", vid, ok)
+	}
+	snap := snapshot.FixtureSnapshot()
+	snap.Tasks = append(snap.Tasks, snapshot.Task{
+		ID:                "tsk_tui_claimed",
+		Title:             "Agent claimed done only",
+		Status:            "done",
+		VerificationState: "claimed_unverified",
+	})
+	snap.RecomputeSummary(len(snap.Events))
+
+	proj := tui.Project(snap)
+	rows := proj.ViewRows[tui.ViewBriefing]
+	if len(rows) < 2 {
+		t.Fatalf("expected briefing summary and state rows, got %d", len(rows))
+	}
+	foundAgentReported := false
+	for _, r := range rows {
+		if r.ID == "tsk_tui_claimed" && r.Kind == "agent_reported_done" {
+			foundAgentReported = true
+		}
+		if r.ID == "tsk_tui_claimed" && r.Kind == "independently_qualified" {
+			t.Fatalf("claimed-only task must never appear as independently_qualified in TUI briefing")
+		}
+	}
+	if !foundAgentReported {
+		t.Fatalf("expected agent_reported_done row in TUI briefing view, got %+v", rows)
 	}
 }
 

@@ -10,6 +10,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/DecapodLabs/darkmatter/internal/scene"
 	"github.com/DecapodLabs/darkmatter/internal/snapshot"
@@ -563,5 +564,109 @@ func TestSceneAtlasEndpoint_ReadOnlyScopeSwitchingAndAdversarialFixture(t *testi
 		if atlas.SchemaVersion != scene.AtlasSchemaVersion || !atlas.ReadOnly || len(atlas.Lanes) == 0 {
 			t.Fatalf("unexpected live atlas response: %+v", atlas)
 		}
+	}
+}
+
+func TestSceneReturnToWorkBriefingEndpointRemoteScopeAndZeroSecretGate139(t *testing.T) {
+	// 1. Fixture loopback briefing obeys ZeroSecretGate and pinned cursor parameters
+	hFix := NewHandler(Options{Provider: &FixtureProvider{}})
+	rec := httptest.NewRecorder()
+	req := httptest.NewRequest(http.MethodGet, "/api/scene/v1/return-to-work-briefing?since_seq=10&since_revision=11112222&baseline_ref=baseline:fix&window_id=win-fix-01", nil)
+	req.Host = "127.0.0.1:3000"
+	hFix.ServeHTTP(rec, req)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("GET briefing fixture expected 200, got %d: %s", rec.Code, rec.Body.String())
+	}
+	if rec.Header().Get("X-Darkmatter-Secret-Gate") != "enforced" {
+		t.Fatalf("expected X-Darkmatter-Secret-Gate=enforced, got %q", rec.Header().Get("X-Darkmatter-Secret-Gate"))
+	}
+	var b scene.ReturnToWorkBriefing
+	if err := json.Unmarshal(rec.Body.Bytes(), &b); err != nil {
+		t.Fatalf("decode fixture briefing: %v", err)
+	}
+	if b.SchemaVersion != scene.ReturnToWorkBriefingSchemaVersion || b.GrantsAuthority || b.DerivedFromConversationSummary ||
+		b.Cursor.WindowID != "win-fix-01" || b.Cursor.SinceSeq == nil || *b.Cursor.SinceSeq != 10 {
+		t.Fatalf("unexpected fixture briefing payload: %+v", b)
+	}
+	if b.Deduplication.DuplicatesSuppressed < 1 {
+		t.Fatalf("expected fixture duplicate notification collapsed, got %+v", b.Deduplication)
+	}
+
+	// 2. POST rejected 405 (strictly read-only)
+	postRec := httptest.NewRecorder()
+	postReq := httptest.NewRequest(http.MethodPost, "/api/scene/v1/return-to-work-briefing", nil)
+	postReq.Host = "127.0.0.1:3000"
+	hFix.ServeHTTP(postRec, postReq)
+	if postRec.Code != http.StatusMethodNotAllowed {
+		t.Fatalf("POST briefing expected 405, got %d", postRec.Code)
+	}
+
+	// 3. Remote view enforces RemoteViewPrincipal scope, wrong-repo 403, and revoked token 401
+	rootA, dbA := createTestSceneRepo(t, "repo-alpha")
+	defer dbA.Close()
+	rootB, dbB := createTestSceneRepo(t, "repo-beta")
+	defer dbB.Close()
+	multi := &MultiSQLiteProvider{
+		Repos: []sqliteadapter.DiscoveredRepo{
+			{ID: "repo-alpha", Name: "repo-alpha", RepoRoot: rootA, Reader: sqliteadapter.New(rootA)},
+			{ID: "repo-beta", Name: "repo-beta", RepoRoot: rootB, Reader: sqliteadapter.New(rootB)},
+		},
+		DefaultRepo: "repo-alpha",
+	}
+	rawTok := "dm_remote_briefing_token_0123456789abcdef"
+	authz, err := NewRemoteViewAuthorizer(RemoteViewConfig{
+		SchemaVersion: RemoteViewSchemaVersion,
+		Enabled:       true,
+		OrgID:         "org-briefing",
+		AllowedHosts:  []string{"briefing.example.invalid"},
+		Tokens: []RemoteViewTokenSpec{
+			{
+				TokenID:      "tok-brief-1",
+				Token:        rawTok,
+				Principal:    "alice@example.invalid",
+				OrgID:        "org-briefing",
+				AllowedRepos: []string{"repo-alpha"},
+				ExpiresAt:    time.Now().UTC().Add(24 * time.Hour),
+			},
+		},
+		Now: time.Now,
+	})
+	if err != nil {
+		t.Fatalf("NewRemoteViewAuthorizer: %v", err)
+	}
+	hRemote := NewHandler(Options{
+		Provider:   multi,
+		RemoteView: authz,
+	})
+
+	// Authorized repo-alpha succeeds with ZeroSecretGate enforced
+	okRec := httptest.NewRecorder()
+	okReq := httptest.NewRequest(http.MethodGet, "/api/scene/v1/return-to-work-briefing?repo=repo-alpha&window_id=win-remote", nil)
+	okReq.Host = "briefing.example.invalid"
+	okReq.Header.Set("Authorization", "Bearer "+rawTok)
+	hRemote.ServeHTTP(okRec, okReq)
+	if okRec.Code != http.StatusOK || okRec.Header().Get("X-Darkmatter-Secret-Gate") != "enforced" {
+		t.Fatalf("authorized remote briefing expected 200+secret-gate, got %d hdr=%q body=%s", okRec.Code, okRec.Header().Get("X-Darkmatter-Secret-Gate"), okRec.Body.String())
+	}
+
+	// Out-of-scope repo-beta MUST fail 403
+	forbRec := httptest.NewRecorder()
+	forbReq := httptest.NewRequest(http.MethodGet, "/api/scene/v1/return-to-work-briefing?repo=repo-beta", nil)
+	forbReq.Host = "briefing.example.invalid"
+	forbReq.Header.Set("Authorization", "Bearer "+rawTok)
+	hRemote.ServeHTTP(forbRec, forbReq)
+	if forbRec.Code != http.StatusForbidden {
+		t.Fatalf("out-of-scope repo-beta expected 403, got %d", forbRec.Code)
+	}
+
+	// Live token revocation MUST immediately return 401
+	authz.RevokeToken("tok-brief-1")
+	revRec := httptest.NewRecorder()
+	revReq := httptest.NewRequest(http.MethodGet, "/api/scene/v1/return-to-work-briefing?repo=repo-alpha", nil)
+	revReq.Host = "briefing.example.invalid"
+	revReq.Header.Set("Authorization", "Bearer "+rawTok)
+	hRemote.ServeHTTP(revRec, revReq)
+	if revRec.Code != http.StatusUnauthorized {
+		t.Fatalf("revoked token expected 401, got %d", revRec.Code)
 	}
 }

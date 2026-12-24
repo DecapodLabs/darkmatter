@@ -106,7 +106,7 @@ func driveTerminal(t *testing.T, quit string) {
 	if err := cmd.Process.Signal(syscall.SIGWINCH); err != nil {
 		t.Fatal(err)
 	}
-	wait("2/6")
+	wait("2/7")
 	send(quit)
 	wait("\x1b[?1049l")
 	if err := cmd.Wait(); err != nil {

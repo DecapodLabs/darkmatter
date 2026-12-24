@@ -1,5 +1,11 @@
 # Operations
 
+## Unattended Return-to-Work Inspection & Execution Layer Operations (#139, #127)
+
+- **Headless and terminal briefing inspection:** Operators returning after an unattended window inspect canonical evidence without launching a browser via `darkmatter query --repo <path> --view briefing --since-revision <sha> --window-id <id>` or `darkmatter tui --repo <path> --view briefing`, or interactively via the collapsed-by-default Briefing drawer. Pinned cursors saved in the local continuity journal (`PinnedBriefingCursor`) anchor observation deltas across restarts without duplicating event ledgers or granting authority.
+- **Automation lifecycle hygiene:** Darkmatter delegates persistent scheduling, GitHub polling, and wake reconciliation strictly to Clack (`#149`) and Amnion (`#49`). Operators preview rule filters dry-run with zero dispatch/write/cost before enabling rules; UI closure does not pause upstream services or trigger catch-up, whereas host shutdown catch-up qualifies only after host resume per `missed_run_policy`.
+- **Execution adapter & warm-layer operation (`docs/runtime-adapters-qualification.md`):** Inspect host/OCI/remote K8s probe readiness via `GET /api/v1/workstation/runtime-adapters`. On macOS (`darwin/arm64`), ensure the configured Linux VM (`Podman machine`, `Docker Desktop`, `Colima`, `OrbStack`, or `Lima`) is running before requesting `oci_confined` workloads; if stopped, Darkmatter fails closed rather than downgrading to `host_process`. Warm content-addressed layers are evicted/rejected when TTL expires, base revision advances, or SHA-256 integrity fails, and cancelled/revoked attempts deterministically clean worktrees, mutable temp directories, and external target locks.
+
 ## Exact-Version SHA-256-Verified Decapod CI Controller (`decapod#2675`)
 
 `.github/workflows/decapod-validate.yml` parses the exact `<!-- decapod-release: X.Y.Z -->` pin from `AGENTS.md`, caches strictly by `${{ runner.os }}-decapod-release-v2-${version}`, downloads the exact Linux release tarball and `.sha256` from `DecapodLabs/decapod` GitHub Releases, enforces `sha256sum --check --status` before extraction, and verifies `decapod system version` equals the declared pin (failing closed with `INCOMPATIBLE_CONTROLLER_CONTRACT` on drift or stale cache) instead of floating `cargo binstall`.
@@ -60,8 +66,8 @@ When a comparison looks stale, check the selected repository, commit and tree be
 
 ## Codebase Attestation
 
-- Repository signal fingerprint: `00c724abf4ea2309c05b0498560c2f1a0472dc5d8f50217047e7fe44b6c314d4`
-- Significant implementation surfaces: `.github/` (1 files), `README.md/` (1 files), `cmd/` (5 files), `desktop/` (1 files), `go.mod/` (1 files), `go.sum/` (1 files), `internal/` (298 files), `scripts/` (1 files), `tests/` (2 files), `web/` (88 files)
+- Repository signal fingerprint: `c3133619469ee40d599e7d7d2a8f43d965e0b4933a297f125a77aa2cc4c70b1f`
+- Significant implementation surfaces: `.github/` (1 files), `README.md/` (1 files), `cmd/` (5 files), `desktop/` (1 files), `go.mod/` (1 files), `go.sum/` (1 files), `internal/` (304 files), `scripts/` (1 files), `tests/` (2 files), `web/` (88 files)
 - Refreshed from the current codebase by `decapod rpc --op specs.refresh`
 <!-- decapod:codebase-attestation:end -->
 

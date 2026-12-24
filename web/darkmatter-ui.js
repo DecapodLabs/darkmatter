@@ -156,6 +156,254 @@ function renderVirtualWindowBar(doc, kindId, kindLabel, win, onStep) {
   return bar;
 }
 
+export const RETURN_TO_WORK_BRIEFING_SCHEMA = 'darkmatter.return_to_work_briefing.v1';
+
+export const ATTENTION_STATE_META = Object.freeze({
+  running: Object.freeze({ id: 'running', label: 'Running', tone: 'sky', glyph: '●', verified: false }),
+  idle: Object.freeze({ id: 'idle', label: 'Idle', tone: 'neutral', glyph: '○', verified: false }),
+  unknown: Object.freeze({ id: 'unknown', label: 'Unknown', tone: 'neutral', glyph: '?', verified: false }),
+  typed_external_prerequisite: Object.freeze({ id: 'typed_external_prerequisite', label: 'External Prerequisite', tone: 'amber', glyph: '⚑', verified: false }),
+  waiting_for_authority: Object.freeze({ id: 'waiting_for_authority', label: 'Waiting for Authority', tone: 'rose', glyph: '◆', verified: false }),
+  agent_reported_done: Object.freeze({ id: 'agent_reported_done', label: 'Agent-Reported Done (Unverified)', tone: 'amber', glyph: '◇', verified: false }),
+  independently_qualified: Object.freeze({ id: 'independently_qualified', label: 'Independently Qualified', tone: 'emerald', glyph: '✓', verified: true }),
+  published: Object.freeze({ id: 'published', label: 'Published', tone: 'emerald', glyph: '↑', verified: true }),
+  attempted_failed_checks: Object.freeze({ id: 'attempted_failed_checks', label: 'Attempted / Failed Checks', tone: 'rose', glyph: '✕', verified: false }),
+  stale_proof: Object.freeze({ id: 'stale_proof', label: 'Stale Proof', tone: 'amber', glyph: '◌', verified: false }),
+  changed_material_scope: Object.freeze({ id: 'changed_material_scope', label: 'Changed Material Scope', tone: 'sky', glyph: 'Δ', verified: false }),
+  unresolved_obligations: Object.freeze({ id: 'unresolved_obligations', label: 'Unresolved Obligations', tone: 'amber', glyph: '!', verified: false }),
+  missing_coverage: Object.freeze({ id: 'missing_coverage', label: 'Missing Coverage', tone: 'neutral', glyph: '∅', verified: false }),
+});
+
+export function createAttentionStateBadge(doc, rawState, count = null) {
+  const key = Object.prototype.hasOwnProperty.call(ATTENTION_STATE_META, String(rawState || ''))
+    ? String(rawState)
+    : 'unknown';
+  const meta = ATTENTION_STATE_META[key];
+  const badge = createEl(doc, 'span', 'dm-badge dm-badge--' + meta.tone + ' dm-attention-state-badge');
+  badge.setAttribute('data-attention-state', meta.id);
+  badge.setAttribute('data-verified-completion', String(meta.verified));
+  const glyph = createEl(doc, 'span', 'dm-status-glyph', meta.glyph);
+  glyph.setAttribute('aria-hidden', 'true');
+  badge.appendChild(glyph);
+  const labelText = typeof count === 'number' ? `${meta.label} (${count})` : meta.label;
+  badge.appendChild(createEl(doc, 'span', '', labelText));
+  return badge;
+}
+
+export function projectReturnToWorkBriefingFromSnapshot(snap, cursor = {}) {
+  const src = snap?.source || {};
+  const tasks = Array.isArray(snap?.tasks) ? snap.tasks : [];
+  const proofs = Array.isArray(snap?.proofs) ? snap.proofs : [];
+  const knowledge = Array.isArray(snap?.knowledge) ? snap.knowledge : [];
+  const headSha = String(src.head_commit || src.head_sha || '');
+  const freshness = String(src.freshness || 'unknown').toLowerCase();
+
+  const waitingForAuthority = [];
+  const typedExternalPrerequisites = [];
+  const changedMaterialScope = [];
+  const unresolvedObligations = [];
+  const attemptedFailedChecks = [];
+  const staleProof = [];
+  const agentReportedDone = [];
+  const independentlyQualified = [];
+  const published = [];
+  const activeWork = [];
+  const missingCoverage = [];
+
+  if (cursor.since_revision && headSha && !headSha.toLowerCase().startsWith(String(cursor.since_revision).toLowerCase())) {
+    changedMaterialScope.push({
+      id: 'scope:head-revision-changed',
+      state: 'changed_material_scope',
+      title: 'Repository HEAD advanced since pinned cursor',
+      summary: `Observed ${headSha.slice(0, 12)} vs pinned ${String(cursor.since_revision).slice(0, 12)}.`,
+      revision_sha: headSha,
+      baseline_revision: String(cursor.since_revision),
+      provenance: 'canonical_snapshot',
+    });
+  }
+
+  const verifiedByTarget = new Map();
+  for (const p of proofs) {
+    const st = String(p.status || '').toLowerCase();
+    const rec = String(p.recorded_status || '').toLowerCase();
+    const app = String(p.applicability || '').toLowerCase();
+    const cand = String(p.candidate_sha || '');
+    const mismatch = Boolean(cand && headSha && !headSha.toLowerCase().startsWith(cand.toLowerCase()) && !cand.toLowerCase().startsWith(headSha.toLowerCase()));
+    if (st === 'failed' || st === 'denied' || st === 'rejected' || p.revoked === true) {
+      attemptedFailedChecks.push({
+        id: p.id,
+        state: 'attempted_failed_checks',
+        title: p.summary || `Failed check ${p.id}`,
+        summary: `Status ${p.status || p.recorded_status || 'failed'} for ${p.target_ref || 'unscoped'}.`,
+        task_id: p.target_ref || '',
+        revision_sha: cand,
+        provenance: 'canonical_snapshot',
+      });
+    } else if (st === 'stale' || app === 'stale' || app === 'historical_stale_head' || mismatch) {
+      staleProof.push({
+        id: p.id,
+        state: 'stale_proof',
+        title: p.summary || `Stale proof ${p.id}`,
+        summary: `Candidate ${cand.slice(0, 12) || 'unknown'} does not match observed HEAD ${headSha.slice(0, 12) || 'unknown'}.`,
+        task_id: p.target_ref || '',
+        revision_sha: cand,
+        provenance: 'canonical_snapshot',
+      });
+    } else if (st === 'verified' && !mismatch && p.kind !== 'approval' && p.kind !== 'claim') {
+      if (p.target_ref) verifiedByTarget.set(p.target_ref, p);
+      independentlyQualified.push({
+        id: p.id,
+        state: 'independently_qualified',
+        title: p.summary || `Verified proof ${p.id}`,
+        summary: `Verified at ${cand.slice(0, 12) || headSha.slice(0, 12) || 'HEAD'}.`,
+        task_id: p.target_ref || '',
+        revision_sha: cand || headSha,
+        receipt_id: p.receipt_id || '',
+        provenance: 'canonical_snapshot',
+      });
+    } else if (rec === 'passed' || st === 'passed') {
+      agentReportedDone.push({
+        id: p.id,
+        state: 'agent_reported_done',
+        title: p.summary || `Unqualified green check ${p.id}`,
+        summary: 'Green check without exact-candidate independent qualification; never treated as verified completion.',
+        task_id: p.target_ref || '',
+        revision_sha: cand,
+        provenance: 'canonical_snapshot',
+      });
+    }
+  }
+
+  let runningCount = 0;
+  for (const t of tasks) {
+    const st = String(t.status || '').toLowerCase();
+    const ver = String(t.verification_state || '').toLowerCase();
+    if (st === 'in_progress') {
+      runningCount += 1;
+      activeWork.push({
+        id: t.id,
+        state: 'running',
+        title: t.title || t.id,
+        summary: `In progress (lease=${t.lease_state || 'none'}).`,
+        task_id: t.id,
+        revision_sha: headSha,
+        provenance: 'canonical_snapshot',
+      });
+    } else if (st === 'blocked') {
+      attemptedFailedChecks.push({
+        id: t.id,
+        state: 'attempted_failed_checks',
+        title: t.title || t.id,
+        summary: 'Task is blocked in canonical snapshot.',
+        task_id: t.id,
+        revision_sha: headSha,
+        provenance: 'canonical_snapshot',
+      });
+    } else if (st === 'done') {
+      if (ver === 'verified' && verifiedByTarget.has(t.id)) {
+        independentlyQualified.push({
+          id: t.id,
+          state: 'independently_qualified',
+          title: t.title || t.id,
+          summary: 'Verified done with matching current proof.',
+          task_id: t.id,
+          revision_sha: headSha,
+          provenance: 'canonical_snapshot',
+        });
+      } else {
+        agentReportedDone.push({
+          id: t.id,
+          state: 'agent_reported_done',
+          title: t.title || t.id,
+          summary: `Reported done (${ver || 'unverified'}) without independent current proof.`,
+          task_id: t.id,
+          revision_sha: headSha,
+          provenance: 'canonical_snapshot',
+        });
+      }
+    }
+  }
+
+  for (const k of knowledge) {
+    if (String(k.kind || '').toLowerCase() === 'obligation') {
+      const kst = String(k.status || '').toLowerCase();
+      if (!kst || kst === 'open' || kst === 'pending' || kst === 'stale' || kst === 'blocked') {
+        unresolvedObligations.push({
+          id: k.id,
+          state: 'unresolved_obligations',
+          title: k.title || k.id,
+          summary: `Obligation status: ${k.status || 'open'}.`,
+          revision_sha: headSha,
+          provenance: 'canonical_snapshot',
+        });
+      }
+    }
+  }
+
+  const pubPR = snap?.prospective_delivery?.published_pr;
+  if (pubPR && pubPR.state) {
+    published.push({
+      id: pubPR.number ? `pr:${pubPR.number}` : 'pr:published',
+      state: 'published',
+      title: pubPR.title || `Published PR #${pubPR.number || ''}`,
+      summary: `State ${pubPR.state} at ${String(pubPR.head_sha || '').slice(0, 12)}.`,
+      revision_sha: pubPR.head_sha || '',
+      published_ref: pubPR.url || '',
+      provenance: 'canonical_delivery_readback',
+    });
+  }
+
+  if (freshness !== 'live' && freshness !== 'fixture') {
+    missingCoverage.push({
+      code: 'snapshot_not_live',
+      scope: 'snapshot',
+      severity: 'warning',
+      summary: `Observation freshness is ${freshness}; missing or stale state cannot prove completion.`,
+    });
+  }
+
+  const executionState = (freshness === 'live' || freshness === 'fixture')
+    ? (runningCount > 0 ? 'running' : 'idle')
+    : 'unknown';
+
+  return {
+    schema_version: RETURN_TO_WORK_BRIEFING_SCHEMA,
+    read_only: true,
+    grants_authority: false,
+    derived_from_conversation_summary: false,
+    mandatory_morning_ritual: false,
+    repository: src.repository || '',
+    observed_head_sha: headSha,
+    execution_state: executionState,
+    cursor: {
+      since_seq: cursor.since_seq ?? null,
+      since_revision: cursor.since_revision || '',
+      baseline_ref: cursor.baseline_ref || '',
+      window_id: cursor.window_id || '',
+      is_observation_cursor_only: true,
+      grants_authority: false,
+    },
+    deduplication: {
+      raw_notifications: 0,
+      deduplicated_notifications: 0,
+      duplicates_suppressed: 0,
+      conversation_summaries_rejected: 0,
+    },
+    waiting_for_authority: waitingForAuthority,
+    typed_external_prerequisites: typedExternalPrerequisites,
+    changed_material_scope: changedMaterialScope,
+    unresolved_obligations: unresolvedObligations,
+    attempted_failed_checks: attemptedFailedChecks,
+    stale_proof: staleProof,
+    agent_reported_done: agentReportedDone,
+    independently_qualified: independentlyQualified,
+    published,
+    active_work: activeWork,
+    missing_coverage: missingCoverage,
+    resources: [],
+  };
+}
+
 export const SEMANTIC_STATUS_TOKENS = Object.freeze({
   proven: Object.freeze({
     id: 'proven',
@@ -5146,6 +5394,20 @@ export function mountDarkmatter(container, options = {}) {
     contextGraphOpen: true,
 
     rosterOpen: false,
+    briefingOpen: false,
+    briefingLoading: false,
+    briefingError: '',
+    briefingData: options.briefing || null,
+    briefingCursor: {
+      since_seq: options.initialSinceSeq ?? null,
+      since_revision: String(options.initialSinceRevision || ''),
+      baseline_ref: String(options.initialBaselineRef || ''),
+      window_id: String(options.initialWindowId || ''),
+    },
+    automationRules: Array.isArray(options.automationRules) ? options.automationRules.slice() : [],
+    automationLoading: false,
+    automationNotice: '',
+    automationPreviewResult: null,
     inspector: null,
     cmdkOpen: false,
     cmdkQuery: '',
@@ -6912,6 +7174,79 @@ export function mountDarkmatter(container, options = {}) {
     headerRegion.querySelector('[data-action="agents-toggle"]')?.focus({ preventScroll: true });
   }
 
+  function closeBriefingDrawer() {
+    state.briefingOpen = false;
+    render();
+    headerRegion.querySelector('[data-action="briefing-toggle"]')?.focus({ preventScroll: true });
+  }
+
+  async function refreshBriefing() {
+    if (state.unmounted) return null;
+    if (typeof options.fetchBriefing === 'function') {
+      state.briefingLoading = true;
+      state.briefingError = '';
+      render();
+      try {
+        const res = await options.fetchBriefing({
+          repoId: state.selectedRepoId,
+          sinceSeq: state.briefingCursor.since_seq,
+          sinceRevision: state.briefingCursor.since_revision,
+          baselineRef: state.briefingCursor.baseline_ref,
+          windowId: state.briefingCursor.window_id,
+        });
+        if (state.unmounted) return null;
+        state.briefingLoading = false;
+        if (res && typeof res === 'object' && !res.error) {
+          state.briefingData = res;
+        } else {
+          state.briefingError = String(res?.message || res?.error || 'Unable to load Return-to-Work briefing.');
+        }
+      } catch (err) {
+        if (state.unmounted) return null;
+        state.briefingLoading = false;
+        state.briefingError = String(err?.message || 'Unable to load Return-to-Work briefing.');
+      }
+    }
+    if (options.automation && typeof options.automation.listRules === 'function') {
+      state.automationLoading = true;
+      render();
+      try {
+        const rulesRes = await options.automation.listRules({ repoId: state.selectedRepoId });
+        if (!state.unmounted) {
+          state.automationLoading = false;
+          if (rulesRes && Array.isArray(rulesRes.rules)) {
+            state.automationRules = rulesRes.rules;
+            if (rulesRes.available === false) {
+              state.automationNotice = String(rulesRes.message || `Automation upstream ${rulesRes.status || 'unavailable'}.`);
+            }
+          } else if (rulesRes && rulesRes.message) {
+            state.automationNotice = String(rulesRes.message);
+          }
+        }
+      } catch (err) {
+        if (!state.unmounted) {
+          state.automationLoading = false;
+          state.automationNotice = String(err?.message || 'Automation proxy unavailable.');
+        }
+      }
+    }
+    if (!state.unmounted) render();
+    return state.briefingData;
+  }
+
+  function openBriefing() {
+    state.briefingOpen = true;
+    state.rosterOpen = false;
+    state.inspector = null;
+    render();
+    refreshBriefing();
+  }
+
+  function toggleBriefing() {
+    if (state.briefingOpen) closeBriefingDrawer();
+    else openBriefing();
+  }
+
   function closeCloudProModal() {
     state.cloudModalOpen = false;
     render();
@@ -6981,6 +7316,8 @@ export function mountDarkmatter(container, options = {}) {
         closeInspector();
       } else if (state.rosterOpen) {
         closeAgentsDrawer();
+      } else if (state.briefingOpen) {
+        closeBriefingDrawer();
       } else if (state.attentionOpen) {
         state.attentionOpen = false;
         render();
@@ -7333,10 +7670,21 @@ export function mountDarkmatter(container, options = {}) {
     agentsBtn.setAttribute('aria-expanded', String(state.rosterOpen));
     agentsBtn.addEventListener('click', () => {
       state.rosterOpen = !state.rosterOpen;
-      if (state.rosterOpen) state.inspector = null;
+      if (state.rosterOpen) {
+        state.inspector = null;
+        state.briefingOpen = false;
+      }
       render();
     });
     right.appendChild(agentsBtn);
+
+    const briefingBtn = createEl(doc, 'button', 'dm-btn dm-btn--subtle' + (state.briefingOpen ? ' dm-btn--active' : ''), 'Briefing');
+    briefingBtn.type = 'button';
+    briefingBtn.setAttribute('data-action', 'briefing-toggle');
+    briefingBtn.setAttribute('aria-expanded', String(state.briefingOpen));
+    briefingBtn.title = 'Optional Return-to-Work Briefing & Automation controls (read-only evidence)';
+    briefingBtn.addEventListener('click', toggleBriefing);
+    right.appendChild(briefingBtn);
 
     if (state.remoteView) {
       const scopePill = createEl(doc, 'span', 'dm-badge dm-badge--neutral');
@@ -16069,6 +16417,219 @@ export function mountDarkmatter(container, options = {}) {
     return backdrop;
   }
 
+  function renderBriefingDrawer() {
+    if (!state.briefingOpen) return null;
+    const briefing = state.briefingData || projectReturnToWorkBriefingFromSnapshot(state.snapshot, state.briefingCursor);
+
+    const backdrop = createEl(doc, 'div', 'dm-drawer-backdrop');
+    backdrop.addEventListener('click', (e) => {
+      if (e.target === backdrop) {
+        closeBriefingDrawer();
+      }
+    });
+
+    const drawer = createEl(doc, 'aside', 'dm-drawer dm-drawer--briefing');
+    drawer.setAttribute('role', 'dialog');
+    drawer.setAttribute('aria-label', 'Return-to-Work Briefing and Automation');
+    drawer.setAttribute('data-drawer', 'briefing');
+
+    const head = createEl(doc, 'div', 'dm-drawer-head');
+    head.appendChild(createEl(doc, 'span', 'dm-card-title', 'Return-to-Work Briefing'));
+    const headActions = createEl(doc, 'div', 'dm-subbar-group');
+    const refBtn = createEl(doc, 'button', 'dm-btn dm-btn--subtle', 'Refresh');
+    refBtn.type = 'button';
+    refBtn.setAttribute('data-briefing-action', 'refresh');
+    refBtn.addEventListener('click', () => { refreshBriefing(); });
+    headActions.appendChild(refBtn);
+    const closeBtn = createEl(doc, 'button', 'dm-btn dm-btn--icon', '✕');
+    closeBtn.type = 'button';
+    closeBtn.setAttribute('aria-label', 'Close return-to-work briefing drawer');
+    closeBtn.addEventListener('click', closeBriefingDrawer);
+    headActions.appendChild(closeBtn);
+    head.appendChild(headActions);
+    drawer.appendChild(head);
+
+    const body = createEl(doc, 'div', 'dm-drawer-body');
+    const cursorRow = createEl(doc, 'div', 'dm-briefing-cursor-bar');
+    cursorRow.appendChild(createAttentionStateBadge(doc, briefing.execution_state || 'unknown'));
+    const curParts = [];
+    if (briefing.cursor?.window_id) curParts.push('window=' + briefing.cursor.window_id);
+    if (briefing.cursor?.since_seq !== null && briefing.cursor?.since_seq !== undefined) curParts.push('since_seq=' + briefing.cursor.since_seq);
+    if (briefing.cursor?.since_revision) curParts.push('since_rev=' + String(briefing.cursor.since_revision).slice(0, 10));
+    if (briefing.cursor?.baseline_ref) curParts.push('baseline=' + briefing.cursor.baseline_ref);
+    cursorRow.appendChild(createEl(doc, 'span', 'dm-mono-id', curParts.length > 0 ? curParts.join(' · ') : 'canonical live cursor · grants_authority=false'));
+    body.appendChild(cursorRow);
+
+    if (state.briefingError) {
+      body.appendChild(createEl(doc, 'div', 'dm-amnion-callout dm-amnion-callout--rose', state.briefingError));
+    }
+
+    // Distinct exception-driven attention badge strip
+    const badgeStrip = createEl(doc, 'div', 'dm-briefing-badges');
+    badgeStrip.setAttribute('data-briefing-badges', 'true');
+    const sections = [
+      { key: 'waiting_for_authority', items: briefing.waiting_for_authority || [] },
+      { key: 'typed_external_prerequisite', items: briefing.typed_external_prerequisites || [] },
+      { key: 'changed_material_scope', items: briefing.changed_material_scope || [] },
+      { key: 'unresolved_obligations', items: briefing.unresolved_obligations || [] },
+      { key: 'attempted_failed_checks', items: briefing.attempted_failed_checks || [] },
+      { key: 'stale_proof', items: briefing.stale_proof || [] },
+      { key: 'agent_reported_done', items: briefing.agent_reported_done || [] },
+      { key: 'independently_qualified', items: briefing.independently_qualified || [] },
+      { key: 'published', items: briefing.published || [] },
+      { key: 'missing_coverage', items: briefing.missing_coverage || [] },
+    ];
+    for (const sec of sections) {
+      badgeStrip.appendChild(createAttentionStateBadge(doc, sec.key, sec.items.length));
+    }
+    body.appendChild(badgeStrip);
+
+    if (briefing.deduplication && (briefing.deduplication.duplicates_suppressed > 0 || briefing.deduplication.conversation_summaries_rejected > 0)) {
+      body.appendChild(createEl(
+        doc,
+        'div',
+        'dm-briefing-meta-note',
+        `Notifications deduplicated: ${briefing.deduplication.duplicates_suppressed} duplicate(s) collapsed, ${briefing.deduplication.conversation_summaries_rejected} conversation summary rejected.`,
+      ));
+    }
+
+    for (const sec of sections) {
+      if (!sec.items.length) continue;
+      const meta = ATTENTION_STATE_META[sec.key];
+      const card = createEl(doc, 'section', 'dm-briefing-section');
+      card.setAttribute('data-briefing-section', sec.key);
+      const secHead = createEl(doc, 'div', 'dm-briefing-section-head');
+      secHead.appendChild(createAttentionStateBadge(doc, sec.key, sec.items.length));
+      card.appendChild(secHead);
+      for (const it of sec.items.slice(0, 12)) {
+        const row = createEl(doc, 'div', 'dm-briefing-item');
+        row.setAttribute('data-briefing-item-state', meta.id);
+        row.appendChild(createEl(doc, 'div', 'dm-briefing-item-title', it.title || it.code || it.id || 'Item'));
+        if (it.summary) {
+          row.appendChild(createEl(doc, 'div', 'dm-briefing-item-summary', it.summary));
+        }
+        const metaLine = [
+          it.task_id ? 'task=' + it.task_id : '',
+          it.revision_sha ? 'rev=' + String(it.revision_sha).slice(0, 12) : '',
+          it.scoped_target ? 'target=' + it.scoped_target : '',
+          it.duplicate_count > 1 ? 'dedup=' + it.duplicate_count + 'x' : '',
+        ].filter(Boolean).join(' · ');
+        if (metaLine) {
+          row.appendChild(createEl(doc, 'div', 'dm-mono-id', metaLine));
+        }
+        card.appendChild(row);
+      }
+      body.appendChild(card);
+    }
+
+    if (Array.isArray(briefing.resources) && briefing.resources.length > 0) {
+      const resSec = createEl(doc, 'section', 'dm-briefing-section');
+      resSec.setAttribute('data-briefing-section', 'resources');
+      resSec.appendChild(createEl(doc, 'div', 'dm-panel-heading', `Resource Observations (${briefing.resources.length})`));
+      for (const r of briefing.resources.slice(0, 8)) {
+        const costText = (r.cost_usd !== null && r.cost_usd !== undefined) ? `$${Number(r.cost_usd).toFixed(4)}` : `cost=${r.cost_status || 'unknown'}`;
+        resSec.appendChild(createEl(
+          doc,
+          'div',
+          'dm-mono-id',
+          `${r.harness || 'runtime'} · ${r.task_id || r.repo_id || 'scope'} · elapsed=${r.elapsed_ms != null ? r.elapsed_ms + 'ms' : 'unknown'} · ${costText}`,
+        ));
+      }
+      body.appendChild(resSec);
+    }
+
+    // Persistent automation rules inspect / dry-run preview / pause / resume / cancel surface
+    const autoSec = createEl(doc, 'section', 'dm-briefing-section dm-briefing-automation');
+    autoSec.setAttribute('data-briefing-automation', 'true');
+    autoSec.appendChild(createEl(doc, 'div', 'dm-panel-heading', 'Automation Rules (Thin Proxy · Zero Local Scheduler)'));
+    if (state.automationNotice) {
+      autoSec.appendChild(createEl(doc, 'div', 'dm-briefing-meta-note', state.automationNotice));
+    }
+    const rules = Array.isArray(state.automationRules) ? state.automationRules : [];
+    if (rules.length === 0) {
+      autoSec.appendChild(createEl(doc, 'div', 'dm-agent-task', 'No automation rules observed (upstream Clack/Amnion rules remain opt-in and fail closed when absent).'));
+    } else {
+      for (const rule of rules.slice(0, 12)) {
+        const row = createEl(doc, 'div', 'dm-briefing-rule-row');
+        row.setAttribute('data-automation-rule-id', rule.rule_id || '');
+        row.appendChild(createEl(doc, 'div', 'dm-briefing-item-title', `${rule.rule_id || 'rule'} (v${rule.version || 1}) · ${rule.lifecycle_state || (rule.enabled ? 'active' : 'paused')}`));
+        row.appendChild(createEl(
+          doc,
+          'div',
+          'dm-mono-id',
+          `source=${rule.source?.kind || 'unknown'} · repo=${rule.source?.repo_id || '-'} · rev=${String(rule.effective_revision || '').slice(0, 12) || '-'}`,
+        ));
+        const btnBar = createEl(doc, 'div', 'dm-briefing-rule-actions');
+        const previewBtn = createEl(doc, 'button', 'dm-pill-btn', 'Preview (Dry-Run)');
+        previewBtn.type = 'button';
+        previewBtn.setAttribute('data-automation-action', 'preview');
+        previewBtn.addEventListener('click', async () => {
+          if (!options.automation || typeof options.automation.previewRule !== 'function') {
+            state.automationNotice = 'Preview endpoint unavailable in current mode (zero dispatch).';
+            render();
+            return;
+          }
+          const res = await options.automation.previewRule({
+            rule,
+            sampleEvent: {
+              event_id: 'preview-' + (rule.rule_id || 'evt'),
+              repo_id: rule.source?.repo_id || state.selectedRepoId,
+              event_type: rule.source?.event_type || 'synthetic_event',
+              labels: rule.source?.filter?.labels || [],
+            },
+          });
+          if (!state.unmounted) {
+            state.automationPreviewResult = res;
+            state.automationNotice = `Dry-run preview: ${res?.decision || res?.error || 'completed'} (dispatched=${Boolean(res?.dispatched)}, writes=${res?.writes_performed ?? 0}, cost=$${res?.estimated_cost_usd ?? 0}).`;
+            render();
+          }
+        });
+        btnBar.appendChild(previewBtn);
+
+        const canControl = !state.remoteView && options.automation && typeof options.automation.controlRule === 'function';
+        for (const act of ['pause', 'resume', 'cancel']) {
+          const actBtn = createEl(doc, 'button', 'dm-pill-btn', act.charAt(0).toUpperCase() + act.slice(1));
+          actBtn.type = 'button';
+          actBtn.setAttribute('data-automation-action', act);
+          actBtn.disabled = !canControl;
+          actBtn.addEventListener('click', async () => {
+            if (!canControl) return;
+            const res = await options.automation.controlRule({
+              ruleId: rule.rule_id,
+              action: act,
+              repoId: rule.source?.repo_id || state.selectedRepoId,
+              expectedVersion: rule.version || 1,
+              effectiveRevision: rule.effective_revision || '',
+              explicitAuthorizationRef: rule.explicit_authorization_ref || '',
+              reason: `operator_${act}`,
+            });
+            if (!state.unmounted) {
+              state.automationNotice = res?.ok
+                ? `Rule ${rule.rule_id} ${act} forwarded to upstream.`
+                : String(res?.message || `Rule ${act} blocked (${res?.status || 'unavailable'}).`);
+              render();
+            }
+          });
+          btnBar.appendChild(actBtn);
+        }
+        row.appendChild(btnBar);
+        autoSec.appendChild(row);
+      }
+    }
+    if (state.automationPreviewResult) {
+      const pr = state.automationPreviewResult;
+      const pvBox = createEl(doc, 'div', 'dm-briefing-preview-result');
+      pvBox.setAttribute('data-automation-preview-result', 'true');
+      pvBox.textContent = `Preview decision=${pr.decision || 'unknown'} · dry_run=${Boolean(pr.dry_run)} · dispatched=${Boolean(pr.dispatched)} · writes=${pr.writes_performed ?? 0} · grants_authority=${Boolean(pr.grants_authority)}`;
+      autoSec.appendChild(pvBox);
+    }
+    body.appendChild(autoSec);
+
+    drawer.appendChild(body);
+    backdrop.appendChild(drawer);
+    return backdrop;
+  }
+
 
 
 
@@ -20304,6 +20865,9 @@ export function mountDarkmatter(container, options = {}) {
     const agentsDrawer = renderAgentsDrawer();
     if (agentsDrawer) overlayRegion.appendChild(agentsDrawer);
 
+    const briefingDrawer = renderBriefingDrawer();
+    if (briefingDrawer) overlayRegion.appendChild(briefingDrawer);
+
     const inspector = renderInspectorDrawer();
     if (inspector) overlayRegion.appendChild(inspector);
 
@@ -20314,6 +20878,7 @@ export function mountDarkmatter(container, options = {}) {
     (workspaceShell || workspaceRef).inert = Boolean(activeModal);
     if (modal) {
       if (agentsDrawer) agentsDrawer.inert = true;
+      if (briefingDrawer) briefingDrawer.inert = true;
       if (inspector) inspector.inert = true;
       overlayRegion.appendChild(modal);
       const query = modal.querySelector('[data-quick-jump-focus="query"]');
@@ -20327,6 +20892,7 @@ export function mountDarkmatter(container, options = {}) {
     }
     if (proModal) {
       if (agentsDrawer) agentsDrawer.inert = true;
+      if (briefingDrawer) briefingDrawer.inert = true;
       if (inspector) inspector.inert = true;
       overlayRegion.appendChild(proModal);
     }
@@ -20449,6 +21015,10 @@ export function mountDarkmatter(container, options = {}) {
     closeQuickJump,
     openInspector,
     toggleAmnion,
+    toggleBriefing,
+    openBriefing,
+    closeBriefing: closeBriefingDrawer,
+    refreshBriefing,
     getState() {
       return {
         lens: state.lens,
@@ -20456,6 +21026,7 @@ export function mountDarkmatter(container, options = {}) {
         density: state.density,
         reducedMotion: state.reducedMotion,
         cmdkOpen: state.cmdkOpen,
+        briefingOpen: state.briefingOpen,
         selectedRepoId: state.selectedRepoId,
         amnionAvailable: state.amnionAvailable,
         amnionOpen: state.amnionOpen,
@@ -20517,6 +21088,12 @@ export function mountDarkmatter(container, options = {}) {
       state.crossHarnessCopiedRef = '';
       state.crossHarnessSessionId = '';
       state.crossHarnessWindowOffset = 0;
+      state.briefingOpen = false;
+      state.briefingData = null;
+      state.briefingError = '';
+      state.automationRules = [];
+      state.automationPreviewResult = null;
+      state.automationNotice = '';
       render();
     },
     unmount() {
@@ -20560,6 +21137,10 @@ if (typeof globalThis !== 'undefined') {
     VERSION,
     DESIGN_SYSTEM_CONTRACT,
     SEMANTIC_STATUS_TOKENS,
+    RETURN_TO_WORK_BRIEFING_SCHEMA,
+    ATTENTION_STATE_META,
+    createAttentionStateBadge,
+    projectReturnToWorkBriefingFromSnapshot,
     VERIFICATION_EVIDENCE_PROJECTION_SCHEMA,
     VERIFICATION_EVIDENCE_STATES,
     VERIFICATION_EVIDENCE_STATE_META,
