@@ -7942,6 +7942,9 @@
   .dm-ws-palette-card {
     transition: none !important;
     animation: none !important;
+  }
+}
+
 /* Obsidian fluted architectural backdrop strictly on fallback / welcome chrome (never blocks 3D/planar graph) */
 .workspace-app:not([data-theme="light"]) .dm-render-fallback::before {
   content: "";
