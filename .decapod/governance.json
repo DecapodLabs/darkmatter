@@ -73,6 +73,11 @@
       "id": "chk_130_plan_approved",
       "summary": "Approve governed plan for #130 cross-harness outcome/resource/proof qualification",
       "input_digest": "sha256:81e27a28b3a878773985174d09c9bd41ad4d14cda99a804cb6355eeffc78cc2a"
+    },
+    {
+      "id": "chk_130_spec_reviews",
+      "summary": "Re-bound canonical spec reviews for #130",
+      "input_digest": "sha256:792c6d0eac47d3032add542970d4a6e9086356f3cacd4d8fe174e3e39b0d5e65"
     }
   ],
   "intents": {
@@ -112,6 +117,40 @@
         "decapod validate"
       ],
       "schema_version": "1.1.0",
+      "spec_reviews": [
+        {
+          "disposition": "updated",
+          "path": ".decapod/managed/specs/ARCHITECTURE.md",
+          "reason": "Updated #130 architecture with CrossHarnessOutcomeProjection, O(window) 25k optimization, and 4-column UI grid",
+          "reviewed_code_fingerprint": "b5b2ddbdb34f55095b14dc11a7e42a6482e4c029d951722d0c21dacc2c65116d",
+          "reviewed_diff_fingerprint": "4304e301ea6b178d7bb5c739e6fbd959a0816cf8b56f0e4c86b86952fc51801f",
+          "spec_material_hash": "ad44e30e798e0be134f64ba9f962e1aa28e087fdad712748ff9cce46a9ffc695"
+        },
+        {
+          "disposition": "updated",
+          "path": ".decapod/managed/specs/INTERFACES.md",
+          "reason": "Updated #130 HTTP/UI contracts with outcome_projection, cost_class, attempts/aggregate, cost_per_outcome suppression, and data-ch-col hooks",
+          "reviewed_code_fingerprint": "b5b2ddbdb34f55095b14dc11a7e42a6482e4c029d951722d0c21dacc2c65116d",
+          "reviewed_diff_fingerprint": "4304e301ea6b178d7bb5c739e6fbd959a0816cf8b56f0e4c86b86952fc51801f",
+          "spec_material_hash": "af2caa1f0f73769476dbdf077102c8673932338730eba8d6e44aad47dfbc6241"
+        },
+        {
+          "disposition": "unchanged_with_reason",
+          "path": ".decapod/managed/specs/OPERATIONS.md",
+          "reason": "No runtime deployment or operational topology changes in #130",
+          "reviewed_code_fingerprint": "b5b2ddbdb34f55095b14dc11a7e42a6482e4c029d951722d0c21dacc2c65116d",
+          "reviewed_diff_fingerprint": "4304e301ea6b178d7bb5c739e6fbd959a0816cf8b56f0e4c86b86952fc51801f",
+          "spec_material_hash": "df81dae655d19662bc02b6dc04109dd80dd7d1f8f55b3f0601e3bd620c52a093"
+        },
+        {
+          "disposition": "unchanged_with_reason",
+          "path": ".decapod/managed/specs/SECURITY.md",
+          "reason": "Existing read-only, ZeroSecretGate, and RemoteViewAuthorizer boundaries preserved without weakening",
+          "reviewed_code_fingerprint": "b5b2ddbdb34f55095b14dc11a7e42a6482e4c029d951722d0c21dacc2c65116d",
+          "reviewed_diff_fingerprint": "4304e301ea6b178d7bb5c739e6fbd959a0816cf8b56f0e4c86b86952fc51801f",
+          "spec_material_hash": "3f91528eba11494eb37696b9be10b123622056bf688d08335a5b2f007785ccf0"
+        }
+      ],
       "state": "APPROVED",
       "stop_conditions": [],
       "title": "Implement #130: cross-harness execution inspection without confusing activity with verification",
@@ -120,7 +159,7 @@
       ],
       "unknowns": [],
       "unresolved_contradictions": [],
-      "updated_at": "1798141414Z"
+      "updated_at": "1798141510Z"
     },
     "trajectory": {
       "active_boundaries": [
