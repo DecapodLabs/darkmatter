@@ -85,6 +85,11 @@
       "id": "chk-130-art-v5",
       "summary": "Use FakeNode-safe className toggles and direct keyboard handler calls; rebind final canonical spec reviews for publication readiness",
       "input_digest": "sha256:6176f3a2c49f7c84a68b2b41fd7e0806d4bfb65fd15141e17c7eaf2fc8fd0568"
+    },
+    {
+      "id": "chk-130-art-v6",
+      "summary": "Pin Decapod Validate workflow to AGENTS.md decapod-release with SHA-256 verification and reconciled config digest",
+      "input_digest": "sha256:badaffde10dd1e7d6d5244671541a79ff625174823d7a43f6f8dce15b5a51d1d"
     }
   ],
   "intents": {
@@ -128,33 +133,33 @@
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/ARCHITECTURE.md",
-          "reason": "Documented cross_harness_handlers, ZeroSecretGate/RemoteView wiring, 25k scale budget, Work/Trajectory dual view, and obsidian-vermilion CSS/embedded plate architecture.",
-          "reviewed_code_fingerprint": "a0aecdbbb173dcc2e7b5e4d85ad91ebff9693283d7d2d9d28ca845611f2d0e33",
-          "reviewed_diff_fingerprint": "9936216794a9a8e0b31b87cdae451dfb97c6e95a856811fc2559fc49a2728663",
-          "spec_material_hash": "083bde997e36925a163765db61c7d6ec2c83067b0495d7a0c4dc88be47753e4f"
+          "reason": "Updated architecture spec for deterministic release-pinned Decapod Validate CI workflow and reconciled config digest alongside #130 cross-harness inspection and obsidian-vermilion art convergence",
+          "reviewed_code_fingerprint": "13b9434dd098ece72ec360716096d83b5f6e4c78a7eb6e01d0e922c0db761d44",
+          "reviewed_diff_fingerprint": "6c822989d39056e6f9b5dd4afcddd64a659f3f1fa1ac5fc9cf1356629c02f7a9",
+          "spec_material_hash": "226ed457a894fbd8e2a9910f162010b81aa037db9d8e658ed0153e131306d25c"
         },
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/INTERFACES.md",
-          "reason": "Documented GET /api/v1/sessions/cross-harness, JS/DOM projection & Work execution contracts, /assets/obsidian-fluted-plate.jpg, and test qualification.",
-          "reviewed_code_fingerprint": "a0aecdbbb173dcc2e7b5e4d85ad91ebff9693283d7d2d9d28ca845611f2d0e33",
-          "reviewed_diff_fingerprint": "9936216794a9a8e0b31b87cdae451dfb97c6e95a856811fc2559fc49a2728663",
+          "reason": "Verified cross-harness HTTP/JSON and UI projection interfaces updated on this branch remain aligned with CI validation updates",
+          "reviewed_code_fingerprint": "13b9434dd098ece72ec360716096d83b5f6e4c78a7eb6e01d0e922c0db761d44",
+          "reviewed_diff_fingerprint": "6c822989d39056e6f9b5dd4afcddd64a659f3f1fa1ac5fc9cf1356629c02f7a9",
           "spec_material_hash": "992a696f71e29148d0173f388d9e1f3388d30f7f30d5e87498aabb74b1697d9d"
         },
         {
-          "disposition": "unchanged_with_reason",
+          "disposition": "updated",
           "path": ".decapod/managed/specs/OPERATIONS.md",
-          "reason": "No new daemon, collector, or operational runtime dependency was introduced; cross-harness inspection runs strictly on demand and read-only.",
-          "reviewed_code_fingerprint": "a0aecdbbb173dcc2e7b5e4d85ad91ebff9693283d7d2d9d28ca845611f2d0e33",
-          "reviewed_diff_fingerprint": "9936216794a9a8e0b31b87cdae451dfb97c6e95a856811fc2559fc49a2728663",
-          "spec_material_hash": "a9fd4bd257fef8cd8c7c75f10822591366179c2c3541fb51770b1e478979acd0"
+          "reason": "Documented deterministic release-pinned Decapod installation, SHA-256 verification, release-bound cache key, and reconciled reviewed_sources_digest in operations spec",
+          "reviewed_code_fingerprint": "13b9434dd098ece72ec360716096d83b5f6e4c78a7eb6e01d0e922c0db761d44",
+          "reviewed_diff_fingerprint": "6c822989d39056e6f9b5dd4afcddd64a659f3f1fa1ac5fc9cf1356629c02f7a9",
+          "spec_material_hash": "86664a35ca1dd0d06616dcf69acbac7561e8ccd1d70ff6946535c5a36f9f1257"
         },
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/SECURITY.md",
-          "reason": "Documented server-side opt-in/auth/repo/account/revocation boundaries, ZeroSecretGate blocking, XSS/cycle safety, and activity-vs-verification separation.",
-          "reviewed_code_fingerprint": "a0aecdbbb173dcc2e7b5e4d85ad91ebff9693283d7d2d9d28ca845611f2d0e33",
-          "reviewed_diff_fingerprint": "9936216794a9a8e0b31b87cdae451dfb97c6e95a856811fc2559fc49a2728663",
+          "reason": "Verified security spec covers ZeroSecretGate cross-harness boundaries and CI workflow enforces fail-closed release parsing, SHA-256 verification, and version parity",
+          "reviewed_code_fingerprint": "13b9434dd098ece72ec360716096d83b5f6e4c78a7eb6e01d0e922c0db761d44",
+          "reviewed_diff_fingerprint": "6c822989d39056e6f9b5dd4afcddd64a659f3f1fa1ac5fc9cf1356629c02f7a9",
           "spec_material_hash": "00ca9a8dab956873267c5e4bd7e66b878bc533b4d4ab6e1d1ca9e99fa6b58ef2"
         }
       ],
@@ -166,13 +171,13 @@
       ],
       "unknowns": [],
       "unresolved_contradictions": [],
-      "updated_at": "1798064405Z"
+      "updated_at": "1798075038Z"
     },
     "trajectory": {
       "active_boundaries": [
         "Current claimed task and isolated work branch"
       ],
-      "artifact_hash": "sha256:370d9901ef43ed6ed36beab8dbbb96dafc5e8e210abd992e440f9517c126c822",
+      "artifact_hash": "sha256:7544758af500a4b7cc691e3ab37f782366b1052a6f4417515a61eb776c846e47",
       "checks": [
         {
           "name": "morphogenesis-tests",
@@ -180,6 +185,10 @@
         },
         {
           "name": "ui-test",
+          "status": "passed"
+        },
+        {
+          "name": "workflow-yaml",
           "status": "passed"
         }
       ],
@@ -218,10 +227,17 @@
             "intent_id": "intent:change_01MAJDKGDZZZBW4HA87R21NE53",
             "kind": "trajectory_step_recorded",
             "sequence": 6
+          },
+          {
+            "detail": "trajectory:branch_01MAJDKGJ2CHK7V00F4KH7TWC8",
+            "event_id": "event:7",
+            "intent_id": "intent:change_01MAJDKGDZZZBW4HA87R21NE53",
+            "kind": "trajectory_step_recorded",
+            "sequence": 7
           }
         ],
         "knowledge_candidates": [],
-        "next_sequence": 6,
+        "next_sequence": 7,
         "schema_version": "1.1.0",
         "trajectories": {
           "branch_01MAJDKGJ2CHK7V00F4KH7TWC8": {
@@ -304,15 +320,40 @@
                 ],
                 "sequence": 6,
                 "validation_findings": []
+              },
+              {
+                "action": "trajectory.record",
+                "command": "ruby -ryaml -e YAML.load_file('.github/workflows/decapod-validate.yml')",
+                "custody_event_id": "event:7",
+                "observations": [
+                  ".github/workflows/decapod-validate.yml",
+                  ".decapod/config.toml",
+                  ".github/workflows/decapod-validate.yml",
+                  ".decapod/config.toml",
+                  ".decapod/managed/specs/OPERATIONS.md",
+                  ".decapod/managed/specs/ARCHITECTURE.md"
+                ],
+                "proof_refs": [
+                  "workflow-yaml"
+                ],
+                "scope": [
+                  "root"
+                ],
+                "sequence": 7,
+                "validation_findings": []
               }
             ]
           }
         }
       },
-      "declared_commands": [],
+      "declared_commands": [
+        "ruby -ryaml -e YAML.load_file('.github/workflows/decapod-validate.yml')"
+      ],
       "destination": "pull request",
       "evidence": [],
       "inspected_files": [
+        ".decapod/config.toml",
+        ".github/workflows/decapod-validate.yml",
         "internal/eval/scale_budget.go",
         "internal/server/remote_view.go",
         "internal/server/server.go",
@@ -329,10 +370,13 @@
       ],
       "intent_id": "intent:change_01MAJDKGDZZZBW4HA87R21NE53",
       "modified_files": [
+        ".decapod/config.toml",
         ".decapod/managed/specs/ARCHITECTURE.md",
         ".decapod/managed/specs/INTENT.md",
         ".decapod/managed/specs/INTERFACES.md",
+        ".decapod/managed/specs/OPERATIONS.md",
         ".decapod/managed/specs/SECURITY.md",
+        ".github/workflows/decapod-validate.yml",
         "internal/eval/scale_budget.go",
         "internal/eval/scale_budget_test.go",
         "internal/server/cross_harness_handlers.go",
