@@ -1,5 +1,10 @@
 # Validation
 
+## Visible-Control Lantern Audio Replay & Exact-Candidate Spatial Qualification (#3, #7)
+
+- **Portable suite, hash-mismatch, reuse & public-report guardrails (`tests/engineering/spatial-qualification.test.mjs`):** Verifies portable spatial test enumeration fails closed on an empty directory or omitted required test module; verifies `verifyCandidateAssets` rejects tampered bytes against committed `HEAD`; verifies `verifyNotReusedResult` rejects reports from another revision, manifest digest, or file hash; and verifies `validatePublicSyntheticReport` rejects host filesystem paths, bearer/GitHub tokens, `synthetic_only !== true`, and invalid `run_class` values.
+- **Live headless Chrome CDP replay (`tests/engineering/spatial-qualification.mjs`):** Exercises all 48 spatial test modules (`291/291` passing serially with `--test-concurrency=1`), verifies `24` candidate frontend assets by SHA-256 before serving, replays the complete Lantern Audio investigation through visible workspace controls in both `keyboard` (`1440x900`, seed `1`) and `touch` (`1024x768`, seed `2`) modes with recorded focus/pane/viewport snapshots, proves `decoy`, `stale`, and `changed-line` faults each fail the replay, proves missing-auth (`401`), stale-diff, and wrong-repo `WorkspaceStore` negative controls, and executes the live compiled Go candidate workstation journey (`--with-workstation`: `:` palette, real `@xterm/xterm` PTY, `Cmd+Shift+B` isolated browser, explicit PTY teardown to `0` active sessions, real process stop/restart continuity readback with secret stripping, stale-token `401`, and `-read-only` `403`, with `0` page errors).
+
 ## Wave 1 Verification Matrix (#112, #20, #2, #8, #9)
 
 - **Homebrew packaging parity (#112):** `internal/bundle/release_parity_test.go` (`TestReleaseScriptHomebrewParityContract112`, `TestReleaseArchiveHomebrewParityAndRollback112`) verifies `scripts/build-release.sh`, `desktop/macos/build-app.sh`, pure-Go tar/gzip inspection, `release-manifest.json` (`darkmatter.release.v1`), atomic Homebrew keg upgrade/rollback, and negative controls (missing `Darkmatter.app`, missing `LICENSE`, stray unqualified browser binary, mismatched SHA-256).
@@ -53,7 +58,7 @@ Keep the approved plan, claims and spec reviews in the current governance record
 
 ## Codebase Attestation
 
-- Repository signal fingerprint: `00c724abf4ea2309c05b0498560c2f1a0472dc5d8f50217047e7fe44b6c314d4`
+- Repository signal fingerprint: `553b6db8af69d4eb4bf43d0757dca87c90f9545721a10c5399d8f39573779a7f`
 - Significant implementation surfaces: `.github/` (1 files), `README.md/` (1 files), `cmd/` (5 files), `desktop/` (1 files), `go.mod/` (1 files), `go.sum/` (1 files), `internal/` (298 files), `scripts/` (1 files), `tests/` (2 files), `web/` (88 files)
 - Refreshed from the current codebase by `decapod rpc --op specs.refresh`
 <!-- decapod:codebase-attestation:end -->

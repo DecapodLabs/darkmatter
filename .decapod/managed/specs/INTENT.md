@@ -1,5 +1,10 @@
 # Intent
 
+## Visible-Control Lantern Audio UI Replay & Exact-Candidate Spatial Qualification (#3, #7)
+
+- **Visible-control Lantern Audio replay across keyboard & touch (`tests/engineering/browser.mjs`, `tests/engineering/spatial-qualification.mjs`):** Replays the complete Lantern Audio investigation strictly through visible workspace controls from `All Workspaces` (no hidden-state navigation): selects `lantern-audio/reader-mobile` among similarly named organizations/repositories (`platform-infra`, `catalog-deploy`, `catalog-api`, `lantern-studios/reader-mobile`), follows both code callers (`book -> audio`, `interview -> audio`) via `Architecture outline` while keeping code `import` edges distinct from infrastructure repositories, compares revisions `A` and `B` in `Spacetime` via `Epoch timeline`, opens revision `B` in `Source` (`Commits & Diffs`) and asserts repository, parent, revision, path (`audio/exporter.mjs`), line (`2`), and hunk text, opens `Custody` and returns via `Return to Source` with exact hunk-button focus restoration, saves and reopens `Playback B` across a page reload without leaking historical content, repeats with both `keyboard` and `touch` input modes while recording focus, active pane, and viewport, and fails closed on `decoy`, `stale`, and `changed-line` negative controls.
+- **Exact-candidate spatial suite & workstation qualification (`tests/engineering/spatial-qualification.mjs`, `tests/engineering/spatial-qualification.test.mjs`, `docs/views-and-navigation.md`):** Portably enumerates all `web/morphogenesis/*.test.mjs` spatial modules (failing on an empty suite or omitted required module), verifies exact 40-hex commit SHA-256 parity across the shared frontend allowlist plus workstation runtime modules (`workstation_perf.js`, `workstation_shell.js`, `workstation_commands.js`, `terminal_surface.js`, `browser_surface.js`, `local_http_adapter.js`, `amnion-ui.js`), covers missing-authorization (`401`), stale-response, and wrong-repository negative controls, rejects mismatched assets or reused reports from another revision, keeps `quick`, `scale`, and `device` runs distinct in synthetic-only public reports (`darkmatter.spatial_qualification.v1`), and reconciles native workstation journey evidence (modal command palette `:`, real repo-scoped PTY + `@xterm/xterm`, isolated browser surface `Cmd+Shift+B`, cross-process restart continuity readback with secret query stripping, `-read-only` `403` and stale-token `401` denial, and explicit PTY teardown).
+
 ## Wave 1 Reliability, Packaging Parity, Offline CLI Query & Reproducible Fixtures (#112, #20, #2, #8, #9)
 
 - **Homebrew packaging parity & archive verification (#112):** `scripts/build-release.sh` supports standalone `--verify-archive <tarball> [--manifest <path>]` verification alongside `darwin/arm64` packaging of `darkmatter`, `Darkmatter.app/`, `THIRD_PARTY_NOTICES.md`, `LICENSE`, `SHA256SUMS`, and `release-manifest.json` (`darkmatter.release.v1` enriched with `homebrew_formula_parity`, `qualified_surfaces`, `lifecycle`, and `tar_list_sha256`), failing closed on missing Homebrew entries, SHA mismatches, or unqualified external terminal/browser binaries.
@@ -164,7 +169,7 @@ Transitions `web/darkmatter-ui.test.mjs` to admit the unified `Enable Darkmatter
 
 ## Codebase Attestation
 
-- Repository signal fingerprint: `00c724abf4ea2309c05b0498560c2f1a0472dc5d8f50217047e7fe44b6c314d4`
+- Repository signal fingerprint: `553b6db8af69d4eb4bf43d0757dca87c90f9545721a10c5399d8f39573779a7f`
 - Significant implementation surfaces: `.github/` (1 files), `README.md/` (1 files), `cmd/` (5 files), `desktop/` (1 files), `go.mod/` (1 files), `go.sum/` (1 files), `internal/` (298 files), `scripts/` (1 files), `tests/` (2 files), `web/` (88 files)
 - Refreshed from the current codebase by `decapod rpc --op specs.refresh`
 <!-- decapod:codebase-attestation:end -->

@@ -1,5 +1,12 @@
 # Interfaces
 
+## Spatial Qualification & Visible-Control Replay Contracts (#3, #7)
+
+- **Qualification runner & schema (`tests/engineering/spatial-qualification.mjs`):** Emits `SPATIAL_QUALIFICATION_SCHEMA = "darkmatter.spatial_qualification.v1"` with `synthetic_only: true`, `run_class: "quick" | "scale" | "device"`, `scale_and_device_separate: true`, `seed`, `candidate_revision` (full 40-hex SHA), `asset_manifest_sha256`, `renderer_files` (map of `web/<path>` -> SHA-256), `spatial_suite` (`module_count`, `modules`, `tests_total`, `tests_passed`, `tests_failed`, `duration_ms`), `browser_journey` (`passed`, `input_mode`, `fault`, `viewport`, `fixture_digest`, `served_assets_verified`, `steps[]` with focus/pane/viewport snapshots, `controls`), and `workstation_journey` (`candidate_binary_sha256`, `key_mode_palette_ok`, `real_pty_ok`, `isolated_browser_ok`, `restart_continuity_restored`, `secret_query_stripped`, `read_only_denied_status`, `stale_token_denied_status`, `terminated_sessions_count`, `active_sessions_after_teardown`).
+- **Exported verification helpers (`tests/engineering/spatial-qualification.mjs`):** `enumerateSpatialTestModules(repoRoot, requiredModules)` (portable `fs.readdirSync` sort; throws on empty directory or omitted `REQUIRED_SPATIAL_TEST_MODULES`), `verifyCandidateAssets(repoRoot, { expectedCommit, allowDirty })` (verifies `SHARED_FRONTEND_ALLOWLIST` + `CANDIDATE_RUNTIME_EXTRAS`), `verifyNotReusedResult(report, candidate)`, `validatePublicSyntheticReport(report)` (rejects host paths, tokens, non-synthetic flags, and invalid run classes), `runSpatialTestSuite(repoRoot, modules)`, `runCandidateBrowserJourney(...)`, `runWorkstationCandidateJourney(...)`, and `runSpatialQualification(...)`.
+- **Playwright replay harness parity (`tests/engineering/browser.mjs`):** Supports `INPUT_MODE=keyboard|touch`, records `focusState` on each step and Custody return, verifies `extraRuntimeAssets` alongside `manifest.allowlist`, enforces code vs infrastructure edge separation, and supports `changed-line` alongside `decoy`, `stale`, `absent`, `overseer`, `issuer`, `revoked`, `replay`, `denied`, and `partial-edges`.
+- **CLI flags (`node tests/engineering/spatial-qualification.mjs`):** `--mode quick|scale|device`, `--seed <n>`, `--input-mode keyboard|touch`, `--fault decoy|stale|changed-line`, `--with-workstation`, `--no-browser`, `--allow-dirty`, and `--verify-report <path>`.
+
 ## Wave 1 CLI Query, Diff Continuation, Lantern Replay & Release Parity Contracts (#112, #20, #2, #8, #9)
 
 - **`darkmatter query` CLI contract (`cmd/darkmatter/query.go`, `docs/cli-and-troubleshooting.md`):** Accepts `--repo <path>` or `--fixture`, `--rev <sha>`, `--view summary|components|dependencies|governance|proofs|all`, `--component <id>`, `--limit 1..200`, `--require-session`, and `--session-file <path>`. Emits `darkmatter.local_query.v1` JSON (`read_only: true`, `source_mode`, `fixture`, `repository`, `revision`, `session`, `evidence: { status: missing|incomplete|complete, ... }`, `bounds`, and requested collections) strictly on `stdout`, diagnostics strictly on `stderr`, and exit codes `0` (ok), `1` (read error), `2` (invalid input), `3` (ambiguous revision), `4` (not found), `5` (unauthenticated).
@@ -223,7 +230,7 @@ Inspection frames in `web/morphogenesis/workspace_substrate.js` belong to a repo
 
 ## Codebase Attestation
 
-- Repository signal fingerprint: `00c724abf4ea2309c05b0498560c2f1a0472dc5d8f50217047e7fe44b6c314d4`
+- Repository signal fingerprint: `553b6db8af69d4eb4bf43d0757dca87c90f9545721a10c5399d8f39573779a7f`
 - Significant implementation surfaces: `.github/` (1 files), `README.md/` (1 files), `cmd/` (5 files), `desktop/` (1 files), `go.mod/` (1 files), `go.sum/` (1 files), `internal/` (298 files), `scripts/` (1 files), `tests/` (2 files), `web/` (88 files)
 - Refreshed from the current codebase by `decapod rpc --op specs.refresh`
 <!-- decapod:codebase-attestation:end -->

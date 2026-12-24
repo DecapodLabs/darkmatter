@@ -72,3 +72,25 @@ Darkmatter extends the spatial observatory into a daily-driver engineering works
 - **Native isolated browser:** In the packaged macOS `Darkmatter.app`, external web pages run in separate `WKWebView` instances with non-persistent storage, zero Darkmatter IPC handlers, strict denial of Darkmatter's loopback origin and `file:`/`javascript:`/metadata URLs, and automatic system-browser handoff for OAuth and checkout pages.
 - **Truthful continuity after restart or OS reboot:** Local native workspaces restore tabs, splits, selected repository, and sanitized browser tabs under exact local user + account + canonical repository identity. After an OS reboot (`kern.boottime` change), previously running terminals reconcile explicitly as `killed_after_reboot` rather than falsely claiming to be running or silently re-executing commands.
 - **0 Hz idle rendering:** When the window is hidden or the 3D scene settles, Darkmatter drops its WebGL2 frame loop to `0 Hz` and resumes instantaneously on pointer, wheel, keyboard, or state activity.
+
+---
+
+## Reproducible Spatial Qualification & Lantern Audio UI Replay
+
+Verify the exact candidate frontend assets, portable spatial test suite (`web/morphogenesis/*.test.mjs`), visible-control Lantern Audio investigation replay (keyboard and touch), and native workstation candidate journey against synthetic data without modifying any real repository:
+
+```bash
+# Quick exact-candidate spatial suite + headless browser replay (keyboard) + native workstation proof:
+node tests/engineering/spatial-qualification.mjs --mode quick --input-mode keyboard --with-workstation
+
+# Touch replay across distinct viewport and synthetic seed:
+node tests/engineering/spatial-qualification.mjs --mode quick --seed 2 --input-mode touch
+
+# Verify that decoy selection, stale watermark, and changed-line negative controls fail the replay:
+node tests/engineering/spatial-qualification.mjs --mode quick --fault decoy
+node tests/engineering/spatial-qualification.mjs --mode quick --fault stale
+node tests/engineering/spatial-qualification.mjs --mode quick --fault changed-line
+```
+
+- Every qualification report records `candidate_revision`, `asset_manifest_sha256`, per-file SHA-256 hashes (`renderer_files`), `seed`, `run_class` (`quick` kept separate from `scale` and `device`), `synthetic_only: true`, focus/active-pane/viewport snapshots, and outcomes.
+- Mismatched renderer assets, empty or omitted spatial test modules, and reused reports from a different revision fail closed.
