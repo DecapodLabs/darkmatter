@@ -68,6 +68,11 @@
       "id": "chk_130_outcome_proof",
       "summary": "Add 4-column outcome/resource/proof inspection, 6 adverse controls on pinned task, compact per-attempt/aggregate without double-counting, suppressed cost-per-outcome, and 25k O(window) optimization (#130)",
       "input_digest": "sha256:4cc5989bce43a9b7fd14d3bbeb0ddd88dc8847f36380d6d32b6aae4625a14f26"
+    },
+    {
+      "id": "chk_130_plan_approved",
+      "summary": "Approve governed plan for #130 cross-harness outcome/resource/proof qualification",
+      "input_digest": "sha256:81e27a28b3a878773985174d09c9bd41ad4d14cda99a804cb6355eeffc78cc2a"
     }
   ],
   "intents": {
@@ -95,18 +100,27 @@
   },
   "sections": {
     "plan": {
-      "constraints": {},
+      "constraints": {
+        "file_touch_budget": null,
+        "forbidden_paths": []
+      },
+      "deferred_questions": [],
+      "human_questions": [],
       "intent": "Implement #130: cross-harness execution inspection without confusing activity with verification",
+      "phases": [],
       "proof_hooks": [
         "decapod validate"
       ],
       "schema_version": "1.1.0",
-      "state": "DRAFT",
+      "state": "APPROVED",
+      "stop_conditions": [],
       "title": "Implement #130: cross-harness execution inspection without confusing activity with verification",
       "todo_ids": [
         "feat_01mamrnmmvh2mdza"
       ],
-      "updated_at": "1798140845Z"
+      "unknowns": [],
+      "unresolved_contradictions": [],
+      "updated_at": "1798141414Z"
     },
     "trajectory": {
       "active_boundaries": [
