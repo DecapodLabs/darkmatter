@@ -81,6 +81,14 @@
       "proof_refs": [
         "internal/bundle/release_parity_test.go,cmd/darkmatter/query_test.go,internal/manifold/workspace_inspect_test.go,internal/server/workspace_handlers_test.go,web/morphogenesis/investigation.test.mjs,tests/engineering/estate.test.mjs"
       ]
+    },
+    {
+      "id": "cp-wave1-merge-sync",
+      "summary": "Merge origin/main (c85d85d) with reconciled managed specs and canonical reviews",
+      "input_digest": "sha256:fac3a4a2fbb12138812607fc075dabaa8984e5d96f73204732ee7962ee04795d",
+      "proof_refs": [
+        "internal/bundle/release_parity_test.go,cmd/darkmatter/query_test.go,internal/manifold/workspace_inspect_test.go,internal/server/workspace_handlers_test.go,web/morphogenesis/investigation.test.mjs,tests/engineering/estate.test.mjs"
+      ]
     }
   ],
   "intents": {
@@ -124,33 +132,33 @@
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/ARCHITECTURE.md",
-          "reason": "Documented CLI query, patch identity/pagination, Lantern replay, and release parity verification architecture",
-          "reviewed_code_fingerprint": "8d84eb72a82f5a3928238d893e43a9541a187bba5e25cb429734a148abaf4be0",
-          "reviewed_diff_fingerprint": "31ac5f085d98621bd6f404ced091ac12bd679da330973c208c56f1291f8b1815",
-          "spec_material_hash": "67e5a954055aa465fa057d1ed2a48ee4bcebe217df98c2af12a0fbf4a1424d00"
+          "reason": "Reconciled Wave 1 (#112, #20, #2, #8, #9) architecture with origin/main (c85d85d)",
+          "reviewed_code_fingerprint": "00c724abf4ea2309c05b0498560c2f1a0472dc5d8f50217047e7fe44b6c314d4",
+          "reviewed_diff_fingerprint": "d112ed74f544275187a213116cccebddd2d39e3c56970bde2114ff662f44fd63",
+          "spec_material_hash": "b0f358f5e3ef66f765f47e7793c64552767e2df5f72b87c2d53093e49d1de82e"
         },
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/INTERFACES.md",
-          "reason": "Documented darkmatter query CLI, diff continuation fields, replay-lantern.mjs, and build-release.sh --verify-archive contracts",
-          "reviewed_code_fingerprint": "8d84eb72a82f5a3928238d893e43a9541a187bba5e25cb429734a148abaf4be0",
-          "reviewed_diff_fingerprint": "31ac5f085d98621bd6f404ced091ac12bd679da330973c208c56f1291f8b1815",
-          "spec_material_hash": "6ce0abc7217f7cecb1ce43144315abc23758964b825f1672ec3faf33101014bd"
+          "reason": "Reconciled Wave 1 (#112, #20, #2, #8, #9) interface contracts with origin/main (c85d85d)",
+          "reviewed_code_fingerprint": "00c724abf4ea2309c05b0498560c2f1a0472dc5d8f50217047e7fe44b6c314d4",
+          "reviewed_diff_fingerprint": "d112ed74f544275187a213116cccebddd2d39e3c56970bde2114ff662f44fd63",
+          "spec_material_hash": "4a61cf6898ad2667b48b18baedd5a67f827e483b8ce7ec2b0849f95e002f31c0"
         },
         {
           "disposition": "unchanged_with_reason",
           "path": ".decapod/managed/specs/OPERATIONS.md",
-          "reason": "Operational runbooks unaffected beyond release parity CLI already documented in INTERFACES and docs/cli-and-troubleshooting.md",
-          "reviewed_code_fingerprint": "8d84eb72a82f5a3928238d893e43a9541a187bba5e25cb429734a148abaf4be0",
-          "reviewed_diff_fingerprint": "31ac5f085d98621bd6f404ced091ac12bd679da330973c208c56f1291f8b1815",
+          "reason": "Operational runbooks unchanged after syncing origin/main (c85d85d)",
+          "reviewed_code_fingerprint": "00c724abf4ea2309c05b0498560c2f1a0472dc5d8f50217047e7fe44b6c314d4",
+          "reviewed_diff_fingerprint": "d112ed74f544275187a213116cccebddd2d39e3c56970bde2114ff662f44fd63",
           "spec_material_hash": "df81dae655d19662bc02b6dc04109dd80dd7d1f8f55b3f0601e3bd620c52a093"
         },
         {
           "disposition": "unchanged_with_reason",
           "path": ".decapod/managed/specs/SECURITY.md",
-          "reason": "Read-only and zero-secret security invariants preserved and strengthened by unauthenticated exit-5 query gate and archive allowlist check",
-          "reviewed_code_fingerprint": "8d84eb72a82f5a3928238d893e43a9541a187bba5e25cb429734a148abaf4be0",
-          "reviewed_diff_fingerprint": "31ac5f085d98621bd6f404ced091ac12bd679da330973c208c56f1291f8b1815",
+          "reason": "Security invariants preserved after syncing origin/main (c85d85d)",
+          "reviewed_code_fingerprint": "00c724abf4ea2309c05b0498560c2f1a0472dc5d8f50217047e7fe44b6c314d4",
+          "reviewed_diff_fingerprint": "d112ed74f544275187a213116cccebddd2d39e3c56970bde2114ff662f44fd63",
           "spec_material_hash": "3f91528eba11494eb37696b9be10b123622056bf688d08335a5b2f007785ccf0"
         }
       ],
@@ -162,7 +170,7 @@
       ],
       "unknowns": [],
       "unresolved_contradictions": [],
-      "updated_at": "1798142515Z"
+      "updated_at": "1798142849Z"
     },
     "trajectory": {
       "active_boundaries": [

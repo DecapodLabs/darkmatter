@@ -579,10 +579,16 @@ func TestCrossHarness25kActiveSliceAndLocalAmnionPincherReconciliationAndArtAsse
 		},
 	}
 	h := NewHandler(Options{Provider: &FixtureProvider{}, CrossHarnessObserver: obs25k})
+	start25k := time.Now()
 	rec := httptest.NewRecorder()
 	h.ServeHTTP(rec, localRequest(http.MethodGet, "/api/v1/sessions/cross-harness?opt_in=true&limit=60&offset=12000", nil))
+	elapsed25k := time.Since(start25k)
 	if rec.Code != http.StatusOK {
 		t.Fatalf("25k slice GET = %d (%s)", rec.Code, rec.Body.String())
+	}
+	t.Logf("25,000-event active slice Go projection+slice completed in %v", elapsed25k)
+	if elapsed25k > 2*time.Second {
+		t.Fatalf("25,000-event slice exceeded budget: %v > 2s", elapsed25k)
 	}
 	var resp CrossHarnessResponse
 	if err := json.Unmarshal(rec.Body.Bytes(), &resp); err != nil {
@@ -655,5 +661,224 @@ func TestCrossHarness25kActiveSliceAndLocalAmnionPincherReconciliationAndArtAsse
 	}
 	if recArt.Body.Len() < 4096 || recArt.Body.Len() > 120*1024 {
 		t.Fatalf("embedded obsidian plate size out of featherweight bounds: %d bytes", recArt.Body.Len())
+	}
+}
+
+func TestCrossHarnessPinnedTaskSixAdverseControls(t *testing.T) {
+	head := "1111111111111111111111111111111111111111"
+	wrongRev := "2222222222222222222222222222222222222222"
+	int64Ptr := func(v int64) *int64 { return &v }
+	float64Ptr := func(v float64) *float64 { return &v }
+
+	queryPinned := func(t *testing.T, proofs []snapshot.Proof, spans []CrossHarnessRawSpan, taskStatus, taskVerState, costBasis string) CrossHarnessSession {
+		t.Helper()
+		snap := snapshot.Snapshot{
+			SchemaVersion: snapshot.SchemaVersion,
+			Source: snapshot.Source{
+				Mode:       "local_sqlite",
+				Repository: "DecapodLabs/darkmatter",
+				Freshness:  "live",
+				ReadOnly:   true,
+				HeadSHA:    head,
+			},
+			Tasks: []snapshot.Task{
+				{ID: "T-pin-130", Title: "Pinned qualification task", Status: taskStatus, VerificationState: taskVerState},
+			},
+			Proofs: proofs,
+		}
+		provider := &ownershipQualProvider{
+			defaultRepo: "darkmatter",
+			repos:       map[string]snapshot.Snapshot{"darkmatter": snap},
+			roots:       map[string]string{"darkmatter": t.TempDir()},
+		}
+		obs := &stubCrossHarnessObserver{
+			obs: CrossHarnessRawObservation{
+				Sessions: []CrossHarnessRawSession{
+					{
+						SessionID:        "sess_pinned_130",
+						Harness:          "codex",
+						AdapterID:        "amnion.projection.v1",
+						AdapterKind:      "amnion_projection",
+						Provider:         "openai",
+						Model:            "gpt-5.4",
+						RepoID:           "darkmatter",
+						TaskID:           "T-pin-130",
+						ObservedRevision: head,
+						Freshness:        "observed",
+						StartedAt:        "2026-12-24T10:00:00Z",
+						UpdatedAt:        "2026-12-24T10:15:00Z",
+						CostBasis:        costBasis,
+						Spans:            spans,
+					},
+				},
+			},
+		}
+		h := NewHandler(Options{Provider: provider, CrossHarnessObserver: obs})
+		rec := httptest.NewRecorder()
+		h.ServeHTTP(rec, localRequest(http.MethodGet, "/api/v1/sessions/cross-harness?repo=darkmatter&opt_in=true&rev="+head, nil))
+		if rec.Code != http.StatusOK {
+			t.Fatalf("GET cross-harness = %d (%s)", rec.Code, rec.Body.String())
+		}
+		var resp CrossHarnessResponse
+		if err := json.Unmarshal(rec.Body.Bytes(), &resp); err != nil {
+			t.Fatal(err)
+		}
+		if len(resp.Sessions) != 1 {
+			t.Fatalf("expected 1 pinned session, got %d", len(resp.Sessions))
+		}
+		return resp.Sessions[0]
+	}
+
+	// Control 1: Green command with an unmet required predicate -> MUST NOT show complete/admitted.
+	s1 := queryPinned(t,
+		[]snapshot.Proof{
+			{ID: "pred_unmet", TargetRef: "T-pin-130", Kind: "required_gate", Status: "pending", Applicability: "pending", CandidateSHA: head},
+		},
+		[]CrossHarnessRawSpan{
+			{SpanID: "cmd_green", Kind: "tool_call", Title: "go test ./...", StartedAt: "2026-12-24T10:01:00Z", Seq: 1, Status: "ok", Attempt: 1, DurationMs: int64Ptr(1800), DurationQuality: "observed"},
+		},
+		"in_progress", "unverified", "metered_api",
+	)
+	if s1.Verification.ExactCandidateVerified || s1.OutcomeProjection.IndependentlyQualifiedCompletion.Qualified {
+		t.Fatalf("Control 1 failed: green command with unmet predicate must NOT be qualified: %+v", s1.OutcomeProjection.IndependentlyQualifiedCompletion)
+	}
+	if s1.OutcomeProjection.IndependentlyQualifiedCompletion.Status != "unqualified_green_activity_unmet_predicate" {
+		t.Fatalf("Control 1 expected unqualified_green_activity_unmet_predicate, got %q", s1.OutcomeProjection.IndependentlyQualifiedCompletion.Status)
+	}
+	if s1.OutcomeProjection.ActualResourceConsumption.CostPerOutcome.DisplayAllowed || s1.OutcomeProjection.ActualResourceConsumption.CostPerOutcome.Value != nil {
+		t.Fatalf("Control 1 failed: cost_per_outcome must be suppressed when denominator is 0/unknown: %+v", s1.OutcomeProjection.ActualResourceConsumption.CostPerOutcome)
+	}
+	if s1.OutcomeProjection.PublishedOutcome.Published {
+		t.Fatalf("Control 1 failed: unqualified candidate must not be published")
+	}
+
+	// Control 2: Unrun check -> unknown / no_checks_run, NEVER pass.
+	s2 := queryPinned(t,
+		[]snapshot.Proof{
+			{ID: "chk_unrun", TargetRef: "T-pin-130", Kind: "decapod.validate", Status: "not_run", Applicability: "not_run", CandidateSHA: head},
+		},
+		[]CrossHarnessRawSpan{
+			{SpanID: "sp_unrun", Kind: "model_call", Title: "Draft patch", StartedAt: "2026-12-24T10:02:00Z", Seq: 1, Status: "ok", Attempt: 1},
+		},
+		"in_progress", "unverified", "unknown",
+	)
+	if s2.Verification.ExactCandidateVerified || s2.OutcomeProjection.IndependentlyQualifiedCompletion.Qualified {
+		t.Fatalf("Control 2 failed: unrun check must never qualify")
+	}
+	if s2.OutcomeProjection.IndependentlyQualifiedCompletion.Status != "no_checks_run" || len(s2.OutcomeProjection.IndependentlyQualifiedCompletion.UnrunChecks) != 1 {
+		t.Fatalf("Control 2 failed: expected status=no_checks_run with 1 unrun check, got %+v", s2.OutcomeProjection.IndependentlyQualifiedCompletion)
+	}
+
+	// Control 3: Valid unrelated receipt (wrong revision AND wrong scope) -> MUST NOT satisfy pinned task.
+	s3 := queryPinned(t,
+		[]snapshot.Proof{
+			{ID: "proof_wrong_rev", TargetRef: "T-pin-130", Kind: "decapod.validate", Status: "verified", Applicability: "current_verified", CandidateSHA: wrongRev},
+			{ID: "proof_wrong_scope", TargetRef: "T-other-task", Kind: "decapod.validate", Status: "verified", Applicability: "current_verified", CandidateSHA: head},
+		},
+		[]CrossHarnessRawSpan{
+			{SpanID: "sp_unrel", Kind: "verified_outcome", Title: "Attempted reuse of old proof", StartedAt: "2026-12-24T10:03:00Z", Seq: 1, Status: "ok", Attempt: 1, ProofRef: "proof_wrong_rev"},
+		},
+		"in_progress", "unverified", "local",
+	)
+	if s3.Verification.ExactCandidateVerified || s3.OutcomeProjection.IndependentlyQualifiedCompletion.Qualified {
+		t.Fatalf("Control 3 failed: unrelated receipts must NEVER satisfy pinned task")
+	}
+	if len(s3.OutcomeProjection.IndependentlyQualifiedCompletion.UnrelatedReceipts) != 2 {
+		t.Fatalf("Control 3 failed: expected 2 unrelated receipts, got %+v", s3.OutcomeProjection.IndependentlyQualifiedCompletion.UnrelatedReceipts)
+	}
+	if s3.OutcomeProjection.ActualResourceConsumption.CostClass != "local" {
+		t.Fatalf("Control 3 failed: expected cost_class=local, got %q", s3.OutcomeProjection.ActualResourceConsumption.CostClass)
+	}
+
+	// Control 4: Failed attempt with real resource usage + retry + duplicate retry span -> counted without double-counting retries!
+	s4 := queryPinned(t,
+		[]snapshot.Proof{
+			{ID: "pred_pending_4", TargetRef: "T-pin-130", Kind: "decapod.validate", Status: "pending", Applicability: "pending", CandidateSHA: head},
+		},
+		[]CrossHarnessRawSpan{
+			{SpanID: "att1_fail", Kind: "tool_call", Title: "Attempt 1 build failed", StartedAt: "2026-12-24T10:04:00Z", Seq: 1, Status: "failed", Attempt: 1, DurationMs: int64Ptr(3100), DurationQuality: "observed", InputTokens: int64Ptr(4200), OutputTokens: int64Ptr(600), TokenQuality: "observed", CostUSD: float64Ptr(0.018), CostQuality: "observed", CostBasis: "metered_api"},
+			{SpanID: "att2_retry", Kind: "retry", Title: "Attempt 2 retry build", StartedAt: "2026-12-24T10:05:00Z", Seq: 2, Status: "ok", Attempt: 2, DurationMs: int64Ptr(2900), DurationQuality: "observed", InputTokens: int64Ptr(5100), OutputTokens: int64Ptr(700), TokenQuality: "observed", CostUSD: float64Ptr(0.022), CostQuality: "observed", CostBasis: "metered_api"},
+			// Duplicate of att2_retry must NOT double-count retry usage!
+			{SpanID: "att2_retry", Kind: "retry", Title: "Attempt 2 retry build (dup)", StartedAt: "2026-12-24T10:05:00Z", Seq: 2, Status: "ok", Attempt: 2, DurationMs: int64Ptr(2900), DurationQuality: "observed", InputTokens: int64Ptr(5100), OutputTokens: int64Ptr(700), TokenQuality: "observed", CostUSD: float64Ptr(0.022), CostQuality: "observed", CostBasis: "metered_api"},
+		},
+		"in_progress", "unverified", "metered_api",
+	)
+	res4 := s4.OutcomeProjection.ActualResourceConsumption
+	if len(res4.Attempts) != 2 || res4.Aggregate.TotalAttempts != 2 || res4.Aggregate.FailedAttempts != 1 || res4.Aggregate.DeduplicatedSpans != 1 {
+		t.Fatalf("Control 4 failed: unexpected attempt/aggregate summary: %+v", res4)
+	}
+	if res4.Attempts[0].State != "failed" || res4.Attempts[0].QualifiedOutcome {
+		t.Fatalf("Control 4 failed: attempt 1 must be failed and not qualified: %+v", res4.Attempts[0])
+	}
+	if res4.InputTokens.Value == nil || *res4.InputTokens.Value != 9300 {
+		t.Fatalf("Control 4 failed: expected aggregate input tokens 9300 (4200+5100 without double-counting), got %+v", res4.InputTokens)
+	}
+	if res4.ElapsedMs.Value == nil || *res4.ElapsedMs.Value != 6000 {
+		t.Fatalf("Control 4 failed: expected aggregate elapsed_ms 6000, got %+v", res4.ElapsedMs)
+	}
+	if res4.CostPerOutcome.DisplayAllowed || res4.CostPerOutcome.Value != nil {
+		t.Fatalf("Control 4 failed: cost_per_outcome must be suppressed when qualified outcome denominator is 0")
+	}
+
+	// Control 5: Late correction (late-arriving span + retracted proof) -> surfaced cleanly and prevents false qualification.
+	s5 := queryPinned(t,
+		[]snapshot.Proof{
+			{ID: "proof_retracted", TargetRef: "T-pin-130", Kind: "decapod.validate", Status: "retracted", Applicability: "late_correction", CandidateSHA: head, RecordedAt: "2026-12-24T10:08:00Z"},
+		},
+		[]CrossHarnessRawSpan{
+			{SpanID: "sp_late_1", Kind: "model_call", Title: "Initial step", StartedAt: "2026-12-24T10:07:00Z", Seq: 1, Status: "ok", Attempt: 1},
+			{SpanID: "sp_late_2", Kind: "tool_call", Title: "Late correction span", StartedAt: "2026-12-24T10:06:30Z", Seq: 2, Status: "ok", Attempt: 1, LateArrival: true},
+		},
+		"in_progress", "unverified", "metered_api",
+	)
+	if !s5.OutcomeProjection.RequestedAcceptedObservedWork.LateCorrectionObserved || len(s5.OutcomeProjection.IndependentlyQualifiedCompletion.LateCorrections) < 2 {
+		t.Fatalf("Control 5 failed: expected late corrections recorded, got %+v", s5.OutcomeProjection.IndependentlyQualifiedCompletion.LateCorrections)
+	}
+	if s5.OutcomeProjection.IndependentlyQualifiedCompletion.Qualified {
+		t.Fatalf("Control 5 failed: retracted proof must not remain qualified")
+	}
+
+	// Control 6: Successful independent outcome bound to exact revision/scope (even alongside an unrelated receipt!)
+	// plus distinct published_outcome column.
+	s6Unpub := queryPinned(t,
+		[]snapshot.Proof{
+			{ID: "proof_exact_ok", TargetRef: "T-pin-130", Kind: "decapod.validate", Status: "verified", Applicability: "current_verified", CandidateSHA: head},
+			{ID: "proof_other_rev_ignored", TargetRef: "T-pin-130", Kind: "decapod.validate", Status: "verified", Applicability: "current_verified", CandidateSHA: wrongRev},
+		},
+		[]CrossHarnessRawSpan{
+			{SpanID: "att1_fail_6", Kind: "tool_call", Title: "Attempt 1 failed", StartedAt: "2026-12-24T10:09:00Z", Seq: 1, Status: "failed", Attempt: 1, DurationMs: int64Ptr(1000), DurationQuality: "observed", CostUSD: float64Ptr(0.015), CostQuality: "observed", CostBasis: "metered_api"},
+			{SpanID: "att2_verify_6", Kind: "verified_outcome", Title: "Independent Decapod validate", StartedAt: "2026-12-24T10:10:00Z", Seq: 2, Status: "ok", Attempt: 2, DurationMs: int64Ptr(2000), DurationQuality: "observed", CostUSD: float64Ptr(0.025), CostQuality: "observed", CostBasis: "metered_api", ProofRef: "proof_exact_ok"},
+		},
+		"done", "verified", "metered_api",
+	)
+	if !s6Unpub.Verification.ExactCandidateVerified || !s6Unpub.OutcomeProjection.IndependentlyQualifiedCompletion.Qualified {
+		t.Fatalf("Control 6 failed: exact-revision independent proof must qualify: %+v", s6Unpub.OutcomeProjection.IndependentlyQualifiedCompletion)
+	}
+	if len(s6Unpub.OutcomeProjection.IndependentlyQualifiedCompletion.UnrelatedReceipts) != 1 {
+		t.Fatalf("Control 6 failed: unrelated receipt should still be surfaced separately: %+v", s6Unpub.OutcomeProjection.IndependentlyQualifiedCompletion.UnrelatedReceipts)
+	}
+	if s6Unpub.OutcomeProjection.PublishedOutcome.Published || s6Unpub.OutcomeProjection.PublishedOutcome.Status != "unpublished" {
+		t.Fatalf("Control 6 failed: qualified-only candidate must remain unpublished until publication receipt exists: %+v", s6Unpub.OutcomeProjection.PublishedOutcome)
+	}
+	if !s6Unpub.OutcomeProjection.ActualResourceConsumption.CostPerOutcome.DisplayAllowed || s6Unpub.OutcomeProjection.ActualResourceConsumption.CostPerOutcome.Value == nil || *s6Unpub.OutcomeProjection.ActualResourceConsumption.CostPerOutcome.Value != 0.04 {
+		t.Fatalf("Control 6 failed: expected metered cost_per_outcome=0.04 across both attempts (0.015+0.025)/1, got %+v", s6Unpub.OutcomeProjection.ActualResourceConsumption.CostPerOutcome)
+	}
+
+	// Control 6b: With canonical publication receipt bound to exact revision -> published_outcome.published == true.
+	s6Pub := queryPinned(t,
+		[]snapshot.Proof{
+			{ID: "proof_exact_ok", TargetRef: "T-pin-130", Kind: "decapod.validate", Status: "verified", Applicability: "current_verified", CandidateSHA: head},
+			{ID: "pub_exact_ok", TargetRef: "T-pin-130", Kind: "published", Status: "published", Applicability: "current_verified", CandidateSHA: head},
+		},
+		[]CrossHarnessRawSpan{
+			{SpanID: "att2_verify_6b", Kind: "verified_outcome", Title: "Independent Decapod validate", StartedAt: "2026-12-24T10:10:00Z", Seq: 1, Status: "ok", Attempt: 1, ProofRef: "proof_exact_ok"},
+		},
+		"done", "verified", "included_subscription",
+	)
+	if !s6Pub.OutcomeProjection.PublishedOutcome.Published || s6Pub.OutcomeProjection.PublishedOutcome.PublishedRef != "pub_exact_ok" {
+		t.Fatalf("Control 6b failed: expected published outcome with ref pub_exact_ok, got %+v", s6Pub.OutcomeProjection.PublishedOutcome)
+	}
+	if s6Pub.OutcomeProjection.ActualResourceConsumption.CostPerOutcome.DisplayAllowed {
+		t.Fatalf("Control 6b failed: included_subscription must never display metered cost_per_outcome: %+v", s6Pub.OutcomeProjection.ActualResourceConsumption.CostPerOutcome)
 	}
 }
