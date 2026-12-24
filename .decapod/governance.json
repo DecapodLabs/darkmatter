@@ -105,6 +105,16 @@
         ".decapod/config.toml",
         "scripts/render-brand-banner.py"
       ]
+    },
+    {
+      "id": "cp-spec-reviews-134",
+      "summary": "Bind explicit living spec reviews for brand remediation and #134 verification evidence projection",
+      "input_digest": "sha256:200f961ade570441db2592798109c10c3fa8d94f00068a4bb8883b7662f91a8f",
+      "proof_refs": [
+        ".decapod/managed/specs/ARCHITECTURE.md",
+        ".decapod/managed/specs/INTENT.md",
+        ".decapod/managed/specs/INTERFACES.md"
+      ]
     }
   ],
   "intents": {
@@ -147,6 +157,40 @@
         "go test -p=1 -count=1 ./..."
       ],
       "schema_version": "1.1.0",
+      "spec_reviews": [
+        {
+          "disposition": "updated",
+          "path": ".decapod/managed/specs/ARCHITECTURE.md",
+          "reason": "Updated ARCHITECTURE.md with scripts/render-brand-banner.py SHA-256 verification pipeline and fail-closed verification evidence projection across web/darkmatter-ui.js, web/morphogenesis/workspace_substrate.js, web/morphogenesis/workspace_shell.js, and internal/snapshot.",
+          "reviewed_code_fingerprint": "c599ca876581cb628825655bed6a14bf69eeb0c78bb7318fdd7aff585513b873",
+          "reviewed_diff_fingerprint": "9f5f5e631754b888a63503cb54e25a0472e19fbb67df98bd6bb983886f0329d1",
+          "spec_material_hash": "d6e55ce0056aedb152ae6ac794fd98554733d5bf9ca796203133549ce29d906b"
+        },
+        {
+          "disposition": "updated",
+          "path": ".decapod/managed/specs/INTERFACES.md",
+          "reason": "Updated INTERFACES.md with VERIFICATION_EVIDENCE_PROJECTION_SCHEMA, projectVerificationEvidenceRecord/Batch, DOM data-verification-state attributes, .dm-brand-mark .brand-glyph contract, and #134 qualification artifacts.",
+          "reviewed_code_fingerprint": "c599ca876581cb628825655bed6a14bf69eeb0c78bb7318fdd7aff585513b873",
+          "reviewed_diff_fingerprint": "9f5f5e631754b888a63503cb54e25a0472e19fbb67df98bd6bb983886f0329d1",
+          "spec_material_hash": "3e6c8f451758f0dffc6e80d9dc25fb18cd159f33ba5c3e3d56c035daf7dcc627"
+        },
+        {
+          "disposition": "unchanged_with_reason",
+          "path": ".decapod/managed/specs/OPERATIONS.md",
+          "reason": "Reviewed OPERATIONS.md; no operational deployment or runtime listener changes introduced.",
+          "reviewed_code_fingerprint": "c599ca876581cb628825655bed6a14bf69eeb0c78bb7318fdd7aff585513b873",
+          "reviewed_diff_fingerprint": "9f5f5e631754b888a63503cb54e25a0472e19fbb67df98bd6bb983886f0329d1",
+          "spec_material_hash": "df81dae655d19662bc02b6dc04109dd80dd7d1f8f55b3f0601e3bd620c52a093"
+        },
+        {
+          "disposition": "unchanged_with_reason",
+          "path": ".decapod/managed/specs/SECURITY.md",
+          "reason": "Reviewed SECURITY.md; all changes preserve read-only loopback isolation, StrictCSP, zero innerHTML, and public-repo sanitization.",
+          "reviewed_code_fingerprint": "c599ca876581cb628825655bed6a14bf69eeb0c78bb7318fdd7aff585513b873",
+          "reviewed_diff_fingerprint": "9f5f5e631754b888a63503cb54e25a0472e19fbb67df98bd6bb983886f0329d1",
+          "spec_material_hash": "3f91528eba11494eb37696b9be10b123622056bf688d08335a5b2f007785ccf0"
+        }
+      ],
       "state": "APPROVED",
       "stop_conditions": [],
       "title": "Remediate Darkmatter brand assets and qualify verification evidence projection UI (#134)",
@@ -155,7 +199,7 @@
       ],
       "unknowns": [],
       "unresolved_contradictions": [],
-      "updated_at": "1798095406Z"
+      "updated_at": "1798095750Z"
     },
     "trajectory": {
       "active_boundaries": [
