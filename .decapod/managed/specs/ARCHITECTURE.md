@@ -1,5 +1,11 @@
 # Architecture
 
+## Repository Golden-Key Lifecycle Engine & Zero-Secret Enforcement
+
+- **Control-plane lifecycle state machine (`internal/controlplane/golden_key.go`, `internal/controlplane/controlplane.go`):** Extends `Store` with mutex-serialized `goldenKeys` (`GoldenKeyStatus`) and `goldenKeyIdempotency` maps scoped by `(org_id, repository_key)`. `executeGoldenKeyMutation` validates `repository_key`, `idempotency_key`, explicit non-negative integer `expected_epoch`, allowlisted `sig_alg` (`ed25519`, `ecdsa_p256_sha256`, `ed25519+ml-dsa-65`, rank-ordered to refuse downgrades), and non-empty revocation reasons; commits state transitions, immutable `epoch_history[]` updates, hash-chained `AuditReceipt` appends (`appendReceiptLocked`), and idempotency records atomically so concurrent CAS races serialize deterministically. Ephemeral private key scalars used to derive public bytes are cleared immediately and never stored or emitted. `ExecuteMutation` enforces `RoleOrgAdmin`, `AAL2`, and air-gap fail-closed rejection (`403 unsupported_in_air_gap`) before dispatching remote mutations.
+- **HTTP boundary & ZeroSecretGate (`internal/server/controlplane_handlers.go`, `internal/server/zero_secret_gate.go`):** `resolveControlPlaneCaller` accepts an optional validated `repository_key` query parameter (allowlist-checked under `RemoteViewReadOnly`) while keeping `GET` non-secret readback available to Org Admin, Contributor, and Observer roles. `ZeroSecretGate` (`forbiddenSecretJSONKeys`, `zeroSecretPatterns`) and `controlplane` (`forbiddenSecretFieldNames`, `plaintextSecretPatterns`) reject `private_key`, `kms_key_ref`, `kms_arn`, `signing_secret`, KMS ARN strings, and PEM private key blocks on both incoming requests (`400 PLAINTEXT_SECRET_FORBIDDEN`) and outgoing responses (`500 secret_guard_blocked`).
+- **Embedded shared-frontend golden-key panel (`web/morphogenesis/workspace_shell.js`, `web/morphogenesis/workspace_substrate.js`, `web/morphogenesis/preview_adapter.js`, `web/morphogenesis/local_http_adapter.js`, `web/morphogenesis/workspace.css`):** Renders the golden-key panel directly inside `renderControlPlaneDrawer()` when `activeDom.domain_id === 'cloud_kms_pq'`, preserving the 17-file `SHARED_FRONTEND_ALLOWLIST`, `StrictCSP`, zero-`innerHTML`, zero-em-dash, and zero-new-navigation-tab invariants. `WorkspaceStore` adds `kms_key_ref`, `kms_arn`, and `signing_secret` to `FORBIDDEN_BROWSER_SECRET_KEYS`, and `preview_adapter.js` mirrors stateful golden-key transitions for offline/preview verification.
+
 ## Canonical Brand Banner Pipeline & Unified Verification Evidence Projection (#134)
 
 - **Deterministic brand banner compositing (`scripts/render-brand-banner.py`, `docs/images/brand/{logo-b,darkmatter-mark}.png`, `docs/images/darkmatter.png`):** Verifies exact SHA-256 digests of the canonical Decapod Labs wordmark (`59ffd1daee89d8270555c06643f3856a895a184ef1f11f14cc3adce95464e640`) and Darkmatter mark (`27f9e43880caf9e19b7cadd11bef0643f2b80272a964ca2cc43ef6ebfce779e5`) fail-closed before rendering the 1280x640 Obsidian `#090D16` / Electric Observatory Blue `#38BDF8` hero banner. Classic UI topbar (`web/darkmatter-ui.js`, `web/darkmatter-ui.css`) aligns `.dm-brand-mark` with the rotated Electric Blue diamond `.brand-glyph` used in `web/morphogenesis/workspace_shell.js` (`#btn-brand`).
@@ -184,8 +190,8 @@ A single `sharedAccessCoordinator` instance feeds the persistent Observer banner
 
 ## Codebase Attestation
 
-- Repository signal fingerprint: `c599ca876581cb628825655bed6a14bf69eeb0c78bb7318fdd7aff585513b873`
-- Significant implementation surfaces: `.github/` (1 files), `README.md/` (1 files), `cmd/` (3 files), `desktop/` (1 files), `go.mod/` (1 files), `go.sum/` (1 files), `internal/` (293 files), `scripts/` (1 files), `tests/` (2 files), `web/` (88 files)
+- Repository signal fingerprint: `c7ef741285b195054911ed89eeb0fca919f3ac1ddf68c27b831bcb575991e8a7`
+- Significant implementation surfaces: `.github/` (1 files), `README.md/` (1 files), `cmd/` (3 files), `desktop/` (1 files), `go.mod/` (1 files), `go.sum/` (1 files), `internal/` (296 files), `scripts/` (1 files), `tests/` (2 files), `web/` (88 files)
 - Refreshed from the current codebase by `decapod rpc --op specs.refresh`
 <!-- decapod:codebase-attestation:end -->
 
