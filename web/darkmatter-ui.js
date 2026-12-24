@@ -3981,6 +3981,12 @@ function chNormalizeCostBasis(rawBasis) {
   return 'unknown';
 }
 
+function chNormalizeCostClass(basis) {
+  const b = chNormalizeCostBasis(basis);
+  if (b === 'local_compute') return 'local';
+  return b;
+}
+
 function chDescribeCostBasis(basis) {
   if (basis === 'included_subscription') return 'Included in subscription plan; no metered per-token spend assumed.';
   if (basis === 'local_compute') return 'Executed on local compute; no metered API spend assumed.';
@@ -4423,33 +4429,107 @@ export function projectCrossHarnessExecution({
     const verifiedProofIds = new Set();
     const verifiedProofs = [];
     const unresolvedChecks = [];
+    const unrunChecks = [];
+    const unrelatedReceipts = [];
+    const lateCorrections = [];
+    let publishedRef = '';
+    let publishedCandSha = '';
     const authGaps = [];
 
     for (const p of rawProofs) {
       if (!isAuthRec(p)) continue;
       const targetRef = String(p.target_ref || p.task_id || '').trim();
-      if (sTask && targetRef && targetRef !== sTask) continue;
       const st = String(p.status || '').toLowerCase();
+      const kindLow = String(p.kind || '').toLowerCase();
       const app = String(p.applicability || '').toLowerCase();
       const cand = String(p.candidate_sha || '').trim();
-      const matchesCand = !selRev || !cand || cand.toLowerCase() === selRev.toLowerCase();
+      const pid = String(p.id || p.proof_id || p.check_id || 'proof').trim();
+
+      if (sTask && targetRef && targetRef !== sTask) {
+        unrelatedReceipts.push({
+          proof_id: pid,
+          target_ref: targetRef,
+          candidate_sha: cand,
+          status: st || 'unknown',
+          exclusion_reason: 'wrong_scope',
+          provenance: `decapod.proof:${pid}`,
+        });
+        continue;
+      }
+
+      if (st === 'retracted' || st === 'superseded' || st === 'late_correction' || app === 'late_correction' || kindLow === 'late_correction') {
+        lateCorrections.push({
+          ref_id: pid,
+          source: `decapod.proof:${pid}`,
+          summary: `Late correction on ${String(p.kind || pid)} (${st || app})`,
+          recorded_at: String(p.recorded_at || p.ts || ''),
+          effect: st || 'corrected',
+        });
+        if (st === 'retracted' || st === 'superseded') {
+          unresolvedChecks.push({ check_id: pid, label: String(p.kind || p.label || pid), status: st, candidate_sha: cand, provenance: `decapod.proof:${pid}` });
+          continue;
+        }
+      }
+
+      if (selRev && cand && cand.toLowerCase() !== selRev.toLowerCase()) {
+        unrelatedReceipts.push({
+          proof_id: pid,
+          target_ref: targetRef,
+          candidate_sha: cand,
+          status: st || 'unknown',
+          exclusion_reason: 'wrong_revision',
+          provenance: `decapod.proof:${pid}`,
+        });
+        continue;
+      }
+
+      if (selRev && !cand && (st === 'verified' || st === 'pass' || st === 'passed' || st === 'ok' || st === 'published')) {
+        unrelatedReceipts.push({
+          proof_id: pid,
+          target_ref: targetRef,
+          candidate_sha: '',
+          status: st || 'unknown',
+          exclusion_reason: 'missing_revision_binding',
+          provenance: `decapod.proof:${pid}`,
+        });
+        continue;
+      }
+
+      if (st === 'not_run' || st === 'unrun' || st === 'no_checks_run' || st === 'unknown' || app === 'not_run') {
+        const chk = { check_id: pid, label: String(p.kind || p.label || pid), status: 'no_checks_run', candidate_sha: cand, provenance: `decapod.proof:${pid}` };
+        unrunChecks.push(chk);
+        unresolvedChecks.push(chk);
+        continue;
+      }
+
+      const matchesCand = !selRev || (cand && cand.toLowerCase() === selRev.toLowerCase());
+      const isPublishedRec = (kindLow === 'published' || kindLow === 'publication' || kindLow === 'merge' || st === 'published' || String(p.publication_state || '').toLowerCase() === 'published')
+        && snapLive && !p.revoked && matchesCand
+        && app !== 'stale' && app !== 'historical_stale_head' && app !== 'wrong_candidate' && !app.startsWith('mismatched_');
+      if (isPublishedRec) {
+        publishedRef = pid;
+        publishedCandSha = cand;
+        continue;
+      }
+
       const isValid = snapLive
         && !p.revoked
         && (st === 'verified' || st === 'pass' || st === 'passed' || st === 'ok')
         && app !== 'stale' && app !== 'historical_stale_head' && app !== 'wrong_candidate' && !app.startsWith('mismatched_')
         && matchesCand;
       if (isValid) {
-        const pid = String(p.id || p.proof_id || '').trim();
         if (pid) verifiedProofIds.add(pid);
-        verifiedProofs.push({ proof_id: pid || 'proof', status: 'verified', candidate_sha: cand, freshness: String(p.applicability || 'current'), provenance: `decapod.proof:${pid || 'proof'}` });
+        verifiedProofs.push({ proof_id: pid, status: 'verified', candidate_sha: cand, freshness: String(p.applicability || 'current'), provenance: `decapod.proof:${pid}` });
       } else {
-        unresolvedChecks.push({ check_id: String(p.id || p.check_id || 'check'), label: String(p.kind || p.label || p.id || 'check'), status: st || 'unresolved', candidate_sha: cand, provenance: `decapod.proof:${String(p.id || 'check')}` });
+        unresolvedChecks.push({ check_id: pid, label: String(p.kind || p.label || pid), status: st || 'unresolved', candidate_sha: cand, provenance: `decapod.proof:${pid}` });
       }
     }
 
+    let matchedTask = null;
     if (sTask) {
       for (const t of rawTasks) {
         if (!t || t.id !== sTask) continue;
+        matchedTask = t;
         if (t.verification_state !== 'verified' && verifiedProofs.length === 0) {
           unresolvedChecks.push({ check_id: `task:${t.id}:verification`, label: `Task verification gate (${t.id})`, status: String(t.verification_state || 'unverified'), candidate_sha: selRev, provenance: `decapod.task:${t.id}` });
         }
@@ -4494,10 +4574,17 @@ export function projectCrossHarnessExecution({
       authGaps.push({ code: 'verification_authority_stale', severity: 'warning', summary: 'Decapod verification ledger is not live.' });
     } else if (unresolvedChecks.length > 0) {
       const hasFailed = unresolvedChecks.some((c) => c.status === 'fail' || c.status === 'failed' || c.status === 'error');
-      verStatus = hasFailed ? 'failed_checks' : 'unresolved_checks';
-      explanation = hasFailed
-        ? 'Required Decapod verification checks failed; execution activity does not override failed checks.'
-        : 'Decapod verification checks remain unresolved; execution activity is not admission or completion.';
+      const hasOtherNonUnrun = unresolvedChecks.some((c) => c.status !== 'no_checks_run' && !String(c.check_id || '').startsWith('task:'));
+      if (hasFailed) {
+        verStatus = 'failed_checks';
+        explanation = 'Required Decapod verification checks failed; execution activity does not override failed checks.';
+      } else if (unrunChecks.length > 0 && !hasOtherNonUnrun) {
+        verStatus = 'no_checks_run';
+        explanation = 'Required Decapod verification checks have not been run; unrun checks remain unknown and never pass.';
+      } else {
+        verStatus = 'unresolved_checks';
+        explanation = 'Decapod verification checks remain unresolved; execution activity is not admission or completion.';
+      }
       authGaps.push({ code: 'unresolved_decapod_checks', severity: 'warning', summary: `${unresolvedChecks.length} Decapod check(s) remain unresolved.` });
     } else if (verifiedProofs.length > 0 && bindingState === 'bound_verified') {
       verStatus = 'verified_exact_candidate';
@@ -4506,6 +4593,192 @@ export function projectCrossHarnessExecution({
     } else {
       authGaps.push({ code: 'missing_canonical_proof', severity: 'info', summary: 'No canonical Decapod proof is linked yet.' });
     }
+
+    // Build 4-column Outcome, Resource & Proof Projection (compact per-attempt + aggregate, suppressed cost_per_outcome).
+    const attemptMap = new Map();
+    let hasGreenCommand = false;
+    let hasCompaction = false;
+    let hasStalled = false;
+    let retryCount = 0;
+    const childHasDurSet = new Set();
+    const childHasTokSet = new Set();
+    const childHasCostSet = new Set();
+    for (const sp of tree.chronological) {
+      if (sp.parent_span_id) {
+        if (sp.duration_ms?.value !== null && sp.duration_ms?.value !== undefined) childHasDurSet.add(sp.parent_span_id);
+        if (sp.input_tokens?.value !== null || sp.output_tokens?.value !== null || sp.cache_read_tokens?.value !== null || sp.cache_write_tokens?.value !== null) childHasTokSet.add(sp.parent_span_id);
+        if (sp.cost_usd?.value !== null && sp.cost_usd?.value !== undefined) childHasCostSet.add(sp.parent_span_id);
+      }
+    }
+    for (const sp of tree.chronological) {
+      if (sp.late_arrival) {
+        lateCorrections.push({
+          ref_id: sp.span_id,
+          source: sp.adapter_id || sAdapter,
+          summary: sp.title,
+          recorded_at: sp.started_at || '',
+          effect: 'late_span_observed',
+        });
+      }
+      if (sp.kind === 'retry' || sp.status === 'retry') retryCount += 1;
+      if (sp.kind === 'context_compaction') hasCompaction = true;
+      if (sp.status === 'stalled' || sp.status === 'blocked') hasStalled = true;
+      if ((sp.kind === 'tool_call' || sp.kind === 'model_call' || sp.kind === 'child_run') && (sp.status === 'ok' || sp.status === 'pass' || sp.status === 'passed' || sp.status === 'completed')) {
+        hasGreenCommand = true;
+      }
+      const attNum = sp.attempt > 0 ? sp.attempt : 1;
+      let a = attemptMap.get(attNum);
+      if (!a) {
+        a = {
+          attempt: attNum, spanCount: 0, hasFailed: false, hasRetry: false, hasActive: false, hasCompleted: false, qualifiedVerify: false,
+          durSum: 0, durCnt: 0, durEst: false, inSum: 0, inCnt: 0, outSum: 0, outCnt: 0, crSum: 0, crCnt: 0, cwSum: 0, cwCnt: 0, tokEst: false,
+          costSum: 0, costCnt: 0, costEst: false,
+        };
+        attemptMap.set(attNum, a);
+      }
+      a.spanCount += 1;
+      if (sp.status === 'fail' || sp.status === 'failed' || sp.status === 'error') a.hasFailed = true;
+      else if (sp.status === 'retry' || sp.kind === 'retry') a.hasRetry = true;
+      else if (sp.status === 'running' || sp.status === 'active') a.hasActive = true;
+      else if (sp.status === 'ok' || sp.status === 'pass' || sp.status === 'passed' || sp.status === 'completed') a.hasCompleted = true;
+      if (sp.independently_verified) a.qualifiedVerify = true;
+      if (!childHasDurSet.has(sp.span_id) && sp.duration_ms?.value !== null && sp.duration_ms?.value !== undefined) {
+        a.durSum += sp.duration_ms.value; a.durCnt += 1; if (sp.duration_ms.status === 'estimated') a.durEst = true;
+      }
+      if (!childHasTokSet.has(sp.span_id)) {
+        if (sp.input_tokens?.value !== null && sp.input_tokens?.value !== undefined) { a.inSum += sp.input_tokens.value; a.inCnt += 1; if (sp.input_tokens.status === 'estimated') a.tokEst = true; }
+        if (sp.output_tokens?.value !== null && sp.output_tokens?.value !== undefined) { a.outSum += sp.output_tokens.value; a.outCnt += 1; if (sp.output_tokens.status === 'estimated') a.tokEst = true; }
+        if (sp.cache_read_tokens?.value !== null && sp.cache_read_tokens?.value !== undefined) { a.crSum += sp.cache_read_tokens.value; a.crCnt += 1; }
+        if (sp.cache_write_tokens?.value !== null && sp.cache_write_tokens?.value !== undefined) { a.cwSum += sp.cache_write_tokens.value; a.cwCnt += 1; }
+      }
+      if (!childHasCostSet.has(sp.span_id) && sp.cost_usd?.value !== null && sp.cost_usd?.value !== undefined) {
+        a.costSum += sp.cost_usd.value; a.costCnt += 1; if (sp.cost_usd.status === 'estimated' || sp.cost_basis === 'list_equivalent_estimate') a.costEst = true;
+      }
+    }
+
+    const sortedAttNums = Array.from(attemptMap.keys()).sort((x, y) => x - y);
+    let failedAttempts = 0;
+    let latestAttemptState = 'unknown';
+    const mkAttInt = (sum, cnt, est, unit, attNum) => (cnt === 0
+      ? { value: null, unit, status: 'unknown', denominator: `attempt ${attNum}`, provenance: 'not_observed' }
+      : { value: Math.round(sum), unit, status: sessionStale ? 'stale' : (est ? 'estimated' : 'observed'), denominator: `attempt ${attNum}`, provenance: sAdapter });
+
+    const attempts = sortedAttNums.map((attNum) => {
+      const a = attemptMap.get(attNum);
+      let state = 'unknown';
+      if (a.hasFailed) { state = 'failed'; failedAttempts += 1; }
+      else if (a.hasActive) state = 'active';
+      else if (a.hasRetry) state = 'retry';
+      else if (a.hasCompleted) state = 'completed';
+      latestAttemptState = state;
+      const costUsd = a.costCnt > 0
+        ? { value: Math.round(a.costSum * 100000) / 100000, unit: 'usd', status: sessionStale ? 'stale' : ((a.costEst || tree.usage.cost_basis === 'list_equivalent_estimate') ? 'estimated' : 'observed'), denominator: `attempt ${attNum}`, provenance: sAdapter }
+        : { value: null, unit: 'usd', status: 'unknown', denominator: `attempt ${attNum}`, provenance: 'not_observed' };
+      return {
+        attempt: attNum,
+        state,
+        span_count: a.spanCount,
+        duration_ms: mkAttInt(a.durSum, a.durCnt, a.durEst, 'ms', attNum),
+        input_tokens: mkAttInt(a.inSum, a.inCnt, a.tokEst, 'tokens', attNum),
+        output_tokens: mkAttInt(a.outSum, a.outCnt, a.tokEst, 'tokens', attNum),
+        cache_read_tokens: mkAttInt(a.crSum, a.crCnt, a.tokEst, 'tokens', attNum),
+        cache_write_tokens: mkAttInt(a.cwSum, a.cwCnt, a.tokEst, 'tokens', attNum),
+        cost_usd: costUsd,
+        qualified_outcome: Boolean(exactVerified && a.qualifiedVerify && !a.hasFailed),
+      };
+    });
+
+    const costClass = chNormalizeCostClass(tree.usage.cost_basis);
+    const qualifiedOutcomeCount = exactVerified ? 1 : 0;
+    const costPerOutcome = {
+      value: null,
+      unit: 'usd_per_outcome',
+      status: 'unknown',
+      denominator: qualifiedOutcomeCount,
+      denominator_status: 'unknown',
+      display_allowed: false,
+      suppression_reason: '',
+    };
+    if (qualifiedOutcomeCount === 0) {
+      costPerOutcome.suppression_reason = 'Denominator is unknown/zero: no independently qualified outcome exists for this candidate.';
+    } else if (tree.usage.cost_usd?.value === null || tree.usage.cost_usd?.value === undefined || tree.usage.cost_usd?.status === 'unknown') {
+      costPerOutcome.denominator_status = 'observed';
+      costPerOutcome.suppression_reason = 'Resource cost is unknown; unknown cost is never coerced to zero.';
+    } else if (costClass === 'included_subscription' || costClass === 'local' || costClass === 'unknown') {
+      costPerOutcome.denominator_status = 'observed';
+      costPerOutcome.suppression_reason = `Cost class ${costClass} does not represent metered per-outcome spend.`;
+    } else {
+      costPerOutcome.value = Math.round((tree.usage.cost_usd.value / qualifiedOutcomeCount) * 100000) / 100000;
+      costPerOutcome.status = tree.usage.cost_usd.status;
+      costPerOutcome.denominator_status = 'observed';
+      costPerOutcome.display_allowed = true;
+    }
+
+    const requestedState = matchedTask ? String(matchedTask.status || 'requested').toLowerCase() : (sTask && bindingState !== 'unbound_external' ? 'requested' : 'untracked_external');
+    const acceptedState = matchedTask ? 'accepted' : (sTask && bindingState !== 'unbound_external' ? 'unknown' : 'unaccepted');
+    const completionStatus = exactVerified
+      ? 'qualified'
+      : ((hasGreenCommand && unresolvedChecks.length > 0 && verStatus === 'unresolved_checks') ? 'unqualified_green_activity_unmet_predicate' : verStatus);
+
+    const pubOutcome = {
+      status: (!snapLive || bindingState === 'unbound_external') ? 'unknown' : ((exactVerified && publishedRef) ? 'published' : 'unpublished'),
+      published: Boolean(snapLive && bindingState !== 'unbound_external' && exactVerified && publishedRef),
+      published_ref: (exactVerified && publishedRef) ? publishedRef : '',
+      candidate_sha: (exactVerified && publishedCandSha) ? publishedCandSha : selRev,
+      explanation: (!snapLive || bindingState === 'unbound_external')
+        ? 'Publication status is unknown because the session is unbound or the Decapod snapshot is not live.'
+        : ((exactVerified && publishedRef)
+          ? 'Published outcome bound to independently qualified exact candidate revision.'
+          : 'Candidate has no canonical publication receipt bound to the exact revision.'),
+    };
+
+    const activityState = tree.chronological.length === 0 ? 'no_activity_observed' : (sessionStale ? 'stale_observation' : (hasStalled ? 'stalled' : (retryCount > 0 ? 'retries_observed' : (hasCompaction ? 'compaction_observed' : 'spans_completed'))));
+
+    const outcomeProjection = {
+      requested_accepted_observed_work: {
+        requested_state: requestedState,
+        accepted_state: acceptedState,
+        observed_activity_state: activityState,
+        attempt_state: latestAttemptState,
+        compaction_observed: hasCompaction,
+        stalled_observed: hasStalled,
+        late_correction_observed: lateCorrections.length > 0,
+        late_corrections: lateCorrections,
+        authority_note: 'Activity and authorization are distinct from independent proof; read-only external observations never authorize work.',
+      },
+      actual_resource_consumption: {
+        elapsed_ms: tree.usage.duration_ms,
+        input_tokens: tree.usage.input_tokens,
+        output_tokens: tree.usage.output_tokens,
+        cache_read_tokens: tree.usage.cache_read_tokens,
+        cache_write_tokens: tree.usage.cache_write_tokens,
+        cost_usd: tree.usage.cost_usd,
+        cost_class: costClass,
+        cost_disclosure: tree.usage.cost_disclosure,
+        attempts,
+        aggregate: {
+          total_attempts: attempts.length,
+          failed_attempts: failedAttempts,
+          retry_count: retryCount,
+          deduplicated_spans: tree.anomalies.deduplicated_spans,
+          double_counting_prevented: true,
+        },
+        cost_per_outcome: costPerOutcome,
+      },
+      independently_qualified_completion: {
+        status: completionStatus,
+        qualified: exactVerified,
+        eligible_candidate_sha: selRev,
+        exact_revision_bound: bindingState === 'bound_verified' && revMatch === 'exact',
+        unrun_checks: unrunChecks,
+        unresolved_predicates: unresolvedChecks,
+        unrelated_receipts: unrelatedReceipts,
+        verified_proofs: verifiedProofs,
+        late_corrections: lateCorrections,
+        explanation,
+      },
+      published_outcome: pubOutcome,
+    };
 
     if (harnessFilter && harnessFilter !== 'all' && sHarness !== harnessFilter) continue;
     if (providerFilter && sProvider.toLowerCase() !== providerFilter) continue;
@@ -4534,7 +4807,7 @@ export function projectCrossHarnessExecution({
       updated_at: String(raw.updated_at || ''),
       usage: tree.usage,
       verification: {
-        activity_status: totalSpans === 0 ? 'no_activity_observed' : (sessionStale ? 'stale_observation' : (tree.chronological.some((s) => s.kind === 'retry') ? 'retries_observed' : 'spans_completed')),
+        activity_status: activityState,
         decapod_verification_status: verStatus,
         eligible_candidate_sha: selRev,
         exact_candidate_verified: exactVerified,
@@ -4544,6 +4817,7 @@ export function projectCrossHarnessExecution({
         authority_evidence_gaps: authGaps,
         explanation,
       },
+      outcome_projection: outcomeProjection,
       source_gaps: sourceGaps,
       span_total: totalSpans,
       deduplicated_spans: tree.anomalies.deduplicated_spans,
@@ -12143,6 +12417,53 @@ export function mountDarkmatter(container, options = {}) {
     }
     split.appendChild(verCard);
     shell.appendChild(split);
+
+    // 4-column Outcome, Resource & Proof Projection (distinct Work / Resources / Qualified Completion / Published Outcome)
+    const op = active.outcome_projection;
+    if (op) {
+      const colGrid = createEl(doc, 'div', 'dm-ch-outcome-grid');
+      colGrid.setAttribute('data-ch-outcome-columns', 'true');
+
+      const wCol = createEl(doc, 'div', 'dm-ch-outcome-col');
+      wCol.setAttribute('data-ch-col', 'work');
+      wCol.appendChild(createEl(doc, 'div', 'dm-work-inspection-label', '1. Requested / Accepted / Observed Work'));
+      wCol.appendChild(createEl(doc, 'div', 'dm-work-inspection-value', `${op.requested_accepted_observed_work.requested_state} / ${op.requested_accepted_observed_work.accepted_state} / ${op.requested_accepted_observed_work.observed_activity_state}`));
+      wCol.appendChild(createEl(doc, 'div', 'dm-work-inspection-detail', `Attempt: ${op.requested_accepted_observed_work.attempt_state} | Late Corrections: ${op.requested_accepted_observed_work.late_corrections.length}`));
+      colGrid.appendChild(wCol);
+
+      const rCol = createEl(doc, 'div', 'dm-ch-outcome-col');
+      rCol.setAttribute('data-ch-col', 'resources');
+      const res = op.actual_resource_consumption;
+      rCol.appendChild(createEl(doc, 'div', 'dm-work-inspection-label', '2. Actual Resource Consumption'));
+      rCol.appendChild(createEl(doc, 'div', 'dm-work-inspection-value', `Class: ${res.cost_class} | Cost: ${fmtMetric(res.cost_usd, '$')}`));
+      rCol.appendChild(createEl(doc, 'div', 'dm-work-inspection-detail', `Attempts: ${res.aggregate.total_attempts} (${res.aggregate.failed_attempts} failed, ${res.aggregate.retry_count} retries, ${res.aggregate.deduplicated_spans} deduped) | Elapsed: ${fmtMetric(res.elapsed_ms)} ms`));
+      if (res.cost_per_outcome?.display_allowed && res.cost_per_outcome?.value !== null) {
+        rCol.appendChild(createEl(doc, 'div', 'dm-work-inspection-detail', `Cost/Outcome: $${res.cost_per_outcome.value} (${res.cost_per_outcome.status}, n=${res.cost_per_outcome.denominator})`));
+      } else {
+        const supEl = createEl(doc, 'div', 'dm-work-inspection-detail', `Cost/Outcome: unknown (omitted - ${res.cost_per_outcome?.suppression_reason || 'denominator unknown'})`);
+        supEl.setAttribute('data-ch-cost-per-outcome-suppressed', 'true');
+        rCol.appendChild(supEl);
+      }
+      colGrid.appendChild(rCol);
+
+      const cCol = createEl(doc, 'div', 'dm-ch-outcome-col');
+      cCol.setAttribute('data-ch-col', 'completion');
+      const comp = op.independently_qualified_completion;
+      cCol.appendChild(createEl(doc, 'div', 'dm-work-inspection-label', '3. Independently Qualified Completion'));
+      cCol.appendChild(createEl(doc, 'div', 'dm-work-inspection-value dm-work-inspection-value--' + (comp.qualified ? 'emerald' : 'amber'), comp.status));
+      cCol.appendChild(createEl(doc, 'div', 'dm-work-inspection-detail', `Qualified: ${comp.qualified ? 'yes' : 'no'} | Unrun: ${comp.unrun_checks.length} | Unmet: ${comp.unresolved_predicates.length} | Unrelated Excluded: ${comp.unrelated_receipts.length}`));
+      colGrid.appendChild(cCol);
+
+      const pCol = createEl(doc, 'div', 'dm-ch-outcome-col');
+      pCol.setAttribute('data-ch-col', 'published');
+      const pub = op.published_outcome;
+      pCol.appendChild(createEl(doc, 'div', 'dm-work-inspection-label', '4. Published Outcome'));
+      pCol.appendChild(createEl(doc, 'div', 'dm-work-inspection-value dm-work-inspection-value--' + (pub.published ? 'emerald' : 'neutral'), pub.status));
+      pCol.appendChild(createEl(doc, 'div', 'dm-work-inspection-detail', pub.published_ref ? `Receipt: ${pub.published_ref} @ ${truncateText(pub.candidate_sha || '', 12)}` : pub.explanation));
+      colGrid.appendChild(pCol);
+
+      shell.appendChild(colGrid);
+    }
 
     const rawSpanSource = state.crossHarnessMode === 'waterfall'
       ? (active._all_waterfall || active.waterfall_spans || active.spans || [])

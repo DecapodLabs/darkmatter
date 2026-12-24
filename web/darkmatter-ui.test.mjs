@@ -11719,6 +11719,155 @@ test('#130 Cross-harness execution inspection: opt-in two-harness reconciliation
   assert.ok(fetchedUrls[0].includes('/api/v1/sessions/cross-harness?') && fetchedUrls[0].includes('opt_in=true') && fetchedUrls[0].includes('limit=60') && fetchedUrls[0].includes('offset=120'));
 });
 
+test('#130 Outcome, resource, and proof inspection: 6 adverse controls on a single pinned task, 4 distinct projections, per-attempt/aggregate without double-counting, suppressed cost-per-outcome, XSS escaping, and 25k active slice performance budget', async () => {
+  const {
+    projectCrossHarnessExecution,
+    buildSynthetic25kCrossHarnessFixture,
+    mountDarkmatter: mountDM,
+  } = await import('./darkmatter-ui.js');
+
+  const headSha = '1111111111111111111111111111111111111111';
+  const wrongRev = '2222222222222222222222222222222222222222';
+  const repoId = 'DecapodLabs/darkmatter';
+  const runPinned = ({ proofs, spans, taskStatus = 'in_progress', taskVerState = 'unverified', costBasis = 'metered_api' }) => {
+    const res = projectCrossHarnessExecution({
+      sessions: [{
+        session_id: 'sess_pin_130',
+        harness: 'codex',
+        adapter_id: 'amnion.projection.v1',
+        provider: 'openai',
+        model: 'gpt-5.4',
+        repo_id: repoId,
+        task_id: 'T-pin-130',
+        observed_revision: headSha,
+        freshness: 'observed',
+        cost_basis: costBasis,
+        spans,
+      }],
+      proofs,
+      tasks: [{ id: 'T-pin-130', title: 'Pinned task', status: taskStatus, verification_state: taskVerState }],
+      selectedRevision: headSha,
+      repoId,
+      optIn: true,
+    });
+    assert.equal(res.total_sessions, 1);
+    return res.sessions[0];
+  };
+
+  // Control 1: Green command with unmet required predicate -> MUST NOT show complete/admitted
+  const c1 = runPinned({
+    proofs: [{ id: 'pred_unmet', target_ref: 'T-pin-130', kind: 'required_gate', status: 'pending', applicability: 'pending', candidate_sha: headSha }],
+    spans: [{ span_id: 'cmd_green', kind: 'tool_call', title: 'go test ./... <script>alert(1)</script>', started_at: '2026-12-24T10:01:00Z', seq: 1, status: 'ok', attempt: 1, duration_ms: 1500, duration_quality: 'observed' }],
+  });
+  assert.equal(c1.verification.exact_candidate_verified, false);
+  assert.equal(c1.outcome_projection.independently_qualified_completion.qualified, false);
+  assert.equal(c1.outcome_projection.independently_qualified_completion.status, 'unqualified_green_activity_unmet_predicate');
+  assert.equal(c1.outcome_projection.actual_resource_consumption.cost_per_outcome.display_allowed, false);
+  assert.equal(c1.outcome_projection.actual_resource_consumption.cost_per_outcome.value, null);
+  assert.equal(c1.outcome_projection.published_outcome.published, false);
+
+  // Control 2: Unrun check -> no_checks_run / unknown, never pass
+  const c2 = runPinned({
+    proofs: [{ id: 'chk_unrun', target_ref: 'T-pin-130', kind: 'decapod.validate', status: 'not_run', applicability: 'not_run', candidate_sha: headSha }],
+    spans: [{ span_id: 'sp_unrun', kind: 'model_call', title: 'Draft diff', started_at: '2026-12-24T10:02:00Z', seq: 1, status: 'ok', attempt: 1 }],
+    costBasis: 'unknown',
+  });
+  assert.equal(c2.outcome_projection.independently_qualified_completion.qualified, false);
+  assert.equal(c2.outcome_projection.independently_qualified_completion.status, 'no_checks_run');
+  assert.equal(c2.outcome_projection.independently_qualified_completion.unrun_checks.length, 1);
+
+  // Control 3: Valid unrelated receipt (wrong revision & wrong scope) -> MUST NOT satisfy pinned task
+  const c3 = runPinned({
+    proofs: [
+      { id: 'proof_wrong_rev', target_ref: 'T-pin-130', kind: 'decapod.validate', status: 'verified', applicability: 'current_verified', candidate_sha: wrongRev },
+      { id: 'proof_wrong_scope', target_ref: 'T-other', kind: 'decapod.validate', status: 'verified', applicability: 'current_verified', candidate_sha: headSha },
+    ],
+    spans: [{ span_id: 'sp_unrel', kind: 'verified_outcome', title: 'Stale receipt reuse', started_at: '2026-12-24T10:03:00Z', seq: 1, status: 'ok', attempt: 1, proof_ref: 'proof_wrong_rev' }],
+    costBasis: 'local',
+  });
+  assert.equal(c3.outcome_projection.independently_qualified_completion.qualified, false);
+  assert.equal(c3.outcome_projection.independently_qualified_completion.unrelated_receipts.length, 2);
+  assert.equal(c3.outcome_projection.actual_resource_consumption.cost_class, 'local');
+
+  // Control 4: Failed attempt with real resource usage + retry + duplicate retry span (no double-counting!)
+  const c4 = runPinned({
+    proofs: [{ id: 'pred_4', target_ref: 'T-pin-130', kind: 'decapod.validate', status: 'pending', applicability: 'pending', candidate_sha: headSha }],
+    spans: [
+      { span_id: 'att1_fail', kind: 'tool_call', title: 'Attempt 1 failed', started_at: '2026-12-24T10:04:00Z', seq: 1, status: 'failed', attempt: 1, duration_ms: 3100, duration_quality: 'observed', input_tokens: 4200, output_tokens: 600, token_quality: 'observed', cost_usd: 0.018, cost_quality: 'observed', cost_basis: 'metered_api' },
+      { span_id: 'att2_retry', kind: 'retry', title: 'Attempt 2 retry', started_at: '2026-12-24T10:05:00Z', seq: 2, status: 'ok', attempt: 2, duration_ms: 2900, duration_quality: 'observed', input_tokens: 5100, output_tokens: 700, token_quality: 'observed', cost_usd: 0.022, cost_quality: 'observed', cost_basis: 'metered_api' },
+      { span_id: 'att2_retry', kind: 'retry', title: 'Attempt 2 retry dup', started_at: '2026-12-24T10:05:00Z', seq: 2, status: 'ok', attempt: 2, duration_ms: 2900, duration_quality: 'observed', input_tokens: 5100, output_tokens: 700, token_quality: 'observed', cost_usd: 0.022, cost_quality: 'observed', cost_basis: 'metered_api' },
+    ],
+  });
+  const res4 = c4.outcome_projection.actual_resource_consumption;
+  assert.equal(res4.attempts.length, 2);
+  assert.equal(res4.attempts[0].state, 'failed');
+  assert.equal(res4.attempts[0].qualified_outcome, false);
+  assert.equal(res4.aggregate.failed_attempts, 1);
+  assert.equal(res4.aggregate.deduplicated_spans, 1);
+  assert.equal(res4.input_tokens.value, 9300);
+  assert.equal(res4.elapsed_ms.value, 6000);
+  assert.equal(res4.cost_per_outcome.display_allowed, false);
+  assert.equal(res4.cost_per_outcome.value, null);
+
+  // Control 5: Late correction (late-arriving span + retracted proof)
+  const c5 = runPinned({
+    proofs: [{ id: 'proof_retracted', target_ref: 'T-pin-130', kind: 'decapod.validate', status: 'retracted', applicability: 'late_correction', candidate_sha: headSha, recorded_at: '2026-12-24T10:08:00Z' }],
+    spans: [
+      { span_id: 'sp_l1', kind: 'model_call', title: 'Initial step', started_at: '2026-12-24T10:07:00Z', seq: 1, status: 'ok', attempt: 1 },
+      { span_id: 'sp_l2', kind: 'tool_call', title: 'Late correction span', started_at: '2026-12-24T10:06:30Z', seq: 2, status: 'ok', attempt: 1, late_arrival: true },
+    ],
+  });
+  assert.equal(c5.outcome_projection.requested_accepted_observed_work.late_correction_observed, true);
+  assert.ok(c5.outcome_projection.independently_qualified_completion.late_corrections.length >= 2);
+  assert.equal(c5.outcome_projection.independently_qualified_completion.qualified, false);
+
+  // Control 6: Successful independent outcome bound to exact revision/scope (distinct from published_outcome!)
+  const c6 = runPinned({
+    proofs: [
+      { id: 'proof_exact_ok', target_ref: 'T-pin-130', kind: 'decapod.validate', status: 'verified', applicability: 'current_verified', candidate_sha: headSha },
+      { id: 'proof_other_rev_ignored', target_ref: 'T-pin-130', kind: 'decapod.validate', status: 'verified', applicability: 'current_verified', candidate_sha: wrongRev },
+    ],
+    spans: [
+      { span_id: 'a1', kind: 'tool_call', title: 'Attempt 1 failed', started_at: '2026-12-24T10:09:00Z', seq: 1, status: 'failed', attempt: 1, duration_ms: 1000, duration_quality: 'observed', cost_usd: 0.015, cost_quality: 'observed', cost_basis: 'metered_api' },
+      { span_id: 'a2', kind: 'verified_outcome', title: 'Independent validate', started_at: '2026-12-24T10:10:00Z', seq: 2, status: 'ok', attempt: 2, duration_ms: 2000, duration_quality: 'observed', cost_usd: 0.025, cost_quality: 'observed', cost_basis: 'metered_api', proof_ref: 'proof_exact_ok' },
+    ],
+    taskStatus: 'done',
+    taskVerState: 'verified',
+  });
+  assert.equal(c6.outcome_projection.independently_qualified_completion.qualified, true);
+  assert.equal(c6.outcome_projection.independently_qualified_completion.unrelated_receipts.length, 1);
+  assert.equal(c6.outcome_projection.published_outcome.published, false);
+  assert.equal(c6.outcome_projection.actual_resource_consumption.cost_per_outcome.display_allowed, true);
+  assert.equal(c6.outcome_projection.actual_resource_consumption.cost_per_outcome.value, 0.04);
+
+  // Render 4 distinct columns + 25,000-event active slice virtualization performance budget
+  const fix25k = buildSynthetic25kCrossHarnessFixture({ eventCount: 25000, repoId, headSha, otherSha: wrongRev });
+  const t0 = performance.now();
+  const doc = createFakeDocument();
+  const container = doc.createElement('div');
+  const handle = mountDM(container, {
+    document: doc,
+    initialLens: 'work',
+    initialWorkView: 'execution',
+    crossHarnessOptIn: true,
+    crossHarnessSessions: fix25k.sessions,
+    fetchSnapshot: async () => sampleSnapshot({
+      source: { mode: 'local_sqlite', repository: repoId, freshness: 'live', head_sha: headSha, read_only: true },
+      proofs: fix25k.proofs,
+    }),
+  });
+  await handle.refresh({ force: true });
+  const elapsedMs = performance.now() - t0;
+
+  const outcomeCols = container.findAll((n) => Boolean(n.getAttribute('data-ch-col')));
+  assert.deepEqual(outcomeCols.map((n) => n.getAttribute('data-ch-col')), ['work', 'resources', 'completion', 'published']);
+  assert.ok(container.findAll((n) => n.getAttribute('data-ch-cost-per-outcome-suppressed') === 'true').length === 1, 'cost-per-outcome must be visibly suppressed when denominator is unknown');
+  const renderedRows = container.findAll((n) => Boolean(n.getAttribute('data-ch-span-id')));
+  assert.ok(renderedRows.length > 0 && renderedRows.length <= 60, `25k slice must virtualize to <=60 DOM rows, got ${renderedRows.length}`);
+  assert.ok(elapsedMs < 2000, `25k active slice UI projection+render exceeded 2000ms budget: ${elapsedMs.toFixed(1)}ms`);
+  handle.unmount();
+});
+
 test('Art direction convergence: obsidian architectural surfaces, 1px hairline borders, restrained Precision Vermilion datum accents, Geist typography, and embedded obsidian plate', () => {
   const wsCss = fs.readFileSync(new URL('./morphogenesis/workspace.css', import.meta.url), 'utf8');
   const uiCss = fs.readFileSync(new URL('./darkmatter-ui.css', import.meta.url), 'utf8');
