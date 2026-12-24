@@ -225,6 +225,17 @@
       "proof_refs": [
         "web/morphogenesis/local_team_sharing.test.mjs"
       ]
+    },
+    {
+      "id": "local-team-sharing-final-reviews",
+      "summary": "Bind canonical living spec reviews after real-browser focus/trigger fix and live destination qualification (#25)",
+      "input_digest": "sha256:f6101a818838cf9643a61a547a5dd2b75c6e4e44ef493fcf713fae2369c0c077",
+      "proof_refs": [
+        "web/morphogenesis/local_team_sharing.test.mjs",
+        "web/morphogenesis/renderer_bfcache.test.mjs",
+        "web/morphogenesis/workspace_observer_access_58_23.test.mjs",
+        "web/morphogenesis/workspace_webgl_fallback.test.mjs"
+      ]
     }
   ],
   "intents": {
@@ -272,33 +283,33 @@
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/ARCHITECTURE.md",
-          "reason": "Document createLocalTeamSharing integration into createDesktopSuperstructureLifecycle, evaluateLocalTeamSharingBanner and contextual governance sharing controls in workspace_shell.js, loopback policy gating, offline zero-network behavior, and narrow-screen/reduced-motion styling.",
-          "reviewed_code_fingerprint": "86ea0ad7ca3323aab158f6cfebfee01f7de4912c56b1635a4ed088b8c96ffcab",
-          "reviewed_diff_fingerprint": "d3527d4e4090ee22cfeb5a39fda8b6a01b20ed89ec0c1cd7e9b46a37fc4009f5",
+          "reason": "Verified stageSharingButton detaches while workspaceHost is active so only the compact workspace banner trigger is mounted in primary view; real Chrome desktop, narrow touch, and offline checks passed.",
+          "reviewed_code_fingerprint": "5d1c7bfe9f93889190ac9b6130fbe9f576edfbe6bf69013ff2120611c7feec8a",
+          "reviewed_diff_fingerprint": "8e73192a52f5352055dd40f87bcbfb60616e6ccfe8349bf0f369f9ddd12af075",
           "spec_material_hash": "2361b2a2fd74297eeac15385d2a00fb9670559d0cb9f3b9165a8cbe80b016371"
         },
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/INTERFACES.md",
-          "reason": "Document getTeamSharingInformationURL fixed feature-only URL, createLocalTeamSharing API, evaluateLocalTeamSharingBanner, mountWorkspace onLocalTeamSharing option, host menu composition, and local_team_sharing.test.mjs coverage.",
-          "reviewed_code_fingerprint": "86ea0ad7ca3323aab158f6cfebfee01f7de4912c56b1635a4ed088b8c96ffcab",
-          "reviewed_diff_fingerprint": "d3527d4e4090ee22cfeb5a39fda8b6a01b20ed89ec0c1cd7e9b46a37fc4009f5",
+          "reason": "Verified single visible [data-local-team-sharing=workspace] trigger contract in primary workspace, keyboard Enter/Escape focus return, offline zero-network behavior, and live destination verification.",
+          "reviewed_code_fingerprint": "5d1c7bfe9f93889190ac9b6130fbe9f576edfbe6bf69013ff2120611c7feec8a",
+          "reviewed_diff_fingerprint": "8e73192a52f5352055dd40f87bcbfb60616e6ccfe8349bf0f369f9ddd12af075",
           "spec_material_hash": "00177aa9ea0d2402f7771760fdec57808fc37447f9e4496d0af75d28813ca643"
         },
         {
           "disposition": "unchanged_with_reason",
           "path": ".decapod/managed/specs/OPERATIONS.md",
-          "reason": "Build, packaging, update, and proof operations are unchanged by the local workspace sharing disclosure; live destination verification is performed separately.",
-          "reviewed_code_fingerprint": "86ea0ad7ca3323aab158f6cfebfee01f7de4912c56b1635a4ed088b8c96ffcab",
-          "reviewed_diff_fingerprint": "d3527d4e4090ee22cfeb5a39fda8b6a01b20ed89ec0c1cd7e9b46a37fc4009f5",
+          "reason": "Build, packaging, and proof operations are unchanged; packaged local binary and live https://decapodlabs.ai/darkmatter/#feature=team-sharing destination were independently verified read-only in headless Chrome.",
+          "reviewed_code_fingerprint": "5d1c7bfe9f93889190ac9b6130fbe9f576edfbe6bf69013ff2120611c7feec8a",
+          "reviewed_diff_fingerprint": "8e73192a52f5352055dd40f87bcbfb60616e6ccfe8349bf0f369f9ddd12af075",
           "spec_material_hash": "df81dae655d19662bc02b6dc04109dd80dd7d1f8f55b3f0601e3bd620c52a093"
         },
         {
           "disposition": "unchanged_with_reason",
           "path": ".decapod/managed/specs/SECURITY.md",
-          "reason": "Existing loopback, air-gap, CSP, noopener/noreferrer, and zero-exfiltration boundaries remain intact; the outbound link carries only the fixed #feature=team-sharing fragment with zero repository, path, account, token, or task data.",
-          "reviewed_code_fingerprint": "86ea0ad7ca3323aab158f6cfebfee01f7de4912c56b1635a4ed088b8c96ffcab",
-          "reviewed_diff_fingerprint": "d3527d4e4090ee22cfeb5a39fda8b6a01b20ed89ec0c1cd7e9b46a37fc4009f5",
+          "reason": "Loopback policy gating, zero external requests offline and on open/dismiss, and feature-only outbound URL (#feature=team-sharing) verified in real headless Chrome.",
+          "reviewed_code_fingerprint": "5d1c7bfe9f93889190ac9b6130fbe9f576edfbe6bf69013ff2120611c7feec8a",
+          "reviewed_diff_fingerprint": "8e73192a52f5352055dd40f87bcbfb60616e6ccfe8349bf0f369f9ddd12af075",
           "spec_material_hash": "3f91528eba11494eb37696b9be10b123622056bf688d08335a5b2f007785ccf0"
         }
       ],
@@ -310,7 +321,7 @@
       ],
       "unknowns": [],
       "unresolved_contradictions": [],
-      "updated_at": "1798148424Z"
+      "updated_at": "1798149923Z"
     },
     "trajectory": {
       "active_boundaries": [
