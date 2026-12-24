@@ -1,5 +1,20 @@
 # Architecture
 
+## Precision Cross-Surface Interaction & Attention Architecture (#129)
+
+- **Host geometry, overlay layering & concurrency guards (`web/morphogenesis/workspace_shell.js`, `web/morphogenesis/workspace.css`):**
+  - `mountWorkspace` sets `appRoot.dataset.nativeDesktop = 'true'` whenever `win?.darkmatterDesktopBuild` or native macOS WKWebView handlers are present, activating `.workspace-app[data-native-desktop="true"] .pill-top-left { left: 82px; }` so macOS window traffic lights never collide with workspace controls.
+  - `syncOverlayVisibility()` computes a unified `hasBlockingOverlay` boolean across Amnion, Spotlight, Shortcuts, Settings, Company Matrix, and open inspector/cockpit drawers, toggling `appRoot.classList.toggle('has-blocking-overlay', ...)` (fading `.view-guide-dock` cleanly behind overlays while keeping `.company-constellation-panel` at `z-index: 48`) and refreshing `renderDay0IlluminationPanel()`.
+  - `openCompanyMatrix` and `enterCompanyConstellation` guard asynchronous `store.loadFleetConstellation()` awaits with a monotonic `companyConstellationGen` counter (invalidated on `closeAllPopovers`, dismissal, and repository navigation) plus active-repo verification so slow cold scans never yank an engineer back to `All Workspaces` or reopen a dismissed sheet over `Source`/`Custody`.
+  - `renderDay0IlluminationPanel()` auto-hides `#day0-illumination-panel` whenever `activeRepr !== 'mesh' && !uiState.illuminationManualOpen`, a blocking surface is active, or viewport width `<= 900px` (unless manually opened via `[data-workspace-action="open_illumination"]`).
+- **Executive/engineer name resolution, role taxonomy & Amnion composer (`web/morphogenesis/workspace_substrate.js`, `web/morphogenesis/workspace_shell.js`):**
+  - `ROLE_PERSPECTIVES` adds compact `shortLabel` values (`Eng`, `SRE`, `CISO`, `Prod`, `CTO`) mirrored onto `#role-perspective-label[data-short-label]` so narrow mobile viewports retain one-tap role switching without truncating the estate picker.
+  - `formatConvergenceLabel()` and `formatCleanRepoName()` map internal convergence codes and 64-character `checkout-...` IDs onto human-readable status labels and repository names across `renderCompanyConstellationPanel()` (Release-Train Matrix wrapped in `.rt-matrix-scroll`, Cross-Repo Dependency Ribbons, Active Overlay, Agent Fleet Overlay), `renderDay0IlluminationPanel()`, and `buildSpatialPromptContext()` (keeping `repoName = ''` and `granularity = 'estate'` when no single repo is selected).
+  - Amnion's `<form class="amnion-input-row">` nests `.amnion-composer-field` above `.amnion-composer-bar` (preserving `.dm-voice`, `#dm-amnion-inline-mic`, and all existing ARIA/test selectors), applies calm `.is-default` styling to `Thread 0`, and prevents route-pill wrapping via `.dm-amnion-route-pill { white-space: nowrap; flex-shrink: 0; }`.
+- **3D galaxy radial label placement & responsive breakpoint cascade (`web/morphogenesis/workspace_mesh3d.js`, `web/morphogenesis/workspace.css`):**
+  - `renderGalaxyHud` projects cluster centroids, prioritizes radial outward offset directions away from luminous star centers across a 10-slot placement ring with `9px` inter-label padding and responsive bottom dock clearance.
+  - `@media (max-width: 1040px)`, `@media (max-width: 680px)`, and `@media (max-width: 360px)` are ordered strictly below base `.view-guide-dock` / `.camera-preset-slots` rules to prevent cascade override, elevating `.view-guide-dock` (`bottom: 116px` tablet / `112px` mobile), hiding `#btn-isolate` on `<= 680px`, pinning `#btn-amnion` inside `.pill-bottom-center`, and keeping `.rt-matrix-table` at `min-width: 560px` inside `.rt-matrix-scroll` while preserving `@media (max-width: 520px)` discovery-pill suppression.
+
 ## Return-to-Work Briefing, Thin Automation Proxy & Immutable Execution Layers (#139, #127)
 
 - **Canonical return-to-work briefing engine (`internal/scene/briefing.go`, `internal/scene/briefing_test.go`, `internal/server/scene_handlers.go`, `internal/server/server.go`, `internal/server/remote_view.go`, `internal/server/zero_secret_gate.go`):** `BuildReturnToWorkBriefing` constructs `darkmatter.return_to_work_briefing.v1` from canonical `Scene`, `snapshot.Snapshot`, `SupervisoryEnvelope`, optional `AmnionNotificationRecord` feeds (rejecting `IsConversationSummary` / `conversation_summary` items and deduplicating by canonical key), optional `ClackWindowState`, and `BriefingResourceObservation` records. Enforces `BriefingActorScope.Allows(...)` pre-aggregation filtering (returning a zero-leak `AccessState: "revoked"` envelope on revocation), demotes unverified/claimed-only done tasks and unqualified green checks into `agent_reported_done` / `stale_proof` (never `independently_qualified`), and serves `GET /api/scene/v1/return-to-work-briefing` behind `RemoteViewAuthorizer` (`isSingleRepoObservationRoute`) and `ZeroSecretGate.ServeGated`.
@@ -224,8 +239,8 @@ A single `sharedAccessCoordinator` instance feeds the persistent Observer banner
 
 ## Codebase Attestation
 
-- Repository signal fingerprint: `81107fdb2803647a629ae06e7d513b63a393378b23a1aaf117b4d667c40d86d9`
-- Significant implementation surfaces: `.github/` (1 files), `README.md/` (1 files), `cmd/` (5 files), `desktop/` (1 files), `go.mod/` (1 files), `go.sum/` (1 files), `internal/` (304 files), `scripts/` (1 files), `tests/` (2 files), `web/` (89 files)
+- Repository signal fingerprint: `c10fdb832b00691ce0f20602de67daeb962a19799ddb6bf69543daca3e9e144c`
+- Significant implementation surfaces: `.github/` (1 files), `README.md/` (1 files), `cmd/` (5 files), `desktop/` (1 files), `go.mod/` (1 files), `go.sum/` (1 files), `internal/` (304 files), `scripts/` (1 files), `tests/` (2 files), `web/` (90 files)
 - Refreshed from the current codebase by `decapod rpc --op specs.refresh`
 <!-- decapod:codebase-attestation:end -->
 

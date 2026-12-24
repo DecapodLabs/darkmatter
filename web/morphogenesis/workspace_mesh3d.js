@@ -7396,6 +7396,10 @@ export function mountMesh3DView(containerEl, store, paneId, options = {}) {
     const fontMono = '500 9.5px "JetBrains Mono", "SF Mono", ui-monospace, monospace';
     const maxConstellationLabels = isGalaxyCompact ? 34 : 22;
 
+    const clusterScreenCenter = projectPoint(galaxyLayout.bounds?.center || [0, 0, 0], cam.viewProj, cssW, cssH);
+    const centerSx = clusterScreenCenter.visible ? clusterScreenCenter.x : cssW * 0.5;
+    const centerSy = clusterScreenCenter.visible ? clusterScreenCenter.y : cssH * 0.5;
+
     for (const item of candidates) {
       if (visibleLabelsCount >= maxConstellationLabels) break;
       hudCtx.font = fontTitle;
@@ -7411,13 +7415,44 @@ export function mountMesh3DView(containerEl, store, paneId, options = {}) {
       const boxW = Math.min(272, Math.max(topRowW, subW + dotSpace + 4) + padX * 2);
       const boxH = item.subtitle ? 35 : 23;
 
-      const offsets = [[0, -22], [0, -38], [32, -22], [-32, -22], [0, 14]];
+      const dxCenter = item.sx - centerSx;
+      const dyCenter = item.sy - centerSy;
+      const radialLen = Math.hypot(dxCenter, dyCenter);
+      const rx = radialLen > 8 ? dxCenter / radialLen : 0;
+      const ry = radialLen > 8 ? dyCenter / radialLen : -1;
+      const radX = Math.round(rx * (boxW * 0.32 + 22));
+      const radY = Math.round(ry * 26) - (item.kind === 'galaxy' ? 24 : 18);
+      const offsets = item.kind === 'galaxy'
+        ? [
+            [0, -28],
+            [0, -46],
+            [radX, Math.min(-24, radY)],
+            [-radX, Math.min(-24, radY)],
+            [44, -28],
+            [-44, -28],
+            [0, 26],
+            [56, 18],
+            [-56, 18],
+          ]
+        : [
+            [radX, radY],
+            [radX * 1.45, radY - 12],
+            [0, -30],
+            [0, 28],
+            [Math.round(boxW * 0.45 + 16), -12],
+            [-Math.round(boxW * 0.45 + 16), -12],
+            [Math.round(boxW * 0.42 + 14), 24],
+            [-Math.round(boxW * 0.42 + 14), 24],
+            [0, -50],
+            [0, 48],
+          ];
       let chosen = null;
+      const bottomSafe = cssW <= 680 ? 124 : 112;
       for (const [ox, oy] of offsets) {
         const bx = clamp(item.sx - boxW * 0.5 + ox, 10, cssW - boxW - 10);
-        const by = clamp(item.sy - boxH + oy, 64, cssH - boxH - 16);
+        const by = clamp(item.sy - boxH * 0.5 + oy, 64, Math.max(68, cssH - boxH - bottomSafe));
         const cand = { x: bx, y: by, w: boxW, h: boxH };
-        if (!placedBoxes.some((ex) => boxesOverlap(cand, ex, 6))) {
+        if (!placedBoxes.some((ex) => boxesOverlap(cand, ex, 9))) {
           chosen = cand;
           break;
         }

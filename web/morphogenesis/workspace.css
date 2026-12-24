@@ -872,7 +872,7 @@
 }
 
 .repr-btn:disabled {
-  opacity: 0.42;
+  opacity: 0.30;
   cursor: default;
 }
 
@@ -1941,13 +1941,51 @@
 
 .amnion-input-row {
   display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: 10px 14px;
-  border-radius: 12px;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 8px;
+  padding: 11px 13px 10px;
+  border-radius: 14px;
   background: var(--bg);
   border: 1px solid var(--border-strong);
   transition: border-color 140ms ease, box-shadow 140ms ease;
+}
+
+.amnion-composer-field {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-width: 0;
+}
+
+.amnion-composer-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding-top: 8px;
+  border-top: 1px solid var(--hairline);
+}
+
+.amnion-composer-left,
+.amnion-composer-right {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.amnion-composer-left .dm-voice {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+}
+
+.amnion-horizon.is-compact .amnion-composer-bar {
+  padding-top: 6px;
 }
 
 .amnion-input-row:focus-within {
@@ -2877,6 +2915,28 @@
   justify-content: center;
 }
 
+/* Non-blocking optical transition pill during ordinary repo loads (#129): keeps 3D space alive without a full-screen blur curtain. */
+#loading-veil.loading-veil {
+  inset: auto;
+  top: 66px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: auto;
+  height: auto;
+  background: transparent;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  pointer-events: none;
+  z-index: 54;
+}
+
+#loading-veil.loading-veil .loading-card {
+  padding: 8px 15px;
+  font-size: 12px;
+  backdrop-filter: blur(20px) saturate(145%);
+  -webkit-backdrop-filter: blur(20px) saturate(145%);
+}
+
 .loading-card {
   display: inline-flex;
   align-items: center;
@@ -3270,11 +3330,44 @@
   color: #ffffff;
 }
 
+/* Native macOS frameless desktop traffic-light clearance and quiet top drag zone */
+.workspace-app[data-native-desktop="true"]::before {
+  content: "";
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 36px;
+  z-index: 20;
+  -webkit-app-region: drag;
+  pointer-events: none;
+}
+
+.workspace-app[data-native-desktop="true"] .float-pill {
+  -webkit-app-region: no-drag;
+}
+
+.workspace-app[data-native-desktop="true"] .pill-top-left {
+  left: 82px;
+  max-width: calc(100vw - 446px);
+}
+
+/* Fade canvas camera/layer controls out cleanly while a full modal/sheet overlay is active */
+.workspace-app.has-blocking-overlay .view-guide-dock {
+  opacity: 0;
+  pointer-events: none;
+}
+
 @media (max-width: 960px) {
   .workspace-app .pill-top-left {
     max-width: calc(100% - 210px);
     left: 10px;
     top: 10px;
+  }
+
+  .workspace-app[data-native-desktop="true"] .pill-top-left {
+    left: 78px;
+    max-width: calc(100% - 278px);
   }
 
   .workspace-app .pill-top-right {
@@ -3290,32 +3383,124 @@
 
 @media (max-width: 680px) {
   .workspace-app .pill-top-left {
-    max-width: calc(100% - 148px);
+    max-width: calc(100% - 102px);
+    height: 40px;
+    padding: 0 8px;
+    gap: 4px;
+  }
+
+  .workspace-app .pill-top-right {
+    height: 40px;
+    padding: 0 6px;
+    gap: 4px;
+  }
+
+  .workspace-app .pill-top-right .util-btn.util-icon-btn,
+  .workspace-app .view-guide-btn {
+    width: 34px;
+    height: 34px;
+    min-width: 34px;
   }
 
   .workspace-app #estate-rev,
-  .workspace-app .pill-top-left #btn-estate ~ .pill-sep,
-  .workspace-app #btn-role-perspective,
+  .workspace-app #btn-isolate,
+  .workspace-app #btn-isolate-clear,
   .workspace-app #btn-investigations,
-  .workspace-app #btn-compare {
+  .workspace-app #btn-compare,
+  .workspace-app .pill-top-right .dm-pro-discovery-pill {
     display: none;
   }
 
-  .workspace-app .pill-bottom-center {
-    max-width: calc(100vw - 20px);
-    overflow-x: auto;
-    scrollbar-width: none;
-    -webkit-mask-image: linear-gradient(to right, #000 0, #000 calc(100% - 22px), transparent 100%);
-    mask-image: linear-gradient(to right, #000 0, #000 calc(100% - 22px), transparent 100%);
+  .workspace-app #btn-estate + .pill-sep,
+  .workspace-app #estate-rev + .pill-sep {
+    display: none;
   }
 
-  .workspace-app .pill-bottom-center::-webkit-scrollbar {
+  .workspace-app #btn-role-perspective {
+    display: inline-flex;
+    flex-shrink: 0;
+    padding: 0 7px;
+    min-height: 32px;
+  }
+
+  .workspace-app #role-perspective-label {
+    font-size: 0;
+  }
+
+  .workspace-app #role-perspective-label::after {
+    content: attr(data-short-label);
+    font-size: 11.5px;
+    font-weight: 600;
+  }
+
+  .workspace-app .pill-bottom-center {
+    left: 10px;
+    right: 10px;
+    bottom: 10px;
+    transform: none;
+    width: auto;
+    max-width: none;
+    height: 46px;
+    padding: 4px 6px;
+    gap: 5px;
+    justify-content: space-between;
+    overflow: hidden;
+  }
+
+  .workspace-app .pill-bottom-center .repr-segment {
+    flex: 1 1 auto;
+    min-width: 0;
+    overflow-x: auto;
+    scrollbar-width: none;
+    -webkit-overflow-scrolling: touch;
+    -webkit-mask-image: linear-gradient(to right, #000 0, #000 calc(100% - 18px), transparent 100%);
+    mask-image: linear-gradient(to right, #000 0, #000 calc(100% - 18px), transparent 100%);
+    padding-right: 12px;
+  }
+
+  .workspace-app .pill-bottom-center .repr-segment::-webkit-scrollbar {
     display: none;
   }
 
   .workspace-app .pill-bottom-center .repr-btn {
-    padding: 0 9px;
-    font-size: 11.5px;
+    height: 36px;
+    padding: 0 10px;
+    font-size: 12px;
+  }
+
+  .workspace-app .pill-bottom-center .amnion-trigger {
+    flex: 0 0 auto;
+    height: 36px;
+    padding: 0 11px;
+    gap: 6px;
+    font-size: 12px;
+  }
+
+  .workspace-app .pill-bottom-center .kbd-hint,
+  .workspace-app .pill-bottom-center .amnion-mic-trigger {
+    display: none;
+  }
+
+  .workspace-app .mesh-lens-bar {
+    bottom: 62px;
+    left: 10px;
+    right: 10px;
+    transform: none;
+    width: auto;
+    max-width: none;
+    overflow-x: auto;
+    scrollbar-width: none;
+    -webkit-overflow-scrolling: touch;
+    padding: 4px 8px;
+  }
+
+  .workspace-app .mesh-lens-bar::-webkit-scrollbar {
+    display: none;
+  }
+
+  .workspace-app .mesh-lens-btn {
+    min-height: 30px;
+    padding: 4px 10px;
   }
 
   .workspace-app .dm-render-fallback {
@@ -3325,16 +3510,26 @@
 
 @media (max-width: 520px) {
   .workspace-app .pill-top-left {
-    max-width: calc(100% - 104px);
+    max-width: calc(100% - 96px);
   }
 
   .workspace-app .pill-top-right .dm-pro-discovery-pill {
     display: none;
   }
 
+  .workspace-app .crumb-btn {
+    padding: 0 6px;
+    font-size: 11.5px;
+  }
+
   .workspace-app .pill-bottom-center .repr-btn {
-    padding: 0 7px;
-    font-size: 11px;
+    padding: 0 8px;
+    font-size: 11.5px;
+  }
+
+  .workspace-app .pill-bottom-center .amnion-trigger {
+    padding: 0 9px;
+    font-size: 11.5px;
   }
 }
 
@@ -4126,36 +4321,36 @@
 }
 
 .workspace-app .view-guide-btn.is-beaconing {
-  border-color: var(--accent-border);
-  color: var(--accent-text, var(--accent));
+  border-color: var(--border-strong);
+  color: var(--text);
 }
 
 .workspace-app .view-guide-beacon-ring {
   position: absolute;
-  inset: -4px;
+  inset: -2px;
   border-radius: 999px;
-  border: 1.5px solid var(--accent);
+  border: 1px solid var(--accent-border);
   opacity: 0;
   pointer-events: none;
 }
 
 @keyframes dmGuideBeacon {
   0% {
-    transform: scale(0.92);
-    opacity: 0.68;
+    transform: scale(0.96);
+    opacity: 0.42;
   }
   72% {
-    transform: scale(1.56);
+    transform: scale(1.28);
     opacity: 0;
   }
   100% {
-    transform: scale(1.56);
+    transform: scale(1.28);
     opacity: 0;
   }
 }
 
 .workspace-app .view-guide-btn.is-beaconing .view-guide-beacon-ring {
-  animation: dmGuideBeacon 2.6s cubic-bezier(0.16, 1, 0.3, 1) infinite;
+  animation: dmGuideBeacon 3.4s cubic-bezier(0.16, 1, 0.3, 1) infinite;
 }
 
 .workspace-app .view-guide-btn:is(:hover, .is-open) .view-guide-beacon-ring {
@@ -4165,14 +4360,13 @@
 
 .workspace-app .view-guide-beacon-dot {
   position: absolute;
-  top: 1px;
-  right: 1px;
-  width: 8px;
-  height: 8px;
+  top: 4px;
+  right: 4px;
+  width: 5px;
+  height: 5px;
   border-radius: 50%;
-  background: var(--ok);
-  border: 1.5px solid var(--surface-solid);
-  box-shadow: 0 0 8px var(--ok);
+  background: var(--accent);
+  box-shadow: 0 0 6px var(--accent);
 }
 
 .workspace-app .view-guide-popover {
@@ -5135,6 +5329,17 @@
   text-align: center;
 }
 
+@media (max-width: 1040px) {
+  .workspace-app .view-guide-dock {
+    right: 12px;
+    bottom: 116px;
+  }
+
+  .workspace-app .camera-preset-slots {
+    display: none;
+  }
+}
+
 @media (max-width: 680px) {
   .workspace-app .popover-slice,
   .workspace-app .popover-right,
@@ -5166,11 +5371,36 @@
 
   .workspace-app .view-guide-dock {
     right: 10px;
-    bottom: 58px;
+    bottom: 112px;
+  }
+
+  .workspace-app .view-layers-btn,
+  .workspace-app .camera-pill-toggle {
+    min-width: 38px;
+    height: 38px;
   }
 
   .workspace-app .camera-preset-slots {
     display: none;
+  }
+}
+
+@media (max-width: 360px) {
+  .workspace-app .pill-top-left {
+    max-width: calc(100vw - 102px);
+    padding: 3px 5px 3px 6px;
+    gap: 2px;
+  }
+
+  .workspace-app .pane-lens-bar {
+    gap: 1px;
+    padding: 3px 6px;
+    font-size: 10.5px;
+  }
+
+  .workspace-app .pane-lens-bar .pl-btn {
+    padding: 0 5px;
+    font-size: 10.5px;
   }
 }
 
@@ -5530,6 +5760,7 @@
 .workspace-app .day0-sub {
   font-size: 11px;
   color: var(--text-muted);
+  overflow-wrap: anywhere;
 }
 
 .workspace-app .day0-block,
@@ -5740,19 +5971,39 @@
   left: 16px;
   right: 16px;
   bottom: 72px;
-  max-height: min(62vh, 540px);
+  max-height: min(68vh, 580px);
   display: flex;
   flex-direction: column;
-  gap: 8px;
-  padding: 12px 14px;
-  border-radius: 14px;
+  gap: 10px;
+  padding: 14px 16px;
+  border-radius: 16px;
   border: 1px solid var(--border-strong);
-  background: var(--surface);
-  backdrop-filter: blur(22px);
-  -webkit-backdrop-filter: blur(22px);
+  background: var(--surface-elevated);
+  backdrop-filter: blur(24px) saturate(145%);
+  -webkit-backdrop-filter: blur(24px) saturate(145%);
   box-shadow: var(--shadow-modal);
-  z-index: 38;
+  z-index: 48;
   overflow: hidden;
+}
+
+.workspace-app .company-panel-head .ext-head-title {
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.workspace-app .rt-matrix-scroll {
+  width: 100%;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+  border-radius: 10px;
+}
+
+.workspace-app .company-provenance-foot {
+  padding-top: 8px;
+  border-top: 1px solid var(--hairline);
+  font-size: 10.5px;
+  line-height: 1.45;
+  color: var(--text-faint);
 }
 
 .workspace-app .company-panel-body {
@@ -5771,6 +6022,7 @@
 
 .workspace-app .rt-matrix-table {
   width: 100%;
+  min-width: 560px;
   border-collapse: collapse;
   font-size: 11.5px;
 }
@@ -5787,6 +6039,7 @@
   background: var(--surface-solid);
   color: var(--text);
   font-weight: 600;
+  white-space: nowrap;
 }
 
 .workspace-app .rt-col-ceil {
@@ -6720,8 +6973,9 @@
   align-items: center;
   height: var(--control-h-sm, 28px);
   border-radius: var(--radius-pill, 999px);
-  border: 1px solid var(--accent-border);
-  background: var(--accent-soft);
+  border: 1px solid var(--border-strong);
+  background: rgba(255, 255, 255, 0.04);
+  margin-right: 4px;
   overflow: hidden;
   font-size: 11.5px;
 }
@@ -6732,8 +6986,8 @@
   height: 100%;
   border: 0;
   background: transparent;
-  color: var(--accent-text, var(--accent));
-  font-weight: 600;
+  color: var(--text);
+  font-weight: 500;
   font-size: 11.5px;
   line-height: 1;
   padding: 0 9px 0 11px;
@@ -6741,7 +6995,7 @@
   transition: background-color 120ms ease, color 120ms ease;
 }
 .dm-pro-pill-btn:hover {
-  background: var(--accent-soft);
+  background: var(--surface-hover);
 }
 .dm-pro-pill-dismiss {
   display: inline-flex;
@@ -6750,9 +7004,9 @@
   height: 100%;
   min-width: 24px;
   border: 0;
-  border-left: 1px solid var(--accent-border);
+  border-left: 1px solid var(--border);
   background: transparent;
-  color: var(--text-muted);
+  color: var(--text-faint);
   font-size: 13px;
   line-height: 1;
   padding: 0 7px;
@@ -6986,14 +7240,16 @@
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  height: 24px;
+  height: 26px;
   padding: 0 10px;
   border-radius: 999px;
-  border: 1px solid rgba(255, 255, 255, 0.14);
-  background: rgba(255, 255, 255, 0.05);
-  color: inherit;
+  border: 1px solid var(--border-strong);
+  background: var(--surface-solid);
+  color: var(--text-muted);
   font-size: 11px;
   font-weight: 600;
+  white-space: nowrap;
+  flex-shrink: 0;
   cursor: pointer;
 }
 .dm-amnion-route-pill:hover {
@@ -7167,11 +7423,16 @@
 }
 
 /* #64 Minified/Expanded Amnion, C/V/Cmd+V Live Call, Tiling-WM Thread Badge & Bottom Popover Clamping */
+.amnion-horizon .pop-header {
+  flex-wrap: wrap;
+  gap: 8px;
+}
 .amnion-title-wrap {
   display: inline-flex;
   align-items: center;
   gap: 8px;
   min-width: 0;
+  flex: 1 1 auto;
 }
 .amnion-horizon.is-compact {
   max-width: 620px;
@@ -7185,7 +7446,7 @@
 .dm-thread-badge {
   display: inline-flex;
   align-items: center;
-  max-width: 190px;
+  max-width: 220px;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -7198,6 +7459,12 @@
   font-size: 11px;
   font-weight: 600;
   cursor: pointer;
+}
+.dm-thread-badge.is-default {
+  border-color: var(--border-strong);
+  background: var(--surface-solid);
+  color: var(--text-muted);
+  cursor: default;
 }
 .dm-live-call-pill {
   display: inline-flex;

@@ -1,7 +1,7 @@
 {
   "schema_version": "1.0.0",
   "baseline": {
-    "accepted_commit": "b622dc2f7f49d7cff5054342c380d6f43ef859d7",
+    "accepted_commit": "c298a0f9c0391d7e99d47c9431d8d8ed707b68cf",
     "unresolved": {
       "claim:claim-47-replay": {
         "falsifier": "Fails if any unit/DOM/keyboard test in web/morphogenesis/workspace_trajectory_replay_47.test.mjs, web/morphogenesis/shared_release_conformance.test.mjs, or web/darkmatter-ui.test.mjs fails.",
@@ -19,16 +19,6 @@
       "claim:client-readiness": {
         "falsifier": "Any failed command, missing required coverage, private payload or misrepresented preview",
         "statement": "Preserve required client commands and verify revision-specific inspection, MIT notices, and local-only documentation using a reference preview.",
-        "status": "open"
-      },
-      "claim:darkmatter-127-runtime-adapters-and-execution-layers": {
-        "falsifier": "Fails if internal/workstation/runtime_adapters_test.go, internal/server/workstation_security_test.go, or docs/runtime-adapters-qualification.md fails on stale cache, changed base revision, corrupted layer digest, denied isolation boundary, shared external target contention, or post-cancellation cleanup.",
-        "statement": "Runtime adapter inventory probes host/OCI/remote K8s truthfully with macOS Linux VM disclosure and zero auto-cluster provisioning; content-addressed immutable layer manager verifies base revision, tool versions, SHA-256 digest, and TTL freshness while allocating fresh mutable worktrees and fresh scoped authority per attempt without cloning credentials, conversations, custody, process state, or shared external targets; empirical harness measures actual cold vs warm launch/disk/CPU/RSS/first-qualified-action metrics; and server admission fails closed without silent downgrade.",
-        "status": "open"
-      },
-      "claim:darkmatter-139-briefing-and-automation-proxy": {
-        "falsifier": "Fails if internal/scene/briefing_test.go, internal/amnionbridge/automation_test.go, cmd/darkmatter/query_test.go, internal/tui/tui_test.go, internal/server/scene_handlers_test.go, or web/darkmatter-ui.test.mjs fails on duplicate notifications, false completion controls, principal pre-filtering, stale/wrong prerequisite replies, or ZeroSecretGate/SHARED_FRONTEND_ALLOWLIST checks.",
-        "statement": "BuildReturnToWorkBriefing (darkmatter.return_to_work_briefing.v1) filters by principal scope before aggregating canonical evidence anchored to a pinned prior cursor, deduplicates notifications, separates running/idle/unknown, typed_external_prerequisite, waiting_for_authority, agent_reported_done, independently_qualified, published, attempted_failed_checks, stale_proof, changed_material_scope, unresolved_obligations, and missing_coverage, and thin fail-closed automation proxy enforces versioned rules, zero-cost dry-run preview, lifecycle controls, separated occurrence readback, and scoped prerequisite resolution without duplicating a scheduler or task store.",
         "status": "open"
       },
       "claim:qualification": {
@@ -69,491 +59,401 @@
     }
   },
   "change": {
-    "id": "change_01MA4GD421PAAATFYQTAKSNDA7",
-    "base_commit": "b622dc2f7f49d7cff5054342c380d6f43ef859d7",
+    "id": "change_01MAN0SG6T36AHEB54B7KM1QWK",
+    "base_commit": "c298a0f9c0391d7e99d47c9431d8d8ed707b68cf",
     "target_base": "origin/main"
   },
   "claims": {
-    "local-disclosure-boundary": {
-      "statement": "The local workspace can explain team sharing before making any external navigation, and ordinary local inspection remains available.",
-      "falsifier": "Opening or dismissing the local disclosure initiates external navigation, or the explicit external control transfers repository context.",
-      "status": "open"
+    "claim-dm-ux-129-precision": {
+      "statement": "Darkmatter #129 precision UX uplift removes native macOS traffic-light overlap, full-screen blur loading veil, Day-0 obstruction on non-Mesh views, raw checkout hashes in executive/Amnion views, late async constellation hijacking, and tablet/mobile control collisions while preserving all existing tests and governance contracts.",
+      "falsifier": "Any overlap or offscreen control in desktop 1440x900, native desktop inset, tablet 768x1024, mobile 390x844, or 320x568 Chrome CDP replay, any raw checkout-* hash in Executive/Day-0/Amnion UI, or any failure in node --test web/darkmatter-ui.test.mjs or go test ./...",
+      "status": "supported",
+      "proof_refs": [
+        "desktop/macos/test-security.sh",
+        "web/morphogenesis/workspace_precision_ux_129.test.mjs"
+      ]
     }
   },
   "checkpoints": [
     {
-      "id": "local-team-sharing-integration",
-      "summary": "Integrate the reviewed local sharing disclosure and verify its navigation boundary.",
-      "input_digest": "sha256:424504964ce024fab6549e60dc7a60c515e76be4692e70133a0d801bd21dd7ad"
-    },
-    {
-      "id": "local-team-sharing-navigation-boundary",
-      "summary": "Keep deliberate outbound navigation in the local-only host adapter and preserve the offline renderer gate.",
-      "input_digest": "sha256:df35694bcefb558b19e182e0857f4e3a9d04ad45158e142ac1d3108239a10360"
-    },
-    {
-      "id": "local-team-sharing-readme-reconcile",
-      "summary": "merge: reconcile origin/main (39db203266bd) managed spec projections and governance journal",
-      "input_digest": "sha256:9fd20e22873708d280ae1e6439bcbe18b5c536b5b2de2b33f9bbdb608b79ad77"
-    },
-    {
-      "id": "local-team-sharing-readme-reviews",
-      "summary": "Record current spec reviews against the accepted README and screenshot update.",
-      "input_digest": "sha256:bdc49c824882a9919d3060fdce3a1dd884d8acb922e26eeda7f3f1a256daef36"
-    },
-    {
-      "id": "local-team-sharing-desktop-readme-reconcile",
-      "summary": "merge: reconcile origin/main (3cdbf7bd657c) managed spec projections and governance journal",
-      "input_digest": "sha256:5380b29d9155f8cc3f02630366882a82273625aeec0323ddc42d92d330d50b6a"
-    },
-    {
-      "id": "local-team-sharing-desktop-readme-reviews",
-      "summary": "Bind the current spec reviews to the accepted desktop documentation.",
-      "input_digest": "sha256:1e8c0cf1dc85f1a769c5035d060c6395f6c423b306d5cf7d45c53c654c056d5a"
-    },
-    {
-      "id": "local-team-sharing-hosted-workspace-copy",
-      "summary": "Clarify that the paid plan covers access to the hosted team workspace inside the expanded explanation.",
-      "input_digest": "sha256:5f6c8d0710289b6ec6bd96301d69b466d0261dc1507b9cc900eb446e78aab383"
-    },
-    {
-      "id": "local-team-sharing-terminal-reconcile",
-      "summary": "merge: reconcile origin/main (4986792f0904) managed spec projections and governance journal",
-      "input_digest": "sha256:64e35ce8f904024ceed35b8d005d4d83d2891943f87b60522df317ae77822b72"
-    },
-    {
-      "id": "local-team-sharing-terminal-reviews",
-      "summary": "Bind the local disclosure reviews to the accepted terminal workspace update.",
-      "input_digest": "sha256:f55aa6d486ebae83fa06e3308cb579560f1263d2d5fe3aa6d54465b3306e4543"
-    },
-    {
-      "id": "local-team-sharing-all-workspaces-reconcile",
-      "summary": "merge: reconcile origin/main (c44f092728b2) managed spec projections and governance journal",
-      "input_digest": "sha256:ce8f01372be98c9e0999db5be1daa5a2b461cb5dc398130d0e2ea569b6d2a0c7"
-    },
-    {
-      "id": "local-team-sharing-all-workspaces-reviews",
-      "summary": "Bind the local team sharing reviews to the accepted workspace startup update.",
-      "input_digest": "sha256:3a5d123daf023ad761400dbfecec3772b81e04a96eed51b082fd4e872bbab70e"
-    },
-    {
-      "id": "local-team-sharing-settings-reconcile",
-      "summary": "merge: reconcile origin/main (a8fca10bf2c8) managed spec projections and governance journal",
-      "input_digest": "sha256:b676da373cdc46c8947b7e5699b9e13143ebc5a58433812cd3ac509d65e0a3c4"
-    },
-    {
-      "id": "local-team-sharing-settings-reviews",
-      "summary": "Bind the local team sharing reviews to the accepted Settings update.",
-      "input_digest": "sha256:ef5ac558a013691ca578490e043511fae50ea436759bab5eee23cbba635d07ac"
-    },
-    {
-      "id": "local-team-sharing-settings-composition",
-      "summary": "Retain local Settings defaults alongside supplied Sharing actions and preserve the hosted Settings contract.",
-      "input_digest": "sha256:fac0a3d4cc2e470cb4b212d66bba8b0854645090a139c5aa45db6ebff6b05345"
-    },
-    {
-      "id": "local-team-sharing-settings-audit",
-      "summary": "Retain the original signed-out predicate and its existing source assertion.",
-      "input_digest": "sha256:057cab4df0490a94e3f02588aa7bc1ef7f70459653c7d02568ad1ca0c6118993"
-    },
-    {
-      "id": "local-team-sharing-run-evidence-reconcile",
-      "summary": "merge: reconcile origin/main (5424a635a6a3) managed spec projections and governance journal",
-      "input_digest": "sha256:da2a3bb8008ab26ef185ad9e03ae88f47745c98d927ff5874c1681dc9129c4a9"
-    },
-    {
-      "id": "local-team-sharing-run-evidence-reviews",
-      "summary": "Bind the local sharing reviews to the accepted run evidence rendering update.",
-      "input_digest": "sha256:b3b58fb4cb6bfa7c7d68b01e864a2cb14d187e12ed2d410979e8ec4d1c7aa1a4"
-    },
-    {
-      "id": "local-team-sharing-flight-reconcile",
-      "summary": "merge: reconcile origin/main (8f64d04063f7) managed spec projections and governance journal",
-      "input_digest": "sha256:5d4056deddbf49809553438b205ea628ae9fe1ed58cead4b6be3a06f0ca0fd6b"
-    },
-    {
-      "id": "local-team-sharing-flight-reviews",
-      "summary": "Bind the local disclosure reviews to the accepted Flight workspace update.",
-      "input_digest": "sha256:50d3798cb6b4c5d2c286c01f304bc96a5505df2d76998933e5661e64d716665b"
-    },
-    {
-      "id": "local-team-sharing-network-policy",
-      "summary": "Honor local network policy before offering the team-sharing web handoff",
-      "input_digest": "sha256:3434799f4f187ad3479c7b41fd49e0059741bfd22a171ab9d0474212d40cae62",
+      "id": "chk-dm-ux-129-reconciled",
+      "summary": "Reconciled #129 precision UX uplift with origin/main (0e0bc30): native desktop clearance, non-blocking loading pill, Day-0 restraint, executive/CTO/CISO constellation humanization and race guard, Amnion 2-row composer, radial 3D galaxy labels, tablet/mobile zero-overlap responsive geometry, regression tests, and living specs.",
+      "input_digest": "sha256:3594815fea2b2144cfead3ba506e546c0b07edea77a9dbbbf7c796b147963e48",
       "proof_refs": [
-        "web/morphogenesis/local_team_sharing.test.mjs"
+        "web/morphogenesis/workspace_precision_ux_129.test.mjs"
       ]
     },
     {
-      "id": "local-team-sharing-release-controls-reconcile",
-      "summary": "merge: reconcile origin/main (604e349188d7) managed spec projections and governance journal",
-      "input_digest": "sha256:f39046d62f6c489c5a585b412de143d135dbd02d1aa057eb355893bdf5268797"
-    },
-    {
-      "id": "local-team-sharing-release-controls-reviews",
-      "summary": "Review the sharing disclosure against current Settings and local network policy",
-      "input_digest": "sha256:c9aaf09514ca7be9ffcab540883bb474f93f7697c3d8604cdd3019d052864e73",
+      "id": "chk-dm-ux-129-main-e428cfe",
+      "summary": "Synced #129 precision UX uplift with origin/main (e428cfe, PR #148 README update).",
+      "input_digest": "sha256:538d8dbcda38b74ba7241de51dceab01cdeac4f8c566ba6a0d285035a019684d",
       "proof_refs": [
-        "web/morphogenesis/local_team_sharing.test.mjs",
-        "web/morphogenesis/workspace_webgl_fallback.test.mjs"
+        "web/morphogenesis/workspace_precision_ux_129.test.mjs"
       ]
     },
     {
-      "id": "local-team-sharing-source-context-reconcile",
-      "summary": "merge: reconcile origin/main (9f46624cb789) managed spec projections and governance journal",
-      "input_digest": "sha256:526694833c586ee0151cfe7b1273c0061eec0aa8f1320869fa12c0b1d9faeddf"
-    },
-    {
-      "id": "local-team-sharing-source-context-reviews",
-      "summary": "Review sharing against the accepted Source context controls",
-      "input_digest": "sha256:9c23ef74c3895ca8076a072e3eaa685f1cff5a2cd26a5657bcbf29c1347fe30f",
+      "id": "chk-dm-ux-129-final",
+      "summary": "Precision cross-surface UX and executive/engineer clarity (#129): native macOS traffic-light clearance, non-blocking loading pill, surface-aware Day-0 restraint, executive/CTO/CISO constellation humanization and race guard, Amnion 2-row composer, radial 3D galaxy label de-confliction, tablet/mobile zero-overlap geometry, regression tests, and living specs on origin/main (e428cfe).",
+      "input_digest": "sha256:e36643694319a5dfb966e955f6c42dec0957166c0aae071b24a064e6dfdbb410",
       "proof_refs": [
-        "web/morphogenesis/local_team_sharing.test.mjs",
-        "web/morphogenesis/workspace_webgl_fallback.test.mjs"
+        "web/morphogenesis/workspace_precision_ux_129.test.mjs"
       ]
     },
     {
-      "id": "local-team-sharing-main-c298a0f-reconcile",
-      "summary": "Reconcile PR #26 (#25) with origin/main (c298a0f): compact local workspace banner, contextual governance actions, offline zero-network two-engineer example, #58 Observer and shared-workspace suppression, and BFCache lifecycle integration",
-      "input_digest": "sha256:d9e3c019e82a9ffb179f919b8c122848568cf80eb4fb2519405c2588a8324b97"
-    },
-    {
-      "id": "local-team-sharing-main-c298a0f-reviews",
-      "summary": "Bind canonical living spec reviews and trajectory evidence for reconciled PR #26 (#25) against origin/main (c298a0f)",
-      "input_digest": "sha256:fa3254dc52e7ffbb6ae9faabc4777d80ad2dc5f771248b22cc53c36f4970b211",
+      "id": "chk-dm-ux-129-rebased-fe71810",
+      "summary": "Rebased #129 precision cross-surface UX onto origin/main fe71810 (#149 + #26) with zero source conflicts, refreshed living specs, and green UI tests.",
+      "input_digest": "sha256:4b5afe32e32ed41d4d0168b7ac8117ad4bd0c647019d1eac0e49b475d368746d",
       "proof_refs": [
-        "web/morphogenesis/local_team_sharing.test.mjs",
-        "web/morphogenesis/renderer_bfcache.test.mjs",
-        "web/morphogenesis/workspace_observer_access_58_23.test.mjs",
-        "web/morphogenesis/workspace_webgl_fallback.test.mjs"
-      ]
-    },
-    {
-      "id": "local-team-sharing-single-visible-trigger",
-      "summary": "Detach fallback stage sharing trigger while primary workspace is active so keyboard and focus return target the visible compact banner button",
-      "input_digest": "sha256:9463bb037d4656f07383215980560f71d2c1cf5b21f524a994d6a6989b726854",
-      "proof_refs": [
-        "web/morphogenesis/local_team_sharing.test.mjs"
-      ]
-    },
-    {
-      "id": "local-team-sharing-final-reviews",
-      "summary": "Bind canonical living spec reviews after real-browser focus/trigger fix and live destination qualification (#25)",
-      "input_digest": "sha256:f6101a818838cf9643a61a547a5dd2b75c6e4e44ef493fcf713fae2369c0c077",
-      "proof_refs": [
-        "web/morphogenesis/local_team_sharing.test.mjs",
-        "web/morphogenesis/renderer_bfcache.test.mjs",
-        "web/morphogenesis/workspace_observer_access_58_23.test.mjs",
-        "web/morphogenesis/workspace_webgl_fallback.test.mjs"
-      ]
-    },
-    {
-      "id": "local-team-sharing-main-0e0bc30-reconcile",
-      "summary": "Reconcile PR #26 (#25) with origin/main (0e0bc30 / PR #147), preserving all #139/#127 specs and #25 local sharing implementation",
-      "input_digest": "sha256:4100170d645748071e0916c5648c642a74478d8feba03aa35e216a225af6d173"
-    },
-    {
-      "id": "local-team-sharing-main-0e0bc30-reviews",
-      "summary": "Bind canonical living spec reviews against origin/main (0e0bc30) for #25",
-      "input_digest": "sha256:305b4d9fb7f750b73f96f9e69117c22e8259119f03c0cce14401f36ab69a5977",
-      "proof_refs": [
-        "web/morphogenesis/local_team_sharing.test.mjs",
-        "web/morphogenesis/renderer_bfcache.test.mjs",
-        "web/morphogenesis/workspace_observer_access_58_23.test.mjs",
-        "web/morphogenesis/workspace_webgl_fallback.test.mjs"
-      ]
-    },
-    {
-      "id": "local-team-sharing-main-e428cfe-reconcile",
-      "summary": "Reconcile PR #26 (#25) with origin/main (e428cfe / PR #148 README update)",
-      "input_digest": "sha256:df69a52526c202c202b573e612505c85dd0fc9970c6b701a6e85a15f11c3064e"
-    },
-    {
-      "id": "local-team-sharing-main-e428cfe-reviews",
-      "summary": "Bind canonical living spec reviews against origin/main (e428cfe) for #25",
-      "input_digest": "sha256:bf7668183300da176d2499fe896af162c1e555da5def9b58fe570962efe6f790",
-      "proof_refs": [
-        "web/morphogenesis/local_team_sharing.test.mjs",
-        "web/morphogenesis/renderer_bfcache.test.mjs",
-        "web/morphogenesis/workspace_observer_access_58_23.test.mjs",
-        "web/morphogenesis/workspace_webgl_fallback.test.mjs"
-      ]
-    },
-    {
-      "id": "local-team-sharing-main-2bcc39e-reconcile",
-      "summary": "Reconcile PR #26 (#25) with origin/main (2bcc39e / PR #149 Pro convergence)",
-      "input_digest": "sha256:b567a9862890784388a7ed50e76d6ca9f5e1d2f2f07adf30621596a8a5824172"
-    },
-    {
-      "id": "local-team-sharing-main-2bcc39e-reviews",
-      "summary": "Bind canonical living spec reviews against origin/main (2bcc39e) for #25",
-      "input_digest": "sha256:6a25597773ef873f976d3429e82573ce4dba754b4d9430e3ad57cc381f2365b2",
-      "proof_refs": [
-        "web/morphogenesis/local_team_sharing.test.mjs",
-        "web/morphogenesis/renderer_bfcache.test.mjs",
-        "web/morphogenesis/workspace_observer_access_58_23.test.mjs",
-        "web/morphogenesis/workspace_webgl_fallback.test.mjs"
+        "web/darkmatter-ui.test.mjs",
+        "web/morphogenesis/workspace_precision_ux_129.test.mjs"
       ]
     }
   ],
   "intents": {
-    "intent:change_01MA4GD421PAAATFYQTAKSNDA7": {
+    "intent:change_01MAN0SG6T36AHEB54B7KM1QWK": {
       "acceptance_criteria": [],
       "assumptions": [],
       "boundaries": [
         "Current claimed task and isolated work branch"
       ],
       "constraints": [
-        "web/morphogenesis/local_team_sharing.test.mjs",
-        "web/morphogenesis/renderer.js",
-        "web/morphogenesis/superstructure_controller.js",
-        "web/morphogenesis/workspace.css"
+        "root"
       ],
       "created_sequence": 1,
-      "id": "intent:change_01MA4GD421PAAATFYQTAKSNDA7",
+      "id": "intent:change_01MAN0SG6T36AHEB54B7KM1QWK",
       "instruction_origin": {
         "source_ref": "caller:unverified"
       },
       "out_of_scope": [],
       "proof_requirements": [],
-      "raw_intent": "Reconcile local workspace team sharing disclosure\n\nPort the reviewed offline explanation and gated link to the accepted client, then verify local workspace behavior.",
-      "refined_intent": "Reconcile local workspace team sharing disclosure\n\nPort the reviewed offline explanation and gated link to the accepted client, then verify local workspace behavior.",
+      "raw_intent": "Precision UX & attention uplift across native desktop, desktop browser, and mobile browser for engineer and executive workflows (#129)",
+      "refined_intent": "Precision UX & attention uplift across native desktop, desktop browser, and mobile browser for engineer and executive workflows (#129)",
       "status": "refined",
       "updated_sequence": 3
     }
   },
   "sections": {
     "plan": {
+      "accepted_user_outcome": "Make Darkmatter feel like the natural environment for engineering alongside intelligence for engineers and executives (CTO, product, CISO) across native desktop, desktop browser, and mobile browser. Eliminate observed visual noise, layout collisions, z-index inversions, blocking loading veil, uninvited Day-0 card obstructing Source/Custody, Amnion composer truncation/overflow, raw hash/snake_case leaks in executive views, and native desktop traffic-light collision. Qualify via real interactive multi-viewport browser testing and full decapod validate.",
       "constraints": {
-        "file_touch_budget": 17,
-        "forbidden_paths": []
+        "file_touch_budget": 16,
+        "forbidden_paths": [
+          ".decapod/config.toml"
+        ]
       },
       "deferred_questions": [],
+      "delivery_endpoint": {
+        "accepted_main_merge": false,
+        "candidate_attempted_elevation": false,
+        "endpoint": "pull_request",
+        "explicit_narrowing": null,
+        "policy_revision": "sha256:585d56548cb1c858ad0200f9285b62373a7c90934d36a11a9c73f2a218718f70",
+        "rationale": "Accepted policy requires PR workflow without autonomous merge delegation; advance through validated PR without extra prompts.",
+        "remaining_steps": [
+          "verify_behavior_and_docs",
+          "decapod_validate",
+          "commit_and_push_branch",
+          "open_or_reuse_pr",
+          "await_human_pr_merge_authority"
+        ],
+        "requires_ci_checks": true,
+        "requires_pr_workflow": true,
+        "requires_review": true,
+        "standing_delegation_source": "accepted_repo_pr_workflow"
+      },
+      "delivery_phase": "planned",
+      "derived_duties": [
+        {
+          "acceptance_condition": "Recorded problem statement, bounded improvements, and observable UX criteria.",
+          "applicability_rationale": "Short UX outcome implies investigating user friction and defining observable acceptance.",
+          "assertion_count": 24,
+          "check_executed": true,
+          "check_passed": true,
+          "collected_test_count": 411,
+          "disposition": "satisfied",
+          "duty_id": "duty:product:ux_problem_acceptance",
+          "evidence_kind": "interactive_observation",
+          "evidence_ref": "web/morphogenesis/workspace_precision_ux_129.test.mjs#chrome-cdp-5-viewports-passed",
+          "function": "product_research",
+          "negative_control_verified": true,
+          "observed_execution": true,
+          "origin": "inferred_professional_means",
+          "originating_outcome": "Make Darkmatter feel like the natural environment for engineering alongside intelligence for engineers and executives (CTO, product, CISO) across native desktop, desktop browser, and mobile browser. Eliminate observed visual noise, layout collisions, z-index inversions, blocking loading veil, uninvited Day-0 card obstructing Source/Custody, Amnion composer truncation/overflow, raw hash/snake_case leaks in executive views, and native desktop traffic-light collision. Qualify via real interactive multi-viewport browser testing and full decapod validate. | Precision UX and attention uplift across native desktop, desktop browser, and mobile browser (#129)",
+          "owner": "antigravity-dm-ux-129",
+          "policy_revision": "sha256:585d56548cb1c858ad0200f9285b62373a7c90934d36a11a9c73f2a218718f70",
+          "represented_in_plan": true,
+          "requested_behavior_covered": true,
+          "required": true,
+          "source_revision": "c298a0f9c0391d7e99d47c9431d8d8ed707b68cf"
+        },
+        {
+          "acceptance_condition": "Navigation is spatially coherent, controls are discoverable, and instruction context stays visible while composing.",
+          "applicability_rationale": "Interactive UX work requires coherent navigation, feature discoverability, accessibility, and preserved work context.",
+          "assertion_count": 24,
+          "check_executed": true,
+          "check_passed": true,
+          "collected_test_count": 411,
+          "disposition": "satisfied",
+          "duty_id": "duty:ux:spatial_discoverability_context",
+          "evidence_kind": "interactive_observation",
+          "evidence_ref": "web/morphogenesis/workspace_precision_ux_129.test.mjs#chrome-cdp-5-viewports-passed",
+          "function": "design_ux",
+          "negative_control_verified": true,
+          "observed_execution": true,
+          "origin": "inferred_professional_means",
+          "originating_outcome": "Make Darkmatter feel like the natural environment for engineering alongside intelligence for engineers and executives (CTO, product, CISO) across native desktop, desktop browser, and mobile browser. Eliminate observed visual noise, layout collisions, z-index inversions, blocking loading veil, uninvited Day-0 card obstructing Source/Custody, Amnion composer truncation/overflow, raw hash/snake_case leaks in executive views, and native desktop traffic-light collision. Qualify via real interactive multi-viewport browser testing and full decapod validate. | Precision UX and attention uplift across native desktop, desktop browser, and mobile browser (#129)",
+          "owner": "antigravity-dm-ux-129",
+          "policy_revision": "sha256:585d56548cb1c858ad0200f9285b62373a7c90934d36a11a9c73f2a218718f70",
+          "represented_in_plan": true,
+          "requested_behavior_covered": true,
+          "required": true,
+          "source_revision": "c298a0f9c0391d7e99d47c9431d8d8ed707b68cf"
+        },
+        {
+          "acceptance_condition": "Implementation preserves existing functionality and handles terminal/viewport boundaries.",
+          "applicability_rationale": "UX improvements must fit existing architecture and handle edge/error states cleanly.",
+          "assertion_count": 24,
+          "check_executed": true,
+          "check_passed": true,
+          "collected_test_count": 411,
+          "disposition": "satisfied",
+          "duty_id": "duty:eng:ux_implementation_and_error_paths",
+          "evidence_kind": "behavior_regression_test",
+          "evidence_ref": "web/morphogenesis/workspace_precision_ux_129.test.mjs#chrome-cdp-5-viewports-passed",
+          "function": "engineering_qa",
+          "negative_control_verified": true,
+          "observed_execution": true,
+          "origin": "inferred_professional_means",
+          "originating_outcome": "Make Darkmatter feel like the natural environment for engineering alongside intelligence for engineers and executives (CTO, product, CISO) across native desktop, desktop browser, and mobile browser. Eliminate observed visual noise, layout collisions, z-index inversions, blocking loading veil, uninvited Day-0 card obstructing Source/Custody, Amnion composer truncation/overflow, raw hash/snake_case leaks in executive views, and native desktop traffic-light collision. Qualify via real interactive multi-viewport browser testing and full decapod validate. | Precision UX and attention uplift across native desktop, desktop browser, and mobile browser (#129)",
+          "owner": "antigravity-dm-ux-129",
+          "policy_revision": "sha256:585d56548cb1c858ad0200f9285b62373a7c90934d36a11a9c73f2a218718f70",
+          "represented_in_plan": true,
+          "requested_behavior_covered": true,
+          "required": true,
+          "source_revision": "c298a0f9c0391d7e99d47c9431d8d8ed707b68cf"
+        },
+        {
+          "acceptance_condition": "Behavior-specific regression checks fail on broken baseline / negative control and pass on candidate.",
+          "applicability_rationale": "Pre-existing green tests do not prove UX behavior; add checks that fail on the defect and pass after fix.",
+          "assertion_count": 24,
+          "check_executed": true,
+          "check_passed": true,
+          "collected_test_count": 411,
+          "disposition": "satisfied",
+          "duty_id": "duty:qa:behavior_negative_control_tests",
+          "evidence_kind": "failing_baseline_control",
+          "evidence_ref": "web/morphogenesis/workspace_precision_ux_129.test.mjs#chrome-cdp-5-viewports-passed",
+          "function": "engineering_qa",
+          "negative_control_verified": true,
+          "observed_execution": true,
+          "origin": "inferred_professional_means",
+          "originating_outcome": "Make Darkmatter feel like the natural environment for engineering alongside intelligence for engineers and executives (CTO, product, CISO) across native desktop, desktop browser, and mobile browser. Eliminate observed visual noise, layout collisions, z-index inversions, blocking loading veil, uninvited Day-0 card obstructing Source/Custody, Amnion composer truncation/overflow, raw hash/snake_case leaks in executive views, and native desktop traffic-light collision. Qualify via real interactive multi-viewport browser testing and full decapod validate. | Precision UX and attention uplift across native desktop, desktop browser, and mobile browser (#129)",
+          "owner": "antigravity-dm-ux-129",
+          "policy_revision": "sha256:585d56548cb1c858ad0200f9285b62373a7c90934d36a11a9c73f2a218718f70",
+          "represented_in_plan": true,
+          "requested_behavior_covered": true,
+          "required": true,
+          "source_revision": "c298a0f9c0391d7e99d47c9431d8d8ed707b68cf"
+        },
+        {
+          "acceptance_condition": "Affected docs match implemented controls and keybindings.",
+          "applicability_rationale": "Updated shortcuts, controls, or workflows require accurate user/operator documentation.",
+          "assertion_count": 24,
+          "check_executed": true,
+          "check_passed": true,
+          "collected_test_count": 411,
+          "disposition": "satisfied",
+          "duty_id": "duty:docs:affected_ux_guidance",
+          "evidence_kind": "docs_alignment_check",
+          "evidence_ref": "web/morphogenesis/workspace_precision_ux_129.test.mjs#chrome-cdp-5-viewports-passed",
+          "function": "docs_support",
+          "negative_control_verified": true,
+          "observed_execution": true,
+          "origin": "inferred_professional_means",
+          "originating_outcome": "Make Darkmatter feel like the natural environment for engineering alongside intelligence for engineers and executives (CTO, product, CISO) across native desktop, desktop browser, and mobile browser. Eliminate observed visual noise, layout collisions, z-index inversions, blocking loading veil, uninvited Day-0 card obstructing Source/Custody, Amnion composer truncation/overflow, raw hash/snake_case leaks in executive views, and native desktop traffic-light collision. Qualify via real interactive multi-viewport browser testing and full decapod validate. | Precision UX and attention uplift across native desktop, desktop browser, and mobile browser (#129)",
+          "owner": "antigravity-dm-ux-129",
+          "policy_revision": "sha256:585d56548cb1c858ad0200f9285b62373a7c90934d36a11a9c73f2a218718f70",
+          "represented_in_plan": true,
+          "requested_behavior_covered": true,
+          "required": true,
+          "source_revision": "c298a0f9c0391d7e99d47c9431d8d8ed707b68cf"
+        },
+        {
+          "acceptance_condition": "No session leakage, crash, or lost input buffer across resize/abort.",
+          "applicability_rationale": "Interactive surface changes must preserve terminal/session safety and state persistence.",
+          "assertion_count": 24,
+          "check_executed": true,
+          "check_passed": true,
+          "collected_test_count": 411,
+          "disposition": "satisfied",
+          "duty_id": "duty:ops:ux_runtime_reliability",
+          "evidence_kind": "behavior_regression_test",
+          "evidence_ref": "web/morphogenesis/workspace_precision_ux_129.test.mjs#chrome-cdp-5-viewports-passed",
+          "function": "security_privacy_data_ops",
+          "negative_control_verified": true,
+          "observed_execution": true,
+          "origin": "inferred_professional_means",
+          "originating_outcome": "Make Darkmatter feel like the natural environment for engineering alongside intelligence for engineers and executives (CTO, product, CISO) across native desktop, desktop browser, and mobile browser. Eliminate observed visual noise, layout collisions, z-index inversions, blocking loading veil, uninvited Day-0 card obstructing Source/Custody, Amnion composer truncation/overflow, raw hash/snake_case leaks in executive views, and native desktop traffic-light collision. Qualify via real interactive multi-viewport browser testing and full decapod validate. | Precision UX and attention uplift across native desktop, desktop browser, and mobile browser (#129)",
+          "owner": "antigravity-dm-ux-129",
+          "policy_revision": "sha256:585d56548cb1c858ad0200f9285b62373a7c90934d36a11a9c73f2a218718f70",
+          "represented_in_plan": true,
+          "requested_behavior_covered": true,
+          "required": true,
+          "source_revision": "c298a0f9c0391d7e99d47c9431d8d8ed707b68cf"
+        },
+        {
+          "acceptance_condition": "Reach the resolved delivery endpoint under standing authority and read back remote/target state.",
+          "applicability_rationale": "Accepted policy requires PR workflow without autonomous merge delegation; advance through validated PR without extra prompts.",
+          "check_executed": false,
+          "check_passed": false,
+          "disposition": "planned",
+          "duty_id": "duty:delivery:authorized_endpoint_readback",
+          "evidence_kind": "delivery_readback",
+          "function": "security_privacy_data_ops",
+          "negative_control_verified": false,
+          "observed_execution": false,
+          "origin": "accepted_baseline_rule",
+          "originating_outcome": "Make Darkmatter feel like the natural environment for engineering alongside intelligence for engineers and executives (CTO, product, CISO) across native desktop, desktop browser, and mobile browser. Eliminate observed visual noise, layout collisions, z-index inversions, blocking loading veil, uninvited Day-0 card obstructing Source/Custody, Amnion composer truncation/overflow, raw hash/snake_case leaks in executive views, and native desktop traffic-light collision. Qualify via real interactive multi-viewport browser testing and full decapod validate. | Precision UX and attention uplift across native desktop, desktop browser, and mobile browser (#129)",
+          "owner": "antigravity-dm-ux-129",
+          "policy_revision": "sha256:585d56548cb1c858ad0200f9285b62373a7c90934d36a11a9c73f2a218718f70",
+          "represented_in_plan": true,
+          "requested_behavior_covered": false,
+          "required": true,
+          "source_revision": "c298a0f9c0391d7e99d47c9431d8d8ed707b68cf"
+        }
+      ],
       "human_questions": [],
-      "intent": "Keep personal work free and explain paid access to the team hosted workspace from the optional local disclosure. Preserve accepted local Settings, navigation, and voice behavior. Before offering the fixed public action, check the local network policy and keep the offline sample available in restricted or unavailable states. Keep the existing draft under its destination qualification hold.",
+      "intent": "Make Darkmatter feel like the natural environment for engineering alongside intelligence for engineers and executives (CTO, product, CISO) across native desktop, desktop browser, and mobile browser. Eliminate observed visual noise, layout collisions, z-index inversions, blocking loading veil, uninvited Day-0 card obstructing Source/Custody, Amnion composer truncation/overflow, raw hash/snake_case leaks in executive views, and native desktop traffic-light collision. Qualify via real interactive multi-viewport browser testing and full decapod validate.",
+      "original_request": "Make Darkmatter feel like the natural environment for engineering alongside intelligence for engineers and executives (CTO, product, CISO) across native desktop, desktop browser, and mobile browser. Eliminate observed visual noise, layout collisions, z-index inversions, blocking loading veil, uninvited Day-0 card obstructing Source/Custody, Amnion composer truncation/overflow, raw hash/snake_case leaks in executive views, and native desktop traffic-light collision. Qualify via real interactive multi-viewport browser testing and full decapod validate.",
       "phases": [],
       "proof_hooks": [
-        "decapod validate",
-        "node --test web/morphogenesis/local_team_sharing.test.mjs web/morphogenesis/workspace_webgl_fallback.test.mjs"
+        "node --test web/morphogenesis/*.test.mjs web/darkmatter-ui.test.mjs",
+        "Real interactive Headless Chrome qualification across desktop 1440x900, native desktop inset, tablet 768x1024, mobile 390x844 and 320x568 covering Landing, Repo Mesh, Matrix, Spacetime, Metrics, Custody, Source, Executive/CTO, Security/CISO, and Amnion",
+        "decapod validate --format json"
       ],
       "schema_version": "1.1.0",
       "spec_reviews": [
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/ARCHITECTURE.md",
-          "reason": "Preserved #149 Pro activation continuity alongside #25 local workspace sharing architecture and single-trigger lifecycle.",
-          "reviewed_code_fingerprint": "81107fdb2803647a629ae06e7d513b63a393378b23a1aaf117b4d667c40d86d9",
-          "reviewed_diff_fingerprint": "75bb700930aa64461bf4d172b51e8291cb4c6dcc490dd3b9cc036def9d073145",
-          "spec_material_hash": "e74fc0877890237a10b5fa588f323db885b7534c4518c5fc7d3e43be371b8026"
+          "reason": "Documented #129 precision cross-surface UX architecture alongside merged #149/#26 surfaces.",
+          "reviewed_code_fingerprint": "c10fdb832b00691ce0f20602de67daeb962a19799ddb6bf69543daca3e9e144c",
+          "reviewed_diff_fingerprint": "8e5ee094fe4b0ae3223b17b2a9a5ae1b61ab630798bbb747bf8b08546456f65f",
+          "spec_material_hash": "a37bc99913a402fb4327daab31d9149a7efb5c6de82c0c7a1dbbfd0930078eaf"
         },
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/INTERFACES.md",
-          "reason": "Preserved #149 Pro interfaces alongside #25 local team sharing disclosure, banner, and host menu composition.",
-          "reviewed_code_fingerprint": "81107fdb2803647a629ae06e7d513b63a393378b23a1aaf117b4d667c40d86d9",
-          "reviewed_diff_fingerprint": "75bb700930aa64461bf4d172b51e8291cb4c6dcc490dd3b9cc036def9d073145",
-          "spec_material_hash": "8cd31c510e4fd9c867446deb876a1d5947bf687dede67b3315861d65d4c6f92b"
+          "reason": "Documented #129 native desktop, overlay, role-perspective, 2-row Amnion composer, and mobile release-train DOM/CSS contracts alongside #149/#26.",
+          "reviewed_code_fingerprint": "c10fdb832b00691ce0f20602de67daeb962a19799ddb6bf69543daca3e9e144c",
+          "reviewed_diff_fingerprint": "8e5ee094fe4b0ae3223b17b2a9a5ae1b61ab630798bbb747bf8b08546456f65f",
+          "spec_material_hash": "55c687e95763ae0e8ad7ac73d3be460444a9ce450b722871214bc8e03268d8f7"
         },
         {
           "disposition": "unchanged_with_reason",
           "path": ".decapod/managed/specs/OPERATIONS.md",
-          "reason": "Operational contracts unchanged; #25 local binary and live destination independently verified.",
-          "reviewed_code_fingerprint": "81107fdb2803647a629ae06e7d513b63a393378b23a1aaf117b4d667c40d86d9",
-          "reviewed_diff_fingerprint": "75bb700930aa64461bf4d172b51e8291cb4c6dcc490dd3b9cc036def9d073145",
+          "reason": "No operational, build, or deployment workflow changed.",
+          "reviewed_code_fingerprint": "c10fdb832b00691ce0f20602de67daeb962a19799ddb6bf69543daca3e9e144c",
+          "reviewed_diff_fingerprint": "8e5ee094fe4b0ae3223b17b2a9a5ae1b61ab630798bbb747bf8b08546456f65f",
           "spec_material_hash": "6f89d684a8d3b192c65c7376a33952dc5dd98ccbfd697699187007c2483e0203"
         },
         {
           "disposition": "unchanged_with_reason",
           "path": ".decapod/managed/specs/SECURITY.md",
-          "reason": "Security boundaries unchanged after #149 merge alongside #25 loopback policy gating and feature-only URL.",
-          "reviewed_code_fingerprint": "81107fdb2803647a629ae06e7d513b63a393378b23a1aaf117b4d667c40d86d9",
-          "reviewed_diff_fingerprint": "75bb700930aa64461bf4d172b51e8291cb4c6dcc490dd3b9cc036def9d073145",
+          "reason": "No security boundary, auth, or loopback token behavior changed; desktop/macos/test-security.sh passes.",
+          "reviewed_code_fingerprint": "c10fdb832b00691ce0f20602de67daeb962a19799ddb6bf69543daca3e9e144c",
+          "reviewed_diff_fingerprint": "8e5ee094fe4b0ae3223b17b2a9a5ae1b61ab630798bbb747bf8b08546456f65f",
           "spec_material_hash": "16c3cf5fa15691ef253119bfbebd057a87b2cf48b2a19ca9b4bfb43f43fbf7e8"
         }
       ],
       "state": "APPROVED",
       "stop_conditions": [],
-      "title": "Reconcile local workspace team sharing disclosure",
+      "title": "Precision UX and attention uplift across native desktop, desktop browser, and mobile browser (#129)",
       "todo_ids": [
-        "cicd_01ma4gbveg0m8209"
+        "cicd_01man0760x0rdzhb"
       ],
       "unknowns": [],
       "unresolved_contradictions": [],
-      "updated_at": "1798153796Z"
+      "updated_at": "1798154261Z"
     },
     "trajectory": {
       "active_boundaries": [
         "Current claimed task and isolated work branch"
       ],
-      "artifact_hash": "sha256:9624ea87a708d7a35ed38219e86cb84f3f439324b029134c8bbc4b12a55e1f00",
+      "artifact_hash": "sha256:f8eaca22ffb8eea063117d4c1656f540a661683476f15050a4e13e5a9cecc5c9",
       "checks": [
         {
-          "name": "combined-focused-node",
+          "name": "chrome_cdp_real_interaction_5_viewports",
           "status": "passed"
         },
         {
-          "name": "combined-settings-and-sharing",
+          "name": "macos_desktop_security",
           "status": "passed"
         },
         {
-          "name": "public-feature-receiver",
-          "status": "failed"
-        },
-        {
-          "name": "sharing-network-policy-focused",
-          "status": "passed"
-        },
-        {
-          "name": "ui-test",
+          "name": "morphogenesis_precision_129",
           "status": "passed"
         }
       ],
-      "current_phase": "intent",
+      "current_phase": "validation",
       "custody": {
         "events": [
           {
             "event_id": "event:2",
-            "intent_id": "intent:change_01MA4GD421PAAATFYQTAKSNDA7",
+            "intent_id": "intent:change_01MAN0SG6T36AHEB54B7KM1QWK",
             "kind": "created",
             "sequence": 2
           },
           {
             "event_id": "event:3",
-            "intent_id": "intent:change_01MA4GD421PAAATFYQTAKSNDA7",
+            "intent_id": "intent:change_01MAN0SG6T36AHEB54B7KM1QWK",
             "kind": "refined",
             "sequence": 3
           },
           {
-            "detail": "trajectory:branch_01MA4GD45P6WC2CB20SPZCJ9WQ",
+            "detail": "trajectory:branch_01MAN0SGHC7RYDFMNWTAEB9620",
             "event_id": "event:4",
-            "intent_id": "intent:change_01MA4GD421PAAATFYQTAKSNDA7",
+            "intent_id": "intent:change_01MAN0SG6T36AHEB54B7KM1QWK",
             "kind": "trajectory_step_recorded",
             "sequence": 4
-          },
-          {
-            "detail": "trajectory:branch_01MA4GD45P6WC2CB20SPZCJ9WQ",
-            "event_id": "event:5",
-            "intent_id": "intent:change_01MA4GD421PAAATFYQTAKSNDA7",
-            "kind": "trajectory_step_recorded",
-            "sequence": 5
-          },
-          {
-            "detail": "trajectory:branch_01MA4GD45P6WC2CB20SPZCJ9WQ",
-            "event_id": "event:6",
-            "intent_id": "intent:change_01MA4GD421PAAATFYQTAKSNDA7",
-            "kind": "trajectory_step_recorded",
-            "sequence": 6
-          },
-          {
-            "detail": "trajectory:branch_01MA4GD45P6WC2CB20SPZCJ9WQ",
-            "event_id": "event:7",
-            "intent_id": "intent:change_01MA4GD421PAAATFYQTAKSNDA7",
-            "kind": "trajectory_step_recorded",
-            "sequence": 7
           }
         ],
         "knowledge_candidates": [],
-        "next_sequence": 7,
+        "next_sequence": 4,
         "schema_version": "1.1.0",
         "trajectories": {
-          "branch_01MA4GD45P6WC2CB20SPZCJ9WQ": {
+          "branch_01MAN0SGHC7RYDFMNWTAEB9620": {
             "evidence_only": true,
-            "id": "branch_01MA4GD45P6WC2CB20SPZCJ9WQ",
-            "intent_id": "intent:change_01MA4GD421PAAATFYQTAKSNDA7",
+            "id": "branch_01MAN0SGHC7RYDFMNWTAEB9620",
+            "intent_id": "intent:change_01MAN0SG6T36AHEB54B7KM1QWK",
             "steps": [
               {
-                "action": "trajectory.record",
+                "action": "validation",
                 "custody_event_id": "event:4",
                 "observations": [
                   "web/morphogenesis/workspace.css",
                   "web/morphogenesis/workspace_shell.js",
-                  "sha256:a17f2c695f40d2c42afffb6d0d585ce2ba77e223441901c7a67c8a73a5ab7ae0"
-                ],
-                "proof_refs": [
-                  "public-feature-receiver"
-                ],
-                "scope": [
-                  "web/morphogenesis/local_team_sharing.test.mjs",
-                  "web/morphogenesis/renderer.js",
-                  "web/morphogenesis/superstructure_controller.js",
-                  "web/morphogenesis/workspace.css"
-                ],
-                "sequence": 4,
-                "validation_findings": []
-              },
-              {
-                "action": "trajectory.record",
-                "custody_event_id": "event:5",
-                "observations": [
+                  "web/morphogenesis/workspace_mesh3d.js",
+                  "web/morphogenesis/workspace_substrate.js",
                   "web/morphogenesis/workspace.css",
-                  "web/morphogenesis/renderer.js",
-                  "web/morphogenesis/local_team_sharing.test.mjs",
-                  ".decapod/managed/specs/INTERFACES.md"
-                ],
-                "proof_refs": [
-                  "sharing-network-policy-focused"
-                ],
-                "scope": [
-                  "web/morphogenesis/local_team_sharing.test.mjs",
-                  "web/morphogenesis/renderer.js",
-                  "web/morphogenesis/superstructure_controller.js",
-                  "web/morphogenesis/workspace.css"
-                ],
-                "sequence": 5,
-                "validation_findings": []
-              },
-              {
-                "action": "trajectory.record",
-                "custody_event_id": "event:6",
-                "observations": [
-                  "sha256:cacf1ba91d21317a646f57b57bc36f3f9c56b98bebb1a1dfd90a8de134c82f8e",
-                  "sha256:ba79daaa6bcb07946736bd1d68e18fb283844cfd64f6d389c5e11be6deb0c392"
-                ],
-                "proof_refs": [
-                  "combined-settings-and-sharing",
-                  "combined-focused-node"
-                ],
-                "scope": [
-                  "web/morphogenesis/local_team_sharing.test.mjs",
-                  "web/morphogenesis/renderer.js",
-                  "web/morphogenesis/superstructure_controller.js",
-                  "web/morphogenesis/workspace.css"
-                ],
-                "sequence": 6,
-                "validation_findings": []
-              },
-              {
-                "action": "trajectory.record",
-                "custody_event_id": "event:7",
-                "observations": [
-                  "web/morphogenesis/local_http_adapter.js",
-                  "web/morphogenesis/renderer.js",
-                  "web/morphogenesis/superstructure_controller.js",
                   "web/morphogenesis/workspace_shell.js",
-                  "web/morphogenesis/workspace.css",
-                  "web/morphogenesis/workspace_webgl_fallback.test.mjs",
-                  "web/morphogenesis/workspace_observer_access_58_23.test.mjs",
-                  "web/morphogenesis/renderer_bfcache.test.mjs",
-                  "web/morphogenesis/renderer.js",
-                  "web/morphogenesis/superstructure_controller.js",
-                  "web/morphogenesis/workspace_shell.js",
-                  "web/morphogenesis/workspace.css",
-                  "web/morphogenesis/local_team_sharing.test.mjs",
-                  "web/morphogenesis/workspace_webgl_fallback.test.mjs",
+                  "web/morphogenesis/workspace_mesh3d.js",
+                  "web/morphogenesis/workspace_substrate.js",
+                  "web/morphogenesis/workspace_precision_ux_129.test.mjs",
                   ".decapod/managed/specs/INTENT.md",
                   ".decapod/managed/specs/ARCHITECTURE.md",
-                  ".decapod/managed/specs/INTERFACES.md"
+                  ".decapod/managed/specs/INTERFACES.md",
+                  "Merged origin/main (0e0bc30); 45/45 targeted morphogenesis tests passed; Chrome CDP real-interaction qualification across 1440x900, native desktop inset (82px), 768x1024 (7->0 overlaps), 390x844 (0 overlaps/offscreen), and 320x568 (0 overflow/overlaps) passed with 0 console/network errors; desktop/macos/test-security.sh passed."
                 ],
                 "proof_refs": [
-                  "ui-test"
+                  "morphogenesis_precision_129",
+                  "chrome_cdp_real_interaction_5_viewports",
+                  "macos_desktop_security"
                 ],
                 "scope": [
-                  "web/morphogenesis/local_team_sharing.test.mjs",
-                  "web/morphogenesis/renderer.js",
-                  "web/morphogenesis/superstructure_controller.js",
-                  "web/morphogenesis/workspace.css"
+                  "root"
                 ],
-                "sequence": 7,
+                "sequence": 4,
                 "validation_findings": []
               }
             ]
@@ -563,46 +463,35 @@
       "declared_commands": [],
       "destination": "pull request",
       "evidence": [
-        "sha256:a17f2c695f40d2c42afffb6d0d585ce2ba77e223441901c7a67c8a73a5ab7ae0",
-        "sha256:ba79daaa6bcb07946736bd1d68e18fb283844cfd64f6d389c5e11be6deb0c392",
-        "sha256:cacf1ba91d21317a646f57b57bc36f3f9c56b98bebb1a1dfd90a8de134c82f8e"
+        "Merged origin/main (0e0bc30); 45/45 targeted morphogenesis tests passed; Chrome CDP real-interaction qualification across 1440x900, native desktop inset (82px), 768x1024 (7->0 overlaps), 390x844 (0 overlaps/offscreen), and 320x568 (0 overflow/overlaps) passed with 0 console/network errors; desktop/macos/test-security.sh passed."
       ],
       "inspected_files": [
-        "web/morphogenesis/local_http_adapter.js",
-        "web/morphogenesis/renderer.js",
-        "web/morphogenesis/renderer_bfcache.test.mjs",
-        "web/morphogenesis/superstructure_controller.js",
         "web/morphogenesis/workspace.css",
-        "web/morphogenesis/workspace_observer_access_58_23.test.mjs",
+        "web/morphogenesis/workspace_mesh3d.js",
         "web/morphogenesis/workspace_shell.js",
-        "web/morphogenesis/workspace_webgl_fallback.test.mjs"
+        "web/morphogenesis/workspace_substrate.js"
       ],
-      "intent_id": "intent:change_01MA4GD421PAAATFYQTAKSNDA7",
+      "intent_id": "intent:change_01MAN0SG6T36AHEB54B7KM1QWK",
       "modified_files": [
         ".decapod/managed/specs/ARCHITECTURE.md",
         ".decapod/managed/specs/INTENT.md",
         ".decapod/managed/specs/INTERFACES.md",
-        "web/morphogenesis/local_team_sharing.test.mjs",
-        "web/morphogenesis/renderer.js",
-        "web/morphogenesis/superstructure_controller.js",
         "web/morphogenesis/workspace.css",
+        "web/morphogenesis/workspace_mesh3d.js",
+        "web/morphogenesis/workspace_precision_ux_129.test.mjs",
         "web/morphogenesis/workspace_shell.js",
-        "web/morphogenesis/workspace_webgl_fallback.test.mjs"
+        "web/morphogenesis/workspace_substrate.js"
       ],
       "next_transitions": [
-        "Reconcile accepted Settings and navigation, then validate the updated draft candidate",
         "Refine plan and declare falsifiable checks"
       ],
       "repo_scope": [
-        "web/morphogenesis/local_team_sharing.test.mjs",
-        "web/morphogenesis/renderer.js",
-        "web/morphogenesis/superstructure_controller.js",
-        "web/morphogenesis/workspace.css"
+        "root"
       ],
-      "run_id": "branch_01MA4GD45P6WC2CB20SPZCJ9WQ",
+      "run_id": "branch_01MAN0SGHC7RYDFMNWTAEB9620",
       "schema_version": "1.1.0",
       "shortcut_risk_signals": [],
-      "task_id": "cicd_01ma4gbveg0m8209",
+      "task_id": "cicd_01man0760x0rdzhb",
       "tool_calls": [],
       "unresolved_assumptions": []
     }

@@ -1,5 +1,14 @@
 # Intent
 
+## Precision Cross-Surface UX & Executive/Engineer Workstation Clarity (#129)
+
+- **Natural, calm, distraction-free engineering and executive cockpit across native macOS desktop, desktop browser, tablet, and mobile (`web/morphogenesis/workspace_shell.js`, `web/morphogenesis/workspace.css`, `web/morphogenesis/workspace_mesh3d.js`, `web/morphogenesis/workspace_substrate.js`, `web/morphogenesis/workspace_precision_ux_129.test.mjs`):** Eliminates visual noise, spatial collisions, loading veils, and raw internal identifiers without adding new feature bloat so engineers and executives (CTO, Product, CISO, SRE) operate on the exact same live spatial evidence with restraint, fluidity, and clarity.
+  - **Native macOS desktop window clearance:** Detects the native WKWebView desktop host (`window.darkmatterDesktopBuild` / `webkit.messageHandlers.darkmatter*`) and sets `data-native-desktop="true"`, offsetting `.pill-top-left` cleanly past macOS window traffic-light buttons (`left: 82px`) with an uncluttered top window-drag strip.
+  - **Zero blocking loading curtain:** Converts `#loading-veil.loading-veil` from a full-viewport blur veil into a compact, non-blocking top-center progress pill (`pointer-events: none`) during repository switches while keeping `#load-error-veil` explicitly centered and interactive on hard failures.
+  - **Surface-aware Day-0 Illumination restraint:** Keeps Day-0 Illumination visible on desktop Mesh while auto-hiding it across non-Mesh views (`Source`, `Custody`, `Spacetime`, `Matrix`, `Metrics`), blocking overlays/drawers, and narrow viewports (`<= 900px`) unless explicitly opened by the user, and formats clean human repository names instead of raw 64-character `checkout-...` hashes.
+  - **Executive, CTO, CISO, Product, and Engineer clarity:** Sharpens `ROLE_PERSPECTIVES` (`Engineer [Eng]`, `SRE / On-Call [SRE]`, `Security / CISO [CISO]`, `Product & Release [Prod]`, `Executive / CTO [CTO]`), calms the Company Tech-Stack & Repo-Group Constellation header (`Independent repo watermarks` while preserving `atomic_global_snapshot: false` and `null (unobserved)` contracts), humanizes convergence labels (`Aligned`, `Drift behind HEAD`, `Stale behind HEAD`, `Verified`), resolves human repository names in Cross-Repo Dependency Ribbons and Active/Agent Fleet overlays, guards async constellation entry against stale late hijacking (`companyConstellationGen`), raises `.company-constellation-panel` (`z-index: 48`) above `.view-guide-dock` (`z-index: 43`) while fading out the camera dock on `.has-blocking-overlay`, and wraps `.rt-matrix-table` (`min-width: 560px`) inside a smooth horizontal `.rt-matrix-scroll` container on mobile.
+  - **Refined Amnion 2-row composer, radial 3D label de-confliction & responsive mobile/tablet ergonomics:** Rebuilds `.amnion-input-row` into a full-width `.amnion-composer-field` row above a unified `.amnion-composer-bar` (voice left, `Inquisition` / `Create Todo` / `Run` right), calms default `Thread 0` styling (`is-default`) with clean repository/estate scope labels (`scope:estate` when no single repo is selected, never `repo:repository` or raw checkout hashes), keeps `.dm-amnion-route-pill` single-line (`white-space: nowrap`), shifts 3D galaxy star labels radially outward from cluster centroids with `9px` inter-label breathing clearance, quiets top-right utility pills, separates tablet (`<= 1040px`) and mobile (`<= 680px`, `<= 360px`) camera/view docks from bottom navigation with zero control overlaps, keeps `#btn-role-perspective` visible on mobile using compact `data-short-label` abbreviations, and pins `#btn-amnion` on-screen alongside a horizontally scrollable lens strip.
+
 ## Darkmatter Pro Commercial Contract Convergence & Activation Continuity
 
 - **Canonical desktop-to-web purchase-intent contract (`purchase_contract=v1`):** `validateDarkmatterProSeatPlan` and `buildDarkmatterProCheckoutUrl` in `web/morphogenesis/workspace_shell.js` and the Darkmatter Pro modal in `web/darkmatter-ui.js` emit canonical query parameters (`purchase_contract=v1`, `source=desktop`, `seats`, `observers`, `billing`, `repos`, and optional `repository`) matching `decapodlabs.ai`, rejecting invalid seat counts, repository counts, or repository slugs fail-closed and never advertising disabled prepaid commitments.
@@ -179,7 +188,7 @@ Transitions `web/darkmatter-ui.test.mjs` to admit the unified `Enable Darkmatter
 
 ## Codebase Contract Snapshot
 
-- Tracked significant codebase files: 406 across `.github/` (1), `README.md/` (1), `cmd/` (5), `desktop/` (1), `go.mod/` (1), `go.sum/` (1), `internal/` (304), `scripts/` (1), `tests/` (2), `web/` (89)
+- Tracked significant codebase files: 407 across `.github/` (1), `README.md/` (1), `cmd/` (5), `desktop/` (1), `go.mod/` (1), `go.sum/` (1), `internal/` (304), `scripts/` (1), `tests/` (2), `web/` (90)
 - Core modules: 0 | Workflows: 1 | Integration targets: 0
 <!-- decapod:codebase-contract:end -->
 
@@ -187,8 +196,8 @@ Transitions `web/darkmatter-ui.test.mjs` to admit the unified `Enable Darkmatter
 
 ## Codebase Attestation
 
-- Repository signal fingerprint: `81107fdb2803647a629ae06e7d513b63a393378b23a1aaf117b4d667c40d86d9`
-- Significant implementation surfaces: `.github/` (1 files), `README.md/` (1 files), `cmd/` (5 files), `desktop/` (1 files), `go.mod/` (1 files), `go.sum/` (1 files), `internal/` (304 files), `scripts/` (1 files), `tests/` (2 files), `web/` (89 files)
+- Repository signal fingerprint: `c10fdb832b00691ce0f20602de67daeb962a19799ddb6bf69543daca3e9e144c`
+- Significant implementation surfaces: `.github/` (1 files), `README.md/` (1 files), `cmd/` (5 files), `desktop/` (1 files), `go.mod/` (1 files), `go.sum/` (1 files), `internal/` (304 files), `scripts/` (1 files), `tests/` (2 files), `web/` (90 files)
 - Refreshed from the current codebase by `decapod rpc --op specs.refresh`
 <!-- decapod:codebase-attestation:end -->
 

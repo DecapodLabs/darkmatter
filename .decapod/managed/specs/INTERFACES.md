@@ -1,5 +1,16 @@
 # Interfaces
 
+## Precision Cross-Surface UX & Responsive Workspace Contracts (#129)
+
+- **Native desktop, overlay & role-perspective DOM hooks (`web/morphogenesis/workspace_shell.js`, `web/morphogenesis/workspace_substrate.js`, `web/morphogenesis/workspace.css`):**
+  - `#workspace-app[data-native-desktop="true"]`: set on native macOS WKWebView hosts, triggering `.pill-top-left { left: 82px; }` traffic-light clearance and top drag region.
+  - `#workspace-app.has-blocking-overlay`: toggled by `syncOverlayVisibility()` while blocking sheets/drawers/modals are open so `.view-guide-dock` fades out (`pointer-events: none; opacity: 0;`) behind `.company-constellation-panel` (`z-index: 48`) and modals.
+  - `ROLE_PERSPECTIVES[].shortLabel` (`Eng | SRE | CISO | Prod | CTO`) projected to `#role-perspective-label[data-short-label]` so `#btn-role-perspective` remains visible and usable at `<= 680px` and `<= 360px`.
+  - `#loading-veil.loading-veil`: non-blocking top-center status pill (`pointer-events: none`) during repository transitions; `#load-error-veil` retains centered interactive error recovery.
+  - `.rt-matrix-scroll > .rt-matrix-table`: horizontal touch-scroll container with `min-width: 560px` and `white-space: nowrap` column headers preserving all Wave 3A data attributes (`[data-row-ceiling]`, `[data-ribbon-state]`, `atomic_global_snapshot: false`, and `null (unobserved)`).
+  - `.amnion-input-row` -> `.amnion-composer-field` + `.amnion-composer-bar`, `#dm-amnion-thread-pill.is-default`, and `.dm-amnion-route-pill` (`white-space: nowrap; flex-shrink: 0;`).
+- **Regression & real-interaction qualification (`web/morphogenesis/workspace_precision_ux_129.test.mjs`, `web/darkmatter-ui.test.mjs`):** Verifies native desktop traffic-light clearance, non-blocking loading pill CSS, Day-0 Illumination auto-hiding in non-Mesh views and clean repo naming, Amnion 2-row composer structure and calm `Thread 0` without `repo:repository` leakage, Release-Train horizontal scroll table width, executive short role labels, overlay z-index separation, and tablet/mobile responsive breakpoints alongside headless Chrome CDP multi-viewport real-interaction checks (`1440x900`, native inset, `768x1024`, `390x844`, `320x568`).
+
 ## Darkmatter Pro Purchase Contract (`purchase_contract=v1`) & Activation Continuity
 
 - **Canonical checkout & validation exports (`web/morphogenesis/workspace_shell.js`):** Exports `DARKMATTER_PRO_PURCHASE_CONTRACT_VERSION` (`"v1"`), `DARKMATTER_PRO_ACTIVATION_STAGES` (7 ordered stages from `purchase` through `first_shared_evidence_verified`), `DARKMATTER_PRO_INTENT_STORAGE_KEY`, `DARKMATTER_PRO_NO_DUPLICATE_CHARGE_NOTICE`, `validateDarkmatterProSeatPlan`, `buildDarkmatterProCheckoutUrl`, `evaluateDarkmatterProActivation`, `persistDarkmatterProPurchaseIntent`, `restoreDarkmatterProPurchaseIntent`, `clearDarkmatterProPurchaseIntent`, and `reconcileDarkmatterProStatus`. `buildDarkmatterProCheckoutUrl` emits `purchase_contract=v1`, `source=desktop`, `seats`, `observers`, `billing` (`month|year`), `repos`, and optional `repository` on allowlisted `decapodlabs.ai` HTTPS URLs.
@@ -259,8 +270,8 @@ Inspection frames in `web/morphogenesis/workspace_substrate.js` belong to a repo
 
 ## Codebase Attestation
 
-- Repository signal fingerprint: `81107fdb2803647a629ae06e7d513b63a393378b23a1aaf117b4d667c40d86d9`
-- Significant implementation surfaces: `.github/` (1 files), `README.md/` (1 files), `cmd/` (5 files), `desktop/` (1 files), `go.mod/` (1 files), `go.sum/` (1 files), `internal/` (304 files), `scripts/` (1 files), `tests/` (2 files), `web/` (89 files)
+- Repository signal fingerprint: `c10fdb832b00691ce0f20602de67daeb962a19799ddb6bf69543daca3e9e144c`
+- Significant implementation surfaces: `.github/` (1 files), `README.md/` (1 files), `cmd/` (5 files), `desktop/` (1 files), `go.mod/` (1 files), `go.sum/` (1 files), `internal/` (304 files), `scripts/` (1 files), `tests/` (2 files), `web/` (90 files)
 - Refreshed from the current codebase by `decapod rpc --op specs.refresh`
 <!-- decapod:codebase-attestation:end -->
 
