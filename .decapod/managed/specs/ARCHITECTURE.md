@@ -1,5 +1,12 @@
 # Architecture
 
+## Wave 1 CLI Query, Patch Identity, Diff Pagination, Lantern Replay & Release Parity (#112, #20, #2, #8, #9)
+
+- **Read-only local CLI query (`cmd/darkmatter/main.go`, `cmd/darkmatter/query.go`, `cmd/darkmatter/query_test.go`):** Dispatches `darkmatter query` strictly read-only without launching a server or HTTP client, composing `manifold.BuildCodebaseMesh`, `sqliteadapter.New(repoRoot).ReadSnapshot` (read-only SQLite without creating `.decapod/`), `server.FixtureProvider`, and offline `cloudaccount.Manager.Status` (`DisableBackgroundSync: true`) so signed-in local queries make zero network requests and unauthenticated `--require-session` runs fail closed before inspecting repository files.
+- **Strict patch identity & 200-row diff pagination (`internal/manifold/history_anchor.go`, `internal/manifold/workspace_inspect.go`, `web/morphogenesis/workspace_substrate.js`, `web/morphogenesis/workspace_planar.js`):** `resolveHistoryPin` wraps `ErrWorkspaceAmbiguousRevision` on multi-object prefix matches; `ReadWorkspaceDiffPageWithParent` resolves both commit and parent abbreviations unambiguously, tracks `Hunk`, `NextOffset`, `OldLine`, `NewLine`, `OldPath`, `NewPath`, and `rename from`/`rename to` headers across the 200-row boundary; `parseComparison` and `WorkspaceStore.fetchDiff` validate host, `repo_id`, account scope, full commit/tree/parent/root identity, continuation coordinates, and non-swapped sides before caching or rendering; and `renderDiffContent` surfaces repository-qualified identity, copyable citations, rename headers, changed-file focus pills, and explicit partial/unavailable states.
+- **Deterministic Lantern Audio replay (`tests/engineering/estate.mjs`, `tests/engineering/replay-lantern.mjs`, `tests/engineering/lantern-audio-expected.json`):** Encodes explicit `evidence_classification` (`measured_playback`, `static_imports`, `deployment_references`) under `fixture: true` and provides a zero-network single-command replay verifier against the independently derived expected manifest.
+- **Release archive Homebrew parity (`scripts/build-release.sh`, `internal/bundle/release_parity_test.go`):** Adds standalone `--verify-archive <tarball> [--manifest <path>]` checking `tar -tzf` for `darkmatter`, `Darkmatter.app/`, `Darkmatter.app/Contents/{Info.plist,MacOS/DarkmatterDesktop}`, `THIRD_PARTY_NOTICES.md`, `LICENSE`, manifest SHA-256 parity, pinned component fields, and absence of unqualified external browser/terminal binaries, backed by hermetic pure-Go tar/gzip and atomic keg upgrade/rollback tests.
+
 ## Source Read Diagnostics, Bounded Retry & Stale-Response Architecture (#135)
 
 - **Server-side redacted diagnostics & semantic HTTP 422 (`internal/server/source_diagnostics.go`, `internal/server/workspace_handlers.go`, `internal/server/codebase_handlers.go`, `internal/server/sdlc_handlers.go`, `internal/server/server.go`, `internal/manifold/workspace_inspect.go`, `internal/manifold/git_browser.go`):** Attaches `X-Darkmatter-Correlation-Id` across `/api/codebase/v1/{source,diff,symbols,git/refs,git/commits,git/commit,git/tree,tracked-context,component-detail}` and `/api/sdlc/v1/observation`. `writeSourceReadError` and `workspaceInspectErrorDiagnostic` map `context.DeadlineExceeded` to `504` (`unavailable`, `retryable: true`), `manifold.ErrWorkspaceUnprocessable` (file/blob path passed to `/git/tree`) to `422` (`invalid_input`, `retryable: false`), `ErrWorkspaceNotFound` to `404` (`not_found`, `retryable: false`), and hosted remote-view `401`/`403` denials to `inaccessible` with `existence_redacted: true` and omitted repo/ref/resource fields. `internal/sdlc/connectors/registry.go` (`ClassifyUpstreamError`) keeps `404`, `422`, `400`, and `context.DeadlineExceeded` distinct from `AuthStatusUnconfigured`.
@@ -195,8 +202,8 @@ A single `sharedAccessCoordinator` instance feeds the persistent Observer banner
 
 ## Codebase Attestation
 
-- Repository signal fingerprint: `569bb019e66c7d51e0d7f73be74f6776b8fdd8a6bbf21da89823b68dc67cc9c8`
-- Significant implementation surfaces: `.github/` (1 files), `README.md/` (1 files), `cmd/` (3 files), `desktop/` (1 files), `go.mod/` (1 files), `go.sum/` (1 files), `internal/` (298 files), `scripts/` (1 files), `tests/` (2 files), `web/` (88 files)
+- Repository signal fingerprint: `8d84eb72a82f5a3928238d893e43a9541a187bba5e25cb429734a148abaf4be0`
+- Significant implementation surfaces: `.github/` (1 files), `README.md/` (1 files), `cmd/` (5 files), `desktop/` (1 files), `go.mod/` (1 files), `go.sum/` (1 files), `internal/` (298 files), `scripts/` (1 files), `tests/` (2 files), `web/` (88 files)
 - Refreshed from the current codebase by `decapod rpc --op specs.refresh`
 <!-- decapod:codebase-attestation:end -->
 

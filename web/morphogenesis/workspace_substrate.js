@@ -4826,21 +4826,55 @@ export function resolveCustodyNavigationTarget({
   });
 }
 
+const SWAPPED_HUNK_HEADER_RE = /^@@ \+\d+(?:,\d+)? -\d+(?:,\d+)? @@/;
+
+function isDiffFileOrMetaLine(line) {
+  return line.startsWith('diff --git ')
+    || line.startsWith('@@ ')
+    || line.startsWith('index ')
+    || line.startsWith('--- ')
+    || line.startsWith('+++ ')
+    || line.startsWith('rename ')
+    || line.startsWith('copy ')
+    || line.startsWith('similarity ')
+    || line.startsWith('dissimilarity ')
+    || line.startsWith('old mode ')
+    || line.startsWith('new mode ')
+    || line.startsWith('deleted file ')
+    || line.startsWith('new file ')
+    || line.startsWith('Binary files ');
+}
+
 export function parseComparison(data) {
+  if (!data || typeof data !== 'object') return [];
+  if (data.old_line != null && (!Number.isSafeInteger(data.old_line) || data.old_line < 0)) {
+    throw new Error('Invalid comparison old_line continuation.');
+  }
+  if (data.new_line != null && (!Number.isSafeInteger(data.new_line) || data.new_line < 0)) {
+    throw new Error('Invalid comparison new_line continuation.');
+  }
   let old = data.old_line || 0, next = data.new_line || 0;
   let oldPath = data.old_path || '', newPath = data.new_path || '';
   let hunk = Boolean(old || next);
   let currentHunk = sanitizeNonEmptyString(data.hunk || '');
   let hunkIndex = currentHunk ? 0 : -1;
   if (!data.diff) return [];
-  return data.diff.split('\n').map(line => {
+  const rawLines = data.diff.split('\n');
+  if ((data.offset || 0) > 0 && rawLines.length > 0 && !isDiffFileOrMetaLine(rawLines[0])) {
+    if (!hunk || (!oldPath && !newPath)) {
+      throw new Error('Missing comparison continuation metadata for paged diff.');
+    }
+  }
+  return rawLines.map(line => {
     const header = line.match(HUNK_HEADER_RE);
     let style = '', gutter = '', side = '', number = 0;
     if (line.startsWith('@@@')) throw new Error('Combined comparisons are unsupported. Select one parent.');
+    if (SWAPPED_HUNK_HEADER_RE.test(line)) throw new Error('Swapped comparison hunk sides rejected.');
     if (line.startsWith('diff --git ')) {
       hunk = false;
       currentHunk = '';
       oldPath = newPath = '';
+      old = next = 0;
       style = 'diff-file';
     } else if (header) {
       old = Number(header[1]); next = Number(header[2]);
@@ -4849,13 +4883,23 @@ export function parseComparison(data) {
       hunkIndex += 1;
       style = 'diff-hunk'; gutter = '@@';
     } else if (!hunk) {
-      if (line.startsWith('--- a/')) oldPath = line.slice(6).split('\t')[0];
-      if (line.startsWith('+++ b/')) newPath = line.slice(6).split('\t')[0];
+      if (line.startsWith('--- b/') || line.startsWith('+++ a/')) {
+        throw new Error('Swapped comparison file headers rejected.');
+      }
+      if (line.startsWith('rename from ')) oldPath = line.slice(12).trim();
+      else if (line.startsWith('rename to ')) newPath = line.slice(10).trim();
+      else if (line.startsWith('--- /dev/null')) oldPath = '';
+      else if (line.startsWith('+++ /dev/null')) newPath = '';
+      else if (line.startsWith('--- a/')) oldPath = line.slice(6).split('\t')[0];
+      else if (line.startsWith('+++ b/')) newPath = line.slice(6).split('\t')[0];
     } else if (line.startsWith('+')) {
+      if (next < 1) throw new Error('Swapped or misaligned comparison addition coordinate.');
       side = 'new'; number = next++; style = 'diff-add'; gutter = '+' + number;
     } else if (line.startsWith('-')) {
+      if (old < 1) throw new Error('Swapped or misaligned comparison deletion coordinate.');
       side = 'old'; number = old++; style = 'diff-del'; gutter = '-' + number;
     } else if (line.startsWith(' ')) {
+      if (old < 1 || next < 1) throw new Error('Swapped or misaligned comparison context coordinate.');
       old++; gutter = String(next++);
     }
     return {line, style, gutter, side, number, oldPath, newPath, hunk: currentHunk, hunkIndex};
@@ -9364,34 +9408,63 @@ export class WorkspaceStore {
   async fetchDiff(sha, {parentSha, treeSha, path='', offset=0, signal, paneId} = {}) {
     const repoId = this.repoKey;
     const sequence = this._loadSequence;
+    const accountScope = this._accountScope || '';
     const pane = paneId && this.getPane(paneId);
     const epoch = pane?.epochId;
     const allowed = () => this._hasBrowserSource() || !this._isSourceFree();
     const fn = this._adapterMethod('fetchCommitDiff');
     if (this.loading || !allowed() || !fn) return this._capabilityError('diff');
-    if (!FULL_SHA.test(sha) || !Number.isSafeInteger(offset) || offset < 0 || offset % 200) {
+    if (!FULL_SHA.test(sha) || !Number.isSafeInteger(offset) || offset < 0 || offset > 4 * 1024 * 1024 || offset % 200) {
       return {error:'Select a full commit and valid comparison window.'};
+    }
+    if (parentSha !== undefined && parentSha !== '' && (!FULL_SHA.test(parentSha) || parentSha === sha)) {
+      return {error:'Select a full comparison parent or explicit root commit.'};
+    }
+    if (treeSha !== undefined && treeSha !== '' && !FULL_SHA.test(treeSha)) {
+      return {error:'Comparison tree identity must be a full 40-character hash.'};
+    }
+    if (path !== '' && !comparisonPath(path)) {
+      return {error:'Invalid comparison path.'};
     }
     const tip = this.model?.raw?.mesh?.revision;
     const adapter = this.adapter;
     const browser = this._hasBrowserSource();
+    const hostId = String(adapter?.id || this._sourcePathMode() || 'local');
     const indexed = [...(this.model?.contributions || []), ...(paneId ? this.getPaneSourceBasis(paneId)?.epoch?.contributions || [] : [])]
       .filter(c => c.source_rev === sha);
     if (tip?.sha === sha) indexed.push(tip);
-    const parents = new Set([parentSha, ...indexed.map(c => c.parent_sha)].filter(v => v != null));
-    const trees = new Set([treeSha, ...indexed.map(c => c.tree_sha)].filter(v => v != null));
-    if (parents.size > 1 || trees.size > 1) return {error:'Conflicting comparison identity. Reload history.'};
-    const [parent] = parents;
+    const indexedParents = new Set(indexed.map(c => c.parent_sha).filter(v => v != null));
+    const indexedAllParents = new Set(indexed.flatMap(c => Array.isArray(c.parents) ? c.parents : []).filter(v => FULL_SHA.test(v)));
+    let parent;
+    if (parentSha !== undefined) {
+      if (indexedAllParents.size > 0) {
+        if (parentSha === '' || !indexedAllParents.has(parentSha)) {
+          return {error:'Selected comparison parent is unavailable for this commit.'};
+        }
+      }
+      parent = parentSha;
+    } else {
+      if (indexedParents.size > 1) return {error:'Conflicting comparison identity. Reload history.'};
+      [parent] = indexedParents;
+    }
+    const trees = new Set([treeSha, ...indexed.map(c => c.tree_sha)].filter(v => v != null && v !== ''));
+    if (trees.size > 1) return {error:'Conflicting comparison identity. Reload history.'};
     const [tree] = trees;
-    const key = JSON.stringify([this._accountScope || '', repoId, sequence, sha, parent, tree, path, offset, paneId, epoch]);
+    const key = JSON.stringify([hostId, accountScope, repoId, sequence, sha, parent ?? null, tree ?? null, path, offset, paneId || '', epoch || '']);
     if (this.diffCacheAdapter !== adapter || browser) this.diffCache.clear();
     this.diffCacheAdapter = adapter;
+    const token = this.captureSourceScopeToken({ repoId, rev: sha, paneId });
+    const stillCurrent = () => this.isSourceScopeCurrent(token, { signal })
+      && allowed()
+      && adapter === this.adapter
+      && browser === this._hasBrowserSource()
+      && sequence === this._loadSequence
+      && this.repoKey === repoId
+      && (this._accountScope || '') === accountScope
+      && (!paneId || (this.getPane(paneId) === pane && pane?.epochId === epoch));
     let data = this.diffCache.get(key);
+    let fromCache = Boolean(data);
     if (!data) {
-      const token = this.captureSourceScopeToken({ repoId, rev: sha, paneId });
-      const stillCurrent = () => this.isSourceScopeCurrent(token, { signal })
-        && allowed()
-        && (!paneId || (this.getPane(paneId) === pane && pane?.epochId === epoch));
       const outcome = await executeBoundedSourceRead(
         ({ signal: s }) => fn({ repoId, sha, path, offset, parentSha: parent, signal: s }),
         {
@@ -9414,21 +9487,33 @@ export class WorkspaceStore {
       }
       data = outcome.data;
     }
-    if (signal?.aborted || !allowed() || adapter !== this.adapter || browser !== this._hasBrowserSource() || sequence !== this._loadSequence || this.repoKey !== repoId ||
-        (paneId && (this.getPane(paneId) !== pane || pane?.epochId !== epoch))) {
+    if (!stillCurrent()) {
+      if (fromCache) this.diffCache.delete(key);
       return { error: 'Comparison superseded. Select the change again.', superseded: true };
     }
     if (data?.error) return { error: data.error, diagnostic: data.diagnostic };
     const root = data?.comparison === 'root' && data.parent_sha === '';
     const first = (data?.comparison === 'first_parent' || data?.comparison === 'selected_parent') && FULL_SHA.test(data.parent_sha) && data.parent_sha !== sha;
-    if (data?.sha !== sha || data.repo_id !== repoId || (!root && !first) ||
+    const parentsValid = !Array.isArray(data?.parents)
+      || (root ? data.parents.length === 0 : data.parents.includes(data.parent_sha));
+    const hostValid = !data?.host || data.host === hostId;
+    if (data?.sha !== sha || data.repo_id !== repoId || !hostValid || (!root && !first) || !parentsValid ||
         (data.repository && this.model?.repository && data.repository !== this.model.repository) ||
         !FULL_SHA.test(data.tree_sha) || (tree != null && data.tree_sha !== tree) ||
         (data.next_offset != null && data.next_offset !== offset + 200) ||
-        (parent != null && data.parent_sha !== parent) || (data.offset ?? 0) !== offset ||
+        (parent === '' && !root) ||
+        (parent != null && parent !== '' && (root || data.parent_sha !== parent)) ||
+        (data.offset ?? 0) !== offset ||
         (data.path ?? '') !== path || typeof data.diff !== 'string') {
       this.diffCache.delete(key);
       return {error:'Comparison identity unavailable or mismatched. Retry the selected revision.'};
+    }
+    try {
+      const hasPaginationEnvelope = 'total_lines' in data || 'old_line' in data || 'new_line' in data || 'old_path' in data || 'new_path' in data || 'truncated' in data || 'hunk' in data;
+      parseComparison(hasPaginationEnvelope ? data : { ...data, offset: 0 });
+    } catch (parseErr) {
+      this.diffCache.delete(key);
+      return {error: parseErr?.message || 'Comparison continuation or side mismatch.'};
     }
 
     if (!this._hasBrowserSource() && data.diff.length <= 524288) {

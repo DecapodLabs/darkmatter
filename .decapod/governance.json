@@ -1,7 +1,7 @@
 {
   "schema_version": "1.0.0",
   "baseline": {
-    "accepted_commit": "cfe1a6bc3d027f9648ae39d6996b7956d2722e33",
+    "accepted_commit": "5f1c2b06ceb10be619c24cbb2f98a5facb4d73d2",
     "unresolved": {
       "claim:claim-47-replay": {
         "falsifier": "Fails if any unit/DOM/keyboard test in web/morphogenesis/workspace_trajectory_replay_47.test.mjs, web/morphogenesis/shared_release_conformance.test.mjs, or web/darkmatter-ui.test.mjs fails.",
@@ -59,50 +59,32 @@
     }
   },
   "change": {
-    "id": "change_01MAMPW1GZM41D6B0W4ZRNVQQZ",
-    "base_commit": "cfe1a6bc3d027f9648ae39d6996b7956d2722e33",
+    "id": "change_01MAMSK4N31AC8XVXQGF18YHZN",
+    "base_commit": "5f1c2b06ceb10be619c24cbb2f98a5facb4d73d2",
     "target_base": "origin/main"
   },
   "claims": {
-    "clm_135_diagnostics": {
-      "statement": "Repository-scoped source reads across local and hosted paths emit redacted diagnostics with correlation IDs and truthful classification without leaking private existence.",
-      "falsifier": "Any 401/403 hosted source read leaks private repo/path or any 404/422 is misattributed to unconfigured credentials or loops on retry.",
+    "wave1-112-20-2-8-9": {
+      "statement": "Wave 1 closes Darkmatter #112 (build-release.sh --verify-archive Homebrew parity, manifest enrichment, and tar/rollback verification), #20 (read-only darkmatter query CLI with offline missing/incomplete/complete evidence, visual parity, signed-in zero-network guarantee, and unauthenticated fail-closed exit 5), #2 (Lantern Audio expected manifest, evidence classification, and single reset-and-replay command), #8 (ambiguous abbreviation HTTP 409, host/repo/commit/tree/merge-parent/root diff guards, and warm-cache/revocation rechecks), and #9 (200-row diff continuation with hunk/next_offset/rename paths, missing-continuation and swapped-side rejection, bounded cache, cancellation, and zero reads when source disabled).",
+      "falsifier": "Fails if any test in internal/bundle, cmd/darkmatter, internal/manifold, internal/server, tests/engineering/*.test.mjs, web/morphogenesis/*.test.mjs, web/darkmatter-ui.test.mjs, scripts/build-release.sh --check-freshness, or decapod validate fails.",
       "status": "supported",
       "proof_refs": [
-        "internal/server/source_diagnostics_135_test.go::TestSourceDiagnostics135_LocalAndHostedReplayMatrix"
-      ]
-    },
-    "clm_135_recovery": {
-      "statement": "Pinned source investigation preserves repo/ref/component/line, guards late out-of-order responses with scope tokens, retries only bounded transient errors, and preserves rendered source as stale on recoverable refresh failure.",
-      "falsifier": "A late response restores an old account/repo/revision, a 404/422 loops, or a recoverable refresh failure blanks rendered source.",
-      "status": "supported",
-      "proof_refs": [
-        "web/darkmatter-ui.test.mjs::Darkmatter #135"
+        "internal/bundle/release_parity_test.go,cmd/darkmatter/query_test.go,internal/manifold/workspace_inspect_test.go,internal/server/workspace_handlers_test.go,web/morphogenesis/investigation.test.mjs,tests/engineering/estate.test.mjs,tests/engineering/replay-lantern.mjs"
       ]
     }
   },
   "checkpoints": [
     {
-      "id": "cp_135_source_diagnostics",
-      "summary": "Diagnose repository-scoped 404/422 source reads and recover pinned source investigation (#135)",
-      "input_digest": "sha256:db673d8af93b4ba670ca2a2689b5cf63b2357ce1ad41ab8c73caa57ad6c4e93d",
+      "id": "cp-wave1-112-20-2-8-9",
+      "summary": "Wave 1 implementation and tests for #112, #20, #2, #8, and #9 with updated living specs and reconciled reviewed_sources_digest",
+      "input_digest": "sha256:35130b0922e47bd497b1f813e82e12d16d0e387fb60e89b0e0f2b79819548842",
       "proof_refs": [
-        "internal/server/source_diagnostics_135_test.go",
-        "web/darkmatter-ui.test.mjs"
-      ]
-    },
-    {
-      "id": "cp_135_source_diagnostics_fix",
-      "summary": "Preserve ErrWorkspaceNotFound for non-parent diff while keeping 422 for blob-as-tree (#135)",
-      "input_digest": "sha256:cffd26eafb1cb9adac7de9380c4e8c75585ff546da4233bd346a5043b55f33a2",
-      "proof_refs": [
-        "internal/manifold/source_context_17_18_test.go",
-        "internal/server/source_diagnostics_135_test.go"
+        "internal/bundle/release_parity_test.go,cmd/darkmatter/query_test.go,internal/manifold/workspace_inspect_test.go,internal/server/workspace_handlers_test.go,web/morphogenesis/investigation.test.mjs,tests/engineering/estate.test.mjs"
       ]
     }
   ],
   "intents": {
-    "intent:change_01MAMPW1GZM41D6B0W4ZRNVQQZ": {
+    "intent:change_01MAMSK4N31AC8XVXQGF18YHZN": {
       "acceptance_criteria": [],
       "assumptions": [],
       "boundaries": [
@@ -112,14 +94,14 @@
         "root"
       ],
       "created_sequence": 1,
-      "id": "intent:change_01MAMPW1GZM41D6B0W4ZRNVQQZ",
+      "id": "intent:change_01MAMSK4N31AC8XVXQGF18YHZN",
       "instruction_origin": {
         "source_ref": "caller:unverified"
       },
       "out_of_scope": [],
       "proof_requirements": [],
-      "raw_intent": "Diagnose repository-scoped 404/422 source reads and recover pinned source investigation (#135)",
-      "refined_intent": "Diagnose repository-scoped 404/422 source reads and recover pinned source investigation (#135)",
+      "raw_intent": "Darkmatter Wave 1: packaging parity (#112), CLI local query (#20), Lantern Audio reproducibility (#2), patch identity guards (#8), and diff pagination (#9)",
+      "refined_intent": "Darkmatter Wave 1: packaging parity (#112), CLI local query (#20), Lantern Audio reproducibility (#2), patch identity guards (#8), and diff pagination (#9)",
       "status": "refined",
       "updated_sequence": 3
     }
@@ -132,7 +114,7 @@
       },
       "deferred_questions": [],
       "human_questions": [],
-      "intent": "Diagnose repository-scoped 404/422 source reads and recover pinned source investigation (#135)",
+      "intent": "Darkmatter Wave 1: packaging parity (#112), CLI local query (#20), Lantern Audio reproducibility (#2), patch identity guards (#8), and diff pagination (#9)",
       "phases": [],
       "proof_hooks": [
         "decapod validate"
@@ -142,89 +124,197 @@
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/ARCHITECTURE.md",
-          "reason": "Updated #135 architecture spec to reflect 422 on blob-as-tree and 404 on non-parent diff.",
-          "reviewed_code_fingerprint": "569bb019e66c7d51e0d7f73be74f6776b8fdd8a6bbf21da89823b68dc67cc9c8",
-          "reviewed_diff_fingerprint": "9dad56a96567927ed33222aad765011a6c7f4f2a4346471a87880f6f67ce3624",
-          "spec_material_hash": "40cab419e08e9ffe535d618c5577be7594f22e212c7808af092b0882389fbddf"
+          "reason": "Documented CLI query, patch identity/pagination, Lantern replay, and release parity verification architecture",
+          "reviewed_code_fingerprint": "8d84eb72a82f5a3928238d893e43a9541a187bba5e25cb429734a148abaf4be0",
+          "reviewed_diff_fingerprint": "31ac5f085d98621bd6f404ced091ac12bd679da330973c208c56f1291f8b1815",
+          "spec_material_hash": "67e5a954055aa465fa057d1ed2a48ee4bcebe217df98c2af12a0fbf4a1424d00"
         },
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/INTERFACES.md",
-          "reason": "Confirmed #135 interface contract against updated tests.",
-          "reviewed_code_fingerprint": "569bb019e66c7d51e0d7f73be74f6776b8fdd8a6bbf21da89823b68dc67cc9c8",
-          "reviewed_diff_fingerprint": "9dad56a96567927ed33222aad765011a6c7f4f2a4346471a87880f6f67ce3624",
-          "spec_material_hash": "25b986ccb1f80f89b3992d85e9cbfcf371d24ec9b1851029a04068b8e954b01f"
+          "reason": "Documented darkmatter query CLI, diff continuation fields, replay-lantern.mjs, and build-release.sh --verify-archive contracts",
+          "reviewed_code_fingerprint": "8d84eb72a82f5a3928238d893e43a9541a187bba5e25cb429734a148abaf4be0",
+          "reviewed_diff_fingerprint": "31ac5f085d98621bd6f404ced091ac12bd679da330973c208c56f1291f8b1815",
+          "spec_material_hash": "6ce0abc7217f7cecb1ce43144315abc23758964b825f1672ec3faf33101014bd"
         },
         {
           "disposition": "unchanged_with_reason",
           "path": ".decapod/managed/specs/OPERATIONS.md",
-          "reason": "No deployment topology or operational runbook changes required for #135.",
-          "reviewed_code_fingerprint": "569bb019e66c7d51e0d7f73be74f6776b8fdd8a6bbf21da89823b68dc67cc9c8",
-          "reviewed_diff_fingerprint": "9dad56a96567927ed33222aad765011a6c7f4f2a4346471a87880f6f67ce3624",
+          "reason": "Operational runbooks unaffected beyond release parity CLI already documented in INTERFACES and docs/cli-and-troubleshooting.md",
+          "reviewed_code_fingerprint": "8d84eb72a82f5a3928238d893e43a9541a187bba5e25cb429734a148abaf4be0",
+          "reviewed_diff_fingerprint": "31ac5f085d98621bd6f404ced091ac12bd679da330973c208c56f1291f8b1815",
           "spec_material_hash": "df81dae655d19662bc02b6dc04109dd80dd7d1f8f55b3f0601e3bd620c52a093"
         },
         {
           "disposition": "unchanged_with_reason",
           "path": ".decapod/managed/specs/SECURITY.md",
-          "reason": "Hosted 401/403 existence redaction upholds existing zero-leakage security model.",
-          "reviewed_code_fingerprint": "569bb019e66c7d51e0d7f73be74f6776b8fdd8a6bbf21da89823b68dc67cc9c8",
-          "reviewed_diff_fingerprint": "9dad56a96567927ed33222aad765011a6c7f4f2a4346471a87880f6f67ce3624",
+          "reason": "Read-only and zero-secret security invariants preserved and strengthened by unauthenticated exit-5 query gate and archive allowlist check",
+          "reviewed_code_fingerprint": "8d84eb72a82f5a3928238d893e43a9541a187bba5e25cb429734a148abaf4be0",
+          "reviewed_diff_fingerprint": "31ac5f085d98621bd6f404ced091ac12bd679da330973c208c56f1291f8b1815",
           "spec_material_hash": "3f91528eba11494eb37696b9be10b123622056bf688d08335a5b2f007785ccf0"
         }
       ],
       "state": "APPROVED",
       "stop_conditions": [],
-      "title": "Diagnose repository-scoped 404/422 source reads and recover pinned source investigation (#135)",
+      "title": "Darkmatter Wave 1: packaging parity (#112), CLI local query (#20), Lantern Audio reproducibility (#2), patch identity guards (#8), and diff pagination (#9)",
       "todo_ids": [
-        "code_01mamprthz0ps39v"
+        "cicd_01mamshmav0w6e05"
       ],
       "unknowns": [],
       "unresolved_contradictions": [],
-      "updated_at": "1798140368Z"
+      "updated_at": "1798142515Z"
     },
     "trajectory": {
       "active_boundaries": [
         "Current claimed task and isolated work branch"
       ],
-      "artifact_hash": "sha256:3ccfeff0d0f05045ffa1cece38552232a964f8153dffba6336c11cf01b5e4684",
-      "checks": [],
-      "current_phase": "intent",
+      "artifact_hash": "sha256:33ad52f99d16047c489ba030468525a13157a7658df9776d54b38ea3e3c5d489",
+      "checks": [
+        {
+          "name": "release_freshness",
+          "status": "passed"
+        },
+        {
+          "name": "wave1_engineering_lantern",
+          "status": "passed"
+        },
+        {
+          "name": "wave1_go_targeted",
+          "status": "passed"
+        },
+        {
+          "name": "wave1_spatial_and_ui_407",
+          "status": "passed"
+        }
+      ],
+      "current_phase": "verification",
       "custody": {
         "events": [
           {
             "event_id": "event:2",
-            "intent_id": "intent:change_01MAMPW1GZM41D6B0W4ZRNVQQZ",
+            "intent_id": "intent:change_01MAMSK4N31AC8XVXQGF18YHZN",
             "kind": "created",
             "sequence": 2
           },
           {
             "event_id": "event:3",
-            "intent_id": "intent:change_01MAMPW1GZM41D6B0W4ZRNVQQZ",
+            "intent_id": "intent:change_01MAMSK4N31AC8XVXQGF18YHZN",
             "kind": "refined",
             "sequence": 3
+          },
+          {
+            "detail": "trajectory:branch_01MAMSK4W3SBZ5S2P1BWD1XP2Q",
+            "event_id": "event:4",
+            "intent_id": "intent:change_01MAMSK4N31AC8XVXQGF18YHZN",
+            "kind": "trajectory_step_recorded",
+            "sequence": 4
           }
         ],
         "knowledge_candidates": [],
-        "next_sequence": 3,
+        "next_sequence": 4,
         "schema_version": "1.1.0",
-        "trajectories": {}
+        "trajectories": {
+          "branch_01MAMSK4W3SBZ5S2P1BWD1XP2Q": {
+            "evidence_only": true,
+            "id": "branch_01MAMSK4W3SBZ5S2P1BWD1XP2Q",
+            "intent_id": "intent:change_01MAMSK4N31AC8XVXQGF18YHZN",
+            "steps": [
+              {
+                "action": "verification",
+                "custody_event_id": "event:4",
+                "observations": [
+                  "scripts/build-release.sh",
+                  "internal/bundle/release_parity_test.go",
+                  "cmd/darkmatter/main.go",
+                  "internal/manifold/history_anchor.go",
+                  "internal/manifold/workspace_inspect.go",
+                  "internal/server/workspace_handlers.go",
+                  "web/morphogenesis/workspace_substrate.js",
+                  "web/morphogenesis/workspace_planar.js",
+                  "tests/engineering/estate.mjs",
+                  "scripts/build-release.sh",
+                  "internal/bundle/release_parity_test.go",
+                  "cmd/darkmatter/main.go",
+                  "cmd/darkmatter/query.go",
+                  "cmd/darkmatter/query_test.go",
+                  "internal/manifold/history_anchor.go",
+                  "internal/manifold/workspace_inspect.go",
+                  "internal/manifold/workspace_inspect_test.go",
+                  "internal/server/workspace_handlers_test.go",
+                  "web/morphogenesis/workspace_substrate.js",
+                  "web/morphogenesis/workspace_planar.js",
+                  "web/morphogenesis/investigation.test.mjs",
+                  "tests/engineering/estate.mjs",
+                  "tests/engineering/estate.test.mjs",
+                  "tests/engineering/replay-lantern.mjs",
+                  "tests/engineering/lantern-audio-expected.json",
+                  "docs/cli-and-troubleshooting.md",
+                  ".decapod/config.toml",
+                  "All targeted Go tests (internal/bundle, cmd/darkmatter, internal/manifold, internal/server), engineering tests (estate/epoch/hosts/observation + replay-lantern.mjs), 291 morphogenesis tests, and 407 darkmatter-ui tests passed."
+                ],
+                "proof_refs": [
+                  "wave1_go_targeted",
+                  "wave1_engineering_lantern",
+                  "wave1_spatial_and_ui_407",
+                  "release_freshness"
+                ],
+                "scope": [
+                  "root"
+                ],
+                "sequence": 4,
+                "validation_findings": []
+              }
+            ]
+          }
+        }
       },
       "declared_commands": [],
       "destination": "pull request",
-      "evidence": [],
-      "inspected_files": [],
-      "intent_id": "intent:change_01MAMPW1GZM41D6B0W4ZRNVQQZ",
-      "modified_files": [],
+      "evidence": [
+        "All targeted Go tests (internal/bundle, cmd/darkmatter, internal/manifold, internal/server), engineering tests (estate/epoch/hosts/observation + replay-lantern.mjs), 291 morphogenesis tests, and 407 darkmatter-ui tests passed."
+      ],
+      "inspected_files": [
+        "cmd/darkmatter/main.go",
+        "internal/bundle/release_parity_test.go",
+        "internal/manifold/history_anchor.go",
+        "internal/manifold/workspace_inspect.go",
+        "internal/server/workspace_handlers.go",
+        "scripts/build-release.sh",
+        "tests/engineering/estate.mjs",
+        "web/morphogenesis/workspace_planar.js",
+        "web/morphogenesis/workspace_substrate.js"
+      ],
+      "intent_id": "intent:change_01MAMSK4N31AC8XVXQGF18YHZN",
+      "modified_files": [
+        ".decapod/config.toml",
+        "cmd/darkmatter/main.go",
+        "cmd/darkmatter/query.go",
+        "cmd/darkmatter/query_test.go",
+        "docs/cli-and-troubleshooting.md",
+        "internal/bundle/release_parity_test.go",
+        "internal/manifold/history_anchor.go",
+        "internal/manifold/workspace_inspect.go",
+        "internal/manifold/workspace_inspect_test.go",
+        "internal/server/workspace_handlers_test.go",
+        "scripts/build-release.sh",
+        "tests/engineering/estate.mjs",
+        "tests/engineering/estate.test.mjs",
+        "tests/engineering/lantern-audio-expected.json",
+        "tests/engineering/replay-lantern.mjs",
+        "web/morphogenesis/investigation.test.mjs",
+        "web/morphogenesis/workspace_planar.js",
+        "web/morphogenesis/workspace_substrate.js"
+      ],
       "next_transitions": [
         "Refine plan and declare falsifiable checks"
       ],
       "repo_scope": [
         "root"
       ],
-      "run_id": "branch_01MAMPW1N8DWN8QM4PXM8DP396",
+      "run_id": "branch_01MAMSK4W3SBZ5S2P1BWD1XP2Q",
       "schema_version": "1.1.0",
       "shortcut_risk_signals": [],
-      "task_id": "code_01mamprthz0ps39v",
+      "task_id": "cicd_01mamshmav0w6e05",
       "tool_calls": [],
       "unresolved_assumptions": []
     }

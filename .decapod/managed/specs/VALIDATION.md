@@ -1,5 +1,12 @@
 # Validation
 
+## Wave 1 Verification Matrix (#112, #20, #2, #8, #9)
+
+- **Homebrew packaging parity (#112):** `internal/bundle/release_parity_test.go` (`TestReleaseScriptHomebrewParityContract112`, `TestReleaseArchiveHomebrewParityAndRollback112`) verifies `scripts/build-release.sh`, `desktop/macos/build-app.sh`, pure-Go tar/gzip inspection, `release-manifest.json` (`darkmatter.release.v1`), atomic Homebrew keg upgrade/rollback, and negative controls (missing `Darkmatter.app`, missing `LICENSE`, stray unqualified browser binary, mismatched SHA-256).
+- **Local CLI query (#20):** `cmd/darkmatter/query_test.go` (`TestCLIQueryFixtureAndDisposableEvidenceStatesParity20`, `TestCLIQuerySignedInZeroNetworkAndUnauthenticatedIsolation20`) verifies fixture and disposable checkouts across missing/incomplete/complete evidence, field parity with `FixtureProvider`/`BuildCodebaseMesh`/`sqliteadapter`, byte-identical determinism, zero checkout mutation, zero network requests after GitHub sign-in via transport trap, and fail-closed exit `5` with zero project leakage on unauthenticated sessions.
+- **Lantern Audio reproducibility (#2):** `tests/engineering/estate.test.mjs` and `node tests/engineering/replay-lantern.mjs` verify seeds `1` and `2`, reordered inputs, unrelated commits, 48 kHz impulse intervals (`288,000 / 18,000 / 288,000` book; `18,000` interview at C), evidence classification (`measured_playback`, `static_imports`, `deployment_references`), checked-in `lantern-audio-expected.json` parity, and wrong-pause-rule rejection.
+- **Patch identity & 200-row diff pagination (#8, #9):** `internal/manifold/workspace_inspect_test.go` (`TestDiffIdentityAbbreviationMergeAndRoot8`, `TestDiffPagination200BoundarySplitHunkRenameNoNewlineAndLongLines9`), `internal/server/workspace_handlers_test.go` (`TestCodebaseDiffAmbiguousAndPagedContinuationHTTP8And9`), and `web/morphogenesis/investigation.test.mjs` verify ambiguous abbreviation HTTP `409` rejection, identical commit+label swapped `repo_id` rejection, merge second-parent comparisons, root comparisons, access-revocation cache invalidation, rows 199/200/201 forward/backward coordinate parity with Git across split hunks/long lines/blank lines/missing final newline/renames, missing continuation & swapped side rejection, bounded 8-page cache, `AbortSignal` cancellation, and zero patch calls when source is disabled.
+
 ## Hallmark x Impeccable x Taste-Skill Craft Qualification
 
 - **Automated CSS & WCAG AA regression suite (`web/darkmatter-ui.test.mjs`, `web/morphogenesis/workspace_webgl_fallback.test.mjs`, `web/morphogenesis/shared_release_conformance.test.mjs`):** Verifies `font-synthesis: none`, `text-wrap: balance`, `text-wrap: pretty`, universal `tabular-nums` + `"tnum" 1`, cosmic slate-blue obsidian (`#070b13` / `#0d1526` / `#131e34`) and archival paper (`#f8f6f0` / `#fcfbf7`) palettes, Electric Observatory Blue (`.brand-glyph`, `#38bdf8` / `#60a5fa` dark, `#0284c7` / `#0369a1` light), `1px` specular bevels, pure-CSS 0Hz scroll-shadows, Emil Kowalski `:active { transform: scale(0.97); }` and `cubic-bezier(0.23, 1, 0.32, 1)` motion curves, suppression of decorative `.dm-cockpit-panel-num` numbering, programmatic WCAG AA (`>= 4.5:1`) luminance contrast across dark and light ink/status pairs, CSS brace balance, zero `U+2014` em-dashes, and the exact 17-file `SHARED_FRONTEND_ALLOWLIST` (429/429 JS tests passing).
@@ -46,7 +53,7 @@ Keep the approved plan, claims and spec reviews in the current governance record
 
 ## Codebase Attestation
 
-- Repository signal fingerprint: `569bb019e66c7d51e0d7f73be74f6776b8fdd8a6bbf21da89823b68dc67cc9c8`
-- Significant implementation surfaces: `.github/` (1 files), `README.md/` (1 files), `cmd/` (3 files), `desktop/` (1 files), `go.mod/` (1 files), `go.sum/` (1 files), `internal/` (298 files), `scripts/` (1 files), `tests/` (2 files), `web/` (88 files)
+- Repository signal fingerprint: `8d84eb72a82f5a3928238d893e43a9541a187bba5e25cb429734a148abaf4be0`
+- Significant implementation surfaces: `.github/` (1 files), `README.md/` (1 files), `cmd/` (5 files), `desktop/` (1 files), `go.mod/` (1 files), `go.sum/` (1 files), `internal/` (298 files), `scripts/` (1 files), `tests/` (2 files), `web/` (88 files)
 - Refreshed from the current codebase by `decapod rpc --op specs.refresh`
 <!-- decapod:codebase-attestation:end -->

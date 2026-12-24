@@ -1,5 +1,12 @@
 # Interfaces
 
+## Wave 1 CLI Query, Diff Continuation, Lantern Replay & Release Parity Contracts (#112, #20, #2, #8, #9)
+
+- **`darkmatter query` CLI contract (`cmd/darkmatter/query.go`, `docs/cli-and-troubleshooting.md`):** Accepts `--repo <path>` or `--fixture`, `--rev <sha>`, `--view summary|components|dependencies|governance|proofs|all`, `--component <id>`, `--limit 1..200`, `--require-session`, and `--session-file <path>`. Emits `darkmatter.local_query.v1` JSON (`read_only: true`, `source_mode`, `fixture`, `repository`, `revision`, `session`, `evidence: { status: missing|incomplete|complete, ... }`, `bounds`, and requested collections) strictly on `stdout`, diagnostics strictly on `stderr`, and exit codes `0` (ok), `1` (read error), `2` (invalid input), `3` (ambiguous revision), `4` (not found), `5` (unauthenticated).
+- **Diff continuation & identity contract (`internal/manifold/workspace_inspect.go`, `web/morphogenesis/workspace_substrate.js`, `web/morphogenesis/workspace_planar.js`):** `WorkspaceDiffResponse` emits `hunk` and `next_offset` alongside `repo_id`, `repository`, `sha`, `tree_sha`, `parent_sha`, `parents`, `comparison`, `path`, `offset`, `old_line`, `new_line`, `old_path`, `new_path`, `total_lines`, `truncated`, `limit`, and `diff`. Ambiguous commit or parent abbreviations return `ErrWorkspaceAmbiguousRevision` -> HTTP `409 ambiguous_revision`. `renderDiffContent` exposes `[data-diff-action="copy-citation"]`, `[data-diff-rename]`, `[data-diff-files="true"]`, and `.source-diff-file-pill`.
+- **Lantern Audio replay contract (`tests/engineering/replay-lantern.mjs`, `tests/engineering/lantern-audio-expected.json`):** Single command `node tests/engineering/replay-lantern.mjs` emits `darkmatter.lantern_replay.v1` and asserts parity with `lantern-audio-expected.json` across seeds `1` and `2`, reordered repositories, unrelated commits, 48 kHz impulse intervals, and the wrong-pause-rule negative control.
+- **Release parity contract (`scripts/build-release.sh`):** Exposes `--verify-archive <path> [--manifest <path>] [--os darwin|linux]` and emits `homebrew_formula_parity`, `qualified_surfaces`, `lifecycle`, and `archive.tar_list_sha256` inside `release-manifest.json` (`darkmatter.release.v1`).
+
 ## Source Read Diagnostics & Pinned Recovery Contracts (#135)
 
 - **HTTP diagnostic envelope (`internal/server/source_diagnostics.go`, `internal/server/workspace_handlers.go`, `internal/server/server.go`):** Source/git/diff/component-detail/SDLC responses emit `X-Darkmatter-Correlation-Id`, and error responses preserve `error` + `message` alongside `correlation_id` and `diagnostic` (`classification: unavailable | inaccessible | not_found | invalid_input | partial`, `request_class`, `repo`, `ref`, `resource`, `http_status`, `correlation_id`, `retryable`, `existence_redacted`). Hosted `401`/`403` denials redact `repo`, `ref`, and `resource` with `existence_redacted: true`.
@@ -216,8 +223,8 @@ Inspection frames in `web/morphogenesis/workspace_substrate.js` belong to a repo
 
 ## Codebase Attestation
 
-- Repository signal fingerprint: `569bb019e66c7d51e0d7f73be74f6776b8fdd8a6bbf21da89823b68dc67cc9c8`
-- Significant implementation surfaces: `.github/` (1 files), `README.md/` (1 files), `cmd/` (3 files), `desktop/` (1 files), `go.mod/` (1 files), `go.sum/` (1 files), `internal/` (298 files), `scripts/` (1 files), `tests/` (2 files), `web/` (88 files)
+- Repository signal fingerprint: `8d84eb72a82f5a3928238d893e43a9541a187bba5e25cb429734a148abaf4be0`
+- Significant implementation surfaces: `.github/` (1 files), `README.md/` (1 files), `cmd/` (5 files), `desktop/` (1 files), `go.mod/` (1 files), `go.sum/` (1 files), `internal/` (298 files), `scripts/` (1 files), `tests/` (2 files), `web/` (88 files)
 - Refreshed from the current codebase by `decapod rpc --op specs.refresh`
 <!-- decapod:codebase-attestation:end -->
 

@@ -331,7 +331,7 @@ func resolveHistoryPin(ctx context.Context, gr *gitRunner, raw, current string) 
 		return "", fmt.Errorf("historical commit %q unavailable", ref)
 	}
 	if len(ids) != 1 {
-		return "", fmt.Errorf("ambiguous historical object %q", ref)
+		return "", fmt.Errorf("%w: ambiguous historical object %q", ErrWorkspaceAmbiguousRevision, ref)
 	}
 	kind, err := gr.run(ctx, "cat-file", "-t", ids[0])
 	if err != nil {

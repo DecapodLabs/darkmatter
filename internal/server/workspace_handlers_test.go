@@ -5,7 +5,9 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -217,5 +219,88 @@ func TestWorkspaceInspectLiveRepo(t *testing.T) {
 
 	if st := runCapsulesHandlerTestGit(t, dir, "status", "--porcelain"); st != "" {
 		t.Fatalf("expected clean worktree, got %q", st)
+	}
+}
+
+func TestCodebaseDiffAmbiguousAndPagedContinuationHTTP8And9(t *testing.T) {
+	manifold.ResetCodebaseCaches()
+	manifold.ResetWorkspaceInspectCaches()
+
+	dir := t.TempDir()
+	runCapsulesHandlerTestGit(t, dir, "init", "-b", "main")
+	if err := os.WriteFile(filepath.Join(dir, "go.mod"), []byte("module example.invalid/httpdiff\n\ngo 1.24\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	var baseLarge strings.Builder
+	for i := 1; i <= 215; i++ {
+		baseLarge.WriteString("base_line_" + strconv.Itoa(i) + "\n")
+	}
+	if err := os.WriteFile(filepath.Join(dir, "a_large.txt"), []byte(baseLarge.String()), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "z_target.go"), []byte("package main\nconst V = 1\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	runCapsulesHandlerTestGit(t, dir, "add", "-A")
+	runCapsulesHandlerTestGit(t, dir, "commit", "-m", "base")
+
+	var nextLarge strings.Builder
+	for i := 1; i <= 215; i++ {
+		nextLarge.WriteString("next_line_" + strconv.Itoa(i) + "\n")
+	}
+	if err := os.WriteFile(filepath.Join(dir, "a_large.txt"), []byte(nextLarge.String()), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "z_target.go"), []byte("package main\nconst V = 2\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	runCapsulesHandlerTestGit(t, dir, "add", "-A")
+	runCapsulesHandlerTestGit(t, dir, "commit", "-m", "large update before target")
+	head := strings.TrimSpace(runCapsulesHandlerTestGit(t, dir, "rev-parse", "HEAD"))
+
+	h := NewHandler(Options{Provider: &workspaceInspectLiveTestProvider{repoRoot: dir}})
+
+	// Page 0 returns next_offset=200 and truncated=true.
+	rec0 := workspaceInspectDo(t, h, http.MethodGet, "/api/codebase/v1/diff?sha="+head+"&offset=0")
+	if rec0.Code != http.StatusOK {
+		t.Fatalf("page 0: %d %s", rec0.Code, rec0.Body.String())
+	}
+	var p0 manifold.WorkspaceDiffResponse
+	if err := json.Unmarshal(rec0.Body.Bytes(), &p0); err != nil {
+		t.Fatal(err)
+	}
+	if !p0.Truncated || p0.NextOffset == nil || *p0.NextOffset != 200 {
+		t.Fatalf("expected truncated=true next_offset=200, got %+v", p0)
+	}
+
+	// Page 200 preserves continuation coordinates including hunk header and paths.
+	rec1 := workspaceInspectDo(t, h, http.MethodGet, "/api/codebase/v1/diff?sha="+head+"&offset=200")
+	if rec1.Code != http.StatusOK {
+		t.Fatalf("page 200: %d %s", rec1.Code, rec1.Body.String())
+	}
+	var p1 manifold.WorkspaceDiffResponse
+	if err := json.Unmarshal(rec1.Body.Bytes(), &p1); err != nil {
+		t.Fatal(err)
+	}
+	if p1.OldLine < 1 || p1.NewLine < 1 || p1.OldPath != "a_large.txt" || p1.NewPath != "a_large.txt" || !strings.HasPrefix(p1.Hunk, "@@ ") {
+		t.Fatalf("page 200 lost continuation metadata: %+v", p1)
+	}
+
+	// Ambiguous abbreviation MUST return HTTP 409 ambiguous_revision.
+	prefix := head[:8]
+	tail := strings.Repeat("a", 32)
+	if head[8:] == tail {
+		tail = strings.Repeat("b", 32)
+	}
+	ambPath := filepath.Join(dir, ".git", "objects", prefix[:2], prefix[2:]+tail)
+	if err := os.MkdirAll(filepath.Dir(ambPath), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(ambPath, []byte("amb"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	recAmb := workspaceInspectDo(t, h, http.MethodGet, "/api/codebase/v1/diff?sha="+prefix)
+	if recAmb.Code != http.StatusConflict || !strings.Contains(recAmb.Body.String(), "ambiguous_revision") {
+		t.Fatalf("expected HTTP 409 ambiguous_revision, got %d %s", recAmb.Code, recAmb.Body.String())
 	}
 }

@@ -40,6 +40,8 @@ PINCHER_PROTOCOL="${PINCHER_PROTOCOL:-pincher.host.v1}"
 BUILD_SIBLINGS=0
 KEEP_PAYLOAD=0
 CHECK_FRESHNESS_ONLY=0
+VERIFY_ARCHIVE_PATH=""
+VERIFY_MANIFEST_PATH=""
 EXPECTED_PINCHER_VERSION="${EXPECTED_PINCHER_VERSION:-}"
 EXPECTED_AMNION_VERSION="${EXPECTED_AMNION_VERSION:-}"
 EXPECTED_DECAPOD_VERSION="${EXPECTED_DECAPOD_VERSION:-}"
@@ -71,6 +73,8 @@ Usage: $0 [options]
   --build-siblings           Build pincher, amnion, and decapod from sibling ../ repos
   --macos-app <path>         Path to prebuilt Darkmatter.app bundle for darwin packaging
   --skip-macos-app-build     Skip building Darkmatter.app on darwin (requires --macos-app or non-darwin target)
+  --verify-archive <path>    Verify an existing release tarball matches Homebrew parity and manifest rules, then exit
+  --manifest <path>          Optional release-manifest.json path for --verify-archive
   --out-dir <dir>            Output directory (default: ${OUT_DIR})
   --keep-payload             Keep generated internal/bundle/payload after build
 
@@ -100,6 +104,8 @@ while [[ $# -gt 0 ]]; do
     --build-siblings) BUILD_SIBLINGS=1; shift ;;
     --macos-app) MACOS_APP_PATH="$2"; shift 2 ;;
     --skip-macos-app-build) SKIP_MACOS_APP_BUILD=1; shift ;;
+    --verify-archive) VERIFY_ARCHIVE_PATH="$2"; shift 2 ;;
+    --manifest) VERIFY_MANIFEST_PATH="$2"; shift 2 ;;
     --out-dir) OUT_DIR="$2"; shift 2 ;;
     --keep-payload) KEEP_PAYLOAD=1; shift ;;
     -h|--help) usage; exit 0 ;;
@@ -134,6 +140,106 @@ if [[ "${CHECK_FRESHNESS_ONLY}" -eq 1 ]]; then
   exit $?
 fi
 
+sha256_file() {
+  if command -v sha256sum >/dev/null 2>&1; then
+    sha256sum "$1" | awk '{print $1}'
+  else
+    shasum -a 256 "$1" | awk '{print $1}'
+  fi
+}
+
+verify_archive_parity() {
+  local archive_path="$1"
+  local expect_macos_app="$2"
+  local manifest_path="${3:-}"
+  if [[ ! -f "${archive_path}" ]]; then
+    echo "error: release archive not found: ${archive_path}" >&2
+    return 1
+  fi
+  local entries
+  entries="$(tar -tzf "${archive_path}" | sed 's#^\./##')"
+  for required in "darkmatter" "THIRD_PARTY_NOTICES.md" "LICENSE"; do
+    if ! printf '%s\n' "${entries}" | grep -qx "${required}"; then
+      echo "error: release archive missing required entry '${required}'" >&2
+      return 1
+    fi
+  done
+  if [[ "${expect_macos_app}" -eq 1 ]]; then
+    if ! printf '%s\n' "${entries}" | grep -Eq '^Darkmatter\.app/?$'; then
+      echo "error: darwin release archive missing required Homebrew parity entry 'Darkmatter.app/'" >&2
+      return 1
+    fi
+    for required in \
+      "Darkmatter.app/Contents/Info.plist" \
+      "Darkmatter.app/Contents/MacOS/DarkmatterDesktop"; do
+      if ! printf '%s\n' "${entries}" | grep -qx "${required}"; then
+        echo "error: darwin release archive missing required Homebrew parity entry '${required}'" >&2
+        return 1
+      fi
+    done
+  fi
+  # Reject unqualified top-level entries or stray bundled external browser/terminal binaries.
+  while IFS= read -r entry; do
+    [[ -z "${entry}" ]] && continue
+    local clean="${entry%/}"
+    case "${clean}" in
+      darkmatter|THIRD_PARTY_NOTICES.md|LICENSE|Darkmatter.app|Darkmatter.app/*) ;;
+      *)
+        echo "error: release archive contains unexpected unqualified entry '${entry}'" >&2
+        return 1
+        ;;
+    esac
+    case "${clean}" in
+      *chromium*|*chrome*|*firefox*|*webkit-browser*|*ghostty*|*alacritty*|*wezterm*|*tmux*)
+        echo "error: release archive contains unqualified external terminal/browser binary '${entry}'" >&2
+        return 1
+        ;;
+    esac
+  done <<< "${entries}"
+
+  if [[ -n "${manifest_path}" ]]; then
+    if [[ ! -f "${manifest_path}" ]]; then
+      echo "error: release manifest not found: ${manifest_path}" >&2
+      return 1
+    fi
+    local actual_sha
+    actual_sha="$(sha256_file "${archive_path}")"
+    python3 - "${manifest_path}" "${archive_path}" "${actual_sha}" "${expect_macos_app}" <<'PY'
+import json
+import sys
+from pathlib import Path
+
+manifest_path, archive_path, actual_sha, expect_app = sys.argv[1:5]
+doc = json.loads(Path(manifest_path).read_text(encoding="utf-8"))
+if doc.get("schema_version") != "darkmatter.release.v1":
+    raise SystemExit(f"error: unexpected manifest schema_version {doc.get('schema_version')!r}")
+arch = doc.get("archive") or {}
+if arch.get("sha256") != actual_sha:
+    raise SystemExit(f"error: manifest archive sha256 {arch.get('sha256')} != actual {actual_sha}")
+if not arch.get("includes_license") or not arch.get("includes_third_party_notices"):
+    raise SystemExit("error: manifest must record includes_license=true and includes_third_party_notices=true")
+if expect_app == "1":
+    if not arch.get("includes_macos_app") or not arch.get("homebrew_parity_verified"):
+        raise SystemExit("error: darwin manifest must record includes_macos_app=true and homebrew_parity_verified=true")
+comps = doc.get("components") or {}
+for name in ("pincher", "amnion", "decapod"):
+    c = comps.get(name) or {}
+    if not c.get("version") or not c.get("commit") or not c.get("sha256"):
+        raise SystemExit(f"error: manifest missing pinned component metadata for {name}")
+PY
+  fi
+}
+
+if [[ -n "${VERIFY_ARCHIVE_PATH}" ]]; then
+  EXPECT_APP=0
+  if [[ "${TARGET_OS}" == "darwin" ]]; then
+    EXPECT_APP=1
+  fi
+  verify_archive_parity "${VERIFY_ARCHIVE_PATH}" "${EXPECT_APP}" "${VERIFY_MANIFEST_PATH}"
+  echo "Verified release archive Homebrew parity: ${VERIFY_ARCHIVE_PATH}"
+  exit 0
+fi
+
 BUILD_EPOCH="${SOURCE_DATE_EPOCH:-$(git -C "${ROOT_DIR}" log -1 --format=%ct)}"
 if [[ ! "${BUILD_EPOCH}" =~ ^[0-9]+$ ]]; then
   echo "error: SOURCE_DATE_EPOCH must be a non-negative Unix timestamp" >&2
@@ -155,14 +261,6 @@ if [[ -n "${PINCHER_EMBEDDED_DECAPOD_VERSION}" ]]; then
   fi
   PINCHER_KERNEL_FIELD="$(printf ',\n      "embedded_decapod": "%s"' "${PINCHER_EMBEDDED_DECAPOD_VERSION}")"
 fi
-
-sha256_file() {
-  if command -v sha256sum >/dev/null 2>&1; then
-    sha256sum "$1" | awk '{print $1}'
-  else
-    shasum -a 256 "$1" | awk '{print $1}'
-  fi
-}
 
 if [[ "${BUILD_SIBLINGS}" -eq 1 ]]; then
   PARENT_DIR="$(cd "${ROOT_DIR}/.." && pwd)"
@@ -369,28 +467,7 @@ chmod 0644 "${ARCHIVE_TEMP}"
 mv "${ARCHIVE_TEMP}" "${ARCHIVE_PATH}"
 ARCHIVE_TEMP=""
 
-verify_archive_parity() {
-  local entries
-  entries="$(tar -tzf "${ARCHIVE_PATH}")"
-  for required in "darkmatter" "THIRD_PARTY_NOTICES.md" "LICENSE"; do
-    if ! printf '%s\n' "${entries}" | grep -qx "${required}"; then
-      echo "error: release archive missing required entry '${required}'" >&2
-      exit 1
-    fi
-  done
-  if [[ "${INCLUDE_MACOS_APP}" -eq 1 ]]; then
-    for required in \
-      "Darkmatter.app/Contents/Info.plist" \
-      "Darkmatter.app/Contents/MacOS/DarkmatterDesktop"; do
-      if ! printf '%s\n' "${entries}" | grep -qx "${required}"; then
-        echo "error: darwin release archive missing required Homebrew parity entry '${required}'" >&2
-        exit 1
-      fi
-    done
-  fi
-}
-
-verify_archive_parity
+verify_archive_parity "${ARCHIVE_PATH}" "${INCLUDE_MACOS_APP}"
 
 ARCHIVE_SHA="$(sha256_file "${ARCHIVE_PATH}")"
 SUMS_FILE="${OUT_DIR}/SHA256SUMS"
@@ -402,6 +479,7 @@ printf '%s  %s\n' "${ARCHIVE_SHA}" "${ARCHIVE_NAME}" >> "${SUMS_FILE}"
 
 RELEASE_MANIFEST="${OUT_DIR}/release-manifest.json"
 python3 - "${RELEASE_MANIFEST}" "${VERSION}" "${TARGET_OS}" "${TARGET_ARCH}" "${BUILT_AT}" "${ARCHIVE_NAME}" "${ARCHIVE_SHA}" "${ARCHIVE_PATH}" "${INCLUDE_MACOS_APP}" "${PINCHER_VERSION}" "${PINCHER_COMMIT}" "${PINCHER_SHA}" "${PINCHER_PROTOCOL}" "${PINCHER_EMBEDDED_DECAPOD_VERSION}" "${AMNION_VERSION}" "${AMNION_COMMIT}" "${AMNION_SHA}" "${DECAPOD_VERSION}" "${DECAPOD_COMMIT}" "${DECAPOD_SHA}" <<'PY'
+import hashlib
 import json
 import sys
 import tarfile
@@ -418,6 +496,10 @@ from pathlib import Path
 with tarfile.open(archive_path, "r:gz") as tf:
     members = sorted(m.name for m in tf.getmembers())
 
+tar_list_sha256 = hashlib.sha256(("\n".join(members) + "\n").encode("utf-8")).hexdigest()
+homebrew_doc = ["THIRD_PARTY_NOTICES.md", "LICENSE"]
+homebrew_libexec = ["Darkmatter.app"] if include_app == "1" else []
+
 doc = {
     "schema_version": "darkmatter.release.v1",
     "version": version,
@@ -432,6 +514,23 @@ doc = {
         "includes_license": "LICENSE" in members,
         "includes_third_party_notices": "THIRD_PARTY_NOTICES.md" in members,
         "entry_count": len(members),
+        "tar_list_sha256": tar_list_sha256,
+    },
+    "homebrew_formula_parity": {
+        "bin": ["darkmatter"],
+        "libexec": homebrew_libexec,
+        "doc": homebrew_doc,
+        "verified": (include_app == "1" if target_os == "darwin" else True) and "LICENSE" in members and "THIRD_PARTY_NOTICES.md" in members,
+    },
+    "qualified_surfaces": {
+        "terminal": "embedded_pty_xterm",
+        "browser": "native_wkwebview_isolated" if include_app == "1" else "loopback_browser",
+        "external_browser_bundled": False,
+        "external_terminal_bundled": False,
+    },
+    "lifecycle": {
+        "clean_install_contract": "tarball_contains_complete_self_contained_binary_notices_license_and_app",
+        "update_rollback_contract": "homebrew_atomic_keg_switch_and_sha256_manifest_pin",
     },
     "components": {
         "pincher": {
@@ -455,6 +554,8 @@ doc = {
 }
 Path(manifest_path).write_text(json.dumps(doc, indent=2) + "\n", encoding="utf-8")
 PY
+
+verify_archive_parity "${ARCHIVE_PATH}" "${INCLUDE_MACOS_APP}" "${RELEASE_MANIFEST}"
 
 echo "Release artifact ready:"
 echo "  Archive:  ${ARCHIVE_PATH}"
