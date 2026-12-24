@@ -179,12 +179,23 @@ export const WORKSPACE_SHELL_CONTRACT = Object.freeze({
 });
 
 const DARKMATTER_PRO_BASE_URL = ['https:', '', 'decapodlabs.ai', 'darkmatter', ''].join('/');
+const DARKMATTER_PRO_PRICING_URL = ['https:', '', 'decapodlabs.ai', 'pricing', ''].join('/');
+const DARKMATTER_PRO_PROCUREMENT_URL = ['https:', '', 'decapodlabs.ai', 'trust', '#procurement'].join('/');
 const DARKMATTER_REPO_SLUG_RE = /^[A-Za-z0-9_.-]{1,100}\/[A-Za-z0-9_.-]{1,100}$/;
 
-export const DARKMATTER_PRO_PURCHASE_CONTRACT_VERSION = 'v1';
+export const DARKMATTER_PRO_PURCHASE_CONTRACT_VERSION = 'darkmatter_pro';
 export const DARKMATTER_PRO_INTENT_STORAGE_KEY = 'darkmatter.pro.purchase_intent.v1';
 export const DARKMATTER_PRO_NO_DUPLICATE_CHARGE_NOTICE =
   'Your Darkmatter Pro payment is already confirmed. Resuming activation will not charge you twice.';
+export const DARKMATTER_PRO_ESTIMATE_DISCLOSURE =
+  'Estimate before applicable tax · Final confirmed price and renewal terms shown before Stripe Checkout';
+export const DARKMATTER_PRO_PRICING = Object.freeze({
+  contributorMonthlyCents: 5000,
+  contributorAnnualCents: 55200,
+  observerMonthlyCents: 2000,
+  observerAnnualCents: 22080,
+  annualSavingsPct: 8,
+});
 
 export const DARKMATTER_PRO_ACTIVATION_STAGES = Object.freeze([
   Object.freeze({ id: 'purchase', index: 0, label: 'Purchase' }),
@@ -324,6 +335,104 @@ export function validateDarkmatterProSeatPlan({
   };
 }
 
+function formatDarkmatterUsdFromCents(cents) {
+  const safe = Number.isFinite(cents) ? Math.max(0, Math.round(cents)) : 0;
+  const dollars = safe / 100;
+  if (safe % 100 === 0) {
+    return `$${dollars.toLocaleString('en-US')}`;
+  }
+  return `$${dollars.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+}
+
+export function calculateDarkmatterProEstimate({
+  seats,
+  contributors,
+  observers = 0,
+  billing,
+  cadence,
+  repos = 1,
+} = {}) {
+  const plan = validateDarkmatterProSeatPlan({
+    seats,
+    contributors,
+    observers,
+    billing,
+    cadence,
+    repos,
+  });
+  if (!plan.valid) {
+    return {
+      valid: false,
+      error: plan.error,
+      billing: plan.billing,
+      seats: plan.seats,
+      contributors: plan.seats,
+      observers: plan.observers,
+      repos: plan.repos,
+      subtotalCents: 0,
+      monthlyTotalCents: 0,
+      annualTotalCents: 0,
+      annualSavingsCents: 0,
+      annualSavingsPct: DARKMATTER_PRO_PRICING.annualSavingsPct,
+      formattedSubtotal: '',
+      formattedSavings: '',
+      breakdownText: '',
+      savingsText: '',
+      disclosure: DARKMATTER_PRO_ESTIMATE_DISCLOSURE,
+    };
+  }
+  const monthlyPerRepoCents =
+    plan.seats * DARKMATTER_PRO_PRICING.contributorMonthlyCents +
+    plan.observers * DARKMATTER_PRO_PRICING.observerMonthlyCents;
+  const annualPerRepoCents =
+    plan.seats * DARKMATTER_PRO_PRICING.contributorAnnualCents +
+    plan.observers * DARKMATTER_PRO_PRICING.observerAnnualCents;
+  const monthlyTotalCents = monthlyPerRepoCents * plan.repos;
+  const annualTotalCents = annualPerRepoCents * plan.repos;
+  const annualSavingsCents = monthlyTotalCents * 12 - annualTotalCents;
+  const isAnnual = plan.billing === 'year';
+  const subtotalCents = isAnnual ? annualTotalCents : monthlyTotalCents;
+  const suffix = isAnnual ? '/yr' : '/mo';
+  const formattedSubtotal = `${formatDarkmatterUsdFromCents(subtotalCents)}${suffix}`;
+  const formattedSavings = `${formatDarkmatterUsdFromCents(annualSavingsCents)}/yr`;
+
+  const parts = [
+    `${plan.seats} Contributor${plan.seats === 1 ? '' : 's'} \u00d7 ${isAnnual ? '$552/yr' : '$50/mo'}`,
+  ];
+  if (plan.observers > 0) {
+    parts.push(`${plan.observers} Observer${plan.observers === 1 ? '' : 's'} \u00d7 ${isAnnual ? '$220.80/yr' : '$20/mo'}`);
+  }
+  let breakdownText = parts.join(' · ');
+  if (plan.repos > 1) {
+    breakdownText += ` \u00d7 ${plan.repos} shared repos`;
+  }
+  breakdownText += ' · $0 per agent';
+
+  const savingsText = isAnnual
+    ? `Includes ${DARKMATTER_PRO_PRICING.annualSavingsPct}% annual savings (save ${formattedSavings} vs monthly).`
+    : `Switch to annual billing to save ${DARKMATTER_PRO_PRICING.annualSavingsPct}% (${formattedSavings}).`;
+
+  return {
+    valid: true,
+    error: '',
+    billing: plan.billing,
+    seats: plan.seats,
+    contributors: plan.seats,
+    observers: plan.observers,
+    repos: plan.repos,
+    subtotalCents,
+    monthlyTotalCents,
+    annualTotalCents,
+    annualSavingsCents,
+    annualSavingsPct: DARKMATTER_PRO_PRICING.annualSavingsPct,
+    formattedSubtotal,
+    formattedSavings,
+    breakdownText,
+    savingsText,
+    disclosure: DARKMATTER_PRO_ESTIMATE_DISCLOSURE,
+  };
+}
+
 export function buildDarkmatterProCheckoutUrl({
   repository = '',
   repo = '',
@@ -351,13 +460,18 @@ export function buildDarkmatterProCheckoutUrl({
   if (u.hostname.toLowerCase() !== 'decapodlabs.ai' && !u.hostname.toLowerCase().endsWith('.decapodlabs.ai')) {
     return '';
   }
+  u.searchParams.set('intent', 'onboard');
   u.searchParams.set('purchase_contract', DARKMATTER_PRO_PURCHASE_CONTRACT_VERSION);
-  u.searchParams.set('source', 'desktop');
   u.searchParams.set('seats', String(plan.seats));
   u.searchParams.set('observers', String(plan.observers));
   u.searchParams.set('billing', plan.billing);
-  u.searchParams.set('repos', String(plan.repos));
-  if (plan.repository) u.searchParams.set('repository', plan.repository);
+  if (plan.repos > 1) {
+    u.searchParams.set('repos', String(plan.repos));
+  }
+  u.searchParams.set('source', 'desktop');
+  if (plan.repository) {
+    u.searchParams.set('repo', plan.repository);
+  }
   return u.toString();
 }
 
@@ -368,9 +482,11 @@ export function shouldShowLocalProDiscovery({
   airGapEnforced = false,
   dismissed = false,
   verifiedRole = '',
+  promotionalSuppressed = false,
+  priorPurchaser = false,
 } = {}) {
   if (surface !== 'local_desktop') return false;
-  if (airGapEnforced || dismissed || verifiedEnrolled) return false;
+  if (airGapEnforced || dismissed || verifiedEnrolled || promotionalSuppressed || priorPurchaser) return false;
   const role = String(verifiedRole || '').toLowerCase().trim();
   if (role === 'observer') return false;
   const backend = String(repoBackend || 'local').toLowerCase().trim();
@@ -448,6 +564,8 @@ export function createDarkmatterProControllerState({ airGapEnforced = false } = 
     firstSharedEvidenceVerified: false,
     activationStage: '',
     resumeActivationUrl: '',
+    priorPurchaser: false,
+    promotionalSuppressed: false,
   };
 }
 
@@ -505,7 +623,11 @@ export function restoreDarkmatterProPurchaseIntent(storage, baseState) {
     clearDarkmatterProPurchaseIntent(storage);
     return base;
   }
-  if (!parsed || typeof parsed !== 'object' || parsed.version !== DARKMATTER_PRO_PURCHASE_CONTRACT_VERSION) {
+  if (
+    !parsed ||
+    typeof parsed !== 'object' ||
+    (parsed.version !== DARKMATTER_PRO_PURCHASE_CONTRACT_VERSION && parsed.version !== 'v1')
+  ) {
     clearDarkmatterProPurchaseIntent(storage);
     return base;
   }
@@ -659,14 +781,14 @@ export function describeDarkmatterAccountSync(sync) {
   const n = (v, one, many) => `${v} ${v === 1 ? one : many}`;
   switch (sync.status) {
     case 'synced':
-      return `Synced ${n(sync.accountRepositoryCount, 'GitHub repository', 'GitHub repositories')} and ${n(sync.importedRepositoryCount, 'imported repository', 'imported repositories')} to your Decapod Cloud account.`;
+      return `Synced ${n(sync.accountRepositoryCount, 'GitHub repository', 'GitHub repositories')} and ${n(sync.importedRepositoryCount, 'imported repository', 'imported repositories')} to your Darkmatter Pro account.`;
     case 'syncing':
-      return 'Syncing your GitHub profile and repositories to Decapod Cloud...';
+      return 'Syncing your GitHub profile and repositories to Darkmatter Pro...';
     case 'pending_service':
     case 'failed':
       return sync.error || 'Repository sync will retry automatically.';
     default:
-      return 'Your GitHub profile and repositories will sync to Decapod Cloud.';
+      return 'Your GitHub profile and repositories will sync to Darkmatter Pro.';
   }
 }
 
@@ -692,12 +814,27 @@ export function reconcileDarkmatterProStatus(prevState, statusPayload, { storage
     nextAuth && (st.detected_repo_enrolled || (detectedRepo && enrolledRepos.some((r) => r.toLowerCase() === detectedRepo.toLowerCase())))
   );
   const paymentStatusRaw = String(st.payment_status || st.purchase_status || '').toLowerCase().trim();
+  const marketingElig = String(st.marketing_eligibility || '').toLowerCase().trim();
   const explicitSettlement = st.settlement_verified === true || paymentStatusRaw === 'paid' || paymentStatusRaw === 'settled' || paymentStatusRaw === 'verified';
   const explicitOrgProvisioned = st.organization_provisioned === true || (nextAuth && Array.isArray(st.organizations) && st.organizations.length > 0);
   const explicitRepoAuthorized = st.repository_authorized === true || detectedRepoEnrolled;
   const explicitSeatsAssigned = st.seats_assigned === true || (Number.isInteger(st.assigned_seats) && st.assigned_seats > 0) || (nextAuth && Array.isArray(st.members) && st.members.length > 0);
   const explicitWorkspaceConnected = st.workspace_connected === true || repoBackendIsCloud;
   const explicitEvidenceVerified = st.first_shared_evidence_verified === true || st.shared_evidence_verified === true;
+  const explicitPriorPurchaser = Boolean(
+    st.prior_purchaser === true ||
+    marketingElig === 'paid' ||
+    explicitSettlement ||
+    enrolledRepos.length > 0 ||
+    repoBackendIsCloud
+  );
+  const explicitPromoSuppressed = Boolean(
+    st.promotional_suppressed === true ||
+    explicitPriorPurchaser ||
+    marketingElig === 'paid' ||
+    marketingElig === 'suppressed' ||
+    marketingElig === 'ineligible'
+  );
   const rawActivationStage = String(st.activation_stage || '').toLowerCase().trim();
   const activationStage = DARKMATTER_PRO_STAGE_INDEX.has(rawActivationStage) ? rawActivationStage : '';
   const resumeActivationUrl = isAllowedDarkmatterExternalUrl(st.resume_activation_url)
@@ -726,6 +863,8 @@ export function reconcileDarkmatterProStatus(prevState, statusPayload, { storage
     seatsAssigned: nextAuth ? Boolean(explicitSeatsAssigned || prev.seatsAssigned) : false,
     workspaceConnected: Boolean(explicitWorkspaceConnected),
     firstSharedEvidenceVerified: nextAuth ? Boolean(explicitEvidenceVerified || prev.firstSharedEvidenceVerified) : false,
+    priorPurchaser: nextAuth ? Boolean(explicitPriorPurchaser || prev.priorPurchaser) : explicitPriorPurchaser,
+    promotionalSuppressed: nextAuth ? Boolean(explicitPromoSuppressed || prev.promotionalSuppressed) : explicitPromoSuppressed,
     activationStage: activationStage || (nextAuth ? prev.activationStage : ''),
     resumeActivationUrl: resumeActivationUrl || (nextAuth ? prev.resumeActivationUrl : ''),
     purchaseCanceled: checkoutCanceled,
@@ -745,6 +884,8 @@ export function reconcileDarkmatterProStatus(prevState, statusPayload, { storage
     next.seatsAssigned = switchedAccount ? explicitSeatsAssigned : false;
     next.workspaceConnected = switchedAccount ? explicitWorkspaceConnected : false;
     next.firstSharedEvidenceVerified = switchedAccount ? explicitEvidenceVerified : false;
+    next.priorPurchaser = switchedAccount ? explicitPriorPurchaser : false;
+    next.promotionalSuppressed = switchedAccount ? explicitPromoSuppressed : false;
     next.activationStage = switchedAccount ? activationStage : '';
     next.resumeActivationUrl = switchedAccount ? resumeActivationUrl : '';
     next.notice = signedOut ? 'Signed out. Pending Pro selections were cleared.' : `Switched account to ${nextAccount}. Pending selections were reset.`;
@@ -2317,6 +2458,8 @@ export function mountWorkspace({
       airGapEnforced: proState.airGapBlocked,
       dismissed: proState.discoveryDismissed,
       verifiedRole: accessState.roleVerified ? accessState.role : '',
+      promotionalSuppressed: Boolean(accessState.promotionalSuppressed || proState.promotionalSuppressed),
+      priorPurchaser: Boolean(accessState.priorPurchaser || proState.priorPurchaser || proState.settlementVerified),
     });
     proDiscoveryPill.classList.toggle('hidden', !show);
   }
@@ -2404,8 +2547,8 @@ export function mountWorkspace({
           isAdmin: payload.is_admin ?? payload.can_manage_seats,
           canManageSeats: payload.can_manage_seats ?? payload.is_admin,
           orgFunded: payload.org_funded,
-          priorPurchaser: payload.prior_purchaser,
-          promotionalSuppressed: payload.promotional_suppressed,
+          priorPurchaser: payload.prior_purchaser !== undefined ? payload.prior_purchaser : proState.priorPurchaser,
+          promotionalSuppressed: payload.promotional_suppressed !== undefined ? payload.promotional_suppressed : proState.promotionalSuppressed,
           requestDestination: payload.request_destination,
           requestStatus: payload.request_status,
           requestId: payload.request_id,
@@ -2539,11 +2682,11 @@ export function mountWorkspace({
           startSignInWatch();
         }
       } else if (res?.status === 'authenticated') {
-        proState.notice = 'Already signed in to Decapod Cloud.';
+        proState.notice = 'Already signed in to Darkmatter Pro.';
         await refreshProStatus();
         return;
       } else {
-        proState.error = res?.notice || 'Sign-in could not start. Run decapod cloud login or retry.';
+        proState.error = res?.notice || 'Sign-in could not start. Retry in a moment.';
       }
     } catch (err) {
       if (lifecycle.signal.aborted) return;
@@ -6650,12 +6793,16 @@ export function mountWorkspace({
     renderItems(uiState.estateQuery || '');
     popoverEstate.appendChild(listWrap);
 
+    const estateAccessState = sharedAccessCoordinator.getState();
     if (shouldShowLocalProDiscovery({
       surface,
       repoBackend: proState.repoBackend,
       verifiedEnrolled: proState.detectedRepoEnrolled,
       airGapEnforced: proState.airGapBlocked,
       dismissed: proState.discoveryDismissed,
+      verifiedRole: estateAccessState.roleVerified ? estateAccessState.role : '',
+      promotionalSuppressed: Boolean(estateAccessState.promotionalSuppressed || proState.promotionalSuppressed),
+      priorPurchaser: Boolean(estateAccessState.priorPurchaser || proState.priorPurchaser || proState.settlementVerified),
     })) {
       const card = el('div', 'pop-section dm-pro-discovery-card');
       card.setAttribute('data-pro-discovery', 'card');
@@ -7371,20 +7518,14 @@ export function mountWorkspace({
           const planner = el('div', 'dm-pro-planner');
           planner.setAttribute('data-pro-planner', 'true');
 
-          const repoRow = el('label', 'dm-pro-field', 'GitHub repository');
+          const repoRow = el('label', 'dm-pro-field', 'GitHub repository (optional before checkout)');
           const repoInput = el('input', 'dm-setting-input');
           repoInput.type = 'text';
-          repoInput.placeholder = 'owner/repo';
+          repoInput.placeholder = 'owner/repo (optional; can connect after payment)';
           repoInput.value = targetRepo;
           repoInput.setAttribute('aria-label', 'GitHub repository');
           repoInput.setAttribute('data-pro-input', 'repository');
           repoInput.disabled = proState.airGapBlocked;
-          repoInput.addEventListener('input', () => {
-            proState.selectedRepo = repoInput.value.trim();
-            proState.error = '';
-            persistDarkmatterProPurchaseIntent(proIntentStorage, proState);
-            renderSettingsModal();
-          });
           repoRow.appendChild(repoInput);
           planner.appendChild(repoRow);
 
@@ -7399,11 +7540,6 @@ export function mountWorkspace({
           contribInput.setAttribute('aria-label', 'Contributor seats');
           contribInput.setAttribute('data-pro-input', 'contributors');
           contribInput.disabled = proState.airGapBlocked;
-          contribInput.addEventListener('input', () => {
-            proState.contributors = Number(contribInput.value);
-            persistDarkmatterProPurchaseIntent(proIntentStorage, proState);
-            renderSettingsModal();
-          });
           contribRow.appendChild(contribInput);
           seatGrid.appendChild(contribRow);
 
@@ -7416,11 +7552,6 @@ export function mountWorkspace({
           obsInput.setAttribute('aria-label', 'Observer / Operator seats');
           obsInput.setAttribute('data-pro-input', 'observers');
           obsInput.disabled = proState.airGapBlocked;
-          obsInput.addEventListener('input', () => {
-            proState.observers = Number(obsInput.value);
-            persistDarkmatterProPurchaseIntent(proIntentStorage, proState);
-            renderSettingsModal();
-          });
           obsRow.appendChild(obsInput);
           seatGrid.appendChild(obsRow);
 
@@ -7433,11 +7564,6 @@ export function mountWorkspace({
           reposInput.setAttribute('aria-label', 'Shared repositories');
           reposInput.setAttribute('data-pro-input', 'repos');
           reposInput.disabled = proState.airGapBlocked;
-          reposInput.addEventListener('input', () => {
-            proState.repos = Number(reposInput.value);
-            persistDarkmatterProPurchaseIntent(proIntentStorage, proState);
-            renderSettingsModal();
-          });
           reposRow.appendChild(reposInput);
           seatGrid.appendChild(reposRow);
 
@@ -7446,43 +7572,81 @@ export function mountWorkspace({
           cadenceSelect.setAttribute('aria-label', 'Billing cadence');
           cadenceSelect.setAttribute('data-pro-input', 'cadence');
           cadenceSelect.disabled = proState.airGapBlocked;
-          for (const [label, value] of [['Monthly', 'month'], ['Annual', 'year']]) {
+          for (const [label, value] of [['Monthly', 'month'], ['Annual (Save 8%)', 'year']]) {
             const opt = el('option', '', label);
             opt.value = value;
             opt.selected = proState.cadence === value;
             cadenceSelect.appendChild(opt);
           }
-          cadenceSelect.addEventListener('change', () => {
-            proState.cadence = cadenceSelect.value === 'year' ? 'year' : 'month';
-            persistDarkmatterProPurchaseIntent(proIntentStorage, proState);
-            renderSettingsModal();
-          });
           cadenceRow.appendChild(cadenceSelect);
           seatGrid.appendChild(cadenceRow);
 
           planner.appendChild(seatGrid);
 
-          const seatPlan = validateDarkmatterProSeatPlan({
-            repository: targetRepo,
-            seats: proState.contributors,
-            observers: proState.observers,
-            billing: proState.cadence,
-            repos: proState.repos,
+          const valErr = el('div', 'dm-pro-error', '');
+          valErr.setAttribute('role', 'alert');
+          valErr.setAttribute('data-pro-error', 'seat-plan');
+          valErr.hidden = true;
+          planner.appendChild(valErr);
+
+          const estimateBox = el('div', 'dm-pro-estimate-box');
+          estimateBox.setAttribute('data-pro-estimate', 'true');
+          const estimateTotalEl = el('div', 'dm-pro-estimate-total', '');
+          estimateTotalEl.setAttribute('data-pro-estimate-total', 'true');
+          const estimateBreakdownEl = el('div', 'dm-pro-estimate-breakdown', '');
+          estimateBreakdownEl.setAttribute('data-pro-estimate-breakdown', 'true');
+          const estimateSavingsEl = el('div', 'dm-pro-estimate-savings', '');
+          estimateSavingsEl.setAttribute('data-pro-estimate-savings', 'true');
+          estimateBox.appendChild(estimateTotalEl);
+          estimateBox.appendChild(estimateBreakdownEl);
+          estimateBox.appendChild(estimateSavingsEl);
+          planner.appendChild(estimateBox);
+
+          const disclosureNote = el('p', 'dm-pro-pricing-note', DARKMATTER_PRO_ESTIMATE_DISCLOSURE);
+          disclosureNote.setAttribute('data-pro-estimate-disclosure', 'true');
+          planner.appendChild(disclosureNote);
+
+          const linksRow = el('div', 'dm-pro-links-row');
+          const pricingLink = el('a', 'dm-pro-ext-link', 'Multi-repo pricing estimator \u2197');
+          pricingLink.href = DARKMATTER_PRO_PRICING_URL;
+          pricingLink.target = '_blank';
+          pricingLink.rel = 'noopener noreferrer';
+          pricingLink.setAttribute('data-pro-link', 'pricing');
+          pricingLink.addEventListener('click', (ev) => {
+            if (proState.airGapBlocked) {
+              ev.preventDefault();
+              return;
+            }
+            if (win.webkit?.messageHandlers?.openDarkmatterAccount) {
+              ev.preventDefault();
+              openExternalProUrl(DARKMATTER_PRO_PRICING_URL);
+            }
           });
-          if (!seatPlan.valid) {
-            const valErr = el('div', 'dm-pro-error', seatPlan.error);
-            valErr.setAttribute('role', 'alert');
-            valErr.setAttribute('data-pro-error', 'seat-plan');
-            planner.appendChild(valErr);
-          }
+          linksRow.appendChild(pricingLink);
 
-          planner.appendChild(el('p', 'dm-pro-pricing-note', 'Final confirmed price, tax, and renewal terms are reviewed and approved on the official Stripe-backed checkout at decapodlabs.ai.'));
+          const procurementLink = el('a', 'dm-pro-ext-link', 'Enterprise security & procurement \u2197');
+          procurementLink.href = DARKMATTER_PRO_PROCUREMENT_URL;
+          procurementLink.target = '_blank';
+          procurementLink.rel = 'noopener noreferrer';
+          procurementLink.setAttribute('data-pro-link', 'procurement');
+          procurementLink.addEventListener('click', (ev) => {
+            if (proState.airGapBlocked) {
+              ev.preventDefault();
+              return;
+            }
+            if (win.webkit?.messageHandlers?.openDarkmatterAccount) {
+              ev.preventDefault();
+              openExternalProUrl(DARKMATTER_PRO_PROCUREMENT_URL);
+            }
+          });
+          linksRow.appendChild(procurementLink);
+          planner.appendChild(linksRow);
 
+          let checkoutBtn = null;
           if (!activation.blockDuplicatePurchase) {
-            const checkoutBtn = el('button', 'host-menu-item is-primary', 'Review Price & Purchase Pro \u2197');
+            checkoutBtn = el('button', 'host-menu-item is-primary', 'Review Price & Purchase Pro \u2197');
             checkoutBtn.type = 'button';
             checkoutBtn.setAttribute('data-pro-action', 'checkout');
-            checkoutBtn.disabled = proState.airGapBlocked || !seatPlan.valid;
             checkoutBtn.addEventListener('click', () => openProCheckout());
             planner.appendChild(checkoutBtn);
           }
@@ -7490,28 +7654,121 @@ export function mountWorkspace({
           const enableBtn = el('button', 'host-menu-item', proState.activating ? 'Enabling Darkmatter Pro\u2026' : 'Enable Darkmatter Pro for this repo');
           enableBtn.type = 'button';
           enableBtn.setAttribute('data-pro-action', 'init-backend');
-          enableBtn.disabled = proState.airGapBlocked || proState.activating || !proState.authenticated || !targetEnrolled;
           enableBtn.addEventListener('click', () => activateProBackend());
           planner.appendChild(enableBtn);
 
-          if (proState.authenticated && targetEnrolled) {
-            const billingBtn = el('button', 'host-menu-item', 'Manage Billing & Usage \u2197');
-            billingBtn.type = 'button';
-            billingBtn.setAttribute('data-pro-action', 'billing-portal');
-            billingBtn.disabled = proState.airGapBlocked || proState.loading;
-            billingBtn.addEventListener('click', () => openProBillingPortal());
-            planner.appendChild(billingBtn);
-          }
+          const billingBtn = el('button', 'host-menu-item', 'Manage Billing & Usage \u2197');
+          billingBtn.type = 'button';
+          billingBtn.setAttribute('data-pro-action', 'billing-portal');
+          billingBtn.addEventListener('click', () => openProBillingPortal());
+          planner.appendChild(billingBtn);
 
+          const runtimeErrRef = { node: null };
+          const syncProPlannerLiveUI = () => {
+            const currentRepo = String(proState.selectedRepo || proState.detectedRepo || '').trim();
+            const currentEnrolled = isProTargetRepoEnrolled(currentRepo);
+            const seatPlan = validateDarkmatterProSeatPlan({
+              repository: currentRepo,
+              seats: proState.contributors,
+              observers: proState.observers,
+              billing: proState.cadence,
+              repos: proState.repos,
+            });
+            const est = calculateDarkmatterProEstimate({
+              seats: proState.contributors,
+              observers: proState.observers,
+              billing: proState.cadence,
+              repos: proState.repos,
+            });
+            valErr.hidden = seatPlan.valid;
+            valErr.textContent = seatPlan.valid ? '' : seatPlan.error;
+
+            estimateBox.hidden = !est.valid;
+            if (est.valid) {
+              estimateTotalEl.textContent = `Estimated subtotal: ${est.formattedSubtotal}`;
+              estimateBreakdownEl.textContent = est.breakdownText;
+              estimateSavingsEl.textContent = est.savingsText;
+            } else {
+              estimateTotalEl.textContent = '';
+              estimateBreakdownEl.textContent = '';
+              estimateSavingsEl.textContent = '';
+            }
+
+            if (checkoutBtn) {
+              checkoutBtn.disabled = proState.airGapBlocked || !seatPlan.valid;
+            }
+            enableBtn.disabled = proState.airGapBlocked || proState.activating || !proState.authenticated || !currentEnrolled;
+            const showBilling = Boolean(proState.authenticated && currentEnrolled);
+            billingBtn.hidden = !showBilling;
+            billingBtn.disabled = proState.airGapBlocked || proState.loading || !showBilling;
+
+            const nextPillText = activation.activationComplete
+              ? 'Darkmatter Pro · Active'
+              : (activation.activationPending
+                ? `Activation pending · ${activation.currentStageLabel}`
+                : (proState.repoBackendIsCloud
+                  ? 'Darkmatter Pro · Active'
+                  : (proState.authenticated && currentEnrolled ? 'Entitled · Ready to enable' : 'Local SQLite')));
+            const nextPillTone = (activation.activationComplete || proState.repoBackendIsCloud)
+              ? 'is-pro'
+              : ((activation.activationPending || (proState.authenticated && currentEnrolled)) ? 'is-ready' : 'is-local');
+            statusPill.textContent = nextPillText;
+            statusPill.className = `dm-pro-status-pill ${nextPillTone}`;
+            if (runtimeErrRef.node) {
+              runtimeErrRef.node.hidden = !proState.error;
+              runtimeErrRef.node.textContent = proState.error || '';
+            }
+          };
+
+          repoInput.addEventListener('input', () => {
+            proState.selectedRepo = repoInput.value.trim();
+            proState.error = '';
+            persistDarkmatterProPurchaseIntent(proIntentStorage, proState);
+            syncProPlannerLiveUI();
+          });
+          contribInput.addEventListener('input', () => {
+            proState.contributors = Number(contribInput.value);
+            persistDarkmatterProPurchaseIntent(proIntentStorage, proState);
+            syncProPlannerLiveUI();
+          });
+          obsInput.addEventListener('input', () => {
+            proState.observers = Number(obsInput.value);
+            persistDarkmatterProPurchaseIntent(proIntentStorage, proState);
+            syncProPlannerLiveUI();
+          });
+          reposInput.addEventListener('input', () => {
+            proState.repos = Number(reposInput.value);
+            persistDarkmatterProPurchaseIntent(proIntentStorage, proState);
+            syncProPlannerLiveUI();
+          });
+          cadenceSelect.addEventListener('change', () => {
+            proState.cadence = cadenceSelect.value === 'year' ? 'year' : 'month';
+            persistDarkmatterProPurchaseIntent(proIntentStorage, proState);
+            syncProPlannerLiveUI();
+          });
+
+          syncProPlannerLiveUI();
           team.appendChild(planner);
+
+          if (proState.notice) {
+            const noticeEl = el('div', 'host-menu-detail dm-pro-notice', proState.notice);
+            noticeEl.setAttribute('data-pro-notice', 'true');
+            team.appendChild(noticeEl);
+          }
+          const errEl = el('div', 'dm-pro-error', proState.error || '');
+          errEl.setAttribute('role', 'alert');
+          errEl.setAttribute('data-pro-error', 'runtime');
+          errEl.hidden = !proState.error;
+          runtimeErrRef.node = errEl;
+          team.appendChild(errEl);
         }
 
-        if (proState.notice) {
+        if (proState.repoBackendIsCloud && proState.notice) {
           const noticeEl = el('div', 'host-menu-detail dm-pro-notice', proState.notice);
           noticeEl.setAttribute('data-pro-notice', 'true');
           team.appendChild(noticeEl);
         }
-        if (proState.error) {
+        if (proState.repoBackendIsCloud && proState.error) {
           const errEl = el('div', 'dm-pro-error', proState.error);
           errEl.setAttribute('role', 'alert');
           errEl.setAttribute('data-pro-error', 'runtime');

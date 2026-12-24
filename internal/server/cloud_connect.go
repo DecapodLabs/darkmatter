@@ -3,6 +3,7 @@ package server
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"io"
 	"mime"
 	"net/http"
@@ -18,11 +19,15 @@ import (
 	"github.com/DecapodLabs/darkmatter/internal/snapshot"
 )
 
+const canonicalDarkmatterProCheckoutURL = "https://decapodlabs.ai/darkmatter/?intent=onboard&purchase_contract=darkmatter_pro&source=desktop"
+
 type CloudConnector struct {
 	ResolveDecapodBin func() (string, error)
 	RepoResolver      ManifoldRepoResolver
 	Timeout           time.Duration
-	// Account, when set, provides native GitHub sign-in to Decapod Cloud.
+	// ReadOnly blocks repository configuration mutations such as init-backend.
+	ReadOnly bool
+	// Account, when set, provides native GitHub sign-in to Darkmatter Pro.
 	Account *cloudaccount.Manager
 	// OpenExternalURL, when set, opens a server-generated sign-in URL in the
 	// user's default browser. Embedded web views block script-initiated popups
@@ -253,7 +258,7 @@ func (c *CloudConnector) handleStatus(w http.ResponseWriter, r *http.Request) {
 		"authenticated":          false,
 		"device_key_present":     false,
 		"cloud_origin":           "https://api.decapodlabs.ai",
-		"signup_url":             "https://decapodlabs.ai/signup/",
+		"signup_url":             canonicalDarkmatterProCheckoutURL,
 		"darkmatter_cloud_url":   "https://decapodlabs.ai/darkmatter/",
 		"repo_backend":           repoBackendLabelValue(backendMeta),
 		"repo_backend_is_cloud":  backendMeta.IsCloud,
@@ -334,7 +339,120 @@ func (c *CloudConnector) handleStatus(w http.ResponseWriter, r *http.Request) {
 	}
 
 	c.mergeAccountStatus(r.Context(), resp)
+	c.bridgeAccountEntitlementStatus(r.Context(), detectedRepo, resp)
 	writeJSON(w, http.StatusOK, resp)
+}
+
+func (c *CloudConnector) bridgeAccountEntitlementStatus(ctx context.Context, detectedRepo string, resp map[string]any) {
+	if c == nil || c.Account == nil || resp["account_session"] != true {
+		return
+	}
+	fetchCtx, cancel := context.WithTimeout(ctx, c.timeout())
+	defer cancel()
+	ent, err := c.Account.FetchAccountStatus(fetchCtx, detectedRepo)
+	if err != nil || ent == nil {
+		return
+	}
+
+	existingEnrolled, _ := resp["enrolled_repos"].([]string)
+	mergedEnrolled := make([]string, 0, len(existingEnrolled)+len(ent.EnrolledRepos))
+	seen := map[string]bool{}
+	addEnrolled := func(slug string) {
+		trimmed := strings.TrimSpace(slug)
+		if !isValidGitHubRepoSlug(trimmed) {
+			return
+		}
+		key := strings.ToLower(trimmed)
+		if seen[key] {
+			return
+		}
+		seen[key] = true
+		mergedEnrolled = append(mergedEnrolled, trimmed)
+	}
+	for _, s := range existingEnrolled {
+		addEnrolled(s)
+	}
+	for _, s := range ent.EnrolledRepos {
+		addEnrolled(s)
+	}
+	if detectedRepo != "" && ent.BackendAuthorizedKnown && !ent.BackendAuthorized {
+		filtered := make([]string, 0, len(mergedEnrolled))
+		for _, s := range mergedEnrolled {
+			if !strings.EqualFold(s, detectedRepo) {
+				filtered = append(filtered, s)
+			}
+		}
+		mergedEnrolled = filtered
+	}
+	resp["enrolled_repos"] = mergedEnrolled
+	if detectedRepo != "" {
+		if ent.BackendAuthorizedKnown && !ent.BackendAuthorized {
+			resp["detected_repo_enrolled"] = false
+		} else {
+			resp["detected_repo_enrolled"] = hasVerifiedRepoEntitlement(mergedEnrolled, detectedRepo)
+		}
+	}
+
+	if existingProjects, _ := resp["projects"].([]any); len(existingProjects) == 0 {
+		if len(ent.ProjectDetails) > 0 {
+			resp["projects"] = ent.ProjectDetails
+		} else if len(ent.Projects) > 0 {
+			resp["projects"] = ent.Projects
+		}
+	}
+	if _, hasOrgs := resp["organizations"]; !hasOrgs && len(ent.Organizations) > 0 {
+		resp["organizations"] = ent.Organizations
+	}
+	if len(ent.Reservations) > 0 {
+		resp["reservations"] = ent.Reservations
+	}
+	if ent.OrganizationSlug != "" {
+		resp["organization"] = ent.OrganizationSlug
+	} else if ent.CloudOrgID != "" {
+		resp["organization"] = ent.CloudOrgID
+	} else if ent.OrganizationID != "" {
+		resp["organization"] = ent.OrganizationID
+	}
+	if len(ent.Organizations) > 0 {
+		resp["organization_provisioned"] = true
+	}
+	if resp["detected_repo_enrolled"] == true {
+		resp["repository_authorized"] = true
+	}
+	if ent.SettlementVerified {
+		resp["settlement_verified"] = true
+	}
+	if ent.PaymentStatus != "" {
+		resp["payment_status"] = ent.PaymentStatus
+	}
+	if ent.BillingPortalAvailable != nil {
+		resp["billing_portal_available"] = *ent.BillingPortalAvailable
+	}
+	if ent.MarketingEligibility != "" {
+		resp["marketing_eligibility"] = ent.MarketingEligibility
+	}
+	if ent.PriorPurchaser {
+		resp["prior_purchaser"] = true
+	}
+	if ent.PromotionalSuppressed {
+		resp["promotional_suppressed"] = true
+	}
+	if ent.ActivationStage != "" {
+		resp["activation_stage"] = ent.ActivationStage
+	}
+	if ent.ResumeActivationURL != "" {
+		if safeResume := sanitizePortalURL(ent.ResumeActivationURL, ""); safeResume != "" {
+			resp["resume_activation_url"] = safeResume
+		}
+	}
+	if ent.RoleVerified && ent.Role != "" {
+		resp["verified_role"] = ent.Role
+		resp["role_verified"] = true
+	}
+	if ent.Admin {
+		resp["is_admin"] = true
+		resp["can_manage_seats"] = true
+	}
 }
 
 func (c *CloudConnector) handleBillingPortal(w http.ResponseWriter, r *http.Request) {
@@ -353,27 +471,51 @@ func (c *CloudConnector) handleBillingPortal(w http.ResponseWriter, r *http.Requ
 		return
 	}
 	repoRoot := c.resolveRepoRoot(repoID)
-	stdout, stderr, err := c.runDecapod(r.Context(), repoRoot, "cloud", "billing", "portal", "--format", "json")
+	detectedRepo := localgit.ReadGitHubRemoteSlug(repoRoot)
+
 	portalURL := ""
-	if err == nil && len(stdout) > 0 {
-		var parsed map[string]any
-		if json.Unmarshal(stdout, &parsed) == nil && parsed != nil {
-			if u, ok := parsed["url"].(string); ok {
-				portalURL = strings.TrimSpace(u)
-			} else if u, ok := parsed["portal_url"].(string); ok {
-				portalURL = strings.TrimSpace(u)
+	stepUpNeeded := false
+	accountTried := false
+
+	if c.Account != nil && c.Account.Status(r.Context()).SignedIn {
+		accountTried = true
+		portalCtx, cancel := context.WithTimeout(r.Context(), c.timeout())
+		u, accErr := c.Account.BillingPortalURL(portalCtx, "", detectedRepo)
+		cancel()
+		if accErr == nil && strings.TrimSpace(u) != "" {
+			portalURL = strings.TrimSpace(u)
+		} else if errors.Is(accErr, cloudaccount.ErrStepUpRequired) {
+			stepUpNeeded = true
+		}
+	}
+
+	var cliErr error
+	var cliStderr []byte
+	if portalURL == "" && c.ResolveDecapodBin != nil {
+		stdout, stderr, err := c.runDecapod(r.Context(), repoRoot, "cloud", "billing", "portal", "--format", "json")
+		cliErr = err
+		cliStderr = stderr
+		if err == nil && len(stdout) > 0 {
+			var parsed map[string]any
+			if json.Unmarshal(stdout, &parsed) == nil && parsed != nil {
+				if u, ok := parsed["url"].(string); ok {
+					portalURL = strings.TrimSpace(u)
+				} else if u, ok := parsed["portal_url"].(string); ok {
+					portalURL = strings.TrimSpace(u)
+				}
 			}
 		}
 	}
-	portalURL = sanitizePortalURL(portalURL, "https://decapodlabs.ai/signup/")
-	notice := "Manage subscription, repositories, and seats securely via Decapod Cloud."
-	if err != nil && len(stderr) > 0 {
-		notice = "Complete sign-in or AAL2 verification in Decapod Cloud to manage billing and seats."
+
+	portalURL = sanitizePortalURL(portalURL, canonicalDarkmatterProCheckoutURL)
+	notice := "Manage subscription, repositories, and seats securely in Darkmatter Pro."
+	if stepUpNeeded || (cliErr != nil && len(cliStderr) > 0 && !accountTried) {
+		notice = "Complete sign-in or two-factor verification in Darkmatter Pro to manage billing and seats."
 	}
 	writeJSON(w, http.StatusOK, map[string]any{
 		"status":     "ok",
 		"portal_url": portalURL,
-		"signup_url": "https://decapodlabs.ai/signup/",
+		"signup_url": canonicalDarkmatterProCheckoutURL,
 		"notice":     notice,
 	})
 }
@@ -436,8 +578,8 @@ func (c *CloudConnector) handleAddMember(w http.ResponseWriter, r *http.Request)
 		writeJSON(w, http.StatusOK, map[string]any{
 			"status":     "requires_cloud_portal",
 			"portal_url": "https://decapodlabs.ai/darkmatter/",
-			"message":    "Sign in to Decapod Cloud or verify repository enrollment.",
-			"notice":     "Assigning paid seats requires AAL2 verification or an active seat in Decapod Cloud.",
+			"message":    "Sign in to Darkmatter Pro or verify repository enrollment.",
+			"notice":     "Assigning paid seats requires two-factor verification or an active seat in Darkmatter Pro.",
 		})
 		return
 	}
@@ -445,7 +587,7 @@ func (c *CloudConnector) handleAddMember(w http.ResponseWriter, r *http.Request)
 		"status":     "requires_cloud_portal",
 		"portal_url": "https://decapodlabs.ai/darkmatter/",
 		"handle":     strings.TrimSpace(body.Handle),
-		"notice":     "Approve GitHub teammates and allocate paid repository seats in Decapod Cloud.",
+		"notice":     "Approve GitHub teammates and allocate paid repository seats in Darkmatter Pro.",
 	})
 }
 
@@ -482,8 +624,8 @@ func (c *CloudConnector) handleLogin(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, map[string]any{
 		"status":        status,
 		"authorize_url": authURL,
-		"signup_url":    "https://decapodlabs.ai/signup/",
-		"notice":        "Authorize Decapod Cloud in your browser; credentials stay in OS Keychain with DPoP device custody.",
+		"signup_url":    canonicalDarkmatterProCheckoutURL,
+		"notice":        "Authorize Darkmatter Pro in your browser; credentials stay in OS Keychain on this device.",
 	})
 }
 
@@ -534,30 +676,19 @@ func (c *CloudConnector) handleInitBackend(w http.ResponseWriter, r *http.Reques
 		return
 	}
 
+	if c.ReadOnly {
+		writeJSONError(w, http.StatusForbidden, "read_only_mode", "Repository backend changes are disabled in read-only mode.")
+		return
+	}
+
 	if detectedRepo := localgit.ReadGitHubRemoteSlug(repoRoot); detectedRepo != "" && !strings.EqualFold(detectedRepo, targetRepo) {
 		writeJSONError(w, http.StatusForbidden, "entitlement_unverified", "Requested repository does not match the selected local repository remote.")
 		return
 	}
 
-	statusOut, _, statusErr := c.runDecapod(r.Context(), repoRoot, "cloud", "status", "--format", "json")
-	if statusErr != nil {
-		writeJSONError(w, http.StatusForbidden, "entitlement_unverified", "Sign in to Decapod Cloud and verify repository entitlement before enabling Darkmatter Pro.")
-		return
-	}
-	_, authenticated := parseCloudStatusPayload(statusOut)
-	if !authenticated {
-		writeJSONError(w, http.StatusForbidden, "entitlement_unverified", "Sign in to Decapod Cloud and verify repository entitlement before enabling Darkmatter Pro.")
-		return
-	}
-
-	projOut, _, projErr := c.runDecapod(r.Context(), repoRoot, "cloud", "projects", "--format", "json")
-	if projErr != nil {
-		writeJSONError(w, http.StatusForbidden, "entitlement_unverified", "Unable to verify enrolled repositories from Decapod Cloud.")
-		return
-	}
-	enrolled := parseEnrolledRepos(parseCloudProjectsPayload(projOut))
-	if !hasVerifiedRepoEntitlement(enrolled, targetRepo) {
-		writeJSONError(w, http.StatusForbidden, "entitlement_unverified", "Repository is not enrolled with a verified Darkmatter Pro entitlement.")
+	entitled, entitlementSource, errMsg := c.verifyRepositoryEntitlement(r.Context(), repoRoot, targetRepo)
+	if !entitled {
+		writeJSONError(w, http.StatusForbidden, "entitlement_unverified", errMsg)
 		return
 	}
 
@@ -575,7 +706,51 @@ func (c *CloudConnector) handleInitBackend(w http.ResponseWriter, r *http.Reques
 		"backend":              "darkmatter",
 		"repository":           targetRepo,
 		"verified_entitlement": true,
+		"entitlement_source":   entitlementSource,
 	})
+}
+
+func (c *CloudConnector) verifyRepositoryEntitlement(ctx context.Context, repoRoot, targetRepo string) (bool, string, string) {
+	cliAuthed := false
+	cliChecked := false
+	if statusOut, _, statusErr := c.runDecapod(ctx, repoRoot, "cloud", "status", "--format", "json"); statusErr == nil {
+		if _, authenticated := parseCloudStatusPayload(statusOut); authenticated {
+			cliAuthed = true
+			if projOut, _, projErr := c.runDecapod(ctx, repoRoot, "cloud", "projects", "--format", "json"); projErr == nil {
+				cliChecked = true
+				enrolled := parseEnrolledRepos(parseCloudProjectsPayload(projOut))
+				if hasVerifiedRepoEntitlement(enrolled, targetRepo) {
+					return true, "cli", ""
+				}
+			}
+		}
+	}
+
+	accountAuthed := false
+	if c.Account != nil && c.Account.Status(ctx).SignedIn {
+		accountAuthed = true
+		verifyCtx, cancel := context.WithTimeout(ctx, c.timeout())
+		ok, err := c.Account.VerifyRepositoryEntitlement(verifyCtx, targetRepo)
+		cancel()
+		if err == nil && ok {
+			return true, "account", ""
+		}
+		if err != nil {
+			return false, "", "Unable to verify enrolled repositories with Darkmatter Pro."
+		}
+		return false, "", "Repository is not enrolled with a verified Darkmatter Pro entitlement."
+	}
+
+	if cliAuthed {
+		if !cliChecked {
+			return false, "", "Unable to verify enrolled repositories with Darkmatter Pro."
+		}
+		return false, "", "Repository is not enrolled with a verified Darkmatter Pro entitlement."
+	}
+	if !accountAuthed {
+		return false, "", "Sign in to Darkmatter Pro and verify repository entitlement before enabling Darkmatter Pro."
+	}
+	return false, "", "Repository is not enrolled with a verified Darkmatter Pro entitlement."
 }
 
 func (c *CloudConnector) handleSnapshot(w http.ResponseWriter, r *http.Request) {
@@ -587,13 +762,13 @@ func (c *CloudConnector) handleSnapshot(w http.ResponseWriter, r *http.Request) 
 	}
 	repoRoot := c.resolveRepoRoot(repoID)
 	if repoRoot == "" {
-		writeJSONError(w, http.StatusNotFound, "repository_not_found", "Select a discovered repository before observing Decapod Cloud.")
+		writeJSONError(w, http.StatusNotFound, "repository_not_found", "Select a discovered repository before observing Darkmatter Pro.")
 		return
 	}
 
 	out, _, err := c.runDecapod(r.Context(), repoRoot, "todo", "list", "--format", "json")
 	if err != nil {
-		writeJSONError(w, http.StatusBadGateway, "cloud_snapshot_unavailable", "Sign in to Decapod Cloud or verify repository enrollment.")
+		writeJSONError(w, http.StatusBadGateway, "cloud_snapshot_unavailable", "Sign in to Darkmatter Pro or verify repository enrollment.")
 		return
 	}
 
@@ -617,7 +792,7 @@ func (c *CloudConnector) handleSnapshot(w http.ResponseWriter, r *http.Request) 
 			Freshness:   "live",
 			Watermark:   "cloud:" + now,
 			ReadOnly:    true,
-			Notice:      "Connected locally to Decapod Cloud (Supabase) via DPoP device custody.",
+			Notice:      "Connected locally to Darkmatter Pro shared workspace.",
 		},
 		Tasks:  []snapshot.Task{},
 		Proofs: []snapshot.Proof{},
@@ -626,7 +801,7 @@ func (c *CloudConnector) handleSnapshot(w http.ResponseWriter, r *http.Request) 
 	var parsed map[string]any
 	if err := json.Unmarshal(out, &parsed); err != nil || parsed == nil {
 		snap.Source.Freshness = "degraded"
-		snap.Source.Notice = "Cloud observation payload could not be decoded; partial or unavailable Cloud projection."
+		snap.Source.Notice = "Shared workspace observation payload could not be decoded; partial or unavailable projection."
 		snap.RecomputeSummary(0)
 		writeJSON(w, http.StatusOK, snap)
 		return

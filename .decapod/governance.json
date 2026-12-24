@@ -1,7 +1,7 @@
 {
   "schema_version": "1.0.0",
   "baseline": {
-    "accepted_commit": "b622dc2f7f49d7cff5054342c380d6f43ef859d7",
+    "accepted_commit": "fe718102d46b133e8e588b8010b60eb5cfb538fe",
     "unresolved": {
       "claim:claim-47-replay": {
         "falsifier": "Fails if any unit/DOM/keyboard test in web/morphogenesis/workspace_trajectory_replay_47.test.mjs, web/morphogenesis/shared_release_conformance.test.mjs, or web/darkmatter-ui.test.mjs fails.",
@@ -29,6 +29,11 @@
       "claim:darkmatter-139-briefing-and-automation-proxy": {
         "falsifier": "Fails if internal/scene/briefing_test.go, internal/amnionbridge/automation_test.go, cmd/darkmatter/query_test.go, internal/tui/tui_test.go, internal/server/scene_handlers_test.go, or web/darkmatter-ui.test.mjs fails on duplicate notifications, false completion controls, principal pre-filtering, stale/wrong prerequisite replies, or ZeroSecretGate/SHARED_FRONTEND_ALLOWLIST checks.",
         "statement": "BuildReturnToWorkBriefing (darkmatter.return_to_work_briefing.v1) filters by principal scope before aggregating canonical evidence anchored to a pinned prior cursor, deduplicates notifications, separates running/idle/unknown, typed_external_prerequisite, waiting_for_authority, agent_reported_done, independently_qualified, published, attempted_failed_checks, stale_proof, changed_material_scope, unresolved_obligations, and missing_coverage, and thin fail-closed automation proxy enforces versioned rules, zero-cost dry-run preview, lifecycle controls, separated occurrence readback, and scoped prerequisite resolution without duplicating a scheduler or task store.",
+        "status": "open"
+      },
+      "claim:local-disclosure-boundary": {
+        "falsifier": "Opening or dismissing the local disclosure initiates external navigation, or the explicit external control transfers repository context.",
+        "statement": "The local workspace can explain team sharing before making any external navigation, and ordinary local inspection remains available.",
         "status": "open"
       },
       "claim:qualification": {
@@ -69,255 +74,69 @@
     }
   },
   "change": {
-    "id": "change_01MA4GD421PAAATFYQTAKSNDA7",
-    "base_commit": "b622dc2f7f49d7cff5054342c380d6f43ef859d7",
+    "id": "change_01MAN5R3K1S3586PC8T7F14116",
+    "base_commit": "fe718102d46b133e8e588b8010b60eb5cfb538fe",
     "target_base": "origin/main"
   },
   "claims": {
-    "local-disclosure-boundary": {
-      "statement": "The local workspace can explain team sharing before making any external navigation, and ordinary local inspection remains available.",
-      "falsifier": "Opening or dismissing the local disclosure initiates external navigation, or the explicit external control transfers repository context.",
-      "status": "open"
+    "pro-funnel-auth-unification": {
+      "statement": "Verified desktop GitHub cloudaccount sessions bridge authoritative account entitlement, organizations, reservations, enrolled repositories, billing portal URLs, and fail-closed init-backend activation across /api/v1/cloud/status, /api/v1/cloud/billing, and /api/v1/cloud/init-backend while preserving --air-gap and --read-only guarantees and rejecting unentitled accounts with 403 entitlement_unverified.",
+      "falsifier": "Fails if any Go test in internal/cloudaccount or internal/server fails on verified cloudaccount status/billing/init-backend flow, unentitled 403 fail-closed control, read-only 403 denial, or air-gap 403 denial.",
+      "status": "supported",
+      "proof_refs": [
+        "go test -p=1 -count=1 ./...",
+        "internal/cloudaccount/account_test.go::TestAccountEntitlementBillingPortalAndFallback",
+        "internal/server/cloud_connect_test.go::TestCloudAccountSessionBridgesStatusBillingAndInitBackend"
+      ]
+    },
+    "pro-funnel-jargon-and-docs": {
+      "statement": "Legacy /signup/ fallbacks and customer-facing operational jargon (DPoP device custody, AAL2 verification, Decapod Cloud) are replaced with canonical Darkmatter Pro checkout URLs and plain enterprise copy across server endpoints, UI, and documentation (docs/teams-and-darkmatter-pro.md, docs/first-investigation.md) without weakening strict URL allowlisting or XSS checks.",
+      "falsifier": "Fails if any Go/JS security test fails, if /signup/ fallbacks remain in cloud_connect.go, or if docs omit published pricing (/mo / /yr Contributor, /mo / .80/yr Observer, zsh Free Local, zsh per agent) or procurement/pricing links.",
+      "status": "supported",
+      "proof_refs": [
+        "docs/first-investigation.md",
+        "docs/teams-and-darkmatter-pro.md",
+        "internal/server/cloud_connect_test.go::TestCloudLoginAndBillingPreserveStrictURLAllowlisting",
+        "internal/server/security_hardening_test.go::TestSecuritySuite_MaliciousPromptHTMLInjectionAndCloudConnectorRedaction"
+      ]
+    },
+    "pro-funnel-purchase-first-settings": {
+      "statement": "Settings -> Darkmatter Pro & Billing allows purchase-first checkout without a repository slug (emitting intent=onboard&purchase_contract=darkmatter_pro&seats=<N>&observers=<M>&billing=<month|year>&source=desktop and optional &repo=<slug>), displays a live transparent USD estimate with 8% annual savings and pricing/procurement links, preserves input focus across keystrokes without rebuilding the settings modal, and suppresses promotional discovery pills and cards when promotionalSuppressed or priorPurchaser is active.",
+      "falsifier": "Fails if any JS test in web/darkmatter-ui.test.mjs or web/morphogenesis/*.test.mjs fails on purchase-first checkout URL, invalid slug/seat rejection, live USD estimate math, keystroke focus preservation, promotional suppression, or shared-frontend confidentiality audit.",
+      "status": "supported",
+      "proof_refs": [
+        "node --test web/darkmatter-ui.test.mjs",
+        "node --test web/morphogenesis/*.test.mjs",
+        "web/morphogenesis/workspace_pro_funnel.test.mjs"
+      ]
     }
   },
   "checkpoints": [
     {
-      "id": "local-team-sharing-integration",
-      "summary": "Integrate the reviewed local sharing disclosure and verify its navigation boundary.",
-      "input_digest": "sha256:424504964ce024fab6549e60dc7a60c515e76be4692e70133a0d801bd21dd7ad"
-    },
-    {
-      "id": "local-team-sharing-navigation-boundary",
-      "summary": "Keep deliberate outbound navigation in the local-only host adapter and preserve the offline renderer gate.",
-      "input_digest": "sha256:df35694bcefb558b19e182e0857f4e3a9d04ad45158e142ac1d3108239a10360"
-    },
-    {
-      "id": "local-team-sharing-readme-reconcile",
-      "summary": "merge: reconcile origin/main (39db203266bd) managed spec projections and governance journal",
-      "input_digest": "sha256:9fd20e22873708d280ae1e6439bcbe18b5c536b5b2de2b33f9bbdb608b79ad77"
-    },
-    {
-      "id": "local-team-sharing-readme-reviews",
-      "summary": "Record current spec reviews against the accepted README and screenshot update.",
-      "input_digest": "sha256:bdc49c824882a9919d3060fdce3a1dd884d8acb922e26eeda7f3f1a256daef36"
-    },
-    {
-      "id": "local-team-sharing-desktop-readme-reconcile",
-      "summary": "merge: reconcile origin/main (3cdbf7bd657c) managed spec projections and governance journal",
-      "input_digest": "sha256:5380b29d9155f8cc3f02630366882a82273625aeec0323ddc42d92d330d50b6a"
-    },
-    {
-      "id": "local-team-sharing-desktop-readme-reviews",
-      "summary": "Bind the current spec reviews to the accepted desktop documentation.",
-      "input_digest": "sha256:1e8c0cf1dc85f1a769c5035d060c6395f6c423b306d5cf7d45c53c654c056d5a"
-    },
-    {
-      "id": "local-team-sharing-hosted-workspace-copy",
-      "summary": "Clarify that the paid plan covers access to the hosted team workspace inside the expanded explanation.",
-      "input_digest": "sha256:5f6c8d0710289b6ec6bd96301d69b466d0261dc1507b9cc900eb446e78aab383"
-    },
-    {
-      "id": "local-team-sharing-terminal-reconcile",
-      "summary": "merge: reconcile origin/main (4986792f0904) managed spec projections and governance journal",
-      "input_digest": "sha256:64e35ce8f904024ceed35b8d005d4d83d2891943f87b60522df317ae77822b72"
-    },
-    {
-      "id": "local-team-sharing-terminal-reviews",
-      "summary": "Bind the local disclosure reviews to the accepted terminal workspace update.",
-      "input_digest": "sha256:f55aa6d486ebae83fa06e3308cb579560f1263d2d5fe3aa6d54465b3306e4543"
-    },
-    {
-      "id": "local-team-sharing-all-workspaces-reconcile",
-      "summary": "merge: reconcile origin/main (c44f092728b2) managed spec projections and governance journal",
-      "input_digest": "sha256:ce8f01372be98c9e0999db5be1daa5a2b461cb5dc398130d0e2ea569b6d2a0c7"
-    },
-    {
-      "id": "local-team-sharing-all-workspaces-reviews",
-      "summary": "Bind the local team sharing reviews to the accepted workspace startup update.",
-      "input_digest": "sha256:3a5d123daf023ad761400dbfecec3772b81e04a96eed51b082fd4e872bbab70e"
-    },
-    {
-      "id": "local-team-sharing-settings-reconcile",
-      "summary": "merge: reconcile origin/main (a8fca10bf2c8) managed spec projections and governance journal",
-      "input_digest": "sha256:b676da373cdc46c8947b7e5699b9e13143ebc5a58433812cd3ac509d65e0a3c4"
-    },
-    {
-      "id": "local-team-sharing-settings-reviews",
-      "summary": "Bind the local team sharing reviews to the accepted Settings update.",
-      "input_digest": "sha256:ef5ac558a013691ca578490e043511fae50ea436759bab5eee23cbba635d07ac"
-    },
-    {
-      "id": "local-team-sharing-settings-composition",
-      "summary": "Retain local Settings defaults alongside supplied Sharing actions and preserve the hosted Settings contract.",
-      "input_digest": "sha256:fac0a3d4cc2e470cb4b212d66bba8b0854645090a139c5aa45db6ebff6b05345"
-    },
-    {
-      "id": "local-team-sharing-settings-audit",
-      "summary": "Retain the original signed-out predicate and its existing source assertion.",
-      "input_digest": "sha256:057cab4df0490a94e3f02588aa7bc1ef7f70459653c7d02568ad1ca0c6118993"
-    },
-    {
-      "id": "local-team-sharing-run-evidence-reconcile",
-      "summary": "merge: reconcile origin/main (5424a635a6a3) managed spec projections and governance journal",
-      "input_digest": "sha256:da2a3bb8008ab26ef185ad9e03ae88f47745c98d927ff5874c1681dc9129c4a9"
-    },
-    {
-      "id": "local-team-sharing-run-evidence-reviews",
-      "summary": "Bind the local sharing reviews to the accepted run evidence rendering update.",
-      "input_digest": "sha256:b3b58fb4cb6bfa7c7d68b01e864a2cb14d187e12ed2d410979e8ec4d1c7aa1a4"
-    },
-    {
-      "id": "local-team-sharing-flight-reconcile",
-      "summary": "merge: reconcile origin/main (8f64d04063f7) managed spec projections and governance journal",
-      "input_digest": "sha256:5d4056deddbf49809553438b205ea628ae9fe1ed58cead4b6be3a06f0ca0fd6b"
-    },
-    {
-      "id": "local-team-sharing-flight-reviews",
-      "summary": "Bind the local disclosure reviews to the accepted Flight workspace update.",
-      "input_digest": "sha256:50d3798cb6b4c5d2c286c01f304bc96a5505df2d76998933e5661e64d716665b"
-    },
-    {
-      "id": "local-team-sharing-network-policy",
-      "summary": "Honor local network policy before offering the team-sharing web handoff",
-      "input_digest": "sha256:3434799f4f187ad3479c7b41fd49e0059741bfd22a171ab9d0474212d40cae62",
-      "proof_refs": [
-        "web/morphogenesis/local_team_sharing.test.mjs"
-      ]
-    },
-    {
-      "id": "local-team-sharing-release-controls-reconcile",
-      "summary": "merge: reconcile origin/main (604e349188d7) managed spec projections and governance journal",
-      "input_digest": "sha256:f39046d62f6c489c5a585b412de143d135dbd02d1aa057eb355893bdf5268797"
-    },
-    {
-      "id": "local-team-sharing-release-controls-reviews",
-      "summary": "Review the sharing disclosure against current Settings and local network policy",
-      "input_digest": "sha256:c9aaf09514ca7be9ffcab540883bb474f93f7697c3d8604cdd3019d052864e73",
-      "proof_refs": [
-        "web/morphogenesis/local_team_sharing.test.mjs",
-        "web/morphogenesis/workspace_webgl_fallback.test.mjs"
-      ]
-    },
-    {
-      "id": "local-team-sharing-source-context-reconcile",
-      "summary": "merge: reconcile origin/main (9f46624cb789) managed spec projections and governance journal",
-      "input_digest": "sha256:526694833c586ee0151cfe7b1273c0061eec0aa8f1320869fa12c0b1d9faeddf"
-    },
-    {
-      "id": "local-team-sharing-source-context-reviews",
-      "summary": "Review sharing against the accepted Source context controls",
-      "input_digest": "sha256:9c23ef74c3895ca8076a072e3eaa685f1cff5a2cd26a5657bcbf29c1347fe30f",
-      "proof_refs": [
-        "web/morphogenesis/local_team_sharing.test.mjs",
-        "web/morphogenesis/workspace_webgl_fallback.test.mjs"
-      ]
-    },
-    {
-      "id": "local-team-sharing-main-c298a0f-reconcile",
-      "summary": "Reconcile PR #26 (#25) with origin/main (c298a0f): compact local workspace banner, contextual governance actions, offline zero-network two-engineer example, #58 Observer and shared-workspace suppression, and BFCache lifecycle integration",
-      "input_digest": "sha256:d9e3c019e82a9ffb179f919b8c122848568cf80eb4fb2519405c2588a8324b97"
-    },
-    {
-      "id": "local-team-sharing-main-c298a0f-reviews",
-      "summary": "Bind canonical living spec reviews and trajectory evidence for reconciled PR #26 (#25) against origin/main (c298a0f)",
-      "input_digest": "sha256:fa3254dc52e7ffbb6ae9faabc4777d80ad2dc5f771248b22cc53c36f4970b211",
-      "proof_refs": [
-        "web/morphogenesis/local_team_sharing.test.mjs",
-        "web/morphogenesis/renderer_bfcache.test.mjs",
-        "web/morphogenesis/workspace_observer_access_58_23.test.mjs",
-        "web/morphogenesis/workspace_webgl_fallback.test.mjs"
-      ]
-    },
-    {
-      "id": "local-team-sharing-single-visible-trigger",
-      "summary": "Detach fallback stage sharing trigger while primary workspace is active so keyboard and focus return target the visible compact banner button",
-      "input_digest": "sha256:9463bb037d4656f07383215980560f71d2c1cf5b21f524a994d6a6989b726854",
-      "proof_refs": [
-        "web/morphogenesis/local_team_sharing.test.mjs"
-      ]
-    },
-    {
-      "id": "local-team-sharing-final-reviews",
-      "summary": "Bind canonical living spec reviews after real-browser focus/trigger fix and live destination qualification (#25)",
-      "input_digest": "sha256:f6101a818838cf9643a61a547a5dd2b75c6e4e44ef493fcf713fae2369c0c077",
-      "proof_refs": [
-        "web/morphogenesis/local_team_sharing.test.mjs",
-        "web/morphogenesis/renderer_bfcache.test.mjs",
-        "web/morphogenesis/workspace_observer_access_58_23.test.mjs",
-        "web/morphogenesis/workspace_webgl_fallback.test.mjs"
-      ]
-    },
-    {
-      "id": "local-team-sharing-main-0e0bc30-reconcile",
-      "summary": "Reconcile PR #26 (#25) with origin/main (0e0bc30 / PR #147), preserving all #139/#127 specs and #25 local sharing implementation",
-      "input_digest": "sha256:4100170d645748071e0916c5648c642a74478d8feba03aa35e216a225af6d173"
-    },
-    {
-      "id": "local-team-sharing-main-0e0bc30-reviews",
-      "summary": "Bind canonical living spec reviews against origin/main (0e0bc30) for #25",
-      "input_digest": "sha256:305b4d9fb7f750b73f96f9e69117c22e8259119f03c0cce14401f36ab69a5977",
-      "proof_refs": [
-        "web/morphogenesis/local_team_sharing.test.mjs",
-        "web/morphogenesis/renderer_bfcache.test.mjs",
-        "web/morphogenesis/workspace_observer_access_58_23.test.mjs",
-        "web/morphogenesis/workspace_webgl_fallback.test.mjs"
-      ]
-    },
-    {
-      "id": "local-team-sharing-main-e428cfe-reconcile",
-      "summary": "Reconcile PR #26 (#25) with origin/main (e428cfe / PR #148 README update)",
-      "input_digest": "sha256:df69a52526c202c202b573e612505c85dd0fc9970c6b701a6e85a15f11c3064e"
-    },
-    {
-      "id": "local-team-sharing-main-e428cfe-reviews",
-      "summary": "Bind canonical living spec reviews against origin/main (e428cfe) for #25",
-      "input_digest": "sha256:bf7668183300da176d2499fe896af162c1e555da5def9b58fe570962efe6f790",
-      "proof_refs": [
-        "web/morphogenesis/local_team_sharing.test.mjs",
-        "web/morphogenesis/renderer_bfcache.test.mjs",
-        "web/morphogenesis/workspace_observer_access_58_23.test.mjs",
-        "web/morphogenesis/workspace_webgl_fallback.test.mjs"
-      ]
-    },
-    {
-      "id": "local-team-sharing-main-2bcc39e-reconcile",
-      "summary": "Reconcile PR #26 (#25) with origin/main (2bcc39e / PR #149 Pro convergence)",
-      "input_digest": "sha256:b567a9862890784388a7ed50e76d6ca9f5e1d2f2f07adf30621596a8a5824172"
-    },
-    {
-      "id": "local-team-sharing-main-2bcc39e-reviews",
-      "summary": "Bind canonical living spec reviews against origin/main (2bcc39e) for #25",
-      "input_digest": "sha256:6a25597773ef873f976d3429e82573ce4dba754b4d9430e3ad57cc381f2365b2",
-      "proof_refs": [
-        "web/morphogenesis/local_team_sharing.test.mjs",
-        "web/morphogenesis/renderer_bfcache.test.mjs",
-        "web/morphogenesis/workspace_observer_access_58_23.test.mjs",
-        "web/morphogenesis/workspace_webgl_fallback.test.mjs"
-      ]
+      "id": "pro-funnel-desktop-implementation",
+      "summary": "Unify desktop GitHub cloudaccount entitlement/billing/init-backend, add purchase-first focus-preserving live USD Settings Pro planner with promo suppression, scrub /signup/ fallbacks and jargon, refresh docs and living specs.",
+      "input_digest": "sha256:240836c0784769433841c0711d54b29502ccd1d5ffdcab2033a32eef8ad86f19"
     }
   ],
   "intents": {
-    "intent:change_01MA4GD421PAAATFYQTAKSNDA7": {
+    "intent:change_01MAN5R3K1S3586PC8T7F14116": {
       "acceptance_criteria": [],
       "assumptions": [],
       "boundaries": [
         "Current claimed task and isolated work branch"
       ],
       "constraints": [
-        "web/morphogenesis/local_team_sharing.test.mjs",
-        "web/morphogenesis/renderer.js",
-        "web/morphogenesis/superstructure_controller.js",
-        "web/morphogenesis/workspace.css"
+        "root"
       ],
       "created_sequence": 1,
-      "id": "intent:change_01MA4GD421PAAATFYQTAKSNDA7",
+      "id": "intent:change_01MAN5R3K1S3586PC8T7F14116",
       "instruction_origin": {
         "source_ref": "caller:unverified"
       },
       "out_of_scope": [],
       "proof_requirements": [],
-      "raw_intent": "Reconcile local workspace team sharing disclosure\n\nPort the reviewed offline explanation and gated link to the accepted client, then verify local workspace behavior.",
-      "refined_intent": "Reconcile local workspace team sharing disclosure\n\nPort the reviewed offline explanation and gated link to the accepted client, then verify local workspace behavior.",
+      "raw_intent": "Optimize Darkmatter Pro commercial funnel in desktop client for purchase-first checkout, auth unification, and zero-jargon UX",
+      "refined_intent": "Optimize Darkmatter Pro commercial funnel in desktop client for purchase-first checkout, auth unification, and zero-jargon UX",
       "status": "refined",
       "updated_sequence": 3
     }
@@ -325,86 +144,43 @@
   "sections": {
     "plan": {
       "constraints": {
-        "file_touch_budget": 17,
+        "file_touch_budget": null,
         "forbidden_paths": []
       },
       "deferred_questions": [],
       "human_questions": [],
-      "intent": "Keep personal work free and explain paid access to the team hosted workspace from the optional local disclosure. Preserve accepted local Settings, navigation, and voice behavior. Before offering the fixed public action, check the local network policy and keep the offline sample available in restricted or unavailable states. Keep the existing draft under its destination qualification hold.",
+      "intent": "Optimize Darkmatter Pro commercial funnel in desktop client for purchase-first checkout, auth unification, and zero-jargon UX",
       "phases": [],
       "proof_hooks": [
-        "decapod validate",
-        "node --test web/morphogenesis/local_team_sharing.test.mjs web/morphogenesis/workspace_webgl_fallback.test.mjs"
+        "decapod validate"
       ],
       "schema_version": "1.1.0",
-      "spec_reviews": [
-        {
-          "disposition": "updated",
-          "path": ".decapod/managed/specs/ARCHITECTURE.md",
-          "reason": "Preserved #149 Pro activation continuity alongside #25 local workspace sharing architecture and single-trigger lifecycle.",
-          "reviewed_code_fingerprint": "81107fdb2803647a629ae06e7d513b63a393378b23a1aaf117b4d667c40d86d9",
-          "reviewed_diff_fingerprint": "75bb700930aa64461bf4d172b51e8291cb4c6dcc490dd3b9cc036def9d073145",
-          "spec_material_hash": "e74fc0877890237a10b5fa588f323db885b7534c4518c5fc7d3e43be371b8026"
-        },
-        {
-          "disposition": "updated",
-          "path": ".decapod/managed/specs/INTERFACES.md",
-          "reason": "Preserved #149 Pro interfaces alongside #25 local team sharing disclosure, banner, and host menu composition.",
-          "reviewed_code_fingerprint": "81107fdb2803647a629ae06e7d513b63a393378b23a1aaf117b4d667c40d86d9",
-          "reviewed_diff_fingerprint": "75bb700930aa64461bf4d172b51e8291cb4c6dcc490dd3b9cc036def9d073145",
-          "spec_material_hash": "8cd31c510e4fd9c867446deb876a1d5947bf687dede67b3315861d65d4c6f92b"
-        },
-        {
-          "disposition": "unchanged_with_reason",
-          "path": ".decapod/managed/specs/OPERATIONS.md",
-          "reason": "Operational contracts unchanged; #25 local binary and live destination independently verified.",
-          "reviewed_code_fingerprint": "81107fdb2803647a629ae06e7d513b63a393378b23a1aaf117b4d667c40d86d9",
-          "reviewed_diff_fingerprint": "75bb700930aa64461bf4d172b51e8291cb4c6dcc490dd3b9cc036def9d073145",
-          "spec_material_hash": "6f89d684a8d3b192c65c7376a33952dc5dd98ccbfd697699187007c2483e0203"
-        },
-        {
-          "disposition": "unchanged_with_reason",
-          "path": ".decapod/managed/specs/SECURITY.md",
-          "reason": "Security boundaries unchanged after #149 merge alongside #25 loopback policy gating and feature-only URL.",
-          "reviewed_code_fingerprint": "81107fdb2803647a629ae06e7d513b63a393378b23a1aaf117b4d667c40d86d9",
-          "reviewed_diff_fingerprint": "75bb700930aa64461bf4d172b51e8291cb4c6dcc490dd3b9cc036def9d073145",
-          "spec_material_hash": "16c3cf5fa15691ef253119bfbebd057a87b2cf48b2a19ca9b4bfb43f43fbf7e8"
-        }
-      ],
       "state": "APPROVED",
       "stop_conditions": [],
-      "title": "Reconcile local workspace team sharing disclosure",
+      "title": "Optimize Darkmatter Pro commercial funnel in desktop client for purchase-first checkout, auth unification, and zero-jargon UX",
       "todo_ids": [
-        "cicd_01ma4gbveg0m8209"
+        "cicd_01man5q16jwsx27w"
       ],
       "unknowns": [],
       "unresolved_contradictions": [],
-      "updated_at": "1798153796Z"
+      "updated_at": "1798154909Z"
     },
     "trajectory": {
       "active_boundaries": [
         "Current claimed task and isolated work branch"
       ],
-      "artifact_hash": "sha256:9624ea87a708d7a35ed38219e86cb84f3f439324b029134c8bbc4b12a55e1f00",
+      "artifact_hash": "sha256:2758a5aa4a7b27853785c85850fdae68c09c51bb10211616b72ab57a07560b34",
       "checks": [
         {
-          "name": "combined-focused-node",
+          "name": "darkmatter-ui-test",
           "status": "passed"
         },
         {
-          "name": "combined-settings-and-sharing",
+          "name": "go-test",
           "status": "passed"
         },
         {
-          "name": "public-feature-receiver",
-          "status": "failed"
-        },
-        {
-          "name": "sharing-network-policy-focused",
-          "status": "passed"
-        },
-        {
-          "name": "ui-test",
+          "name": "morphogenesis-ui-test",
           "status": "passed"
         }
       ],
@@ -413,70 +189,58 @@
         "events": [
           {
             "event_id": "event:2",
-            "intent_id": "intent:change_01MA4GD421PAAATFYQTAKSNDA7",
+            "intent_id": "intent:change_01MAN5R3K1S3586PC8T7F14116",
             "kind": "created",
             "sequence": 2
           },
           {
             "event_id": "event:3",
-            "intent_id": "intent:change_01MA4GD421PAAATFYQTAKSNDA7",
+            "intent_id": "intent:change_01MAN5R3K1S3586PC8T7F14116",
             "kind": "refined",
             "sequence": 3
           },
           {
-            "detail": "trajectory:branch_01MA4GD45P6WC2CB20SPZCJ9WQ",
+            "detail": "trajectory:branch_01MAN5R3QJJ4V46YTJT1WWQS85",
             "event_id": "event:4",
-            "intent_id": "intent:change_01MA4GD421PAAATFYQTAKSNDA7",
+            "intent_id": "intent:change_01MAN5R3K1S3586PC8T7F14116",
             "kind": "trajectory_step_recorded",
             "sequence": 4
           },
           {
-            "detail": "trajectory:branch_01MA4GD45P6WC2CB20SPZCJ9WQ",
+            "detail": "trajectory:branch_01MAN5R3QJJ4V46YTJT1WWQS85",
             "event_id": "event:5",
-            "intent_id": "intent:change_01MA4GD421PAAATFYQTAKSNDA7",
+            "intent_id": "intent:change_01MAN5R3K1S3586PC8T7F14116",
             "kind": "trajectory_step_recorded",
             "sequence": 5
-          },
-          {
-            "detail": "trajectory:branch_01MA4GD45P6WC2CB20SPZCJ9WQ",
-            "event_id": "event:6",
-            "intent_id": "intent:change_01MA4GD421PAAATFYQTAKSNDA7",
-            "kind": "trajectory_step_recorded",
-            "sequence": 6
-          },
-          {
-            "detail": "trajectory:branch_01MA4GD45P6WC2CB20SPZCJ9WQ",
-            "event_id": "event:7",
-            "intent_id": "intent:change_01MA4GD421PAAATFYQTAKSNDA7",
-            "kind": "trajectory_step_recorded",
-            "sequence": 7
           }
         ],
         "knowledge_candidates": [],
-        "next_sequence": 7,
+        "next_sequence": 5,
         "schema_version": "1.1.0",
         "trajectories": {
-          "branch_01MA4GD45P6WC2CB20SPZCJ9WQ": {
+          "branch_01MAN5R3QJJ4V46YTJT1WWQS85": {
             "evidence_only": true,
-            "id": "branch_01MA4GD45P6WC2CB20SPZCJ9WQ",
-            "intent_id": "intent:change_01MA4GD421PAAATFYQTAKSNDA7",
+            "id": "branch_01MAN5R3QJJ4V46YTJT1WWQS85",
+            "intent_id": "intent:change_01MAN5R3K1S3586PC8T7F14116",
             "steps": [
               {
                 "action": "trajectory.record",
                 "custody_event_id": "event:4",
                 "observations": [
-                  "web/morphogenesis/workspace.css",
+                  "internal/server/cloud_connect.go",
+                  "internal/server/cloud_account_handlers.go",
+                  "internal/cloudaccount/account.go",
+                  "internal/server/server.go",
+                  "cmd/darkmatter/main.go",
                   "web/morphogenesis/workspace_shell.js",
-                  "sha256:a17f2c695f40d2c42afffb6d0d585ce2ba77e223441901c7a67c8a73a5ab7ae0"
+                  "web/darkmatter-ui.js",
+                  "web/darkmatter-ui.test.mjs",
+                  "docs/teams-and-darkmatter-pro.md",
+                  "docs/first-investigation.md"
                 ],
-                "proof_refs": [
-                  "public-feature-receiver"
-                ],
+                "proof_refs": [],
                 "scope": [
-                  "web/morphogenesis/local_team_sharing.test.mjs",
-                  "web/morphogenesis/renderer.js",
-                  "web/morphogenesis/superstructure_controller.js",
-                  "web/morphogenesis/workspace.css"
+                  "root"
                 ],
                 "sequence": 4,
                 "validation_findings": []
@@ -485,75 +249,40 @@
                 "action": "trajectory.record",
                 "custody_event_id": "event:5",
                 "observations": [
-                  "web/morphogenesis/workspace.css",
-                  "web/morphogenesis/renderer.js",
-                  "web/morphogenesis/local_team_sharing.test.mjs",
-                  ".decapod/managed/specs/INTERFACES.md"
-                ],
-                "proof_refs": [
-                  "sharing-network-policy-focused"
-                ],
-                "scope": [
-                  "web/morphogenesis/local_team_sharing.test.mjs",
-                  "web/morphogenesis/renderer.js",
-                  "web/morphogenesis/superstructure_controller.js",
-                  "web/morphogenesis/workspace.css"
-                ],
-                "sequence": 5,
-                "validation_findings": []
-              },
-              {
-                "action": "trajectory.record",
-                "custody_event_id": "event:6",
-                "observations": [
-                  "sha256:cacf1ba91d21317a646f57b57bc36f3f9c56b98bebb1a1dfd90a8de134c82f8e",
-                  "sha256:ba79daaa6bcb07946736bd1d68e18fb283844cfd64f6d389c5e11be6deb0c392"
-                ],
-                "proof_refs": [
-                  "combined-settings-and-sharing",
-                  "combined-focused-node"
-                ],
-                "scope": [
-                  "web/morphogenesis/local_team_sharing.test.mjs",
-                  "web/morphogenesis/renderer.js",
-                  "web/morphogenesis/superstructure_controller.js",
-                  "web/morphogenesis/workspace.css"
-                ],
-                "sequence": 6,
-                "validation_findings": []
-              },
-              {
-                "action": "trajectory.record",
-                "custody_event_id": "event:7",
-                "observations": [
-                  "web/morphogenesis/local_http_adapter.js",
-                  "web/morphogenesis/renderer.js",
-                  "web/morphogenesis/superstructure_controller.js",
+                  "cmd/darkmatter/main.go",
+                  "internal/cloudaccount/account.go",
+                  "internal/cloudaccount/account_test.go",
+                  "internal/server/cloud_connect.go",
+                  "internal/server/cloud_connect_test.go",
+                  "internal/server/cloud_account_handlers.go",
+                  "internal/server/codebase_handlers_test.go",
+                  "internal/server/security_hardening_test.go",
+                  "internal/server/server.go",
                   "web/morphogenesis/workspace_shell.js",
                   "web/morphogenesis/workspace.css",
-                  "web/morphogenesis/workspace_webgl_fallback.test.mjs",
-                  "web/morphogenesis/workspace_observer_access_58_23.test.mjs",
-                  "web/morphogenesis/renderer_bfcache.test.mjs",
-                  "web/morphogenesis/renderer.js",
-                  "web/morphogenesis/superstructure_controller.js",
-                  "web/morphogenesis/workspace_shell.js",
-                  "web/morphogenesis/workspace.css",
-                  "web/morphogenesis/local_team_sharing.test.mjs",
-                  "web/morphogenesis/workspace_webgl_fallback.test.mjs",
+                  "web/morphogenesis/workspace_pro_funnel.test.mjs",
+                  "web/darkmatter-ui.js",
+                  "web/darkmatter-ui.test.mjs",
+                  "docs/teams-and-darkmatter-pro.md",
+                  "docs/first-investigation.md",
+                  "docs/architecture.md",
                   ".decapod/managed/specs/INTENT.md",
                   ".decapod/managed/specs/ARCHITECTURE.md",
-                  ".decapod/managed/specs/INTERFACES.md"
+                  ".decapod/managed/specs/INTERFACES.md",
+                  ".decapod/managed/specs/SECURITY.md",
+                  "go test -p=1 -count=1 ./...: 29/29 packages passed (exit 0)",
+                  "node --test web/morphogenesis/*.test.mjs: 306/306 passed (exit 0)",
+                  "node --test web/darkmatter-ui.test.mjs: 423/423 passed (exit 0)"
                 ],
                 "proof_refs": [
-                  "ui-test"
+                  "go-test",
+                  "morphogenesis-ui-test",
+                  "darkmatter-ui-test"
                 ],
                 "scope": [
-                  "web/morphogenesis/local_team_sharing.test.mjs",
-                  "web/morphogenesis/renderer.js",
-                  "web/morphogenesis/superstructure_controller.js",
-                  "web/morphogenesis/workspace.css"
+                  "root"
                 ],
-                "sequence": 7,
+                "sequence": 5,
                 "validation_findings": []
               }
             ]
@@ -563,46 +292,56 @@
       "declared_commands": [],
       "destination": "pull request",
       "evidence": [
-        "sha256:a17f2c695f40d2c42afffb6d0d585ce2ba77e223441901c7a67c8a73a5ab7ae0",
-        "sha256:ba79daaa6bcb07946736bd1d68e18fb283844cfd64f6d389c5e11be6deb0c392",
-        "sha256:cacf1ba91d21317a646f57b57bc36f3f9c56b98bebb1a1dfd90a8de134c82f8e"
+        "go test -p=1 -count=1 ./...: 29/29 packages passed (exit 0)",
+        "node --test web/darkmatter-ui.test.mjs: 423/423 passed (exit 0)",
+        "node --test web/morphogenesis/*.test.mjs: 306/306 passed (exit 0)"
       ],
       "inspected_files": [
-        "web/morphogenesis/local_http_adapter.js",
-        "web/morphogenesis/renderer.js",
-        "web/morphogenesis/renderer_bfcache.test.mjs",
-        "web/morphogenesis/superstructure_controller.js",
-        "web/morphogenesis/workspace.css",
-        "web/morphogenesis/workspace_observer_access_58_23.test.mjs",
-        "web/morphogenesis/workspace_shell.js",
-        "web/morphogenesis/workspace_webgl_fallback.test.mjs"
+        "cmd/darkmatter/main.go",
+        "docs/first-investigation.md",
+        "docs/teams-and-darkmatter-pro.md",
+        "internal/cloudaccount/account.go",
+        "internal/server/cloud_account_handlers.go",
+        "internal/server/cloud_connect.go",
+        "internal/server/server.go",
+        "web/darkmatter-ui.js",
+        "web/darkmatter-ui.test.mjs",
+        "web/morphogenesis/workspace_shell.js"
       ],
-      "intent_id": "intent:change_01MA4GD421PAAATFYQTAKSNDA7",
+      "intent_id": "intent:change_01MAN5R3K1S3586PC8T7F14116",
       "modified_files": [
         ".decapod/managed/specs/ARCHITECTURE.md",
         ".decapod/managed/specs/INTENT.md",
         ".decapod/managed/specs/INTERFACES.md",
-        "web/morphogenesis/local_team_sharing.test.mjs",
-        "web/morphogenesis/renderer.js",
-        "web/morphogenesis/superstructure_controller.js",
+        ".decapod/managed/specs/SECURITY.md",
+        "cmd/darkmatter/main.go",
+        "docs/architecture.md",
+        "docs/first-investigation.md",
+        "docs/teams-and-darkmatter-pro.md",
+        "internal/cloudaccount/account.go",
+        "internal/cloudaccount/account_test.go",
+        "internal/server/cloud_account_handlers.go",
+        "internal/server/cloud_connect.go",
+        "internal/server/cloud_connect_test.go",
+        "internal/server/codebase_handlers_test.go",
+        "internal/server/security_hardening_test.go",
+        "internal/server/server.go",
+        "web/darkmatter-ui.js",
+        "web/darkmatter-ui.test.mjs",
         "web/morphogenesis/workspace.css",
-        "web/morphogenesis/workspace_shell.js",
-        "web/morphogenesis/workspace_webgl_fallback.test.mjs"
+        "web/morphogenesis/workspace_pro_funnel.test.mjs",
+        "web/morphogenesis/workspace_shell.js"
       ],
       "next_transitions": [
-        "Reconcile accepted Settings and navigation, then validate the updated draft candidate",
         "Refine plan and declare falsifiable checks"
       ],
       "repo_scope": [
-        "web/morphogenesis/local_team_sharing.test.mjs",
-        "web/morphogenesis/renderer.js",
-        "web/morphogenesis/superstructure_controller.js",
-        "web/morphogenesis/workspace.css"
+        "root"
       ],
-      "run_id": "branch_01MA4GD45P6WC2CB20SPZCJ9WQ",
+      "run_id": "branch_01MAN5R3QJJ4V46YTJT1WWQS85",
       "schema_version": "1.1.0",
       "shortcut_risk_signals": [],
-      "task_id": "cicd_01ma4gbveg0m8209",
+      "task_id": "cicd_01man5q16jwsx27w",
       "tool_calls": [],
       "unresolved_assumptions": []
     }

@@ -10,7 +10,7 @@ All examples below use Darkmatter's built-in public fixtures (`Observatory Core 
 
 Choose either entry point:
 
-- **In your browser:** Open [decapodlabs.ai/darkmatter/](https://decapodlabs.ai/darkmatter/) (no sign-in required). The signed-out preview loads the **Preview · Reference Architecture (Non-Customer)** dataset, starting with **Observatory Core (Preview)** (`12` modules, `18` links, and one circular dependency) alongside **Telemetry Mesh (Preview)**.
+- **In your browser:** Open [decapodlabs.ai/darkmatter/](https://decapodlabs.ai/darkmatter/) (no sign-in required). The signed-out browser preview opens an interactive public open-source preview (**`uber-go/ratelimit` `v0.3.1`**, plus switchable public open-source previews), alongside the embedded **Preview · Reference Architecture (Non-Customer)** dataset (**Observatory Core (Preview)** with `12` modules, `18` links, and one circular dependency, and **Telemetry Mesh (Preview)**) referenced in the step-by-step walkthrough below.
 - **Locally with the Mac app or CLI:** Launch the built-in deterministic fixture:
   ```bash
   darkmatter --fixture
