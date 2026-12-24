@@ -206,6 +206,17 @@
       "id": "local-team-sharing-main-c298a0f-reconcile",
       "summary": "Reconcile PR #26 (#25) with origin/main (c298a0f): compact local workspace banner, contextual governance actions, offline zero-network two-engineer example, #58 Observer and shared-workspace suppression, and BFCache lifecycle integration",
       "input_digest": "sha256:d9e3c019e82a9ffb179f919b8c122848568cf80eb4fb2519405c2588a8324b97"
+    },
+    {
+      "id": "local-team-sharing-main-c298a0f-reviews",
+      "summary": "Bind canonical living spec reviews and trajectory evidence for reconciled PR #26 (#25) against origin/main (c298a0f)",
+      "input_digest": "sha256:fa3254dc52e7ffbb6ae9faabc4777d80ad2dc5f771248b22cc53c36f4970b211",
+      "proof_refs": [
+        "web/morphogenesis/local_team_sharing.test.mjs",
+        "web/morphogenesis/renderer_bfcache.test.mjs",
+        "web/morphogenesis/workspace_observer_access_58_23.test.mjs",
+        "web/morphogenesis/workspace_webgl_fallback.test.mjs"
+      ]
     }
   ],
   "intents": {
@@ -253,34 +264,34 @@
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/ARCHITECTURE.md",
-          "reason": "The local-only sharing callback retains approved Settings, navigation, updater and tracked context boundaries.",
-          "reviewed_code_fingerprint": "9e970bfb489471e49e42d71f5f1a05508ca59299796278db3294750170604802",
-          "reviewed_diff_fingerprint": "a9447c18ef33bc77133232c819082614038e04a79784cc4ece4d65d5fbe336d4",
-          "spec_material_hash": "e58c8a8ef7b7f9e08ecaebd8cbf56d6ec40b7e1e1b8a94951790ae70de9cb5b2"
+          "reason": "Document createLocalTeamSharing integration into createDesktopSuperstructureLifecycle, evaluateLocalTeamSharingBanner and contextual governance sharing controls in workspace_shell.js, loopback policy gating, offline zero-network behavior, and narrow-screen/reduced-motion styling.",
+          "reviewed_code_fingerprint": "86ea0ad7ca3323aab158f6cfebfee01f7de4912c56b1635a4ed088b8c96ffcab",
+          "reviewed_diff_fingerprint": "d3527d4e4090ee22cfeb5a39fda8b6a01b20ed89ec0c1cd7e9b46a37fc4009f5",
+          "spec_material_hash": "2361b2a2fd74297eeac15385d2a00fb9670559d0cb9f3b9165a8cbe80b016371"
         },
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/INTERFACES.md",
-          "reason": "The sharing control stays optional and policy-gated, and the accepted Source and tracked context interactions remain available.",
-          "reviewed_code_fingerprint": "9e970bfb489471e49e42d71f5f1a05508ca59299796278db3294750170604802",
-          "reviewed_diff_fingerprint": "a9447c18ef33bc77133232c819082614038e04a79784cc4ece4d65d5fbe336d4",
-          "spec_material_hash": "73d6741c6f06e2fa12e0eaa675ba00ff27f565367e62ad34e8201561033e1571"
+          "reason": "Document getTeamSharingInformationURL fixed feature-only URL, createLocalTeamSharing API, evaluateLocalTeamSharingBanner, mountWorkspace onLocalTeamSharing option, host menu composition, and local_team_sharing.test.mjs coverage.",
+          "reviewed_code_fingerprint": "86ea0ad7ca3323aab158f6cfebfee01f7de4912c56b1635a4ed088b8c96ffcab",
+          "reviewed_diff_fingerprint": "d3527d4e4090ee22cfeb5a39fda8b6a01b20ed89ec0c1cd7e9b46a37fc4009f5",
+          "spec_material_hash": "00177aa9ea0d2402f7771760fdec57808fc37447f9e4496d0af75d28813ca643"
         },
         {
           "disposition": "unchanged_with_reason",
           "path": ".decapod/managed/specs/OPERATIONS.md",
-          "reason": "The accepted proof, update and restart wiring remain in place. Release still requires verification of the live destination.",
-          "reviewed_code_fingerprint": "9e970bfb489471e49e42d71f5f1a05508ca59299796278db3294750170604802",
-          "reviewed_diff_fingerprint": "a9447c18ef33bc77133232c819082614038e04a79784cc4ece4d65d5fbe336d4",
-          "spec_material_hash": "7e323c18717ca73ac31abb269d31dde138c465c64308ee2523120db8dd9c5e4c"
+          "reason": "Build, packaging, update, and proof operations are unchanged by the local workspace sharing disclosure; live destination verification is performed separately.",
+          "reviewed_code_fingerprint": "86ea0ad7ca3323aab158f6cfebfee01f7de4912c56b1635a4ed088b8c96ffcab",
+          "reviewed_diff_fingerprint": "d3527d4e4090ee22cfeb5a39fda8b6a01b20ed89ec0c1cd7e9b46a37fc4009f5",
+          "spec_material_hash": "df81dae655d19662bc02b6dc04109dd80dd7d1f8f55b3f0601e3bd620c52a093"
         },
         {
           "disposition": "unchanged_with_reason",
           "path": ".decapod/managed/specs/SECURITY.md",
-          "reason": "The fixed web handoff conveys no project or identity state. Local policy gates navigation, and the accepted tracked context path retains its own authorization.",
-          "reviewed_code_fingerprint": "9e970bfb489471e49e42d71f5f1a05508ca59299796278db3294750170604802",
-          "reviewed_diff_fingerprint": "a9447c18ef33bc77133232c819082614038e04a79784cc4ece4d65d5fbe336d4",
-          "spec_material_hash": "7dc61dc96a51fb40960b17c8494ae4f9f085d62865d7c8d8f19d3f7c7d3e5ce4"
+          "reason": "Existing loopback, air-gap, CSP, noopener/noreferrer, and zero-exfiltration boundaries remain intact; the outbound link carries only the fixed #feature=team-sharing fragment with zero repository, path, account, token, or task data.",
+          "reviewed_code_fingerprint": "86ea0ad7ca3323aab158f6cfebfee01f7de4912c56b1635a4ed088b8c96ffcab",
+          "reviewed_diff_fingerprint": "d3527d4e4090ee22cfeb5a39fda8b6a01b20ed89ec0c1cd7e9b46a37fc4009f5",
+          "spec_material_hash": "3f91528eba11494eb37696b9be10b123622056bf688d08335a5b2f007785ccf0"
         }
       ],
       "state": "APPROVED",
@@ -291,13 +302,13 @@
       ],
       "unknowns": [],
       "unresolved_contradictions": [],
-      "updated_at": "1797614732Z"
+      "updated_at": "1798148424Z"
     },
     "trajectory": {
       "active_boundaries": [
         "Current claimed task and isolated work branch"
       ],
-      "artifact_hash": "sha256:dc539f7fd6fcfc3e5cdedd88153a969013f98653e734da17e248144cfc875c08",
+      "artifact_hash": "sha256:9624ea87a708d7a35ed38219e86cb84f3f439324b029134c8bbc4b12a55e1f00",
       "checks": [
         {
           "name": "combined-focused-node",
@@ -313,6 +324,10 @@
         },
         {
           "name": "sharing-network-policy-focused",
+          "status": "passed"
+        },
+        {
+          "name": "ui-test",
           "status": "passed"
         }
       ],
@@ -351,10 +366,17 @@
             "intent_id": "intent:change_01MA4GD421PAAATFYQTAKSNDA7",
             "kind": "trajectory_step_recorded",
             "sequence": 6
+          },
+          {
+            "detail": "trajectory:branch_01MA4GD45P6WC2CB20SPZCJ9WQ",
+            "event_id": "event:7",
+            "intent_id": "intent:change_01MA4GD421PAAATFYQTAKSNDA7",
+            "kind": "trajectory_step_recorded",
+            "sequence": 7
           }
         ],
         "knowledge_candidates": [],
-        "next_sequence": 6,
+        "next_sequence": 7,
         "schema_version": "1.1.0",
         "trajectories": {
           "branch_01MA4GD45P6WC2CB20SPZCJ9WQ": {
@@ -422,6 +444,40 @@
                 ],
                 "sequence": 6,
                 "validation_findings": []
+              },
+              {
+                "action": "trajectory.record",
+                "custody_event_id": "event:7",
+                "observations": [
+                  "web/morphogenesis/local_http_adapter.js",
+                  "web/morphogenesis/renderer.js",
+                  "web/morphogenesis/superstructure_controller.js",
+                  "web/morphogenesis/workspace_shell.js",
+                  "web/morphogenesis/workspace.css",
+                  "web/morphogenesis/workspace_webgl_fallback.test.mjs",
+                  "web/morphogenesis/workspace_observer_access_58_23.test.mjs",
+                  "web/morphogenesis/renderer_bfcache.test.mjs",
+                  "web/morphogenesis/renderer.js",
+                  "web/morphogenesis/superstructure_controller.js",
+                  "web/morphogenesis/workspace_shell.js",
+                  "web/morphogenesis/workspace.css",
+                  "web/morphogenesis/local_team_sharing.test.mjs",
+                  "web/morphogenesis/workspace_webgl_fallback.test.mjs",
+                  ".decapod/managed/specs/INTENT.md",
+                  ".decapod/managed/specs/ARCHITECTURE.md",
+                  ".decapod/managed/specs/INTERFACES.md"
+                ],
+                "proof_refs": [
+                  "ui-test"
+                ],
+                "scope": [
+                  "web/morphogenesis/local_team_sharing.test.mjs",
+                  "web/morphogenesis/renderer.js",
+                  "web/morphogenesis/superstructure_controller.js",
+                  "web/morphogenesis/workspace.css"
+                ],
+                "sequence": 7,
+                "validation_findings": []
               }
             ]
           }
@@ -435,15 +491,26 @@
         "sha256:cacf1ba91d21317a646f57b57bc36f3f9c56b98bebb1a1dfd90a8de134c82f8e"
       ],
       "inspected_files": [
+        "web/morphogenesis/local_http_adapter.js",
+        "web/morphogenesis/renderer.js",
+        "web/morphogenesis/renderer_bfcache.test.mjs",
+        "web/morphogenesis/superstructure_controller.js",
         "web/morphogenesis/workspace.css",
-        "web/morphogenesis/workspace_shell.js"
+        "web/morphogenesis/workspace_observer_access_58_23.test.mjs",
+        "web/morphogenesis/workspace_shell.js",
+        "web/morphogenesis/workspace_webgl_fallback.test.mjs"
       ],
       "intent_id": "intent:change_01MA4GD421PAAATFYQTAKSNDA7",
       "modified_files": [
+        ".decapod/managed/specs/ARCHITECTURE.md",
+        ".decapod/managed/specs/INTENT.md",
         ".decapod/managed/specs/INTERFACES.md",
         "web/morphogenesis/local_team_sharing.test.mjs",
         "web/morphogenesis/renderer.js",
-        "web/morphogenesis/workspace.css"
+        "web/morphogenesis/superstructure_controller.js",
+        "web/morphogenesis/workspace.css",
+        "web/morphogenesis/workspace_shell.js",
+        "web/morphogenesis/workspace_webgl_fallback.test.mjs"
       ],
       "next_transitions": [
         "Reconcile accepted Settings and navigation, then validate the updated draft candidate",
