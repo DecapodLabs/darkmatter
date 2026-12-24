@@ -80,6 +80,11 @@
       "id": "cp_wave2_3_7",
       "summary": "Wave 2 (#3, #7): visible-control Lantern Audio keyboard/touch replay, exact-candidate spatial + workstation qualification, docs, and living specs",
       "input_digest": "sha256:1ecf27501179f87f72980e3c9e424f35df3329157dea7144c652ddde02f27bed"
+    },
+    {
+      "id": "cp_wave2_mesh3d_fix",
+      "summary": "Fix ReferenceError: anchorPosBySid in workspace_mesh3d.js renderHud caught by live CDP replay",
+      "input_digest": "sha256:ce7fb6dabca5d5f66cb1617c21f4c99a3510bb80c90d97702287ae44b5265e1e"
     }
   ],
   "intents": {
@@ -289,33 +294,33 @@
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/ARCHITECTURE.md",
-          "reason": "Documented exact-candidate asset binding, zero-npm Chrome CDP + Playwright dual replay, and live native workstation candidate verification for #3 and #7.",
-          "reviewed_code_fingerprint": "00c724abf4ea2309c05b0498560c2f1a0472dc5d8f50217047e7fe44b6c314d4",
-          "reviewed_diff_fingerprint": "23af22ecbc9f62b982e42456a6014e80f67bfb8384f6b5a5b6731c799accb5ed",
-          "spec_material_hash": "34d65138da62732d570670492ba8f139ecc913e9446c7c69cb631feb62f36512"
+          "reason": "Recorded lazy getAnchorPosBySid scoping fix in web/morphogenesis/workspace_mesh3d.js renderHud caught by live Chrome CDP replay.",
+          "reviewed_code_fingerprint": "553b6db8af69d4eb4bf43d0757dca87c90f9545721a10c5399d8f39573779a7f",
+          "reviewed_diff_fingerprint": "0f57f7bad1cef52824d484e2f33c696f961cbe08766b6be6a4ea8c26885e4aeb",
+          "spec_material_hash": "d1bc3622a611d3ccc46348a05e61133c5562562d26ac1951f197c8726a9a8fed"
         },
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/INTERFACES.md",
-          "reason": "Documented darkmatter.spatial_qualification.v1 schema, exported verification helpers, CLI flags, and browser.mjs keyboard/touch/changed-line contracts for #3 and #7.",
-          "reviewed_code_fingerprint": "00c724abf4ea2309c05b0498560c2f1a0472dc5d8f50217047e7fe44b6c314d4",
-          "reviewed_diff_fingerprint": "23af22ecbc9f62b982e42456a6014e80f67bfb8384f6b5a5b6731c799accb5ed",
+          "reason": "Confirmed INTERFACES.md bindings remain current after workspace_mesh3d.js scoping fix.",
+          "reviewed_code_fingerprint": "553b6db8af69d4eb4bf43d0757dca87c90f9545721a10c5399d8f39573779a7f",
+          "reviewed_diff_fingerprint": "0f57f7bad1cef52824d484e2f33c696f961cbe08766b6be6a4ea8c26885e4aeb",
           "spec_material_hash": "1d4c264764073f6223573553abdc7be3a93d8573a65b3eb17e06a913e26af982"
         },
         {
           "disposition": "unchanged_with_reason",
           "path": ".decapod/managed/specs/OPERATIONS.md",
-          "reason": "Wave 2 adds synthetic test/qualification harnesses under tests/engineering/ and user docs without changing production deployment or runtime operations.",
-          "reviewed_code_fingerprint": "00c724abf4ea2309c05b0498560c2f1a0472dc5d8f50217047e7fe44b6c314d4",
-          "reviewed_diff_fingerprint": "23af22ecbc9f62b982e42456a6014e80f67bfb8384f6b5a5b6731c799accb5ed",
+          "reason": "Operations unaffected by renderHud scoping bugfix.",
+          "reviewed_code_fingerprint": "553b6db8af69d4eb4bf43d0757dca87c90f9545721a10c5399d8f39573779a7f",
+          "reviewed_diff_fingerprint": "0f57f7bad1cef52824d484e2f33c696f961cbe08766b6be6a4ea8c26885e4aeb",
           "spec_material_hash": "df81dae655d19662bc02b6dc04109dd80dd7d1f8f55b3f0601e3bd620c52a093"
         },
         {
           "disposition": "unchanged_with_reason",
           "path": ".decapod/managed/specs/SECURITY.md",
-          "reason": "Wave 2 verifies existing read-only, token, and zero-secret boundaries via synthetic tests and rejects leaked paths/tokens in public qualification reports without modifying runtime security policy.",
-          "reviewed_code_fingerprint": "00c724abf4ea2309c05b0498560c2f1a0472dc5d8f50217047e7fe44b6c314d4",
-          "reviewed_diff_fingerprint": "23af22ecbc9f62b982e42456a6014e80f67bfb8384f6b5a5b6731c799accb5ed",
+          "reason": "Security boundaries unaffected by renderHud scoping bugfix.",
+          "reviewed_code_fingerprint": "553b6db8af69d4eb4bf43d0757dca87c90f9545721a10c5399d8f39573779a7f",
+          "reviewed_diff_fingerprint": "0f57f7bad1cef52824d484e2f33c696f961cbe08766b6be6a4ea8c26885e4aeb",
           "spec_material_hash": "3f91528eba11494eb37696b9be10b123622056bf688d08335a5b2f007785ccf0"
         }
       ],
@@ -327,13 +332,13 @@
       ],
       "unknowns": [],
       "unresolved_contradictions": [],
-      "updated_at": "1798145083Z"
+      "updated_at": "1798145227Z"
     },
     "trajectory": {
       "active_boundaries": [
         "Isolated worktree only; synthetic fixtures only; zero modification to runtime product code or open peer PRs #26/#34; pause before merge."
       ],
-      "artifact_hash": "sha256:b810b0c2671e0cf470ca5f8aafbd7836676b7fbec8dc2ca534ecac1949194ce8",
+      "artifact_hash": "sha256:18ddc8e3a90ad7fab5fc92efa6fdb27d43ddae10410a13f04c9521cb80863800",
       "checks": [
         {
           "name": "engineering-unit-tests",
@@ -341,6 +346,10 @@
         },
         {
           "name": "fault-controls-decoy-stale-changed-line",
+          "status": "passed"
+        },
+        {
+          "name": "shared-release-conformance",
           "status": "passed"
         },
         {
@@ -372,10 +381,17 @@
             "intent_id": "intent:branch_01MAMVC6GH22GRWTBY1VE3R22C",
             "kind": "trajectory_step_recorded",
             "sequence": 4
+          },
+          {
+            "detail": "trajectory:branch_01MAMVC6GH22GRWTBY1VE3R22C",
+            "event_id": "event:5",
+            "intent_id": "intent:branch_01MAMVC6GH22GRWTBY1VE3R22C",
+            "kind": "trajectory_step_recorded",
+            "sequence": 5
           }
         ],
         "knowledge_candidates": [],
-        "next_sequence": 4,
+        "next_sequence": 5,
         "schema_version": "1.1.0",
         "trajectories": {
           "branch_01MAMVC6GH22GRWTBY1VE3R22C": {
@@ -412,6 +428,23 @@
                 ],
                 "sequence": 4,
                 "validation_findings": []
+              },
+              {
+                "action": "trajectory.record",
+                "custody_event_id": "event:5",
+                "observations": [
+                  "web/morphogenesis/workspace_mesh3d.js",
+                  "web/morphogenesis/workspace_mesh3d.js",
+                  ".decapod/managed/specs/ARCHITECTURE.md"
+                ],
+                "proof_refs": [
+                  "shared-release-conformance"
+                ],
+                "scope": [
+                  "tests/engineering/,docs/views-and-navigation.md,.decapod/managed/specs/"
+                ],
+                "sequence": 5,
+                "validation_findings": []
               }
             ]
           }
@@ -423,6 +456,7 @@
         "internal/server/workstation_handlers.go",
         "tests/engineering/browser.mjs",
         "tests/engineering/hosts.mjs",
+        "web/morphogenesis/workspace_mesh3d.js",
         "web/morphogenesis/workspace_planar.js",
         "web/morphogenesis/workspace_shell.js"
       ],
@@ -435,7 +469,8 @@
         "docs/views-and-navigation.md",
         "tests/engineering/browser.mjs",
         "tests/engineering/spatial-qualification.mjs",
-        "tests/engineering/spatial-qualification.test.mjs"
+        "tests/engineering/spatial-qualification.test.mjs",
+        "web/morphogenesis/workspace_mesh3d.js"
       ],
       "repo_scope": [
         "tests/engineering/,docs/views-and-navigation.md,.decapod/managed/specs/"
