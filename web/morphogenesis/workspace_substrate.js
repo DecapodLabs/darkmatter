@@ -15031,3 +15031,1252 @@ export function buildSynthetic25kCrossHarnessFixture({
     ],
   };
 }
+
+// ============================================================================
+// Experiential Motion Core (Damped Spring Physics, 0Hz Idle) & Machined Copy Bar
+// ============================================================================
+
+export const EXPERIENTIAL_MOTION_SCHEMA = 'darkmatter.experiential_motion.v1';
+
+export const SPRING_PRESETS = Object.freeze({
+  tactile: Object.freeze({ stiffness: 380, damping: 32, mass: 1, precision: 0.002, velocityPrecision: 0.02 }),
+  drawer: Object.freeze({ stiffness: 290, damping: 28, mass: 1, precision: 0.002, velocityPrecision: 0.02 }),
+  ambient: Object.freeze({ stiffness: 185, damping: 24, mass: 1, precision: 0.004, velocityPrecision: 0.04 }),
+  kinetic: Object.freeze({ stiffness: 230, damping: 26, mass: 1, precision: 0.002, velocityPrecision: 0.02 }),
+  snappy: Object.freeze({ stiffness: 460, damping: 34, mass: 1, precision: 0.002, velocityPrecision: 0.02 }),
+});
+
+export function prefersReducedMotion(win = globalThis.window) {
+  try {
+    const targetWin = win || globalThis;
+    if (typeof targetWin?.matchMedia === 'function') {
+      return Boolean(targetWin.matchMedia('(prefers-reduced-motion: reduce)')?.matches);
+    }
+  } catch (_) {}
+  return false;
+}
+
+function safeSetStyleVar(el, prop, value) {
+  if (!el || !el.style) return;
+  try {
+    if (typeof el.style.setProperty === 'function') {
+      el.style.setProperty(prop, String(value));
+    } else {
+      el.style[prop] = String(value);
+    }
+  } catch (_) {}
+}
+
+function safeRemoveStyleVar(el, prop) {
+  if (!el || !el.style) return;
+  try {
+    if (typeof el.style.removeProperty === 'function') {
+      el.style.removeProperty(prop);
+    } else {
+      delete el.style[prop];
+    }
+  } catch (_) {}
+}
+
+function safeAddClass(el, cls) {
+  if (!el || !cls) return;
+  if (el.classList && typeof el.classList.add === 'function') {
+    el.classList.add(cls);
+    return;
+  }
+  const parts = String(el.className || '').split(/\s+/).filter(Boolean);
+  if (!parts.includes(cls)) {
+    parts.push(cls);
+    el.className = parts.join(' ');
+  }
+}
+
+function safeRemoveClass(el, cls) {
+  if (!el || !cls) return;
+  if (el.classList && typeof el.classList.remove === 'function') {
+    el.classList.remove(cls);
+    return;
+  }
+  const parts = String(el.className || '').split(/\s+/).filter((p) => p && p !== cls);
+  el.className = parts.join(' ');
+}
+
+function safeHasClass(el, cls) {
+  if (!el || !cls) return false;
+  if (el.classList && typeof el.classList.contains === 'function') {
+    return el.classList.contains(cls);
+  }
+  return String(el.className || '').split(/\s+/).includes(cls);
+}
+
+function safeRemoveAttr(el, name) {
+  if (!el || !name) return;
+  if (typeof el.removeAttribute === 'function') {
+    el.removeAttribute(name);
+  } else if (el.attributes && typeof el.attributes.delete === 'function') {
+    el.attributes.delete(name);
+  }
+}
+
+function resolveMotionEnv(env = {}) {
+  const win = env.win || globalThis.window || globalThis;
+  const raf = typeof env.requestAnimationFrame === 'function'
+    ? env.requestAnimationFrame
+    : (typeof win?.requestAnimationFrame === 'function' ? (cb) => win.requestAnimationFrame(cb) : null);
+  const caf = typeof env.cancelAnimationFrame === 'function'
+    ? env.cancelAnimationFrame
+    : (typeof win?.cancelAnimationFrame === 'function' ? (id) => win.cancelAnimationFrame(id) : () => {});
+  const now = typeof env.now === 'function'
+    ? env.now
+    : (typeof win?.performance?.now === 'function' ? () => win.performance.now() : () => Date.now());
+  const isReducedMotion = () => {
+    if (typeof env.reducedMotion === 'function') return Boolean(env.reducedMotion());
+    if (typeof env.reducedMotion === 'boolean') return env.reducedMotion;
+    return prefersReducedMotion(win);
+  };
+  return { win, raf, caf, now, isReducedMotion };
+}
+
+export function stepSpring(state, dtSeconds, config = {}) {
+  const stiffness = Math.max(1, Number(config.stiffness ?? SPRING_PRESETS.tactile.stiffness));
+  const damping = Math.max(0.1, Number(config.damping ?? SPRING_PRESETS.tactile.damping));
+  const mass = Math.max(0.05, Number(config.mass ?? SPRING_PRESETS.tactile.mass));
+  const precision = Math.max(1e-6, Number(config.precision ?? 0.002));
+  const velocityPrecision = Math.max(1e-5, Number(config.velocityPrecision ?? precision * 10));
+
+  const target = Number.isFinite(state?.target) ? Number(state.target) : 0;
+  let value = Number.isFinite(state?.value) ? Number(state.value) : target;
+  let velocity = Number.isFinite(state?.velocity) ? Number(state.velocity) : 0;
+
+  if (Math.abs(target - value) <= precision && Math.abs(velocity) <= velocityPrecision) {
+    return { value: target, velocity: 0, target, settled: true };
+  }
+
+  const clampedDt = Math.min(0.05, Math.max(0.0001, Number.isFinite(dtSeconds) ? dtSeconds : 1 / 60));
+  const maxStep = 1 / 120;
+  const steps = Math.max(1, Math.ceil(clampedDt / maxStep));
+  const h = clampedDt / steps;
+
+  for (let i = 0; i < steps; i++) {
+    const displacement = value - target;
+    const force = -stiffness * displacement - damping * velocity;
+    const acceleration = force / mass;
+    velocity += acceleration * h;
+    value += velocity * h;
+  }
+
+  if (Math.abs(target - value) <= precision && Math.abs(velocity) <= velocityPrecision) {
+    return { value: target, velocity: 0, target, settled: true };
+  }
+  return { value, velocity, target, settled: false };
+}
+
+export function createSpringValue(initialValue = 0, config = {}, env = {}) {
+  const cfg = { ...SPRING_PRESETS.tactile, ...(config || {}) };
+  const motion = resolveMotionEnv(env);
+  const startVal = Number.isFinite(initialValue) ? Number(initialValue) : 0;
+  let state = { value: startVal, velocity: 0, target: startVal, settled: true };
+  let rafId = 0;
+  let lastTs = null;
+  let destroyed = false;
+  const listeners = new Set();
+
+  function emit() {
+    for (const fn of listeners) {
+      try {
+        fn(state.value, state);
+      } catch (_) {}
+    }
+  }
+
+  function stopLoop() {
+    if (rafId) {
+      motion.caf(rafId);
+      rafId = 0;
+    }
+    lastTs = null;
+  }
+
+  function tick(ts) {
+    rafId = 0;
+    if (destroyed) return;
+    const stamp = Number.isFinite(ts) ? ts : motion.now();
+    const dt = lastTs === null ? (1 / 60) : Math.max(0.001, (stamp - lastTs) / 1000);
+    lastTs = stamp;
+    state = stepSpring(state, dt, cfg);
+    emit();
+    if (!state.settled && !destroyed && motion.raf) {
+      rafId = motion.raf(tick);
+    } else {
+      lastTs = null;
+    }
+  }
+
+  function setTarget(nextTarget, { immediate = false } = {}) {
+    if (destroyed) return state.value;
+    const target = Number.isFinite(nextTarget) ? Number(nextTarget) : state.target;
+    if (immediate || motion.isReducedMotion() || !motion.raf) {
+      stopLoop();
+      state = { value: target, velocity: 0, target, settled: true };
+      emit();
+      return state.value;
+    }
+    state = { ...state, target };
+    const dist = Math.abs(state.target - state.value);
+    const vel = Math.abs(state.velocity);
+    if (dist <= cfg.precision && vel <= cfg.velocityPrecision) {
+      stopLoop();
+      state = { value: target, velocity: 0, target, settled: true };
+      emit();
+      return state.value;
+    }
+    state.settled = false;
+    if (!rafId) {
+      lastTs = null;
+      rafId = motion.raf(tick);
+    }
+    return state.value;
+  }
+
+  function jump(nextValue) {
+    stopLoop();
+    const val = Number.isFinite(nextValue) ? Number(nextValue) : state.value;
+    state = { value: val, velocity: 0, target: val, settled: true };
+    emit();
+    return val;
+  }
+
+  function step(dtSeconds = 1 / 60) {
+    if (destroyed) return state;
+    state = stepSpring(state, dtSeconds, cfg);
+    emit();
+    if (state.settled) stopLoop();
+    return state;
+  }
+
+  function subscribe(fn) {
+    if (typeof fn !== 'function') return () => {};
+    listeners.add(fn);
+    return () => { listeners.delete(fn); };
+  }
+
+  function destroy() {
+    destroyed = true;
+    stopLoop();
+    listeners.clear();
+  }
+
+  return {
+    setTarget,
+    jump,
+    step,
+    subscribe,
+    destroy,
+    get: () => state.value,
+    getVelocity: () => state.velocity,
+    getTarget: () => state.target,
+    isSettled: () => state.settled,
+    isRunning: () => rafId !== 0,
+  };
+}
+
+export function createSpringGroup(initialValues = {}, config = {}, env = {}) {
+  const cfg = { ...SPRING_PRESETS.tactile, ...(config || {}) };
+  const motion = resolveMotionEnv(env);
+  const channels = new Map();
+  for (const [k, raw] of Object.entries(initialValues || {})) {
+    const v = Number.isFinite(raw) ? Number(raw) : 0;
+    channels.set(k, { value: v, velocity: 0, target: v, settled: true });
+  }
+  let rafId = 0;
+  let lastTs = null;
+  let destroyed = false;
+  const listeners = new Set();
+
+  function snapshotValues() {
+    const out = {};
+    for (const [k, s] of channels.entries()) out[k] = s.value;
+    return out;
+  }
+
+  function snapshotTargets() {
+    const out = {};
+    for (const [k, s] of channels.entries()) out[k] = s.target;
+    return out;
+  }
+
+  function allSettled() {
+    for (const s of channels.values()) {
+      if (!s.settled) return false;
+    }
+    return true;
+  }
+
+  function emit() {
+    const vals = snapshotValues();
+    const settled = allSettled();
+    for (const fn of listeners) {
+      try {
+        fn(vals, settled);
+      } catch (_) {}
+    }
+  }
+
+  function stopLoop() {
+    if (rafId) {
+      motion.caf(rafId);
+      rafId = 0;
+    }
+    lastTs = null;
+  }
+
+  function tick(ts) {
+    rafId = 0;
+    if (destroyed) return;
+    const stamp = Number.isFinite(ts) ? ts : motion.now();
+    const dt = lastTs === null ? (1 / 60) : Math.max(0.001, (stamp - lastTs) / 1000);
+    lastTs = stamp;
+    let settledAll = true;
+    for (const [k, s] of channels.entries()) {
+      if (s.settled) continue;
+      const next = stepSpring(s, dt, cfg);
+      channels.set(k, next);
+      if (!next.settled) settledAll = false;
+    }
+    emit();
+    if (!settledAll && !destroyed && motion.raf) {
+      rafId = motion.raf(tick);
+    } else {
+      lastTs = null;
+    }
+  }
+
+  function setTargets(partialTargets = {}, { immediate = false } = {}) {
+    if (destroyed) return snapshotValues();
+    const instant = immediate || motion.isReducedMotion() || !motion.raf;
+    let needsRun = false;
+    for (const [k, raw] of Object.entries(partialTargets || {})) {
+      if (!Number.isFinite(raw)) continue;
+      const target = Number(raw);
+      const cur = channels.get(k) || { value: target, velocity: 0, target, settled: true };
+      if (instant) {
+        channels.set(k, { value: target, velocity: 0, target, settled: true });
+      } else {
+        const settled = Math.abs(target - cur.value) <= cfg.precision && Math.abs(cur.velocity) <= cfg.velocityPrecision;
+        channels.set(k, {
+          value: settled ? target : cur.value,
+          velocity: settled ? 0 : cur.velocity,
+          target,
+          settled,
+        });
+        if (!settled) needsRun = true;
+      }
+    }
+    if (instant || !needsRun) {
+      stopLoop();
+      emit();
+      return snapshotValues();
+    }
+    if (!rafId) {
+      lastTs = null;
+      rafId = motion.raf(tick);
+    }
+    return snapshotValues();
+  }
+
+  function jump(partialValues = {}) {
+    stopLoop();
+    for (const [k, raw] of Object.entries(partialValues || {})) {
+      if (!Number.isFinite(raw)) continue;
+      const v = Number(raw);
+      channels.set(k, { value: v, velocity: 0, target: v, settled: true });
+    }
+    emit();
+    return snapshotValues();
+  }
+
+  function step(dtSeconds = 1 / 60) {
+    if (destroyed) return snapshotValues();
+    let settledAll = true;
+    for (const [k, s] of channels.entries()) {
+      const next = stepSpring(s, dtSeconds, cfg);
+      channels.set(k, next);
+      if (!next.settled) settledAll = false;
+    }
+    emit();
+    if (settledAll) stopLoop();
+    return snapshotValues();
+  }
+
+  function subscribe(fn) {
+    if (typeof fn !== 'function') return () => {};
+    listeners.add(fn);
+    return () => { listeners.delete(fn); };
+  }
+
+  function destroy() {
+    destroyed = true;
+    stopLoop();
+    listeners.clear();
+  }
+
+  return {
+    setTargets,
+    jump,
+    step,
+    subscribe,
+    destroy,
+    getValues: snapshotValues,
+    getTargets: snapshotTargets,
+    isSettled: allSettled,
+    isRunning: () => rafId !== 0,
+  };
+}
+
+function measureRelativePillRect(containerEl, activeEl) {
+  if (!containerEl || !activeEl) return null;
+  const ow = Number(activeEl.offsetWidth || 0);
+  const oh = Number(activeEl.offsetHeight || 0);
+  if (ow > 0 && oh > 0 && activeEl.offsetParent === containerEl) {
+    return {
+      x: Number(activeEl.offsetLeft || 0),
+      y: Number(activeEl.offsetTop || 0),
+      w: ow,
+      h: oh,
+    };
+  }
+  if (typeof containerEl.getBoundingClientRect === 'function' && typeof activeEl.getBoundingClientRect === 'function') {
+    const cr = containerEl.getBoundingClientRect();
+    const ar = activeEl.getBoundingClientRect();
+    if (ar && ar.width > 0 && ar.height > 0 && cr) {
+      return {
+        x: ar.left - cr.left + Number(containerEl.scrollLeft || 0),
+        y: ar.top - cr.top + Number(containerEl.scrollTop || 0),
+        w: ar.width,
+        h: ar.height,
+      };
+    }
+  }
+  return null;
+}
+
+export function createGlidingPillController(options = {}) {
+  const springConfig = { ...SPRING_PRESETS.tactile, ...(options.spring || {}) };
+  const motion = resolveMotionEnv(options);
+  const memoryByScope = new Map();
+  const springsByScope = new Map();
+  let destroyed = false;
+
+  function ensureIndicator(containerEl, doc, indicatorClass) {
+    if (!containerEl) return null;
+    const cls = indicatorClass || 'dl-glide-indicator';
+    safeAddClass(containerEl, 'dl-glide-host');
+    let pill = null;
+    const children = containerEl.children || containerEl.childNodes || [];
+    for (let i = 0; i < children.length; i++) {
+      const ch = children[i];
+      if (safeHasClass(ch, cls) || ch?.getAttribute?.('data-dl-glide-indicator') === 'true') {
+        pill = ch;
+        break;
+      }
+    }
+    if (!pill) {
+      const d = doc || containerEl.ownerDocument || globalThis.document;
+      if (!d || typeof d.createElement !== 'function') return null;
+      pill = d.createElement('span');
+      pill.className = cls;
+      pill.setAttribute('aria-hidden', 'true');
+      pill.setAttribute('data-dl-glide-indicator', 'true');
+      if (typeof containerEl.insertBefore === 'function' && containerEl.firstChild) {
+        containerEl.insertBefore(pill, containerEl.firstChild);
+      } else if (typeof containerEl.appendChild === 'function') {
+        containerEl.appendChild(pill);
+      }
+    }
+    return pill;
+  }
+
+  function applyRect(pill, vals) {
+    if (!pill) return;
+    safeSetStyleVar(pill, '--dl-pill-x', `${vals.x.toFixed(2)}px`);
+    safeSetStyleVar(pill, '--dl-pill-y', `${vals.y.toFixed(2)}px`);
+    safeSetStyleVar(pill, '--dl-pill-w', `${Math.max(0, vals.w).toFixed(2)}px`);
+    safeSetStyleVar(pill, '--dl-pill-h', `${Math.max(0, vals.h).toFixed(2)}px`);
+    safeSetStyleVar(pill, '--dl-pill-o', vals.o.toFixed(3));
+  }
+
+  function sync(containerEl, activeEl, opts = {}) {
+    if (destroyed || !containerEl) return false;
+    const scopeKey = String(opts.scopeKey || containerEl.id || 'default');
+    const pill = ensureIndicator(containerEl, opts.doc, opts.indicatorClass);
+    if (!pill) return false;
+
+    const rect = measureRelativePillRect(containerEl, activeEl);
+    if (!rect || rect.w <= 0 || rect.h <= 0) {
+      safeSetStyleVar(pill, '--dl-pill-o', '0');
+      safeRemoveClass(containerEl, 'dl-glide-ready');
+      return false;
+    }
+
+    safeAddClass(containerEl, 'dl-glide-ready');
+    const prev = memoryByScope.get(scopeKey);
+    memoryByScope.set(scopeKey, rect);
+
+    let entry = springsByScope.get(scopeKey);
+    if (entry) {
+      entry.spring.destroy();
+    }
+
+    const startRect = (!opts.immediate && prev && !motion.isReducedMotion()) ? prev : rect;
+    const spring = createSpringGroup(
+      { x: startRect.x, y: startRect.y, w: startRect.w, h: startRect.h, o: 1 },
+      springConfig,
+      options,
+    );
+    entry = { spring, pill, containerEl };
+    springsByScope.set(scopeKey, entry);
+
+    applyRect(pill, { x: startRect.x, y: startRect.y, w: startRect.w, h: startRect.h, o: 1 });
+    spring.subscribe((vals, settled) => {
+      applyRect(pill, vals);
+      if (settled) {
+        memoryByScope.set(scopeKey, { x: vals.x, y: vals.y, w: vals.w, h: vals.h });
+      }
+    });
+
+    const moved = Math.abs(rect.x - startRect.x) > 0.25
+      || Math.abs(rect.y - startRect.y) > 0.25
+      || Math.abs(rect.w - startRect.w) > 0.25
+      || Math.abs(rect.h - startRect.h) > 0.25;
+
+    if (moved && !opts.immediate && !motion.isReducedMotion()) {
+      spring.setTargets({ x: rect.x, y: rect.y, w: rect.w, h: rect.h, o: 1 });
+    } else {
+      spring.jump({ x: rect.x, y: rect.y, w: rect.w, h: rect.h, o: 1 });
+    }
+    return true;
+  }
+
+  function isRunning() {
+    for (const entry of springsByScope.values()) {
+      if (entry.spring.isRunning()) return true;
+    }
+    return false;
+  }
+
+  function destroy() {
+    destroyed = true;
+    for (const entry of springsByScope.values()) {
+      entry.spring.destroy();
+    }
+    springsByScope.clear();
+    memoryByScope.clear();
+  }
+
+  return { sync, isRunning, destroy };
+}
+
+const DEFAULT_AFFECTIVE_SELECTOR = [
+  '.dl-affective',
+  '.dl-copybar',
+  '.glass-drawer',
+  '.gov-card',
+  '.gov-four-reality',
+  '.cp-action-card',
+  '.day0-gov-box',
+  '.dm-ch-boundary-card',
+  '.dm-settings-card',
+  '.dm-load-error-card',
+  '.dm-drawer',
+  '.dm-empty',
+  '.dm-info-card',
+  '.dm-pro-modal',
+].join(', ');
+
+export function installAffectiveSurfaceDelegation(rootEl, options = {}) {
+  if (!rootEl || typeof rootEl.addEventListener !== 'function') {
+    return { destroy() {}, isRunning: () => false, getActiveElement: () => null };
+  }
+  const selector = options.selector || DEFAULT_AFFECTIVE_SELECTOR;
+  const motion = resolveMotionEnv(options);
+  let activeEl = null;
+  let destroyed = false;
+
+  const spring = createSpringGroup({ mx: 50, my: 50, glow: 0 }, SPRING_PRESETS.ambient, options);
+
+  spring.subscribe((vals, settled) => {
+    if (!activeEl) return;
+    safeSetStyleVar(activeEl, '--dl-mx', `${vals.mx.toFixed(2)}%`);
+    safeSetStyleVar(activeEl, '--dl-my', `${vals.my.toFixed(2)}%`);
+    safeSetStyleVar(activeEl, '--dl-glow', vals.glow.toFixed(3));
+    if (settled && vals.glow <= 0.005) {
+      safeRemoveAttr(activeEl, 'data-dl-affective-active');
+      safeRemoveStyleVar(activeEl, '--dl-glow');
+      activeEl = null;
+    }
+  });
+
+  function findSurface(target) {
+    if (!target || typeof target.closest !== 'function') return null;
+    const hit = target.closest(selector);
+    if (!hit) return null;
+    if (typeof rootEl.contains === 'function' && !rootEl.contains(hit)) return null;
+    return hit;
+  }
+
+  function clearActiveImmediate(el) {
+    if (!el) return;
+    safeRemoveAttr(el, 'data-dl-affective-active');
+    safeRemoveStyleVar(el, '--dl-glow');
+  }
+
+  function onPointerMove(ev) {
+    if (destroyed || motion.isReducedMotion()) return;
+    const surface = findSurface(ev?.target);
+    if (!surface) {
+      if (activeEl) {
+        spring.setTargets({ glow: 0 });
+      }
+      return;
+    }
+    if (typeof surface.getBoundingClientRect !== 'function') return;
+    const rect = surface.getBoundingClientRect();
+    if (!rect || rect.width <= 1 || rect.height <= 1) return;
+    const px = Math.max(0, Math.min(100, ((Number(ev.clientX) - rect.left) / rect.width) * 100));
+    const py = Math.max(0, Math.min(100, ((Number(ev.clientY) - rect.top) / rect.height) * 100));
+
+    if (activeEl !== surface) {
+      if (activeEl) clearActiveImmediate(activeEl);
+      activeEl = surface;
+      activeEl.setAttribute?.('data-dl-affective-active', 'true');
+      spring.jump({ mx: px, my: py, glow: 0.12 });
+    }
+    spring.setTargets({ mx: px, my: py, glow: 1 });
+  }
+
+  function onPointerLeave() {
+    if (destroyed) return;
+    if (activeEl) {
+      spring.setTargets({ glow: 0 });
+    }
+  }
+
+  const listenerOpts = options.signal ? { passive: true, signal: options.signal } : { passive: true };
+  rootEl.addEventListener('pointermove', onPointerMove, listenerOpts);
+  rootEl.addEventListener('pointerleave', onPointerLeave, listenerOpts);
+  rootEl.addEventListener('pointercancel', onPointerLeave, listenerOpts);
+
+  function destroy() {
+    destroyed = true;
+    spring.destroy();
+    clearActiveImmediate(activeEl);
+    activeEl = null;
+    if (!options.signal && typeof rootEl.removeEventListener === 'function') {
+      rootEl.removeEventListener('pointermove', onPointerMove);
+      rootEl.removeEventListener('pointerleave', onPointerLeave);
+      rootEl.removeEventListener('pointercancel', onPointerLeave);
+    }
+  }
+
+  return {
+    destroy,
+    isRunning: () => spring.isRunning(),
+    getActiveElement: () => activeEl,
+  };
+}
+
+export function triggerSpringReveal(el, options = {}) {
+  if (!el) return { destroy() {}, isRunning: () => false };
+  const motion = resolveMotionEnv(options);
+  const fromY = Number.isFinite(options.fromY) ? Number(options.fromY) : 10;
+  const fromScale = Number.isFinite(options.fromScale) ? Number(options.fromScale) : 0.992;
+
+  if (motion.isReducedMotion() || !motion.raf) {
+    safeRemoveClass(el, 'dl-spring-revealing');
+    safeRemoveStyleVar(el, '--dl-reveal-y');
+    safeRemoveStyleVar(el, '--dl-reveal-s');
+    safeRemoveStyleVar(el, '--dl-reveal-o');
+    return { destroy() {}, isRunning: () => false };
+  }
+
+  safeAddClass(el, 'dl-spring-revealing');
+  const spring = createSpringGroup(
+    { y: fromY, s: fromScale, o: 0 },
+    { ...SPRING_PRESETS.drawer, ...(options.spring || {}) },
+    options,
+  );
+  safeSetStyleVar(el, '--dl-reveal-y', `${fromY}px`);
+  safeSetStyleVar(el, '--dl-reveal-s', String(fromScale));
+  safeSetStyleVar(el, '--dl-reveal-o', '0');
+
+  spring.subscribe((vals, settled) => {
+    if (settled) {
+      safeRemoveClass(el, 'dl-spring-revealing');
+      safeRemoveStyleVar(el, '--dl-reveal-y');
+      safeRemoveStyleVar(el, '--dl-reveal-s');
+      safeRemoveStyleVar(el, '--dl-reveal-o');
+      return;
+    }
+    safeSetStyleVar(el, '--dl-reveal-y', `${vals.y.toFixed(2)}px`);
+    safeSetStyleVar(el, '--dl-reveal-s', vals.s.toFixed(4));
+    safeSetStyleVar(el, '--dl-reveal-o', Math.max(0, Math.min(1, vals.o)).toFixed(3));
+  });
+
+  spring.setTargets({ y: 0, s: 1, o: 1 });
+  return {
+    destroy() {
+      spring.destroy();
+      safeRemoveClass(el, 'dl-spring-revealing');
+      safeRemoveStyleVar(el, '--dl-reveal-y');
+      safeRemoveStyleVar(el, '--dl-reveal-s');
+      safeRemoveStyleVar(el, '--dl-reveal-o');
+    },
+    isRunning: () => spring.isRunning(),
+  };
+}
+
+export function createKineticPulseController(options = {}) {
+  const motion = resolveMotionEnv(options);
+  const onFrame = typeof options.onFrame === 'function' ? options.onFrame : () => {};
+  let rafId = 0;
+  let startMs = 0;
+  let durationMs = 1350;
+  let packetCount = 2;
+  let payload = null;
+  let active = false;
+  let destroyed = false;
+  let lastState = Object.freeze({
+    active: false,
+    progress: 1,
+    eased: 1,
+    ringScale: 1,
+    ringAlpha: 0,
+    packets: Object.freeze([]),
+    reducedMotion: false,
+    payload: null,
+  });
+
+  function cancelRaf() {
+    if (rafId) {
+      motion.caf(rafId);
+      rafId = 0;
+    }
+  }
+
+  function easeOutCubic(t) {
+    const u = 1 - Math.max(0, Math.min(1, t));
+    return 1 - u * u * u;
+  }
+
+  function computeState(progress, isReduced = false) {
+    const p = Math.max(0, Math.min(1, progress));
+    const eased = easeOutCubic(p);
+    const ringScale = 0.85 + eased * 1.35;
+    const ringAlpha = p >= 1 ? 0 : Math.pow(1 - p, 1.35);
+    const packets = [];
+    if (p < 1 && !isReduced) {
+      const stagger = 0.24;
+      const span = 1 - stagger * Math.max(0, packetCount - 1);
+      for (let i = 0; i < packetCount; i++) {
+        const local = (p - i * stagger) / Math.max(0.2, span);
+        if (local >= 0 && local <= 1) {
+          packets.push({
+            index: i,
+            t: easeOutCubic(local),
+            alpha: Math.sin(local * Math.PI),
+          });
+        }
+      }
+    }
+    return {
+      active: p < 1 && !isReduced,
+      progress: p,
+      eased,
+      ringScale,
+      ringAlpha,
+      packets,
+      reducedMotion: isReduced,
+      payload,
+    };
+  }
+
+  function stepFrame(ts) {
+    rafId = 0;
+    if (destroyed || !active) return;
+    const nowMs = Number.isFinite(ts) ? ts : motion.now();
+    const elapsed = Math.max(0, nowMs - startMs);
+    const progress = durationMs > 0 ? Math.min(1, elapsed / durationMs) : 1;
+    lastState = computeState(progress, false);
+    if (progress >= 1) {
+      active = false;
+      onFrame(lastState);
+      return;
+    }
+    onFrame(lastState);
+    if (!destroyed && active && motion.raf) {
+      rafId = motion.raf(stepFrame);
+    }
+  }
+
+  function trigger(nextPayload = null, opts = {}) {
+    if (destroyed) return lastState;
+    cancelRaf();
+    payload = nextPayload;
+    durationMs = Math.max(120, Number(opts.durationMs ?? options.durationMs ?? 1350));
+    packetCount = Math.max(1, Math.min(4, Number(opts.packetCount ?? options.packetCount ?? 2)));
+
+    if (motion.isReducedMotion() || !motion.raf) {
+      active = false;
+      lastState = computeState(1, true);
+      onFrame(lastState);
+      return lastState;
+    }
+
+    active = true;
+    startMs = motion.now();
+    lastState = computeState(0, false);
+    onFrame(lastState);
+    rafId = motion.raf(stepFrame);
+    return lastState;
+  }
+
+  function stop() {
+    cancelRaf();
+    const wasActive = active;
+    active = false;
+    lastState = computeState(1, false);
+    if (wasActive && !destroyed) {
+      onFrame(lastState);
+    }
+  }
+
+  function destroy() {
+    destroyed = true;
+    cancelRaf();
+    active = false;
+  }
+
+  return {
+    trigger,
+    stop,
+    destroy,
+    isRunning: () => rafId !== 0,
+    getState: () => lastState,
+  };
+}
+
+export function tokenizeCopySnippet(text, kind = 'command') {
+  const raw = String(text ?? '');
+  if (!raw) return [];
+
+  if (kind === 'sha') {
+    const colonIdx = raw.indexOf(':');
+    if (colonIdx > 0 && colonIdx <= 12) {
+      const prefix = raw.slice(0, colonIdx + 1);
+      const rest = raw.slice(colonIdx + 1);
+      return [
+        { type: 'prefix', text: prefix },
+        { type: 'sha-head', text: rest.slice(0, 8) },
+        ...(rest.length > 8 ? [{ type: 'sha-tail', text: rest.slice(8) }] : []),
+      ];
+    }
+    return [
+      { type: 'sha-head', text: raw.slice(0, 8) },
+      ...(raw.length > 8 ? [{ type: 'sha-tail', text: raw.slice(8) }] : []),
+    ];
+  }
+
+  if (kind === 'path') {
+    const parts = raw.split('/');
+    const tokens = [];
+    for (let i = 0; i < parts.length; i++) {
+      const seg = parts[i];
+      if (seg) {
+        tokens.push({ type: i === parts.length - 1 ? 'leaf' : 'dir', text: seg });
+      }
+      if (i < parts.length - 1) {
+        tokens.push({ type: 'sep', text: '/' });
+      }
+    }
+    return tokens;
+  }
+
+  if (kind === 'receipt') {
+    const m = /^([a-z0-9_-]+:(?:v\d+:)?|rcpt_|sha256:)(.+)$/i.exec(raw);
+    if (m) {
+      return [
+        { type: 'prefix', text: m[1] },
+        { type: 'value', text: m[2] },
+      ];
+    }
+    return [{ type: 'value', text: raw }];
+  }
+
+  if (kind !== 'command') {
+    return [{ type: 'text', text: raw }];
+  }
+
+  const tokens = [];
+  const pattern = /("[^"]*"|'[^']*'|&&|\|\||[|;]|\s+|[^\s|;&"']+)/g;
+  let match;
+  let wordIndex = 0;
+  while ((match = pattern.exec(raw)) !== null) {
+    const tok = match[0];
+    if (/^\s+$/.test(tok)) {
+      tokens.push({ type: 'ws', text: tok });
+      continue;
+    }
+    if (tok === '&&' || tok === '||' || tok === '|' || tok === ';') {
+      tokens.push({ type: 'op', text: tok });
+      wordIndex = 0;
+      continue;
+    }
+    if ((tok.startsWith('"') && tok.endsWith('"')) || (tok.startsWith("'") && tok.endsWith("'"))) {
+      tokens.push({ type: 'string', text: tok });
+      wordIndex += 1;
+      continue;
+    }
+    if (tok.startsWith('-')) {
+      tokens.push({ type: 'flag', text: tok });
+      wordIndex += 1;
+      continue;
+    }
+    if (wordIndex === 0) {
+      tokens.push({ type: 'cmd', text: tok });
+    } else if (wordIndex === 1 && !tok.includes('/') && !tok.includes('.')) {
+      tokens.push({ type: 'subcmd', text: tok });
+    } else {
+      tokens.push({ type: 'arg', text: tok });
+    }
+    wordIndex += 1;
+  }
+  return tokens;
+}
+
+export function copyTextWithFallback(text, env = {}) {
+  const payload = String(text ?? '');
+  const nav = env.navigator || env.win?.navigator || globalThis.navigator;
+  const doc = env.doc || env.document || env.win?.document || globalThis.document;
+  const finish = (result) => {
+    if (typeof env.onResolved === 'function') {
+      try { env.onResolved(result); } catch (_) {}
+    }
+    return result;
+  };
+  const tryExecFallback = () => {
+    if (doc && typeof doc.createElement === 'function' && typeof doc.execCommand === 'function') {
+      let ta = null;
+      try {
+        ta = doc.createElement('textarea');
+        ta.value = payload;
+        ta.setAttribute?.('readonly', '');
+        ta.setAttribute?.('aria-hidden', 'true');
+        ta.className = 'dl-copy-fallback-ta';
+        const parent = doc.body || doc.documentElement;
+        if (parent && typeof parent.appendChild === 'function') {
+          parent.appendChild(ta);
+          if (typeof ta.focus === 'function') ta.focus({ preventScroll: true });
+          if (typeof ta.select === 'function') ta.select();
+          if (typeof ta.setSelectionRange === 'function') ta.setSelectionRange(0, payload.length);
+          const copied = Boolean(doc.execCommand('copy'));
+          return { ok: copied, method: copied ? 'execCommand' : 'unavailable' };
+        }
+      } catch (_) {
+      } finally {
+        try {
+          if (ta && ta.parentNode && typeof ta.parentNode.removeChild === 'function') {
+            ta.parentNode.removeChild(ta);
+          } else if (ta && typeof ta.remove === 'function') {
+            ta.remove();
+          }
+        } catch (_) {}
+      }
+    }
+    return { ok: false, method: 'unavailable' };
+  };
+
+  if (nav?.clipboard && typeof nav.clipboard.writeText === 'function') {
+    try {
+      const pending = nav.clipboard.writeText(payload);
+      if (pending && typeof pending.then === 'function') {
+        return pending.then(
+          () => finish({ ok: true, method: 'clipboard' }),
+          () => finish(tryExecFallback()),
+        );
+      }
+      return Promise.resolve(finish({ ok: true, method: 'clipboard' }));
+    } catch (_) {}
+  }
+
+  return Promise.resolve(finish(tryExecFallback()));
+}
+
+function buildCopySvgIcon(doc, iconKind) {
+  const SVG_NS = ['http:', '', 'www.w3.org', '2000', 'svg'].join('/');
+  if (!doc || typeof doc.createElementNS !== 'function') {
+    const fallback = doc.createElement('span');
+    fallback.className = iconKind === 'check' ? 'dl-copybar-icon dl-copybar-icon-check' : 'dl-copybar-icon dl-copybar-icon-copy';
+    fallback.setAttribute('aria-hidden', 'true');
+    return fallback;
+  }
+  const svg = doc.createElementNS(SVG_NS, 'svg');
+  svg.setAttribute('viewBox', '0 0 16 16');
+  svg.setAttribute('width', '14');
+  svg.setAttribute('height', '14');
+  svg.setAttribute('fill', 'none');
+  svg.setAttribute('aria-hidden', 'true');
+  svg.setAttribute('class', iconKind === 'check' ? 'dl-copybar-icon dl-copybar-icon-check' : 'dl-copybar-icon dl-copybar-icon-copy');
+
+  if (iconKind === 'check') {
+    const path = doc.createElementNS(SVG_NS, 'path');
+    path.setAttribute('d', 'M3.2 8.4L6.4 11.6L12.8 4.8');
+    path.setAttribute('stroke', 'currentColor');
+    path.setAttribute('stroke-width', '1.8');
+    path.setAttribute('stroke-linecap', 'round');
+    path.setAttribute('stroke-linejoin', 'round');
+    svg.appendChild(path);
+    return svg;
+  }
+
+  const rect = doc.createElementNS(SVG_NS, 'rect');
+  rect.setAttribute('x', '5.25');
+  rect.setAttribute('y', '5.25');
+  rect.setAttribute('width', '8');
+  rect.setAttribute('height', '8.5');
+  rect.setAttribute('rx', '1.75');
+  rect.setAttribute('stroke', 'currentColor');
+  rect.setAttribute('stroke-width', '1.35');
+  svg.appendChild(rect);
+
+  const back = doc.createElementNS(SVG_NS, 'path');
+  back.setAttribute('d', 'M3.25 10.5H2.9C2.26 10.5 1.75 9.99 1.75 9.35V2.9C1.75 2.26 2.26 1.75 2.9 1.75H9.1C9.74 1.75 10.25 2.26 10.25 2.9V3.25');
+  back.setAttribute('stroke', 'currentColor');
+  back.setAttribute('stroke-width', '1.35');
+  back.setAttribute('stroke-linecap', 'round');
+  svg.appendChild(back);
+  return svg;
+}
+
+export function createMachinedCopyBar(options = {}) {
+  const doc = options.doc || options.win?.document || globalThis.document;
+  const win = options.win || globalThis.window || globalThis;
+  const kind = String(options.kind || 'command');
+  const compact = Boolean(options.compact);
+  const multiline = Boolean(options.multiline);
+  const buttonLabel = String(options.buttonLabel || 'Copy');
+  const copiedLabel = String(options.copiedLabel || 'Copied');
+  const resetMs = Math.max(200, Number(options.resetMs ?? 1800));
+  const setTimer = typeof options.setTimeout === 'function' ? options.setTimeout : setTimeout;
+  const clearTimer = typeof options.clearTimeout === 'function' ? options.clearTimeout : clearTimeout;
+
+  let currentText = String(options.text ?? '');
+  let currentDisplay = options.displayText !== undefined && options.displayText !== null
+    ? String(options.displayText)
+    : currentText;
+  let resetTimerId = 0;
+  let copiedState = false;
+
+  const root = doc.createElement('div');
+  const clsParts = [
+    'dl-copybar',
+    'dl-affective',
+    `dl-copybar--${kind}`,
+    compact ? 'dl-copybar--compact' : '',
+    multiline ? 'dl-copybar--multiline' : '',
+    options.extraClass || '',
+  ].filter(Boolean);
+  root.className = clsParts.join(' ');
+  root.setAttribute('data-dl-copybar', kind);
+
+  const sigilMap = {
+    command: '$',
+    sha: '#',
+    path: '/',
+    receipt: '\u25c8',
+    prompt: '\u203a',
+  };
+  const showSigil = options.showSigil !== undefined ? Boolean(options.showSigil) : true;
+  if (showSigil && sigilMap[kind]) {
+    const sigil = doc.createElement('span');
+    sigil.className = `dl-copybar-sigil dl-copybar-sigil--${kind}`;
+    sigil.setAttribute('aria-hidden', 'true');
+    sigil.textContent = sigilMap[kind];
+    root.appendChild(sigil);
+  }
+
+  if (options.label) {
+    const lbl = doc.createElement('span');
+    lbl.className = 'dl-copybar-tag mono';
+    lbl.textContent = String(options.label);
+    root.appendChild(lbl);
+  }
+
+  const track = doc.createElement('div');
+  track.className = 'dl-copybar-track';
+  const codeEl = doc.createElement('code');
+  codeEl.className = ['dl-copybar-code', 'mono', options.codeClass || ''].filter(Boolean).join(' ');
+  codeEl.setAttribute('data-dl-copybar-value', 'true');
+  track.appendChild(codeEl);
+  root.appendChild(track);
+
+  function renderTokens(value) {
+    if (typeof codeEl.replaceChildren === 'function') {
+      codeEl.replaceChildren();
+    } else {
+      codeEl.textContent = '';
+    }
+    const tokens = tokenizeCopySnippet(value, kind);
+    if (tokens.length <= 1) {
+      codeEl.textContent = String(value ?? '');
+      return;
+    }
+    for (const tok of tokens) {
+      const span = doc.createElement('span');
+      span.className = `dl-tok dl-tok--${tok.type}`;
+      span.textContent = tok.text;
+      codeEl.appendChild(span);
+    }
+  }
+  renderTokens(currentDisplay);
+
+  const btn = doc.createElement('button');
+  btn.type = 'button';
+  btn.className = ['dl-copybar-btn', options.buttonClass || ''].filter(Boolean).join(' ');
+  btn.setAttribute('data-dl-copybar-btn', 'true');
+  btn.setAttribute('aria-label', options.ariaLabel || `${buttonLabel}: ${currentDisplay.slice(0, 72)}`);
+  if (options.buttonId) btn.id = String(options.buttonId);
+  if (options.buttonAttrs && typeof options.buttonAttrs === 'object') {
+    for (const [k, v] of Object.entries(options.buttonAttrs)) {
+      if (v !== undefined && v !== null) btn.setAttribute(k, String(v));
+    }
+  }
+  if (options.buttonDataset && typeof options.buttonDataset === 'object') {
+    for (const [k, v] of Object.entries(options.buttonDataset)) {
+      if (v !== undefined && v !== null) {
+        if (btn.dataset) btn.dataset[k] = String(v);
+        const attrName = 'data-' + k.replace(/[A-Z]/g, (m) => `-${m.toLowerCase()}`);
+        btn.setAttribute(attrName, String(v));
+      }
+    }
+  }
+
+  const iconStack = doc.createElement('span');
+  iconStack.className = 'dl-copybar-icon-stack';
+  iconStack.setAttribute('aria-hidden', 'true');
+  iconStack.appendChild(buildCopySvgIcon(doc, 'copy'));
+  iconStack.appendChild(buildCopySvgIcon(doc, 'check'));
+  btn.appendChild(iconStack);
+
+  const labelEl = doc.createElement('span');
+  labelEl.className = 'dl-copybar-btn-label';
+  labelEl.textContent = buttonLabel;
+  btn.appendChild(labelEl);
+
+  const liveEl = doc.createElement('span');
+  liveEl.className = 'dl-sr-only';
+  liveEl.setAttribute('role', 'status');
+  liveEl.setAttribute('aria-live', 'polite');
+
+  root.appendChild(btn);
+  root.appendChild(liveEl);
+
+  const checkSpring = createSpringValue(0, SPRING_PRESETS.snappy, {
+    win,
+    requestAnimationFrame: options.requestAnimationFrame,
+    cancelAnimationFrame: options.cancelAnimationFrame,
+    now: options.now,
+    reducedMotion: options.reducedMotion,
+  });
+  checkSpring.subscribe((val) => {
+    safeSetStyleVar(btn, '--dl-check-p', Math.max(0, Math.min(1, val)).toFixed(3));
+  });
+
+  function reset() {
+    if (resetTimerId) {
+      clearTimer(resetTimerId);
+      resetTimerId = 0;
+    }
+    copiedState = false;
+    safeRemoveClass(root, 'is-copied');
+    safeRemoveClass(btn, 'is-copied');
+    btn.setAttribute('data-copied', 'false');
+    labelEl.textContent = buttonLabel;
+    liveEl.textContent = '';
+    checkSpring.setTarget(0);
+  }
+
+  function copy() {
+    if (typeof options.canCopy === 'function' && !options.canCopy()) {
+      return Promise.resolve({ ok: false, method: 'blocked' });
+    }
+    const payload = typeof options.getText === 'function' ? String(options.getText() ?? '') : currentText;
+    return copyTextWithFallback(payload, {
+      doc,
+      win,
+      navigator: options.navigator,
+      onResolved: (result) => {
+        if (result.ok || options.showCopiedOnFallback !== false) {
+          if (typeof btn.getBoundingClientRect === 'function') {
+            try {
+              const curW = btn.getBoundingClientRect().width;
+              if (curW > 0 && btn.style) {
+                btn.style.minWidth = `${Math.ceil(curW)}px`;
+              }
+            } catch (_) {}
+          }
+          copiedState = true;
+          safeAddClass(root, 'is-copied');
+          safeAddClass(btn, 'is-copied');
+          btn.setAttribute('data-copied', 'true');
+          labelEl.textContent = copiedLabel;
+          liveEl.textContent = `${copiedLabel} to clipboard`;
+          checkSpring.setTarget(1);
+          if (resetTimerId) clearTimer(resetTimerId);
+          resetTimerId = setTimer(() => {
+            resetTimerId = 0;
+            reset();
+          }, resetMs);
+        }
+        if (typeof options.onCopy === 'function') {
+          try {
+            options.onCopy(result, payload);
+          } catch (_) {}
+        }
+      },
+    });
+  }
+
+  btn.addEventListener('click', (ev) => {
+    if (typeof ev?.stopPropagation === 'function') ev.stopPropagation();
+    copy();
+  });
+
+  function setText(nextText, nextDisplay = null) {
+    currentText = String(nextText ?? '');
+    currentDisplay = nextDisplay !== null && nextDisplay !== undefined ? String(nextDisplay) : currentText;
+    renderTokens(currentDisplay);
+    btn.setAttribute('aria-label', options.ariaLabel || `${buttonLabel}: ${currentDisplay.slice(0, 72)}`);
+  }
+
+  function destroy() {
+    if (resetTimerId) {
+      clearTimer(resetTimerId);
+      resetTimerId = 0;
+    }
+    checkSpring.destroy();
+  }
+
+  const controller = {
+    element: root,
+    button: btn,
+    codeEl,
+    copy,
+    reset,
+    setText,
+    destroy,
+    isCopied: () => copiedState,
+    isRunning: () => checkSpring.isRunning(),
+  };
+  root.dlCopyBar = controller;
+  return root;
+}

@@ -12,6 +12,9 @@ import { parseComparison, comparisonAnchor, resolveCustodyNavigationTarget, matr
 import {
   contributionActivity,
   SCALAR_FIELDS, SCALAR_FIELD_BY_ID, DEFAULT_VIEW_FILTERS, isTestModuleId, matchesWorkspaceSourceRead, stripCanonicalPrefix, workspaceSourceRecord,
+  createKineticPulseController,
+  createMachinedCopyBar,
+  copyTextWithFallback,
 } from './workspace_substrate.js';
 
 
@@ -61,19 +64,21 @@ function getPalette(theme) {
       contourMajor: 'rgba(20, 27, 41, 0.56)',
       gradientVec: 'rgba(20, 27, 41, 0.28)',
       gold: '#9a6700',
+      vermilion: '#c23620',
+      vermilionSoft: 'rgba(194, 54, 32, 0.20)',
     };
   }
   return {
     isLight: false,
-    bg: '#070b13',
-    bgPanel: '#0c1320',
-    bgSubtle: '#111a2c',
-    gridLine: 'rgba(148, 179, 224, 0.085)',
-    gridStrong: 'rgba(148, 179, 224, 0.19)',
-    diagBg: 'rgba(148, 179, 224, 0.055)',
-    text: '#e6edf7',
-    textMuted: '#8b9bb4',
-    textFaint: 'rgba(180, 198, 224, 0.36)',
+    bg: '#070709',
+    bgPanel: '#0c0c0f',
+    bgSubtle: '#121216',
+    gridLine: 'rgba(255, 255, 255, 0.08)',
+    gridStrong: 'rgba(255, 255, 255, 0.18)',
+    diagBg: 'rgba(255, 255, 255, 0.045)',
+    text: '#f4f4f6',
+    textMuted: '#9898a3',
+    textFaint: 'rgba(244, 244, 246, 0.38)',
     acyclic: '#38bdf8',
     acyclicFill: (t) => `rgba(56, 189, 248, ${(0.24 + 0.62 * t).toFixed(3)})`,
     scc: '#f45b69',
@@ -89,14 +94,16 @@ function getPalette(theme) {
     cyanSoft: 'rgba(69, 211, 197, 0.16)',
     amber: '#eab054',
     slate: '#64748b',
-    crosshair: 'rgba(69, 211, 197, 0.08)',
-    crosshairHover: 'rgba(69, 211, 197, 0.16)',
-    hoverStroke: '#45d3c5',
+    crosshair: 'rgba(240, 91, 55, 0.09)',
+    crosshairHover: 'rgba(240, 91, 55, 0.16)',
+    hoverStroke: '#f05b37',
     selectStroke: '#f8fafc',
     contourMinor: 'rgba(226, 238, 252, 0.22)',
     contourMajor: 'rgba(226, 238, 252, 0.54)',
     gradientVec: 'rgba(226, 238, 252, 0.24)',
     gold: '#eab054',
+    vermilion: '#f05b37',
+    vermilionSoft: 'rgba(240, 91, 55, 0.24)',
   };
 }
 
@@ -246,6 +253,11 @@ function createMatrixView(containerEl, store, paneId) {
   let cellPickMap = new Map();
   let rowPickMap = new Map();
   let localHover = null;
+  let lastPulseKey = '';
+  const matrixPulse = createKineticPulseController({
+    durationMs: 1250,
+    onFrame: () => draw(),
+  });
 
   function registerPrimitives(model, order, historical) {
     store.registry.clearPane(paneId);
@@ -650,6 +662,41 @@ function createMatrixView(containerEl, store, paneId) {
     ctx.textAlign = 'left';
     ctx.textBaseline = 'bottom';
     ctx.fillText('ROWS: CONSUMER (FROM) · COLS: PROVIDER (TO)', ox, oy + gridSide + 18);
+
+    const pulseKey = selRow >= 0 && selCol >= 0 ? `${selRow}:${selCol}` : '';
+    if (pulseKey !== lastPulseKey) {
+      lastPulseKey = pulseKey;
+      if (pulseKey) matrixPulse.trigger(pulseKey);
+      else matrixPulse.stop();
+    }
+    const pState = matrixPulse.getState();
+    if (pState.active && selRow >= 0 && selCol >= 0) {
+      const cx = ox + (selCol + 0.5) * cellSize;
+      const cy = oy + (selRow + 0.5) * cellSize;
+      ctx.save();
+      for (const pkt of pState.packets) {
+        const pxRow = ox + (cx - ox) * pkt.t;
+        const pyCol = oy + (cy - oy) * pkt.t;
+        ctx.fillStyle = pal.vermilion;
+        ctx.globalAlpha = 0.85 * pkt.alpha;
+        ctx.beginPath();
+        ctx.arc(pxRow, cy, Math.max(2.4, Math.min(4.2, cellSize * 0.22)), 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = pal.emerald;
+        ctx.beginPath();
+        ctx.arc(cx, pyCol, Math.max(2.4, Math.min(4.2, cellSize * 0.22)), 0, Math.PI * 2);
+        ctx.fill();
+      }
+      if (pState.ringAlpha > 0.01) {
+        ctx.strokeStyle = pal.vermilion;
+        ctx.lineWidth = 1.75;
+        ctx.globalAlpha = 0.72 * pState.ringAlpha;
+        ctx.beginPath();
+        ctx.arc(cx, cy, Math.max(6, cellSize * 0.55) * pState.ringScale, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
   }
 
   function hitTest(clientX, clientY) {
@@ -769,6 +816,7 @@ function createMatrixView(containerEl, store, paneId) {
     update: () => draw(),
     resize: () => draw(),
     destroy: () => {
+      matrixPulse.destroy();
       ro.disconnect();
       canvas.removeEventListener('pointermove', onPointerMove);
       canvas.removeEventListener('pointerleave', onPointerLeave);
@@ -935,6 +983,11 @@ function createSpacetimeView(containerEl, store, paneId) {
   let deltaPickMap = new Map();
   let genesisPickId = null;
   let localHover = null;
+  let lastEpochPulseKey = '';
+  const spacetimePulse = createKineticPulseController({
+    durationMs: 1300,
+    onFrame: () => draw(),
+  });
 
   function buildLanes(model, slice) {
     const comps = slice.componentIds.map((id) => model.compById.get(id)).filter(Boolean);
@@ -1624,6 +1677,43 @@ function createSpacetimeView(containerEl, store, paneId) {
       h - 10,
       Math.max(120, gridW),
     );
+
+    const epPulseKey = activeEpochId || '';
+    if (epPulseKey !== lastEpochPulseKey) {
+      lastEpochPulseKey = epPulseKey;
+      if (epPulseKey) spacetimePulse.trigger(epPulseKey);
+      else spacetimePulse.stop();
+    }
+    const spState = spacetimePulse.getState();
+    if (spState.active && activeEpochId) {
+      const epIdx = epochs.findIndex((e) => e.epoch_id === activeEpochId);
+      if (epIdx >= 0) {
+        const cx = gridX + (epIdx + 0.5) * colW;
+        ctx.save();
+        ctx.strokeStyle = pal.vermilion;
+        ctx.lineWidth = 1.6;
+        ctx.globalAlpha = 0.55 * spState.ringAlpha;
+        ctx.beginPath();
+        ctx.moveTo(cx, cadenceTop);
+        ctx.lineTo(cx, riverBot);
+        ctx.stroke();
+        for (const pkt of spState.packets) {
+          const py = cadenceTop + (riverBot - cadenceTop) * pkt.t;
+          ctx.fillStyle = pal.vermilion;
+          ctx.globalAlpha = 0.9 * pkt.alpha;
+          ctx.beginPath();
+          ctx.arc(cx, py, 3.6, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.strokeStyle = pal.emerald;
+        ctx.lineWidth = 1.6;
+        ctx.globalAlpha = 0.65 * spState.ringAlpha;
+        ctx.beginPath();
+        ctx.arc(cx, cadenceTop + cadenceH * 0.5, 10 * spState.ringScale, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.restore();
+      }
+    }
   }
 
   function hitTest(clientX, clientY) {
@@ -1749,6 +1839,7 @@ function createSpacetimeView(containerEl, store, paneId) {
     update: () => draw(),
     resize: () => draw(),
     destroy: () => {
+      spacetimePulse.destroy();
       ro.disconnect();
       canvas.removeEventListener('pointermove', onPointerMove);
       canvas.removeEventListener('pointerleave', onPointerLeave);
@@ -1853,6 +1944,11 @@ function createFieldView(containerEl, store, paneId) {
   let renderedCount = 0;
   let contourSegmentsCount = 0;
   let localHoverId = null;
+  let lastMetricPulseComp = '';
+  const metricsPulse = createKineticPulseController({
+    durationMs: 1350,
+    onFrame: () => draw(),
+  });
 
   function renderSubbar(pane) {
     bar.replaceChildren();
@@ -2224,6 +2320,57 @@ function createFieldView(containerEl, store, paneId) {
       ctx.fill();
     }
 
+    const metricSelKey = selComp || '';
+    if (metricSelKey !== lastMetricPulseComp) {
+      lastMetricPulseComp = metricSelKey;
+      if (metricSelKey) metricsPulse.trigger(metricSelKey);
+      else metricsPulse.stop();
+    }
+    const mpState = metricsPulse.getState();
+    const selNode = selComp ? nodeById.get(selComp) : null;
+    if (mpState.active && selNode) {
+      ctx.save();
+      let pulseEdges = 0;
+      for (const ek of slice.edgeKeys) {
+        if (pulseEdges >= 24) break;
+        const e = model.edgeByKey.get(ek);
+        if (!e || (e.from !== selComp && e.to !== selComp)) continue;
+        const a = nodeById.get(e.from);
+        const b = nodeById.get(e.to);
+        if (!a || !b) continue;
+        pulseEdges += 1;
+        const isOut = e.from === selComp;
+        const isCycle = Boolean(a.comp.inScc && b.comp.inScc);
+        const col = isCycle ? pal.scc : (isOut ? pal.vermilion : pal.emerald);
+        ctx.strokeStyle = col;
+        ctx.lineWidth = 1.6;
+        ctx.globalAlpha = 0.48 * mpState.ringAlpha;
+        ctx.beginPath();
+        ctx.moveTo(a.sx, a.sy);
+        ctx.lineTo(b.sx, b.sy);
+        ctx.stroke();
+        for (const pkt of mpState.packets) {
+          const px = a.sx + (b.sx - a.sx) * pkt.t;
+          const py = a.sy + (b.sy - a.sy) * pkt.t;
+          ctx.fillStyle = col;
+          ctx.globalAlpha = 0.92 * pkt.alpha;
+          ctx.beginPath();
+          ctx.arc(px, py, 3.2, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+      if (mpState.ringAlpha > 0.01) {
+        const ringColor = selNode.comp.fourRealityPosture === 'verified_current' ? pal.emerald : pal.vermilion;
+        ctx.strokeStyle = ringColor;
+        ctx.lineWidth = 2;
+        ctx.globalAlpha = 0.78 * mpState.ringAlpha;
+        ctx.beginPath();
+        ctx.arc(selNode.sx, selNode.sy, (selNode.r + 6) * mpState.ringScale, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+
 
     const prioritized = [...screenNodes].sort((a, b) => {
       const aPri = (a.id === localHoverId || a.id === extHover ? 10 : 0) + (a.id === selComp ? 8 : 0) + a.val;
@@ -2354,6 +2501,7 @@ function createFieldView(containerEl, store, paneId) {
     update: () => draw(),
     resize: () => draw(),
     destroy: () => {
+      metricsPulse.destroy();
       ro.disconnect();
       canvas.removeEventListener('pointermove', onPointerMove);
       canvas.removeEventListener('pointerleave', onPointerLeave);
@@ -3394,7 +3542,18 @@ function createSourceView(containerEl, store, paneId) {
     const head = el('div', 'source-reader-head');
     const headLeft = el('div', 'source-reader-title-wrap');
     headLeft.appendChild(el('span', 'source-mode-pill', data.source_origin === 'browser_github' ? 'GitHub' : 'Local Git'));
-    headLeft.appendChild(el('span', 'source-file-path mono', data.path));
+    headLeft.appendChild(createMachinedCopyBar({
+      doc: document,
+      win: globalThis.window,
+      text: String(data.path || ''),
+      kind: 'path',
+      compact: true,
+      codeClass: 'source-file-path',
+      buttonClass: 'source-copy-btn',
+      buttonLabel: 'Copy path',
+      copiedLabel: 'Copied',
+      ariaLabel: `Copy file path ${data.path || ''}`,
+    }));
     head.appendChild(headLeft);
 
     const headRight = el('div', 'source-reader-actions');
@@ -3410,20 +3569,19 @@ function createSourceView(containerEl, store, paneId) {
       btn.type = 'button';
       btn.addEventListener('click', () => {
         const val = getText();
-        if (navigator?.clipboard?.writeText) {
-          navigator.clipboard.writeText(val).then(() => {
+        copyTextWithFallback(val, { doc: document, win: globalThis.window }).then((res) => {
+          if (res.ok) {
             btn.textContent = 'Copied';
             btn.classList.add('is-copied');
             setTimeout(() => {
               btn.textContent = label;
               btn.classList.remove('is-copied');
             }, 1400);
-          }).catch(() => {});
-        }
+          }
+        }).catch(() => {});
       });
       return btn;
     };
-    headRight.appendChild(makeCopyBtn('Copy path', () => String(data.path || '')));
     headRight.appendChild(makeCopyBtn('Copy code', () => String(data.content || '')));
     head.appendChild(headRight);
     reader.appendChild(head);
@@ -3579,7 +3737,18 @@ function createSourceView(containerEl, store, paneId) {
     const head = el('div', 'source-reader-head');
     const headLeft = el('div', 'source-reader-title-wrap');
     headLeft.appendChild(el('span', 'source-mode-pill diff', 'Diff'));
-    headLeft.appendChild(el('span', 'source-file-path mono', `${String(data.sha || '').slice(0, 8)} · ${truncateText(title, 54)}`));
+    if (data.sha) {
+      headLeft.appendChild(createMachinedCopyBar({
+        doc: document,
+        win: globalThis.window,
+        text: String(data.sha),
+        displayText: String(data.sha).slice(0, 8),
+        kind: 'sha',
+        compact: true,
+        ariaLabel: `Copy commit SHA ${data.sha}`,
+      }));
+    }
+    headLeft.appendChild(el('span', 'source-file-path mono', truncateText(title, 54)));
     head.appendChild(headLeft);
     const offset = data.offset || 0;
     const page = (label, path, start) => {

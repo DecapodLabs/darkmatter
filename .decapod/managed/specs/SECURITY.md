@@ -1,5 +1,10 @@
 # Security
 
+## Experiential Motion & Machined Copy-Bar Security Boundaries
+
+- **Zero unsafe DOM sinks & StrictCSP compliance (`web/morphogenesis/workspace_substrate.js`, `web/morphogenesis/workspace.css`, `web/darkmatter-ui.css`):** All copy-bar token spans and SVG icons are built solely via `createElement` / `createElementNS` and `textContent` (zero `innerHTML` / `outerHTML` / `eval`), dynamic spring CSS custom properties use `CSSStyleDeclaration.setProperty` rather than inline `style` attributes (`StrictCSP` `style-src 'self'`), and all 17 files in `SHARED_FRONTEND_ALLOWLIST` continue passing `auditSharedFrontendFile` fail-closed with zero external URLs or confidential identifiers.
+- **Clipboard fallback hygiene & transient-workspace guard:** `copyTextWithFallback` creates an off-screen read-only `<textarea>` only when `navigator.clipboard.writeText` is unavailable or denied and unconditionally removes it in `finally`. Perspective permalink copy bars re-evaluate `canCopy()` (`canCreatePerspectivePermalink()`) at click time so temporary repository views remain blocked from copying or bookmarking links.
+
 ## Cross-Harness Session Inspection Fail-Closed & ZeroSecretGate Boundary (#130)
 
 - **Server-side authorization, opt-in consent, and secret gating (`internal/server/cross_harness_handlers.go`, `internal/server/remote_view.go`, `internal/server/zero_secret_gate.go`):** `GET /api/v1/sessions/cross-harness` is strictly read-only (`POST` returns `405 method_not_allowed`), requires explicit `opt_in=true` before reading external host observations (never running an always-on background collector or implicitly uploading data), enforces live principal/repo/account/revocation boundaries via `RemoteViewAuthorizer` (omitting unbound external sessions and foreign repo/account observations in remote view mode and rejecting wrong accounts or repos with `403` and revoked/expired tokens with `401`), scrubs raw conversations, hidden reasoning, and secret patterns before emission, and executes inside `ZeroSecretGate.ServeGated` (`X-Darkmatter-Secret-Gate: enforced`; fail-closed `500 secret_guard_blocked` on any surviving secret canary, pattern, forbidden JSON field, or secret header).
@@ -63,7 +68,7 @@ Keep credentials, session files, local databases and private proofs outside Git.
 
 ## Codebase Attestation
 
-- Repository signal fingerprint: `13b9434dd098ece72ec360716096d83b5f6e4c78a7eb6e01d0e922c0db761d44`
+- Repository signal fingerprint: `2ab67da3145f8fb0ee76f39c50ff424168061d2c4e0ee6f26c0705e9fd0cbd1f`
 - Significant implementation surfaces: `.github/` (1 files), `README.md/` (1 files), `cmd/` (3 files), `desktop/` (1 files), `go.mod/` (1 files), `go.sum/` (1 files), `internal/` (278 files), `tests/` (2 files), `web/` (75 files)
 - Refreshed from the current codebase by `decapod rpc --op specs.refresh`
 <!-- decapod:codebase-attestation:end -->
