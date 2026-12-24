@@ -66,16 +66,20 @@ if (root) {
 
     let horizon = null;
     let repos = [];
+    let discovery = null;
     try {
       horizon = await fetchHorizonJSON();
       if (horizon && Array.isArray(horizon.repositories)) {
         repos = horizon.repositories;
       }
+      if (horizon && horizon.discovery && typeof horizon.discovery === 'object') {
+        discovery = horizon.discovery;
+      }
     } catch (_) {
 
     }
 
-    if (repos.length === 0) {
+    if (repos.length === 0 || !discovery) {
       try {
         const resp = await fetch('/api/v1/repositories', {
           method: 'GET',
@@ -84,8 +88,11 @@ if (root) {
         });
         if (resp.ok) {
           const body = await resp.json();
-          if (Array.isArray(body && body.repositories)) {
+          if (repos.length === 0 && Array.isArray(body && body.repositories)) {
             repos = body.repositories;
+          }
+          if (!discovery && body && body.discovery && typeof body.discovery === 'object') {
+            discovery = body.discovery;
           }
         }
       } catch (_) {
@@ -211,6 +218,10 @@ if (root) {
 
     const paramAmnionOpen = params.get('amnion') === '1';
 
+    const onChooseProjectFolder = typeof window.webkit?.messageHandlers?.chooseProjectFolder?.postMessage === 'function'
+      ? () => window.webkit.messageHandlers.chooseProjectFolder.postMessage(null)
+      : undefined;
+
     cockpit = mountDarkmatter(root, {
       mode: 'local',
       title: 'Darkmatter',
@@ -221,6 +232,8 @@ if (root) {
       cloudConnect: cloudConnect || undefined,
       initialAmnionOpen: paramAmnionOpen,
       horizon,
+      discovery,
+      onChooseProjectFolder,
       repositories: repos,
       selectedRepoId: initialRepo,
       initialLens: paramLens,
@@ -493,6 +506,26 @@ if (root) {
       async fetchCockpit(repoId, { signal } = {}) {
         const qs = repoId && repoId !== 'default' ? ('?repo=' + encodeURIComponent(repoId)) : '';
         const resp = await fetch('/api/v1/cockpit' + qs, {
+          method: 'GET',
+          headers: { Accept: 'application/json' },
+          cache: 'no-store',
+          signal,
+        });
+        if (!resp.ok) {
+          const err = new Error('HTTP ' + resp.status);
+          err.status = resp.status;
+          throw err;
+        }
+        return resp.json();
+      },
+      async fetchCrossHarnessSessions({ repoId, rev, optIn = false, limit = 100, offset = 0, signal } = {}) {
+        const qp = new URLSearchParams();
+        if (repoId && repoId !== 'default') qp.set('repo', repoId);
+        if (rev) qp.set('rev', rev);
+        qp.set('opt_in', optIn ? 'true' : 'false');
+        qp.set('limit', String(limit));
+        qp.set('offset', String(offset));
+        const resp = await fetch('/api/v1/sessions/cross-harness?' + qp.toString(), {
           method: 'GET',
           headers: { Accept: 'application/json' },
           cache: 'no-store',

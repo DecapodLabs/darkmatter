@@ -421,6 +421,11 @@ func ReadWorkspaceGitTree(ctx context.Context, repoRoot, rev, treePath string) (
 	if err != nil {
 		return WorkspaceGitTreeResponse{}, ErrWorkspaceNotFound
 	}
+	if cleanPath != "" {
+		if typ, tErr := gr.run(ctx, "cat-file", "-t", treeSpec); tErr == nil && strings.TrimSpace(string(typ)) != "tree" {
+			return WorkspaceGitTreeResponse{}, ErrWorkspaceUnprocessable
+		}
+	}
 	treeSHA := strings.TrimSpace(string(treeSHAOut))
 	out, err := gr.run(ctx, "-c", "core.quotePath=false", "ls-tree", "-l", treeSpec)
 	if err != nil {

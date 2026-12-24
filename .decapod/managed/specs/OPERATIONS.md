@@ -1,5 +1,17 @@
 # Operations
 
+## Exact-Version SHA-256-Verified Decapod CI Controller (`decapod#2675`)
+
+`.github/workflows/decapod-validate.yml` parses the exact `<!-- decapod-release: X.Y.Z -->` pin from `AGENTS.md`, caches strictly by `${{ runner.os }}-decapod-release-v2-${version}`, downloads the exact Linux release tarball and `.sha256` from `DecapodLabs/decapod` GitHub Releases, enforces `sha256sum --check --status` before extraction, and verifies `decapod system version` equals the declared pin (failing closed with `INCOMPATIBLE_CONTROLLER_CONTRACT` on drift or stale cache) instead of floating `cargo binstall`.
+
+## Deterministic Release-Pinned CI Validation
+
+`.github/workflows/decapod-validate.yml` installs `decapod` deterministically by parsing `<!-- decapod-release: X.Y.Z -->` from `AGENTS.md` (failing closed if absent), downloading the matching `decapod-x86_64-unknown-linux-gnu.tar.xz` archive and `.sha256` checksum from `DecapodLabs/decapod` GitHub Releases, verifying integrity with `sha256sum -c`, extracting `~/.cargo/bin/decapod` under a release-bound cache key (`${{ runner.os }}-decapod-release-v2-${{ hashFiles('AGENTS.md') }}`), and asserting `decapod system version` matches the declared release on every run before executing `decapod validate --refresh-specs` and the spec/entrypoint drift check. `.decapod/config.toml` binds `.github/workflows/decapod-validate.yml` via `reviewed_sources_digest` and keeps `source_coverage` mapped to `build`, `go-test`, and `ui-test` without weakening any proof commands.
+
+## Visual & Interaction Regression Qualification (#93)
+
+Reconcile `.decapod/config.toml` `reviewed_sources_digest` to include `scripts/ux-craft-qualify.mjs`, which drives headless Chromium against the deterministic `-fixture` loopback server to capture desktop/mobile screenshots and verify zero unstyled controls, zero WCAG AA contrast failures, zero clipped controls, and zero overlay viewport overflows.
+
 ## Mac updates
 
 Test the Mac release selection rules with bash desktop/macos/test-updates.sh. Qualify the package through the normal release process. Check launch flags, recipe drift, failures, version order and air-gap suppression. The updater uses scoped Homebrew fetch and upgrade with automatic global updates and cleanup disabled. If replacement fails or times out, keep the previous window and use its retry action. A changed recipe requires a manual Homebrew update.
@@ -48,8 +60,8 @@ When a comparison looks stale, check the selected repository, commit and tree be
 
 ## Codebase Attestation
 
-- Repository signal fingerprint: `9e970bfb489471e49e42d71f5f1a05508ca59299796278db3294750170604802`
-- Significant implementation surfaces: `.github/` (1 files), `README.md/` (1 files), `cmd/` (3 files), `desktop/` (1 files), `go.mod/` (1 files), `go.sum/` (1 files), `internal/` (265 files), `tests/` (2 files), `web/` (62 files)
+- Repository signal fingerprint: `86ea0ad7ca3323aab158f6cfebfee01f7de4912c56b1635a4ed088b8c96ffcab`
+- Significant implementation surfaces: `.github/` (1 files), `README.md/` (1 files), `cmd/` (5 files), `desktop/` (1 files), `go.mod/` (1 files), `go.sum/` (1 files), `internal/` (298 files), `scripts/` (1 files), `tests/` (2 files), `web/` (89 files)
 - Refreshed from the current codebase by `decapod rpc --op specs.refresh`
 <!-- decapod:codebase-attestation:end -->
 

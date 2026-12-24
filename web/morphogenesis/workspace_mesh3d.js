@@ -7,6 +7,7 @@ import {
   normalizeLabelMode,
   isTestModuleId,
   stripCanonicalPrefix,
+  createKineticPulseController,
 } from './workspace_substrate.js';
 
 export const SPATIAL_MESH_REPRESENTATIONS = Object.freeze([
@@ -2975,7 +2976,50 @@ export function mountMesh3DView(containerEl, store, paneId, options = {}) {
   let fpsSmoothed = 60;
   let lastRafTs = 0;
   let startTs = performance.now();
+  let lastActivityMs = startTs;
   let rafId = 0;
+
+  function isSceneSettled(timeSec) {
+    if (dragMode !== null || inspectionDrag !== null) return false;
+    const keys = options.flightInput?.(paneId);
+    if (keys && keys.size > 0) return false;
+    if (Math.abs(cam.tYaw - cam.yaw) > 1e-4 || Math.abs(cam.tPitch - cam.pitch) > 1e-4 || Math.abs(cam.tDist - cam.dist) > 1e-3) {
+      return false;
+    }
+    for (let i = 0; i < 3; i += 1) {
+      if (Math.abs(cam.tTarget[i] - cam.target[i]) > 1e-3) return false;
+    }
+    if ((timeSec - morphStartSec) < (morphDurationSec + 0.08)) return false;
+    for (const sl of shellSlices) {
+      if (Math.abs((sl.targetVeil || 0) - (sl.veil || 0)) > 0.01) return false;
+    }
+    return (performance.now() - lastActivityMs) >= 650;
+  }
+
+  function wakeRender() {
+    if (destroyed) return;
+    lastActivityMs = performance.now();
+    if (typeof document !== 'undefined' && document.hidden) return;
+    if (!rafId && glContextOk && typeof window !== 'undefined' && typeof window.requestAnimationFrame === 'function') {
+      lastRafTs = 0;
+      rafId = window.requestAnimationFrame(renderFrame);
+    }
+  }
+
+  function onVisibilityChange() {
+    if (destroyed) return;
+    if (typeof document !== 'undefined' && document.hidden) {
+      if (rafId && typeof window !== 'undefined' && typeof window.cancelAnimationFrame === 'function') {
+        window.cancelAnimationFrame(rafId);
+        rafId = 0;
+      }
+      return;
+    }
+    wakeRender();
+  }
+  if (typeof document !== 'undefined' && typeof document.addEventListener === 'function') {
+    document.addEventListener('visibilitychange', onVisibilityChange);
+  }
 
 
   let sceneCtx = {
@@ -3076,6 +3120,7 @@ export function mountMesh3DView(containerEl, store, paneId, options = {}) {
     cam.tDist = pose.dist;
     cam.tTarget = [...pose.target];
     notifyCameraPreset(chosen.id);
+    wakeRender();
     if (immediate || window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) {
       cam.yaw = pose.yaw;
       cam.tYaw = pose.yaw;
@@ -7655,6 +7700,20 @@ export function mountMesh3DView(containerEl, store, paneId, options = {}) {
     const firstLabelIdx = placedBoxes.length;
 
 
+    let anchorPosBySidCache = null;
+    const getAnchorPosBySid = () => {
+      if (anchorPosBySidCache) return anchorPosBySidCache;
+      const map = new Map();
+      for (const a of macroComponentAnchors) {
+        if (a.kind === 'component' && a.title && a.worldPos) map.set(a.title, a.worldPos);
+      }
+      for (const a of labelAnchors) {
+        if (a.kind === 'component' && a.title && a.worldPos) map.set(a.title, a.worldPos);
+      }
+      anchorPosBySidCache = map;
+      return map;
+    };
+
     const hoverArcsAllowed =
       (activeReprKey === 'mesh' && activeVf.showEdges !== false) ||
       (activeReprKey === 'field' && activeVf.showEdges !== false) ||
@@ -7671,13 +7730,7 @@ export function mountMesh3DView(containerEl, store, paneId, options = {}) {
         ? (hRec.metadata?.shortId || hRec.metadata?.componentId)
         : null;
       const hComp = hSid ? sceneCtx.model.compById.get(hSid) : null;
-      const anchorPosBySid = new Map();
-      for (const a of macroComponentAnchors) {
-        if (a.kind === 'component' && a.title && a.worldPos) anchorPosBySid.set(a.title, a.worldPos);
-      }
-      for (const a of labelAnchors) {
-        if (a.kind === 'component' && a.title && a.worldPos) anchorPosBySid.set(a.title, a.worldPos);
-      }
+      const anchorPosBySid = getAnchorPosBySid();
       const originWorld = hSid ? anchorPosBySid.get(hSid) : null;
       if (hComp && originWorld) {
         const origin2d = projectPoint(originWorld, cam.viewProj, cssW, cssH);
@@ -7733,6 +7786,72 @@ export function mountMesh3DView(containerEl, store, paneId, options = {}) {
           for (const caller of hComp.inNeighbors || []) drawHoverFlowArc(caller, true);
           for (const callee of hComp.outNeighbors || []) drawHoverFlowArc(callee, false);
         }
+      }
+    }
+
+    const selRec = store.selectedRecord;
+    const selSid = selRec?.metadata?.shortId || selRec?.metadata?.componentId || '';
+    const nextKineticKey = selRec ? `${selRec.primitive_id || ''}:${selSid}` : '';
+    if (nextKineticKey !== lastKineticSelKey) {
+      lastKineticSelKey = nextKineticKey;
+      if (nextKineticKey && selSid) selectionPulse.trigger({ sid: selSid, kind: selRec.primitive_kind });
+      else selectionPulse.stop();
+    }
+    const kp = selectionPulse.getState();
+    const selAnchorPosBySid = (kp.active && selSid && sceneCtx.model) ? getAnchorPosBySid() : null;
+    if (selAnchorPosBySid && selAnchorPosBySid.has(selSid)) {
+      const sComp = sceneCtx.model.compById.get(selSid);
+      const sWorld = selAnchorPosBySid.get(selSid);
+      const s2d = sWorld ? projectPoint(sWorld, cam.viewProj, cssW, cssH) : null;
+      if (sComp && s2d && s2d.visible) {
+        const vermilion = currentTheme === 'light' ? '#c23620' : '#f05b37';
+        const emerald = currentTheme === 'light' ? '#15803d' : '#4ade80';
+        const ringColor = sComp.fourRealityPosture === 'verified_current' ? emerald : vermilion;
+        hudCtx.save();
+        if (kp.ringAlpha > 0.01) {
+          hudCtx.beginPath();
+          hudCtx.arc(s2d.x, s2d.y, 16 * kp.ringScale, 0, Math.PI * 2);
+          hudCtx.strokeStyle = ringColor;
+          hudCtx.lineWidth = 2;
+          hudCtx.globalAlpha = 0.78 * kp.ringAlpha;
+          hudCtx.stroke();
+        }
+        const drawPulseArc = (otherSid, isIncoming) => {
+          const otherW = selAnchorPosBySid.get(otherSid);
+          if (!otherW) return;
+          const other2d = projectPoint(otherW, cam.viewProj, cssW, cssH);
+          if (!other2d || !other2d.visible) return;
+          const sxA = isIncoming ? other2d.x : s2d.x;
+          const syA = isIncoming ? other2d.y : s2d.y;
+          const sxB = isIncoming ? s2d.x : other2d.x;
+          const syB = isIncoming ? s2d.y : other2d.y;
+          const mx = (sxA + sxB) * 0.5;
+          const dist2d = Math.hypot(sxB - sxA, syB - syA);
+          const my = Math.min(syA, syB) - clamp(dist2d * 0.22, 20, 88);
+          const otherComp = sceneCtx.model.compById.get(otherSid);
+          const isCycle = Boolean(sComp.inScc && otherComp?.inScc && sComp.sccId === otherComp?.sccId);
+          const col = isCycle ? palette.hudScc : (isIncoming ? emerald : vermilion);
+          hudCtx.beginPath();
+          hudCtx.moveTo(sxA, syA);
+          hudCtx.quadraticCurveTo(mx, my, sxB, syB);
+          hudCtx.strokeStyle = col;
+          hudCtx.lineWidth = 1.6;
+          hudCtx.globalAlpha = 0.42 * kp.ringAlpha;
+          hudCtx.stroke();
+          for (const pkt of kp.packets) {
+            const mt = 1 - pkt.t;
+            const px = mt * mt * sxA + 2 * mt * pkt.t * mx + pkt.t * pkt.t * sxB;
+            const py = mt * mt * syA + 2 * mt * pkt.t * my + pkt.t * pkt.t * syB;
+            hudCtx.beginPath();
+            hudCtx.arc(px, py, 3.2, 0, Math.PI * 2);
+            hudCtx.fillStyle = col;
+            hudCtx.globalAlpha = 0.92 * pkt.alpha;
+            hudCtx.fill();
+          }
+        };
+        for (const caller of (sComp.inNeighbors || []).slice(0, 10)) drawPulseArc(caller, true);
+        for (const callee of (sComp.outNeighbors || []).slice(0, 10)) drawPulseArc(callee, false);
+        hudCtx.restore();
       }
     }
 
@@ -8168,6 +8287,8 @@ export function mountMesh3DView(containerEl, store, paneId, options = {}) {
   }
 
   let flightOrigin = null;
+  let lastKineticSelKey = '';
+  const selectionPulse = createKineticPulseController({ durationMs: 1400 });
   // Keep preview separate from pointer picking and committed inspector selection.
   const marker = document.createElement('div');
   marker.className = 'mesh-key-target';
@@ -8262,10 +8383,13 @@ export function mountMesh3DView(containerEl, store, paneId, options = {}) {
       cam.tDist = clamp(cam.tDist * Math.exp(step * zoom * 1.35), galaxy ? 2 : 1.5, Math.max(far, cam.tDist));
     }
     if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) snapCamera();
+    wakeRender();
   }
 
   function renderFrame(ts) {
+    rafId = 0;
     if (destroyed) return;
+    if (typeof document !== 'undefined' && document.hidden) return;
     const dtRaw = lastRafTs > 0 ? (ts - lastRafTs) * 0.001 : 0.016;
     const dt = clamp(dtRaw, 0.001, 0.05);
     lastRafTs = ts;
@@ -8280,7 +8404,9 @@ export function mountMesh3DView(containerEl, store, paneId, options = {}) {
     renderHud(timeSec);
     paintTarget();
 
-    rafId = window.requestAnimationFrame(renderFrame);
+    if (!isSceneSettled(timeSec)) {
+      rafId = window.requestAnimationFrame(renderFrame);
+    }
   }
 
 
@@ -8356,6 +8482,7 @@ export function mountMesh3DView(containerEl, store, paneId, options = {}) {
   }
 
   function onPointerDown(ev) {
+    wakeRender();
     clearTarget();
     if (destroyed || inspectionDrag) return;
     store.setActivePane(paneId);
@@ -8435,6 +8562,7 @@ export function mountMesh3DView(containerEl, store, paneId, options = {}) {
 
   function onPointerMove(ev) {
     if (destroyed || (inspectionDrag && inspectionDrag.pointerId !== ev.pointerId)) return;
+    wakeRender();
     const rect = glCanvas.getBoundingClientRect();
     const x = ev.clientX - rect.left;
     const y = ev.clientY - rect.top;
@@ -8769,6 +8897,7 @@ export function mountMesh3DView(containerEl, store, paneId, options = {}) {
   function onWheel(ev) {
     if (destroyed) return;
     ev.preventDefault();
+    wakeRender();
     if (currentMode !== 'galaxy_constellation' && ev.altKey && !ev.ctrlKey && !ev.metaKey) {
       const record = store.selectedRecord;
       const componentId = record?.metadata?.componentId;
@@ -8899,6 +9028,7 @@ export function mountMesh3DView(containerEl, store, paneId, options = {}) {
 
   function resize() {
     if (destroyed) return;
+    wakeRender();
     const rect = containerEl.getBoundingClientRect();
     cssW = Math.max(1, Math.round(rect.width || containerEl.clientWidth || 640));
     cssH = Math.max(1, Math.round(rect.height || containerEl.clientHeight || 420));
@@ -8937,6 +9067,7 @@ export function mountMesh3DView(containerEl, store, paneId, options = {}) {
 
   function updateHover() {
     if (destroyed || !sceneCtx.model || !sceneCtx.slice) return;
+    wakeRender();
     const hi = computeHighlightState(store.getState(), sceneCtx.model, sceneCtx.slice);
     for (const sl of shellSlices) {
       sl.targetVeil = hi.hoveredCommIds.has(sl.commId)
@@ -8989,6 +9120,7 @@ export function mountMesh3DView(containerEl, store, paneId, options = {}) {
 
   function update() {
     if (destroyed) return;
+    wakeRender();
     const sig = rebuildSceneSignature();
     if (sig === lastRebuildEpochToken && gpuBuffers) return;
     lastRebuildEpochToken = sig;
@@ -9188,6 +9320,9 @@ export function mountMesh3DView(containerEl, store, paneId, options = {}) {
     if (destroyed) return;
     destroyed = true;
     if (rafId) window.cancelAnimationFrame(rafId);
+    if (typeof document !== 'undefined' && typeof document.removeEventListener === 'function') {
+      document.removeEventListener('visibilitychange', onVisibilityChange);
+    }
     unsubscribe();
     if (resizeObserver) resizeObserver.disconnect();
 
@@ -9231,6 +9366,7 @@ export function mountMesh3DView(containerEl, store, paneId, options = {}) {
       if (loseExt) loseExt.loseContext();
     }
 
+    selectionPulse.destroy();
     if (glCanvas.parentNode === containerEl) containerEl.removeChild(glCanvas);
     if (marker.parentNode === containerEl) containerEl.removeChild(marker);
     if (hudCanvas.parentNode === containerEl) containerEl.removeChild(hudCanvas);

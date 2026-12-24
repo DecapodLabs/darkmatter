@@ -22,6 +22,7 @@ import (
 
 	"github.com/DecapodLabs/darkmatter/internal/manifold"
 	"github.com/DecapodLabs/darkmatter/internal/snapshot"
+	"github.com/DecapodLabs/darkmatter/internal/sqliteadapter"
 )
 
 const (
@@ -888,11 +889,28 @@ func isSingleRepoObservationRoute(path string) bool {
 	switch path {
 	case "/api/v1/snapshot",
 		"/api/v1/events",
+		"/api/v1/activity",
+		"/api/v1/explorer",
+		"/api/v1/cockpit",
+		"/api/v1/evolution-map",
+		"/api/v1/intent-coverage",
+		"/api/v1/adapter/evidence",
+		"/api/v1/sessions/cross-harness",
+		"/api/v1/evolution-capsules",
+		"/api/v1/atlas",
 		"/api/manifold", "/api/v1/manifold",
 		"/api/manifold/lineage", "/api/v1/manifold/lineage",
 		"/api/manifold/source-history", "/api/v1/manifold/source-history",
+		"/api/manifold/source-revision", "/api/v1/manifold/source-revision",
 		"/api/manifold/projection", "/api/v1/manifold/projection",
 		"/api/scene/v1",
+		"/api/scene/v1/activity",
+		"/api/scene/v1/explorer",
+		"/api/scene/v1/cockpit",
+		"/api/scene/v1/evolution-map",
+		"/api/scene/v1/intent-coverage",
+		"/api/scene/v1/constellation",
+		"/api/scene/v1/atlas",
 		"/api/scene/v1/reentry-delta", "/api/scene/v1/supervisory",
 		"/api/scene/v1/intervention-preview",
 		"/api/codebase/v1/history",
@@ -902,6 +920,17 @@ func isSingleRepoObservationRoute(path string) bool {
 		"/api/codebase/v1/overlay",
 		"/api/codebase/v1/trajectory",
 		"/api/codebase/v1/metrics",
+		"/api/codebase/v1/epochs",
+		"/api/codebase/v1/epoch",
+		"/api/codebase/v1/source",
+		"/api/codebase/v1/diff",
+		"/api/codebase/v1/git/refs",
+		"/api/codebase/v1/git/commits",
+		"/api/codebase/v1/git/commit",
+		"/api/codebase/v1/git/tree",
+		"/api/codebase/v1/tracked-context",
+		"/api/codebase/v1/symbols",
+		"/api/codebase/v1/surgical",
 		"/api/amnion/v1/spatial-query",
 		"/api/governance/v1/trajectory",
 		"/api/sdlc/v1/status",
@@ -919,6 +948,8 @@ func isSingleRepoObservationRoute(path string) bool {
 		"/api/v1/lenses/inquisition",
 		"/api/v1/steering/overview",
 		"/api/v1/identity/cockpit",
+		"/api/v1/diligence/room",
+		"/api/v1/diligence/partner",
 		"/api/v1/sandbox/overview",
 		"/api/v1/formal/strata",
 		"/api/v1/formal/pq-graph",
@@ -1117,7 +1148,8 @@ func (p *scopedMultiRepoProvider) ReadSnapshot(ctx context.Context) (snapshot.Sn
 
 func (p *scopedMultiRepoProvider) ListRepositories(ctx context.Context) ([]snapshot.RepositorySummary, error) {
 	all, err := p.multi.ListRepositories(ctx)
-	if err != nil {
+	var scanErr *sqliteadapter.ScanError
+	if err != nil && !errors.As(err, &scanErr) {
 		return nil, err
 	}
 	filtered := make([]snapshot.RepositorySummary, 0, len(all))
@@ -1134,7 +1166,9 @@ func (p *scopedMultiRepoProvider) ReadRepositorySnapshot(ctx context.Context, re
 	if !ok {
 		return snapshot.Snapshot{}, false, nil
 	}
-	return p.multi.ReadRepositorySnapshot(ctx, target)
+	snap, found, err := p.multi.ReadRepositorySnapshot(ctx, target)
+	snap.Source.Discovery = nil
+	return snap, found, err
 }
 
 func (p *scopedMultiRepoProvider) RepositoryWatermark(ctx context.Context, repoID string) (string, bool) {
@@ -1180,7 +1214,8 @@ func (p *scopedFullProvider) ReadSnapshot(ctx context.Context) (snapshot.Snapsho
 
 func (p *scopedFullProvider) ListRepositories(ctx context.Context) ([]snapshot.RepositorySummary, error) {
 	all, err := p.multi.ListRepositories(ctx)
-	if err != nil {
+	var scanErr *sqliteadapter.ScanError
+	if err != nil && !errors.As(err, &scanErr) {
 		return nil, err
 	}
 	filtered := make([]snapshot.RepositorySummary, 0, len(all))
@@ -1197,7 +1232,9 @@ func (p *scopedFullProvider) ReadRepositorySnapshot(ctx context.Context, repoID 
 	if !ok {
 		return snapshot.Snapshot{}, false, nil
 	}
-	return p.multi.ReadRepositorySnapshot(ctx, target)
+	snap, found, err := p.multi.ReadRepositorySnapshot(ctx, target)
+	snap.Source.Discovery = nil
+	return snap, found, err
 }
 
 func (p *scopedFullProvider) RepositoryWatermark(ctx context.Context, repoID string) (string, bool) {

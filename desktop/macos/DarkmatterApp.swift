@@ -302,10 +302,246 @@ final class WorkspaceDictation: NSObject, WKScriptMessageHandlerWithReply {
 
 
 
+// Security policy for the native isolated browser surface (#121 / #122).
+// External web content runs in completely separate WKWebView instances with zero
+// Darkmatter script message handlers, a separate nonPersistent websiteDataStore,
+// and strict denial of Darkmatter loopback, file://, javascript:, data:, and metadata hosts.
+struct IsolatedBrowserPolicy {
+    enum Decision: Equatable {
+        case allowEmbedded
+        case openExternal
+        case deny(String)
+    }
+
+    static let blockedSchemes: Set<String> = ["javascript", "file", "data", "blob", "vbscript", "about"]
+    static let metadataHosts: Set<String> = ["169.254.169.254", "100.100.100.200", "metadata.google.internal", "fd00:ec2::254"]
+    static let externalHandoffHosts: Set<String> = [
+        "accounts.google.com",
+        "login.microsoftonline.com",
+        "checkout.stripe.com",
+        "billing.stripe.com"
+    ]
+
+    static func evaluate(url: URL, darkmatterPort: Int?, allowedLocalPreviewPorts: Set<Int> = []) -> Decision {
+        guard let scheme = url.scheme?.lowercased(), !scheme.isEmpty else {
+            return .deny("missing_scheme")
+        }
+        if blockedSchemes.contains(scheme) {
+            return .deny("blocked_scheme")
+        }
+        guard scheme == "https" || scheme == "http" else {
+            return .deny("unsupported_scheme")
+        }
+        if url.user != nil || url.password != nil {
+            return .deny("embedded_credentials_denied")
+        }
+        guard let rawHost = url.host?.lowercased(), !rawHost.isEmpty else {
+            return .deny("missing_host")
+        }
+        if metadataHosts.contains(rawHost) {
+            return .deny("metadata_endpoint_blocked")
+        }
+        let isLoopback = rawHost == "127.0.0.1" || rawHost == "localhost" || rawHost == "::1" || rawHost == "[::1]"
+        let effectivePort = url.port ?? (scheme == "https" ? 443 : 80)
+        if isLoopback {
+            if let dmPort = darkmatterPort, effectivePort == dmPort {
+                return .deny("darkmatter_loopback_isolated")
+            }
+            if !allowedLocalPreviewPorts.contains(effectivePort) {
+                return .deny("private_localhost_blocked")
+            }
+        } else if scheme == "http" {
+            return .deny("cleartext_remote_http_denied")
+        }
+        if externalHandoffHosts.contains(rawHost) || (rawHost == "github.com" && url.path.hasPrefix("/login")) {
+            return .openExternal
+        }
+        return .allowEmbedded
+    }
+}
+
+// Manages native isolated WKWebView tabs for external browsing (#122 / #121).
+// Never registers Darkmatter message handlers or injects trusted scripts into external pages.
+final class IsolatedBrowserManager: NSObject, WKNavigationDelegate, WKUIDelegate {
+    private weak var hostWindow: NSWindow?
+    private var darkmatterPortProvider: () -> Int?
+    private var tabs: [String: WKWebView] = [:]
+    private var activeTabId: String?
+    private var lastFrame: NSRect = .zero
+    private var isVisible = false
+    private var isolatedStore = WKWebsiteDataStore.nonPersistent()
+
+    init(window: NSWindow, darkmatterPortProvider: @escaping () -> Int?) {
+        self.hostWindow = window
+        self.darkmatterPortProvider = darkmatterPortProvider
+        super.init()
+    }
+
+    private func makeIsolatedWebView(frame: NSRect) -> WKWebView {
+        let cfg = WKWebViewConfiguration()
+        cfg.websiteDataStore = isolatedStore
+        cfg.preferences.setValue(false, forKey: "allowFileAccessFromFileURLs")
+        cfg.preferences.javaScriptCanOpenWindowsAutomatically = false
+        // Zero WKScriptMessageHandlers and zero WKUserScripts: external pages cannot reach Darkmatter IPC.
+        let view = WKWebView(frame: frame, configuration: cfg)
+        view.navigationDelegate = self
+        view.uiDelegate = self
+        view.isHidden = true
+        return view
+    }
+
+    func handleCommand(_ payload: [String: Any]) {
+        guard let action = payload["action"] as? String else { return }
+        switch action {
+        case "openTab":
+            guard let tabId = payload["tabId"] as? String,
+                  let rawUrl = payload["url"] as? String,
+                  let url = URL(string: rawUrl) else { return }
+            let decision = IsolatedBrowserPolicy.evaluate(url: url, darkmatterPort: darkmatterPortProvider())
+            switch decision {
+            case .allowEmbedded:
+                let view = tabs[tabId] ?? makeIsolatedWebView(frame: lastFrame)
+                if tabs[tabId] == nil {
+                    tabs[tabId] = view
+                    hostWindow?.contentView?.addSubview(view)
+                }
+                activeTabId = tabId
+                view.load(URLRequest(url: url))
+                layoutTabs()
+            case .openExternal:
+                NSWorkspace.shared.open(url)
+            case .deny:
+                return
+            }
+        case "navigate":
+            guard let tabId = payload["tabId"] as? String,
+                  let rawUrl = payload["url"] as? String,
+                  let url = URL(string: rawUrl),
+                  let view = tabs[tabId] else { return }
+            switch IsolatedBrowserPolicy.evaluate(url: url, darkmatterPort: darkmatterPortProvider()) {
+            case .allowEmbedded:
+                view.load(URLRequest(url: url))
+            case .openExternal:
+                NSWorkspace.shared.open(url)
+            case .deny:
+                return
+            }
+        case "activateTab":
+            if let tabId = payload["tabId"] as? String, tabs[tabId] != nil {
+                activeTabId = tabId
+                layoutTabs()
+            }
+        case "closeTab":
+            if let tabId = payload["tabId"] as? String, let view = tabs.removeValue(forKey: tabId) {
+                view.stopLoading()
+                view.removeFromSuperview()
+                if activeTabId == tabId { activeTabId = tabs.keys.first }
+                layoutTabs()
+            }
+        case "back":
+            if let tabId = payload["tabId"] as? String { tabs[tabId]?.goBack() }
+        case "forward":
+            if let tabId = payload["tabId"] as? String { tabs[tabId]?.goForward() }
+        case "reload":
+            if let tabId = payload["tabId"] as? String { tabs[tabId]?.reload() }
+        case "find":
+            if let tabId = payload["tabId"] as? String, let query = payload["query"] as? String, !query.isEmpty {
+                let cfg = WKFindConfiguration()
+                cfg.caseSensitive = false
+                tabs[tabId]?.find(query, configuration: cfg) { _ in }
+            }
+        case "setBounds":
+            guard let content = hostWindow?.contentView else { return }
+            let x = CGFloat((payload["x"] as? NSNumber)?.doubleValue ?? 0)
+            let yTop = CGFloat((payload["y"] as? NSNumber)?.doubleValue ?? 0)
+            let w = max(0, CGFloat((payload["width"] as? NSNumber)?.doubleValue ?? 0))
+            let h = max(0, CGFloat((payload["height"] as? NSNumber)?.doubleValue ?? 0))
+            let flippedY = max(0, content.bounds.height - yTop - h)
+            lastFrame = NSRect(x: x, y: flippedY, width: w, height: h)
+            if let vis = payload["visible"] as? Bool { isVisible = vis }
+            layoutTabs()
+        case "setVisible":
+            if let vis = payload["visible"] as? Bool {
+                isVisible = vis
+                layoutTabs()
+            }
+        case "openExternal":
+            if let rawUrl = payload["url"] as? String, let url = URL(string: rawUrl) {
+                if case .deny = IsolatedBrowserPolicy.evaluate(url: url, darkmatterPort: darkmatterPortProvider()) {
+                    return
+                }
+                NSWorkspace.shared.open(url)
+            }
+        case "clearData":
+            clearAll()
+        default:
+            return
+        }
+    }
+
+    func layoutTabs() {
+        for (id, view) in tabs {
+            let show = isVisible && id == activeTabId && lastFrame.width > 10 && lastFrame.height > 10
+            view.frame = lastFrame
+            view.isHidden = !show
+        }
+    }
+
+    func clearAll() {
+        for (_, view) in tabs {
+            view.stopLoading()
+            view.removeFromSuperview()
+        }
+        tabs.removeAll()
+        activeTabId = nil
+        isVisible = false
+        isolatedStore = WKWebsiteDataStore.nonPersistent()
+    }
+
+    func webView(_ webView: WKWebView, decidePolicyFor navigationAction: WKNavigationAction,
+                 decisionHandler: @escaping (WKNavigationActionPolicy) -> Void) {
+        guard let url = navigationAction.request.url else {
+            decisionHandler(.cancel)
+            return
+        }
+        if url.absoluteString == "about:blank" {
+            decisionHandler(.allow)
+            return
+        }
+        switch IsolatedBrowserPolicy.evaluate(url: url, darkmatterPort: darkmatterPortProvider()) {
+        case .allowEmbedded:
+            decisionHandler(.allow)
+        case .openExternal:
+            NSWorkspace.shared.open(url)
+            decisionHandler(.cancel)
+        case .deny:
+            decisionHandler(.cancel)
+        }
+    }
+
+    func webView(_ webView: WKWebView, createWebViewWith configuration: WKWebViewConfiguration,
+                 for navigationAction: WKNavigationAction, windowFeatures: WKWindowFeatures) -> WKWebView? {
+        if let url = navigationAction.request.url {
+            if case .deny = IsolatedBrowserPolicy.evaluate(url: url, darkmatterPort: darkmatterPortProvider()) {
+                return nil
+            }
+            NSWorkspace.shared.open(url)
+        }
+        return nil
+    }
+}
+
 // AppKit normally uses bare Escape to leave full screen. Keep it inside
 // the workspace, without taking keys from a sheet or an input method.
 final class WorkspaceWindow: NSWindow {
+    var onHostEscapeFocus: (() -> Void)?
+
     override func sendEvent(_ event: NSEvent) {
+        if event.type == .keyDown, event.keyCode == 53,
+           event.modifierFlags.contains([.control, .shift]), !event.isARepeat {
+            onHostEscapeFocus?()
+            return
+        }
         if event.type == .keyDown, event.keyCode == 53, styleMask.contains(.fullScreen),
            event.modifierFlags.intersection([.command, .option, .control, .shift]).isEmpty,
            attachedSheet == nil, let web = contentView as? WKWebView,
@@ -330,8 +566,9 @@ final class DarkmatterAppDelegate: NSObject, NSApplicationDelegate, WKNavigation
         dictation.cancelRecording()
     }
 
-    private var window: NSWindow!
+    private var window: WorkspaceWindow!
     private var webView: WKWebView!
+    private var isolatedBrowser: IsolatedBrowserManager?
     private var serverProcess: Process?
     private var serverStdinPipe: Pipe?
     private var loopbackOriginURL: URL?
@@ -357,6 +594,7 @@ final class DarkmatterAppDelegate: NSObject, NSApplicationDelegate, WKNavigation
 
     func applicationWillTerminate(_ notification: Notification) {
         dictation.end("")
+        isolatedBrowser?.clearAll()
         parentWatchTimer?.invalidate()
         parentWatchTimer = nil
         stdinEOFSource?.cancel()
@@ -472,6 +710,10 @@ final class DarkmatterAppDelegate: NSObject, NSApplicationDelegate, WKNavigation
             // Never accept a destination, account or workspace from the page.
             if let destination = URL(string: "https://decapodlabs.ai/darkmatter/") {
                 NSWorkspace.shared.open(destination)
+            }
+        case "isolatedBrowser":
+            if let payload = message.body as? [String: Any] {
+                isolatedBrowser?.handleCommand(payload)
             }
         default:
             return
@@ -596,6 +838,7 @@ final class DarkmatterAppDelegate: NSObject, NSApplicationDelegate, WKNavigation
         cfg.userContentController.addScriptMessageHandler(dictation, contentWorld: .page, name: "workspaceDictation")
         cfg.userContentController.add(self, name: "chooseProjectFolder")
         cfg.userContentController.add(self, name: "openDarkmatterAccount")
+        cfg.userContentController.add(self, name: "isolatedBrowser")
         if updater != nil { cfg.userContentController.add(self, name: "restartDarkmatter") }
         if let build = Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String,
            build.range(of: #"^[0-9]+(\.[0-9]+)*$"#, options: .regularExpression) != nil {
@@ -611,6 +854,16 @@ final class DarkmatterAppDelegate: NSObject, NSApplicationDelegate, WKNavigation
         webView.autoresizingMask = [.width, .height]
 
         window.contentView = webView
+        isolatedBrowser = IsolatedBrowserManager(window: window) { [weak self] in
+            self?.loopbackOriginURL?.port
+        }
+        window.onHostEscapeFocus = { [weak self] in
+            guard let self else { return }
+            self.window.makeFirstResponder(self.webView)
+            self.webView.evaluateJavaScript("""
+                window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', ctrlKey: true, shiftKey: true, bubbles: true, cancelable: true }));
+                """, completionHandler: nil)
+        }
         window.makeKeyAndOrderFront(nil)
         NSApp.activate(ignoringOtherApps: true)
     }

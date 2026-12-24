@@ -1012,3 +1012,133 @@ func EvaluateScaleBudgets(r ScaleBaselineReport, c ScaleBudgetCeilings) []Budget
 		},
 	}
 }
+
+type crossHarness25kScaleObserver struct {
+	spans []server.CrossHarnessRawSpan
+}
+
+func (o *crossHarness25kScaleObserver) ObserveCrossHarnessSessions(_ context.Context, req server.CrossHarnessObserveRequest) (server.CrossHarnessRawObservation, error) {
+	return server.CrossHarnessRawObservation{
+		Sessions: []server.CrossHarnessRawSession{
+			{
+				SessionID:        "scale_25k_session",
+				Harness:          "codex",
+				AdapterID:        "pincher.observation.v1",
+				AdapterKind:      "pincher_observation",
+				Provider:         "openai",
+				Model:            "gpt-5.4",
+				RepoID:           req.RepoID,
+				ObservedRevision: req.SelectedRevision,
+				Freshness:        "observed",
+				CostBasis:        "included_subscription",
+				ExternalOnly:     true,
+				Spans:            o.spans,
+			},
+		},
+	}, nil
+}
+
+type CrossHarnessScaleReport struct {
+	SchemaVersion  string         `json:"schema_version"`
+	TotalSpans     int            `json:"total_spans"`
+	WindowSize     int            `json:"window_size"`
+	Latency        LatencySummary `json:"latency"`
+	MaxBodyBytes   int            `json:"max_body_bytes"`
+	GoroutineDelta int            `json:"goroutine_delta"`
+	Passed         bool           `json:"passed"`
+}
+
+func RunCrossHarness25kSliceBudget(ctx context.Context, ceilings ScaleBudgetCeilings) (CrossHarnessScaleReport, error) {
+	const totalSpans = 25000
+	const windowSize = 60
+
+	dur := int64(15)
+	tok := int64(32)
+	spans := make([]server.CrossHarnessRawSpan, totalSpans)
+	for i := 0; i < totalSpans; i++ {
+		parent := ""
+		if i > 0 && i%8 != 0 {
+			parent = fmt.Sprintf("sp_%05d", (i/8)*8)
+		}
+		spans[i] = server.CrossHarnessRawSpan{
+			SpanID:          fmt.Sprintf("sp_%05d", i),
+			ParentSpanID:    parent,
+			Kind:            "tool_call",
+			Title:           fmt.Sprintf("Scale span %05d", i),
+			StartedAt:       "2026-12-23T10:00:00Z",
+			Seq:             int64(i + 1),
+			Status:          "ok",
+			DurationMs:      &dur,
+			DurationQuality: "observed",
+			InputTokens:     &tok,
+			TokenQuality:    "observed",
+		}
+	}
+
+	beforeMem := CaptureMemorySample(true)
+	handler := server.NewHandler(server.Options{
+		Provider:             &server.FixtureProvider{},
+		CrossHarnessObserver: &crossHarness25kScaleObserver{spans: spans},
+		Version:              "5.2.10-scale-130",
+	})
+	ts := httptest.NewServer(handler)
+	client := ts.Client()
+
+	iters := 8
+	if IsRaceDetectorEnabled() {
+		iters = 3
+	}
+	durs := make([]time.Duration, 0, iters)
+	maxBytes := 0
+	for i := 0; i < iters; i++ {
+		offset := (i * 3000) % (totalSpans - windowSize)
+		t0 := time.Now()
+		req, err := http.NewRequestWithContext(ctx, http.MethodGet, fmt.Sprintf("%s/api/v1/sessions/cross-harness?opt_in=true&limit=%d&offset=%d", ts.URL, windowSize, offset), nil)
+		if err != nil {
+			ts.Close()
+			return CrossHarnessScaleReport{}, err
+		}
+		resp, err := client.Do(req)
+		if err != nil {
+			ts.Close()
+			return CrossHarnessScaleReport{}, err
+		}
+		var parsed server.CrossHarnessResponse
+		decErr := json.NewDecoder(resp.Body).Decode(&parsed)
+		resp.Body.Close()
+		if decErr != nil || resp.StatusCode != http.StatusOK {
+			ts.Close()
+			return CrossHarnessScaleReport{}, fmt.Errorf("cross-harness 25k request failed: status=%d err=%v", resp.StatusCode, decErr)
+		}
+		if len(parsed.Sessions) != 1 || parsed.Sessions[0].SpanTotal != totalSpans || parsed.Sessions[0].Window.Returned != windowSize {
+			ts.Close()
+			return CrossHarnessScaleReport{}, fmt.Errorf("unexpected 25k slice response: %+v", parsed.Sessions)
+		}
+		rawBytes, _ := json.Marshal(parsed)
+		if len(rawBytes) > maxBytes {
+			maxBytes = len(rawBytes)
+		}
+		durs = append(durs, time.Since(t0))
+	}
+	ts.Close()
+	time.Sleep(25 * time.Millisecond)
+	afterMem := CaptureMemorySample(true)
+
+	lat := SummarizeLatencies(durs)
+	budgetMs := ceilings.MaxSceneP95Ms * 4
+	if IsRaceDetectorEnabled() {
+		budgetMs = ceilings.MaxSceneP95Ms * 6
+	}
+	gDelta := afterMem.Goroutines - beforeMem.Goroutines
+	passed := lat.P95Ms <= budgetMs && maxBytes <= 512*1024 && gDelta <= ceilings.MaxGoroutineLeakCount
+
+	return CrossHarnessScaleReport{
+		SchemaVersion:  "darkmatter.cross_harness_scale.v1",
+		TotalSpans:     totalSpans,
+		WindowSize:     windowSize,
+		Latency:        lat,
+		MaxBodyBytes:   maxBytes,
+		GoroutineDelta: gDelta,
+		Passed:         passed,
+	}, nil
+}

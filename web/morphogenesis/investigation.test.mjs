@@ -464,3 +464,530 @@ test('283 stale first animation frame cannot create negative galaxy ripple radii
     assert.notEqual(galaxyPulsePhase(0.25,key),initial);
   }
 });
+
+test('issue #14: action_witness and request_dedupe remain strictly separated in governanceTruth', () => {
+  const sha = 'b'.repeat(40);
+  const model = normalizeCorpus({
+    repo_key: 'demo',
+    head_sha: sha,
+    mesh: { revision: { sha }, components: [] },
+    governance_scene: {
+      source: { observed_head_sha: sha },
+      entities: [
+        {
+          key: { kind: 'action_witness', id: 'action_execution_witness:w1' },
+          label: 'Authorized execution witness',
+          epistemic_state: 'verified',
+          fields: { action: 'apply_patch', status: 'verified', receipt_id: 'rcpt-1', witness_authority: 'authorized_action_witness', is_request_dedupe: false },
+        },
+        {
+          key: { kind: 'request_dedupe', id: 'request_dedupe:ack1' },
+          label: 'Dedupe ack 1',
+          epistemic_state: 'acknowledged',
+          fields: { action: 'submit', status: 'acknowledged', receipt_id: 'ack-1' },
+        },
+        {
+          key: { kind: 'action_witness', id: 'ack:disguised' },
+          label: 'Disguised ack',
+          epistemic_state: 'acknowledged',
+          fields: { action: 'submit', status: 'acknowledged', acknowledgement_only: true },
+        },
+      ],
+    },
+  });
+  assert.equal(model.governanceTruth.actionWitnesses.length, 1);
+  assert.equal(model.governanceTruth.actionWitnesses[0].id, 'action_execution_witness:w1');
+  assert.equal(model.governanceTruth.actionWitnesses[0].authorized_witness, true);
+  assert.equal(model.governanceTruth.requestDedupes.length, 2);
+  assert.ok(model.governanceTruth.requestDedupes.every((r) => r.kind === 'request_dedupe' && r.authorized_witness === false));
+});
+
+test('issue #14: custody navigation resolves repo, full commit, parent, path, and hunk; rejects title or contributor only', async () => {
+  const { resolveCustodyNavigationTarget } = await import('./workspace_substrate.js');
+  const sha = 'b'.repeat(40);
+  const parentSha = 'a'.repeat(40);
+  const treeSha = 'c'.repeat(40);
+  const hunk = '@@ -10,4 +10,5 @@';
+
+  // Title and contributor alone are insufficient.
+  assert.equal(resolveCustodyNavigationTarget({ title: 'Update exporter', contributor: 'alex' }).ok, false);
+  assert.equal(resolveCustodyNavigationTarget({ repo: 'demo', sha: sha.slice(0, 8), parentSha, file: 'src/a.js', hunk }).ok, false);
+  assert.equal(resolveCustodyNavigationTarget({ repo: 'demo', sha, parentSha: sha, file: 'src/a.js', hunk }).ok, false);
+  assert.equal(resolveCustodyNavigationTarget({ repo: 'demo', sha, parentSha, file: 'src/a.js', hunk: '' }).ok, false);
+  assert.equal(resolveCustodyNavigationTarget({ repo: 'demo', sha, parentSha, file: '../escape.js', hunk }).ok, false);
+
+  const ok = resolveCustodyNavigationTarget({
+    repo: 'demo',
+    sha,
+    parentSha,
+    treeSha,
+    path: 'src/a.js',
+    file: 'src/a.js',
+    hunk,
+    side: 'new',
+    number: 12,
+    title: 'Update exporter',
+    contributor: 'alex',
+  });
+  assert.equal(ok.ok, true);
+  assert.equal(ok.matched_by_title_or_contributor_only, false);
+  assert.equal(ok.target.repo, 'demo');
+  assert.equal(ok.target.sha, sha);
+  assert.equal(ok.target.parentSha, parentSha);
+  assert.equal(ok.target.hunk, hunk);
+});
+
+test('issue #14: custody separates task revision, original intent, and execution; distinguishes missing instruction, denied evidence, conflicting attempt; order-independent repeated event IDs', async () => {
+  const sha = 'b'.repeat(40);
+  const tree = 'f'.repeat(40);
+  const parent = 'a'.repeat(40);
+  const scope = { revision_sha: sha, tree_sha: tree, parent_sha: parent, object_id: sha, organization_id: 'org', repo_id: 'repo', watermark: 'w' };
+  const grant = {
+    ...scope,
+    decision_id: 'G',
+    task_id: 'T',
+    task_revision: 3,
+    issuer_id: 'editor',
+    eligibility: { role: 'contributor', issuer_id: 'editor', organization_id: 'org', repo_id: 'repo', starts_at: '2025-01-01' },
+    decision: 'granted',
+    issued_at: '2025-02-01',
+    executed_at: '2025-02-02',
+    agent_id: 'executor',
+    assignee_id: 'executor',
+    attempt_id: 'att-1',
+    instruction_ref: 'scope',
+    instruction_version: 2,
+    attestation_id: 'A',
+    fencing_generation: 4,
+    instruction_text: 'abc',
+    instruction_digest: 'sha256:ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad',
+    operation: 'update',
+    resource: 'exporter',
+  };
+  let reply;
+  const store = new WorkspaceStore({
+    initialRepo: 'repo',
+    adapter: { fetchGovernanceTrajectory: async () => reply },
+  });
+  const read = () => store.fetchGovernanceTrajectory('task::T', {
+    source_rev: sha,
+    tree_sha: tree,
+    parent_sha: parent,
+    organization_id: 'org',
+    governance_watermark: 'w',
+  });
+
+  // Separate task_revision, original_intent, and execution sections.
+  const passEvt = { proof_attempt: 'att-1', proof_candidate: sha, attestation_id: 'A', event_id: 'E1', proof_input_digest: 'in1', proof_outcome: 'passed' };
+  reply = { ...scope, subject_canonical_id: 'task::T', decision_coverage: 'observed', decision_trail: [grant], milestones: [passEvt] };
+  const obs = await read();
+  assert.equal(obs.status, 'observed');
+  assert.equal(obs.custody_sections.task_revision.task_revision, 3);
+  assert.equal(obs.custody_sections.original_intent.instruction_version, 2);
+  assert.equal(obs.custody_sections.original_intent.instruction_text, 'abc');
+  assert.equal(obs.custody_sections.execution.attempt_id, 'att-1');
+
+  // Distinguish missing instruction, denied evidence, and conflicting attempt.
+  reply = { ...scope, subject_canonical_id: 'task::T', decision_coverage: 'observed', decision_trail: [{ ...grant, instruction_missing: true }], milestones: [] };
+  assert.equal((await read()).status, 'missing_instruction');
+
+  reply = { ...scope, subject_canonical_id: 'task::T', decision_coverage: 'denied', decision_trail: [grant], milestones: [] };
+  assert.equal((await read()).status, 'denied');
+
+  reply = {
+    ...scope,
+    subject_canonical_id: 'task::T',
+    decision_coverage: 'observed',
+    decision_trail: [grant],
+    candidate_attestations: [{ attestation_id: 'A', task_revision: 3, fencing_generation: 4, producer: 'executor', attempt_id: 'att-conflict' }],
+    milestones: [],
+  };
+  assert.equal((await read()).status, 'conflicting');
+
+  // Repeated event IDs with different outcomes in BOTH orders and 3-row permutations with withheld.
+  const failEvt = { ...passEvt, proof_outcome: 'failed' };
+  const withheldEvt = { event_id: 'E1', attestation_id: 'A', withheld: true };
+  for (const pair of [[passEvt, failEvt], [failEvt, passEvt]]) {
+    reply = { ...scope, subject_canonical_id: 'task::T', decision_coverage: 'observed', decision_trail: [grant], milestones: pair };
+    const res = await read();
+    assert.equal(res.checks_status, 'conflicting');
+    assert.deepEqual(res.checks, []);
+  }
+  const perms = [
+    [withheldEvt, passEvt, failEvt],
+    [withheldEvt, failEvt, passEvt],
+    [passEvt, withheldEvt, failEvt],
+    [passEvt, failEvt, withheldEvt],
+    [failEvt, withheldEvt, passEvt],
+    [failEvt, passEvt, withheldEvt],
+  ];
+  for (const milestones of perms) {
+    reply = { ...scope, subject_canonical_id: 'task::T', decision_coverage: 'observed', decision_trail: [grant], milestones };
+    const res = await read();
+    assert.equal(res.checks_status, 'partial');
+    assert.deepEqual(res.checks_limits, ['conflicting', 'withheld']);
+    assert.deepEqual(res.checks, []);
+  }
+});
+
+test('issue #14: navigate B -> C -> B restores exact file, hunk, pane, selection, viewport, and focus and cancels delayed reply from prior visit', async () => {
+  const sha = 'b'.repeat(40);
+  const parentSha = 'a'.repeat(40);
+  const treeSha = 'c'.repeat(40);
+  const hunk = '@@ -22,3 +22,4 @@';
+  let releaseDelayed;
+  const store = new WorkspaceStore({
+    initialRepo: 'repo',
+    adapter: {
+      fetchGovernanceTrajectory: () => new Promise((resolve) => {
+        releaseDelayed = () => resolve({
+          repo_id: 'repo',
+          organization_id: 'org',
+          revision_sha: sha,
+          tree_sha: treeSha,
+          parent_sha: parentSha,
+          object_id: sha,
+          watermark: 'w',
+          subject_canonical_id: 'task::T',
+          decision_coverage: 'observed',
+          decision_trail: [],
+          milestones: [],
+        });
+      }),
+    },
+  });
+  store.panes[0].representation = 'source';
+  const savedSelection = { primitive_id: 'file_record:pane_1:src/exporter.js' };
+  store.selectedRecord = savedSelection;
+
+  // B -> C
+  const visit = store.beginCustodyVisit({
+    paneId: 'pane_1',
+    repo: 'repo',
+    sha,
+    parentSha,
+    treeSha,
+    path: 'src/exporter.js',
+    file: 'src/exporter.js',
+    hunk,
+    side: 'new',
+    number: 24,
+    offset: 0,
+    selection: savedSelection,
+    viewport: { scrollTop: 340, scrollLeft: 12 },
+    focusId: 'diff-line-new-24',
+  });
+  assert.equal(visit.ok, true);
+  assert.equal(store.getPane('pane_1').representation, 'governance');
+
+  // Start an async fetch bound to visit.signal, then return C -> B before it replies.
+  const inFlight = store.fetchGovernanceTrajectory('task::T', {
+    source_rev: sha,
+    tree_sha: treeSha,
+    parent_sha: parentSha,
+    organization_id: 'org',
+    governance_watermark: 'w',
+    signal: visit.signal,
+  });
+
+  // C -> B
+  const back = store.returnFromCustodyVisit('pane_1');
+  assert.equal(back.ok, true);
+  assert.equal(back.restored, true);
+  assert.equal(back.paneId, 'pane_1');
+  assert.equal(back.representation, 'source');
+  assert.equal(store.getPane('pane_1').representation, 'source');
+  assert.equal(back.file, 'src/exporter.js');
+  assert.equal(back.hunk, hunk);
+  assert.deepEqual(back.selection, savedSelection);
+  assert.deepEqual(back.viewport, { scrollTop: 340, scrollLeft: 12 });
+  assert.equal(back.focusId, 'diff-line-new-24');
+  assert.equal(visit.signal.aborted, true);
+
+  // Release delayed reply from the cancelled visit: MUST be discarded as stale.
+  releaseDelayed();
+  const delayedOutcome = await inFlight;
+  assert.equal(delayedOutcome.status, 'stale');
+});
+
+test('issue #8: reject swapped responses, identical commit+label across repos, merge parents, root, access revocation, warm cache recheck, and advancing HEAD', async () => {
+  const sha = 'b'.repeat(40);
+  const p1 = '1'.repeat(40);
+  const p2 = '2'.repeat(40);
+  const tree = 'e'.repeat(40);
+  const head2 = 'c'.repeat(40);
+
+  // 1. Two repositories with the SAME commit SHA and SAME display label, differentiated ONLY by stable repo_id.
+  let responseForCall = null;
+  let callCount = 0;
+  let pendingResolve = null;
+  const adapter = {
+    id: 'local_desktop',
+    fetchCommitDiff: async (req) => {
+      callCount++;
+      if (typeof responseForCall === 'function') return responseForCall(req);
+      return responseForCall;
+    },
+  };
+  const store = new WorkspaceStore({ initialRepo: 'repo-alpha', adapter });
+  store.model = {
+    repoKey: 'repo-alpha',
+    repository: 'lantern/shared-label',
+    headSha: sha,
+    contributions: [{ source_rev: sha, parent_sha: p1, parents: [p1, p2], tree_sha: tree }],
+  };
+
+  // Pre-dispatch guards: reject short/ambiguous commit, short parent, non-parent, or bad path BEFORE calling adapter.
+  assert.ok((await store.fetchDiff(sha.slice(0, 8))).error);
+  assert.ok((await store.fetchDiff(sha, { parentSha: p1.slice(0, 8) })).error);
+  assert.ok((await store.fetchDiff(sha, { parentSha: '9'.repeat(40) })).error);
+  assert.ok((await store.fetchDiff(sha, { parentSha: p1, path: '../escape.go' })).error);
+  assert.equal(callCount, 0, 'invalid/ambiguous pre-dispatch requests must not hit adapter');
+
+  // Swapped response from repo-beta with SAME sha and SAME display label 'lantern/shared-label' MUST be rejected before caching.
+  responseForCall = {
+    host: 'local_desktop', repo_id: 'repo-beta', repository: 'lantern/shared-label',
+    sha, tree_sha: tree, parent_sha: p1, parents: [p1, p2], comparison: 'first_parent',
+    offset: 0, path: 'pkg/a.go', total_lines: 4,
+    diff: 'diff --git a/pkg/a.go b/pkg/a.go\n--- a/pkg/a.go\n+++ b/pkg/a.go\n@@ -1,1 +1,1 @@\n-old\n+beta',
+  };
+  const swappedRepo = await store.fetchDiff(sha, { parentSha: p1, treeSha: tree, path: 'pkg/a.go' });
+  assert.ok(swappedRepo.error, 'swapped repo_id with identical commit and display label must be rejected');
+  assert.equal(store.diffCache.size, 0);
+
+  // Swapped host MUST be rejected before caching.
+  responseForCall = { ...responseForCall, repo_id: 'repo-alpha', host: 'remote_host' };
+  const swappedHost = await store.fetchDiff(sha, { parentSha: p1, treeSha: tree, path: 'pkg/a.go' });
+  assert.ok(swappedHost.error, 'swapped host must be rejected');
+  assert.equal(store.diffCache.size, 0);
+
+  // Subsequent correct response for Parent 1 succeeds and caches.
+  responseForCall = {
+    host: 'local_desktop', repo_id: 'repo-alpha', repository: 'lantern/shared-label',
+    sha, tree_sha: tree, parent_sha: p1, parents: [p1, p2], comparison: 'first_parent',
+    offset: 0, path: 'pkg/a.go', total_lines: 6,
+    diff: 'diff --git a/pkg/a.go b/pkg/a.go\n--- a/pkg/a.go\n+++ b/pkg/a.go\n@@ -1,1 +1,1 @@\n-old\n+alpha_p1',
+  };
+  const goodP1 = await store.fetchDiff(sha, { parentSha: p1, treeSha: tree, path: 'pkg/a.go' });
+  assert.equal(goodP1.error, undefined);
+  assert.equal(goodP1.parent_sha, p1);
+  assert.equal(store.diffCache.size, 1);
+
+  // Merge commit Parent 2 MUST succeed with its own distinct patch (not falsely rejected by first-parent index).
+  responseForCall = {
+    host: 'local_desktop', repo_id: 'repo-alpha', repository: 'lantern/shared-label',
+    sha, tree_sha: tree, parent_sha: p2, parents: [p1, p2], comparison: 'selected_parent',
+    offset: 0, path: 'pkg/a.go', total_lines: 6,
+    diff: 'diff --git a/pkg/a.go b/pkg/a.go\n--- a/pkg/a.go\n+++ b/pkg/a.go\n@@ -1,1 +1,1 @@\n-side\n+alpha_p2',
+  };
+  const goodP2 = await store.fetchDiff(sha, { parentSha: p2, treeSha: tree, path: 'pkg/a.go' });
+  assert.equal(goodP2.error, undefined);
+  assert.equal(goodP2.parent_sha, p2);
+  assert.equal(goodP2.comparison, 'selected_parent');
+
+  // Explicit root commit comparison works when commit has no parents, and rejects mismatched parent_sha.
+  const rootSha = '0'.repeat(40);
+  const rootTree = 'd'.repeat(40);
+  responseForCall = {
+    host: 'local_desktop', repo_id: 'repo-alpha', repository: 'lantern/shared-label',
+    sha: rootSha, tree_sha: rootTree, parent_sha: '', parents: [], comparison: 'root',
+    offset: 0, path: '', total_lines: 5,
+    diff: 'diff --git a/init.go b/init.go\n--- /dev/null\n+++ b/init.go\n@@ -0,0 +1,1 @@\n+package init',
+  };
+  const rootOk = await store.fetchDiff(rootSha, { parentSha: '', treeSha: rootTree });
+  assert.equal(rootOk.error, undefined);
+  assert.equal(rootOk.comparison, 'root');
+
+  // Revoking access (account scope change) invalidates warm cache and blocks delayed response from repopulating cache.
+  const delayedResponse = { ...goodP1 };
+  responseForCall = () => new Promise((resolve) => { pendingResolve = () => resolve(delayedResponse); });
+  store.diffCache.clear();
+  const pendingRead = store.fetchDiff(sha, { parentSha: p1, treeSha: tree, path: 'pkg/a.go' });
+  store.setAccountScope('revoked-or-switched-account');
+  pendingResolve();
+  const afterRevoke = await pendingRead;
+  assert.equal(afterRevoke.superseded, true);
+  assert.equal(store.diffCache.size, 0, 'delayed response after access revocation must not repopulate cache');
+
+  // Historical selection remains usable after branch HEAD advances to head2.
+  store.model = {
+    ...store.model,
+    headSha: head2,
+    contributions: [
+      { source_rev: head2, parent_sha: sha, parents: [sha], tree_sha: 'f'.repeat(40) },
+      { source_rev: sha, parent_sha: p1, parents: [p1, p2], tree_sha: tree },
+    ],
+  };
+  responseForCall = goodP1;
+  const historicalStillOk = await store.fetchDiff(sha, { parentSha: p1, treeSha: tree, path: 'pkg/a.go' });
+  assert.equal(historicalStillOk.error, undefined);
+  assert.equal(historicalStillOk.sha, sha);
+  assert.equal(historicalStillOk.parent_sha, p1);
+});
+
+test('issue #9: traverse rows 199-201 in both directions, reject missing continuation and swapped sides, bound cache/requests/cancellation, and zero reads when source disabled', async () => {
+  const sha = '9'.repeat(40);
+  const parent = '8'.repeat(40);
+  const tree = '7'.repeat(40);
+
+  // Build synthetic >200-row diff with split hunk across 199/200/201, long line, blank line, missing final newline, and rename.
+  const diffLines = [
+    'diff --git a/old_name.go b/new_name.go',
+    'similarity index 80%',
+    'rename from old_name.go',
+    'rename to new_name.go',
+    '--- a/old_name.go',
+    '+++ b/new_name.go',
+    '@@ -1,210 +1,210 @@',
+  ];
+  for (let i = 1; i <= 210; i++) {
+    if (i === 198) diffLines.push(' '); // blank context line
+    else if (i === 199) diffLines.push('+' + 'L'.repeat(4096)); // long line at row ~200
+    else if (i === 200) diffLines.push('-old_row_200');
+    else if (i === 201) diffLines.push('+new_row_201');
+    else diffLines.push(' context_' + i);
+  }
+  diffLines.push('\\ No newline at end of file');
+
+  // Compute exact continuation at offset 200.
+  const fullParsed = parseComparison({ diff: diffLines.join('\n') });
+  const page0Text = diffLines.slice(0, 200).join('\n');
+  const page1Text = diffLines.slice(200).join('\n');
+  // Compute old_line / new_line entering row 200 (index 200):
+  let cOld = 1, cNew = 1;
+  for (const ln of diffLines.slice(7, 200)) {
+    if (ln.startsWith(' ') || ln.startsWith('-')) cOld++;
+    if (ln.startsWith(' ') || ln.startsWith('+')) cNew++;
+  }
+
+  // Missing continuation at offset 200 MUST throw / be rejected.
+  assert.throws(
+    () => parseComparison({ offset: 200, diff: page1Text }),
+    /Missing comparison continuation/,
+  );
+
+  // Swapped sides MUST be rejected.
+  assert.throws(
+    () => parseComparison({ diff: 'diff --git a/x b/x\n--- b/x\n+++ a/x\n@@ -1,1 +1,1 @@\n-a\n+b' }),
+    /Swapped comparison file headers/,
+  );
+  assert.throws(
+    () => parseComparison({ diff: '@@ +1,1 -1,1 @@\n-a\n+b' }),
+    /Swapped comparison hunk sides/,
+  );
+
+  // Valid page 0 and page 200 match exact line numbers & rename paths across 199, 200, 201!
+  const p0Rows = parseComparison({ offset: 0, diff: page0Text });
+  const p1Rows = parseComparison({
+    offset: 200,
+    old_line: cOld,
+    new_line: cNew,
+    old_path: 'old_name.go',
+    new_path: 'new_name.go',
+    hunk: '@@ -1,210 +1,210 @@',
+    diff: page1Text,
+  });
+  assert.equal(p0Rows[198].gutter, fullParsed[198].gutter);
+  assert.equal(p0Rows[199].gutter, fullParsed[199].gutter);
+  assert.equal(p1Rows[0].gutter, fullParsed[200].gutter);
+  assert.equal(p1Rows[0].oldPath, 'old_name.go');
+  assert.equal(p1Rows[0].newPath, 'new_name.go');
+  assert.equal(p1Rows[0].hunk, '@@ -1,210 +1,210 @@');
+  assert.equal(p1Rows.at(-1).line, '\\ No newline at end of file');
+  assert.equal(p1Rows.at(-1).gutter, '');
+
+  // Exercise store pagination, cancellation, cache cap (max 8 entries), and rejection of missing continuation / swapped sides.
+  let requests = 0;
+  let abortedSignals = 0;
+  let mode = 'good';
+  const store = new WorkspaceStore({
+    initialRepo: 'repo-large',
+    adapter: {
+      id: 'local_desktop',
+      fetchCommitDiff: async ({ offset, signal }) => {
+        requests++;
+        if (signal) signal.addEventListener('abort', () => { abortedSignals++; });
+        if (mode === 'missing_cont') {
+          return {
+            repo_id: 'repo-large', sha, tree_sha: tree, parent_sha: parent,
+            comparison: 'first_parent', offset, diff: page1Text, total_lines: diffLines.length,
+          };
+        }
+        if (mode === 'swapped_sides') {
+          return {
+            repo_id: 'repo-large', sha, tree_sha: tree, parent_sha: parent,
+            comparison: 'first_parent', offset: 0, diff: '--- b/x\n+++ a/x\n@@ -1,1 +1,1 @@\n-a\n+b', total_lines: 5,
+          };
+        }
+        if (mode === 'slow') {
+          return new Promise((resolve, reject) => {
+            signal?.addEventListener('abort', () => {
+              const err = new Error('aborted'); err.name = 'AbortError'; reject(err);
+            });
+          });
+        }
+        const slice = offset === 0 ? page0Text : page1Text;
+        return {
+          repo_id: 'repo-large', sha, tree_sha: tree, parent_sha: parent,
+          comparison: 'first_parent', offset,
+          next_offset: offset === 0 ? 200 : undefined,
+          truncated: offset === 0,
+          old_line: offset === 0 ? 0 : cOld,
+          new_line: offset === 0 ? 0 : cNew,
+          old_path: offset === 0 ? '' : 'old_name.go',
+          new_path: offset === 0 ? '' : 'new_name.go',
+          hunk: offset === 0 ? '' : '@@ -1,210 +1,210 @@',
+          total_lines: diffLines.length,
+          diff: slice,
+        };
+      },
+    },
+  });
+
+  // Missing continuation and swapped sides rejected by store BEFORE caching.
+  mode = 'missing_cont';
+  assert.ok((await store.fetchDiff(sha, { parentSha: parent, treeSha: tree, offset: 200 })).error);
+  assert.equal(store.diffCache.size, 0);
+
+  mode = 'swapped_sides';
+  assert.ok((await store.fetchDiff(sha, { parentSha: parent, treeSha: tree, offset: 0 })).error);
+  assert.equal(store.diffCache.size, 0);
+
+  // Forward 0 -> 200 -> backward 0 (warm cache hit = 0 extra requests!).
+  mode = 'good';
+  const beforeReqs = requests;
+  const r0 = await store.fetchDiff(sha, { parentSha: parent, treeSha: tree, offset: 0 });
+  const r200 = await store.fetchDiff(sha, { parentSha: parent, treeSha: tree, offset: 200 });
+  const r0Again = await store.fetchDiff(sha, { parentSha: parent, treeSha: tree, offset: 0 });
+  assert.equal(r0.error, undefined);
+  assert.equal(r200.error, undefined);
+  assert.equal(r0Again.diff, r0.diff);
+  assert.equal(requests - beforeReqs, 2, 'returning to cached page 0 must not issue an extra request');
+
+  // Cancellation on rapid page switch via AbortController.
+  mode = 'slow';
+  const ac = new AbortController();
+  const slowReq = store.fetchDiff(sha, { parentSha: parent, treeSha: tree, offset: 400, signal: ac.signal });
+  ac.abort();
+  const cancelled = await slowReq;
+  assert.equal(cancelled.superseded, true);
+  assert.ok(abortedSignals >= 1);
+
+  // Cache stays bounded to <= 8 entries even across 12 distinct pages (constant 200-row page size).
+  mode = 'good';
+  for (let i = 0; i < 12; i++) {
+    const off = i * 200;
+    await store.fetchDiff(sha, { parentSha: parent, treeSha: tree, offset: off });
+  }
+  assert.ok(store.diffCache.size <= 8, 'diffCache must remain bounded to <= 8 pages');
+
+  // Source-disabled (sourceFree) view MUST make ZERO patch requests.
+  let disabledCalls = 0;
+  const disabledStore = new WorkspaceStore({
+    initialRepo: 'repo-disabled',
+    adapter: { sourceFree: true, fetchCommitDiff: async () => { disabledCalls++; return {}; } },
+  });
+  const blocked = await disabledStore.fetchDiff(sha, { parentSha: parent, treeSha: tree, offset: 0 });
+  assert.ok(blocked.error);
+  assert.equal(disabledCalls, 0);
+});

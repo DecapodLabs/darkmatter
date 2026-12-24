@@ -192,6 +192,7 @@ var (
 		regexp.MustCompile(`\beyJ[A-Za-z0-9_-]{10,}\.eyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\b`),
 		regexp.MustCompile(`(?i)\bBearer\s+[A-Za-z0-9._~+/=-]{16,}`),
 		regexp.MustCompile(`(?i)\b(?:postgres(?:ql)?|mysql|mongodb(?:\+srv)?|redis|rediss|amqp|amqps|mssql|sqlserver)://[^/\s:@]+:[^@\s]+@`),
+		regexp.MustCompile(`(?i)\barn:aws[a-z0-9-]*:kms:[^\s"']+`),
 		regexp.MustCompile(`DARKMATTER_SECRET_CANARY_[A-Za-z0-9_-]+`),
 	}
 
@@ -201,6 +202,8 @@ var (
 		"plaintext":             {},
 		"plaintext_secret":      {},
 		"private_key":           {},
+		"kms_key_ref":           {},
+		"kms_arn":               {},
 		"access_token":          {},
 		"refresh_token":         {},
 		"id_token":              {},
@@ -329,6 +332,7 @@ type CallerContext struct {
 	AAL                AALLevel `json:"aal"`
 	OrgID              string   `json:"org_id"`
 	RepoID             string   `json:"repo_id"`
+	RepositoryKey      string   `json:"repository_key,omitempty"`
 	Environment        string   `json:"environment"`
 	AllowedRepos       []string `json:"allowed_repos"`
 	RemoteViewReadOnly bool     `json:"remote_view_read_only"`
@@ -567,12 +571,14 @@ type Store struct {
 	lastReceiptHash string
 	receipts        []AuditReceipt
 
-	revocationEpoch   uint64
-	domainOverrides   map[DomainID]map[string]any
-	jitRequests       []map[string]any
-	intentDrafts      []map[string]any
-	personalNHILeases []map[string]any
-	revokedSessions   map[string]string
+	revocationEpoch      uint64
+	domainOverrides      map[DomainID]map[string]any
+	jitRequests          []map[string]any
+	intentDrafts         []map[string]any
+	personalNHILeases    []map[string]any
+	revokedSessions      map[string]string
+	goldenKeys           map[string]*GoldenKeyStatus
+	goldenKeyIdempotency map[string]goldenKeyIdempotencyEntry
 }
 
 func NewStore(opts StoreOptions) *Store {
@@ -585,16 +591,18 @@ func NewStore(opts StoreOptions) *Store {
 		maxReceipts = defaultMaxReceipts
 	}
 	return &Store{
-		nowFn:             nowFn,
-		maxReceipts:       maxReceipts,
-		hostedDelegator:   opts.HostedDelegator,
-		lastReceiptHash:   "genesis",
-		revocationEpoch:   1,
-		domainOverrides:   make(map[DomainID]map[string]any),
-		revokedSessions:   make(map[string]string),
-		jitRequests:       []map[string]any{},
-		intentDrafts:      []map[string]any{},
-		personalNHILeases: []map[string]any{},
+		nowFn:                nowFn,
+		maxReceipts:          maxReceipts,
+		hostedDelegator:      opts.HostedDelegator,
+		lastReceiptHash:      "genesis",
+		revocationEpoch:      1,
+		domainOverrides:      make(map[DomainID]map[string]any),
+		revokedSessions:      make(map[string]string),
+		jitRequests:          []map[string]any{},
+		intentDrafts:         []map[string]any{},
+		personalNHILeases:    []map[string]any{},
+		goldenKeys:           make(map[string]*GoldenKeyStatus),
+		goldenKeyIdempotency: make(map[string]goldenKeyIdempotencyEntry),
 	}
 }
 
@@ -713,12 +721,48 @@ var domainCatalog = map[DomainID]domainMeta{
 	},
 	DomainCloudKMSPQ: {
 		ID:              DomainCloudKMSPQ,
-		Title:           "Cloud OIDC/WIF and KMS/BYOK/PQ Crypto",
+		Title:           "Cloud OIDC/WIF, Golden Keys and PQ Crypto",
 		Category:        "Security",
-		Description:     "Cloud Workload Identity Federation (AWS/GCP/Azure), KMS/BYOK key-slot references, and FIPS 203/204/205 PQ policy.",
+		Description:     "Cloud Workload Identity Federation (AWS/GCP/Azure), repository golden-key lifecycle management, BYOK key-slot references, and FIPS 203/204/205 PQ policy.",
 		HostedOnlyLocal: false,
-		HostedSurfaces:  []string{"hosted_kms_byok_rotation", "org_cloud_wif_trust_policies"},
+		HostedSurfaces:  []string{"hosted_kms_byok_rotation", "org_cloud_wif_trust_policies", "repository_golden_key_lifecycle"},
 		Actions: []ActionDescriptor{
+			{
+				ActionID:        ActionIssueGoldenKey,
+				Label:           "Issue Golden Key",
+				Description:     "Issue initial repository golden-key epoch (expected_epoch=0, transitions to pending_target_verification).",
+				AllowedRoles:    []Role{RoleOrgAdmin},
+				RequiresAAL2:    true,
+				HostedOnly:      true,
+				ParameterSchema: []string{"repository_key", "expected_epoch", "idempotency_key", "sig_alg"},
+			},
+			{
+				ActionID:        ActionVerifyGoldenKeyTarget,
+				Label:           "Verify Golden Key Target",
+				Description:     "Transition pending_target_verification to protected after observed negative-control rejection of unauthorized candidates.",
+				AllowedRoles:    []Role{RoleOrgAdmin},
+				RequiresAAL2:    true,
+				HostedOnly:      true,
+				ParameterSchema: []string{"repository_key", "expected_epoch", "idempotency_key", "unauthorized_candidates_rejected", "probe_ref", "target_ref"},
+			},
+			{
+				ActionID:        ActionRotateGoldenKey,
+				Label:           "Rotate Key",
+				Description:     "Rotate active non-revoked golden key to the next epoch while immutably preserving superseded epoch history.",
+				AllowedRoles:    []Role{RoleOrgAdmin},
+				RequiresAAL2:    true,
+				HostedOnly:      true,
+				ParameterSchema: []string{"repository_key", "expected_epoch", "idempotency_key", "sig_alg"},
+			},
+			{
+				ActionID:        ActionRevokeGoldenKey,
+				Label:           "Revoke Key",
+				Description:     "Revoke active golden key epoch with a required audit reason (blocks subsequent rotation).",
+				AllowedRoles:    []Role{RoleOrgAdmin},
+				RequiresAAL2:    true,
+				HostedOnly:      true,
+				ParameterSchema: []string{"repository_key", "expected_epoch", "idempotency_key", "reason"},
+			},
 			{
 				ActionID:        "configure_cloud_wif",
 				Label:           "Configure Cloud OIDC/WIF Trust",
@@ -730,12 +774,12 @@ var domainCatalog = map[DomainID]domainMeta{
 			},
 			{
 				ActionID:        "configure_kms_byok_slot",
-				Label:           "Configure KMS/BYOK Slot Reference",
-				Description:     "Reference a customer-managed KMS key ARN/URI via non-secret slot pointer.",
+				Label:           "Configure BYOK Slot Reference",
+				Description:     "Reference a customer-managed key slot via non-secret pointer.",
 				AllowedRoles:    []Role{RoleOrgAdmin},
 				RequiresAAL2:    true,
 				HostedOnly:      true,
-				ParameterSchema: []string{"kms_key_ref", "rotation_days"},
+				ParameterSchema: []string{"key_slot_ref", "rotation_days"},
 			},
 			{
 				ActionID:        "update_pq_policy",
@@ -1123,6 +1167,27 @@ func ReadLocalDecapodConfig(repoRoot string) LocalDecapodConfigSummary {
 	return out
 }
 
+// IsHostedRepoBackend reports whether the configured [repo].backend elects the hosted Decapod backend.
+func IsHostedRepoBackend(raw string) bool {
+	switch strings.ToLower(strings.TrimSpace(raw)) {
+	case "darkmatter", "cloud", "dactyl":
+		return true
+	default:
+		return false
+	}
+}
+
+func normalizeRepoBackend(raw string) string {
+	switch strings.ToLower(strings.TrimSpace(raw)) {
+	case "darkmatter":
+		return "darkmatter"
+	case "cloud", "dactyl":
+		return "cloud"
+	default:
+		return "local"
+	}
+}
+
 func unquoteTOMLString(raw string) string {
 	s := strings.TrimSpace(raw)
 	if len(s) >= 2 && s[0] == '"' && s[len(s)-1] == '"' {
@@ -1365,10 +1430,13 @@ func (s *Store) BuildAgentEffectiveConfig(ctx context.Context, in BuildInput) Ag
 		}
 	}
 
+	repoBackend := normalizeRepoBackend(cfgSummary.Backend)
 	repoInfo := map[string]any{
 		"repo_id":                         caller.RepoID,
 		"product_name":                    nonEmpty(cfgSummary.ProductName, caller.RepoID),
 		"base_branch":                     nonEmpty(cfgSummary.BaseBranch, "main"),
+		"repo_backend":                    repoBackend,
+		"is_hosted_backend":               IsHostedRepoBackend(cfgSummary.Backend),
 		"config_toml_present":             cfgSummary.Present,
 		"required_profile_id":             nonEmpty(cfgSummary.RequiredProfileID, "unobserved"),
 		"proof_commands":                  cfgSummary.ProofCommands,
@@ -1550,6 +1618,36 @@ func (s *Store) ExecuteMutation(ctx context.Context, domainID DomainID, in Build
 			GrantsReadiness: false,
 			Receipt:         &rcpt,
 		}
+	}
+
+	if in.AirGapMode && (actionDesc.HostedOnly || IsGoldenKeyAction(actionID)) {
+		rcpt := s.appendReceipt(AuditReceipt{
+			DomainID:               domainID,
+			ActionID:               actionID,
+			ActorPrincipal:         caller.Principal,
+			ActorRole:              caller.Role,
+			ActorAAL:               caller.AAL,
+			OrgID:                  caller.OrgID,
+			RepoID:                 caller.RepoID,
+			Environment:            caller.Environment,
+			Decision:               "denied",
+			ErrorCode:              ErrCodeUnsupportedInAirGap,
+			DelegationMode:         "air_gap_blocked",
+			HostedSyncStatus:       ErrCodeUnsupportedInAirGap,
+			Summary:                fmt.Sprintf("Blocked remote mutation %s/%s fail-closed in Sovereign Air-Gap mode.", domainID, actionID),
+			ParametersDigestSHA256: paramDigest,
+		})
+		return MutationResponse{}, &PolicyError{
+			HTTPStatus:      http.StatusForbidden,
+			Code:            ErrCodeUnsupportedInAirGap,
+			Message:         "Remote control-plane mutations are blocked fail-closed in Sovereign Air-Gap mode (zero external network egress).",
+			GrantsReadiness: false,
+			Receipt:         &rcpt,
+		}
+	}
+
+	if domainID == DomainCloudKMSPQ && IsGoldenKeyAction(actionID) {
+		return s.executeGoldenKeyMutation(ctx, in, req, actionDesc, paramDigest)
 	}
 
 	delegationMode := "local_memory_only"
@@ -1769,6 +1867,10 @@ func (s *Store) applyLocalSafeMutation(domainID DomainID, actionID string, calle
 func (s *Store) appendReceipt(r AuditReceipt) AuditReceipt {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	return s.appendReceiptLocked(r)
+}
+
+func (s *Store) appendReceiptLocked(r AuditReceipt) AuditReceipt {
 	s.receiptSeq++
 	r.SchemaVersion = ReceiptSchemaVersion
 	r.Sequence = s.receiptSeq
@@ -2043,13 +2145,16 @@ func (s *Store) buildRoleFilteredDomainConfig(ctx context.Context, id DomainID, 
 				})
 			}
 		}
+		gkStatus := s.GetGoldenKeyStatus(caller.OrgID, effectiveGoldenKeyRepoKey(caller))
 		cfg := map[string]any{
 			"vaultbridge_enabled":     vbEnabled,
 			"vaultbridge_providers":   providers,
 			"secret_slot_refs":        collectNonSecretSlotRefs(ctx, in),
 			"zero_static_credentials": true,
+			"air_gap_enforced":        in.AirGapMode,
 			"pq_standards":            []string{"FIPS-203", "FIPS-204", "FIPS-205"},
 			"archival_horizon_years":  30,
+			"golden_key":              gkStatus,
 		}
 		if isAdmin {
 			cfg["cloud_oidc_wif_policies"] = availabilityTag(!caller.HostedConnected, caller.HostedConnected)

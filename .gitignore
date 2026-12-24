@@ -26,3 +26,6 @@ node_modules/
 !.decapod/managed/.manifest.json
 !.decapod/managed/specs/
 !.decapod/managed/specs/*.md
+.decapod/memoria/.local
+.decapod/memoria/.local/*
+.decapod/memoria/*.lock

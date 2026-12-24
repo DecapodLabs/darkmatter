@@ -23,15 +23,16 @@ import (
 	"github.com/DecapodLabs/darkmatter/internal/delivery"
 	"github.com/DecapodLabs/darkmatter/internal/diligence"
 	"github.com/DecapodLabs/darkmatter/internal/investigations"
-	"github.com/DecapodLabs/darkmatter/internal/loopback"
 	"github.com/DecapodLabs/darkmatter/internal/manifold"
 	"github.com/DecapodLabs/darkmatter/internal/programs"
 	"github.com/DecapodLabs/darkmatter/internal/sdlc"
 	"github.com/DecapodLabs/darkmatter/internal/sdlc/connectors"
 	"github.com/DecapodLabs/darkmatter/internal/snapshot"
 	"github.com/DecapodLabs/darkmatter/internal/sqliteadapter"
+	"github.com/DecapodLabs/darkmatter/internal/terminal"
 	"github.com/DecapodLabs/darkmatter/internal/vaultbridge"
 	"github.com/DecapodLabs/darkmatter/internal/warroom"
+	"github.com/DecapodLabs/darkmatter/internal/workstation"
 	"github.com/DecapodLabs/darkmatter/web"
 )
 
@@ -61,6 +62,11 @@ type MultiRepoProvider interface {
 	ListRepositories(ctx context.Context) ([]snapshot.RepositorySummary, error)
 	ReadRepositorySnapshot(ctx context.Context, repoID string) (snapshot.Snapshot, bool, error)
 	RepositoryWatermark(ctx context.Context, repoID string) (string, bool)
+}
+
+type DiscoveryProvider interface {
+	ListRepositoriesWithDiscovery(ctx context.Context) ([]snapshot.RepositorySummary, snapshot.DiscoveryReport, error)
+	DiscoveryReport() snapshot.DiscoveryReport
 }
 
 type EventPageProvider interface {
@@ -170,35 +176,66 @@ func (p *MultiSQLiteProvider) RegisterRepoPath(canonicalPath string) (string, er
 	return item.ID, nil
 }
 
-func (p *MultiSQLiteProvider) currentRepos() []sqliteadapter.DiscoveredRepo {
+func (p *MultiSQLiteProvider) discoverRepos() ([]sqliteadapter.DiscoveredRepo, snapshot.DiscoveryReport) {
 	p.mu.RLock()
 	pinned := make([]sqliteadapter.DiscoveredRepo, len(p.Repos))
 	copy(pinned, p.Repos)
 	scanDirs := make([]string, len(p.ScanDirs))
 	copy(scanDirs, p.ScanDirs)
 	p.mu.RUnlock()
-	if len(scanDirs) > 0 {
-		if scanned, err := sqliteadapter.ScanDirectories(scanDirs); err == nil && len(scanned) > 0 {
-			if len(pinned) == 0 {
-				return scanned
-			}
 
-			seen := map[string]bool{}
-			merged := make([]sqliteadapter.DiscoveredRepo, 0, len(pinned)+len(scanned))
-			for _, r := range pinned {
+	if len(scanDirs) == 0 {
+		status := snapshot.DiscoveryStatusEmpty
+		if len(pinned) > 0 {
+			status = snapshot.DiscoveryStatusReady
+		}
+		report := snapshot.DiscoveryReport{
+			Status:          status,
+			ScannedPaths:    []string{},
+			DiscoveredCount: len(pinned),
+			Recovery:        snapshot.DefaultDiscoveryRecovery(),
+			ReadOnly:        true,
+		}
+		report.Summary = snapshot.FormatDiscoverySummary(report)
+		return pinned, report
+	}
+
+	scanned, report := sqliteadapter.ScanDirectoriesDetailed(scanDirs)
+	merged := scanned
+	if len(pinned) > 0 {
+		seen := map[string]bool{}
+		merged = make([]sqliteadapter.DiscoveredRepo, 0, len(pinned)+len(scanned))
+		for _, r := range pinned {
+			seen[r.RepoRoot] = true
+			merged = append(merged, r)
+		}
+		for _, r := range scanned {
+			if !seen[r.RepoRoot] {
 				seen[r.RepoRoot] = true
 				merged = append(merged, r)
 			}
-			for _, r := range scanned {
-				if !seen[r.RepoRoot] {
-					seen[r.RepoRoot] = true
-					merged = append(merged, r)
-				}
-			}
-			return merged
 		}
 	}
-	return pinned
+	report.DiscoveredCount = len(merged)
+	if len(merged) > 0 {
+		if report.IssueCount > 0 {
+			report.Status = snapshot.DiscoveryStatusPartialError
+		} else {
+			report.Status = snapshot.DiscoveryStatusReady
+		}
+		report.Summary = snapshot.FormatDiscoverySummary(report)
+	}
+	return merged, report
+}
+
+func (p *MultiSQLiteProvider) currentRepos() []sqliteadapter.DiscoveredRepo {
+	repos, _ := p.discoverRepos()
+	return repos
+}
+
+func (p *MultiSQLiteProvider) DiscoveryReport() snapshot.DiscoveryReport {
+	_, report := p.discoverRepos()
+	return report
 }
 
 func (p *MultiSQLiteProvider) Mode() string { return "local_sqlite" }
@@ -251,11 +288,11 @@ func (p *MultiSQLiteProvider) RepositoryWatermark(ctx context.Context, repoID st
 	return wm, true
 }
 
-func (p *MultiSQLiteProvider) ListRepositories(ctx context.Context) ([]snapshot.RepositorySummary, error) {
+func (p *MultiSQLiteProvider) ListRepositoriesWithDiscovery(ctx context.Context) ([]snapshot.RepositorySummary, snapshot.DiscoveryReport, error) {
 	if err := ctx.Err(); err != nil {
-		return nil, err
+		return nil, snapshot.DiscoveryReport{}, err
 	}
-	repos := p.currentRepos()
+	repos, report := p.discoverRepos()
 	out := make([]snapshot.RepositorySummary, len(repos))
 
 	p.initSummarySlots.Do(func() {
@@ -267,7 +304,7 @@ func (p *MultiSQLiteProvider) ListRepositories(ctx context.Context) ([]snapshot.
 		case p.summarySlots <- struct{}{}:
 		case <-ctx.Done():
 			reads.Wait()
-			return nil, ctx.Err()
+			return nil, snapshot.DiscoveryReport{}, ctx.Err()
 		}
 		reads.Go(func() {
 			defer func() { <-p.summarySlots }()
@@ -276,7 +313,18 @@ func (p *MultiSQLiteProvider) ListRepositories(ctx context.Context) ([]snapshot.
 	}
 	reads.Wait()
 	if err := ctx.Err(); err != nil {
+		return nil, snapshot.DiscoveryReport{}, err
+	}
+	return out, report, nil
+}
+
+func (p *MultiSQLiteProvider) ListRepositories(ctx context.Context) ([]snapshot.RepositorySummary, error) {
+	out, report, err := p.ListRepositoriesWithDiscovery(ctx)
+	if err != nil {
 		return nil, err
+	}
+	if report.IssueCount > 0 {
+		return out, &sqliteadapter.ScanError{Report: report}
 	}
 	return out, nil
 }
@@ -290,10 +338,12 @@ func (p *MultiSQLiteProvider) ReadSnapshot(ctx context.Context) (snapshot.Snapsh
 }
 
 func (p *MultiSQLiteProvider) ReadRepositorySnapshot(ctx context.Context, repoID string) (snapshot.Snapshot, bool, error) {
-	repos := p.currentRepos()
+	repos, report := p.discoverRepos()
 	if len(repos) == 0 && isDefaultRepository(repoID) {
-		snap := snapshot.DisconnectedSnapshot("local-scan", "No local Decapod stores were discovered in the configured scan directories.")
-		snap.Source.LocalState = snapshot.LocalSourceEmptyScan
+		snap := snapshot.DisconnectedSnapshot("local-scan", report.Summary)
+		snap.Source.LocalState = report.LocalSourceState()
+		disc := report
+		snap.Source.Discovery = &disc
 		return snap, true, nil
 	}
 	repo, found := p.selectRepo(repos, repoID)
@@ -301,11 +351,15 @@ func (p *MultiSQLiteProvider) ReadRepositorySnapshot(ctx context.Context, repoID
 		return snapshot.Snapshot{}, false, nil
 	}
 	snap, err := repo.Reader.ReadSnapshot(ctx)
+	if report.IssueCount > 0 {
+		disc := report
+		snap.Source.Discovery = &disc
+	}
 	return snap, true, err
 }
 
 func (p *MultiSQLiteProvider) ReadEventPage(ctx context.Context, repoID string, opts sqliteadapter.EventPageOptions) (sqliteadapter.EventPage, bool, error) {
-	repos := p.currentRepos()
+	repos, report := p.discoverRepos()
 	if len(repos) == 0 && isDefaultRepository(repoID) {
 		return sqliteadapter.EventPage{
 			SchemaVersion: sqliteadapter.EventPageSchemaVersion,
@@ -316,7 +370,7 @@ func (p *MultiSQLiteProvider) ReadEventPage(ctx context.Context, repoID string, 
 			ReadOnly:      true,
 			Direction:     "tail",
 			CursorStatus:  "empty",
-			Notice:        "No local Decapod stores were discovered in the configured scan directories.",
+			Notice:        report.Summary,
 			Events:        []snapshot.Event{},
 		}, true, nil
 	}
@@ -456,6 +510,7 @@ type Options struct {
 	WarRoomStore                *warroom.Store
 	ControlPlaneStore           *controlplane.Store
 	ControlPlaneHosted          bool
+	CrossHarnessObserver        CrossHarnessObservationSource
 	VerifyAmnionToken           func(string) bool
 	SecretGateCanaries          []string
 	AmnionHandler               http.Handler
@@ -476,6 +531,10 @@ type Options struct {
 	AirGapBundlePath            string
 	SovereignRegion             string
 	PartnerGrants               []diligence.PartnerGrant
+	TerminalManager             *terminal.Manager
+	WorkstationJournal          *workstation.JournalStore
+	WorkloadReconciler          *workstation.WorkloadReconciler
+	FrictionLog                 *workstation.FrictionLog
 	ShutdownCh                  <-chan struct{}
 }
 
@@ -551,6 +610,7 @@ func NewHandler(opts Options) http.Handler {
 	sceneCache := newSceneObservationCache(maxSceneCacheEntries)
 	govTrajCache := newGovTrajectoryObservationCache(maxGovTrajectoryCacheEntries)
 	sseGate := newSSELimiter(opts.MaxSSEStreams)
+	wsRuntime := newWorkstationRuntime(opts)
 
 	staticFiles := map[string]string{
 		"/":                                           "morphogenesis/index.html",
@@ -584,8 +644,17 @@ func NewHandler(opts Options) http.Handler {
 		"/morphogenesis/workspace_mesh3d.js":          "morphogenesis/workspace_mesh3d.js",
 		"/morphogenesis/workspace_planar.js":          "morphogenesis/workspace_planar.js",
 		"/morphogenesis/workspace_amnion.js":          "morphogenesis/workspace_amnion.js",
+		"/morphogenesis/workstation_perf.js":          "morphogenesis/workstation_perf.js",
+		"/morphogenesis/workstation_shell.js":         "morphogenesis/workstation_shell.js",
+		"/morphogenesis/workstation_commands.js":      "morphogenesis/workstation_commands.js",
+		"/morphogenesis/terminal_surface.js":          "morphogenesis/terminal_surface.js",
+		"/morphogenesis/browser_surface.js":           "morphogenesis/browser_surface.js",
 		"/morphogenesis/workspace_shell.js":           "morphogenesis/workspace_shell.js",
 		"/morphogenesis/workspace.css":                "morphogenesis/workspace.css",
+		"/vendor/xterm/xterm.mjs":                     "vendor/xterm/xterm.mjs",
+		"/vendor/xterm/addon-fit.mjs":                 "vendor/xterm/addon-fit.mjs",
+		"/vendor/xterm/xterm.css":                     "vendor/xterm/xterm.css",
+		"/assets/obsidian-fluted-plate.jpg":           "assets/obsidian-fluted-plate.jpg",
 	}
 	contentTypes := map[string]string{
 		"index.html":                                 "text/html; charset=utf-8",
@@ -613,8 +682,17 @@ func NewHandler(opts Options) http.Handler {
 		"morphogenesis/workspace_mesh3d.js":          "application/javascript; charset=utf-8",
 		"morphogenesis/workspace_planar.js":          "application/javascript; charset=utf-8",
 		"morphogenesis/workspace_amnion.js":          "application/javascript; charset=utf-8",
+		"morphogenesis/workstation_perf.js":          "application/javascript; charset=utf-8",
+		"morphogenesis/workstation_shell.js":         "application/javascript; charset=utf-8",
+		"morphogenesis/workstation_commands.js":      "application/javascript; charset=utf-8",
+		"morphogenesis/terminal_surface.js":          "application/javascript; charset=utf-8",
+		"morphogenesis/browser_surface.js":           "application/javascript; charset=utf-8",
 		"morphogenesis/workspace_shell.js":           "application/javascript; charset=utf-8",
 		"morphogenesis/workspace.css":                "text/css; charset=utf-8",
+		"vendor/xterm/xterm.mjs":                     "application/javascript; charset=utf-8",
+		"vendor/xterm/addon-fit.mjs":                 "application/javascript; charset=utf-8",
+		"vendor/xterm/xterm.css":                     "text/css; charset=utf-8",
+		"assets/obsidian-fluted-plate.jpg":           "image/jpeg",
 	}
 
 	remoteViewActive := opts.RemoteView != nil && opts.RemoteView.Enabled()
@@ -677,7 +755,11 @@ func NewHandler(opts Options) http.Handler {
 					Decision:   "deny",
 					Reason:     authReason,
 				})
-				writeJSONError(w, authStatus, authCode, remoteViewAuthErrorMessage(authCode))
+				if reqClass := sourceRequestClassForPath(r.URL.Path); reqClass != "" {
+					writeSourceReadError(w, r, authStatus, authCode, remoteViewAuthErrorMessage(authCode), reqClass, "", "", "", true)
+				} else {
+					writeJSONError(w, authStatus, authCode, remoteViewAuthErrorMessage(authCode))
+				}
 				return
 			}
 			remotePrincipal = p
@@ -750,7 +832,11 @@ func NewHandler(opts Options) http.Handler {
 					Decision:   "deny",
 					Reason:     scopeReason,
 				})
-				writeJSONError(w, scopeStatus, scopeCode, scopeMsg)
+				if reqClass := sourceRequestClassForPath(r.URL.Path); reqClass != "" {
+					writeSourceReadError(w, r, scopeStatus, scopeCode, scopeMsg, reqClass, "", "", "", scopeStatus == http.StatusForbidden)
+				} else {
+					writeJSONError(w, scopeStatus, scopeCode, scopeMsg)
+				}
 				return
 			}
 			remoteAuditRepo = auditRepo
@@ -775,7 +861,7 @@ func NewHandler(opts Options) http.Handler {
 				})
 			}()
 		} else {
-			if reason := loopback.RequestRejection(r); reason != "" {
+			if reason := accountRequestRejection(r); reason != "" {
 				writeJSONError(w, http.StatusForbidden, "local_request_required", reason)
 				return
 			}
@@ -787,6 +873,16 @@ func NewHandler(opts Options) http.Handler {
 
 			if opts.AmnionHandler != nil && r.URL.Path != "/api/amnion/v1/spatial-query" && (r.URL.Path == "/api/amnion/v1" || strings.HasPrefix(r.URL.Path, "/api/amnion/v1/")) {
 				opts.AmnionHandler.ServeHTTP(w, r)
+				return
+			}
+
+			if r.URL.Path == "/api/v1/workstation" || strings.HasPrefix(r.URL.Path, "/api/v1/workstation/") {
+				wsRuntime.handleWorkstationRoute(w, r)
+				return
+			}
+
+			if r.URL.Path == "/api/v1/terminal/sessions" || strings.HasPrefix(r.URL.Path, "/api/v1/terminal/sessions/") {
+				wsRuntime.handleTerminalRoute(w, r)
 				return
 			}
 
@@ -814,6 +910,33 @@ func NewHandler(opts Options) http.Handler {
 					}
 					opts.CloudConnector.handleLogin(w, r)
 					return
+				case cloudAuthCallbackPath, "/api/v1/cloud/account", "/api/v1/cloud/account/logout", "/api/v1/cloud/account/sync", cloudAccountAvatarPath:
+					if opts.CloudConnector.Account == nil {
+						writeJSONError(w, http.StatusNotFound, "not_found", "GitHub account sign-in is not configured in this session.")
+						return
+					}
+					wantMethod := http.MethodPost
+					if r.URL.Path == cloudAuthCallbackPath || r.URL.Path == cloudAccountAvatarPath || r.URL.Path == "/api/v1/cloud/account" {
+						wantMethod = http.MethodGet
+					}
+					if r.Method != wantMethod {
+						w.Header().Set("Allow", wantMethod)
+						writeJSONError(w, http.StatusMethodNotAllowed, "method_not_allowed", "Use "+wantMethod+" for "+r.URL.Path+".")
+						return
+					}
+					switch r.URL.Path {
+					case cloudAuthCallbackPath:
+						opts.CloudConnector.handleAuthCallback(w, r)
+					case "/api/v1/cloud/account":
+						opts.CloudConnector.handleAccountStatus(w, r)
+					case "/api/v1/cloud/account/logout":
+						opts.CloudConnector.handleAccountLogout(w, r)
+					case "/api/v1/cloud/account/sync":
+						opts.CloudConnector.handleAccountSync(w, r)
+					default:
+						opts.CloudConnector.handleAccountAvatar(w, r)
+					}
+					return
 				case "/api/v1/cloud/snapshot":
 					if r.Method != http.MethodGet {
 						w.Header().Set("Allow", "GET")
@@ -837,6 +960,14 @@ func NewHandler(opts Options) http.Handler {
 						return
 					}
 					opts.CloudConnector.handleAddMember(w, r)
+					return
+				case "/api/v1/cloud/init-backend":
+					if r.Method != http.MethodPost {
+						w.Header().Set("Allow", "POST")
+						writeJSONError(w, http.StatusMethodNotAllowed, "method_not_allowed", "Use POST for /api/v1/cloud/init-backend.")
+						return
+					}
+					opts.CloudConnector.handleInitBackend(w, r)
 					return
 				}
 			}
@@ -1062,6 +1193,11 @@ func NewHandler(opts Options) http.Handler {
 				copy(degradedCopy, opts.DegradedComponents)
 				resp["degraded_components"] = degradedCopy
 			}
+			if !remoteViewActive {
+				if dp, ok := activeProvider.(DiscoveryProvider); ok {
+					resp["discovery"] = dp.DiscoveryReport()
+				}
+			}
 			if remoteViewActive {
 				resp["remote_view_enabled"] = true
 				resp["remote_view"] = map[string]any{
@@ -1095,25 +1231,33 @@ func NewHandler(opts Options) http.Handler {
 
 		case "/api/v1/repositories":
 			w.Header().Set("Cache-Control", "no-store")
-			list, err := collectRepositorySummaries(r.Context(), activeProvider)
+			list, disc, err := collectRepositoriesWithDiscovery(r.Context(), activeProvider)
 			if err != nil {
 				writeJSONError(w, http.StatusInternalServerError, "repositories_unavailable", "Unable to list local repositories.")
 				return
 			}
-			writeJSON(w, http.StatusOK, map[string]any{
+			payload := map[string]any{
 				"repositories": list,
 				"read_only":    true,
-			})
+			}
+			if disc != nil && !remoteViewActive {
+				payload["discovery"] = disc
+			}
+			writeJSON(w, http.StatusOK, payload)
 			return
 
 		case "/api/v1/horizon":
 			w.Header().Set("Cache-Control", "no-store")
-			list, err := collectRepositorySummaries(r.Context(), activeProvider)
+			list, disc, err := collectRepositoriesWithDiscovery(r.Context(), activeProvider)
 			if err != nil {
 				writeJSONError(w, http.StatusInternalServerError, "horizon_unavailable", "Unable to build organization horizon summary.")
 				return
 			}
-			writeJSON(w, http.StatusOK, buildHorizonSnapshot(list))
+			hz := buildHorizonSnapshot(list)
+			if disc != nil && !remoteViewActive {
+				hz.Discovery = disc
+			}
+			writeJSON(w, http.StatusOK, hz)
 			return
 
 		case "/api/v1/inbox":
@@ -1290,6 +1434,12 @@ func NewHandler(opts Options) http.Handler {
 			serveAdapterEvidence(w, r, activeProvider)
 			return
 
+		case "/api/v1/sessions/cross-harness":
+			secretGate.ServeGated(w, r, func(gw http.ResponseWriter, gr *http.Request) {
+				serveCrossHarnessSessions(gw, gr, activeProvider, opts.CrossHarnessObserver, remoteViewActive, remotePrincipal)
+			})
+			return
+
 		case "/api/v1/evolution-capsules":
 			serveEvolutionCapsules(w, r, activeProvider)
 			return
@@ -1307,7 +1457,7 @@ func NewHandler(opts Options) http.Handler {
 			return
 
 		case "/api/manifold/source-revision", "/api/v1/manifold/source-revision":
-			serveSourceRevision(w, r, opts.Provider)
+			serveSourceRevision(w, r, activeProvider)
 			return
 
 		case "/api/manifold/projection", "/api/v1/manifold/projection":
@@ -2154,13 +2304,18 @@ func writeJSONError(w http.ResponseWriter, status int, code, message string) {
 }
 
 func collectRepositorySummaries(ctx context.Context, provider SnapshotProvider) ([]snapshot.RepositorySummary, error) {
+	list, _, err := collectRepositoriesWithDiscovery(ctx, provider)
+	return list, err
+}
+
+func collectRepositoriesWithDiscovery(ctx context.Context, provider SnapshotProvider) ([]snapshot.RepositorySummary, *snapshot.DiscoveryReport, error) {
 	if provider == nil {
-		return []snapshot.RepositorySummary{}, nil
+		return []snapshot.RepositorySummary{}, nil, nil
 	}
-	if mp, ok := provider.(MultiRepoProvider); ok {
-		list, err := mp.ListRepositories(ctx)
+	if dp, ok := provider.(DiscoveryProvider); ok {
+		list, report, err := dp.ListRepositoriesWithDiscovery(ctx)
 		if err != nil {
-			return nil, err
+			return nil, nil, err
 		}
 		list = append([]snapshot.RepositorySummary{}, list...)
 		for i := range list {
@@ -2169,7 +2324,28 @@ func collectRepositorySummaries(ctx context.Context, provider SnapshotProvider) 
 			list[i].Posture = snapshot.ClassifyRepositoryPosture(list[i])
 		}
 		disambiguateDuplicateClones(list)
-		return list, nil
+		return list, &report, nil
+	}
+	if mp, ok := provider.(MultiRepoProvider); ok {
+		list, err := mp.ListRepositories(ctx)
+		var scanErr *sqliteadapter.ScanError
+		var disc *snapshot.DiscoveryReport
+		if err != nil {
+			if errors.As(err, &scanErr) {
+				r := scanErr.Report
+				disc = &r
+			} else {
+				return nil, nil, err
+			}
+		}
+		list = append([]snapshot.RepositorySummary{}, list...)
+		for i := range list {
+			dims := snapshot.ClassifyRepositoryDimensions(list[i])
+			list[i].Dimensions = &dims
+			list[i].Posture = snapshot.ClassifyRepositoryPosture(list[i])
+		}
+		disambiguateDuplicateClones(list)
+		return list, disc, nil
 	}
 	snap, _ := provider.ReadSnapshot(ctx)
 	humanAtt := 0
@@ -2237,7 +2413,7 @@ func collectRepositorySummaries(ctx context.Context, provider SnapshotProvider) 
 	singleDims := snapshot.ClassifyRepositoryDimensions(single)
 	single.Dimensions = &singleDims
 	single.Posture = snapshot.ClassifyRepositoryPosture(single)
-	return []snapshot.RepositorySummary{single}, nil
+	return []snapshot.RepositorySummary{single}, nil, nil
 }
 
 func shortCheckoutTag(id string) string {

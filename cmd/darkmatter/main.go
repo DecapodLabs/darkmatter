@@ -23,14 +23,17 @@ import (
 
 	"github.com/DecapodLabs/darkmatter/internal/amnionbridge"
 	"github.com/DecapodLabs/darkmatter/internal/bundle"
+	"github.com/DecapodLabs/darkmatter/internal/cloudaccount"
 	"github.com/DecapodLabs/darkmatter/internal/delivery"
 	"github.com/DecapodLabs/darkmatter/internal/eval"
+	"github.com/DecapodLabs/darkmatter/internal/localgit"
 	"github.com/DecapodLabs/darkmatter/internal/manifold"
 	"github.com/DecapodLabs/darkmatter/internal/sdlc"
 	"github.com/DecapodLabs/darkmatter/internal/sdlc/connectors"
 	"github.com/DecapodLabs/darkmatter/internal/server"
 	"github.com/DecapodLabs/darkmatter/internal/snapshot"
 	"github.com/DecapodLabs/darkmatter/internal/sqliteadapter"
+	"github.com/DecapodLabs/darkmatter/internal/terminal"
 	"github.com/DecapodLabs/darkmatter/internal/tui"
 	"github.com/DecapodLabs/darkmatter/internal/vaultbridge"
 )
@@ -99,6 +102,8 @@ func runWithIO(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 			return runAmnionSubcommand(args[1:], stdin, stdout, stderr)
 		case "tui":
 			return runTUISubcommand(args[1:], stdin, stdout, stderr)
+		case "query":
+			return runQuerySubcommand(args[1:], stdout, stderr)
 		}
 	}
 
@@ -206,6 +211,8 @@ func runWithIO(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 	var provider server.SnapshotProvider
 	var modeDesc string
 	var modeBanner string
+	var startupDiscoveryLines []string
+	var startupDiscoveryWarnings []string
 
 	scanDirs := append(splitCSV(*scanDir), splitCSV(*scanDirsCSV)...)
 	explicitRepos := splitCSV(*reposCSV)
@@ -266,8 +273,15 @@ func runWithIO(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 			DefaultRepo: defaultRepoID,
 		}
 		provider = mp
-		list, _ := mp.ListRepositories(context.Background())
-		modeDesc = fmt.Sprintf("local multi-repo scan (%s -> %d repos discovered, read-only)", strings.Join(scanDirs, ", "), len(list))
+		list, listErr := mp.ListRepositories(context.Background())
+		var scanErr *sqliteadapter.ScanError
+		var report snapshot.DiscoveryReport
+		if errors.As(listErr, &scanErr) {
+			report = scanErr.Report
+		} else {
+			report = mp.DiscoveryReport()
+		}
+		modeDesc, startupDiscoveryLines, startupDiscoveryWarnings = formatStartupDiscovery(scanDirs, list, report, listErr)
 		modeBanner = "REAL PROJECTION (local read-only observation; zero repository writes)"
 	}
 
@@ -371,6 +385,32 @@ func runWithIO(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 		})
 	}
 
+	if !*airGapMode && strings.TrimSpace(*remoteViewConfigPath) == "" {
+		if cloudConnector == nil {
+			cloudConnector = &server.CloudConnector{}
+			if resolver, ok := provider.(server.ManifoldRepoResolver); ok {
+				cloudConnector.RepoResolver = resolver
+			}
+		}
+		cloudConnector.OpenExternalURL = openCloudSignInURL
+		accountResolver := cloudConnector.RepoResolver
+		cloudConnector.Account = cloudaccount.New(cloudaccount.Config{
+			ClientVersion: Version,
+			ImportedRepositories: func() []string {
+				if accountResolver == nil {
+					return nil
+				}
+				var slugs []string
+				for _, target := range accountResolver.ListRepoRoots() {
+					if slug := localgit.ReadGitHubRemoteSlug(target.RepoRoot); slug != "" {
+						slugs = append(slugs, slug)
+					}
+				}
+				return slugs
+			},
+		})
+	}
+
 	sdlcHost := sdlc.NewHost(sdlc.HostOptions{})
 	connectorReg := connectors.NewRegistry(connectors.RegistryOptions{})
 	deliveryPlane := delivery.NewPlane(delivery.PlaneOptions{})
@@ -380,6 +420,17 @@ func runWithIO(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 		AllowedProviders: vbSettings.AllowedProviders,
 	})
 
+	var termMgr *terminal.Manager
+	if allowAmnion {
+		if resolver, ok := provider.(server.ManifoldRepoResolver); ok {
+			termMgr = terminal.NewManager(terminal.ManagerOptions{
+				Enabled:      true,
+				RepoResolver: resolver,
+			})
+			defer termMgr.Close()
+		}
+	}
+
 	handler := server.NewHandler(server.Options{
 		Provider:                 provider,
 		SDLCHost:                 sdlcHost,
@@ -387,6 +438,7 @@ func runWithIO(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 		DeliveryPlane:            deliveryPlane,
 		VaultBridge:              vBridge,
 		AmnionHandler:            amnionHandler,
+		TerminalManager:          termMgr,
 		AmnionStartupUnavailable: allowAmnion && amnionHandler == nil,
 		ComponentsMode:           componentsMode,
 		InteractionDegraded:      interactionDegraded,
@@ -445,12 +497,21 @@ func runWithIO(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 		if amnionBridge != nil {
 			_ = amnionBridge.Close()
 		}
+		if termMgr != nil {
+			_ = termMgr.Close()
+		}
 	}()
 
 	loopbackURL := fmt.Sprintf("http://%s", ln.Addr().String())
 	fmt.Fprintf(stdout, "Darkmatter %s (DecapodLabs)\n", Version)
 	fmt.Fprintf(stdout, "  Mode:    %s\n", modeBanner)
 	fmt.Fprintf(stdout, "  Observe: %s\n", modeDesc)
+	for _, line := range startupDiscoveryLines {
+		fmt.Fprintf(stdout, "  %s\n", line)
+	}
+	for _, warn := range startupDiscoveryWarnings {
+		fmt.Fprintln(stderr, warn)
+	}
 	fmt.Fprintf(stdout, "  Amnion:  %s\n", amnionDesc)
 	if remoteViewEnabled {
 		fmt.Fprintf(stdout, "  Remote:  enabled (%s, strictly read-only)\n", server.RemoteViewSchemaVersion)
@@ -470,6 +531,83 @@ func runWithIO(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 		return 1
 	}
 	return 0
+}
+
+func formatStartupDiscovery(
+	scanDirs []string,
+	list []snapshot.RepositorySummary,
+	report snapshot.DiscoveryReport,
+	listErr error,
+) (modeDesc string, stdoutLines []string, stderrWarnings []string) {
+	paths := report.ScannedPaths
+	if len(paths) == 0 {
+		paths = scanDirs
+	}
+	scannedLabel := strings.Join(paths, ", ")
+	if scannedLabel == "" {
+		scannedLabel = "(no default scan directory configured)"
+	}
+	recoverLine := `Recover: Choose folder (Darkmatter -> Choose Project Folder...) or launch with darkmatter --repo "/path/to/project" (read-only; nothing is initialized or uploaded)`
+
+	var scanErr *sqliteadapter.ScanError
+	if listErr != nil && !errors.As(listErr, &scanErr) {
+		modeDesc = fmt.Sprintf("local multi-repo scan (%s -> error: %v, read-only)", scannedLabel, listErr)
+		stdoutLines = []string{
+			fmt.Sprintf("Notice:  Project directory discovery failed for %s: %v", scannedLabel, listErr),
+			recoverLine,
+		}
+		stderrWarnings = []string{
+			fmt.Sprintf("darkmatter: discovery error (%s): %v", scannedLabel, listErr),
+		}
+		return modeDesc, stdoutLines, stderrWarnings
+	}
+
+	switch report.Status {
+	case snapshot.DiscoveryStatusMissingRoot:
+		modeDesc = fmt.Sprintf("local multi-repo scan (%s -> missing_root: directory does not exist, read-only)", scannedLabel)
+		stdoutLines = []string{
+			fmt.Sprintf("Notice:  %s", report.Summary),
+			recoverLine,
+		}
+		stderrWarnings = []string{
+			fmt.Sprintf("darkmatter: discovery warning (missing_root): %s", report.Summary),
+		}
+	case snapshot.DiscoveryStatusUnreadableRoot:
+		modeDesc = fmt.Sprintf("local multi-repo scan (%s -> unreadable_root: directory cannot be read, read-only)", scannedLabel)
+		stdoutLines = []string{
+			fmt.Sprintf("Notice:  %s", report.Summary),
+			recoverLine,
+		}
+		stderrWarnings = []string{
+			fmt.Sprintf("darkmatter: discovery warning (unreadable_root): %s", report.Summary),
+		}
+	case snapshot.DiscoveryStatusPartialError:
+		modeDesc = fmt.Sprintf("local multi-repo scan (%s -> partial_error: %d readable repos discovered, %d unreadable/broken skipped, read-only)", scannedLabel, len(list), report.IssueCount)
+		stdoutLines = []string{
+			fmt.Sprintf("Notice:  %s", report.Summary),
+		}
+		const maxShown = 5
+		for i, issue := range report.Issues {
+			if i >= maxShown {
+				stdoutLines = append(stdoutLines, fmt.Sprintf("Skipped: ... and %d more unreadable/broken entries", len(report.Issues)-maxShown))
+				break
+			}
+			stdoutLines = append(stdoutLines, fmt.Sprintf("Skipped: %s (%s)", issue.Message, issue.Code))
+		}
+		stdoutLines = append(stdoutLines, recoverLine)
+		stderrWarnings = []string{
+			fmt.Sprintf("darkmatter: discovery warning (partial_error): %s", report.Summary),
+		}
+	case snapshot.DiscoveryStatusEmpty:
+		modeDesc = fmt.Sprintf("local multi-repo scan (%s -> empty: 0 repos discovered, read-only)", scannedLabel)
+		stdoutLines = []string{
+			fmt.Sprintf("Notice:  %s", report.Summary),
+			recoverLine,
+		}
+	default:
+		modeDesc = fmt.Sprintf("local multi-repo scan (%s -> %d repos discovered, read-only)", scannedLabel, len(list))
+	}
+	return modeDesc, stdoutLines, stderrWarnings
 }
 
 func formatListenError(listenAddr string, err error) string {
@@ -852,4 +990,24 @@ func valueOrDash(s string) string {
 		return "-"
 	}
 	return s
+}
+
+// openCloudSignInURL opens only server-generated Decapod Cloud authorization
+// URLs in the default browser. DARKMATTER_DISABLE_HOST_BROWSER=1 disables it
+// for headless qualification, leaving the page to open the URL itself.
+func openCloudSignInURL(raw string) error {
+	if os.Getenv("DARKMATTER_DISABLE_HOST_BROWSER") == "1" {
+		return errors.New("host browser disabled")
+	}
+	if !strings.HasPrefix(raw, cloudaccount.DefaultAPIOrigin+"/auth/v1/authorize?") {
+		return errors.New("refusing to open unexpected URL")
+	}
+	switch runtime.GOOS {
+	case "darwin":
+		return exec.Command("open", raw).Start()
+	case "linux":
+		return exec.Command("xdg-open", raw).Start()
+	default:
+		return errors.New("unsupported platform")
+	}
 }

@@ -3,14 +3,56 @@
   "baseline": {
     "accepted_commit": "b622dc2f7f49d7cff5054342c380d6f43ef859d7",
     "unresolved": {
+      "claim:claim-47-replay": {
+        "falsifier": "Fails if any unit/DOM/keyboard test in web/morphogenesis/workspace_trajectory_replay_47.test.mjs, web/morphogenesis/shared_release_conformance.test.mjs, or web/darkmatter-ui.test.mjs fails.",
+        "statement": "Decision-by-decision offline trajectory replay highlights affected modules, scrubs to start, distinguishes recorded observations from inferred links, never executes recorded actions, shows review suggested only for explicit dependencies after supporting evidence changes, preserves uncertainty for missing/disputed/partial evidence, restores exact prior selection, emits zero hidden identifiers/counts, and never displays signed observations as authorization.",
+        "status": "open"
+      },
+      "claim:claim:consume-qualified-releases-77": {
+        "falsifier": "scripts/check-runtime-freshness.sh reports blocked/stale pins or packaged binary serves Workspace Not Loaded or stale component versions",
+        "proof_refs": [
+          "scripts/check-runtime-freshness.sh,scripts/build-release.sh"
+        ],
+        "statement": "Darkmatter release packaging pins exact qualified releases Pincher v0.5.0 (f3ca0e3479a1492189364f5e26f2d8d30a8e23b0), Amnion v0.4.1 (31fe12adf4152125f826808122aa54b341bc3aa4), and Decapod v0.196.1 (dc146e6e68cff77e53594638b972f7365a6f1b33), passes check-runtime-freshness.sh, and passes live packaged All Workspaces voice/text + unauthorized fail-closed verification",
+        "status": "open"
+      },
       "claim:client-readiness": {
         "falsifier": "Any failed command, missing required coverage, private payload or misrepresented preview",
         "statement": "Preserve required client commands and verify revision-specific inspection, MIT notices, and local-only documentation using a reference preview.",
         "status": "open"
       },
+      "claim:qualification": {
+        "falsifier": "A missing proof is credited or an unobserved duration becomes zero",
+        "statement": "Missing evidence and unknown effort remain explicit in synthetic comparison",
+        "status": "open"
+      },
       "claim:transient-links": {
         "falsifier": "A temporary view copies, saves or returns a perspective link.",
         "statement": "Temporary repository workspaces suppress perspective links and bookmarks.",
+        "status": "open"
+      },
+      "claim:workstation-slice1-118-112-117-119": {
+        "falsifier": "Fails if TestWorkstationBaselineAndEstateScale, TestReleaseScriptHomebrewParityContract112, web/morphogenesis/workstation_*.test.mjs, web/darkmatter-ui.test.mjs, or decapod validate fails.",
+        "proof_refs": [
+          "internal/eval/workstation_baseline_test.go,internal/bundle/release_parity_test.go,web/morphogenesis/workstation_shell.test.mjs,web/morphogenesis/workstation_commands.test.mjs,web/morphogenesis/workstation_perf.test.mjs"
+        ],
+        "statement": "Whole-workstation baseline and multi-scale (1/10/550/4000-repo) budgets pass (#118/#6), scripts/build-release.sh packages Darkmatter.app, LICENSE, THIRD_PARTY_NOTICES.md, and release-manifest.json with Homebrew parity verification (#112), composable workspace shell supports tabs/splits/resize/focus-mode/peer surface slots while preserving temporary hosted isolation (#117/#21), and modal command system provides palette, Vim navigation, 200-overlap target hints (#49), reduced-motion stopping (#50), and strict input/terminal/browser focus arbitration (#119).",
+        "status": "open"
+      },
+      "claim:workstation-slice2-116-123-122-121": {
+        "falsifier": "Fails if internal/terminal tests, TestWorkstationSecurityIsolation121, desktop/macos/test-security.sh, terminal_browser_surface.test.mjs, or decapod validate fails.",
+        "proof_refs": [
+          "internal/terminal/terminal_test.go,internal/server/workstation_security_test.go,desktop/macos/test-security.sh,web/morphogenesis/terminal_browser_surface.test.mjs,docs/terminal-qualification.md"
+        ],
+        "statement": "Real repo-scoped creack/pty sessions with pure-Go authenticated WebSocket transport, SIGWINCH, backpressure, PGID orphan reaping, and server+client OSC 52/8 mediation (#116/#123), vendored MIT @xterm/xterm@6.0.0 with measured ghostty-web comparison (#123), native isolated WKWebView browser surface with zero Darkmatter IPC bridges and strict URL isolation (#122), and independent adversarial security suite (#121) all pass.",
+        "status": "open"
+      },
+      "claim:workstation-slice3-120-124-125-126-127": {
+        "falsifier": "Fails if internal/workstation tests, TestWorkstationSecurityIsolation121, headless Chrome idle_raf_hz > 2.0, or decapod validate fails.",
+        "proof_refs": [
+          "internal/workstation/workstation_test.go,internal/server/workstation_security_test.go,docs/state-cache-qualification.md,docs/runtime-adapters-qualification.md"
+        ],
+        "statement": "Atomic boot-ID workspace continuity journal reconciles live PTY vs killed_after_reboot/interrupted/recoverable_governed_task without implicit re-run or cross-account leakage (#120), demand-driven visibility-aware WebGL2 rendering drops idle RAF from 58.5 Hz to 0.0 Hz (#124), declarative workload reconciler enforces desired-vs-observed lifecycle and blocks blind retries of ambiguous effects (#125), bounded in-process cache disqualifies mandatory Valkey (#126), runtime adapter inventory fails closed without silent isolation downgrade (#127), and opt-in local friction log requires consent and redacts secrets.",
         "status": "open"
       },
       "trajectory:1afe136dd08473c7": "Physical input, system permissions and user-specific voice availability require separate qualification."
@@ -159,6 +201,11 @@
         "web/morphogenesis/local_team_sharing.test.mjs",
         "web/morphogenesis/workspace_webgl_fallback.test.mjs"
       ]
+    },
+    {
+      "id": "local-team-sharing-main-c298a0f-reconcile",
+      "summary": "Reconcile PR #26 (#25) with origin/main (c298a0f): compact local workspace banner, contextual governance actions, offline zero-network two-engineer example, #58 Observer and shared-workspace suppression, and BFCache lifecycle integration",
+      "input_digest": "sha256:d9e3c019e82a9ffb179f919b8c122848568cf80eb4fb2519405c2588a8324b97"
     }
   ],
   "intents": {

@@ -136,9 +136,31 @@ export function generate(seed = 1, profile = 'small', overrides = {}) {
       module_count: key === mobile ? 4 : 1 });
   }
   if (seed % 2 === 0) repositories.reverse();
+  const evidence_classification = {
+    fixture_only: true,
+    measured_playback: {
+      sample_rate_hz: 48000,
+      source: 'independent_48khz_impulse_oracle',
+      book_interval_2_to_3_frames: { A: 288000, B: 18000, C: 288000 },
+      interview_interval_2_to_3_frames: { A: 288000, B: 18000, C: 18000 },
+      fixed_other_intervals_frames: [18000, 18000, 18000],
+      impulse_markers: [100, 101, 102, 103, 104],
+    },
+    static_imports: [
+      { repository: mobile, from: 'book/download.mjs', to: target, kind: 'static_import' },
+      { repository: mobile, from: 'interview/download.mjs', to: target, kind: 'static_import' },
+      { repository: mobile, from: 'player.mjs', to: 'book/download.mjs', kind: 'static_import' },
+      { repository: mobile, from: 'player.mjs', to: 'interview/download.mjs', kind: 'static_import' },
+    ],
+    deployment_references: [
+      { repository: 'lantern-audio/platform-infra', file: 'storage.tf', role: 'storage', kind: 'deployment_reference' },
+      { repository: 'lantern-audio/catalog-deploy', file: 'catalog.yaml', role: 'deployment', kind: 'deployment_reference' },
+      { repository: 'lantern-audio/catalog-api', file: 'service.mjs', role: 'catalog', kind: 'deployment_reference' },
+    ],
+  };
   const manifest = { schema: 'engineering.fixture.v1', fixture: true, seed, profile, repositories,
     revisions, records, target, mobile, decoy, rate: 48000, book: [288000, 18000, 288000],
-    interview: [288000, 18000, 18000] };
+    interview: [288000, 18000, 18000], evidence_classification };
   const bytes = JSON.stringify(manifest, null, 2);
   writeFileSync(join(root, 'manifest.json'), bytes);
   const before = fingerprint(root);

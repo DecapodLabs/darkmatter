@@ -872,8 +872,8 @@ test('Pass 7 view layers & filters: per-view reactive store, presets, grouped to
         assert.ok(!guidePop.classList.contains('hidden'), 'opening View Guide succeeds');
         assert.ok(layersPop.classList.contains('hidden'), 'opening View Guide closes View Layers');
 
-        win.dispatchEvent({ type: 'keydown', key: 'v' });
-        assert.ok(!layersPop.classList.contains('hidden'), 'V keyboard shortcut opens View Layers');
+        win.dispatchEvent({ type: 'keydown', key: 'V', shiftKey: true });
+        assert.ok(!layersPop.classList.contains('hidden'), 'Shift+V keyboard shortcut opens View Layers');
         assert.ok(guidePop.classList.contains('hidden'), 'opening View Layers closes View Guide');
 
         win.dispatchEvent({ type: 'keydown', key: 'Escape' });
@@ -1174,32 +1174,37 @@ test('desktop settings work without an account and preserve the hosted settings 
       const app = mountWorkspace({ rootEl, adapter: { ...createPreviewAdapter(), surface } });
       try {
         await app.booted;
-        const gear = rootEl.querySelector('#btn-host-menu');
+        const avatarBtn = rootEl.querySelector('#btn-host-menu');
         const menu = rootEl.querySelector('#popover-host-menu');
+        const settingsBackdrop = rootEl.querySelector('#settings-backdrop');
         const local = surface === 'local_desktop';
-        assert.equal(gear.classList.contains('hidden'), !local);
+        assert.equal(avatarBtn.classList.contains('hidden'), !local);
         win.dispatchEvent({ type: 'darkmatter:settings' });
-        assert.equal(menu.classList.contains('hidden'), !local);
+        assert.equal(settingsBackdrop.classList.contains('hidden'), !local);
         if (local) {
-          const theme = app.store.theme;
-          const labels = app.store.getViewFilters('mesh').labelMode;
-          menu.querySelectorAll('.host-menu-item')[0].click();
-          assert.notEqual(app.store.theme, theme);
-          gear.click();
-          menu.querySelectorAll('.host-menu-item')[1].click();
-          assert.notEqual(app.store.getViewFilters('mesh').labelMode, labels);
-          gear.click();
           let returned = false;
-          gear.focus = () => { returned = true; };
+          avatarBtn.focus = () => { returned = true; };
           win.dispatchEvent({ type: 'keydown', key: 'Escape' });
           assert.ok(returned);
-          assert.ok(menu.classList.contains('hidden'));
+          assert.ok(settingsBackdrop.classList.contains('hidden'));
           assert.equal(app.store.scaleMode, 'galaxy');
+
+          avatarBtn.click();
+          assert.ok(!menu.classList.contains('hidden'));
+          const theme = app.store.theme;
+          const nextTheme = theme === 'dark' ? 'light' : 'dark';
+          menu.querySelector(`[data-theme-choice="${nextTheme}"]`).click();
+          assert.equal(app.store.theme, nextTheme);
+
+          const labels = app.store.getViewFilters('mesh').labelMode;
+          menu.querySelector('[data-host-action="local_labels"]').click();
+          assert.notEqual(app.store.getViewFilters('mesh').labelMode, labels);
+
           const messages = [];
           win.webkit = { messageHandlers: { chooseProjectFolder: { postMessage: (v) => messages.push(v) } } };
-          gear.click();
-          const choose = menu.querySelectorAll('.host-menu-item')[0];
-          assert.equal(choose.getAttribute('data-host-action'), 'local_scan_root');
+          avatarBtn.click();
+          const choose = menu.querySelector('[data-host-action="local_scan_root"]');
+          assert.ok(choose);
           choose.click();
           assert.deepEqual(messages, [null], 'no page-supplied path');
 
@@ -1209,24 +1214,27 @@ test('desktop settings work without an account and preserve the hosted settings 
             { id: 'local-team-sharing', label: 'Share with team', onSelect: () => sharingOpened++ },
             { id: 'local_shortcuts', label: 'Keyboard shortcuts', onSelect: () => customShortcutsOpened++ },
           ]);
-          gear.click();
-          const settingsActions = menu.querySelectorAll('.host-menu-item');
-          const actionIds = settingsActions.map(action => action.getAttribute('data-host-action'));
-          assert.deepEqual(new Set(actionIds), new Set([
-            'local_scan_root', 'local_theme', 'local_labels', 'local_shortcuts', 'local-team-sharing', 'open_extensions_drawer',
+          avatarBtn.click();
+          const hostActionIds = menu.querySelectorAll('.host-menu-item')
+            .map((action) => action.getAttribute('data-host-action'))
+            .filter(Boolean);
+          assert.deepEqual(new Set(hostActionIds), new Set([
+            'local_scan_root', 'local_labels', 'local-team-sharing',
           ]));
-          assert.equal(new Set(actionIds).size, settingsActions.length, 'a supplied action replaces its default once');
+          assert.equal(new Set(hostActionIds).size, hostActionIds.length, 'a supplied action replaces its default once');
           menu.querySelector('[data-host-action="local-team-sharing"]').click();
           assert.equal(sharingOpened, 1);
-          gear.click();
-          menu.querySelector('[data-host-action="local_shortcuts"]').click();
+          avatarBtn.click();
+          menu.querySelector('[data-settings-action="keybindings"]').click();
           assert.equal(customShortcutsOpened, 1);
         } else {
           let count = 0;
           app.setHostMenuActions([{ id: 'open_settings', label: 'Settings', onSelect: () => count++ }]);
           win.dispatchEvent({ type: 'darkmatter:settings' });
           assert.equal(count, 0);
-          gear.click();
+          avatarBtn.click();
+          assert.ok(!menu.classList.contains('hidden'));
+          menu.querySelector('[data-settings-action="open-workspace"]').click();
           assert.equal(count, 1);
         }
       } finally { app.destroy(); }
@@ -1340,6 +1348,611 @@ test('a desktop update survives view acknowledgement and never posts from a host
           assert.deepEqual(requests, ['5.3.1']);
         }
       } finally { app.destroy(); }
+    }
+  });
+});
+
+
+test('bottom Orgs hover-focuses orgs, click toggles org filter on Repos count/list, and Workspace dropdown supports Add repo, Edit sort/remove, and access tier pills', async () => {
+  await withMockBrowser({ webgl2Factory: () => createFakeWebGL2Context() }, async ({ doc }) => {
+    const rootEl = doc.createElement('div');
+    doc.body.appendChild(rootEl);
+    let addRepoClicks = 0;
+    const reordered = [];
+    const removed = [];
+    const baseAdapter = createPreviewAdapter();
+    const multiOrgAdapter = {
+      ...baseAdapter,
+      async fetchRepositories() {
+        return {
+          repositories: [
+            { id: 'decapodlabs/dactyl', repo_key: 'decapodlabs/dactyl', repository: 'DecapodLabs/dactyl', organization_slug: 'decapodlabs', organization_name: 'DecapodLabs', head_short: 'aaa1111', access_tier: 'admin', available: true },
+            { id: 'decapodlabs/darkmatter', repo_key: 'decapodlabs/darkmatter', repository: 'DecapodLabs/darkmatter', organization_slug: 'decapodlabs', organization_name: 'DecapodLabs', head_short: 'bbb2222', access_tier: 'contributor', available: true },
+            { id: 'uber-go/ratelimit', repo_key: 'uber-go/ratelimit', repository: 'uber-go/ratelimit', organization_slug: 'uber-go', organization_name: 'uber-go', head_short: 'ccc3333', access_tier: 'free', available: true },
+          ],
+          organizations: [
+            { id: 'decapodlabs', slug: 'decapodlabs', label: 'DecapodLabs', repo_count: 2 },
+            { id: 'uber-go', slug: 'uber-go', label: 'uber-go', repo_count: 1 },
+          ],
+        };
+      },
+      async fetchFleetConstellation() {
+        return this.fetchRepositories();
+      },
+      async fetchEcosystem() {
+        return this.fetchRepositories();
+      },
+    };
+    const app = mountWorkspace({
+      rootEl,
+      adapter: multiOrgAdapter,
+      onAddRepositories: () => { addRepoClicks++; },
+      onReorderRepositories: (order) => reordered.push(order),
+      onRemoveRepository: (repo) => removed.push(repo.repo_key),
+    });
+    try {
+      await app.booted;
+      app.enterGalaxyView();
+      const getBtn = (key) => [...rootEl.querySelectorAll('button')].find((b) => b.dataset && b.dataset.lensStat === key);
+      const reposBtnBefore = getBtn('galaxy_repos');
+      assert.ok(reposBtnBefore, 'galaxy_repos button present');
+      assert.equal(reposBtnBefore.textContent, '3 repos', 'initial REPOS count shows all 3 repos');
+
+      // Open Organizations explorer, hover and click DecapodLabs (2 repos)
+      getBtn('galaxy_orgs').click();
+      const orgRows = [...rootEl.querySelectorAll('.le-row')];
+      assert.equal(orgRows.length, 2, 'both organizations listed');
+      orgRows[0].dispatchEvent({ type: 'pointerenter' });
+      orgRows[0].click();
+
+      const reposBtnFiltered = getBtn('galaxy_repos');
+      assert.equal(reposBtnFiltered.textContent, '2 repos', 'clicking org filters REPOS count down to 2 repos');
+
+      // Open Repositories explorer and verify scoped list matches filtered count
+      reposBtnFiltered.click();
+      const repoRowsFiltered = [...rootEl.querySelectorAll('.le-row')];
+      assert.equal(repoRowsFiltered.length, 2, 'REPOS explorer lists only selected org repositories');
+
+      // Unclick the same org to restore all 3 repositories
+      getBtn('galaxy_orgs').click();
+      const orgRowsAgain = [...rootEl.querySelectorAll('.le-row')];
+      orgRowsAgain[0].click();
+      const reposBtnRestored = getBtn('galaxy_repos');
+      assert.equal(reposBtnRestored.textContent, '3 repos', 'unclicking org restores full REPOS count');
+
+      // Workspace dropdown: + Add repo, access tier pills, and Edit sort/remove
+      rootEl.querySelector('#btn-estate').click();
+      const addBtn = rootEl.querySelector('[data-workspace-action="add_repositories"]');
+      assert.ok(addBtn, '+ Add repo button lives in Workspace dropdown');
+      const tierPills = [...rootEl.querySelectorAll('[data-access-tier]')];
+      assert.equal(tierPills.length, 3, 'Workspace dropdown displays access tier pills for each repo');
+
+      rootEl.querySelector('[data-workspace-action="toggle_estate_edit"]').click();
+      const moveDownBtns = [...rootEl.querySelectorAll('button')].filter((b) => b.textContent === '↓');
+      assert.ok(moveDownBtns.length > 0, 'Edit mode renders sort buttons');
+      moveDownBtns[0].click();
+      assert.equal(reordered.length, 1, 'reordering invokes onReorderRepositories');
+
+      const removeBtns = [...rootEl.querySelectorAll('button')].filter((b) => b.textContent === '×' && b.className.includes('le-filter-btn'));
+      assert.ok(removeBtns.length > 0, 'Edit mode renders remove buttons');
+      removeBtns[0].click();
+      assert.equal(removed.length, 1, 'removing invokes onRemoveRepository');
+
+      rootEl.querySelector('[data-workspace-action="add_repositories"]').click();
+      assert.equal(addRepoClicks, 1, '+ Add repo triggers onAddRepositories callback');
+    } finally {
+      app.destroy();
+    }
+  });
+});
+
+
+test('hands-free Amnion voice button executes spoken intent and speaks reply without opening chat popup', async () => {
+  await withMockBrowser({ webgl2Factory: () => createFakeWebGL2Context() }, async ({ doc, win }) => {
+    const spoken = [];
+    win.SpeechSynthesisUtterance = class { constructor(text) { this.text = text; } };
+    win.speechSynthesis = { getVoices: () => [], speak: (u) => spoken.push(u.text), cancel: () => {} };
+    let activeRec = null;
+    win.SpeechRecognition = class {
+      start() { activeRec = this; }
+      stop() {}
+      abort() {}
+    };
+    const rootEl = doc.createElement('div');
+    doc.body.appendChild(rootEl);
+    const app = mountWorkspace({ rootEl, adapter: createPreviewAdapter(), initialRepoId: 'ref-observatory-core' });
+    try {
+      await app.booted;
+      const micBtn = rootEl.querySelector('#btn-amnion-mic');
+      assert.ok(micBtn, 'hands-free Amnion Speak button renders beside Ask Amnion');
+      micBtn.click();
+      assert.ok(activeRec, 'clicking Speak starts SpeechRecognition without opening popup');
+      assert.ok(rootEl.querySelector('#amnion-backdrop').classList.contains('hidden'), 'Amnion popup stays closed during hands-free speech');
+      activeRec.onresult({ results: [[{ transcript: 'metrics' }]] });
+      await new Promise((r) => setTimeout(r, 15));
+      assert.ok(spoken.length >= 1, 'Amnion speaks the response back');
+      assert.ok(rootEl.querySelector('#amnion-backdrop').classList.contains('hidden'), 'Amnion popup remains closed after hands-free reply');
+    } finally {
+      app.destroy();
+    }
+  });
+});
+
+test('#62 Streamlined Amnion routing override (4 canonical harnesses), Alt+Space hands-free voice hotkey, and macOS-dock stashed activity tray', async () => {
+  await withMockBrowser(
+    { webgl2Factory: () => createFakeWebGL2Context({ linkOk: true }) },
+    async ({ doc, win }) => {
+      const rootEl = doc.createElement('div');
+      doc.body.appendChild(rootEl);
+      const adapter = createPreviewAdapter();
+      const app = await mountWorkspace({ rootEl, adapter, theme: 'dark' });
+      await app.booted;
+      try {
+        // 1. Stashed tray starts hidden before any intent is dispatched
+        const trayWrap = rootEl.querySelector('#dm-stashed-tray');
+        const trayBtn = rootEl.querySelector('#btn-stashed-tray');
+        const trayCount = rootEl.querySelector('#stashed-tray-count');
+        const trayPop = rootEl.querySelector('#popover-stashed-tray');
+        assert.ok(trayWrap && trayBtn && trayCount && trayPop, 'stashed activity tray mounts cleanly');
+        assert.ok(trayWrap.classList.contains('hidden'), 'stashed tray starts hidden when empty');
+
+        // 2. Open streamlined Amnion prompt -> inspect route pill & canonical 4-harness selector
+        const btnAmnion = rootEl.querySelector('#btn-amnion');
+        btnAmnion.click();
+        const routeBtn = rootEl.querySelector('#dm-amnion-route-btn');
+        assert.ok(routeBtn, 'Amnion header renders inline primary route pill');
+        assert.match(routeBtn.textContent, /Antigravity/i, 'route pill defaults to Antigravity primary');
+
+        routeBtn.click();
+        const routePanel = rootEl.querySelector('#dm-amnion-route-panel');
+        const harnessSelect = rootEl.querySelector('#dm-route-harness-select');
+        const modelSelect = rootEl.querySelector('#dm-route-model-select');
+        assert.ok(routePanel && harnessSelect && modelSelect, 'clicking route pill reveals local override controls');
+        const harnessIds = (harnessSelect.children || []).map((o) => o.value);
+        assert.deepEqual(harnessIds, ['antigravity', 'claude', 'codex', 'pincher'], 'exposes exact canonical 4-harness lineup without bloat');
+
+        // Apply local override -> route pill updates with is-override
+        harnessSelect.value = 'claude';
+        harnessSelect.dispatchEvent({ type: 'change' });
+        modelSelect.value = 'claude-opus-4-6';
+        rootEl.querySelector('#dm-route-apply-btn').click();
+        await new Promise((r) => setTimeout(r, 10));
+        const updatedRouteBtn = rootEl.querySelector('#dm-amnion-route-btn');
+        assert.match(updatedRouteBtn.textContent, /Claude Code.*claude-opus-4-6/, 'local override updates route pill');
+        assert.ok(updatedRouteBtn.classList.contains('is-override'), 'route pill highlights local override');
+
+        // 3. Submit a prompt -> stashes concise intent card into tray with Status & Wrap up / Hand off controls
+        const input = rootEl.querySelector('.amnion-input');
+        input.value = 'summarize architecture';
+        const form = rootEl.querySelector('.amnion-input-row');
+        form.dispatchEvent({ type: 'submit', preventDefault() {} });
+        await new Promise((r) => setTimeout(r, 25));
+
+        assert.ok(!trayWrap.classList.contains('hidden'), 'stashed tray appears after dispatching intent');
+        assert.equal(trayCount.textContent, '1', 'stashed count increments to 1');
+
+        // Hover / click stashed tray -> fans out concise card with steering actions
+        trayBtn.click();
+        assert.ok(!trayPop.classList.contains('hidden'), 'clicking stashed tray opens fan-out popover');
+        const cards = trayPop.querySelectorAll('.dm-stashed-card');
+        assert.equal(cards.length, 1, 'renders 1 concise stashed intent card');
+        const actBtns = trayPop.querySelectorAll('.dm-stashed-act-btn');
+        assert.ok(actBtns.length >= 2, 'stashed card provides Status and Wrap up / Hand off steering buttons');
+
+        // 4. Alt+Space global voice hotkey triggers #btn-amnion-mic without opening popup
+        rootEl.querySelector('#dm-amnion-minimize-btn')?.click();
+        let micClicked = 0;
+        const micBtn = rootEl.querySelector('#btn-amnion-mic');
+        micBtn.addEventListener('click', () => { micClicked++; });
+        win.dispatchEvent({ type: 'keydown', key: ' ', code: 'Space', altKey: true, preventDefault() {} });
+        assert.equal(micClicked, 1, 'Alt+Space triggers hands-free Speak button directly');
+      } finally {
+        app.destroy();
+      }
+    },
+  );
+});
+
+test('Top-right bar omits ? button (keybindings live in Settings) and Loading veil displays exact clicked target project name', async () => {
+  await withMockBrowser(
+    { webgl2Factory: () => createFakeWebGL2Context({ linkOk: true }) },
+    async ({ doc, win }) => {
+      const rootEl = doc.createElement('div');
+      doc.body.appendChild(rootEl);
+      const testRepos = [
+        { id: 'repo-alpha', repo_key: 'repo-alpha', repository: 'DecapodLabs/alpha', name: 'DecapodLabs/alpha' },
+        { id: 'repo-beta', repo_key: 'repo-beta', repository: 'DecapodLabs/beta', name: 'DecapodLabs/beta' },
+      ];
+      const adapter = {
+        ...createPreviewAdapter(),
+        surface: 'local_desktop',
+        fetchRepositories: async () => ({ repositories: testRepos }),
+        fetchEstate: async () => ({ repositories: testRepos }),
+      };
+      const origLoad = adapter.fetchManifold?.bind(adapter);
+      let releaseSecondLoad = null;
+      if (origLoad) {
+        adapter.fetchManifold = async (arg) => {
+          const repoId = typeof arg === 'string' ? arg : (arg?.repoId || arg?.repoKey || '');
+          if (repoId === 'repo-beta') {
+            await new Promise((r) => { releaseSecondLoad = r; });
+          }
+          return origLoad(arg);
+        };
+      }
+      const app = await mountWorkspace({
+        rootEl,
+        adapter,
+        theme: 'dark',
+        repositories: testRepos,
+      });
+      await app.booted;
+      try {
+        // 1. Top-right bar omits #btn-shortcuts; Settings exposes Keybindings & Shortcuts
+        assert.equal(rootEl.querySelector('#btn-shortcuts'), null, 'top-right bar does not render standalone ? button');
+        const btnHost = rootEl.querySelector('#btn-host-menu');
+        btnHost.click();
+        const kbBtn = rootEl.querySelector('[data-settings-action="keybindings"]');
+        assert.ok(kbBtn, 'Settings menu exposes Keybindings & Shortcuts action');
+        kbBtn.click();
+        assert.ok(!rootEl.querySelector('#shortcuts-backdrop').classList.contains('hidden'), 'Keybindings action opens shortcuts dialog');
+        win.dispatchEvent({ type: 'keydown', key: 'Escape' });
+
+        // 2. Loading a second project displays the clicked target repo name (NEVER the previous repo)
+        const loadPromise = app.store.loadRepo('repo-beta');
+        const loadingText = rootEl.querySelector('#loading-text');
+        assert.equal(loadingText.textContent, 'Loading DecapodLabs/beta\u2026', 'Loading veil shows clicked target project name instead of previous repo');
+        if (releaseSecondLoad) releaseSecondLoad();
+        await loadPromise.catch(() => {});
+      } finally {
+        if (releaseSecondLoad) releaseSecondLoad();
+        app.destroy();
+      }
+    },
+  );
+});
+
+test('workspace_shell (#64): C/Cmd+C Amnion compact/expand, V/Cmd+V Voice & Live Call ONNX, Cmd+1..9/Cmd+Space threaded agent streams, Thread 0 + spatial_context', async () => {
+  await withMockBrowser(
+    { webgl2Factory: () => createFakeWebGL2Context({ linkOk: true }) },
+    async ({ doc, win }) => {
+      const rootEl = doc.createElement('div');
+      doc.body.appendChild(rootEl);
+      const dispatched = [];
+      const spoken = [];
+      const adapter = {
+        ...createPreviewAdapter(),
+        surface: 'local_desktop',
+        dispatchAmnionIntent: async (payload) => {
+          dispatched.push(payload);
+          return { intent: { id: `srv_${dispatched.length}`, summary: `Ack ${dispatched.length}` } };
+        },
+        synthesizeSpeechONNX: async (text) => {
+          spoken.push(text);
+          return true;
+        },
+      };
+
+      // Mock SpeechRecognition to verify Safari interim capture & actionable onerror
+      let lastRec = null;
+      win.SpeechRecognition = class MockSpeechRecognition {
+        constructor() {
+          this.lang = '';
+          this.interimResults = false;
+          this.continuous = false;
+          lastRec = this;
+        }
+        start() { this.started = true; }
+        stop() { this.stopped = true; if (this.onend) this.onend(); }
+      };
+
+      const app = await mountWorkspace({
+        rootEl,
+        adapter,
+        theme: 'dark',
+      });
+      await app.booted;
+      try {
+        // 1. C opens minified Amnion; Expand button expands to full chat
+        win.dispatchEvent({ type: 'keydown', key: 'c' });
+        const horizon = rootEl.querySelector('#amnion-horizon');
+        assert.ok(!horizon.classList.contains('hidden'), 'C opens Amnion');
+        assert.ok(horizon.classList.contains('is-compact'), 'C opens Amnion in minified compact mode');
+        assert.ok(rootEl.querySelector('#dm-amnion-inline-mic'), 'Amnion exposes inline V mic button');
+        const expandBtn = rootEl.querySelector('#dm-amnion-expand-btn');
+        assert.ok(expandBtn, 'minified Amnion exposes Expand button');
+        expandBtn.click();
+        assert.ok(!horizon.classList.contains('is-compact'), 'clicking Expand opens full Amnion interface');
+        win.dispatchEvent({ type: 'keydown', key: 'Escape' });
+
+        // 2. Cmd+C opens full expanded Amnion directly
+        win.dispatchEvent({ type: 'keydown', key: 'c', metaKey: true });
+        assert.ok(!horizon.classList.contains('hidden'), 'Cmd+C opens Amnion');
+        assert.ok(!horizon.classList.contains('is-compact'), 'Cmd+C opens full expanded Amnion');
+        const input = rootEl.querySelector('.amnion-input');
+        input.value = 'Audit the auth module';
+        const form = rootEl.querySelector('.amnion-input-row');
+        form.dispatchEvent({ type: 'submit', preventDefault() {} });
+        await new Promise((r) => setTimeout(r, 15));
+        assert.ok(dispatched.length >= 1, 'dispatches intent to adapter');
+        assert.equal(dispatched[0].thread_index, 0, 'default dispatch targets Thread 0');
+        win.dispatchEvent({ type: 'keydown', key: 'Escape' });
+
+        // 3. Cmd+1 switches to threaded agent stream #1 without opening Amnion; Cmd+0 returns to Thread 0
+        win.dispatchEvent({ type: 'keydown', key: '1', metaKey: true });
+        const badge = rootEl.querySelector('#amnion-active-thread-badge');
+        assert.ok(!badge.classList.contains('hidden'), 'Cmd+1 lights up threaded agent stream badge');
+        assert.match(badge.textContent, /^#1\b/, 'badge shows stream #1');
+        win.dispatchEvent({ type: 'keydown', key: ' ', metaKey: true });
+        assert.ok(badge.classList.contains('hidden'), 'Cmd+Space wraps back to Thread 0 when only 1 stream exists');
+
+        // 4. V triggers voice recognition with lang + interimResults + Safari onend interim fallback
+        win.dispatchEvent({ type: 'keydown', key: 'v' });
+        assert.ok(lastRec && lastRec.started, 'V starts voice recognition');
+        assert.equal(lastRec.interimResults, true, 'voice enables interimResults');
+        assert.ok(lastRec.lang, 'voice sets rec.lang');
+        lastRec.onresult({
+          resultIndex: 0,
+          results: [{ isFinal: false, 0: { transcript: 'ship release notes' } }],
+        });
+        lastRec.onend();
+        await new Promise((r) => setTimeout(r, 15));
+        assert.ok(dispatched.some((d) => String(d.prompt).includes('ship release notes')), 'Safari interim transcript dispatches cleanly on end');
+
+        // 5. Cmd+V toggles Live Call mode and invokes ONNX TTS adapter hook
+        win.dispatchEvent({ type: 'keydown', key: 'v', metaKey: true });
+        const livePill = rootEl.querySelector('#dm-live-call-pill');
+        assert.ok(!livePill.classList.contains('hidden'), 'Cmd+V activates Live Call pill');
+        win.dispatchEvent({ type: 'keydown', key: 'v', metaKey: true });
+        assert.ok(livePill.classList.contains('hidden'), 'second Cmd+V ends Live Call');
+
+        // 6. Keyboard shortcuts modal places C/Cmd+C/V/Cmd+V/Cmd+1..9/Cmd+Space & Thread 0 at top
+        win.dispatchEvent({ type: 'keydown', key: '?' });
+        const walkText = (node) => {
+          if (!node) return '';
+          let out = node.textContent || '';
+          for (const ch of node.children || []) out += ' ' + walkText(ch);
+          return out;
+        };
+        const shortcutsText = walkText(rootEl.querySelector('#shortcuts-backdrop'));
+        assert.match(shortcutsText, /Thread 0/, 'shortcuts modal documents Thread 0');
+        assert.match(shortcutsText, /threaded agent stream/i, 'shortcuts modal documents threaded agent streams');
+        assert.match(shortcutsText, /Live Call/, 'shortcuts modal documents Live Call');
+      } finally {
+        app.destroy();
+      }
+    },
+  );
+});
+
+test('Top-right bar places View Guide (i) next to User Avatar (no cog, no theme toggle) and overhauls Settings with 4 sections and zero unsolicited billing calls', async () => {
+  await withMockBrowser({ webgl2Factory: () => createFakeWebGL2Context() }, async ({ doc, win }) => {
+    let schemeMatches = false;
+    const schemeListeners = [];
+    win.matchMedia = (query) => {
+      if (query === '(prefers-color-scheme: light)') {
+        return {
+          get matches() { return schemeMatches; },
+          addEventListener(type, fn) { if (type === 'change') schemeListeners.push(fn); },
+          removeEventListener() {},
+        };
+      }
+      return { matches: false, addEventListener() {}, removeEventListener() {} };
+    };
+
+    let cloudStatusCalls = 0;
+    let billingPortalCalls = 0;
+    const rootEl = doc.createElement('div');
+    doc.body.appendChild(rootEl);
+    const adapter = {
+      ...createPreviewAdapter(),
+      surface: 'local_desktop',
+      getCapabilities: () => ({
+        account: 'octocat',
+        avatarUrl: 'https://avatars.githubusercontent.com/u/583231?v=4',
+        role: 'contributor',
+        roleVerified: true,
+        repository: 'DecapodLabs/darkmatter',
+      }),
+      fetchCloudStatus: async () => {
+        cloudStatusCalls += 1;
+        return { authenticated: true, account: 'octocat', repo_backend: 'local', enrolled_repos: [] };
+      },
+      openCloudBillingPortal: async () => {
+        billingPortalCalls += 1;
+        return { url: 'https://billing.stripe.com/p/session/test' };
+      },
+    };
+    const app = mountWorkspace({ rootEl, adapter, theme: 'dark' });
+    await app.booted;
+    try {
+      const topRight = rootEl.querySelector('.pill-top-right');
+      const dock = rootEl.querySelector('#view-guide-dock');
+      const guideBtn = rootEl.querySelector('#btn-view-guide');
+      const guidePop = rootEl.querySelector('#popover-view-guide');
+      const avatarBtn = rootEl.querySelector('#btn-host-menu');
+
+      // 1. Top-right bar layout: no #btn-theme, no cog icon, #btn-view-guide immediately left of #btn-host-menu
+      assert.equal(rootEl.querySelector('#btn-theme'), null, 'no standalone moon/sun theme button in .pill-top-right');
+      assert.equal(guideBtn.parentNode, topRight, '#btn-view-guide is inside .pill-top-right');
+      assert.notEqual(guideBtn.parentNode, dock, '#btn-view-guide is no longer in bottom-right #view-guide-dock');
+      assert.notEqual(guidePop.parentNode, dock, '#popover-view-guide is anchored outside bottom-right dock');
+      const topRightChildren = topRight.children;
+      const guideIdx = topRightChildren.indexOf(guideBtn);
+      const avatarIdx = topRightChildren.indexOf(avatarBtn);
+      assert.ok(guideIdx >= 0 && avatarIdx === guideIdx + 1, '#btn-view-guide is immediately to the left of #btn-host-menu');
+      assert.equal(avatarIdx, topRightChildren.length - 1, '#btn-host-menu user avatar is rightmost slot of .pill-top-right');
+
+      // 2. User avatar button shows GitHub avatar image (never cog)
+      const avatarImg = avatarBtn.querySelector('.dm-user-avatar-img');
+      assert.ok(avatarImg, 'signed-in user avatar renders <img>');
+      assert.equal(avatarImg.src, 'https://avatars.githubusercontent.com/u/583231?v=4');
+
+      // 3. Clicking #btn-host-menu opens User & Settings popup with identity, Light/Dark/System, and Settings button
+      avatarBtn.click();
+      const pop = rootEl.querySelector('#popover-host-menu');
+      assert.equal(pop.classList.contains('hidden'), false, 'User & Settings popup opens');
+      assert.equal(pop.querySelector('.dm-account-pop-name')?.textContent, '@octocat', 'popup displays GitHub handle');
+      const popupAppearance = pop.querySelector('[data-appearance-control="popup"]');
+      assert.ok(popupAppearance, 'popup renders Appearance segmented control');
+
+      // Light / Dark / System switching + prefers-color-scheme listener
+      popupAppearance.querySelector('[data-theme-choice="light"]').click();
+      assert.equal(app.store.theme, 'light');
+      assert.equal(app.store.themePreference, 'light');
+      popupAppearance.querySelector('[data-theme-choice="system"]').click();
+      assert.equal(app.store.themePreference, 'system');
+      assert.equal(app.store.theme, 'dark');
+      schemeMatches = true;
+      for (const fn of schemeListeners) fn({ matches: true });
+      assert.equal(app.store.theme, 'light', 'System preference follows prefers-color-scheme changes');
+
+      // T keyboard shortcut still works cleanly
+      win.dispatchEvent({ type: 'keydown', key: 'Escape' });
+      win.dispatchEvent({ type: 'keydown', key: 't' });
+      assert.equal(app.store.theme, 'dark', 'T keyboard shortcut toggles theme');
+
+      // 4. Open Overhauled Settings Workspace from popup & verify all 4 sections + zero unsolicited billing calls
+      avatarBtn.click();
+      pop.querySelector('[data-settings-action="open-workspace"]').click();
+      const backdrop = rootEl.querySelector('#settings-backdrop');
+      const modal = rootEl.querySelector('#settings-modal');
+      assert.equal(backdrop.classList.contains('hidden'), false, 'Settings workspace modal opens');
+      assert.equal(cloudStatusCalls, 0, 'zero unsolicited cloud status calls on opening Settings');
+      assert.equal(billingPortalCalls, 0, 'zero unsolicited billing calls on opening Settings');
+
+      // Section 1: Account & Profile
+      assert.ok(modal.querySelector('[data-settings-panel="account"]'));
+      assert.ok(modal.querySelector('[data-settings-role-section="true"]'));
+
+      // Section 2: Appearance & Theme
+      modal.querySelector('[data-settings-tab="appearance"]').click();
+      assert.ok(modal.querySelector('[data-settings-panel="appearance"]'));
+      assert.ok(modal.querySelector('[data-appearance-control="settings"]'));
+      modal.querySelector('[data-theme-swatch="light"]').click();
+      assert.equal(app.store.theme, 'light');
+
+      // Section 3: Workspace & Controls
+      modal.querySelector('[data-settings-tab="workspace"]').click();
+      assert.ok(modal.querySelector('[data-settings-panel="workspace"]'));
+      assert.ok(modal.querySelector('[data-settings-action="keybindings"]'));
+
+      // Section 4: Darkmatter Pro, Seats & Billing
+      modal.querySelector('[data-settings-tab="billing"]').click();
+      assert.ok(modal.querySelector('[data-settings-panel="billing"]'));
+      assert.ok(modal.querySelector('[data-pro-panel="true"]'));
+      assert.ok(modal.querySelector('[data-pro-boundary="true"]'));
+      assert.equal(cloudStatusCalls, 0, 'still zero unsolicited network calls after visiting Billing tab');
+
+      // Escape closes Settings and restores focus to #btn-host-menu
+      let restored = false;
+      avatarBtn.focus = () => { restored = true; };
+      win.dispatchEvent({ type: 'keydown', key: 'Escape' });
+      assert.equal(backdrop.classList.contains('hidden'), true, 'Escape closes Settings modal');
+      assert.equal(restored, true, 'Escape restores focus to user avatar button');
+    } finally {
+      app.destroy();
+    }
+
+    // 5. Host adapter openSettingsOnAvatarClick: true opens Settings directly on avatar click
+    const rootEl2 = doc.createElement('div');
+    doc.body.appendChild(rootEl2);
+    let directCount = 0;
+    const app2 = mountWorkspace({
+      rootEl: rootEl2,
+      adapter: { ...createPreviewAdapter(), surface: 'cloud_hosted', openSettingsOnAvatarClick: true },
+      hostMenuActions: [{ id: 'open_settings', label: 'Settings', onSelect: () => { directCount += 1; } }],
+    });
+    await app2.booted;
+    try {
+      rootEl2.querySelector('#btn-host-menu').click();
+      assert.equal(directCount, 1, 'openSettingsOnAvatarClick invokes Settings directly');
+    } finally {
+      app2.destroy();
+    }
+  });
+});
+
+test('Hover-to-open popovers across bottom Orgs/Repos and top-bar buttons + live select/deselect toggle in Orgs', async () => {
+  await withMockBrowser({ webgl2Factory: () => createFakeWebGL2Context({ linkOk: true }) }, async ({ doc, win }) => {
+    const rootEl = doc.createElement('div');
+    doc.body.appendChild(rootEl);
+    const orgRepos = [
+      { id: 'r1', repo_key: 'r1', repository: 'alpha/one', name: 'alpha/one', organization_slug: 'alpha', organization_id: 'alpha' },
+      { id: 'r2', repo_key: 'r2', repository: 'alpha/two', name: 'alpha/two', organization_slug: 'alpha', organization_id: 'alpha' },
+      { id: 'r3', repo_key: 'r3', repository: 'beta/three', name: 'beta/three', organization_slug: 'beta', organization_id: 'beta' },
+    ];
+    const adapter = {
+      ...createPreviewAdapter(),
+      surface: 'local_desktop',
+      fetchRepositories: async () => ({ repositories: orgRepos }),
+      fetchEstate: async () => ({
+        repositories: orgRepos,
+        organizations: [
+          { id: 'alpha', slug: 'alpha', label: 'alpha', repo_count: 2 },
+          { id: 'beta', slug: 'beta', label: 'beta', repo_count: 1 },
+        ],
+      }),
+    };
+    const app = await mountWorkspace({ rootEl, adapter, theme: 'dark', repositories: orgRepos });
+    await app.booted;
+    try {
+      // 1. Hovering All Workspaces opens estate popover
+      const btnEstate = rootEl.querySelector('#btn-estate');
+      const popEstate = rootEl.querySelector('#popover-estate');
+      btnEstate.dispatchEvent({ type: 'pointerenter', pointerType: 'mouse' });
+      assert.ok(!popEstate.classList.contains('hidden'), 'hovering All Workspaces opens estate popover');
+
+      // 2. Hovering bottom Orgs button opens Organizations lens explorer
+      const orgsBtn = rootEl.querySelector('[data-lens-stat="galaxy_orgs"]');
+      const initialReposLabel = rootEl.querySelector('[data-lens-stat="galaxy_repos"]')?.textContent;
+      const popLens = rootEl.querySelector('#popover-lens-explorer');
+      assert.ok(orgsBtn, 'bottom Orgs button exists');
+      orgsBtn.dispatchEvent({ type: 'pointerenter', pointerType: 'mouse' });
+      assert.ok(!popLens.classList.contains('hidden'), 'hovering bottom Orgs button opens Organizations explorer');
+
+      // 3. Clicking an org selects it immediately (badge updates to Selected ✓, Show all appears)
+      const firstRow = popLens.querySelector('.le-row');
+      firstRow.click();
+      assert.ok(popLens.querySelector('.le-row.is-active'), 'clicking org marks row active immediately');
+      assert.ok(popLens.querySelector('[data-lens-clear-filter="true"]'), 'Show all clear button appears when org filter is active');
+
+      // 4. Clicking the SAME org again immediately deselects it and restores full repos count
+      const activeRow = popLens.querySelector('.le-row.is-active');
+      activeRow.click();
+      assert.equal(popLens.querySelector('.le-row.is-active'), null, 'clicking active org again immediately deselects it');
+      assert.equal(popLens.querySelector('[data-lens-clear-filter="true"]'), null, 'Show all button clears on deselect');
+      assert.equal(rootEl.querySelector('[data-lens-stat="galaxy_repos"]')?.textContent, initialReposLabel, 'Repos count restores to full count');
+    } finally {
+      app.destroy();
+    }
+  });
+});
+
+test('workspace_shell (#72): latest ToS-compliant models (zero stale 2025 o3) and honest inspection-only posture when no live Pincher bridge', async () => {
+  await withMockBrowser({ webgl2Factory: () => createFakeWebGL2Context({ linkOk: true }) }, async ({ doc, win }) => {
+    const rootEl = doc.createElement('div');
+    doc.body.appendChild(rootEl);
+    const adapter = {
+      ...createPreviewAdapter(),
+      surface: 'hosted_cloud',
+      // Deliberately NO dispatchAmnionIntent (hosted_inspection_only)
+      dispatchAmnionIntent: undefined,
+    };
+    const app = await mountWorkspace({ rootEl, adapter, theme: 'dark' });
+    await app.booted;
+    try {
+      win.dispatchEvent({ type: 'keydown', key: 'c', metaKey: true });
+      const routeBtn = rootEl.querySelector('#dm-amnion-route-btn');
+      assert.ok(routeBtn, 'route button renders');
+      assert.match(routeBtn.textContent, /latest/i, 'defaults to harness-managed latest model');
+      routeBtn.click();
+      const modelSelect = rootEl.querySelector('#dm-route-model-select');
+      const modelOptions = (modelSelect?.children || []).map((o) => o.value);
+      assert.ok(!modelOptions.includes('o3'), 'never exposes stale 2025 o3 model');
+      assert.ok(modelOptions.includes('latest'), 'exposes latest model');
+    } finally {
+      app.destroy();
     }
   });
 });

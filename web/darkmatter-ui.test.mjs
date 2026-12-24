@@ -19,7 +19,12 @@ import {
   isNavigationOnlyPaletteEntry,
   filterNavigationPaletteEntries,
   renderStatePanel,
+  SOURCE_READ_CLASSIFICATIONS,
+  classifySourceReadError,
+  executeBoundedSourceRead,
+  WorkspaceStore,
 } from './darkmatter-ui.js';
+import { createLocalHttpAdapter } from './morphogenesis/local_http_adapter.js';
 import { createAmnionHost, createAmnionAdapter, mountAmnionPanel, statusMeta } from './amnion-ui.js';
 
 class FakeNode {
@@ -10317,6 +10322,75 @@ test('Role-Aware Control & Access Plane: 12 domains, Org Admin AAL2, Contributor
   assert.ok(urls.some((u) => u.includes('/api/v1/control-plane/manifest?repo=alpha&role=org_admin&aal=aal2')));
   assert.ok(urls.some((u) => u.includes('/api/v1/control-plane/domain/delivery_policy?repo=alpha&role=contributor')));
   assert.ok(urls.some((u) => u.includes('/api/v1/control-plane/agent-config?repo=alpha&role=overseer')));
+
+  // Golden-key lifecycle contract inside existing cloud_kms_pq domain (zero new nav tabs, non-secret readback).
+  const gkIssueAal1 = await store.submitControlPlaneAction({
+    domainId: 'cloud_kms_pq',
+    action: 'issue_golden_key',
+    parameters: { repository_key: 'ref-observatory-core', expected_epoch: 0, idempotency_key: 'dm-ui-aal1' },
+    role: 'org_admin',
+    aal: 'aal1',
+  });
+  assert.equal(gkIssueAal1.ok, false);
+  assert.equal(gkIssueAal1.error, 'AAL2_STEP_UP_REQUIRED');
+
+  const gkIssue = await store.submitControlPlaneAction({
+    domainId: 'cloud_kms_pq',
+    action: 'issue_golden_key',
+    parameters: { repository_key: 'ref-observatory-core', expected_epoch: 0, idempotency_key: 'dm-ui-issue-1' },
+    role: 'org_admin',
+    aal: 'aal2',
+  });
+  assert.equal(gkIssue.ok, true);
+  assert.equal(gkIssue.updated_domain.effective_config.golden_key.protection_state, 'pending_target_verification');
+  assert.equal(gkIssue.updated_domain.effective_config.golden_key.active_epoch, 1);
+
+  const gkVerify = await store.submitControlPlaneAction({
+    domainId: 'cloud_kms_pq',
+    action: 'verify_golden_key_target',
+    parameters: {
+      repository_key: 'ref-observatory-core',
+      expected_epoch: 1,
+      idempotency_key: 'dm-ui-verify-1',
+      unauthorized_candidates_rejected: true,
+    },
+    role: 'org_admin',
+    aal: 'aal2',
+  });
+  assert.equal(gkVerify.ok, true);
+  assert.equal(gkVerify.updated_domain.effective_config.golden_key.protection_state, 'protected');
+
+  const gkRotate = await store.submitControlPlaneAction({
+    domainId: 'cloud_kms_pq',
+    action: 'rotate_golden_key',
+    parameters: { repository_key: 'ref-observatory-core', expected_epoch: 1, idempotency_key: 'dm-ui-rotate-2' },
+    role: 'org_admin',
+    aal: 'aal2',
+  });
+  assert.equal(gkRotate.ok, true);
+  assert.equal(gkRotate.updated_domain.effective_config.golden_key.active_epoch, 2);
+  assert.equal(gkRotate.updated_domain.effective_config.golden_key.epoch_history[0].status, 'superseded');
+
+  const gkRevoke = await store.submitControlPlaneAction({
+    domainId: 'cloud_kms_pq',
+    action: 'revoke_golden_key',
+    reason: 'rotation_audit_test',
+    parameters: { repository_key: 'ref-observatory-core', expected_epoch: 2, idempotency_key: 'dm-ui-revoke-2', reason: 'rotation_audit_test' },
+    role: 'org_admin',
+    aal: 'aal2',
+  });
+  assert.equal(gkRevoke.ok, true);
+  assert.equal(gkRevoke.updated_domain.effective_config.golden_key.protection_state, 'revoked');
+
+  const gkRotAfterRev = await store.submitControlPlaneAction({
+    domainId: 'cloud_kms_pq',
+    action: 'rotate_golden_key',
+    parameters: { repository_key: 'ref-observatory-core', expected_epoch: 2, idempotency_key: 'dm-ui-rot-after-rev' },
+    role: 'org_admin',
+    aal: 'aal2',
+  });
+  assert.equal(gkRotAfterRev.ok, false);
+  assert.equal(gkRotAfterRev.error, 'GOLDEN_KEY_REVOKED');
 });
 
 test('Historical activity keeps missing, partial and observed zero counts distinct', async () => {
@@ -10374,4 +10448,2190 @@ test('Historical activity in the revision drawer preserves independently missing
   } finally {
     cockpit.unmount();
   }
+});
+
+test('Darkmatter Pro seat planner, URL allowlist, contextual discovery, and state transitions', async () => {
+  const {
+    WORKSPACE_SHELL_CONTRACT,
+    isAllowedDarkmatterExternalUrl,
+    validateDarkmatterProSeatPlan,
+    buildDarkmatterProCheckoutUrl,
+    shouldShowLocalProDiscovery,
+    createDarkmatterProControllerState,
+    reconcileDarkmatterProStatus,
+  } = await import('./morphogenesis/workspace_shell.js');
+  const { createLocalHttpAdapter } = await import('./morphogenesis/local_http_adapter.js');
+
+  for (const m of ['fetchCloudStatus', 'startCloudLogin', 'openCloudBillingPortal', 'initCloudBackend']) {
+    assert.ok(WORKSPACE_SHELL_CONTRACT.optional_adapter_methods.includes(m), `contract declares ${m}`);
+  }
+
+  // Strict URL allowlisting
+  assert.equal(isAllowedDarkmatterExternalUrl('https://decapodlabs.ai/darkmatter/'), true);
+  assert.equal(isAllowedDarkmatterExternalUrl('https://api.decapodlabs.ai/auth/github/start'), true);
+  assert.equal(isAllowedDarkmatterExternalUrl('https://checkout.stripe.com/c/pay/cs_test'), true);
+  assert.equal(isAllowedDarkmatterExternalUrl('https://billing.stripe.com/p/session/bps_test'), true);
+  assert.equal(isAllowedDarkmatterExternalUrl('http://decapodlabs.ai/darkmatter/'), false);
+  assert.equal(isAllowedDarkmatterExternalUrl('https://evil.example/darkmatter/'), false);
+  assert.equal(isAllowedDarkmatterExternalUrl('https://user:pass@decapodlabs.ai/darkmatter/'), false);
+
+  // Contributors < 1 rejected fail-closed before checkout URL activates
+  assert.equal(validateDarkmatterProSeatPlan({ repository: 'example-org/sample-repo', contributors: 0, observers: 2, cadence: 'month' }).valid, false);
+  assert.equal(buildDarkmatterProCheckoutUrl({ repository: 'example-org/sample-repo', contributors: 0, observers: 2, cadence: 'month' }), '');
+  assert.equal(buildDarkmatterProCheckoutUrl({ repository: 'example-org/sample-repo', contributors: -1, observers: 0, cadence: 'year' }), '');
+  assert.equal(buildDarkmatterProCheckoutUrl({ repository: '../escape', contributors: 2, observers: 0, cadence: 'month' }), '');
+
+  const checkoutUrl = buildDarkmatterProCheckoutUrl({
+    repository: 'example-org/sample-repo',
+    contributors: 3,
+    observers: 2,
+    cadence: 'year',
+  });
+  const parsed = new URL(checkoutUrl);
+  assert.equal(parsed.origin, 'https://decapodlabs.ai');
+  assert.equal(parsed.pathname, '/darkmatter/');
+  assert.equal(parsed.searchParams.get('repo'), 'example-org/sample-repo');
+  assert.equal(parsed.searchParams.get('contributors'), '3');
+  assert.equal(parsed.searchParams.get('observers'), '2');
+  assert.equal(parsed.searchParams.get('cadence'), 'year');
+  assert.equal(parsed.searchParams.get('source'), 'desktop');
+
+  // Contextual Pro discovery hides for verified Pro repos, air-gap, remote surface, or dismissed
+  assert.equal(shouldShowLocalProDiscovery({ surface: 'local_desktop', repoBackend: 'local', verifiedEnrolled: false, airGapEnforced: false, dismissed: false }), true);
+  assert.equal(shouldShowLocalProDiscovery({ surface: 'local_desktop', repoBackend: 'darkmatter', verifiedEnrolled: true, airGapEnforced: false, dismissed: false }), false);
+  assert.equal(shouldShowLocalProDiscovery({ surface: 'local_desktop', repoBackend: 'cloud', verifiedEnrolled: false, airGapEnforced: false, dismissed: false }), false);
+  assert.equal(shouldShowLocalProDiscovery({ surface: 'local_desktop', repoBackend: 'local', verifiedEnrolled: true, airGapEnforced: false, dismissed: false }), false);
+  assert.equal(shouldShowLocalProDiscovery({ surface: 'local_desktop', repoBackend: 'local', verifiedEnrolled: false, airGapEnforced: true, dismissed: false }), false);
+  assert.equal(shouldShowLocalProDiscovery({ surface: 'local_desktop', repoBackend: 'local', verifiedEnrolled: false, airGapEnforced: false, dismissed: true }), false);
+  assert.equal(shouldShowLocalProDiscovery({ surface: 'hosted_web', repoBackend: 'local', verifiedEnrolled: false, airGapEnforced: false, dismissed: false }), false);
+
+  // Preserves selected repo/seats/cadence across refresh/cancel, clears pending state on account switch or sign-out
+  let st = createDarkmatterProControllerState({ airGapEnforced: false });
+  st.selectedRepo = 'example-org/sample-repo';
+  st.contributors = 4;
+  st.observers = 2;
+  st.cadence = 'year';
+
+  st = reconcileDarkmatterProStatus(st, {
+    authenticated: true,
+    account: 'alice',
+    repo_backend: 'local',
+    detected_repo: 'example-org/sample-repo',
+    enrolled_repos: [],
+    detected_repo_enrolled: false,
+  });
+  assert.equal(st.contributors, 4, 'contributors preserved when signing in');
+  assert.equal(st.observers, 2, 'observers preserved when signing in');
+  assert.equal(st.cadence, 'year', 'cadence preserved when signing in');
+  assert.equal(st.detectedRepoEnrolled, false, 'never claims Pro without verified server entitlement');
+
+  // Account switch clears pending seat selection
+  st = reconcileDarkmatterProStatus(st, {
+    authenticated: true,
+    account: 'bob',
+    repo_backend: 'local',
+    detected_repo: 'example-org/sample-repo',
+    enrolled_repos: ['example-org/sample-repo'],
+    detected_repo_enrolled: true,
+  });
+  assert.equal(st.contributors, 1, 'contributors reset on account switch');
+  assert.equal(st.observers, 0, 'observers reset on account switch');
+  assert.equal(st.cadence, 'month', 'cadence reset on account switch');
+  assert.equal(st.detectedRepoEnrolled, true, 'verified entitlement recognized');
+
+  // Sign-out clears pending state and enrolled repos
+  st.contributors = 5;
+  st = reconcileDarkmatterProStatus(st, {
+    authenticated: false,
+    repo_backend: 'local',
+    detected_repo: 'example-org/sample-repo',
+    enrolled_repos: [],
+    detected_repo_enrolled: false,
+  });
+  assert.equal(st.authenticated, false);
+  assert.equal(st.contributors, 1, 'contributors cleared on sign-out');
+  assert.deepEqual(st.enrolledRepos, [], 'enrolled repos cleared on sign-out');
+
+  // Local HTTP adapter wires /api/v1/cloud/init-backend, login, and billing
+  const calls = [];
+  const adapter = createLocalHttpAdapter({
+    baseUrl: 'http://127.0.0.1:8787',
+    fetchImpl: async (url, init) => {
+      calls.push({ url, method: init?.method || 'GET', body: init?.body || null });
+      return { ok: true, status: 200, async json() { return { ok: true, backend: 'darkmatter', verified_entitlement: true }; } };
+    },
+  });
+  await adapter.startCloudLogin({ repoId: 'sample' });
+  await adapter.openCloudBillingPortal({ repoId: 'sample' });
+  await adapter.initCloudBackend({ repoId: 'sample', repository: 'example-org/sample-repo', confirm: true });
+  assert.equal(calls.length, 3);
+  assert.equal(calls[0].method, 'POST');
+  assert.ok(calls[0].url.includes('/api/v1/cloud/login?repo=sample'));
+  assert.ok(calls[1].url.includes('/api/v1/cloud/billing?repo=sample'));
+  assert.ok(calls[2].url.includes('/api/v1/cloud/init-backend?repo=sample'));
+  assert.deepEqual(JSON.parse(calls[2].body), { repository: 'example-org/sample-repo', confirm: true });
+});
+
+test('Settings -> Darkmatter Pro UI: zero auto network calls, WKWebView + browser mode, air-gap fail-closed, boundary copy', async () => {
+  const { readFileSync } = await import('node:fs');
+  const shellSrc = readFileSync(new URL('./morphogenesis/workspace_shell.js', import.meta.url), 'utf8');
+
+  // Opening Settings popover must NOT auto-invoke fetchHealth, fetchCloudStatus, startCloudLogin, or initCloudBackend
+  const renderHostStart = shellSrc.indexOf('function renderHostMenuPopover()');
+  const renderHostEnd = shellSrc.indexOf('function renderSlicePopover()', renderHostStart);
+  assert.ok(renderHostStart > 0 && renderHostEnd > renderHostStart, 'located renderHostMenuPopover');
+  const renderHostBody = shellSrc.slice(renderHostStart, renderHostEnd);
+  assert.equal(renderHostBody.includes('adapter.fetchHealth'), false, 'opening Settings must not auto-call fetchHealth');
+  assert.equal(renderHostBody.includes('adapter.fetchCloudStatus'), false, 'opening Settings must not auto-call fetchCloudStatus');
+  assert.equal(renderHostBody.includes('adapter.startCloudLogin'), false, 'opening Settings must not auto-call startCloudLogin');
+  assert.equal(renderHostBody.includes('adapter.initCloudBackend'), false, 'opening Settings must not auto-call initCloudBackend');
+
+  // Required UI copy & controls present
+  assert.ok(renderHostBody.includes('Sign in with GitHub'), 'explicit Sign in with GitHub button');
+  assert.ok(renderHostBody.includes('Refresh Status'), 'explicit Refresh Status button');
+  assert.ok(renderHostBody.includes('Review Price & Purchase Pro'), 'explicit Checkout button');
+  assert.ok(renderHostBody.includes('Enable Darkmatter Pro for this repo'), 'explicit backend activation button');
+  assert.ok(renderHostBody.includes('Manage Billing & Usage'), 'explicit billing portal button');
+  assert.ok(
+    renderHostBody.includes('Darkmatter Pro covers shared repository seats only, stays strictly separate from model/provider spend, and never enables metered model routing.'),
+    'explicit Pro vs model/provider spend separation text present'
+  );
+  assert.ok(
+    renderHostBody.includes('Final confirmed price, tax, and renewal terms are reviewed and approved on the official Stripe-backed checkout at decapodlabs.ai.'),
+    'explicit Stripe checkout disclosure without invented local prices'
+  );
+  // #78: Unified Darkmatter Pro naming, zero raw backend config syntax in buyer copy, and authoritative per-seat pricing
+  const uiSrc = readFileSync(new URL('./darkmatter-ui.js', import.meta.url), 'utf8');
+  assert.equal(shellSrc.includes("text: 'Team Pro'"), false, 'toolbar pill uses Darkmatter Pro, not Team Pro');
+  assert.equal(shellSrc.includes('Configure Darkmatter Pro'), false, 'discovery card uses purchase-oriented CTA');
+  assert.ok(shellSrc.includes('See Darkmatter Pro pricing'), 'discovery card CTA is purchase-oriented');
+  assert.equal(renderHostBody.includes('backend = "darkmatter"'), false, 'Settings Pro panel omits raw backend config syntax');
+  assert.equal(renderHostBody.includes('backend = darkmatter'), false, 'Settings Pro buttons omit raw backend config syntax');
+  assert.ok(shellSrc.includes('Contributor $50/mo ($552/yr) and Observer / Operator $20/mo ($220.80/yr), per person per repository'), 'workspace_shell shows authoritative per-seat pricing');
+  assert.equal(uiSrc.includes("'Go Pro'"), false, 'darkmatter-ui toolbar uses Darkmatter Pro, not Go Pro');
+  assert.equal(uiSrc.includes('Decapod Cloud (Supabase)'), false, 'darkmatter-ui modal avoids Decapod Cloud (Supabase) fleet framing');
+  assert.ok(uiSrc.includes('Contributor $50/mo ($552/yr) · Observer / Operator $20/mo ($220.80/yr), per person per repository'), 'darkmatter-ui modal shows authoritative per-seat pricing');
+  // Both WKWebView bridge and plain browser window.open supported
+  assert.ok(shellSrc.includes('win.webkit?.messageHandlers?.openDarkmatterAccount'), 'WKWebView bridge supported');
+  assert.ok(shellSrc.includes("win.open(url, '_blank', 'noopener,noreferrer')"), 'plain browser window.open supported');
+  // Focus listener only refreshes when awaiting browser return from explicit click
+  assert.ok(shellSrc.includes('proState.awaitingBrowserReturn && !proState.loading && !proState.airGapBlocked'), 'window focus refresh gated on explicit click');
+});
+
+test('Observer read-only banner (#58), contextual unavailable-action guidance (#23), and shared Contributor request lifecycle', async () => {
+  const {
+    OBSERVER_BANNER_COPY,
+    shouldShowLocalProDiscovery,
+    createSharedAccessControllerState,
+    reconcileSharedAccessContext,
+    evaluateObserverBanner,
+    evaluateUnavailableActionGuidance,
+    createSharedAccessCoordinator,
+  } = await import('./morphogenesis/workspace_shell.js');
+  const { createLocalHttpAdapter } = await import('./morphogenesis/local_http_adapter.js');
+
+  // 1. Verified Observer (including org-funded and prior purchaser with promotions suppressed) sees persistent banner, zero sales pitch
+  const obs = createSharedAccessControllerState({
+    repository: 'example-org/sample-repo',
+    organization: 'example-org',
+    account: 'alice',
+    source: 'shared',
+    role: 'observer',
+    roleVerified: true,
+    orgFunded: true,
+    priorPurchaser: true,
+    promotionalSuppressed: true,
+  });
+  const obsBanner = evaluateObserverBanner(obs);
+  assert.equal(obsBanner.visible, true);
+  assert.equal(obsBanner.text, OBSERVER_BANNER_COPY);
+  assert.equal(obsBanner.actionKind, 'request_contributor');
+  assert.equal(obsBanner.actionLabel, 'Request Contributor access');
+  assert.equal(obsBanner.suppressPromotions, true);
+  assert.equal(shouldShowLocalProDiscovery({ surface: 'local_desktop', repoBackend: 'local', verifiedRole: 'observer' }), false);
+
+  // 2. Authorized administrator sees Review seats
+  const adminBanner = evaluateObserverBanner({ ...obs, isAdmin: true, canManageSeats: true });
+  assert.equal(adminBanner.visible, true);
+  assert.equal(adminBanner.actionKind, 'review_seats');
+  assert.equal(adminBanner.actionLabel, 'Review seats');
+
+  // 3. Contributor sees no Observer banner
+  const contribState = reconcileSharedAccessContext(obs, { role: 'contributor', roleVerified: true });
+  assert.equal(evaluateObserverBanner(contribState).visible, false);
+
+  // 4. Contextual unavailable-action explanations distinguish Observer role vs outage/missing_data/policy/stale/github_authority
+  const obsGuidance = evaluateUnavailableActionGuidance({
+    actionId: 'claim_task',
+    surface: 'local_desktop',
+    accessState: obs,
+    hasLocalCheckout: true,
+  });
+  assert.equal(obsGuidance.blocked, true);
+  assert.equal(obsGuidance.reason, 'observer_read_only');
+  assert.equal(obsGuidance.recommendsSeat, true);
+  assert.equal(obsGuidance.ctaKind, 'request_contributor');
+  assert.equal(obsGuidance.sideEffectsOnOpen, false);
+  assert.match(obsGuidance.localNote, /local checkout and GitHub permissions are unaffected/i);
+
+  for (const nonSeatReason of ['outage', 'offline', 'missing_data', 'loading', 'stale_status', 'policy_denied', 'github_authority']) {
+    const g = evaluateUnavailableActionGuidance({
+      actionId: 'record_decision',
+      surface: 'local_desktop',
+      accessState: obs,
+      reasonOverride: nonSeatReason,
+      hasLocalCheckout: true,
+    });
+    assert.equal(g.recommendsSeat, false, `${nonSeatReason} must never recommend a seat`);
+    assert.notEqual(g.ctaKind, 'request_contributor');
+  }
+
+  // 5. Request lifecycle: dedupe concurrent clicks, pending -> declined -> error (no fabricated pending) -> provisioning -> active (no auto-replay) -> revoked
+  let reqCount = 0;
+  let resolveSlow;
+  const coord = createSharedAccessCoordinator({
+    initialState: obs,
+    requestContributorAccess: async (req) => {
+      reqCount += 1;
+      assert.equal(req.requestedRole, 'contributor');
+      if (reqCount === 1) {
+        return new Promise((r) => { resolveSlow = r; });
+      }
+      if (reqCount === 2) {
+        return { ok: false, status: 'error', message: 'Network error' };
+      }
+      return { ok: true, status: 'provisioning', request_id: 'req-2', verified_effective_access: false };
+    },
+  });
+
+  const c1 = coord.submitContributorRequest({ explicitHumanClick: true });
+  const c2 = coord.submitContributorRequest({ explicitHumanClick: true });
+  assert.equal((await c2).reason, 'deduplicated');
+  assert.equal(reqCount, 1);
+  resolveSlow({ ok: true, status: 'pending', request_id: 'req-1' });
+  assert.equal((await c1).submitted, true);
+  assert.equal(coord.getState().requestStatus, 'pending');
+
+  coord.reconcile({ requestStatus: 'declined', requestMessage: 'Declined by admin' });
+  assert.equal(coord.getState().requestStatus, 'declined');
+
+  const errRes = await coord.submitContributorRequest({ explicitHumanClick: true });
+  assert.equal(errRes.submitted, false);
+  assert.equal(coord.getState().requestStatus, 'error');
+
+  const provRes = await coord.submitContributorRequest({ explicitHumanClick: true });
+  assert.equal(provRes.submitted, true);
+  assert.equal(coord.getState().requestStatus, 'provisioning');
+  assert.equal(evaluateObserverBanner(coord.getState()).visible, true, 'provisioning still shows banner until effective verified access');
+
+  coord.reconcile({ role: 'contributor', roleVerified: true, requestStatus: 'active' });
+  assert.equal(evaluateObserverBanner(coord.getState()).visible, false);
+  coord.reconcile({ role: 'observer', roleVerified: true });
+  assert.equal(evaluateObserverBanner(coord.getState()).visible, true, 'revocation immediately restores Observer banner');
+
+  // 6. Late response discarded on repo switch
+  let resolveLate;
+  const lateCoord = createSharedAccessCoordinator({
+    initialState: obs,
+    requestContributorAccess: async () => new Promise((r) => { resolveLate = r; }),
+  });
+  const lateP = lateCoord.submitContributorRequest({ explicitHumanClick: true });
+  lateCoord.reconcile({ repository: 'example-org/other-repo', role: 'observer', roleVerified: true });
+  resolveLate({ ok: true, status: 'pending', request_id: 'stale-1' });
+  assert.equal((await lateP).discardedStale, true);
+  assert.equal(lateCoord.getState().requestStatus, 'idle');
+
+  // 7. Local HTTP adapter wires requestContributorAccess
+  const calls = [];
+  const adapter = createLocalHttpAdapter({
+    baseUrl: 'http://127.0.0.1:8787',
+    fetchImpl: async (url, init) => {
+      calls.push({ url, method: init?.method, body: init?.body });
+      return { ok: true, status: 200, async json() { return { ok: true, status: 'pending' }; } };
+    },
+  });
+  await adapter.requestContributorAccess({ repoId: 'sample', repository: 'example-org/sample-repo', requestedRole: 'contributor' });
+  assert.equal(calls.length, 1);
+  assert.ok(calls[0].url.includes('/api/v1/cloud/access-request'));
+});
+
+test('#88-#93 precision craft pass: CSS brace balance, semantic control tokens, AA contrast, focus ring, overlay geometry, and narrow-viewport restraint', () => {
+  const cssFiles = [
+    'web/morphogenesis/workspace.css',
+    'web/morphogenesis/superstructure.css',
+    'web/darkmatter-ui.css',
+    'web/standalone.css',
+  ];
+  for (const rel of cssFiles) {
+    const src = fs.readFileSync(new URL(`../${rel}`, import.meta.url), 'utf8');
+    let depth = 0;
+    for (const ch of src) {
+      if (ch === '{') depth += 1;
+      else if (ch === '}') depth -= 1;
+      assert.ok(depth >= 0, `${rel} must never have unmatched closing brace`);
+    }
+    assert.equal(depth, 0, `${rel} must have balanced braces (prevents swallowed Settings/Appearance rules)`);
+    assert.ok(!src.includes('\u2014'), `${rel} must contain zero U+2014 em-dashes`);
+  }
+
+  const wsCss = fs.readFileSync(new URL('./morphogenesis/workspace.css', import.meta.url), 'utf8');
+
+  // #89 Semantic colors and control-state tokens in both dark and light themes
+  for (const token of ['--on-accent:', '--accent-text:', '--focus-ring:', '--control-bg:', '--control-bg-hover:', '--control-h-sm:', '--control-h-md:']) {
+    const matches = wsCss.match(new RegExp(token.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'g')) || [];
+    assert.ok(matches.length >= 2, `workspace.css must define ${token} in both dark and light themes (found ${matches.length})`);
+  }
+  assert.ok(wsCss.includes('--on-accent: #06141a;'), 'dark theme --on-accent must use dark ink for WCAG AA contrast on bright teal');
+  assert.ok(wsCss.includes('--accent-text: #0a5f5e;'), 'light theme --accent-text must meet WCAG AA contrast on light surfaces');
+  assert.ok(wsCss.includes('.workspace-app :is(button, a, select, input, textarea, [tabindex]):focus-visible'), 'universal keyboard :focus-visible ring required');
+  assert.ok(!wsCss.includes('.workspace-app .dm-render-fallback-btn.is-active {\n  background: var(--accent, #6366f1);\n  border-color: var(--accent, #6366f1);\n  color: #ffffff;'), 'active fallback button must not hardcode low-contrast white on teal');
+
+  // #89/#90 Orphaned .amnion-mic-trigger unified in workspace.css with matching 32px pill geometry
+  assert.ok(wsCss.includes('.workspace-app .amnion-mic-trigger {'), '.amnion-mic-trigger must be styled in workspace.css');
+  assert.ok(wsCss.includes('font-variant-numeric: tabular-nums;'), 'workspace.css must enable tabular-nums for optical alignment');
+
+  // #91 Popovers, Settings modal, and Appearance controls are top-level rules (not nested inside another selector)
+  assert.ok(wsCss.includes('}\n\n/* Top-Right User Avatar Button & Account Popup */'), 'popover block before Account Popup must be closed');
+  assert.ok(wsCss.includes('.dm-settings-modal {'), 'Settings modal layout rule present');
+  assert.ok(wsCss.includes('.dm-appearance-opt {'), 'Appearance segmented control rule present');
+  assert.ok(wsCss.includes('.workspace-app .dm-render-fallback {\n  position: absolute;\n  inset: 0;\n  padding-top: 64px;'), 'fallback banner must clear floating topbar pills');
+
+  // #90/#92 Narrow-viewport restraint
+  assert.ok(wsCss.includes('@media (max-width: 520px)'), 'narrow mobile media query present');
+  assert.ok(wsCss.includes('.workspace-app .pill-top-right .dm-pro-discovery-pill {\n    display: none;'), 'narrow mobile hides competing Pro pill in topbar');
+});
+
+test('local GitHub sign-in: account surfaces never recurse, session status reconciles, and adapter routes are wired', async () => {
+  const shellSrc = fs.readFileSync(new URL('./morphogenesis/workspace_shell.js', import.meta.url), 'utf8');
+  const fnStart = shellSrc.indexOf('function syncAccountSurfaces() {');
+  assert.ok(fnStart > 0, 'syncAccountSurfaces must exist');
+  const fnBody = shellSrc.slice(fnStart + 'function syncAccountSurfaces() {'.length, shellSrc.indexOf('\n  }', fnStart));
+  assert.ok(!/\bsyncAccountSurfaces\s*\(/.test(fnBody), 'syncAccountSurfaces must never call itself (dead Sign in with GitHub button regression)');
+  assert.ok(fnBody.includes('renderHostMenuPopover()') && fnBody.includes('renderSettingsModal()') && fnBody.includes('syncUserAvatarButton()'));
+  assert.ok(shellSrc.includes('startSignInWatch();'), 'sign-in must watch for the browser round trip');
+  assert.ok(shellSrc.includes("if (surface === 'local_desktop') restoreGitHubAccountSession();"), 'local sessions must restore on launch');
+
+  const {
+    reconcileDarkmatterProStatus,
+    createDarkmatterProControllerState,
+    normalizeDarkmatterAccountSync,
+    describeDarkmatterAccountSync,
+    isSameOriginAvatarPath,
+  } = await import('./morphogenesis/workspace_shell.js');
+
+  const signedIn = reconcileDarkmatterProStatus(createDarkmatterProControllerState(), {
+    authenticated: true,
+    account_session: true,
+    account: 'octocat',
+    account_name: 'The Octocat',
+    account_avatar_url: '/api/v1/cloud/account/avatar',
+    account_sync: { status: 'synced', account_repository_count: 42, imported_repository_count: 3, account_repositories_refreshed: true },
+  });
+  assert.equal(signedIn.authenticated, true);
+  assert.equal(signedIn.accountSession, true);
+  assert.equal(signedIn.account, 'octocat');
+  assert.equal(signedIn.accountName, 'The Octocat');
+  assert.equal(signedIn.avatarUrl, '/api/v1/cloud/account/avatar');
+  assert.match(describeDarkmatterAccountSync(signedIn.accountSync), /42 GitHub repositories and 3 imported repositories/);
+
+  for (const hostile of ['https://evil.example/a.png', '//evil.example/a.png', '/api/../../etc', 'javascript:alert(1)', '/a b']) {
+    assert.equal(isSameOriginAvatarPath(hostile), false, hostile);
+    const st = reconcileDarkmatterProStatus(createDarkmatterProControllerState(), { authenticated: true, account_session: true, account: 'x', account_avatar_url: hostile });
+    assert.equal(st.avatarUrl, '', `hostile avatar ${hostile} must be dropped`);
+  }
+  const signedOut = reconcileDarkmatterProStatus(signedIn, { authenticated: false, account_session: false });
+  assert.equal(signedOut.accountSession, false);
+  assert.equal(signedOut.avatarUrl, '');
+  assert.equal(signedOut.account, '');
+
+  const pending = normalizeDarkmatterAccountSync({ status: 'pending_service', error: 'Repository sync is not yet available from Decapod Cloud; it will retry automatically.' });
+  assert.match(describeDarkmatterAccountSync(pending), /retry automatically/);
+  assert.equal(normalizeDarkmatterAccountSync({ status: 'bogus', account_repository_count: -4 }).status, 'never');
+  assert.equal(normalizeDarkmatterAccountSync({ status: 'synced', account_repository_count: -4 }).accountRepositoryCount, 0);
+
+  const { createLocalHttpAdapter } = await import('./morphogenesis/local_http_adapter.js');
+  const calls = [];
+  const adapter = createLocalHttpAdapter({
+    baseUrl: 'http://127.0.0.1:8787',
+    fetchImpl: async (url, init) => {
+      calls.push({ url: String(url), method: init?.method || 'GET' });
+      return { ok: true, status: 200, async json() { return { status: 'ok' }; } };
+    },
+  });
+  await adapter.fetchCloudAccount();
+  await adapter.syncCloudAccount();
+  await adapter.signOutCloudAccount();
+  assert.ok(calls[0].url.endsWith('/api/v1/cloud/account') && calls[0].method === 'GET');
+  assert.ok(calls[1].url.endsWith('/api/v1/cloud/account/sync') && calls[1].method === 'POST');
+  assert.ok(calls[2].url.endsWith('/api/v1/cloud/account/logout') && calls[2].method === 'POST');
+});
+
+test('issue #47: offline trajectory decision replay, evidence-change review suggested scoping, keyboard nav, and signed observation non-authorization', async () => {
+  const {
+    createSyntheticEvidenceChangeFixture,
+    createTrajectoryReplayController,
+    evaluateDecisionEvidenceReview,
+  } = await import('./morphogenesis/workspace_substrate.js');
+  const { mountTrajectoryReplayPanel } = await import('./morphogenesis/workspace_shell.js');
+
+  const doc = createFakeDocument();
+  const root = doc.createElement('div');
+  const ctrl = createTrajectoryReplayController(createSyntheticEvidenceChangeFixture());
+  const mounted = mountTrajectoryReplayPanel({ container: root, controller: ctrl, doc });
+
+  // Details behind selection, zero execution, signed observation not authorization
+  assert.equal(mounted.panel.querySelector('[data-replay-details]'), null);
+  assert.equal(ctrl.executeRecordedAction().executed, false);
+  assert.equal(mounted.panel.textContent.includes('Signed observation (not authorization)'), true);
+  assert.equal(/\bAuthorized\b/.test(mounted.panel.textContent), false);
+
+  // Step to explicit dependency, select, switch to current revision, verify review suggested scoping
+  mounted.panel.dispatch('keydown', { key: 'ArrowRight' });
+  mounted.panel.dispatch('keydown', { key: 'Enter' });
+  mounted.panel.dispatch('keydown', { key: 'r' });
+  const depRow = mounted.panel.querySelector('[data-replay-event-id="evt-dec-batch-workaround"]');
+  const infoRow = mounted.panel.querySelector('[data-replay-event-id="evt-dec-telemetry-note"]');
+  assert.equal(depRow.getAttribute('data-replay-review-suggested'), 'true');
+  assert.equal(infoRow.getAttribute('data-replay-review-suggested'), 'false');
+  assert.equal(infoRow.textContent.includes('review suggested'), false);
+
+  // Return to exact prior selection and scrub to start
+  mounted.panel.dispatch('keydown', { key: 'Escape' });
+  assert.equal(ctrl.getState().activeRevision.key, 'original');
+  assert.equal(ctrl.getState().stepIndex, 1);
+  assert.equal(ctrl.getState().selectedEventId, 'evt-dec-batch-workaround');
+  mounted.panel.dispatch('keydown', { key: 'Home' });
+  assert.equal(ctrl.getState().stepIndex, 0);
+
+  // Negative controls: missing/disputed/partial evidence preserve uncertainty
+  for (const state of ['missing', 'disputed', 'partial']) {
+    const res = evaluateDecisionEvidenceReview({ id: `ev-${state}`, evidence_status: state }, {});
+    assert.equal(res.uncertainty, true);
+    assert.equal(res.evidence_status, state);
+  }
+  mounted.destroy();
+});
+
+test('project directory discovery distinguishes missing_root, unreadable_root, empty, and partial_error with Choose folder and --repo recovery', async () => {
+  const doc = createFakeDocument();
+  const container = doc.createElement('div');
+  const chooseCalls = [];
+  doc.defaultView.webkit = {
+    messageHandlers: {
+      chooseProjectFolder: {
+        postMessage(v) { chooseCalls.push(v); },
+      },
+    },
+  };
+
+  let payload = sampleSnapshot({
+    source: {
+      mode: 'disconnected',
+      freshness: 'disconnected',
+      local_state: 'directory_missing',
+      notice: 'Scanned /synthetic/absent-src, but the project directory does not exist.',
+      discovery: {
+        status: 'missing_root',
+        scanned_paths: ['/synthetic/absent-src'],
+        discovered_count: 0,
+        issue_count: 1,
+        issues: [{ scope: 'root', code: 'missing_root', path: '/synthetic/absent-src', message: 'Project directory does not exist: /synthetic/absent-src' }],
+        summary: 'Scanned /synthetic/absent-src, but the project directory does not exist.',
+        read_only: true,
+        recovery: {
+          read_only: true,
+          auto_initialize: false,
+          auto_upload: false,
+          explicit_repo_cmd: 'darkmatter --repo "/path/to/project"',
+        },
+      },
+    },
+    tasks: [],
+    proofs: [],
+  });
+
+  const handle = mountDarkmatter(container, {
+    mode: 'local',
+    async fetchSnapshot() { return payload; },
+  });
+
+  await handle.refresh();
+  let setupPanel = container.findAll((n) => n.getAttribute('data-discovery-status') === 'missing_root');
+  assert.equal(setupPanel.length, 1);
+  assert.ok(container.textContent.includes('Directory missing'));
+  assert.ok(container.textContent.includes('/synthetic/absent-src'));
+  assert.ok(container.textContent.includes('darkmatter --repo "/path/to/project"'));
+  assert.ok(container.textContent.includes('nothing is initialized or uploaded'));
+  const chooseBtn = container.findAll((n) => n.getAttribute('data-action') === 'choose-project-folder');
+  assert.equal(chooseBtn.length, 1);
+  chooseBtn[0].dispatch('click');
+  assert.equal(chooseCalls.length, 1);
+
+  payload = sampleSnapshot({
+    source: {
+      mode: 'disconnected',
+      freshness: 'disconnected',
+      local_state: 'directory_unavailable',
+      notice: 'Scanned /synthetic/locked-src: permission denied.',
+      discovery: {
+        status: 'unreadable_root',
+        scanned_paths: ['/synthetic/locked-src'],
+        discovered_count: 0,
+        issue_count: 1,
+        issues: [{ scope: 'root', code: 'unreadable_root', path: '/synthetic/locked-src', message: 'Project directory is not readable (permission denied): /synthetic/locked-src' }],
+        summary: 'Scanned /synthetic/locked-src: Project directory is not readable (permission denied).',
+        read_only: true,
+      },
+    },
+    tasks: [],
+    proofs: [],
+  });
+  await handle.refresh({ force: true });
+  assert.equal(container.findAll((n) => n.getAttribute('data-discovery-status') === 'unreadable_root').length, 1);
+  assert.ok(container.textContent.includes('Unreadable directory'));
+  assert.ok(container.textContent.includes('/synthetic/locked-src'));
+  assert.ok(container.textContent.includes('permission denied'));
+
+  payload = sampleSnapshot({
+    source: {
+      mode: 'disconnected',
+      freshness: 'disconnected',
+      local_state: 'no_repositories',
+      notice: 'Scanned /synthetic/empty-src and found 0 repositories.',
+      discovery: {
+        status: 'empty',
+        scanned_paths: ['/synthetic/empty-src'],
+        discovered_count: 0,
+        issue_count: 0,
+        issues: [],
+        summary: 'Scanned /synthetic/empty-src and found 0 repositories with .decapod/data/decapod.db.',
+        read_only: true,
+      },
+    },
+    tasks: [],
+    proofs: [],
+  });
+  await handle.refresh({ force: true });
+  assert.equal(container.findAll((n) => n.getAttribute('data-discovery-status') === 'empty').length, 1);
+  assert.ok(container.textContent.includes('Empty folder'));
+  assert.ok(container.textContent.includes('/synthetic/empty-src'));
+
+  // Partial failure: readable repo renders alongside non-blocking warning banner with XSS-safe text.
+  payload = sampleSnapshot({
+    source: {
+      mode: 'local_sqlite',
+      freshness: 'live',
+      local_state: 'ready',
+      discovery: {
+        status: 'partial_error',
+        scanned_paths: ['/synthetic/mixed-src'],
+        discovered_count: 1,
+        issue_count: 1,
+        issues: [{
+          scope: 'entry',
+          code: 'unreadable_entry',
+          path: '/synthetic/mixed-src/broken-proj',
+          entry: 'broken-proj',
+          message: 'Skipped broken-proj: directory is unreadable (permission denied) <img src=x onerror=alert(1)>.',
+        }],
+        summary: 'Scanned /synthetic/mixed-src: discovered 1 readable repository while skipping 1 unreadable or broken entry.',
+        read_only: true,
+      },
+    },
+  });
+  await handle.refresh({ force: true });
+  assert.equal(container.findAll((n) => n.getAttribute('aria-label') === 'Local repository setup').length, 0);
+  const partialBanners = container.findAll((n) => n.getAttribute('data-discovery-status') === 'partial_error');
+  assert.equal(partialBanners.length, 1);
+  assert.ok(partialBanners[0].textContent.includes('Partial discovery'));
+  assert.ok(partialBanners[0].textContent.includes('/synthetic/mixed-src'));
+  assert.ok(partialBanners[0].textContent.includes('Skipped broken-proj'));
+  assert.equal(container.findAll((n) => n.tagName === 'IMG').length, 0, 'malicious HTML in discovery issue must never become DOM nodes');
+  const bannerChoose = partialBanners[0].findAll((n) => n.getAttribute('data-action') === 'choose-project-folder');
+  assert.equal(bannerChoose.length, 1);
+  bannerChoose[0].dispatch('click');
+  assert.equal(chooseCalls.length, 2);
+  handle.unmount();
+
+  // Hygiene guard: zero em-dashes and zero unsafe DOM sinks in modified discovery UI code.
+  const uiSrc = fs.readFileSync(new URL('./darkmatter-ui.js', import.meta.url), 'utf8');
+  const standaloneSrc = fs.readFileSync(new URL('./standalone.js', import.meta.url), 'utf8');
+  const discBlock = uiSrc.slice(uiSrc.indexOf('function normalizeDiscoveryReport'), uiSrc.indexOf('const LOCAL_SETUP_TITLES'))
+    + uiSrc.slice(uiSrc.indexOf('function activeDiscoveryReport()'), uiSrc.indexOf('function renderSeatRequiredState'));
+  for (const [label, src] of [['standalone.js', standaloneSrc], ['darkmatter-ui.js discovery sections', discBlock]]) {
+    assert.equal(src.includes('\u2014'), false, `${label} must not contain U+2014 em-dash`);
+    for (const sink of ['innerHTML', 'outerHTML', 'insertAdjacentHTML', 'document.write', 'eval(', 'localStorage', 'serviceWorker']) {
+      assert.equal(src.includes(sink), false, `${label} must not reference unsafe sink ${sink}`);
+    }
+  }
+  assert.equal(uiSrc.includes('\u2014'), false, 'darkmatter-ui.js must not contain U+2014 em-dash');
+  for (const sink of ['innerHTML', 'outerHTML', 'insertAdjacentHTML', 'document.write', 'eval(', 'serviceWorker']) {
+    assert.equal(uiSrc.includes(sink), false, `darkmatter-ui.js must not reference unsafe sink ${sink}`);
+  }
+});
+
+test('#96 authorized read-only knowledge inspection: revocations omit all private details and replay remains strictly read-only', async () => {
+  const {
+    KNOWLEDGE_INSPECTION_SCHEMA,
+    projectDecisionKnowledgeInspection,
+    buildAuthorizedKnowledgeSearchHints,
+  } = await import('./morphogenesis/workspace_substrate.js');
+
+  const revoked = projectDecisionKnowledgeInspection({
+    decision: { id: 'hidden_dec_1', title: 'Hidden Decision', scope_id: 'private_scope' },
+    sources: [{ source_id: 'hidden_src_1', label: 'Secret Source', scope_id: 'private_scope' }],
+    auth: { mode: 'hosted', accessRevoked: true, authorizedScopes: ['public_scope'] },
+  });
+  assert.equal(revoked.schema, KNOWLEDGE_INSPECTION_SCHEMA);
+  assert.equal(revoked.authorization_scope, 'revoked');
+  assert.equal(revoked.readonly_guard.can_execute, false);
+  assert.equal(revoked.readonly_guard.can_approve, false);
+  assert.equal(buildAuthorizedKnowledgeSearchHints(revoked).length, 0);
+  const serialized = JSON.stringify(revoked);
+  assert.ok(!serialized.includes('hidden_dec_1') && !serialized.includes('hidden_src_1') && !serialized.includes('Secret Source'));
+});
+
+test('#81 & #97 fleet activity 4,000-commit deduplication and Ask Amnion shipped briefing remain read-only with zero revoked leakage', async () => {
+  const {
+    FLEET_ACTIVITY_INSPECTION_SCHEMA,
+    AMNION_SHIPPED_INSPECTION_SCHEMA,
+    buildSyntheticHighVolumeFleetFixture,
+    projectFleetActivityInspection,
+    projectAmnionShippedBriefing,
+  } = await import('./morphogenesis/workspace_substrate.js');
+
+  const highVol = buildSyntheticHighVolumeFleetFixture({ commitCount: 4000, includeUnauthorizedScope: true });
+  const fleet = projectFleetActivityInspection({
+    commits: highVol.commits,
+    events: highVol.events,
+    coverage: highVol.coverage,
+    auth: { mode: 'hosted', authorizedScopes: ['authorized_scope'], authorizedRepos: ['darkmatter', 'decapod'] },
+  });
+  assert.equal(fleet.schema, FLEET_ACTIVITY_INSPECTION_SCHEMA);
+  assert.equal(fleet.raw_activity.total_commits, 4000);
+  assert.equal(fleet.deduplicated_outcomes.verified_count, 18);
+  assert.equal(fleet.anti_volume_invariants.commit_volume_is_not_productivity, true);
+
+  const revokedBriefing = projectAmnionShippedBriefing({
+    outcomes: [{ outcome_id: 'secret_out_1', title: 'Secret Launch', repo_id: 'secret-repo', scope_id: 'private' }],
+    fleetActivity: fleet,
+    auth: { mode: 'hosted', accessRevoked: true },
+  });
+  assert.equal(revokedBriefing.schema, AMNION_SHIPPED_INSPECTION_SCHEMA);
+  assert.equal(revokedBriefing.authorization_scope, 'revoked');
+  assert.equal(revokedBriefing.readonly_guard.read_only, true);
+  assert.equal(revokedBriefing.shipped.count, 0);
+  assert.ok(!JSON.stringify(revokedBriefing).includes('secret_out_1'));
+});
+
+test('#113 Work view inspection: replays all 6 synthetic cases, enforces stale/partial/unauthorized fail-closed bounds, and renders in existing Work view', async () => {
+  const {
+    WORK_INSPECTION_SCHEMA,
+    WORK_INTERVENTION_CATEGORIES,
+    projectWorkInspection,
+    mountDarkmatter: mountDM,
+  } = await import('./darkmatter-ui.js');
+
+  const headSha = 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa';
+  const priorSha = 'bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb';
+
+  const replaySnap = sampleSnapshot({
+    source: {
+      mode: 'local_sqlite',
+      repository: 'DecapodLabs/darkmatter',
+      freshness: 'live',
+      head_sha: headSha,
+      read_only: true,
+    },
+    agents: [
+      { id: 'agent-codex', harness: 'codex', model: 'gpt-5.4', status: 'active' },
+    ],
+    tasks: [
+      // Case 1: valid unattended completion
+      {
+        id: 'case1_unattended',
+        title: 'Valid unattended completion',
+        status: 'done',
+        verification_state: 'verified',
+        assigned_to: 'agent-codex',
+        started_at: '2026-12-22T10:00:00Z',
+        verified_at: '2026-12-22T10:08:00Z',
+        candidate_sha: headSha,
+      },
+      // Case 2: repeated failure without changed inputs
+      {
+        id: 'case2_repeat_fail',
+        title: 'Repeated failure without changed inputs',
+        status: 'in_progress',
+        verification_state: 'unverified',
+        assigned_to: 'agent-codex',
+        candidate_sha: headSha,
+      },
+      // Case 3: necessary human authority
+      {
+        id: 'case3_authority',
+        title: 'Necessary human authority gate',
+        status: 'in_progress',
+        verification_state: 'unverified',
+        assigned_to: 'agent-codex',
+        waiting_for: 'authority',
+        candidate_sha: headSha,
+      },
+      // Case 4: unneeded repeated instruction
+      {
+        id: 'case4_repeat_instruction',
+        title: 'Unneeded repeated instruction repair',
+        status: 'in_progress',
+        verification_state: 'unverified',
+        assigned_to: 'agent-codex',
+        candidate_sha: headSha,
+      },
+      // Case 5: resumed attempt after crash
+      {
+        id: 'case5_crash_resume',
+        title: 'Resumed attempt after crash',
+        status: 'in_progress',
+        verification_state: 'unverified',
+        assigned_to: 'agent-codex',
+        candidate_sha: headSha,
+      },
+      // Case 6: agent claims done while publication remains pending
+      {
+        id: 'case6_pub_pending',
+        title: 'Agent claims done while publication pending',
+        status: 'done',
+        verification_state: 'verified',
+        publication_status: 'pending',
+        assigned_to: 'agent-codex',
+        candidate_sha: headSha,
+      },
+    ],
+    proofs: [
+      {
+        id: 'proof_case1',
+        task_id: 'case1_unattended',
+        status: 'verified',
+        freshness: 'current',
+        applicability: 'current_verified',
+        candidate_sha: headSha,
+        recorded_at: '2026-12-22T10:08:00Z',
+      },
+      {
+        id: 'proof_case6',
+        task_id: 'case6_pub_pending',
+        status: 'verified',
+        freshness: 'current',
+        applicability: 'current_verified',
+        candidate_sha: headSha,
+        recorded_at: '2026-12-22T10:15:00Z',
+      },
+    ],
+    events: [
+      // Case 1 events
+      { event_id: 'ev1_1', seq: 1, ts: '2026-12-22T10:01:00Z', kind: 'commit.recorded', task_id: 'case1_unattended', payload: { attempt_id: 'att1', verification_latency_ms: 4200 } },
+      { event_id: 'ev1_2', seq: 2, ts: '2026-12-22T10:08:00Z', kind: 'validate.pass', task_id: 'case1_unattended', payload: { attempt_id: 'att1' } },
+      // Case 2 events: 3 consecutive failures with identical input_hash
+      { event_id: 'ev2_1', seq: 3, ts: '2026-12-22T10:02:00Z', kind: 'check.failed', task_id: 'case2_repeat_fail', payload: { input_hash: 'sha256:same', attempt_id: 'att2a' } },
+      { event_id: 'ev2_2', seq: 4, ts: '2026-12-22T10:03:00Z', kind: 'check.failed', task_id: 'case2_repeat_fail', payload: { input_hash: 'sha256:same', attempt_id: 'att2b' } },
+      { event_id: 'ev2_3', seq: 5, ts: '2026-12-22T10:04:00Z', kind: 'check.failed', task_id: 'case2_repeat_fail', payload: { input_hash: 'sha256:same', attempt_id: 'att2c' } },
+      // Case 3 events: legitimate authority wait + required_authority grant
+      { event_id: 'ev3_1', seq: 6, ts: '2026-12-22T10:05:00Z', kind: 'approval.requested', task_id: 'case3_authority', payload: { waiting_for: 'authority' } },
+      { event_id: 'ev3_2', seq: 7, ts: '2026-12-22T10:06:00Z', kind: 'human.authority', actor: 'lead@acme.io', task_id: 'case3_authority', summary: 'Granted release approval', payload: { intervention_cause: 'required_authority' } },
+      // Case 4 events: unneeded repeated instructions (avoidable repair)
+      { event_id: 'ev4_1', seq: 8, ts: '2026-12-22T10:07:00Z', kind: 'human.repair', actor: 'eng@acme.io', task_id: 'case4_repeat_instruction', summary: 'Repeated constraint already in spec', payload: { intervention_cause: 'repeated_instruction', duration_ms: 90000 } },
+      { event_id: 'ev4_2', seq: 9, ts: '2026-12-22T10:09:00Z', kind: 'human.repair', actor: 'eng@acme.io', task_id: 'case4_repeat_instruction', summary: 'Manual rescue after ignored instruction', payload: { intervention_cause: 'avoidable_repair', duration_ms: 60000 } },
+      // Case 5 events: crash -> resume -> independent checkpoint
+      { event_id: 'ev5_1', seq: 10, ts: '2026-12-22T10:10:00Z', kind: 'attempt.crashed', task_id: 'case5_crash_resume', payload: { attempt_id: 'att5a', crashed: true } },
+      { event_id: 'ev5_2', seq: 11, ts: '2026-12-22T10:11:00Z', kind: 'attempt.resumed', task_id: 'case5_crash_resume', payload: { attempt_id: 'att5b', resumed_from_crash: true } },
+      { event_id: 'ev5_3', seq: 12, ts: '2026-12-22T10:12:00Z', kind: 'checkpoint.recorded', task_id: 'case5_crash_resume', payload: { attempt_id: 'att5b', artifact_changed: true } },
+      // Case 6 events: agent claims done while publication pending
+      { event_id: 'ev6_1', seq: 13, ts: '2026-12-22T10:14:00Z', kind: 'agent.claim_done', task_id: 'case6_pub_pending', payload: { claimed_done: true, publication_status: 'pending' } },
+    ],
+  });
+
+  const proj = projectWorkInspection(replaySnap, {
+    repoId: 'DecapodLabs/darkmatter',
+    selectedTaskId: 'case1_unattended',
+    selectedRevision: headSha,
+    hostBinding: { repository: 'DecapodLabs/darkmatter', agent_id: 'agent-codex', harness: 'codex', model: 'gpt-5.4', selected_revision: headSha },
+  });
+
+  assert.equal(proj.schema, WORK_INSPECTION_SCHEMA);
+  assert.deepEqual([...WORK_INTERVENTION_CATEGORIES], ['required_authority', 'required_clarification', 'avoidable_repair', 'unknown_cause']);
+  assert.equal(proj.read_only, true);
+  assert.equal(proj.observation_only, true);
+  assert.equal(proj.grants_authority, false);
+  assert.equal(proj.delegation_enabled, false);
+  assert.equal(proj.invariants.activity_is_not_progress, true);
+  assert.equal(proj.invariants.low_intervention_not_quality, true);
+  assert.equal(proj.invariants.no_unsupported_spend_estimates, true);
+  assert.equal(proj.invariants.no_token_rankings, true);
+  assert.equal(proj.invariants.no_hidden_reasoning, true);
+  assert.equal(proj.invariants.no_implied_provider_performance, true);
+  assert.equal(proj.host_binding.authority_boundary, 'observation_only_not_delegation');
+  assert.equal(proj.host_binding.harness, 'codex');
+  assert.equal(proj.host_binding.model, 'gpt-5.4');
+
+  const byId = new Map(proj.items.map((it) => [it.task_id, it]));
+
+  // Case 1: valid unattended completion
+  const c1 = byId.get('case1_unattended');
+  assert.equal(c1.verified_outcome, 'verified_complete');
+  assert.equal(c1.accepted_fact, true);
+  assert.equal(c1.time_to_verified_completion.status, 'observed');
+  assert.equal(c1.time_to_verified_completion.value_ms, 8 * 60 * 1000);
+  assert.equal(c1.human_interventions.avoidable_repair, 0);
+  assert.equal(c1.human_interventions.required_authority, 0);
+
+  // Case 2: repeated failure without changed inputs
+  const c2 = byId.get('case2_repeat_fail');
+  assert.equal(c2.verified_outcome, 'failed_no_progress');
+  assert.equal(c2.accepted_fact, false);
+  assert.equal(c2.repeated_failures.unchanged_inputs_count, 3);
+  assert.equal(c2.repeated_failures.no_progress_loop, true);
+  assert.equal(c2.independent_progress.has_independent_progress, false);
+
+  // Case 3: necessary human authority
+  const c3 = byId.get('case3_authority');
+  assert.equal(c3.verified_outcome, 'waiting_legitimate');
+  assert.equal(c3.legitimate_waiting.active, true);
+  assert.equal(c3.human_interventions.required_authority, 1);
+  assert.equal(c3.human_interventions.avoidable_repair, 0);
+
+  // Case 4: unneeded repeated instruction
+  const c4 = byId.get('case4_repeat_instruction');
+  assert.equal(c4.human_interventions.avoidable_repair, 2);
+  assert.equal(c4.human_interventions.required_authority, 0);
+  assert.equal(c4.measured_effort_and_latency.operator_repair_ms.status, 'observed');
+  assert.equal(c4.measured_effort_and_latency.operator_repair_ms.value, 150000);
+  assert.equal(c4.measured_effort_and_latency.operator_repair_ms.denominator, '2 avoidable repair(s)');
+
+  // Case 5: resumed attempt after crash
+  const c5 = byId.get('case5_crash_resume');
+  assert.equal(c5.verified_outcome, 'resumed_in_progress');
+  assert.equal(c5.independent_progress.crashed_and_resumed, true);
+  assert.equal(c5.independent_progress.has_independent_progress, true);
+  assert.equal(c5.repeated_failures.no_progress_loop, false);
+
+  // Case 6: agent claims done while publication remains pending
+  const c6 = byId.get('case6_pub_pending');
+  assert.equal(c6.verified_outcome, 'publication_pending');
+  assert.equal(c6.accepted_fact, false);
+  assert.ok(c6.outstanding_obligations.some((o) => o.code === 'publication_pending'));
+
+  // Stale / partial / unauthorized fail-closed negative controls:
+  const staleSnap = sampleSnapshot({
+    source: { mode: 'local_sqlite', repository: 'DecapodLabs/darkmatter', freshness: 'stale', head_sha: headSha },
+    tasks: [{ id: 't_stale', title: 'Stale task', status: 'done', verification_state: 'verified', candidate_sha: headSha }],
+    proofs: [{ id: 'p_stale', task_id: 't_stale', status: 'verified', applicability: 'historical_stale_head', candidate_sha: priorSha }],
+    event_coverage: { sampled_rows: 10, gap_count: 2, unusable_rows: 1, invalid_payloads: 0 },
+    events: [{ event_id: 'ev_unk', seq: 1, ts: '2026-12-22T10:00:00Z', kind: 'human.intervention', task_id: 't_stale', payload: {} }],
+  });
+  const staleProj = projectWorkInspection(staleSnap);
+  assert.equal(staleProj.items[0].verified_outcome, 'stale_evidence');
+  assert.equal(staleProj.items[0].accepted_fact, false);
+  assert.equal(staleProj.items[0].human_interventions.unknown_cause, 1);
+  assert.equal(staleProj.coverage.complete, false);
+
+  const revokedProj = projectWorkInspection(replaySnap, {
+    auth: { mode: 'hosted', accessRevoked: true, authorizedRepos: ['DecapodLabs/darkmatter'] },
+  });
+  assert.equal(revokedProj.access_restricted, true);
+  assert.equal(revokedProj.items.length, 0);
+  const revokedSerialized = JSON.stringify(revokedProj);
+  assert.ok(!revokedSerialized.includes('case1_unattended'));
+  assert.ok(!revokedSerialized.includes('agent-codex'));
+
+  // Mount real Work view DOM and verify rendered inspection strip + badges + XSS safety
+  const doc = createFakeDocument();
+  const container = doc.createElement('div');
+  const handle = mountDM(container, {
+    document: doc,
+    initialLens: 'work',
+    hostBinding: { repository: 'DecapodLabs/darkmatter', agent_id: 'agent-codex', harness: 'codex', model: 'gpt-5.4', selected_revision: headSha },
+    fetchSnapshot: async () => replaySnap,
+  });
+  await handle.refresh({ force: true });
+  const strips = container.findAll((n) => n.getAttribute('data-work-inspection') === 'true');
+  assert.equal(strips.length, 1, 'Work view must render the read-only work inspection strip');
+  assert.equal(strips[0].getAttribute('data-read-only'), 'true');
+  assert.equal(strips[0].getAttribute('data-authority-boundary'), 'observation_only_not_delegation');
+  assert.ok(strips[0].textContent.includes('Observation only (not delegation or authority)'));
+  assert.ok(strips[0].textContent.includes('codex / gpt-5.4'));
+  assert.ok(strips[0].textContent.includes('A low human intervention count is not evidence of quality'));
+  assert.ok(container.textContent.includes('Publication Pending'));
+  assert.ok(container.textContent.includes('Repeated Failure (Unchanged Inputs)'));
+  assert.ok(container.textContent.includes('Resumed After Crash'));
+  assert.ok(container.textContent.includes('Avoidable Repair: 2'));
+  assert.ok(container.textContent.includes('Required Authority: 1'));
+  handle.unmount();
+});
+
+test('#117/#118/#119 workstation Slice 1: composable shell, modal command system, 200-overlap hints, backtick arbitration, and perf monitor', async () => {
+  const {
+    WORKSTATION_LAYOUT_SCHEMA,
+    WORKSTATION_SURFACE_KINDS,
+    createComposableWorkspaceController,
+    COMMAND_MODES,
+    buildDisambiguatedTargetHints,
+    createModalCommandSystem,
+    WORKSTATION_PERF_SCHEMA,
+    createWorkstationPerfMonitor,
+    createVisibilityRenderScheduler,
+  } = await import('./morphogenesis/workspace_shell.js');
+
+  assert.equal(WORKSTATION_LAYOUT_SCHEMA, 'darkmatter.workstation_layout.v1');
+  assert.ok(WORKSTATION_SURFACE_KINDS.includes('terminal'));
+  assert.ok(WORKSTATION_SURFACE_KINDS.includes('browser'));
+
+  const ws = createComposableWorkspaceController({
+    initialScope: {
+      localUserKey: 'local',
+      accountKey: 'acct-1',
+      canonicalRepoId: 'DecapodLabs/darkmatter',
+      isNativeHost: true,
+      isTemporaryView: false,
+    },
+  });
+  assert.equal(ws.splitActiveTab('terminal', 'split-horizontal').ok, true);
+  assert.equal(ws.toggleFocusMode(true), true);
+  assert.equal(ws.openTab({ surfaceKind: 'browser', title: 'Docs' }).ok, true);
+  const saved = ws.exportPersistedLayout();
+  assert.equal(saved.schema_version, WORKSTATION_LAYOUT_SCHEMA);
+  ws.setScope({ isTemporaryView: true });
+  assert.equal(ws.exportPersistedLayout(), null, 'temporary views must never persist layout');
+
+  let termToggles = 0;
+  const cmds = createModalCommandSystem({ getContext: () => ({ reducedMotion: true }) });
+  cmds.registerCommand({ id: 'terminal.toggle', title: 'Toggle Terminal', defaultChord: '`', run: () => { termToggles += 1; } });
+  assert.equal(cmds.handleKeyDown({ key: '`', code: 'Backquote' }).handled, true);
+  assert.equal(termToggles, 1);
+  assert.equal(cmds.handleKeyDown({ key: '`', code: 'Backquote' }, { activeElement: { tagName: 'INPUT' } }).handled, false);
+  cmds.setMode(COMMAND_MODES.TERMINAL);
+  assert.equal(cmds.handleKeyDown({ key: '`', code: 'Backquote' }).handled, false);
+  assert.equal(termToggles, 1);
+  assert.equal(cmds.handleKeyDown({ key: 'Escape', ctrlKey: true, shiftKey: true }).handled, true);
+  assert.equal(cmds.getState().mode, COMMAND_MODES.NORMAL);
+
+  const hints = buildDisambiguatedTargetHints(
+    Array.from({ length: 200 }, (_, i) => ({
+      id: `t-${i}`,
+      name: i % 2 === 0 ? 'main.go' : `mod-${i}`,
+      repo: `org/r-${i % 4}`,
+      module: `pkg-${i % 10}`,
+      x: 100,
+      y: 100,
+      authorized: true,
+      visible: true,
+    })),
+  );
+  assert.equal(hints.length, 200);
+  assert.equal(new Set(hints.map((h) => h.hint)).size, 200);
+  assert.ok(hints.some((h) => h.duplicate && h.displayLabel.includes('org/r-')));
+
+  const perf = createWorkstationPerfMonitor();
+  perf.markInteractive();
+  perf.recordInputAck(12);
+  perf.recordWarmNavigation(25);
+  assert.equal(perf.exportSanitizedJSON().reason, 'opt_in_required');
+  perf.setOptInExport(true);
+  const exportedPerf = JSON.parse(perf.exportSanitizedJSON().json);
+  assert.equal(exportedPerf.schema_version, WORKSTATION_PERF_SCHEMA);
+  assert.equal(exportedPerf.telemetry_upload, false);
+
+  let rafCb = null;
+  const sched = createVisibilityRenderScheduler({
+    doc: { hidden: true, addEventListener() {}, removeEventListener() {} },
+    requestFrame: (cb) => { rafCb = cb; return 1; },
+    cancelFrame() {},
+  });
+  sched.wake();
+  assert.equal(sched.isRunning(), false, 'hidden document must stay at 0 Hz');
+  assert.equal(rafCb, null);
+  sched.destroy();
+});
+
+test('#130 Cross-harness execution inspection: opt-in two-harness reconciliation, 25k virtualized dual view, unknown!=0 cost/tokens, activity!=verification, and all negative controls', async () => {
+  const {
+    CROSS_HARNESS_INSPECTION_SCHEMA,
+    CROSS_HARNESS_SPAN_KINDS,
+    CROSS_HARNESS_METRIC_QUALITIES,
+    CROSS_HARNESS_COST_BASES,
+    buildRedactedStableRef,
+    projectCrossHarnessExecution,
+    buildSynthetic25kCrossHarnessFixture,
+    mountDarkmatter: mountDM,
+  } = await import('./darkmatter-ui.js');
+  const substrate = await import('./morphogenesis/workspace_substrate.js');
+  const { renderCrossHarnessExecutionPanel } = await import('./morphogenesis/workspace_shell.js');
+  const { executeAmnionDirective } = await import('./morphogenesis/workspace_amnion.js');
+  const { createLocalHttpAdapter } = await import('./morphogenesis/local_http_adapter.js');
+
+  assert.equal(CROSS_HARNESS_INSPECTION_SCHEMA, 'darkmatter.cross_harness_sessions.v1');
+  assert.equal(substrate.CROSS_HARNESS_INSPECTION_SCHEMA, CROSS_HARNESS_INSPECTION_SCHEMA);
+  assert.deepEqual([...CROSS_HARNESS_METRIC_QUALITIES], ['observed', 'estimated', 'unknown', 'stale']);
+  assert.ok(CROSS_HARNESS_SPAN_KINDS.includes('context_compaction') && CROSS_HARNESS_SPAN_KINDS.includes('handoff') && CROSS_HARNESS_SPAN_KINDS.includes('verified_outcome'));
+  assert.ok(CROSS_HARNESS_COST_BASES.includes('included_subscription') && CROSS_HARNESS_COST_BASES.includes('metered_api') && CROSS_HARNESS_COST_BASES.includes('list_equivalent_estimate'));
+
+  const headSha = 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa';
+  const otherSha = 'bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb';
+
+  // 1. Negative-control torture fixture covering duplicates, lost/late spans, unbound external,
+  // retries, revision mismatch, offline/stale, malicious XSS, cyclic parent_span_id, secrets, raw conv/reasoning.
+  const negSessions = [
+    {
+      session_id: 'sess_claude_neg',
+      harness: 'claude-code',
+      adapter_id: 'pincher.observation.v1',
+      adapter_kind: 'pincher_observation',
+      provider: 'anthropic',
+      model: 'claude-sonnet-4-6',
+      repo_id: 'DecapodLabs/darkmatter',
+      task_id: 'T-unresolved',
+      observed_revision: headSha,
+      freshness: 'observed',
+      cost_basis: 'included_subscription',
+      external_only: true,
+      raw_conversation: 'PRIVATE_RAW_CONV_130',
+      hidden_reasoning: 'PRIVATE_THINKING_130',
+      spans: [
+        {
+          span_id: 's_root',
+          kind: 'model_call',
+          title: 'Plan with sk-ant-secret1234567890123456789012345 and <img src=x onerror=alert(1)>',
+          started_at: '2026-12-23T10:00:00Z',
+          seq: 1,
+          duration_ms: 1500,
+          duration_quality: 'observed',
+          input_tokens: 7000,
+          output_tokens: 700,
+          cache_read_tokens: 3000,
+          token_quality: 'observed',
+          cost_usd: 0.035,
+          cost_quality: 'estimated',
+          cost_basis: 'list_equivalent_estimate',
+          raw_prompt: 'PRIVATE_PROMPT_130',
+          hidden_reasoning: 'PRIVATE_SPAN_COT_130',
+        },
+        // Duplicate span_id must be deduplicated without doubling 7000 tokens
+        {
+          span_id: 's_root',
+          kind: 'model_call',
+          title: 'Duplicate span',
+          started_at: '2026-12-23T10:00:00Z',
+          seq: 1,
+          duration_ms: 1500,
+          duration_quality: 'observed',
+          input_tokens: 7000,
+          output_tokens: 700,
+          token_quality: 'observed',
+          cost_usd: 0.035,
+          cost_quality: 'estimated',
+          cost_basis: 'list_equivalent_estimate',
+        },
+        { span_id: 's_orphan', parent_span_id: 's_lost_parent', kind: 'tool_call', title: 'Orphan span', started_at: '2026-12-23T10:02:00Z', seq: 2 },
+        { span_id: 's_late', parent_span_id: 's_root', kind: 'retry', title: 'Late retry span', started_at: '2026-12-23T10:00:10Z', seq: 3, attempt: 2 },
+        { span_id: 's_cyc_a', parent_span_id: 's_cyc_b', kind: 'context_compaction', title: 'Cycle A', started_at: '2026-12-23T10:03:00Z', seq: 4 },
+        { span_id: 's_cyc_b', parent_span_id: 's_cyc_a', kind: 'handoff', title: 'Cycle B', started_at: '2026-12-23T10:04:00Z', seq: 5 },
+      ],
+    },
+    {
+      session_id: 'sess_unbound_offline',
+      harness: 'codex',
+      adapter_id: 'pincher.observation.v1',
+      provider: 'openai',
+      model: 'gpt-5.4',
+      offline: true,
+      external_only: true,
+      cost_basis: 'unknown',
+      spans: [{ span_id: 'u1', kind: 'waiting', title: 'Offline unbound wait', started_at: '2026-12-23T09:00:00Z', seq: 1 }],
+    },
+    {
+      session_id: 'sess_rev_mismatch',
+      harness: 'codex',
+      adapter_id: 'amnion.projection.v1',
+      provider: 'openai',
+      model: 'gpt-5.4',
+      repo_id: 'DecapodLabs/darkmatter',
+      task_id: 'T-verified',
+      observed_revision: otherSha,
+      freshness: 'observed',
+      cost_basis: 'metered_api',
+      spans: [{ span_id: 'm1', kind: 'verified_outcome', title: 'Wrong revision claim', started_at: '2026-12-23T08:00:00Z', seq: 1, proof_ref: 'proof_ok' }],
+    },
+  ];
+  const negProofs = [
+    { id: 'proof_pending', target_ref: 'T-unresolved', kind: 'decapod.validate', status: 'pending', applicability: 'pending', candidate_sha: headSha },
+    { id: 'proof_ok', target_ref: 'T-verified', kind: 'decapod.validate', status: 'verified', applicability: 'current_verified', candidate_sha: headSha },
+  ];
+
+  // Opt-in disabled omits external_only sessions!
+  const noOpt = projectCrossHarnessExecution({
+    sessions: negSessions,
+    proofs: negProofs,
+    selectedRevision: headSha,
+    repoId: 'DecapodLabs/darkmatter',
+    optIn: false,
+  });
+  assert.equal(noOpt.opt_in_enabled, false);
+  assert.equal(noOpt.total_sessions, 1);
+  assert.equal(noOpt.sessions[0].session_id, 'sess_rev_mismatch');
+
+  // Opt-in enabled projects all 3 with strict negative controls
+  const withOpt = projectCrossHarnessExecution({
+    sessions: negSessions,
+    proofs: negProofs,
+    selectedRevision: headSha,
+    repoId: 'DecapodLabs/darkmatter',
+    optIn: true,
+  });
+  assert.equal(withOpt.total_sessions, 3);
+  const serialized = JSON.stringify(withOpt);
+  for (const leak of ['PRIVATE_RAW_CONV_130', 'PRIVATE_THINKING_130', 'PRIVATE_PROMPT_130', 'PRIVATE_SPAN_COT_130', 'sk-ant-secret1234567890123456789012345']) {
+    assert.ok(!serialized.includes(leak), `projection must omit sensitive string ${leak}`);
+  }
+
+  const byId = new Map(withOpt.sessions.map((s) => [s.session_id, s]));
+  const sClaude = byId.get('sess_claude_neg');
+  assert.equal(sClaude.deduplicated_spans, 1);
+  assert.equal(sClaude.orphaned_spans, 1);
+  assert.equal(sClaude.late_spans, 1);
+  assert.ok(sClaude.cyclic_refs_broken >= 1);
+  assert.equal(sClaude.usage.input_tokens.value, 7000, 'duplicate span must not inflate token total');
+  assert.equal(sClaude.usage.cost_basis, 'included_subscription');
+  assert.equal(sClaude.verification.exact_candidate_verified, false, 'unresolved Decapod checks must stay separate from green spans');
+  assert.equal(sClaude.verification.decapod_verification_status, 'unresolved_checks');
+  assert.ok(sClaude.source_gaps.length > 0 && sClaude.verification.authority_evidence_gaps.length > 0);
+  assert.ok(sClaude.stable_ref.startsWith('dm-ref:v1:'));
+
+  const sUnbound = byId.get('sess_unbound_offline');
+  assert.equal(sUnbound.binding_state, 'unbound_external');
+  assert.equal(sUnbound.freshness, 'offline');
+  assert.equal(sUnbound.usage.duration_ms.status, 'unknown');
+  assert.equal(sUnbound.usage.duration_ms.value, null, 'unknown duration must never be coerced to 0');
+  assert.equal(sUnbound.usage.input_tokens.value, null, 'unknown tokens must never be coerced to 0');
+  assert.equal(sUnbound.usage.cost_usd.value, null, 'unknown cost must never be coerced to 0');
+
+  const sMismatch = byId.get('sess_rev_mismatch');
+  assert.equal(sMismatch.revision_match, 'mismatch');
+  assert.equal(sMismatch.verification.exact_candidate_verified, false);
+  assert.equal(sMismatch.verification.decapod_verification_status, 'stale_revision_mismatch');
+
+  // Wrong account, wrong repo, and revoked scope all fail closed with zero leakage!
+  for (const deniedAuth of [
+    { mode: 'hosted', accessRevoked: true, authorizedRepos: ['DecapodLabs/darkmatter'] },
+    { mode: 'hosted', authorizedRepos: ['other-org/other-repo'] },
+    { mode: 'hosted', authorizedRepos: ['DecapodLabs/darkmatter'], principalAccount: 'alice@acme.io', requestedAccount: 'bob@other.io' },
+  ]) {
+    const restricted = projectCrossHarnessExecution({
+      sessions: negSessions,
+      proofs: negProofs,
+      selectedRevision: headSha,
+      repoId: 'DecapodLabs/darkmatter',
+      optIn: true,
+      auth: deniedAuth,
+    });
+    assert.equal(restricted.access_restricted, true);
+    assert.equal(restricted.total_sessions, 0);
+    assert.ok(!JSON.stringify(restricted).includes('sess_claude_neg'));
+  }
+
+  // 2. Synthetic 25,000-event active slice virtualized inside existing Work/Trajectory shell!
+  const fix25k = buildSynthetic25kCrossHarnessFixture({ eventCount: 25000, repoId: 'DecapodLabs/darkmatter', headSha, otherSha });
+  const snap25k = sampleSnapshot({
+    source: { mode: 'local_sqlite', repository: 'DecapodLabs/darkmatter', freshness: 'live', head_sha: headSha, read_only: true },
+    proofs: fix25k.proofs,
+  });
+
+  const doc = createFakeDocument();
+  const container = doc.createElement('div');
+  let copiedRef = '';
+  const handle = mountDM(container, {
+    document: doc,
+    initialLens: 'work',
+    initialWorkView: 'execution',
+    crossHarnessOptIn: true,
+    crossHarnessSessions: fix25k.sessions,
+    onCopyStableRef: (ref) => { copiedRef = ref; },
+    fetchSnapshot: async () => snap25k,
+  });
+  await handle.refresh({ force: true });
+
+  const workExec = container.findAll((n) => n.getAttribute('data-cross-harness-work') === 'true');
+  assert.equal(workExec.length, 1, 'Work view must render cross-harness execution shell');
+  assert.equal(workExec[0].getAttribute('data-authority-boundary'), 'read_only_observation_never_authorizes_work');
+  const renderedRows = container.findAll((n) => Boolean(n.getAttribute('data-ch-span-id')));
+  assert.ok(renderedRows.length > 0 && renderedRows.length <= 60, `25k active slice must be virtualized to <=60 DOM rows, got ${renderedRows.length}`);
+  assert.ok(container.textContent.includes('25000'), 'virtual window bar must report full 25,000 span count');
+  assert.ok(container.textContent.includes('Execution Activity (Observation Only - Never Authorizes or Verifies Work)'));
+  assert.ok(container.textContent.includes('Decapod Verification & Eligible Candidate Authority'));
+
+  // Dual view toggle Chronological <-> Causal Waterfall + Copy Redacted Ref
+  const chronoBtn = container.findAll((n) => n.getAttribute('data-ch-mode') === 'chronological')[0];
+  assert.ok(chronoBtn);
+  chronoBtn.dispatch('click');
+  assert.equal(handle.getCrossHarnessState().mode, 'chronological');
+
+  const copyBtn = container.findAll((n) => n.getAttribute('data-ch-copy-ref') === 'true')[0];
+  copyBtn.dispatch('click');
+  assert.ok(copiedRef.startsWith('dm-ref:v1:'), `copy button must emit redacted stable ref, got ${copiedRef}`);
+  assert.equal(buildRedactedStableRef({ repoId: 'DecapodLabs/darkmatter', sessionId: 'sess_claude_25k', revisionSha: headSha }), copiedRef);
+
+  // Return to prior Work view on Escape / Return button
+  const returnBtn = container.findAll((n) => n.getAttribute('data-ch-return-selection') === 'true')[0];
+  returnBtn.dispatch('click');
+  assert.equal(handle.getCrossHarnessState().workView, 'board');
+  handle.unmount();
+
+  // 3. Reconciled morphogenesis shell panel + Amnion read-only directive + local HTTP adapter
+  const morphProj = substrate.projectCrossHarnessExecution({
+    sessions: fix25k.sessions,
+    proofs: fix25k.proofs,
+    selectedRevision: headSha,
+    repoId: 'DecapodLabs/darkmatter',
+    optIn: true,
+  });
+  const morphRoot = doc.createElement('div');
+  const morphPanel = renderCrossHarnessExecutionPanel(morphRoot, morphProj, { windowSize: 50 });
+  assert.equal(morphPanel.getAttribute('data-ch-readonly'), 'true');
+  assert.ok(morphRoot.findAll((n) => Boolean(n.getAttribute('data-ch-span-id'))).length <= 50);
+
+  const amnionReply = await executeAmnionDirective({
+    model: null,
+    crossHarnessSource: morphProj,
+    recordAmnionExchange() {},
+  }, 'Inspect cross-harness execution waterfall and verification status');
+  assert.equal(amnionReply.ok, true);
+  assert.equal(amnionReply.intent, 'cross_harness_inspection');
+  assert.equal(amnionReply.readonly_guard.read_only, true);
+  assert.equal(amnionReply.readonly_guard.can_execute, false);
+
+  const fetchedUrls = [];
+  const adapter = createLocalHttpAdapter({
+    baseUrl: 'http://127.0.0.1:8787',
+    fetchImpl: async (url) => {
+      fetchedUrls.push(String(url));
+      return { ok: true, status: 200, async json() { return { schema_version: CROSS_HARNESS_INSPECTION_SCHEMA, sessions: [] }; } };
+    },
+  });
+  const apiRes = await adapter.fetchCrossHarnessSessions({ repoId: 'darkmatter', rev: headSha, optIn: true, limit: 60, offset: 120 });
+  assert.equal(apiRes.ok, true);
+  assert.ok(fetchedUrls[0].includes('/api/v1/sessions/cross-harness?') && fetchedUrls[0].includes('opt_in=true') && fetchedUrls[0].includes('limit=60') && fetchedUrls[0].includes('offset=120'));
+});
+
+test('#130 Outcome, resource, and proof inspection: 6 adverse controls on a single pinned task, 4 distinct projections, per-attempt/aggregate without double-counting, suppressed cost-per-outcome, XSS escaping, and 25k active slice performance budget', async () => {
+  const {
+    projectCrossHarnessExecution,
+    buildSynthetic25kCrossHarnessFixture,
+    mountDarkmatter: mountDM,
+  } = await import('./darkmatter-ui.js');
+
+  const headSha = '1111111111111111111111111111111111111111';
+  const wrongRev = '2222222222222222222222222222222222222222';
+  const repoId = 'DecapodLabs/darkmatter';
+  const runPinned = ({ proofs, spans, taskStatus = 'in_progress', taskVerState = 'unverified', costBasis = 'metered_api' }) => {
+    const res = projectCrossHarnessExecution({
+      sessions: [{
+        session_id: 'sess_pin_130',
+        harness: 'codex',
+        adapter_id: 'amnion.projection.v1',
+        provider: 'openai',
+        model: 'gpt-5.4',
+        repo_id: repoId,
+        task_id: 'T-pin-130',
+        observed_revision: headSha,
+        freshness: 'observed',
+        cost_basis: costBasis,
+        spans,
+      }],
+      proofs,
+      tasks: [{ id: 'T-pin-130', title: 'Pinned task', status: taskStatus, verification_state: taskVerState }],
+      selectedRevision: headSha,
+      repoId,
+      optIn: true,
+    });
+    assert.equal(res.total_sessions, 1);
+    return res.sessions[0];
+  };
+
+  // Control 1: Green command with unmet required predicate -> MUST NOT show complete/admitted
+  const c1 = runPinned({
+    proofs: [{ id: 'pred_unmet', target_ref: 'T-pin-130', kind: 'required_gate', status: 'pending', applicability: 'pending', candidate_sha: headSha }],
+    spans: [{ span_id: 'cmd_green', kind: 'tool_call', title: 'go test ./... <script>alert(1)</script>', started_at: '2026-12-24T10:01:00Z', seq: 1, status: 'ok', attempt: 1, duration_ms: 1500, duration_quality: 'observed' }],
+  });
+  assert.equal(c1.verification.exact_candidate_verified, false);
+  assert.equal(c1.outcome_projection.independently_qualified_completion.qualified, false);
+  assert.equal(c1.outcome_projection.independently_qualified_completion.status, 'unqualified_green_activity_unmet_predicate');
+  assert.equal(c1.outcome_projection.actual_resource_consumption.cost_per_outcome.display_allowed, false);
+  assert.equal(c1.outcome_projection.actual_resource_consumption.cost_per_outcome.value, null);
+  assert.equal(c1.outcome_projection.published_outcome.published, false);
+
+  // Control 2: Unrun check -> no_checks_run / unknown, never pass
+  const c2 = runPinned({
+    proofs: [{ id: 'chk_unrun', target_ref: 'T-pin-130', kind: 'decapod.validate', status: 'not_run', applicability: 'not_run', candidate_sha: headSha }],
+    spans: [{ span_id: 'sp_unrun', kind: 'model_call', title: 'Draft diff', started_at: '2026-12-24T10:02:00Z', seq: 1, status: 'ok', attempt: 1 }],
+    costBasis: 'unknown',
+  });
+  assert.equal(c2.outcome_projection.independently_qualified_completion.qualified, false);
+  assert.equal(c2.outcome_projection.independently_qualified_completion.status, 'no_checks_run');
+  assert.equal(c2.outcome_projection.independently_qualified_completion.unrun_checks.length, 1);
+
+  // Control 3: Valid unrelated receipt (wrong revision & wrong scope) -> MUST NOT satisfy pinned task
+  const c3 = runPinned({
+    proofs: [
+      { id: 'proof_wrong_rev', target_ref: 'T-pin-130', kind: 'decapod.validate', status: 'verified', applicability: 'current_verified', candidate_sha: wrongRev },
+      { id: 'proof_wrong_scope', target_ref: 'T-other', kind: 'decapod.validate', status: 'verified', applicability: 'current_verified', candidate_sha: headSha },
+    ],
+    spans: [{ span_id: 'sp_unrel', kind: 'verified_outcome', title: 'Stale receipt reuse', started_at: '2026-12-24T10:03:00Z', seq: 1, status: 'ok', attempt: 1, proof_ref: 'proof_wrong_rev' }],
+    costBasis: 'local',
+  });
+  assert.equal(c3.outcome_projection.independently_qualified_completion.qualified, false);
+  assert.equal(c3.outcome_projection.independently_qualified_completion.unrelated_receipts.length, 2);
+  assert.equal(c3.outcome_projection.actual_resource_consumption.cost_class, 'local');
+
+  // Control 4: Failed attempt with real resource usage + retry + duplicate retry span (no double-counting!)
+  const c4 = runPinned({
+    proofs: [{ id: 'pred_4', target_ref: 'T-pin-130', kind: 'decapod.validate', status: 'pending', applicability: 'pending', candidate_sha: headSha }],
+    spans: [
+      { span_id: 'att1_fail', kind: 'tool_call', title: 'Attempt 1 failed', started_at: '2026-12-24T10:04:00Z', seq: 1, status: 'failed', attempt: 1, duration_ms: 3100, duration_quality: 'observed', input_tokens: 4200, output_tokens: 600, token_quality: 'observed', cost_usd: 0.018, cost_quality: 'observed', cost_basis: 'metered_api' },
+      { span_id: 'att2_retry', kind: 'retry', title: 'Attempt 2 retry', started_at: '2026-12-24T10:05:00Z', seq: 2, status: 'ok', attempt: 2, duration_ms: 2900, duration_quality: 'observed', input_tokens: 5100, output_tokens: 700, token_quality: 'observed', cost_usd: 0.022, cost_quality: 'observed', cost_basis: 'metered_api' },
+      { span_id: 'att2_retry', kind: 'retry', title: 'Attempt 2 retry dup', started_at: '2026-12-24T10:05:00Z', seq: 2, status: 'ok', attempt: 2, duration_ms: 2900, duration_quality: 'observed', input_tokens: 5100, output_tokens: 700, token_quality: 'observed', cost_usd: 0.022, cost_quality: 'observed', cost_basis: 'metered_api' },
+    ],
+  });
+  const res4 = c4.outcome_projection.actual_resource_consumption;
+  assert.equal(res4.attempts.length, 2);
+  assert.equal(res4.attempts[0].state, 'failed');
+  assert.equal(res4.attempts[0].qualified_outcome, false);
+  assert.equal(res4.aggregate.failed_attempts, 1);
+  assert.equal(res4.aggregate.deduplicated_spans, 1);
+  assert.equal(res4.input_tokens.value, 9300);
+  assert.equal(res4.elapsed_ms.value, 6000);
+  assert.equal(res4.cost_per_outcome.display_allowed, false);
+  assert.equal(res4.cost_per_outcome.value, null);
+
+  // Control 5: Late correction (late-arriving span + retracted proof)
+  const c5 = runPinned({
+    proofs: [{ id: 'proof_retracted', target_ref: 'T-pin-130', kind: 'decapod.validate', status: 'retracted', applicability: 'late_correction', candidate_sha: headSha, recorded_at: '2026-12-24T10:08:00Z' }],
+    spans: [
+      { span_id: 'sp_l1', kind: 'model_call', title: 'Initial step', started_at: '2026-12-24T10:07:00Z', seq: 1, status: 'ok', attempt: 1 },
+      { span_id: 'sp_l2', kind: 'tool_call', title: 'Late correction span', started_at: '2026-12-24T10:06:30Z', seq: 2, status: 'ok', attempt: 1, late_arrival: true },
+    ],
+  });
+  assert.equal(c5.outcome_projection.requested_accepted_observed_work.late_correction_observed, true);
+  assert.ok(c5.outcome_projection.independently_qualified_completion.late_corrections.length >= 2);
+  assert.equal(c5.outcome_projection.independently_qualified_completion.qualified, false);
+
+  // Control 6: Successful independent outcome bound to exact revision/scope (distinct from published_outcome!)
+  const c6 = runPinned({
+    proofs: [
+      { id: 'proof_exact_ok', target_ref: 'T-pin-130', kind: 'decapod.validate', status: 'verified', applicability: 'current_verified', candidate_sha: headSha },
+      { id: 'proof_other_rev_ignored', target_ref: 'T-pin-130', kind: 'decapod.validate', status: 'verified', applicability: 'current_verified', candidate_sha: wrongRev },
+    ],
+    spans: [
+      { span_id: 'a1', kind: 'tool_call', title: 'Attempt 1 failed', started_at: '2026-12-24T10:09:00Z', seq: 1, status: 'failed', attempt: 1, duration_ms: 1000, duration_quality: 'observed', cost_usd: 0.015, cost_quality: 'observed', cost_basis: 'metered_api' },
+      { span_id: 'a2', kind: 'verified_outcome', title: 'Independent validate', started_at: '2026-12-24T10:10:00Z', seq: 2, status: 'ok', attempt: 2, duration_ms: 2000, duration_quality: 'observed', cost_usd: 0.025, cost_quality: 'observed', cost_basis: 'metered_api', proof_ref: 'proof_exact_ok' },
+    ],
+    taskStatus: 'done',
+    taskVerState: 'verified',
+  });
+  assert.equal(c6.outcome_projection.independently_qualified_completion.qualified, true);
+  assert.equal(c6.outcome_projection.independently_qualified_completion.unrelated_receipts.length, 1);
+  assert.equal(c6.outcome_projection.published_outcome.published, false);
+  assert.equal(c6.outcome_projection.actual_resource_consumption.cost_per_outcome.display_allowed, true);
+  assert.equal(c6.outcome_projection.actual_resource_consumption.cost_per_outcome.value, 0.04);
+
+  // Render 4 distinct columns + 25,000-event active slice virtualization performance budget
+  const fix25k = buildSynthetic25kCrossHarnessFixture({ eventCount: 25000, repoId, headSha, otherSha: wrongRev });
+  const t0 = performance.now();
+  const doc = createFakeDocument();
+  const container = doc.createElement('div');
+  const handle = mountDM(container, {
+    document: doc,
+    initialLens: 'work',
+    initialWorkView: 'execution',
+    crossHarnessOptIn: true,
+    crossHarnessSessions: fix25k.sessions,
+    fetchSnapshot: async () => sampleSnapshot({
+      source: { mode: 'local_sqlite', repository: repoId, freshness: 'live', head_sha: headSha, read_only: true },
+      proofs: fix25k.proofs,
+    }),
+  });
+  await handle.refresh({ force: true });
+  const elapsedMs = performance.now() - t0;
+
+  const outcomeCols = container.findAll((n) => Boolean(n.getAttribute('data-ch-col')));
+  assert.deepEqual(outcomeCols.map((n) => n.getAttribute('data-ch-col')), ['work', 'resources', 'completion', 'published']);
+  assert.ok(container.findAll((n) => n.getAttribute('data-ch-cost-per-outcome-suppressed') === 'true').length === 1, 'cost-per-outcome must be visibly suppressed when denominator is unknown');
+  const renderedRows = container.findAll((n) => Boolean(n.getAttribute('data-ch-span-id')));
+  assert.ok(renderedRows.length > 0 && renderedRows.length <= 60, `25k slice must virtualize to <=60 DOM rows, got ${renderedRows.length}`);
+  assert.ok(elapsedMs < 2000, `25k active slice UI projection+render exceeded 2000ms budget: ${elapsedMs.toFixed(1)}ms`);
+  handle.unmount();
+});
+
+test('Art direction convergence: obsidian architectural surfaces, 1px hairline borders, restrained Precision Vermilion datum accents, Geist typography, and embedded obsidian plate', () => {
+  const wsCss = fs.readFileSync(new URL('./morphogenesis/workspace.css', import.meta.url), 'utf8');
+  const uiCss = fs.readFileSync(new URL('./darkmatter-ui.css', import.meta.url), 'utf8');
+  const supCss = fs.readFileSync(new URL('./morphogenesis/superstructure.css', import.meta.url), 'utf8');
+  const stCss = fs.readFileSync(new URL('./standalone.css', import.meta.url), 'utf8');
+  const embedGo = fs.readFileSync(new URL('./embed.go', import.meta.url), 'utf8');
+
+  for (const [name, src] of [['workspace.css', wsCss], ['darkmatter-ui.css', uiCss], ['superstructure.css', supCss], ['standalone.css', stCss]]) {
+    assert.ok(src.includes('#070709'), `${name} must use obsidian void surface #070709`);
+    assert.ok(!src.includes('\u2014'), `${name} must contain zero U+2014 em-dashes`);
+  }
+  for (const [name, src] of [['workspace.css', wsCss], ['darkmatter-ui.css', uiCss], ['superstructure.css', supCss]]) {
+    assert.ok(src.includes('rgba(255, 255, 255, 0.08)'), `${name} must use hair-thin 1px structural border rgba(255, 255, 255, 0.08)`);
+    assert.ok(src.includes('#e0442b') && src.includes('#f05b37'), `${name} must define restrained Precision Vermilion datum tokens`);
+    assert.ok(src.includes('"Geist"') && src.includes('"Geist Mono"'), `${name} must use Geist / Geist Mono editorial typography`);
+  }
+
+  assert.ok(embedGo.includes('assets/obsidian-fluted-plate.jpg'), 'web/embed.go must embed optimized obsidian fluted plate');
+  const plateStat = fs.statSync(new URL('./assets/obsidian-fluted-plate.jpg', import.meta.url));
+  assert.ok(plateStat.size > 4096 && plateStat.size <= 100 * 1024, `obsidian plate must be optimized <= 100KB (got ${plateStat.size} bytes)`);
+});
+
+test('Experiential motion core: damped spring convergence, strictly 0Hz idle rAF termination, prefers-reduced-motion instant settle, gliding pills, affective surfaces, and bounded kinetic pulses', async () => {
+  const {
+    EXPERIENTIAL_MOTION_SCHEMA,
+    SPRING_PRESETS,
+    stepSpring,
+    createSpringValue,
+    createSpringGroup,
+    createGlidingPillController,
+    installAffectiveSurfaceDelegation,
+    triggerSpringReveal,
+    createKineticPulseController,
+  } = await import('./morphogenesis/workspace_substrate.js');
+
+  assert.equal(EXPERIENTIAL_MOTION_SCHEMA, 'darkmatter.experiential_motion.v1');
+  assert.ok(SPRING_PRESETS.tactile && SPRING_PRESETS.drawer && SPRING_PRESETS.ambient && SPRING_PRESETS.kinetic && SPRING_PRESETS.snappy);
+
+  // Deterministic fake rAF harness proving 0Hz idle termination
+  function makeRafHarness() {
+    let nowMs = 1000;
+    let nextId = 1;
+    let totalScheduled = 0;
+    const queue = new Map();
+    return {
+      now: () => nowMs,
+      requestAnimationFrame: (cb) => {
+        const id = nextId++;
+        totalScheduled += 1;
+        queue.set(id, cb);
+        return id;
+      },
+      cancelAnimationFrame: (id) => {
+        queue.delete(id);
+      },
+      pendingCount: () => queue.size,
+      totalScheduled: () => totalScheduled,
+      tick(stepMs = 16.6667) {
+        nowMs += stepMs;
+        const entries = [...queue.entries()];
+        queue.clear();
+        for (const [, cb] of entries) cb(nowMs);
+        return entries.length;
+      },
+      drain(maxFrames = 300, stepMs = 16.6667) {
+        let frames = 0;
+        while (queue.size > 0 && frames < maxFrames) {
+          this.tick(stepMs);
+          frames += 1;
+        }
+        return frames;
+      },
+    };
+  }
+
+  // 1. Pure stepSpring convergence for every preset
+  for (const [presetName, cfg] of Object.entries(SPRING_PRESETS)) {
+    let s = { value: 0, velocity: 0, target: 100, settled: false };
+    let iters = 0;
+    while (!s.settled && iters < 300) {
+      s = stepSpring(s, 1 / 60, cfg);
+      iters += 1;
+    }
+    assert.equal(s.settled, true, `preset ${presetName} must converge within 300 frames`);
+    assert.equal(s.value, 100, `preset ${presetName} must snap cleanly to exact target`);
+    assert.equal(s.velocity, 0, `preset ${presetName} must settle velocity to 0`);
+  }
+
+  // 2. createSpringValue: active rAF during motion, strictly 0Hz at rest
+  const rafA = makeRafHarness();
+  const seenA = [];
+  const sv = createSpringValue(0, SPRING_PRESETS.tactile, {
+    requestAnimationFrame: rafA.requestAnimationFrame,
+    cancelAnimationFrame: rafA.cancelAnimationFrame,
+    now: rafA.now,
+    reducedMotion: false,
+  });
+  sv.subscribe((v) => seenA.push(v));
+  assert.equal(sv.isSettled(), true);
+  assert.equal(sv.isRunning(), false);
+  assert.equal(rafA.pendingCount(), 0);
+
+  sv.setTarget(120);
+  assert.equal(sv.isRunning(), true);
+  assert.equal(rafA.pendingCount(), 1, 'spring must schedule exactly 1 rAF when active');
+  const framesToSettle = rafA.drain(240);
+  assert.ok(framesToSettle > 5 && framesToSettle < 240, `spring should animate and converge smoothly (got ${framesToSettle} frames)`);
+  assert.equal(sv.isSettled(), true);
+  assert.equal(sv.isRunning(), false, 'spring must stop rAF loop at rest (0Hz idle)');
+  assert.equal(rafA.pendingCount(), 0, 'zero pending rAF callbacks allowed after settle');
+  assert.equal(sv.get(), 120);
+  assert.equal(rafA.tick(), 0, 'advancing time at idle executes zero frames');
+  sv.destroy();
+
+  // 3. prefers-reduced-motion: reduce -> instant synchronous settle with 0 rAF frames
+  const rafRM = makeRafHarness();
+  const rmSpring = createSpringValue(10, SPRING_PRESETS.tactile, {
+    requestAnimationFrame: rafRM.requestAnimationFrame,
+    cancelAnimationFrame: rafRM.cancelAnimationFrame,
+    now: rafRM.now,
+    reducedMotion: true,
+  });
+  rmSpring.setTarget(250);
+  assert.equal(rmSpring.get(), 250);
+  assert.equal(rmSpring.getVelocity(), 0);
+  assert.equal(rmSpring.isSettled(), true);
+  assert.equal(rmSpring.isRunning(), false);
+  assert.equal(rafRM.totalScheduled(), 0, 'reduced-motion must schedule zero rAF frames');
+  rmSpring.destroy();
+
+  // 4. createSpringGroup: multi-channel shared rAF settles cleanly to 0Hz
+  const rafG = makeRafHarness();
+  const grp = createSpringGroup({ x: 0, w: 60, o: 0 }, SPRING_PRESETS.tactile, {
+    requestAnimationFrame: rafG.requestAnimationFrame,
+    cancelAnimationFrame: rafG.cancelAnimationFrame,
+    now: rafG.now,
+    reducedMotion: false,
+  });
+  grp.setTargets({ x: 140, w: 92, o: 1 });
+  assert.equal(grp.isRunning(), true);
+  assert.equal(rafG.pendingCount(), 1);
+  rafG.drain(240);
+  assert.equal(grp.isSettled(), true);
+  assert.equal(grp.isRunning(), false);
+  assert.equal(rafG.pendingCount(), 0);
+  assert.deepEqual(grp.getValues(), { x: 140, w: 92, o: 1 });
+  grp.destroy();
+
+  // 5. Gliding Spring Tab Pill Controller across DOM re-renders + 0Hz settle
+  const doc = createFakeDocument();
+  const rafP = makeRafHarness();
+  const pills = createGlidingPillController({
+    requestAnimationFrame: rafP.requestAnimationFrame,
+    cancelAnimationFrame: rafP.cancelAnimationFrame,
+    now: rafP.now,
+    reducedMotion: false,
+  });
+  const nav = doc.createElement('div');
+  nav.id = 'repr-segment';
+  nav.getBoundingClientRect = () => ({ left: 0, top: 0, width: 320, height: 34 });
+  const tabA = doc.createElement('button');
+  tabA.getBoundingClientRect = () => ({ left: 4, top: 2, width: 64, height: 30 });
+  const tabB = doc.createElement('button');
+  tabB.getBoundingClientRect = () => ({ left: 74, top: 2, width: 82, height: 30 });
+  nav.appendChild(tabA);
+  nav.appendChild(tabB);
+
+  // Initial sync snaps with zero rAF
+  assert.equal(pills.sync(nav, tabA, { scopeKey: 'repr-segment', doc }), true);
+  assert.equal(pills.isRunning(), false);
+  assert.equal(rafP.totalScheduled(), 0);
+  const indicator = nav.findAll((n) => n.getAttribute('data-dl-glide-indicator') === 'true')[0];
+  assert.ok(indicator, 'gliding pill indicator must be injected');
+  assert.equal(indicator.style['--dl-pill-x'], '4.00px');
+  assert.equal(indicator.style['--dl-pill-w'], '64.00px');
+
+  // Switching to tabB glides via damped spring and settles to 0Hz
+  assert.equal(pills.sync(nav, tabB, { scopeKey: 'repr-segment', doc }), true);
+  assert.equal(pills.isRunning(), true);
+  rafP.drain(240);
+  assert.equal(pills.isRunning(), false);
+  assert.equal(rafP.pendingCount(), 0);
+  assert.equal(indicator.style['--dl-pill-x'], '74.00px');
+  assert.equal(indicator.style['--dl-pill-w'], '82.00px');
+  pills.destroy();
+
+  // 6. Affective surface delegation + spring reveal settle cleanly to 0Hz
+  const rafAff = makeRafHarness();
+  const host = doc.createElement('div');
+  const card = doc.createElement('div');
+  card.className = 'dl-affective';
+  card.getBoundingClientRect = () => ({ left: 100, top: 50, width: 200, height: 100 });
+  card.closest = (sel) => (sel.includes('.dl-affective') ? card : null);
+  host.contains = (n) => n === card || n === host;
+  host.appendChild(card);
+  const aff = installAffectiveSurfaceDelegation(host, {
+    requestAnimationFrame: rafAff.requestAnimationFrame,
+    cancelAnimationFrame: rafAff.cancelAnimationFrame,
+    now: rafAff.now,
+    reducedMotion: false,
+  });
+  host.dispatch('pointermove', { target: card, clientX: 200, clientY: 100 });
+  assert.equal(card.getAttribute('data-dl-affective-active'), 'true');
+  rafAff.drain(240);
+  assert.equal(aff.isRunning(), false, 'pointer hover spring must settle at 0Hz');
+  host.dispatch('pointerleave', { target: host });
+  rafAff.drain(240);
+  assert.equal(aff.isRunning(), false, 'pointer leave spring must settle at 0Hz');
+  assert.equal(card.getAttribute('data-dl-affective-active'), null);
+  aff.destroy();
+
+  const rafRev = makeRafHarness();
+  const drawer = doc.createElement('aside');
+  const revCtrl = triggerSpringReveal(drawer, {
+    requestAnimationFrame: rafRev.requestAnimationFrame,
+    cancelAnimationFrame: rafRev.cancelAnimationFrame,
+    now: rafRev.now,
+    reducedMotion: false,
+  });
+  assert.equal(drawer.className.split(/\s+/).includes('dl-spring-revealing'), true);
+  rafRev.drain(240);
+  assert.equal(revCtrl.isRunning(), false);
+  assert.equal(drawer.className.split(/\s+/).includes('dl-spring-revealing'), false, 'spring reveal must clean up transient class at settle');
+
+  // 7. Kinetic causal provenance pulse controller: bounded duration -> 0Hz idle + reduced-motion zero-rAF
+  const rafK = makeRafHarness();
+  const pulseFrames = [];
+  const kCtrl = createKineticPulseController({
+    requestAnimationFrame: rafK.requestAnimationFrame,
+    cancelAnimationFrame: rafK.cancelAnimationFrame,
+    now: rafK.now,
+    reducedMotion: false,
+    durationMs: 600,
+    onFrame: (st) => pulseFrames.push(st),
+  });
+  kCtrl.trigger('comp:core');
+  assert.equal(kCtrl.isRunning(), true);
+  assert.ok(pulseFrames[0].active === true);
+  rafK.drain(120, 20);
+  assert.equal(kCtrl.isRunning(), false, 'kinetic causal pulse must cancel rAF at duration end (0Hz idle)');
+  assert.equal(rafK.pendingCount(), 0);
+  assert.equal(pulseFrames[pulseFrames.length - 1].active, false);
+  assert.equal(pulseFrames[pulseFrames.length - 1].ringAlpha, 0);
+  kCtrl.destroy();
+
+  const rafKRM = makeRafHarness();
+  const rmPulseFrames = [];
+  const kCtrlRM = createKineticPulseController({
+    requestAnimationFrame: rafKRM.requestAnimationFrame,
+    cancelAnimationFrame: rafKRM.cancelAnimationFrame,
+    now: rafKRM.now,
+    reducedMotion: true,
+    onFrame: (st) => rmPulseFrames.push(st),
+  });
+  kCtrlRM.trigger('comp:core');
+  assert.equal(rafKRM.totalScheduled(), 0, 'reduced-motion kinetic pulse must schedule zero rAF frames');
+  assert.equal(rmPulseFrames.length, 1);
+  assert.equal(rmPulseFrames[0].active, false);
+  assert.equal(rmPulseFrames[0].reducedMotion, true);
+  kCtrlRM.destroy();
+});
+
+test('Machined copy-bar component: syntax tokenization, clipboard copy, execCommand fallback, state reset, keyboard/ARIA accessibility, and Classic UI integration', async () => {
+  const {
+    tokenizeCopySnippet,
+    copyTextWithFallback,
+    createMachinedCopyBar,
+  } = await import('./morphogenesis/workspace_substrate.js');
+
+  // 1. Tokenization across command, sha, path, receipt, prompt
+  const cmdTokens = tokenizeCopySnippet('darkmatter --repo "/path/to/project" --fixture', 'command');
+  assert.equal(cmdTokens.find((t) => t.type === 'cmd')?.text, 'darkmatter');
+  assert.equal(cmdTokens.filter((t) => t.type === 'flag').length, 2);
+  assert.equal(cmdTokens.find((t) => t.type === 'string')?.text, '"/path/to/project"');
+
+  const shaTokens = tokenizeCopySnippet('3fbe52bcad6cc35d06c4618b4dd8f31823a9942e', 'sha');
+  assert.equal(shaTokens[0].type, 'sha-head');
+  assert.equal(shaTokens[0].text, '3fbe52bc');
+  assert.equal(shaTokens[1].type, 'sha-tail');
+
+  const pathTokens = tokenizeCopySnippet('web/morphogenesis/workspace_shell.js', 'path');
+  assert.equal(pathTokens[pathTokens.length - 1].type, 'leaf');
+  assert.equal(pathTokens[pathTokens.length - 1].text, 'workspace_shell.js');
+
+  const rcptTokens = tokenizeCopySnippet('dm-ref:v1:abc123def456', 'receipt');
+  assert.equal(rcptTokens[0].type, 'prefix');
+  assert.equal(rcptTokens[0].text, 'dm-ref:v1:');
+  assert.equal(rcptTokens[1].text, 'abc123def456');
+
+  // 2. Primary clipboard write + tactile Copied state + scheduled reset
+  const doc = createFakeDocument();
+  const copiedValues = [];
+  const timers = new Map();
+  let timerSeq = 1;
+  const bar = createMachinedCopyBar({
+    doc,
+    text: 'decapod auth status --format json',
+    kind: 'command',
+    label: 'CLI',
+    resetMs: 1200,
+    reducedMotion: true,
+    navigator: {
+      clipboard: {
+        writeText: async (txt) => { copiedValues.push(txt); },
+      },
+    },
+    setTimeout: (fn) => {
+      const id = timerSeq++;
+      timers.set(id, fn);
+      return id;
+    },
+    clearTimeout: (id) => { timers.delete(id); },
+  });
+
+  assert.equal(bar.getAttribute('data-dl-copybar'), 'command');
+  const sigil = bar.findAll((n) => n.className.split(/\s+/).includes('dl-copybar-sigil'))[0];
+  assert.equal(sigil.textContent, '$');
+  assert.equal(sigil.getAttribute('aria-hidden'), 'true');
+  const copyBtn = bar.findAll((n) => n.getAttribute('data-dl-copybar-btn') === 'true')[0];
+  assert.ok(copyBtn);
+  assert.equal(copyBtn.textContent, 'Copy');
+
+  const res1 = await bar.dlCopyBar.copy();
+  assert.deepEqual(res1, { ok: true, method: 'clipboard' });
+  assert.deepEqual(copiedValues, ['decapod auth status --format json'], 'must copy exact command without $ sigil');
+  assert.equal(bar.dlCopyBar.isCopied(), true);
+  assert.equal(bar.className.split(/\s+/).includes('is-copied'), true);
+  assert.equal(copyBtn.getAttribute('data-copied'), 'true');
+  assert.equal(copyBtn.textContent, 'Copied');
+  const liveStatus = bar.findAll((n) => n.getAttribute('aria-live') === 'polite')[0];
+  assert.ok(liveStatus && liveStatus.textContent.includes('Copied'));
+
+  // Fire reset timer -> returns cleanly to Copy
+  assert.equal(timers.size, 1);
+  for (const fn of [...timers.values()]) fn();
+  assert.equal(bar.dlCopyBar.isCopied(), false);
+  assert.equal(bar.className.split(/\s+/).includes('is-copied'), false);
+  assert.equal(copyBtn.getAttribute('data-copied'), 'false');
+  assert.equal(copyBtn.textContent, 'Copy');
+  bar.dlCopyBar.destroy();
+
+  // 3. Fallback to execCommand('copy') when navigator.clipboard fails or is unavailable
+  const fallbackDoc = createFakeDocument();
+  fallbackDoc.body = fallbackDoc.createElement('body');
+  let execCaptured = '';
+  fallbackDoc.execCommand = (cmd) => {
+    assert.equal(cmd, 'copy');
+    const ta = fallbackDoc.body.children.find((n) => n.tagName === 'TEXTAREA');
+    assert.ok(ta, 'fallback must append temporary textarea before execCommand');
+    execCaptured = ta.value;
+    return true;
+  };
+  const fallbackRes = await copyTextWithFallback('darkmatter --fixture', {
+    doc: fallbackDoc,
+    navigator: {
+      clipboard: {
+        writeText: async () => { throw new Error('clipboard denied'); },
+      },
+    },
+  });
+  assert.deepEqual(fallbackRes, { ok: true, method: 'execCommand' });
+  assert.equal(execCaptured, 'darkmatter --fixture');
+  assert.equal(fallbackDoc.body.children.filter((n) => n.tagName === 'TEXTAREA').length, 0, 'temporary textarea must be cleaned up after execCommand');
+
+  // 4. canCopy guard blocks copy on transient views
+  let blockedCalls = 0;
+  const guardedBar = createMachinedCopyBar({
+    doc,
+    text: '#dm=transient',
+    kind: 'receipt',
+    canCopy: () => false,
+    navigator: { clipboard: { writeText: async () => { blockedCalls += 1; } } },
+  });
+  const blockedRes = await guardedBar.dlCopyBar.copy();
+  assert.deepEqual(blockedRes, { ok: false, method: 'blocked' });
+  assert.equal(blockedCalls, 0);
+  assert.equal(guardedBar.dlCopyBar.isCopied(), false);
+  guardedBar.dlCopyBar.destroy();
+
+  // 5. Classic UI Local Setup renders machined dl-copybar snippets for --repo and --fixture
+  const uiDoc = createFakeDocument();
+  const container = uiDoc.createElement('div');
+  const handle = mountDarkmatter(container, {
+    mode: 'local',
+    initialLens: 'evolution',
+    async fetchSnapshot() {
+      return {
+        ...sampleSnapshot(),
+        source: {
+          mode: 'local',
+          freshness: 'disconnected',
+          local_state: 'no_repositories',
+          repository: '',
+          notice: 'No repositories found yet.',
+          discovery: {
+            status: 'empty',
+            summary: 'No Git repositories found in scanned root.',
+            scanned_paths: ['/tmp/example-root'],
+            issues: [],
+            recovery: {
+              explicit_repo_cmd: 'darkmatter --repo "/tmp/example-project"',
+            },
+          },
+        },
+      };
+    },
+  });
+  await handle.refresh({ force: true });
+  const copybars = container.findAll((n) => n.getAttribute('data-dl-copybar') === 'command');
+  assert.ok(copybars.length >= 2, `expected machined copybars for --repo and --fixture, got ${copybars.length}`);
+  assert.ok(copybars.some((b) => b.textContent.includes('darkmatter --repo "/tmp/example-project"')));
+  assert.ok(copybars.some((b) => b.textContent.includes('darkmatter --fixture')));
+  handle.unmount();
+});
+
+test('Hallmark x Impeccable x Taste-Skill design craft: optical typography, tabular numerals, Electric Observatory Blue signature, specular bevels, scroll-shadows, and Emil Kowalski tactile motion', () => {
+  const wsCss = fs.readFileSync(new URL('./morphogenesis/workspace.css', import.meta.url), 'utf8');
+  const uiCss = fs.readFileSync(new URL('./darkmatter-ui.css', import.meta.url), 'utf8');
+  const supCss = fs.readFileSync(new URL('./morphogenesis/superstructure.css', import.meta.url), 'utf8');
+  const stCss = fs.readFileSync(new URL('./standalone.css', import.meta.url), 'utf8');
+
+  // 1. Optical typography precision across Spatial Workspace and Classic UI
+  for (const [name, src] of [['workspace.css', wsCss], ['darkmatter-ui.css', uiCss]]) {
+    assert.ok(src.includes('font-synthesis: none;'), `${name} must disable faux bold/italic via font-synthesis: none`);
+    assert.ok(src.includes('text-wrap: balance;'), `${name} must balance headings with text-wrap: balance`);
+    assert.ok(src.includes('text-wrap: pretty;'), `${name} must set prose/guidance copy with text-wrap: pretty`);
+    assert.ok(src.includes('font-variant-numeric: tabular-nums;'), `${name} must enforce tabular-nums alignment`);
+    assert.ok(src.includes('font-feature-settings: "tnum" 1;'), `${name} must explicitly reinforce tnum across metrics/badges/line numbers`);
+    assert.ok(src.includes('cubic-bezier(0.23, 1, 0.32, 1)'), `${name} must use crisp exponential ease-out motion curve`);
+    assert.ok(src.includes('transform: scale(0.97);'), `${name} must apply Emil Kowalski tactile :active scale(0.97) press response`);
+    assert.ok(src.includes('scale(0.96)'), `${name} must use GPU-only origin-aware scale(0.96) popover/modal entry`);
+    assert.ok(src.includes('inset 0 1px 0 rgba('), `${name} must apply 1px specular top-edge glass catchlights`);
+    assert.ok(src.includes('no-repeat local') && src.includes('no-repeat scroll'), `${name} must implement pure-CSS 0Hz scroll-shadow fades`);
+    assert.ok(!src.includes('\u2014'), `${name} must remain free of U+2014 em-dashes`);
+  }
+
+  // 2. Electric Observatory Blue brand signature & cosmic obsidian / archival paper surface hierarchy
+  assert.ok(wsCss.includes('--bg: #070b13;') && wsCss.includes('#0d1526') && wsCss.includes('rgba(19, 30, 52,'), 'workspace.css must layer cosmic slate-blue obsidian surfaces');
+  assert.ok(wsCss.includes('--bg: #f8f6f0;') && wsCss.includes('#fcfbf7'), 'workspace.css must define warm archival light paper surfaces');
+  assert.ok(wsCss.includes('--brand-blue: #38bdf8;') && wsCss.includes('--brand-blue-hi: #60a5fa;'), 'workspace.css dark theme must define Electric Observatory Blue signature tokens');
+  assert.ok(wsCss.includes('--brand-blue: #0284c7;') && wsCss.includes('--accent-text: #0369a1;'), 'workspace.css light theme must define deep sapphire AA tokens');
+  assert.ok(wsCss.includes('.brand-glyph {') && wsCss.includes('transform: rotate(45deg);') && wsCss.includes('var(--brand-blue, #38bdf8)'), '.brand-glyph diamond must harmonize on Electric Observatory Blue');
+  assert.ok(wsCss.includes('--focus-ring: #38bdf8;') && wsCss.includes('--focus-ring: #0369a1;'), 'workspace.css must define dual-theme optical focus rings');
+
+  assert.ok(uiCss.includes('--dm-bg: #070b13;') && uiCss.includes('--dm-surface: #0d1526;') && uiCss.includes('--dm-surface-elevated: #131e34;'), 'darkmatter-ui.css must layer cosmic slate-blue obsidian surfaces');
+  assert.ok(uiCss.includes('--dm-bg: #f8f6f0;') && uiCss.includes('--dm-surface: #fcfbf7;'), 'darkmatter-ui.css must define warm archival light paper surfaces');
+  assert.ok(uiCss.includes('--dm-brand-blue: #38bdf8;') && uiCss.includes('--dm-brand-blue-hi: #60a5fa;'), 'darkmatter-ui.css dark theme must define Electric Observatory Blue tokens');
+  assert.ok(uiCss.includes('--dm-brand-blue: #0284c7;') && uiCss.includes('--dm-focus-ring: #0369a1;'), 'darkmatter-ui.css light theme must define deep sapphire AA tokens');
+  assert.ok(uiCss.includes('.dm-root .dm-cockpit-panel-num {\n  display: none;'), 'darkmatter-ui.css must suppress decorative 01/02/03 cockpit numbering');
+  assert.ok(supCss.includes('--void: #070b13;') && supCss.includes('--brand-blue: #38bdf8;') && supCss.includes('font-synthesis: none;'), 'superstructure.css must stay harmonized with cosmic obsidian and Electric Observatory Blue');
+  assert.ok(stCss.includes('background: #070b13;') && stCss.includes('background: #f8f6f0;'), 'standalone.css must match cosmic obsidian dark and archival paper light roots');
+
+  // 3. Programmatic WCAG AA (>= 4.5:1) contrast check for dark & light ink and semantic status tokens
+  function relLum(hex) {
+    const n = parseInt(hex.slice(1), 16);
+    const [r, g, b] = [(n >> 16) & 255, (n >> 8) & 255, n & 255].map((v) => {
+      const s = v / 255;
+      return s <= 0.03928 ? s / 12.92 : Math.pow((s + 0.055) / 1.055, 2.4);
+    });
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+  }
+  function contrastRatio(a, b) {
+    const l1 = relLum(a);
+    const l2 = relLum(b);
+    return (Math.max(l1, l2) + 0.05) / (Math.min(l1, l2) + 0.05);
+  }
+  for (const bg of ['#070b13', '#0d1526', '#131e34']) {
+    for (const fg of ['#f1f5fb', '#9fb0c9', '#8396b3', '#38bdf8', '#60a5fa', '#4ade80', '#f0b756', '#fb7185']) {
+      assert.ok(contrastRatio(fg, bg) >= 4.5, `dark pair ${fg} on ${bg} must satisfy WCAG AA >= 4.5:1`);
+    }
+  }
+  assert.ok(contrastRatio('#06141a', '#38bdf8') >= 4.5, '--on-accent dark ink on #38bdf8 must satisfy WCAG AA');
+  for (const bg of ['#f8f6f0', '#fcfbf7']) {
+    for (const fg of ['#121a28', '#425066', '#55637a', '#0369a1', '#146c35', '#9a5608', '#be2438']) {
+      assert.ok(contrastRatio(fg, bg) >= 4.5, `light pair ${fg} on ${bg} must satisfy WCAG AA >= 4.5:1`);
+    }
+  }
+  assert.ok(contrastRatio('#ffffff', '#0369a1') >= 4.5, '--on-accent white ink on #0369a1 must satisfy WCAG AA');
+});
+
+test('Brand remediation invariants: Classic topbar renders Electric Blue diamond .brand-glyph (zero legacy DM monogram) and README preserves official tagline', async () => {
+  const container = createFakeDocument().createElement('div');
+  const handle = mountDarkmatter(container, {
+    fetchSnapshot: async () => sampleSnapshot(),
+  });
+  try {
+    await handle.refresh();
+    const mark = container.findAll((n) => n.className.includes('dm-brand-mark'))[0];
+    assert.ok(mark, 'Classic topbar must render .dm-brand-mark');
+    assert.equal(mark.getAttribute('aria-hidden'), 'true', '.dm-brand-mark must be decorative aria-hidden=true');
+    assert.equal(mark.textContent.trim(), '', '.dm-brand-mark must not render improvised DM text monogram');
+    const glyph = mark.findAll((n) => n.className.includes('brand-glyph'))[0];
+    assert.ok(glyph, '.dm-brand-mark must contain Electric Blue diamond .brand-glyph matching #btn-brand');
+    assert.equal(glyph.getAttribute('aria-hidden'), 'true', '.brand-glyph must carry aria-hidden=true');
+  } finally {
+    handle.unmount();
+  }
+
+  const uiCss = fs.readFileSync(new URL('./darkmatter-ui.css', import.meta.url), 'utf8');
+  assert.ok(uiCss.includes('.dm-brand-mark .brand-glyph {') && uiCss.includes('transform: rotate(45deg);'), 'darkmatter-ui.css must style .dm-brand-mark .brand-glyph as rotated Electric Blue diamond');
+  assert.ok(!uiCss.includes('\u2014'), 'darkmatter-ui.css must remain free of U+2014 em-dashes');
+
+  const readme = fs.readFileSync(new URL('../README.md', import.meta.url), 'utf8');
+  assert.ok(readme.includes('Know your software.'), 'README.md must preserve official tagline Know your software.');
+  assert.ok(readme.includes('docs/images/darkmatter.png'), 'README.md must reference canonical hero banner docs/images/darkmatter.png');
+  assert.ok(!readme.includes('Code \u00d7 Time \u00d7 Proof'), 'README.md must not retain superseded Code x Time x Proof alt text');
+});
+
+test('Darkmatter #135: independent replay of all 7 source-read cases across local and hosted paths (fresh and warm)', async () => {
+  const shaA = 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa';
+  const shaB = 'bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb';
+  const missingSha = 'deadbeefdeadbeefdeadbeefdeadbeefdeadbeef';
+  const fixtureContent = 'package core\n\n// Pin line 3\nfunc Pin() string { return "fixture-line-4" }\n';
+
+  assert.deepEqual(
+    [...SOURCE_READ_CLASSIFICATIONS],
+    ['unavailable', 'inaccessible', 'not_found', 'invalid_input', 'partial'],
+  );
+
+  // Exercise both local (createLocalHttpAdapter) and hosted (browser_github / hosted surface) paths separately.
+  for (const pathMode of ['local', 'hosted']) {
+    let fetchCount = 0;
+    let nextMode = 'valid_200';
+    let lateResolver = null;
+
+    const makeJsonResp = (status, body, headers = {}) => ({
+      ok: status >= 200 && status < 300,
+      status,
+      headers: {
+        get(name) {
+          const k = Object.keys(headers).find((h) => h.toLowerCase() === String(name).toLowerCase());
+          return k ? headers[k] : '';
+        },
+      },
+      async json() { return body; },
+    });
+
+    const mockFetch = async (url, init = {}) => {
+      fetchCount += 1;
+      if (init.signal?.aborted) {
+        const e = new Error('Aborted');
+        e.name = 'AbortError';
+        throw e;
+      }
+      if (nextMode === 'valid_200') {
+        return makeJsonResp(200, {
+          schema_version: 'darkmatter.workspace.source.v1',
+          repository: 'demo/repo',
+          revision: shaA,
+          path: 'internal/core/pin.go',
+          total_lines: 4,
+          start_line: 1,
+          focus_line: 4,
+          truncated: false,
+          content: fixtureContent,
+        }, { 'X-Darkmatter-Correlation-Id': `corr-${pathMode}-200` });
+      }
+      if (nextMode === 'missing_revision') {
+        return makeJsonResp(404, {
+          error: 'not_found',
+          message: 'Requested revision was not found.',
+          correlation_id: `corr-${pathMode}-missrev`,
+          diagnostic: {
+            classification: 'not_found',
+            request_class: 'source_file',
+            repo: 'demo/repo',
+            ref: missingSha,
+            resource: 'internal/core/pin.go',
+            http_status: 404,
+            correlation_id: `corr-${pathMode}-missrev`,
+            retryable: false,
+          },
+        }, { 'X-Darkmatter-Correlation-Id': `corr-${pathMode}-missrev` });
+      }
+      if (nextMode === 'unprocessable_422') {
+        return makeJsonResp(422, {
+          error: 'unprocessable_source_request',
+          message: 'Requested revision or resource could not be processed.',
+          correlation_id: `corr-${pathMode}-422`,
+          diagnostic: {
+            classification: 'invalid_input',
+            request_class: 'source_tree',
+            repo: 'demo/repo',
+            ref: shaA,
+            resource: 'internal/core/pin.go',
+            http_status: 422,
+            correlation_id: `corr-${pathMode}-422`,
+            retryable: false,
+          },
+        }, { 'X-Darkmatter-Correlation-Id': `corr-${pathMode}-422` });
+      }
+      if (nextMode === 'timeout_then_recover') {
+        if (fetchCount === 1) {
+          return makeJsonResp(504, {
+            error: 'source_read_timeout',
+            message: 'Source read timed out.',
+            correlation_id: `corr-${pathMode}-504`,
+          }, { 'X-Darkmatter-Correlation-Id': `corr-${pathMode}-504` });
+        }
+        return makeJsonResp(200, {
+          schema_version: 'darkmatter.workspace.source.v1',
+          repository: 'demo/repo',
+          revision: shaA,
+          path: 'internal/core/pin.go',
+          total_lines: 4,
+          start_line: 1,
+          focus_line: 4,
+          truncated: false,
+          content: fixtureContent,
+        }, { 'X-Darkmatter-Correlation-Id': `corr-${pathMode}-200-retry` });
+      }
+      if (nextMode === 'rate_limit_429') {
+        return makeJsonResp(429, {
+          error: 'rate_limited',
+          message: 'Rate limit exceeded.',
+          correlation_id: `corr-${pathMode}-429`,
+        }, { 'X-Darkmatter-Correlation-Id': `corr-${pathMode}-429`, 'Retry-After': '0' });
+      }
+      if (nextMode === 'revoked_401') {
+        return makeJsonResp(401, {
+          error: 'token_revoked',
+          message: 'Access revoked.',
+          correlation_id: `corr-${pathMode}-401`,
+          diagnostic: {
+            classification: 'inaccessible',
+            request_class: 'source_file',
+            http_status: 401,
+            correlation_id: `corr-${pathMode}-401`,
+            retryable: false,
+            existence_redacted: true,
+          },
+        }, { 'X-Darkmatter-Correlation-Id': `corr-${pathMode}-401` });
+      }
+      if (nextMode === 'late_response') {
+        return new Promise((resolve) => {
+          lateResolver = () => resolve(makeJsonResp(200, {
+            schema_version: 'darkmatter.workspace.source.v1',
+            repository: 'old/repo',
+            revision: shaB,
+            path: 'internal/core/pin.go',
+            total_lines: 4,
+            start_line: 1,
+            focus_line: 4,
+            truncated: false,
+            content: 'STALE_OLD_ACCOUNT_CONTENT',
+          }));
+        });
+      }
+      throw new Error(`Unhandled mode ${nextMode}`);
+    };
+
+    const httpAdapter = createLocalHttpAdapter({ baseUrl: '', fetchImpl: mockFetch });
+    const adapter = pathMode === 'hosted'
+      ? { ...httpAdapter, surface: 'hosted', sourceFree: true, browserSourceAvailable: true }
+      : httpAdapter;
+    const store = new WorkspaceStore({ adapter, initialRepo: 'demo/repo', accountScope: 'acct-1' });
+    store.loading = false;
+    store.pinnedRevision = shaA;
+    store.model = {
+      repoKey: 'demo/repo',
+      repository: 'demo/repo',
+      headSha: shaA,
+      defaultBranch: 'main',
+      sourceFree: pathMode === 'hosted',
+    };
+    if (pathMode === 'hosted') {
+      store._browserSourceReady = true;
+    }
+
+    // Case 1: Valid 200 (fresh) - exact fixture content & line identity
+    fetchCount = 0;
+    nextMode = 'valid_200';
+    const valid = await store.fetchSource('internal/core/pin.go', shaA, 4, { bypassCache: true });
+    assert.equal(valid.error, undefined);
+    assert.equal(valid.revision, shaA);
+    assert.equal(valid.focus_line, 4);
+    assert.equal(valid.content.split('\n')[3], 'func Pin() string { return "fixture-line-4" }');
+    assert.equal(valid.correlation_id, `corr-${pathMode}-200`);
+    assert.equal(fetchCount, 1);
+
+    // Case 2: Missing revision (404 not_found, MUST NOT retry/loop)
+    fetchCount = 0;
+    nextMode = 'missing_revision';
+    const missRev = await store.fetchSource('internal/core/pin.go', missingSha, 4, { bypassCache: true });
+    assert.equal(fetchCount, 1, `${pathMode}: missing revision 404 must not loop`);
+    assert.equal(missRev.diagnostic.classification, 'not_found');
+    assert.equal(missRev.diagnostic.http_status, 404);
+    assert.equal(missRev.diagnostic.retryable, false);
+    assert.equal(missRev.diagnostic.correlation_id, `corr-${pathMode}-missrev`);
+    assert.equal(store.pinnedRevision, shaA, 'pinned revision must remain unchanged on 404');
+
+    // Case 3: 422 invalid_input (MUST NOT retry/loop)
+    fetchCount = 0;
+    nextMode = 'unprocessable_422';
+    const unproc = await store.fetchGitTree({ rev: shaA, path: 'internal/core/pin.go' });
+    assert.equal(fetchCount, 1, `${pathMode}: 422 must not loop`);
+    assert.equal(unproc.diagnostic.classification, 'invalid_input');
+    assert.equal(unproc.diagnostic.http_status, 422);
+    assert.equal(unproc.diagnostic.retryable, false);
+
+    // Case 4: Timeout (504 transient) - bounded retry succeeds on attempt 2, and AbortSignal cancels immediately
+    fetchCount = 0;
+    nextMode = 'timeout_then_recover';
+    const recovered = await store.fetchSource('internal/core/pin.go', shaA, 4, { bypassCache: true, baseDelayMs: 1 });
+    assert.equal(recovered.error, undefined);
+    assert.equal(fetchCount, 2, `${pathMode}: transient timeout should retry once within bound`);
+    assert.equal(recovered.content, fixtureContent);
+
+    const abortCtrl = new AbortController();
+    abortCtrl.abort();
+    const cancelled = await executeBoundedSourceRead(
+      async () => { throw new Error('should not run'); },
+      { signal: abortCtrl.signal },
+    );
+    assert.equal(cancelled.superseded, true);
+    assert.equal(cancelled.attempts, 0);
+
+    // Case 5: Rate limit (429) - bounded retry (max 2 attempts), classified unavailable & retryable
+    fetchCount = 0;
+    nextMode = 'rate_limit_429';
+    const rateLimited = await store.fetchSource('internal/core/pin.go', shaA, 4, { bypassCache: true, maxAttempts: 2, baseDelayMs: 1 });
+    assert.equal(fetchCount, 2, `${pathMode}: 429 must be bounded to maxAttempts`);
+    assert.equal(rateLimited.diagnostic.classification, 'unavailable');
+    assert.equal(rateLimited.diagnostic.code, 'rate_limited');
+    assert.equal(rateLimited.diagnostic.http_status, 429);
+    assert.equal(rateLimited.diagnostic.retryable, true);
+
+    // Case 6: Revoked access (401/403) - inaccessible, existence_redacted=true, NO retry, NO auto sign-in
+    fetchCount = 0;
+    nextMode = 'revoked_401';
+    const revoked = await store.fetchSource('internal/core/pin.go', shaA, 4, { bypassCache: true });
+    assert.equal(fetchCount, 1, `${pathMode}: 401 must not retry`);
+    assert.equal(revoked.diagnostic.classification, 'inaccessible');
+    assert.equal(revoked.diagnostic.existence_redacted, true);
+    assert.equal(revoked.diagnostic.repo, '');
+    assert.equal(revoked.diagnostic.resource, '');
+    assert.equal(revoked.diagnostic.retryable, false);
+    assert.equal(revoked.auth_required, true);
+
+    // Case 7: Late / out-of-order response after account/repo/revision switch MUST be rejected as superseded
+    fetchCount = 0;
+    nextMode = 'late_response';
+    const pendingLate = store.fetchSource('internal/core/pin.go', shaA, 4, { bypassCache: true });
+    assert.equal(typeof lateResolver, 'function');
+    // Switch account scope before late response settles
+    store.setAccountScope('acct-2');
+    lateResolver();
+    const lateResult = await pendingLate;
+    assert.equal(lateResult.superseded, true, `${pathMode}: late response after account switch must be superseded`);
+    assert.equal(lateResult.content, undefined);
+
+    // Partial classification sanity check
+    const partialDiag = classifySourceReadError(
+      { partial: true, code: 'partial_observation', message: 'Partial tree entries returned.' },
+      { requestClass: 'source_tree', repo: 'demo/repo', ref: shaA, resource: 'internal/core', pathMode },
+    );
+    assert.equal(partialDiag.classification, 'partial');
+    assert.equal(partialDiag.retryable, true);
+    assert.equal(partialDiag.auto_retry_eligible, false);
+  }
+
+  // Verify warm refresh preserves rendered source and marks it stale explicitly in workspace_planar.js
+  const planarSrc = fs.readFileSync(new URL('./morphogenesis/workspace_planar.js', import.meta.url), 'utf8');
+  assert.ok(planarSrc.includes("reader.dataset.sourceStale = 'true'"), 'workspace_planar.js must explicitly mark rendered source stale on recoverable refresh failure');
+  assert.ok(planarSrc.includes('markRenderedSourceStale('), 'workspace_planar.js must preserve already-rendered source on recoverable refresh errors');
+  assert.ok(planarSrc.includes('source-pinned-context'), 'workspace_planar.js must display preserved pinned context on source read error');
 });

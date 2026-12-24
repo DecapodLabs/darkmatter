@@ -11,6 +11,8 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"github.com/DecapodLabs/darkmatter/internal/snapshot"
 )
 
 const (
@@ -58,13 +60,14 @@ type EcosystemCrossRepoEdge struct {
 }
 
 type CodebaseEcosystemResponse struct {
-	SchemaVersion  string                   `json:"schema_version"`
-	GeneratedAt    string                   `json:"generated_at"`
-	ReadOnly       bool                     `json:"read_only"`
-	Repositories   []EcosystemRepoNode      `json:"repositories"`
-	CrossRepoEdges []EcosystemCrossRepoEdge `json:"cross_repo_edges"`
-	Disclosure     string                   `json:"disclosure"`
-	ComputeMs      float64                  `json:"compute_ms"`
+	SchemaVersion  string                    `json:"schema_version"`
+	GeneratedAt    string                    `json:"generated_at"`
+	ReadOnly       bool                      `json:"read_only"`
+	Repositories   []EcosystemRepoNode       `json:"repositories"`
+	CrossRepoEdges []EcosystemCrossRepoEdge  `json:"cross_repo_edges"`
+	Disclosure     string                    `json:"disclosure"`
+	ComputeMs      float64                   `json:"compute_ms"`
+	Discovery      *snapshot.DiscoveryReport `json:"discovery,omitempty"`
 }
 
 type EcosystemRepoInput struct {

@@ -1,3 +1,43 @@
+import {
+  EXPERIENTIAL_MOTION_SCHEMA,
+  SPRING_PRESETS,
+  prefersReducedMotion,
+  stepSpring,
+  createSpringValue,
+  createSpringGroup,
+  createGlidingPillController,
+  installAffectiveSurfaceDelegation,
+  triggerSpringReveal,
+  createKineticPulseController,
+  tokenizeCopySnippet,
+  copyTextWithFallback,
+  createMachinedCopyBar,
+  SOURCE_READ_CLASSIFICATIONS,
+  classifySourceReadError,
+  executeBoundedSourceRead,
+  WorkspaceStore,
+} from './morphogenesis/workspace_substrate.js';
+
+export {
+  EXPERIENTIAL_MOTION_SCHEMA,
+  SPRING_PRESETS,
+  prefersReducedMotion,
+  stepSpring,
+  createSpringValue,
+  createSpringGroup,
+  createGlidingPillController,
+  installAffectiveSurfaceDelegation,
+  triggerSpringReveal,
+  createKineticPulseController,
+  tokenizeCopySnippet,
+  copyTextWithFallback,
+  createMachinedCopyBar,
+  SOURCE_READ_CLASSIFICATIONS,
+  classifySourceReadError,
+  executeBoundedSourceRead,
+  WorkspaceStore,
+};
+
 export const VERSION = '4.0.0';
 export const VIRTUAL_LIST_DEFAULT_WINDOW = 60;
 export const VIRTUAL_LIST_MAX_WINDOW = 100;
@@ -364,6 +404,51 @@ const PROOF_RECORD_LABELS = new Map([
   ['task_verification', 'Task verification record'],
   ['claim', 'Recorded claim'],
 ]);
+const DISCOVERY_STATUS_META = new Map([
+  ['empty', { kind: 'empty', badge: 'Empty folder' }],
+  ['missing_root', { kind: 'error', badge: 'Directory missing' }],
+  ['unreadable_root', { kind: 'error', badge: 'Unreadable directory' }],
+  ['partial_error', { kind: 'warning', badge: 'Partial discovery' }],
+]);
+
+function normalizeDiscoveryReport(raw) {
+  if (!raw || typeof raw !== 'object') return null;
+  const status = typeof raw.status === 'string' ? raw.status.trim() : '';
+  if (!['ready', 'empty', 'missing_root', 'unreadable_root', 'partial_error'].includes(status)) return null;
+  const scannedPaths = Array.isArray(raw.scanned_paths)
+    ? raw.scanned_paths.filter((p) => typeof p === 'string' && p.trim()).map((p) => p.trim()).slice(0, 16)
+    : [];
+  const issues = Array.isArray(raw.issues)
+    ? raw.issues.filter((it) => it && typeof it === 'object').slice(0, 16).map((it) => ({
+      scope: typeof it.scope === 'string' ? it.scope : 'entry',
+      code: typeof it.code === 'string' ? it.code : 'unreadable_entry',
+      path: typeof it.path === 'string' ? it.path : '',
+      entry: typeof it.entry === 'string' ? it.entry : '',
+      message: typeof it.message === 'string' ? it.message : '',
+    }))
+    : [];
+  const rec = raw.recovery && typeof raw.recovery === 'object' ? raw.recovery : {};
+  return {
+    status,
+    scanned_paths: scannedPaths,
+    discovered_count: Number.isSafeInteger(raw.discovered_count) && raw.discovered_count >= 0 ? raw.discovered_count : 0,
+    issue_count: Number.isSafeInteger(raw.issue_count) && raw.issue_count >= 0 ? raw.issue_count : issues.length,
+    issues,
+    summary: typeof raw.summary === 'string' ? raw.summary : '',
+    read_only: raw.read_only !== false,
+    recovery: {
+      read_only: rec.read_only !== false,
+      auto_initialize: false,
+      auto_upload: false,
+      choose_folder_hint: typeof rec.choose_folder_hint === 'string' ? rec.choose_folder_hint : '',
+      explicit_repo_hint: typeof rec.explicit_repo_hint === 'string' ? rec.explicit_repo_hint : '',
+      explicit_repo_cmd: typeof rec.explicit_repo_cmd === 'string' && rec.explicit_repo_cmd.trim()
+        ? rec.explicit_repo_cmd.trim()
+        : 'darkmatter --repo "/path/to/project"',
+    },
+  };
+}
+
 const LOCAL_SETUP_TITLES = new Map([
   ['no_repositories', 'Open a local repository'],
   ['directory_missing', 'Repository directory is missing'],
@@ -665,6 +750,341 @@ function isNonProofEvidence(record) {
     app === 'approval_only' || app === 'claim_only' || app === 'health_cache_only';
 }
 
+export const VERIFICATION_EVIDENCE_PROJECTION_SCHEMA = 'darkmatter.verification_evidence_projection.v1';
+
+export const VERIFICATION_EVIDENCE_STATES = Object.freeze([
+  'known_good',
+  'bounded_observed',
+  'conditional',
+  'failed',
+  'missing',
+  'stale',
+  'not_executed',
+  'unsupported',
+  'incomplete',
+]);
+
+export const VERIFICATION_EVIDENCE_STATE_META = Object.freeze({
+  known_good: Object.freeze({
+    id: 'known_good',
+    label: 'Known good (verified at revision)',
+    shortLabel: 'Verified',
+    tone: 'emerald',
+    verifiedCurrent: true,
+    universalProof: true,
+  }),
+  bounded_observed: Object.freeze({
+    id: 'bounded_observed',
+    label: 'Bounded observed (not universal proof)',
+    shortLabel: 'Bounded observed',
+    tone: 'sky',
+    verifiedCurrent: false,
+    universalProof: false,
+  }),
+  conditional: Object.freeze({
+    id: 'conditional',
+    label: 'Conditional (assumptions apply)',
+    shortLabel: 'Conditional',
+    tone: 'amber',
+    verifiedCurrent: false,
+    universalProof: false,
+  }),
+  failed: Object.freeze({
+    id: 'failed',
+    label: 'Failed verification',
+    shortLabel: 'Failed',
+    tone: 'rose',
+    verifiedCurrent: false,
+    universalProof: false,
+  }),
+  missing: Object.freeze({
+    id: 'missing',
+    label: 'Missing or unbound evidence',
+    shortLabel: 'Missing',
+    tone: 'amber',
+    verifiedCurrent: false,
+    universalProof: false,
+  }),
+  stale: Object.freeze({
+    id: 'stale',
+    label: 'Stale (revision mismatch / inapplicable)',
+    shortLabel: 'Stale',
+    tone: 'amber',
+    verifiedCurrent: false,
+    universalProof: false,
+  }),
+  not_executed: Object.freeze({
+    id: 'not_executed',
+    label: 'Not executed (distinct from pass/fail)',
+    shortLabel: 'Not executed',
+    tone: 'amber',
+    verifiedCurrent: false,
+    universalProof: false,
+  }),
+  unsupported: Object.freeze({
+    id: 'unsupported',
+    label: 'Unsupported verification target',
+    shortLabel: 'Unsupported',
+    tone: 'amber',
+    verifiedCurrent: false,
+    universalProof: false,
+  }),
+  incomplete: Object.freeze({
+    id: 'incomplete',
+    label: 'Incomplete observation (partial)',
+    shortLabel: 'Incomplete',
+    tone: 'amber',
+    verifiedCurrent: false,
+    universalProof: false,
+  }),
+});
+
+const EVIDENCE_FAILED_TOKENS = new Set([
+  'fail', 'failed', 'error', 'denied', 'rejected', 'contradictory',
+  'contradicted', 'persistence_failed', 'synthetic_receipt', 'revoked',
+  'counterexample_found',
+]);
+const EVIDENCE_STALE_TOKENS = new Set([
+  'stale', 'stale_proof', 'stale_behind_head', 'stale_revision_mismatch',
+  'historical_stale_head', 'custody_retired', 'wrong_candidate',
+]);
+const EVIDENCE_NOT_EXECUTED_TOKENS = new Set([
+  'not_executed', 'not_run', 'skipped', 'unexecuted', 'pending', 'queued',
+]);
+const EVIDENCE_UNSUPPORTED_TOKENS = new Set([
+  'unsupported', 'provider_not_configured', 'not_configured',
+  'solver_unavailable', 'unsupported_target', 'unsupported_environment',
+]);
+const EVIDENCE_INCOMPLETE_TOKENS = new Set([
+  'incomplete', 'partial', 'truncated', 'solver_timeout', 'inconclusive',
+]);
+const EVIDENCE_MISSING_TOKENS = new Set([
+  'missing', 'missing_binding', 'missing_receipt', 'missing_proof',
+  'unobserved', 'unavailable', 'unverified', 'claimed_unverified',
+  'unknown', 'unknown_binding',
+]);
+const EVIDENCE_BOUNDED_TOKENS = new Set([
+  'bounded_observed', 'bounded_exploration', 'bounded_simulation',
+  'bounded_check', 'observed_bounded', 'sampling_tested',
+]);
+const EVIDENCE_PASSING_TOKENS = new Set([
+  'pass', 'passed', 'verified', 'ok', 'known_good',
+  'current_verified', 'applicable', 'proof_obligation_discharged',
+]);
+
+function normalizeEvidenceStringList(values, singleFallback = '') {
+  const out = [];
+  const seen = new Set();
+  const add = (item) => {
+    if (typeof item !== 'string') return;
+    const clean = item.trim();
+    if (!clean || seen.has(clean)) return;
+    seen.add(clean);
+    out.push(clean);
+  };
+  if (Array.isArray(values)) {
+    for (const v of values) add(v);
+  }
+  add(singleFallback);
+  return Object.freeze(out);
+}
+
+export function projectVerificationEvidenceRecord(record, source = {}, options = {}) {
+  const rec = (record && typeof record === 'object') ? record : null;
+  const src = (source && typeof source === 'object') ? source : {};
+  const frozen = Boolean(options.frozen);
+
+  const headCandidate = options.activeRevision || src.head_commit || src.head_sha || '';
+  const observedHead = typeof headCandidate === 'string' && FULL_GIT_OBJECT_ID.test(headCandidate.trim())
+    ? headCandidate.trim().toLowerCase()
+    : '';
+
+  if (!rec) {
+    const meta = VERIFICATION_EVIDENCE_STATE_META.missing;
+    return Object.freeze({
+      schema_version: VERIFICATION_EVIDENCE_PROJECTION_SCHEMA,
+      record_id: '',
+      state: 'missing',
+      label: meta.label,
+      short_label: meta.shortLabel,
+      tone: meta.tone,
+      verified_current: false,
+      universal_proof: false,
+      applicable_to_active_revision: false,
+      exact_revision_match: false,
+      complete: false,
+      executed: false,
+      coverage_percent: null,
+      candidate_sha: '',
+      observed_head_sha: observedHead,
+      assurance_class: '',
+      coverage_scope: '',
+      conditions: Object.freeze([]),
+      limitations: Object.freeze(['No verification receipt record present.']),
+      revoked: false,
+      canonical_bound: false,
+      read_only: true,
+      grants_readiness: false,
+    });
+  }
+
+  const nonProof = isNonProofEvidence(rec);
+  const candidateSha = typeof rec.candidate_sha === 'string' && FULL_GIT_OBJECT_ID.test(rec.candidate_sha.trim())
+    ? rec.candidate_sha.trim().toLowerCase()
+    : '';
+  const statusTok = String(rec.status || '').trim().toLowerCase();
+  const recordedTok = String(rec.recorded_status || '').trim().toLowerCase();
+  const appTok = String(rec.applicability || '').trim().toLowerCase();
+  const dispTok = String(rec.disposition || '').trim().toLowerCase();
+  const freshTok = String(rec.freshness || '').trim().toLowerCase();
+  const classTok = String(rec.assurance_class || '').trim().toLowerCase();
+  const channelTok = String(rec.channel || '').trim().toLowerCase();
+  const completenessTok = String(rec.completeness || '').trim().toLowerCase();
+  const execTok = String(rec.execution_status || '').trim().toLowerCase();
+
+  const tokens = [recordedTok, statusTok, dispTok, appTok, freshTok, completenessTok, execTok].filter(Boolean);
+  const hasToken = (set) => tokens.some((t) => set.has(t));
+  const hasPrefix = (prefix) => tokens.some((t) => t.startsWith(prefix));
+
+  const conditions = normalizeEvidenceStringList(
+    [
+      ...(Array.isArray(rec.conditions) ? rec.conditions : []),
+      ...(Array.isArray(rec.assumptions) ? rec.assumptions : []),
+    ],
+    typeof rec.condition === 'string' ? rec.condition : '',
+  );
+  const limitations = normalizeEvidenceStringList(
+    [
+      ...(Array.isArray(rec.limitations) ? rec.limitations : []),
+      ...(Array.isArray(rec.uncertainty) ? rec.uncertainty : []),
+    ],
+    typeof rec.uncertainty === 'string' ? rec.uncertainty : '',
+  );
+  const coverageScope = String(rec.coverage_scope || rec.scope_bound || '').trim();
+  const exactRevisionMatch = Boolean(
+    candidateSha
+    && observedHead
+    && candidateSha === observedHead
+    && rec.candidate_applicability !== 'unknown'
+  );
+  const revisionMismatch = Boolean(
+    (candidateSha && observedHead && candidateSha !== observedHead)
+    || rec.historical_head === true
+    || rec.revision_mismatch === true
+    || rec.lease_mismatch === true
+    || rec.policy_expired === true
+    || hasToken(EVIDENCE_STALE_TOKENS)
+    || hasPrefix('mismatched_')
+  );
+  const historicalObservation = Boolean(
+    frozen || src.replayed === true || (src.freshness && src.freshness !== 'live')
+  );
+  const incompleteSignal = Boolean(
+    rec.incomplete === true
+    || rec.partial === true
+    || rec.truncated === true
+    || rec.coverage_complete === false
+    || hasToken(EVIDENCE_INCOMPLETE_TOKENS)
+  );
+  const boundedSignal = Boolean(
+    rec.bounded === true
+    || EVIDENCE_BOUNDED_TOKENS.has(classTok)
+    || EVIDENCE_BOUNDED_TOKENS.has(channelTok)
+    || hasToken(EVIDENCE_BOUNDED_TOKENS)
+  );
+  const conditionalSignal = Boolean(
+    classTok === 'conditional'
+    || tokens.includes('conditional')
+    || conditions.length > 0
+  );
+  const revoked = Boolean(rec.revoked === true);
+  const canonicalBound = Boolean(rec.canonical_bound === true);
+
+  let state = 'missing';
+  if (revoked || hasToken(EVIDENCE_FAILED_TOKENS)) {
+    state = 'failed';
+  } else if (revisionMismatch || historicalObservation) {
+    state = 'stale';
+  } else if (hasToken(EVIDENCE_NOT_EXECUTED_TOKENS)) {
+    state = 'not_executed';
+  } else if (hasToken(EVIDENCE_UNSUPPORTED_TOKENS) || EVIDENCE_UNSUPPORTED_TOKENS.has(classTok)) {
+    state = 'unsupported';
+  } else if (incompleteSignal) {
+    state = 'incomplete';
+  } else if (
+    nonProof
+    || !candidateSha
+    || !exactRevisionMatch
+    || rec.candidate_applicability === 'unknown'
+    || hasToken(EVIDENCE_MISSING_TOKENS)
+  ) {
+    state = 'missing';
+  } else if (conditionalSignal) {
+    state = 'conditional';
+  } else if (boundedSignal) {
+    state = 'bounded_observed';
+  } else if (
+    (EVIDENCE_PASSING_TOKENS.has(recordedTok) || (!recordedTok && EVIDENCE_PASSING_TOKENS.has(statusTok)))
+    && (canonicalBound || appTok === 'current_verified' || appTok === 'applicable')
+    && src.mode !== 'fixture'
+  ) {
+    state = 'known_good';
+  } else {
+    state = 'missing';
+  }
+
+  const meta = VERIFICATION_EVIDENCE_STATE_META[state] || VERIFICATION_EVIDENCE_STATE_META.missing;
+  const verifiedCurrent = Boolean(state === 'known_good' && canonicalBound && exactRevisionMatch && !historicalObservation);
+
+  return Object.freeze({
+    schema_version: VERIFICATION_EVIDENCE_PROJECTION_SCHEMA,
+    record_id: String(rec.id || ''),
+    state,
+    label: meta.label,
+    short_label: meta.shortLabel,
+    tone: meta.tone,
+    verified_current: verifiedCurrent,
+    universal_proof: verifiedCurrent,
+    applicable_to_active_revision: Boolean(exactRevisionMatch && !revisionMismatch && !historicalObservation && !revoked),
+    exact_revision_match: exactRevisionMatch,
+    complete: Boolean(state !== 'incomplete' && state !== 'missing' && state !== 'not_executed' && state !== 'unsupported'),
+    executed: Boolean(state !== 'not_executed' && state !== 'missing' && state !== 'unsupported'),
+    coverage_percent: null,
+    candidate_sha: candidateSha,
+    observed_head_sha: observedHead,
+    assurance_class: String(rec.assurance_class || ''),
+    coverage_scope: coverageScope,
+    conditions,
+    limitations,
+    revoked,
+    canonical_bound: canonicalBound,
+    read_only: true,
+    grants_readiness: false,
+  });
+}
+
+export function projectVerificationEvidenceBatch(records = [], source = {}, options = {}) {
+  const list = Array.isArray(records) ? records : [];
+  const counts = Object.fromEntries(VERIFICATION_EVIDENCE_STATES.map((s) => [s, 0]));
+  const items = list.map((rec) => {
+    const projected = projectVerificationEvidenceRecord(rec, source, options);
+    counts[projected.state] = (counts[projected.state] || 0) + 1;
+    return projected;
+  });
+  return Object.freeze({
+    schema_version: VERIFICATION_EVIDENCE_PROJECTION_SCHEMA,
+    total: items.length,
+    counts_by_state: Object.freeze(counts),
+    has_incomplete_or_unknown: Boolean(
+      counts.incomplete > 0 || counts.missing > 0 || counts.stale > 0 || counts.not_executed > 0 || counts.unsupported > 0
+    ),
+    coverage_percent: null,
+    items: Object.freeze(items),
+    read_only: true,
+    grants_readiness: false,
+  });
+}
+
 function describeRecordedEvidence(record, source, frozen) {
   const result = record.recorded_status || record.status || 'unavailable';
   const nonProof = isNonProofEvidence(record);
@@ -680,10 +1100,33 @@ function describeRecordedEvidence(record, source, frozen) {
     scope = 'different';
   }
   if (scope !== 'different' && (frozen || source.replayed || source.freshness !== 'live')) scope = 'historical';
-  const failedTokens = ['fail', 'failed', 'error', 'denied', 'rejected', 'contradictory', 'persistence_failed', 'synthetic_receipt'];
-  const warnTokens = ['stale', 'historical_stale_head', 'custody_retired', 'partial', 'unsupported', 'missing', 'mismatched_tree', 'mismatched_base', 'mismatched_policy', 'mismatched_repo', 'mismatched_task'];
-  const failed = failedTokens.includes(String(result).toLowerCase()) || failedTokens.includes(String(record.status || '').toLowerCase()) || failedTokens.includes(disposition);
-  const warned = !failed && (warnTokens.includes(String(record.status || '').toLowerCase()) || warnTokens.includes(disposition));
+  const projection = projectVerificationEvidenceRecord(record, source, { frozen });
+  const failedTokens = ['fail', 'failed', 'error', 'denied', 'rejected', 'contradictory', 'contradicted', 'persistence_failed', 'synthetic_receipt', 'revoked'];
+  const warnTokens = [
+    'stale', 'historical_stale_head', 'custody_retired', 'partial', 'incomplete', 'truncated',
+    'unsupported', 'missing', 'not_executed', 'not_run', 'skipped', 'conditional',
+    'mismatched_tree', 'mismatched_base', 'mismatched_policy', 'mismatched_repo', 'mismatched_task',
+  ];
+  const failed = projection.state === 'failed'
+    || failedTokens.includes(String(result).toLowerCase())
+    || failedTokens.includes(String(record.status || '').toLowerCase())
+    || failedTokens.includes(disposition);
+  const warned = !failed && (
+    scope === 'different'
+    || projection.state === 'stale'
+    || projection.state === 'incomplete'
+    || projection.state === 'not_executed'
+    || projection.state === 'unsupported'
+    || projection.state === 'conditional'
+    || warnTokens.includes(String(result).toLowerCase())
+    || warnTokens.includes(String(record.status || '').toLowerCase())
+    || warnTokens.includes(disposition)
+  );
+  const tone = failed
+    ? 'rose'
+    : (projection.state === 'bounded_observed'
+      ? 'sky'
+      : (warned ? 'amber' : 'neutral'));
   return {
     result,
     kind: PROOF_RECORD_LABELS.get(record.kind) || 'Evidence record',
@@ -692,7 +1135,8 @@ function describeRecordedEvidence(record, source, frozen) {
     scope,
     disposition: disposition || (nonProof ? (record.kind + '_only') : 'unknown_binding'),
     nonProof,
-    tone: failed ? 'rose' : (warned ? 'amber' : 'neutral'),
+    tone,
+    projection,
   };
 }
 
@@ -2178,6 +2622,7 @@ function normalizeSnapshot(raw) {
       branch: src.branch || '',
       head_sha: src.head_sha || '',
       local_state: src.local_state || '',
+      discovery: normalizeDiscoveryReport(src.discovery),
       fixture_baseline: src.mode === 'fixture' && typeof src.fixture_baseline?.ref === 'string'
         && typeof src.fixture_baseline.commit === 'string' && FULL_GIT_OBJECT_ID.test(src.fixture_baseline.commit) ? src.fixture_baseline : null,
       head_commit: src.head_commit || '',
@@ -2704,6 +3149,1807 @@ function deriveActivityFromSnapshot(snap) {
   };
 }
 
+export const WORK_INSPECTION_SCHEMA = 'darkmatter.work_inspection.v1';
+export const WORK_INTERVENTION_CATEGORIES = Object.freeze([
+  'required_authority',
+  'required_clarification',
+  'avoidable_repair',
+  'unknown_cause',
+]);
+
+function parseIsoMs(raw) {
+  if (typeof raw !== 'string' || !raw.trim()) return null;
+  const ms = Date.parse(raw);
+  return Number.isFinite(ms) ? ms : null;
+}
+
+function formatMeasuredDuration(ms) {
+  if (!Number.isFinite(ms) || ms < 0) return 'unknown';
+  if (ms < 1000) return `${Math.round(ms)}ms`;
+  const sec = ms / 1000;
+  if (sec < 60) return `${sec.toFixed(sec < 10 ? 1 : 0)}s`;
+  const min = sec / 60;
+  if (min < 60) return `${min.toFixed(1)}m`;
+  return `${(min / 60).toFixed(1)}h`;
+}
+
+function classifyHumanInterventionEvent(ev) {
+  const kind = String(ev?.kind || ev?.event_type || '').toLowerCase();
+  const payload = (ev && typeof ev.payload === 'object' && ev.payload !== null) ? ev.payload : {};
+  const cause = String(
+    payload.intervention_cause
+    || payload.cause
+    || payload.classification
+    || ev?.intervention_cause
+    || ''
+  ).toLowerCase().trim();
+
+  if (cause === 'required_authority' || cause === 'authority' || cause === 'approval' || cause === 'permission'
+    || kind.includes('authority.grant') || kind.includes('approval.grant') || kind.includes('human.authority')) {
+    return 'required_authority';
+  }
+  if (cause === 'required_clarification' || cause === 'clarification' || cause === 'ambiguity'
+    || kind.includes('clarification') || kind.includes('human.clarify')) {
+    return 'required_clarification';
+  }
+  if (cause === 'avoidable_repair' || cause === 'repeated_instruction' || cause === 'operator_repair' || cause === 'manual_rescue' || cause === 'unneeded_instruction'
+    || kind.includes('avoidable_repair') || kind.includes('repeated_instruction') || kind.includes('operator.repair') || kind.includes('human.repair') || kind.includes('human.rescue')) {
+    return 'avoidable_repair';
+  }
+  if (cause === 'unknown' || cause === 'unknown_cause' || cause === ''
+    || kind.includes('human.intervention') || kind.includes('operator.intervention') || kind.includes('intervention')) {
+    return 'unknown_cause';
+  }
+  return null;
+}
+
+function isHumanInterventionEvent(ev) {
+  const kind = String(ev?.kind || ev?.event_type || '').toLowerCase();
+  const payload = (ev && typeof ev.payload === 'object' && ev.payload !== null) ? ev.payload : {};
+  if (payload.intervention === true || payload.human_intervention === true) return true;
+  if (typeof payload.intervention_cause === 'string' && payload.intervention_cause.trim() !== '') return true;
+  return kind.includes('human.') || kind.includes('operator.') || kind.includes('intervention') || kind.includes('authority.grant') || kind.includes('approval.grant') || kind.includes('clarification');
+}
+
+function isProofApplicableAndCurrent(proof, headSha) {
+  if (!proof || typeof proof !== 'object') return false;
+  if (proof.revoked === true || isNonProofEvidence(proof)) return false;
+  const st = String(proof.status || '').trim().toLowerCase();
+  const recSt = String(proof.recorded_status || '').trim().toLowerCase();
+  const app = String(proof.applicability || '').trim().toLowerCase();
+  const fresh = String(proof.freshness || '').trim().toLowerCase();
+  const cls = String(proof.assurance_class || '').trim().toLowerCase();
+  if (st !== 'verified' && st !== 'passed' && st !== 'pass' && st !== 'ok') return false;
+  if (recSt && !EVIDENCE_PASSING_TOKENS.has(recSt)) return false;
+  if (EVIDENCE_BOUNDED_TOKENS.has(cls) || cls === 'conditional' || proof.bounded === true) return false;
+  if (proof.incomplete === true || proof.partial === true || proof.truncated === true || proof.coverage_complete === false) return false;
+  if (Array.isArray(proof.conditions) && proof.conditions.length > 0) return false;
+  if (Array.isArray(proof.assumptions) && proof.assumptions.length > 0) return false;
+  if (fresh === 'stale' || app === 'historical_stale_head' || app === 'custody_retired' || app === 'stale' || app === 'wrong_candidate' || app === 'contradicted' || app === 'unrelated' || app === 'missing' || app === 'partial' || app === 'incomplete' || app === 'not_executed' || app === 'unsupported' || app === 'conditional' || app === 'bounded_observed' || app.startsWith('mismatched_')) {
+    return false;
+  }
+  const cand = String(proof.candidate_sha || '').trim().toLowerCase();
+  const head = String(headSha || '').trim().toLowerCase();
+  if (!cand) return false;
+  if (head && cand !== head) return false;
+  return true;
+}
+
+export function projectWorkInspection(snapshot, options = {}) {
+  const snap = (snapshot && typeof snapshot === 'object') ? snapshot : {};
+  const source = (snap.source && typeof snap.source === 'object') ? snap.source : {};
+  const auth = (options.auth && typeof options.auth === 'object') ? options.auth : { mode: 'local', authorized: true, revoked: false };
+  const hostBindingInput = (options.hostBinding && typeof options.hostBinding === 'object') ? options.hostBinding : {};
+  const selectedTaskId = String(options.selectedTaskId || hostBindingInput.task_id || '').trim();
+  const selectedRevision = String(options.selectedRevision || hostBindingInput.selected_revision || source.head_sha || snap.cockpit_overview?.observation?.head_sha || '').trim();
+  const repoId = String(options.repoId || hostBindingInput.repository || source.repository || '').trim();
+
+  const invariants = Object.freeze({
+    activity_is_not_progress: true,
+    low_intervention_not_quality: true,
+    no_unsupported_spend_estimates: true,
+    no_token_rankings: true,
+    no_hidden_reasoning: true,
+    no_implied_provider_performance: true,
+    stale_or_partial_never_accepted: true,
+  });
+
+  const authRevoked = auth.revoked === true || auth.accessRevoked === true;
+  const authDenied = auth.authorized === false;
+  const allowedRepos = Array.isArray(auth.authorizedRepos) ? new Set(auth.authorizedRepos.map((r) => String(r).trim()).filter(Boolean)) : null;
+  const allowedScopes = Array.isArray(auth.authorizedScopes) ? new Set(auth.authorizedScopes.map((s) => String(s).trim()).filter(Boolean)) : null;
+  const repoUnauthorized = Boolean(allowedRepos && repoId && !allowedRepos.has(repoId));
+
+  if (authRevoked || authDenied || repoUnauthorized) {
+    return {
+      schema: WORK_INSPECTION_SCHEMA,
+      read_only: true,
+      observation_only: true,
+      grants_authority: false,
+      delegation_enabled: false,
+      authorization_scope: authRevoked ? 'revoked' : 'unauthorized',
+      access_restricted: true,
+      invariants,
+      host_binding: {
+        repository: 'restricted',
+        task_id: 'restricted',
+        agent_id: 'restricted',
+        harness: 'restricted',
+        model: 'restricted',
+        selected_revision: 'restricted',
+        authority_boundary: 'observation_only_not_delegation',
+      },
+      freshness: 'restricted',
+      coverage: {
+        status: 'restricted',
+        complete: false,
+        gaps: ['Access is revoked or unauthorized; workstream records are omitted.'],
+      },
+      totals: {
+        work_items: 0,
+        verified_complete: 0,
+        accepted_facts: 0,
+        publication_pending: 0,
+        claimed_unverified: 0,
+        stale_evidence: 0,
+        repeated_failure_no_progress: 0,
+        legitimate_waiting: 0,
+        resumed_after_crash: 0,
+        outstanding_obligations: 0,
+        interventions: {
+          required_authority: 0,
+          required_clarification: 0,
+          avoidable_repair: 0,
+          unknown_cause: 0,
+          total: 0,
+        },
+      },
+      measured_effort_and_latency: {
+        time_to_verified_completion_ms: { value: null, unit: 'ms', status: 'unknown', denominator: '0 verified items', scope: 'restricted', provenance: 'omitted_by_authorization' },
+        operator_repair_ms: { value: null, unit: 'ms', status: 'unknown', denominator: '0 avoidable repairs', scope: 'restricted', provenance: 'omitted_by_authorization' },
+        verification_latency_ms: { value: null, unit: 'ms', status: 'unknown', denominator: '0 verification runs', scope: 'restricted', provenance: 'omitted_by_authorization' },
+      },
+      low_intervention_disclaimer: 'A low human intervention count is not evidence of quality, correctness, or unattended success.',
+      items: [],
+    };
+  }
+
+  const rawFreshness = String(source.freshness || 'unknown').toLowerCase();
+  const isLiveFreshness = rawFreshness === 'live';
+  const eventCoverage = (snap.event_coverage && typeof snap.event_coverage === 'object') ? snap.event_coverage : null;
+  const coverageGaps = [];
+  if (!isLiveFreshness) {
+    coverageGaps.push(`Snapshot freshness is ${rawFreshness || 'unknown'}; recorded states are not presented as current accepted facts.`);
+  }
+  if (eventCoverage) {
+    const gapCount = Number(eventCoverage.gap_count || 0);
+    const unusable = Number(eventCoverage.unusable_rows || 0);
+    const invalid = Number(eventCoverage.invalid_payloads || 0);
+    if (gapCount > 0 || unusable > 0 || invalid > 0 || eventCoverage.older_rows_unchecked === true) {
+      coverageGaps.push(`Event coverage is partial (gaps=${gapCount}, unusable=${unusable}, invalid=${invalid}${eventCoverage.older_rows_unchecked ? ', older_rows_unchecked=true' : ''}).`);
+    }
+  }
+
+  const rawTasks = Array.isArray(snap.tasks) ? snap.tasks : [];
+  const rawProofs = Array.isArray(snap.proofs) ? snap.proofs : [];
+  const rawAgents = Array.isArray(snap.agents) ? snap.agents : [];
+  const rawWorkspaces = Array.isArray(snap.workspaces) ? snap.workspaces : [];
+  const rawEvents = [
+    ...(Array.isArray(snap.events) ? snap.events : []),
+    ...(Array.isArray(options.activityEvents) ? options.activityEvents : []),
+  ];
+
+  const isAuthorizedRecord = (rec) => {
+    if (!rec || typeof rec !== 'object') return false;
+    if (rec.authorized === false || rec.restricted === true) return false;
+    if (allowedRepos && rec.repo_id && !allowedRepos.has(String(rec.repo_id).trim())) return false;
+    if (allowedScopes && rec.scope_id && !allowedScopes.has(String(rec.scope_id).trim())) return false;
+    return true;
+  };
+
+  const tasks = rawTasks.filter(isAuthorizedRecord);
+  const proofs = rawProofs.filter(isAuthorizedRecord);
+  const agents = rawAgents.filter(isAuthorizedRecord);
+  const workspaces = rawWorkspaces.filter(isAuthorizedRecord);
+  const seenEventKeys = new Set();
+  const events = [];
+  for (const ev of rawEvents) {
+    if (!isAuthorizedRecord(ev)) continue;
+    const key = String(ev.event_id || ev.id || `${ev.seq || ''}:${ev.ts || ''}:${ev.kind || ''}:${ev.task_id || ''}`);
+    if (seenEventKeys.has(key)) continue;
+    seenEventKeys.add(key);
+    events.push(ev);
+  }
+
+  const proofsByTask = new Map();
+  for (const p of proofs) {
+    const tid = String(p.task_id || p.subject_id || '').trim();
+    if (!tid) continue;
+    if (!proofsByTask.has(tid)) proofsByTask.set(tid, []);
+    proofsByTask.get(tid).push(p);
+  }
+
+  const eventsByTask = new Map();
+  for (const ev of events) {
+    const tid = String(ev.task_id || ev.objective_ref || ev.payload?.task_id || '').trim();
+    if (!tid) continue;
+    if (!eventsByTask.has(tid)) eventsByTask.set(tid, []);
+    eventsByTask.get(tid).push(ev);
+  }
+
+  const agentById = new Map();
+  for (const a of agents) {
+    const aid = String(a.id || a.agent_id || '').trim();
+    if (aid) agentById.set(aid, a);
+  }
+
+  const wsByTask = new Map();
+  for (const ws of workspaces) {
+    const tid = String(ws.task_id || '').trim();
+    if (tid) wsByTask.set(tid, ws);
+  }
+
+  const prReadiness = snap.cockpit_overview?.pr_readiness || null;
+
+  let verifiedCompleteCount = 0;
+  let acceptedFactsCount = 0;
+  let publicationPendingCount = 0;
+  let claimedUnverifiedCount = 0;
+  let staleEvidenceCount = 0;
+  let repeatedFailureNoProgressCount = 0;
+  let legitimateWaitingCount = 0;
+  let resumedAfterCrashCount = 0;
+  let totalOutstandingObligations = 0;
+
+  const totalInterventions = {
+    required_authority: 0,
+    required_clarification: 0,
+    avoidable_repair: 0,
+    unknown_cause: 0,
+    total: 0,
+  };
+
+  let verifiedDurationSumMs = 0;
+  let verifiedDurationObservedCount = 0;
+  let operatorRepairSumMs = 0;
+  let operatorRepairObservedCount = 0;
+  let verificationLatencySumMs = 0;
+  let verificationLatencyObservedCount = 0;
+  let anyUnknownInterventionCoverage = false;
+
+  const items = tasks.map((t) => {
+    const tid = String(t.id || '').trim();
+    const taskProofs = proofsByTask.get(tid) || [];
+    const taskEvents = (eventsByTask.get(tid) || []).slice().sort((a, b) => {
+      const sa = Number(a.seq || 0);
+      const sb = Number(b.seq || 0);
+      if (sa !== sb) return sa - sb;
+      return String(a.ts || a.recorded_at || '').localeCompare(String(b.ts || b.recorded_at || ''));
+    });
+    const ws = wsByTask.get(tid) || null;
+    const assignedAgent = agentById.get(String(t.assigned_to || t.owner || '').trim()) || null;
+    const effectiveHead = String(t.candidate_sha || ws?.head_sha || selectedRevision || '').trim();
+
+    const currentValidProofs = taskProofs.filter((p) => isProofApplicableAndCurrent(p, effectiveHead));
+    const staleProofs = taskProofs.filter((p) => {
+      const app = String(p.applicability || '').toLowerCase();
+      const st = String(p.status || '').toLowerCase();
+      const fresh = String(p.freshness || '').toLowerCase();
+      return fresh === 'stale' || st === 'stale' || app === 'historical_stale_head' || app === 'custody_retired' || app.startsWith('mismatched_')
+        || (p.candidate_sha && effectiveHead && String(p.candidate_sha).toLowerCase() !== effectiveHead.toLowerCase());
+    });
+    const failedProofs = taskProofs.filter((p) => {
+      const st = String(p.status || '').toLowerCase();
+      return st === 'failed' || st === 'fail' || st === 'error';
+    });
+
+    // Repeated failures and unchanged-input loop detection
+    const failureEvents = [];
+    let unchangedInputsCount = 0;
+    let lastFailureInputKey = '';
+    let crashedCount = 0;
+    let resumedCount = 0;
+    let verifiedCheckpoints = 0;
+    let observedArtifactChanges = 0;
+    let passingChecks = currentValidProofs.length;
+    let claimedDoneObserved = t.status === 'done' || t.status === 'closed';
+    let publicationPending = String(t.publication_status || '').toLowerCase() === 'pending'
+      || String(t.publication_status || '').toLowerCase() === 'blocked'
+      || (Array.isArray(t.tags) && t.tags.some((tg) => String(tg).toLowerCase() === 'publication_pending'));
+    if (claimedDoneObserved && prReadiness && (prReadiness.publication_status === 'pending' || prReadiness.publication_status === 'blocked') && t.publication_status !== 'published') {
+      if (prReadiness.subject_id === tid || !prReadiness.subject_id) {
+        publicationPending = true;
+      }
+    }
+
+    const waitingReasons = [];
+    if (typeof t.waiting_for === 'string' && t.waiting_for.trim()) {
+      waitingReasons.push(t.waiting_for.trim());
+    }
+
+    const interventions = {
+      required_authority: [],
+      required_clarification: [],
+      avoidable_repair: [],
+      unknown_cause: [],
+    };
+
+    let itemOperatorRepairMs = 0;
+    let itemOperatorRepairMeasured = 0;
+    let itemVerificationLatencyMs = 0;
+    let itemVerificationLatencyMeasured = 0;
+    let activeAttemptMs = 0;
+    let activeAttemptMeasured = 0;
+    const attemptIds = new Set();
+
+    for (const ev of taskEvents) {
+      const kind = String(ev.kind || ev.event_type || '').toLowerCase();
+      const payload = (ev.payload && typeof ev.payload === 'object') ? ev.payload : {};
+      if (payload.attempt_id) attemptIds.add(String(payload.attempt_id));
+      if (Number.isFinite(Number(payload.active_attempt_ms)) && Number(payload.active_attempt_ms) >= 0) {
+        activeAttemptMs += Number(payload.active_attempt_ms);
+        activeAttemptMeasured += 1;
+      }
+      if (Number.isFinite(Number(payload.verification_latency_ms)) && Number(payload.verification_latency_ms) >= 0) {
+        itemVerificationLatencyMs += Number(payload.verification_latency_ms);
+        itemVerificationLatencyMeasured += 1;
+      }
+
+      if (kind.includes('claim_done') || kind === 'todo.done' || payload.claimed_done === true) {
+        claimedDoneObserved = true;
+      }
+      if (kind.includes('publication.pending') || payload.publication_status === 'pending') {
+        publicationPending = true;
+      }
+      if (kind.includes('publication.published') || payload.publication_status === 'published') {
+        publicationPending = false;
+      }
+      if (kind.includes('checkpoint') || kind.includes('validate.pass') || kind === 'todo.verify') {
+        verifiedCheckpoints += 1;
+      }
+      if (kind.includes('commit') || kind.includes('artifact') || kind.includes('diff') || payload.artifact_changed === true) {
+        observedArtifactChanges += 1;
+      }
+      if (kind.includes('crash') || payload.crashed === true) {
+        crashedCount += 1;
+      }
+      if (kind.includes('resume') || payload.resumed_from_crash === true) {
+        resumedCount += 1;
+      }
+      if (kind.includes('wait.') || kind.includes('approval.requested') || kind.includes('authority.requested') || kind.includes('escalation.submitted') || payload.waiting_for) {
+        const wReason = String(payload.waiting_for || payload.wait_reason || (kind.includes('authority') || kind.includes('approval') ? 'authority' : kind.includes('clarif') || kind.includes('escalation') ? 'clarification' : 'external_dependency'));
+        if (!waitingReasons.includes(wReason)) waitingReasons.push(wReason);
+      }
+
+      const isFailure = kind.includes('fail') || kind.includes('error') || payload.status === 'failed' || payload.outcome === 'failed';
+      if (isFailure && !kind.includes('crash')) {
+        const inputKey = String(payload.input_hash || payload.candidate_sha || payload.tree_sha || '');
+        failureEvents.push({ event_id: ev.event_id || '', kind, input_hash: inputKey, ts: ev.ts || '' });
+        if (inputKey && lastFailureInputKey && inputKey === lastFailureInputKey) {
+          unchangedInputsCount += 1;
+        }
+        lastFailureInputKey = inputKey;
+      }
+
+      if (isHumanInterventionEvent(ev)) {
+        const cat = classifyHumanInterventionEvent(ev) || 'unknown_cause';
+        const durMs = Number.isFinite(Number(payload.duration_ms)) && Number(payload.duration_ms) >= 0 ? Number(payload.duration_ms) : null;
+        interventions[cat].push({
+          event_id: String(ev.event_id || ''),
+          category: cat,
+          summary: String(ev.summary || payload.reason || kind),
+          actor: String(ev.actor || 'unknown'),
+          ts: String(ev.ts || ''),
+          duration_ms: durMs,
+          provenance: `event:${ev.event_id || ev.seq || kind}`,
+        });
+        if (cat === 'avoidable_repair' && durMs !== null) {
+          itemOperatorRepairMs += durMs;
+          itemOperatorRepairMeasured += 1;
+        }
+      }
+    }
+
+    if (unchangedInputsCount > 0) {
+      // Count includes the initial failure in the unchanged-input streak.
+      unchangedInputsCount += 1;
+    }
+
+    const totalItemInterventions = interventions.required_authority.length
+      + interventions.required_clarification.length
+      + interventions.avoidable_repair.length
+      + interventions.unknown_cause.length;
+
+    const interventionCoverage = (coverageGaps.length > 0 || interventions.unknown_cause.length > 0 || t.intervention_coverage === 'partial' || t.intervention_coverage === 'unknown')
+      ? (t.intervention_coverage === 'unknown' ? 'unknown' : 'partial')
+      : 'complete';
+    if (interventionCoverage !== 'complete') anyUnknownInterventionCoverage = true;
+
+    const crashedAndResumed = crashedCount > 0 && resumedCount > 0;
+    const hasIndependentProgress = verifiedCheckpoints > 0 || observedArtifactChanges > 0 || passingChecks > 0;
+    const isLegitimateWaiting = waitingReasons.length > 0 && unchangedInputsCount === 0 && interventions.avoidable_repair.length === 0;
+
+    // Outstanding obligations
+    const obligations = [];
+    if (publicationPending) {
+      obligations.push({ code: 'publication_pending', label: 'Publication remains pending; claimed completion is not accepted.' });
+    }
+    if (currentValidProofs.length === 0 && (claimedDoneObserved || t.verification_state !== 'verified')) {
+      obligations.push({ code: 'missing_current_proof', label: 'Current revision lacks an applicable verified proof receipt.' });
+    }
+    if (staleProofs.length > 0 && currentValidProofs.length === 0) {
+      obligations.push({ code: 'stale_proof', label: 'Recorded proof is stale or bound to a prior revision.' });
+    }
+    if (failedProofs.length > 0 || unchangedInputsCount >= 2) {
+      obligations.push({ code: 'unresolved_failure', label: unchangedInputsCount >= 2 ? 'Repeated failure without changed inputs requires root-cause change.' : 'Failed verification check remains unresolved.' });
+    }
+    if (Array.isArray(t.depends_on) && t.depends_on.length > 0) {
+      obligations.push({ code: 'upstream_dependencies', label: `Depends on ${t.depends_on.length} upstream item(s).` });
+    }
+    if (waitingReasons.length > 0) {
+      obligations.push({ code: 'awaiting_external_gate', label: `Waiting on ${waitingReasons.join(', ')}.` });
+    }
+    if (!isLiveFreshness) {
+      obligations.push({ code: 'stale_snapshot', label: `Snapshot freshness is ${rawFreshness}; refresh required before accepting state.` });
+    }
+
+    // Verified outcome classification (fail-closed: never accept stale/partial/pending)
+    let verifiedOutcome = 'in_progress';
+    const hasVerifiedProof = currentValidProofs.length > 0 || (t.verification_state === 'verified' && staleProofs.length === 0 && failedProofs.length === 0);
+    if (!isLiveFreshness || (staleProofs.length > 0 && currentValidProofs.length === 0)) {
+      verifiedOutcome = 'stale_evidence';
+    } else if (claimedDoneObserved && publicationPending) {
+      verifiedOutcome = 'publication_pending';
+    } else if (claimedDoneObserved && hasVerifiedProof && !publicationPending && obligations.length === 0) {
+      verifiedOutcome = 'verified_complete';
+    } else if (claimedDoneObserved && !hasVerifiedProof) {
+      verifiedOutcome = 'claimed_unverified';
+    } else if (unchangedInputsCount >= 2) {
+      verifiedOutcome = 'failed_no_progress';
+    } else if (isLegitimateWaiting) {
+      verifiedOutcome = 'waiting_legitimate';
+    } else if (crashedAndResumed) {
+      verifiedOutcome = 'resumed_in_progress';
+    } else if (t.status === 'blocked') {
+      verifiedOutcome = 'blocked';
+    } else if (t.status === 'open') {
+      verifiedOutcome = 'open';
+    }
+
+    const acceptedFact = verifiedOutcome === 'verified_complete' && isLiveFreshness && coverageGaps.length === 0;
+
+    // Time to verified completion (measured ONLY when verified_complete with observed timestamps)
+    const startedMs = parseIsoMs(t.started_at || t.created_at || (taskEvents[0]?.ts || ''));
+    const verifiedAtIso = currentValidProofs[0]?.recorded_at || t.verified_at || '';
+    const verifiedMs = parseIsoMs(verifiedAtIso);
+    let timeToVerified = {
+      value_ms: null,
+      status: verifiedOutcome === 'verified_complete' ? 'unknown' : 'not_verified',
+      denominator: '1 work item',
+      scope: `task:${tid}`,
+      provenance: verifiedOutcome === 'verified_complete' ? 'missing_start_or_verified_timestamp' : `outcome:${verifiedOutcome}`,
+    };
+    if (verifiedOutcome === 'verified_complete' && startedMs !== null && verifiedMs !== null && verifiedMs >= startedMs) {
+      const elapsed = verifiedMs - startedMs;
+      timeToVerified = {
+        value_ms: elapsed,
+        status: 'observed',
+        denominator: '1 verified work item',
+        scope: `task:${tid}`,
+        provenance: currentValidProofs[0]?.id ? `proof:${currentValidProofs[0].id}` : `task:${tid}:timestamps`,
+      };
+      verifiedDurationSumMs += elapsed;
+      verifiedDurationObservedCount += 1;
+    }
+
+    // Aggregate totals
+    if (verifiedOutcome === 'verified_complete') verifiedCompleteCount += 1;
+    if (acceptedFact) acceptedFactsCount += 1;
+    if (verifiedOutcome === 'publication_pending') publicationPendingCount += 1;
+    if (verifiedOutcome === 'claimed_unverified') claimedUnverifiedCount += 1;
+    if (verifiedOutcome === 'stale_evidence') staleEvidenceCount += 1;
+    if (unchangedInputsCount >= 2) repeatedFailureNoProgressCount += 1;
+    if (isLegitimateWaiting) legitimateWaitingCount += 1;
+    if (crashedAndResumed) resumedAfterCrashCount += 1;
+    totalOutstandingObligations += obligations.length;
+
+    totalInterventions.required_authority += interventions.required_authority.length;
+    totalInterventions.required_clarification += interventions.required_clarification.length;
+    totalInterventions.avoidable_repair += interventions.avoidable_repair.length;
+    totalInterventions.unknown_cause += interventions.unknown_cause.length;
+    totalInterventions.total += totalItemInterventions;
+
+    if (itemOperatorRepairMeasured > 0) {
+      operatorRepairSumMs += itemOperatorRepairMs;
+      operatorRepairObservedCount += itemOperatorRepairMeasured;
+    }
+    if (itemVerificationLatencyMeasured > 0) {
+      verificationLatencySumMs += itemVerificationLatencyMs;
+      verificationLatencyObservedCount += itemVerificationLatencyMeasured;
+    }
+
+    const itemHarness = String(t.harness || assignedAgent?.harness || assignedAgent?.runtime_family || hostBindingInput.harness || 'unknown').trim() || 'unknown';
+    const itemModel = String(t.model || assignedAgent?.model || hostBindingInput.model || 'unknown').trim() || 'unknown';
+
+    return {
+      task_id: tid,
+      title: String(t.title || tid),
+      status: String(t.status || 'unknown'),
+      verified_outcome: verifiedOutcome,
+      accepted_fact: acceptedFact,
+      time_to_verified_completion: timeToVerified,
+      outstanding_obligations: obligations,
+      independent_progress: {
+        verified_checkpoints: verifiedCheckpoints,
+        observed_artifact_changes: observedArtifactChanges,
+        passing_checks: passingChecks,
+        crashed_and_resumed: crashedAndResumed,
+        crashed_count: crashedCount,
+        resumed_count: resumedCount,
+        has_independent_progress: hasIndependentProgress,
+        raw_event_count: taskEvents.length,
+        provenance: taskEvents.length > 0 ? `events:${taskEvents.length}` : 'task_snapshot_only',
+      },
+      repeated_failures: {
+        total_failures: failureEvents.length + failedProofs.length,
+        unchanged_inputs_count: unchangedInputsCount,
+        no_progress_loop: unchangedInputsCount >= 2,
+      },
+      legitimate_waiting: {
+        active: isLegitimateWaiting,
+        reasons: waitingReasons,
+      },
+      human_interventions: {
+        required_authority: interventions.required_authority.length,
+        required_clarification: interventions.required_clarification.length,
+        avoidable_repair: interventions.avoidable_repair.length,
+        unknown_cause: interventions.unknown_cause.length,
+        total: totalItemInterventions,
+        coverage: interventionCoverage,
+        records: [
+          ...interventions.required_authority,
+          ...interventions.required_clarification,
+          ...interventions.avoidable_repair,
+          ...interventions.unknown_cause,
+        ],
+      },
+      measured_effort_and_latency: {
+        active_attempt_ms: activeAttemptMeasured > 0
+          ? { value: activeAttemptMs, unit: 'ms', status: 'observed', denominator: `${activeAttemptMeasured} measured event(s)`, scope: `task:${tid}`, provenance: 'recorded_attempt_events' }
+          : { value: null, unit: 'ms', status: 'unknown', denominator: `task:${tid}`, scope: `task:${tid}`, provenance: 'not_recorded' },
+        operator_repair_ms: itemOperatorRepairMeasured > 0
+          ? { value: itemOperatorRepairMs, unit: 'ms', status: 'observed', denominator: `${itemOperatorRepairMeasured} avoidable repair(s)`, scope: `task:${tid}`, provenance: 'recorded_intervention_events' }
+          : { value: null, unit: 'ms', status: 'unknown', denominator: `${interventions.avoidable_repair.length} avoidable repair(s)`, scope: `task:${tid}`, provenance: 'not_recorded' },
+        verification_latency_ms: itemVerificationLatencyMeasured > 0
+          ? { value: itemVerificationLatencyMs, unit: 'ms', status: 'observed', denominator: `${itemVerificationLatencyMeasured} verification run(s)`, scope: `task:${tid}`, provenance: 'recorded_verification_events' }
+          : { value: null, unit: 'ms', status: 'unknown', denominator: `${taskProofs.length} proof record(s)`, scope: `task:${tid}`, provenance: 'not_recorded' },
+        attempt_count: {
+          value: attemptIds.size > 0 ? attemptIds.size : null,
+          unit: 'attempts',
+          status: attemptIds.size > 0 ? 'observed' : 'unknown',
+          denominator: '1 work item',
+          scope: `task:${tid}`,
+          provenance: attemptIds.size > 0 ? 'recorded_attempt_ids' : 'not_recorded',
+        },
+      },
+      host_binding: {
+        repository: repoId || 'unknown',
+        task_id: tid,
+        agent_id: String(t.assigned_to || t.owner || 'unknown'),
+        harness: itemHarness,
+        model: itemModel,
+        selected_revision: effectiveHead || 'unknown',
+        authority_boundary: 'observation_only_not_delegation',
+      },
+    };
+  });
+
+  const focusedItem = items.find((it) => it.task_id === selectedTaskId) || items[0] || null;
+  const hostBinding = {
+    repository: repoId || focusedItem?.host_binding?.repository || 'unknown',
+    task_id: selectedTaskId || focusedItem?.task_id || 'none',
+    agent_id: String(hostBindingInput.agent_id || focusedItem?.host_binding?.agent_id || agents[0]?.id || 'unknown'),
+    harness: String(hostBindingInput.harness || focusedItem?.host_binding?.harness || agents[0]?.harness || 'unknown'),
+    model: String(hostBindingInput.model || focusedItem?.host_binding?.model || agents[0]?.model || 'unknown'),
+    selected_revision: selectedRevision || focusedItem?.host_binding?.selected_revision || 'unknown',
+    authority_boundary: 'observation_only_not_delegation',
+  };
+
+  if (anyUnknownInterventionCoverage) {
+    coverageGaps.push('One or more work items have partial or unknown human intervention cause coverage.');
+  }
+
+  return {
+    schema: WORK_INSPECTION_SCHEMA,
+    read_only: true,
+    observation_only: true,
+    grants_authority: false,
+    delegation_enabled: false,
+    authorization_scope: auth.mode === 'hosted' ? 'authorized_hosted' : 'local_free',
+    access_restricted: false,
+    invariants,
+    host_binding: hostBinding,
+    freshness: rawFreshness || 'unknown',
+    coverage: {
+      status: coverageGaps.length === 0 ? 'complete' : 'partial',
+      complete: coverageGaps.length === 0,
+      gaps: coverageGaps,
+    },
+    totals: {
+      work_items: items.length,
+      verified_complete: verifiedCompleteCount,
+      accepted_facts: acceptedFactsCount,
+      publication_pending: publicationPendingCount,
+      claimed_unverified: claimedUnverifiedCount,
+      stale_evidence: staleEvidenceCount,
+      repeated_failure_no_progress: repeatedFailureNoProgressCount,
+      legitimate_waiting: legitimateWaitingCount,
+      resumed_after_crash: resumedAfterCrashCount,
+      outstanding_obligations: totalOutstandingObligations,
+      interventions: totalInterventions,
+    },
+    measured_effort_and_latency: {
+      time_to_verified_completion_ms: verifiedDurationObservedCount > 0
+        ? {
+            value: Math.round(verifiedDurationSumMs / verifiedDurationObservedCount),
+            unit: 'ms',
+            status: 'observed',
+            denominator: `${verifiedDurationObservedCount}/${verifiedCompleteCount} verified item(s)`,
+            scope: repoId || 'active_workspace',
+            provenance: 'observed_task_and_proof_timestamps',
+          }
+        : {
+            value: null,
+            unit: 'ms',
+            status: 'unknown',
+            denominator: `0/${items.length} work item(s)`,
+            scope: repoId || 'active_workspace',
+            provenance: 'not_observed',
+          },
+      operator_repair_ms: operatorRepairObservedCount > 0
+        ? {
+            value: operatorRepairSumMs,
+            unit: 'ms',
+            status: 'observed',
+            denominator: `${operatorRepairObservedCount}/${totalInterventions.avoidable_repair} avoidable repair(s)`,
+            scope: repoId || 'active_workspace',
+            provenance: 'observed_intervention_events',
+          }
+        : {
+            value: null,
+            unit: 'ms',
+            status: 'unknown',
+            denominator: `0/${totalInterventions.avoidable_repair} avoidable repair(s)`,
+            scope: repoId || 'active_workspace',
+            provenance: 'not_recorded',
+          },
+      verification_latency_ms: verificationLatencyObservedCount > 0
+        ? {
+            value: Math.round(verificationLatencySumMs / verificationLatencyObservedCount),
+            unit: 'ms',
+            status: 'observed',
+            denominator: `${verificationLatencyObservedCount} verification run(s)`,
+            scope: repoId || 'active_workspace',
+            provenance: 'observed_verification_events',
+          }
+        : {
+            value: null,
+            unit: 'ms',
+            status: 'unknown',
+            denominator: '0 verification run(s)',
+            scope: repoId || 'active_workspace',
+            provenance: 'not_recorded',
+          },
+    },
+    low_intervention_disclaimer: 'A low human intervention count is not evidence of quality, correctness, or unattended success.',
+    items,
+  };
+}
+
+export const CROSS_HARNESS_INSPECTION_SCHEMA = 'darkmatter.cross_harness_sessions.v1';
+
+export const CROSS_HARNESS_SPAN_KINDS = Object.freeze([
+  'model_call',
+  'tool_call',
+  'child_run',
+  'retry',
+  'waiting',
+  'context_compaction',
+  'handoff',
+  'verified_outcome',
+]);
+
+export const CROSS_HARNESS_METRIC_QUALITIES = Object.freeze([
+  'observed',
+  'estimated',
+  'unknown',
+  'stale',
+]);
+
+export const CROSS_HARNESS_COST_BASES = Object.freeze([
+  'included_subscription',
+  'local_compute',
+  'metered_api',
+  'list_equivalent_estimate',
+  'unknown',
+]);
+
+export const CROSS_HARNESS_READONLY_GUARD = Object.freeze({
+  read_only: true,
+  can_execute: false,
+  grants_authority: false,
+  external_observations_authorize_work: false,
+  raw_conversations_omitted: true,
+  hidden_reasoning_omitted: true,
+  individual_scoring_prohibited: true,
+  implicit_upload_disabled: true,
+  activity_equals_verification: false,
+  no_always_on_collector: true,
+  no_manual_slash_init_required: true,
+});
+
+const CH_SECRET_PATTERNS = Object.freeze([
+  /-----BEGIN [A-Z0-9 ]*PRIVATE KEY-----/g,
+  /\b(?:ghp|gho|ghu|ghs|ghr)_[A-Za-z0-9]{20,}\b/g,
+  /\bgithub_pat_[A-Za-z0-9_]{20,}\b/g,
+  /\b(?:AKIA|ASIA|AIDA|AROA)[0-9A-Z]{16}\b/g,
+  /\bsk-ant-[A-Za-z0-9_-]{20,}\b/g,
+  /\bsk-(?:proj-|live-|test-)?[A-Za-z0-9_-]{24,}\b/g,
+  /\b(?:sk|rk)_live_[A-Za-z0-9]{16,}\b/g,
+  /\bxox[baprs]-[A-Za-z0-9-]{10,}\b/g,
+  /\bAIza[0-9A-Za-z_-]{35}\b/g,
+  /\bhvs\.[A-Za-z0-9_-]{20,}\b/g,
+  /\beyJ[A-Za-z0-9_-]{10,}\.eyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\b/g,
+  /\bBearer\s+[A-Za-z0-9._~+/=-]{16,}/gi,
+  /\b(?:postgres(?:ql)?|mysql|mongodb(?:\+srv)?|redis|rediss|amqp|amqps|mssql|sqlserver):\/\/[^/\s:@]+:[^@\s]+@/gi,
+  /DARKMATTER_SECRET_CANARY_[A-Za-z0-9_-]+/g,
+]);
+
+function chHashPrefix(input) {
+  let h = 2166136261;
+  const s = String(input || '');
+  for (let i = 0; i < s.length; i++) {
+    h ^= s.charCodeAt(i);
+    h = Math.imul(h, 16777619);
+  }
+  return (h >>> 0).toString(16).padStart(8, '0');
+}
+
+function chSanitizeSeg(raw, fallback) {
+  const cleaned = String(raw || '').trim().replace(/[^a-zA-Z0-9._-]/g, '').slice(0, 48);
+  return cleaned || fallback;
+}
+
+export function buildRedactedStableRef({ repoId = '', sessionId = '', revisionSha = '', spanId = '' } = {}) {
+  const repoDigest = String(repoId || '').trim() ? chHashPrefix(`repo:${String(repoId).trim()}`) : 'unbound';
+  const sessSeg = chSanitizeSeg(sessionId, 'session');
+  const revRaw = String(revisionSha || '').trim().toLowerCase();
+  const revSeg = /^[0-9a-f]{7,64}$/.test(revRaw) ? revRaw.slice(0, 12) : 'unbound';
+  let ref = `dm-ref:v1:${repoDigest}:${sessSeg}@${revSeg}`;
+  if (String(spanId || '').trim()) {
+    ref += `#${chSanitizeSeg(spanId, 'span')}`;
+  }
+  return ref;
+}
+
+function chScrubText(rawText) {
+  let text = String(rawText ?? '').trim();
+  if (!text) return { text: '', redactedCount: 0 };
+  let redactedCount = 0;
+  for (const re of CH_SECRET_PATTERNS) {
+    re.lastIndex = 0;
+    if (re.test(text)) {
+      re.lastIndex = 0;
+      text = text.replace(re, '[redacted]');
+      redactedCount += 1;
+    }
+  }
+  if (text.length > 180) text = text.slice(0, 180);
+  return { text, redactedCount };
+}
+
+function chNormalizeKind(raw) {
+  const s = String(raw || '').trim().toLowerCase();
+  if (s === 'model_call' || s === 'model' || s === 'llm' || s === 'inference') return 'model_call';
+  if (s === 'tool_call' || s === 'tool' || s === 'exec' || s === 'command') return 'tool_call';
+  if (s === 'child_run' || s === 'subagent' || s === 'subtask' || s === 'child') return 'child_run';
+  if (s === 'retry' || s === 'attempt_retry' || s === 'backoff') return 'retry';
+  if (s === 'waiting' || s === 'wait' || s === 'blocked_wait' || s === 'approval_wait') return 'waiting';
+  if (s === 'context_compaction' || s === 'compaction' || s === 'compact') return 'context_compaction';
+  if (s === 'handoff' || s === 'delegation_handoff' || s === 'transfer') return 'handoff';
+  if (s === 'verified_outcome' || s === 'verification' || s === 'proof') return 'verified_outcome';
+  return 'tool_call';
+}
+
+function chNormalizeQuality(rawQuality, hasNumericValue, sessionStale) {
+  if (!hasNumericValue) return 'unknown';
+  if (sessionStale) return 'stale';
+  const q = String(rawQuality || '').trim().toLowerCase();
+  if (q === 'observed' || q === 'exact' || q === 'measured') return 'observed';
+  if (q === 'estimated' || q === 'approx' || q === 'list_equivalent') return 'estimated';
+  if (q === 'stale' || q === 'cached_stale') return 'stale';
+  if (q === 'unknown' || q === 'missing') return 'unknown';
+  return 'observed';
+}
+
+function chNormalizeCostBasis(rawBasis) {
+  const b = String(rawBasis || '').trim().toLowerCase();
+  if (b === 'included' || b === 'included_subscription' || b === 'subscription') return 'included_subscription';
+  if (b === 'local' || b === 'local_compute') return 'local_compute';
+  if (b === 'metered' || b === 'metered_api' || b === 'api') return 'metered_api';
+  if (b === 'list_equivalent' || b === 'list_equivalent_estimate') return 'list_equivalent_estimate';
+  return 'unknown';
+}
+
+function chNormalizeCostClass(basis) {
+  const b = chNormalizeCostBasis(basis);
+  if (b === 'local_compute') return 'local';
+  return b;
+}
+
+function chDescribeCostBasis(basis) {
+  if (basis === 'included_subscription') return 'Included in subscription plan; no metered per-token spend assumed.';
+  if (basis === 'local_compute') return 'Executed on local compute; no metered API spend assumed.';
+  if (basis === 'metered_api') return 'Metered API usage reported by host adapter; unknown spans remain unknown rather than zero.';
+  if (basis === 'list_equivalent_estimate') return 'List-equivalent estimate only (not billed spend).';
+  return 'Resource cost basis is unknown; Darkmatter never equates unknown cost with zero.';
+}
+
+export function buildCrossHarnessCausalTree(rawSpans = [], {
+  sessionId = 'session',
+  repoId = '',
+  revisionSha = '',
+  harness = 'unknown',
+  provider = 'unknown',
+  model = 'unknown',
+  adapterId = 'pincher.observation.v1',
+  costBasis = 'unknown',
+  sessionStale = false,
+  verifiedProofIds = null,
+  allowVerifiedOutcome = false,
+} = {}) {
+  const input = Array.isArray(rawSpans) ? rawSpans : [];
+  const byId = new Map();
+  const orderedIds = [];
+  let deduplicatedCount = 0;
+  let secretsRedacted = 0;
+  const dupIds = [];
+
+  for (let i = 0; i < input.length; i++) {
+    const sp = input[i];
+    if (!sp || typeof sp !== 'object') continue;
+    const sid = String(sp.span_id || sp.id || `span_${String(i + 1).padStart(6, '0')}`).trim();
+    if (byId.has(sid)) {
+      byId.get(sid).duplicateCount += 1;
+      deduplicatedCount += 1;
+      if (dupIds.length < 16) dupIds.push(sid);
+      continue;
+    }
+    byId.set(sid, { raw: sp, spanId: sid, duplicateCount: 0, orderIdx: i });
+    orderedIds.push(sid);
+  }
+
+  const parentMap = new Map();
+  const childrenMap = new Map();
+  const hasChildren = new Set();
+  const childHasDur = new Set();
+  const childHasTok = new Set();
+  const childHasCost = new Set();
+  for (const sid of orderedIds) {
+    const rawSp = byId.get(sid).raw;
+    const p = String(rawSp.parent_span_id || '').trim();
+    if (p) {
+      parentMap.set(sid, p);
+      hasChildren.add(p);
+      if (rawSp.duration_ms !== null && rawSp.duration_ms !== undefined) childHasDur.add(p);
+      if (rawSp.input_tokens != null || rawSp.output_tokens != null || rawSp.cache_read_tokens != null || rawSp.cache_write_tokens != null) childHasTok.add(p);
+      if (rawSp.cost_usd !== null && rawSp.cost_usd !== undefined) childHasCost.add(p);
+    }
+  }
+
+  const depthMemo = new Map();
+  const cycleBroken = new Set();
+  const orphaned = new Set();
+  const cycleIds = [];
+  const orphanIds = [];
+
+  for (const startId of orderedIds) {
+    if (depthMemo.has(startId)) continue;
+    const chain = [];
+    const inChain = new Map();
+    let cur = startId;
+    while (true) {
+      if (depthMemo.has(cur)) {
+        let d = depthMemo.get(cur);
+        for (let j = chain.length - 1; j >= 0; j--) {
+          d += 1;
+          depthMemo.set(chain[j], d);
+        }
+        break;
+      }
+      if (inChain.has(cur)) {
+        const idx = inChain.get(cur);
+        cycleBroken.add(cur);
+        if (cycleIds.length < 16) cycleIds.push(cur);
+        for (let j = idx; j < chain.length; j++) depthMemo.set(chain[j], j - idx);
+        let d = 0;
+        for (let j = idx - 1; j >= 0; j--) {
+          d += 1;
+          depthMemo.set(chain[j], d);
+        }
+        break;
+      }
+      inChain.set(cur, chain.length);
+      chain.push(cur);
+      const p = parentMap.get(cur) || '';
+      if (!p) {
+        let d = 0;
+        for (let j = chain.length - 1; j >= 0; j--) {
+          depthMemo.set(chain[j], d);
+          d += 1;
+        }
+        break;
+      }
+      if (!byId.has(p)) {
+        orphaned.add(cur);
+        if (orphanIds.length < 16) orphanIds.push(cur);
+        let d = 0;
+        for (let j = chain.length - 1; j >= 0; j--) {
+          depthMemo.set(chain[j], d);
+          d += 1;
+        }
+        break;
+      }
+      cur = p;
+    }
+  }
+
+  let maxPrevMs = -Infinity;
+  const lateIds = [];
+  const spans = [];
+  const spanById = new Map();
+
+  let durObservedSum = 0;
+  let durObservedCount = 0;
+  let durEstimatedSum = 0;
+  let durEstimatedCount = 0;
+  let durUnknownCount = 0;
+  let inTokSum = 0;
+  let inTokCount = 0;
+  let outTokSum = 0;
+  let outTokCount = 0;
+  let cacheReadSum = 0;
+  let cacheReadCount = 0;
+  let cacheWriteSum = 0;
+  let cacheWriteCount = 0;
+  let tokEstimated = false;
+  let costSum = 0;
+  let costCount = 0;
+  let costEstimated = false;
+
+  const sessionCostBasis = chNormalizeCostBasis(costBasis);
+
+  for (const sid of orderedIds) {
+    const entry = byId.get(sid);
+    const sp = entry.raw;
+    const kind = chNormalizeKind(sp.kind || sp.type);
+    if (sp.raw_prompt || sp.raw_conversation || sp.hidden_reasoning || sp.chain_of_thought || sp.thinking) {
+      secretsRedacted += 1;
+    }
+    const cleanTitle = chScrubText(sp.title || `${kind} ${sid}`);
+    const cleanTool = chScrubText(sp.tool_name || '');
+    secretsRedacted += cleanTitle.redactedCount + cleanTool.redactedCount;
+
+    const startedAt = String(sp.started_at || sp.ts || '').trim();
+    const parsedMs = startedAt ? Date.parse(startedAt) : NaN;
+    let isLate = sp.late_arrival === true;
+    if (Number.isFinite(parsedMs)) {
+      if (maxPrevMs !== -Infinity && parsedMs < maxPrevMs) isLate = true;
+      else if (parsedMs > maxPrevMs) maxPrevMs = parsedMs;
+    }
+    if (isLate && lateIds.length < 16) lateIds.push(sid);
+
+    const rawDur = sp.duration_ms && typeof sp.duration_ms === 'object' ? sp.duration_ms.value : sp.duration_ms;
+    const rawDurQual = sp.duration_ms && typeof sp.duration_ms === 'object' ? sp.duration_ms.status : sp.duration_quality;
+    const hasDur = rawDur !== null && rawDur !== undefined && Number.isFinite(Number(rawDur));
+    const durQual = chNormalizeQuality(rawDurQual, hasDur, sessionStale);
+    const durVal = hasDur && durQual !== 'unknown' ? Math.max(0, Number(rawDur)) : null;
+
+    const countDur = !childHasDur.has(sid);
+    if (countDur) {
+      if (durVal !== null) {
+        if (durQual === 'estimated') { durEstimatedSum += durVal; durEstimatedCount += 1; }
+        else { durObservedSum += durVal; durObservedCount += 1; }
+      } else {
+        durUnknownCount += 1;
+      }
+    }
+
+    const extractInt = (rawVal, rawQual, unit) => {
+      const valObj = rawVal && typeof rawVal === 'object' ? rawVal : null;
+      const num = valObj ? valObj.value : rawVal;
+      const qRaw = valObj ? valObj.status : rawQual;
+      const has = num !== null && num !== undefined && Number.isFinite(Number(num));
+      const q = chNormalizeQuality(qRaw, has, sessionStale);
+      return {
+        value: has && q !== 'unknown' ? Math.max(0, Math.round(Number(num))) : null,
+        unit,
+        status: q,
+        provenance: String(sp.provenance || adapterId),
+      };
+    };
+
+    const inTok = extractInt(sp.input_tokens, sp.token_quality, 'tokens');
+    const outTok = extractInt(sp.output_tokens, sp.token_quality, 'tokens');
+    const cacheRead = extractInt(sp.cache_read_tokens, sp.token_quality, 'tokens');
+    const cacheWrite = extractInt(sp.cache_write_tokens, sp.token_quality, 'tokens');
+
+    if (!childHasTok.has(sid)) {
+      if (inTok.value !== null) { inTokSum += inTok.value; inTokCount += 1; if (inTok.status === 'estimated') tokEstimated = true; }
+      if (outTok.value !== null) { outTokSum += outTok.value; outTokCount += 1; if (outTok.status === 'estimated') tokEstimated = true; }
+      if (cacheRead.value !== null) { cacheReadSum += cacheRead.value; cacheReadCount += 1; }
+      if (cacheWrite.value !== null) { cacheWriteSum += cacheWrite.value; cacheWriteCount += 1; }
+    }
+
+    const spCostBasis = chNormalizeCostBasis(sp.cost_basis) !== 'unknown'
+      ? chNormalizeCostBasis(sp.cost_basis)
+      : sessionCostBasis;
+    const rawCostObj = sp.cost_usd && typeof sp.cost_usd === 'object' ? sp.cost_usd : null;
+    const rawCost = rawCostObj ? rawCostObj.value : sp.cost_usd;
+    const rawCostQual = rawCostObj ? rawCostObj.status : sp.cost_quality;
+    const hasCost = rawCost !== null && rawCost !== undefined && Number.isFinite(Number(rawCost));
+    const costQual = chNormalizeQuality(rawCostQual, hasCost, sessionStale);
+    const costVal = hasCost && costQual !== 'unknown' ? Math.max(0, Number(rawCost)) : null;
+    if (!childHasCost.has(sid) && costVal !== null) {
+      costSum += costVal;
+      costCount += 1;
+      if (costQual === 'estimated' || spCostBasis === 'list_equivalent_estimate') costEstimated = true;
+    }
+
+    const proofRef = String(sp.proof_ref || '').trim();
+    const indVerified = Boolean(allowVerifiedOutcome && kind === 'verified_outcome' && proofRef && verifiedProofIds && verifiedProofIds.has(proofRef));
+    const parentOut = cycleBroken.has(sid) ? '' : (parentMap.get(sid) || '');
+    if (parentOut && byId.has(parentOut)) {
+      if (!childrenMap.has(parentOut)) childrenMap.set(parentOut, []);
+      childrenMap.get(parentOut).push(sid);
+    }
+
+    const normalized = {
+      span_id: sid,
+      parent_span_id: parentOut,
+      kind,
+      title: cleanTitle.text || `${kind} ${sid}`,
+      started_at: startedAt,
+      ended_at: String(sp.ended_at || '').trim(),
+      seq: Number.isFinite(Number(sp.seq)) ? Number(sp.seq) : (entry.orderIdx + 1),
+      status: sessionStale && (!sp.status || sp.status === 'ok') ? 'stale' : String(sp.status || 'ok').toLowerCase(),
+      duration_ms: { value: durVal, unit: 'ms', status: durQual, denominator: '1 span', provenance: String(sp.provenance || adapterId) },
+      input_tokens: inTok,
+      output_tokens: outTok,
+      cache_read_tokens: cacheRead,
+      cache_write_tokens: cacheWrite,
+      cost_usd: { value: costVal, unit: 'usd', status: costQual, denominator: spCostBasis, provenance: String(sp.provenance || adapterId) },
+      cost_basis: spCostBasis,
+      harness: String(sp.harness || harness).toLowerCase(),
+      provider: String(sp.provider || provider),
+      model: String(sp.model || model),
+      adapter_id: String(sp.adapter_id || adapterId),
+      tool_name: cleanTool.text,
+      attempt: Number.isFinite(Number(sp.attempt)) ? Math.max(0, Math.floor(Number(sp.attempt))) : 0,
+      depth: depthMemo.get(sid) || 0,
+      has_children: hasChildren.has(sid) && !cycleBroken.has(sid),
+      orphaned_parent: orphaned.has(sid),
+      late_arrival: isLate,
+      cycle_broken: cycleBroken.has(sid),
+      duplicate_count: entry.duplicateCount,
+      independently_verified: indVerified,
+      activity_only: !indVerified,
+      proof_ref: proofRef,
+      stable_ref: buildRedactedStableRef({ repoId, sessionId, revisionSha, spanId: sid }),
+    };
+    spans.push(normalized);
+    spanById.set(sid, normalized);
+  }
+
+  const waterfallOrder = [];
+  const visitedWf = new Set();
+  const roots = spans.filter((s) => !s.parent_span_id || !spanById.has(s.parent_span_id));
+  for (const r of roots) {
+    const stack = [r.span_id];
+    while (stack.length > 0) {
+      const curId = stack.pop();
+      if (visitedWf.has(curId)) continue;
+      visitedWf.add(curId);
+      const node = spanById.get(curId);
+      if (node) waterfallOrder.push(node);
+      const kids = childrenMap.get(curId) || [];
+      for (let k = kids.length - 1; k >= 0; k--) {
+        if (!visitedWf.has(kids[k])) stack.push(kids[k]);
+      }
+    }
+  }
+  for (const s of spans) {
+    if (!visitedWf.has(s.span_id)) waterfallOrder.push(s);
+  }
+
+  const mkSummaryInt = (sum, count, estimated, unit) => {
+    if (count === 0) return { value: null, unit, status: 'unknown', denominator: '0 leaf spans', provenance: 'not_observed' };
+    return { value: Math.round(sum), unit, status: sessionStale ? 'stale' : (estimated ? 'estimated' : 'observed'), denominator: `${count} leaf span(s)`, provenance: adapterId };
+  };
+
+  let durationSummary = { value: null, unit: 'ms', status: 'unknown', denominator: `0/${spans.length} spans`, provenance: 'not_observed' };
+  if (durObservedCount > 0 && durEstimatedCount === 0) {
+    durationSummary = { value: Math.round(durObservedSum), unit: 'ms', status: sessionStale ? 'stale' : 'observed', denominator: `${durObservedCount} observed leaf span(s), ${durUnknownCount} unknown`, provenance: adapterId };
+  } else if (durObservedCount > 0 || durEstimatedCount > 0) {
+    durationSummary = { value: Math.round(durObservedSum + durEstimatedSum), unit: 'ms', status: sessionStale ? 'stale' : 'estimated', denominator: `${durObservedCount} observed + ${durEstimatedCount} estimated leaf span(s)`, provenance: adapterId };
+  }
+
+  const costSummary = costCount > 0
+    ? { value: Math.round(costSum * 100000) / 100000, unit: 'usd', status: sessionStale ? 'stale' : ((costEstimated || sessionCostBasis === 'list_equivalent_estimate') ? 'estimated' : 'observed'), denominator: `${costCount} leaf span(s) (${sessionCostBasis})`, provenance: adapterId }
+    : { value: null, unit: 'usd', status: 'unknown', denominator: sessionCostBasis, provenance: 'not_observed' };
+
+  return {
+    chronological: spans,
+    waterfall: waterfallOrder,
+    childrenByParent: childrenMap,
+    usage: {
+      duration_ms: durationSummary,
+      input_tokens: mkSummaryInt(inTokSum, inTokCount, tokEstimated, 'tokens'),
+      output_tokens: mkSummaryInt(outTokSum, outTokCount, tokEstimated, 'tokens'),
+      cache_read_tokens: mkSummaryInt(cacheReadSum, cacheReadCount, tokEstimated, 'tokens'),
+      cache_write_tokens: mkSummaryInt(cacheWriteSum, cacheWriteCount, tokEstimated, 'tokens'),
+      cost_usd: costSummary,
+      cost_basis: sessionCostBasis,
+      cost_disclosure: chDescribeCostBasis(sessionCostBasis),
+      duplicate_counts_prevented: true,
+    },
+    anomalies: {
+      deduplicated_spans: deduplicatedCount,
+      duplicate_span_ids: dupIds,
+      orphaned_spans: orphaned.size,
+      orphan_span_ids: orphanIds,
+      late_spans: lateIds.length,
+      late_span_ids: lateIds,
+      cyclic_refs_broken: cycleBroken.size,
+      cyclic_span_ids: cycleIds,
+      secrets_redacted: secretsRedacted,
+    },
+  };
+}
+
+export function projectCrossHarnessExecution({
+  sessions = [],
+  proofs = [],
+  tasks = [],
+  selectedRevision = '',
+  repoId = '',
+  optIn = false,
+  snapshotFreshness = 'live',
+  auth = {},
+  filters = {},
+  windowOffset = 0,
+  windowLimit = 60,
+} = {}) {
+  const authObj = (auth && typeof auth === 'object') ? auth : {};
+  const authMode = String(authObj.mode || 'local').toLowerCase();
+  const authRevoked = authObj.revoked === true || authObj.accessRevoked === true;
+  const authDenied = authObj.authorized === false;
+  const allowedRepos = Array.isArray(authObj.authorizedRepos) ? new Set(authObj.authorizedRepos.map((r) => String(r).trim()).filter(Boolean)) : null;
+  const allowedScopes = Array.isArray(authObj.authorizedScopes) ? new Set(authObj.authorizedScopes.map((s) => String(s).trim()).filter(Boolean)) : null;
+  const requestedAccount = String(filters.account || authObj.requestedAccount || '').trim();
+  const wrongAccount = Boolean(authMode === 'hosted' && requestedAccount && authObj.principalAccount && requestedAccount !== String(authObj.principalAccount).trim());
+  const wrongRepo = Boolean(authMode === 'hosted' && repoId && allowedRepos && !allowedRepos.has(String(repoId).trim()));
+
+  if (authRevoked || authDenied || wrongAccount || wrongRepo) {
+    return Object.freeze({
+      schema: CROSS_HARNESS_INSPECTION_SCHEMA,
+      read_only: true,
+      opt_in_enabled: false,
+      opt_in_required: true,
+      authorization_scope: authRevoked ? 'revoked' : 'unauthorized',
+      access_restricted: true,
+      access_notice: 'Access revoked, wrong account, or unauthorized repository scope. Cross-harness sessions, spans, counts, and references are omitted.',
+      readonly_guard: CROSS_HARNESS_READONLY_GUARD,
+      selected_revision: 'restricted',
+      repository: 'restricted',
+      source_gaps: Object.freeze([]),
+      authority_evidence_gaps: Object.freeze([]),
+      total_sessions: 0,
+      sessions: Object.freeze([]),
+    });
+  }
+
+  const selRev = String(selectedRevision || '').trim();
+  const snapLive = ['live', 'fixture'].includes(String(snapshotFreshness || 'live').toLowerCase());
+  const topSourceGaps = [];
+  const topAuthGaps = [];
+  if (!optIn) {
+    topSourceGaps.push({
+      code: 'external_observation_opt_in_disabled',
+      severity: 'info',
+      summary: 'External host harness observation is opt-in and currently disabled; no always-on collector is active.',
+    });
+  }
+  if (!snapLive) {
+    topAuthGaps.push({
+      code: 'decapod_snapshot_not_live',
+      severity: 'warning',
+      summary: `Decapod verification authority freshness is ${snapshotFreshness || 'unknown'}; activity cannot be promoted to current proof.`,
+    });
+  }
+
+  const isAuthRec = (rec) => {
+    if (!rec || typeof rec !== 'object') return false;
+    if (rec.authorized === false || rec.restricted === true) return false;
+    if (allowedRepos && rec.repo_id && !allowedRepos.has(String(rec.repo_id).trim())) return false;
+    if (allowedScopes && rec.scope_id && !allowedScopes.has(String(rec.scope_id).trim())) return false;
+    return true;
+  };
+
+  const rawList = Array.isArray(sessions) ? sessions : [];
+  const rawProofs = Array.isArray(proofs) ? proofs : [];
+  const rawTasks = Array.isArray(tasks) ? tasks : [];
+  const harnessFilter = String(filters.harness || '').trim().toLowerCase();
+  const providerFilter = String(filters.provider || '').trim().toLowerCase();
+  const modelFilter = String(filters.model || '').trim().toLowerCase();
+  const queryFilter = String(filters.q || '').trim().toLowerCase();
+  const boundedLimit = Math.max(1, Math.min(200, Math.floor(Number(windowLimit) || 60)));
+  const boundedOffset = Math.max(0, Math.floor(Number(windowOffset) || 0));
+
+  const projected = [];
+
+  for (const raw of rawList) {
+    if (!raw || typeof raw !== 'object') continue;
+    if (raw.external_only === true && !optIn) continue;
+    if (!isAuthRec(raw)) continue;
+    if (authMode === 'hosted') {
+      const sRepo = String(raw.repo_id || '').trim();
+      if (!sRepo || (allowedRepos && !allowedRepos.has(sRepo))) continue;
+      if (raw.account_id && authObj.principalAccount && String(raw.account_id).trim() !== String(authObj.principalAccount).trim()) continue;
+    }
+
+    const sId = chSanitizeSeg(raw.session_id || raw.id, 'session');
+    const sRepo = String(raw.repo_id || '').trim();
+    const sTask = String(raw.task_id || '').trim();
+    const obsRev = String(raw.observed_revision || raw.revision_sha || '').trim();
+    const sHarness = String(raw.harness || 'unknown').trim().toLowerCase();
+    const sProvider = String(raw.provider || 'unknown').trim();
+    const sModel = String(raw.model || 'unknown').trim();
+    const sAdapter = String(raw.adapter_id || 'pincher.observation.v1').trim();
+
+    let revMatch = 'unknown';
+    if (obsRev && selRev) revMatch = obsRev.toLowerCase() === selRev.toLowerCase() ? 'exact' : 'mismatch';
+    let bindingState = 'bound_verified';
+    if (!sRepo || (!sTask && !obsRev)) bindingState = 'unbound_external';
+    else if (revMatch === 'mismatch') bindingState = 'revision_mismatch';
+
+    const freshness = raw.offline === true ? 'offline' : (raw.stale === true ? 'stale' : String(raw.freshness || 'observed').toLowerCase());
+    const sessionStale = freshness === 'stale' || freshness === 'offline';
+
+    const verifiedProofIds = new Set();
+    const verifiedProofs = [];
+    const unresolvedChecks = [];
+    const unrunChecks = [];
+    const unrelatedReceipts = [];
+    const lateCorrections = [];
+    let publishedRef = '';
+    let publishedCandSha = '';
+    const authGaps = [];
+
+    for (const p of rawProofs) {
+      if (!isAuthRec(p)) continue;
+      const targetRef = String(p.target_ref || p.task_id || '').trim();
+      const st = String(p.status || '').toLowerCase();
+      const kindLow = String(p.kind || '').toLowerCase();
+      const app = String(p.applicability || '').toLowerCase();
+      const cand = String(p.candidate_sha || '').trim();
+      const pid = String(p.id || p.proof_id || p.check_id || 'proof').trim();
+
+      if (sTask && targetRef && targetRef !== sTask) {
+        unrelatedReceipts.push({
+          proof_id: pid,
+          target_ref: targetRef,
+          candidate_sha: cand,
+          status: st || 'unknown',
+          exclusion_reason: 'wrong_scope',
+          provenance: `decapod.proof:${pid}`,
+        });
+        continue;
+      }
+
+      if (st === 'retracted' || st === 'superseded' || st === 'late_correction' || app === 'late_correction' || kindLow === 'late_correction') {
+        lateCorrections.push({
+          ref_id: pid,
+          source: `decapod.proof:${pid}`,
+          summary: `Late correction on ${String(p.kind || pid)} (${st || app})`,
+          recorded_at: String(p.recorded_at || p.ts || ''),
+          effect: st || 'corrected',
+        });
+        if (st === 'retracted' || st === 'superseded') {
+          unresolvedChecks.push({ check_id: pid, label: String(p.kind || p.label || pid), status: st, candidate_sha: cand, provenance: `decapod.proof:${pid}` });
+          continue;
+        }
+      }
+
+      if (selRev && cand && cand.toLowerCase() !== selRev.toLowerCase()) {
+        unrelatedReceipts.push({
+          proof_id: pid,
+          target_ref: targetRef,
+          candidate_sha: cand,
+          status: st || 'unknown',
+          exclusion_reason: 'wrong_revision',
+          provenance: `decapod.proof:${pid}`,
+        });
+        continue;
+      }
+
+      if (selRev && !cand && (st === 'verified' || st === 'pass' || st === 'passed' || st === 'ok' || st === 'published')) {
+        unrelatedReceipts.push({
+          proof_id: pid,
+          target_ref: targetRef,
+          candidate_sha: '',
+          status: st || 'unknown',
+          exclusion_reason: 'missing_revision_binding',
+          provenance: `decapod.proof:${pid}`,
+        });
+        continue;
+      }
+
+      if (st === 'not_run' || st === 'unrun' || st === 'no_checks_run' || st === 'unknown' || app === 'not_run') {
+        const chk = { check_id: pid, label: String(p.kind || p.label || pid), status: 'no_checks_run', candidate_sha: cand, provenance: `decapod.proof:${pid}` };
+        unrunChecks.push(chk);
+        unresolvedChecks.push(chk);
+        continue;
+      }
+
+      const matchesCand = !selRev || (cand && cand.toLowerCase() === selRev.toLowerCase());
+      const isPublishedRec = (kindLow === 'published' || kindLow === 'publication' || kindLow === 'merge' || st === 'published' || String(p.publication_state || '').toLowerCase() === 'published')
+        && snapLive && !p.revoked && matchesCand
+        && app !== 'stale' && app !== 'historical_stale_head' && app !== 'wrong_candidate' && !app.startsWith('mismatched_');
+      if (isPublishedRec) {
+        publishedRef = pid;
+        publishedCandSha = cand;
+        continue;
+      }
+
+      const isValid = snapLive
+        && !p.revoked
+        && (st === 'verified' || st === 'pass' || st === 'passed' || st === 'ok')
+        && app !== 'stale' && app !== 'historical_stale_head' && app !== 'wrong_candidate' && !app.startsWith('mismatched_')
+        && matchesCand;
+      if (isValid) {
+        if (pid) verifiedProofIds.add(pid);
+        verifiedProofs.push({ proof_id: pid, status: 'verified', candidate_sha: cand, freshness: String(p.applicability || 'current'), provenance: `decapod.proof:${pid}` });
+      } else {
+        unresolvedChecks.push({ check_id: pid, label: String(p.kind || p.label || pid), status: st || 'unresolved', candidate_sha: cand, provenance: `decapod.proof:${pid}` });
+      }
+    }
+
+    let matchedTask = null;
+    if (sTask) {
+      for (const t of rawTasks) {
+        if (!t || t.id !== sTask) continue;
+        matchedTask = t;
+        if (t.verification_state !== 'verified' && verifiedProofs.length === 0) {
+          unresolvedChecks.push({ check_id: `task:${t.id}:verification`, label: `Task verification gate (${t.id})`, status: String(t.verification_state || 'unverified'), candidate_sha: selRev, provenance: `decapod.task:${t.id}` });
+        }
+      }
+    }
+
+    const tree = buildCrossHarnessCausalTree(raw.spans || [], {
+      sessionId: sId,
+      repoId: sRepo || repoId,
+      revisionSha: obsRev,
+      harness: sHarness,
+      provider: sProvider,
+      model: sModel,
+      adapterId: sAdapter,
+      costBasis: raw.cost_basis || 'unknown',
+      sessionStale,
+      verifiedProofIds,
+      allowVerifiedOutcome: bindingState === 'bound_verified' && revMatch !== 'mismatch' && snapLive,
+    });
+
+    const sourceGaps = Array.isArray(raw.source_gaps) ? [...raw.source_gaps] : [];
+    if (bindingState === 'unbound_external') sourceGaps.push({ code: 'unbound_external_session', severity: 'warning', summary: 'External session has no verified Decapod repo/task/revision binding.' });
+    if (revMatch === 'mismatch') sourceGaps.push({ code: 'revision_mismatch', severity: 'warning', summary: `Observed revision ${obsRev.slice(0, 12)} differs from selected revision ${selRev.slice(0, 12)}.` });
+    if (freshness === 'offline') sourceGaps.push({ code: 'source_offline', severity: 'warning', summary: 'External observation source is offline; cached spans are stale.' });
+    else if (freshness === 'stale') sourceGaps.push({ code: 'source_stale', severity: 'warning', summary: 'External observation source is stale.' });
+    if (tree.anomalies.deduplicated_spans > 0) sourceGaps.push({ code: 'duplicate_spans_deduplicated', severity: 'info', summary: `Deduplicated ${tree.anomalies.deduplicated_spans} duplicate span(s).`, span_ids: tree.anomalies.duplicate_span_ids });
+    if (tree.anomalies.orphaned_spans > 0) sourceGaps.push({ code: 'lost_or_orphaned_spans', severity: 'warning', summary: `${tree.anomalies.orphaned_spans} span(s) reference a missing parent span.`, span_ids: tree.anomalies.orphan_span_ids });
+    if (tree.anomalies.late_spans > 0) sourceGaps.push({ code: 'late_spans', severity: 'info', summary: `${tree.anomalies.late_spans} span(s) arrived out of chronological order.`, span_ids: tree.anomalies.late_span_ids });
+    if (tree.anomalies.cyclic_refs_broken > 0) sourceGaps.push({ code: 'cyclic_span_refs_broken', severity: 'warning', summary: `Broke ${tree.anomalies.cyclic_refs_broken} cyclic parent_span_id reference(s).`, span_ids: tree.anomalies.cyclic_span_ids });
+
+    let verStatus = 'unverified_activity_only';
+    let exactVerified = false;
+    let explanation = 'Execution activity observed; no canonical Decapod verification receipt binds this session to the exact eligible candidate.';
+    if (bindingState === 'unbound_external') {
+      authGaps.push({ code: 'no_decapod_candidate_binding', severity: 'warning', summary: 'Unbound external session never establishes Decapod verification or admission.' });
+    } else if (revMatch === 'mismatch') {
+      verStatus = 'stale_revision_mismatch';
+      authGaps.push({ code: 'candidate_revision_mismatch', severity: 'warning', summary: 'Observed session revision mismatches selected candidate revision.' });
+      explanation = 'Revision mismatch: historical trace cannot verify the active candidate.';
+    } else if (!snapLive) {
+      verStatus = 'unknown';
+      authGaps.push({ code: 'verification_authority_stale', severity: 'warning', summary: 'Decapod verification ledger is not live.' });
+    } else if (unresolvedChecks.length > 0) {
+      const hasFailed = unresolvedChecks.some((c) => c.status === 'fail' || c.status === 'failed' || c.status === 'error');
+      const hasOtherNonUnrun = unresolvedChecks.some((c) => c.status !== 'no_checks_run' && !String(c.check_id || '').startsWith('task:'));
+      if (hasFailed) {
+        verStatus = 'failed_checks';
+        explanation = 'Required Decapod verification checks failed; execution activity does not override failed checks.';
+      } else if (unrunChecks.length > 0 && !hasOtherNonUnrun) {
+        verStatus = 'no_checks_run';
+        explanation = 'Required Decapod verification checks have not been run; unrun checks remain unknown and never pass.';
+      } else {
+        verStatus = 'unresolved_checks';
+        explanation = 'Decapod verification checks remain unresolved; execution activity is not admission or completion.';
+      }
+      authGaps.push({ code: 'unresolved_decapod_checks', severity: 'warning', summary: `${unresolvedChecks.length} Decapod check(s) remain unresolved.` });
+    } else if (verifiedProofs.length > 0 && bindingState === 'bound_verified') {
+      verStatus = 'verified_exact_candidate';
+      exactVerified = true;
+      explanation = 'Independently verified by canonical Decapod proof for the exact eligible candidate.';
+    } else {
+      authGaps.push({ code: 'missing_canonical_proof', severity: 'info', summary: 'No canonical Decapod proof is linked yet.' });
+    }
+
+    // Build 4-column Outcome, Resource & Proof Projection (compact per-attempt + aggregate, suppressed cost_per_outcome).
+    const attemptMap = new Map();
+    let hasGreenCommand = false;
+    let hasCompaction = false;
+    let hasStalled = false;
+    let retryCount = 0;
+    const childHasDurSet = new Set();
+    const childHasTokSet = new Set();
+    const childHasCostSet = new Set();
+    for (const sp of tree.chronological) {
+      if (sp.parent_span_id) {
+        if (sp.duration_ms?.value !== null && sp.duration_ms?.value !== undefined) childHasDurSet.add(sp.parent_span_id);
+        if (sp.input_tokens?.value !== null || sp.output_tokens?.value !== null || sp.cache_read_tokens?.value !== null || sp.cache_write_tokens?.value !== null) childHasTokSet.add(sp.parent_span_id);
+        if (sp.cost_usd?.value !== null && sp.cost_usd?.value !== undefined) childHasCostSet.add(sp.parent_span_id);
+      }
+    }
+    for (const sp of tree.chronological) {
+      if (sp.late_arrival) {
+        lateCorrections.push({
+          ref_id: sp.span_id,
+          source: sp.adapter_id || sAdapter,
+          summary: sp.title,
+          recorded_at: sp.started_at || '',
+          effect: 'late_span_observed',
+        });
+      }
+      if (sp.kind === 'retry' || sp.status === 'retry') retryCount += 1;
+      if (sp.kind === 'context_compaction') hasCompaction = true;
+      if (sp.status === 'stalled' || sp.status === 'blocked') hasStalled = true;
+      if ((sp.kind === 'tool_call' || sp.kind === 'model_call' || sp.kind === 'child_run') && (sp.status === 'ok' || sp.status === 'pass' || sp.status === 'passed' || sp.status === 'completed')) {
+        hasGreenCommand = true;
+      }
+      const attNum = sp.attempt > 0 ? sp.attempt : 1;
+      let a = attemptMap.get(attNum);
+      if (!a) {
+        a = {
+          attempt: attNum, spanCount: 0, hasFailed: false, hasRetry: false, hasActive: false, hasCompleted: false, qualifiedVerify: false,
+          durSum: 0, durCnt: 0, durEst: false, inSum: 0, inCnt: 0, outSum: 0, outCnt: 0, crSum: 0, crCnt: 0, cwSum: 0, cwCnt: 0, tokEst: false,
+          costSum: 0, costCnt: 0, costEst: false,
+        };
+        attemptMap.set(attNum, a);
+      }
+      a.spanCount += 1;
+      if (sp.status === 'fail' || sp.status === 'failed' || sp.status === 'error') a.hasFailed = true;
+      else if (sp.status === 'retry' || sp.kind === 'retry') a.hasRetry = true;
+      else if (sp.status === 'running' || sp.status === 'active') a.hasActive = true;
+      else if (sp.status === 'ok' || sp.status === 'pass' || sp.status === 'passed' || sp.status === 'completed') a.hasCompleted = true;
+      if (sp.independently_verified) a.qualifiedVerify = true;
+      if (!childHasDurSet.has(sp.span_id) && sp.duration_ms?.value !== null && sp.duration_ms?.value !== undefined) {
+        a.durSum += sp.duration_ms.value; a.durCnt += 1; if (sp.duration_ms.status === 'estimated') a.durEst = true;
+      }
+      if (!childHasTokSet.has(sp.span_id)) {
+        if (sp.input_tokens?.value !== null && sp.input_tokens?.value !== undefined) { a.inSum += sp.input_tokens.value; a.inCnt += 1; if (sp.input_tokens.status === 'estimated') a.tokEst = true; }
+        if (sp.output_tokens?.value !== null && sp.output_tokens?.value !== undefined) { a.outSum += sp.output_tokens.value; a.outCnt += 1; if (sp.output_tokens.status === 'estimated') a.tokEst = true; }
+        if (sp.cache_read_tokens?.value !== null && sp.cache_read_tokens?.value !== undefined) { a.crSum += sp.cache_read_tokens.value; a.crCnt += 1; }
+        if (sp.cache_write_tokens?.value !== null && sp.cache_write_tokens?.value !== undefined) { a.cwSum += sp.cache_write_tokens.value; a.cwCnt += 1; }
+      }
+      if (!childHasCostSet.has(sp.span_id) && sp.cost_usd?.value !== null && sp.cost_usd?.value !== undefined) {
+        a.costSum += sp.cost_usd.value; a.costCnt += 1; if (sp.cost_usd.status === 'estimated' || sp.cost_basis === 'list_equivalent_estimate') a.costEst = true;
+      }
+    }
+
+    const sortedAttNums = Array.from(attemptMap.keys()).sort((x, y) => x - y);
+    let failedAttempts = 0;
+    let latestAttemptState = 'unknown';
+    const mkAttInt = (sum, cnt, est, unit, attNum) => (cnt === 0
+      ? { value: null, unit, status: 'unknown', denominator: `attempt ${attNum}`, provenance: 'not_observed' }
+      : { value: Math.round(sum), unit, status: sessionStale ? 'stale' : (est ? 'estimated' : 'observed'), denominator: `attempt ${attNum}`, provenance: sAdapter });
+
+    const attempts = sortedAttNums.map((attNum) => {
+      const a = attemptMap.get(attNum);
+      let state = 'unknown';
+      if (a.hasFailed) { state = 'failed'; failedAttempts += 1; }
+      else if (a.hasActive) state = 'active';
+      else if (a.hasRetry) state = 'retry';
+      else if (a.hasCompleted) state = 'completed';
+      latestAttemptState = state;
+      const costUsd = a.costCnt > 0
+        ? { value: Math.round(a.costSum * 100000) / 100000, unit: 'usd', status: sessionStale ? 'stale' : ((a.costEst || tree.usage.cost_basis === 'list_equivalent_estimate') ? 'estimated' : 'observed'), denominator: `attempt ${attNum}`, provenance: sAdapter }
+        : { value: null, unit: 'usd', status: 'unknown', denominator: `attempt ${attNum}`, provenance: 'not_observed' };
+      return {
+        attempt: attNum,
+        state,
+        span_count: a.spanCount,
+        duration_ms: mkAttInt(a.durSum, a.durCnt, a.durEst, 'ms', attNum),
+        input_tokens: mkAttInt(a.inSum, a.inCnt, a.tokEst, 'tokens', attNum),
+        output_tokens: mkAttInt(a.outSum, a.outCnt, a.tokEst, 'tokens', attNum),
+        cache_read_tokens: mkAttInt(a.crSum, a.crCnt, a.tokEst, 'tokens', attNum),
+        cache_write_tokens: mkAttInt(a.cwSum, a.cwCnt, a.tokEst, 'tokens', attNum),
+        cost_usd: costUsd,
+        qualified_outcome: Boolean(exactVerified && a.qualifiedVerify && !a.hasFailed),
+      };
+    });
+
+    const costClass = chNormalizeCostClass(tree.usage.cost_basis);
+    const qualifiedOutcomeCount = exactVerified ? 1 : 0;
+    const costPerOutcome = {
+      value: null,
+      unit: 'usd_per_outcome',
+      status: 'unknown',
+      denominator: qualifiedOutcomeCount,
+      denominator_status: 'unknown',
+      display_allowed: false,
+      suppression_reason: '',
+    };
+    if (qualifiedOutcomeCount === 0) {
+      costPerOutcome.suppression_reason = 'Denominator is unknown/zero: no independently qualified outcome exists for this candidate.';
+    } else if (tree.usage.cost_usd?.value === null || tree.usage.cost_usd?.value === undefined || tree.usage.cost_usd?.status === 'unknown') {
+      costPerOutcome.denominator_status = 'observed';
+      costPerOutcome.suppression_reason = 'Resource cost is unknown; unknown cost is never coerced to zero.';
+    } else if (costClass === 'included_subscription' || costClass === 'local' || costClass === 'unknown') {
+      costPerOutcome.denominator_status = 'observed';
+      costPerOutcome.suppression_reason = `Cost class ${costClass} does not represent metered per-outcome spend.`;
+    } else {
+      costPerOutcome.value = Math.round((tree.usage.cost_usd.value / qualifiedOutcomeCount) * 100000) / 100000;
+      costPerOutcome.status = tree.usage.cost_usd.status;
+      costPerOutcome.denominator_status = 'observed';
+      costPerOutcome.display_allowed = true;
+    }
+
+    const requestedState = matchedTask ? String(matchedTask.status || 'requested').toLowerCase() : (sTask && bindingState !== 'unbound_external' ? 'requested' : 'untracked_external');
+    const acceptedState = matchedTask ? 'accepted' : (sTask && bindingState !== 'unbound_external' ? 'unknown' : 'unaccepted');
+    const completionStatus = exactVerified
+      ? 'qualified'
+      : ((hasGreenCommand && unresolvedChecks.length > 0 && verStatus === 'unresolved_checks') ? 'unqualified_green_activity_unmet_predicate' : verStatus);
+
+    const pubOutcome = {
+      status: (!snapLive || bindingState === 'unbound_external') ? 'unknown' : ((exactVerified && publishedRef) ? 'published' : 'unpublished'),
+      published: Boolean(snapLive && bindingState !== 'unbound_external' && exactVerified && publishedRef),
+      published_ref: (exactVerified && publishedRef) ? publishedRef : '',
+      candidate_sha: (exactVerified && publishedCandSha) ? publishedCandSha : selRev,
+      explanation: (!snapLive || bindingState === 'unbound_external')
+        ? 'Publication status is unknown because the session is unbound or the Decapod snapshot is not live.'
+        : ((exactVerified && publishedRef)
+          ? 'Published outcome bound to independently qualified exact candidate revision.'
+          : 'Candidate has no canonical publication receipt bound to the exact revision.'),
+    };
+
+    const activityState = tree.chronological.length === 0 ? 'no_activity_observed' : (sessionStale ? 'stale_observation' : (hasStalled ? 'stalled' : (retryCount > 0 ? 'retries_observed' : (hasCompaction ? 'compaction_observed' : 'spans_completed'))));
+
+    const outcomeProjection = {
+      requested_accepted_observed_work: {
+        requested_state: requestedState,
+        accepted_state: acceptedState,
+        observed_activity_state: activityState,
+        attempt_state: latestAttemptState,
+        compaction_observed: hasCompaction,
+        stalled_observed: hasStalled,
+        late_correction_observed: lateCorrections.length > 0,
+        late_corrections: lateCorrections,
+        authority_note: 'Activity and authorization are distinct from independent proof; read-only external observations never authorize work.',
+      },
+      actual_resource_consumption: {
+        elapsed_ms: tree.usage.duration_ms,
+        input_tokens: tree.usage.input_tokens,
+        output_tokens: tree.usage.output_tokens,
+        cache_read_tokens: tree.usage.cache_read_tokens,
+        cache_write_tokens: tree.usage.cache_write_tokens,
+        cost_usd: tree.usage.cost_usd,
+        cost_class: costClass,
+        cost_disclosure: tree.usage.cost_disclosure,
+        attempts,
+        aggregate: {
+          total_attempts: attempts.length,
+          failed_attempts: failedAttempts,
+          retry_count: retryCount,
+          deduplicated_spans: tree.anomalies.deduplicated_spans,
+          double_counting_prevented: true,
+        },
+        cost_per_outcome: costPerOutcome,
+      },
+      independently_qualified_completion: {
+        status: completionStatus,
+        qualified: exactVerified,
+        eligible_candidate_sha: selRev,
+        exact_revision_bound: bindingState === 'bound_verified' && revMatch === 'exact',
+        unrun_checks: unrunChecks,
+        unresolved_predicates: unresolvedChecks,
+        unrelated_receipts: unrelatedReceipts,
+        verified_proofs: verifiedProofs,
+        late_corrections: lateCorrections,
+        explanation,
+      },
+      published_outcome: pubOutcome,
+    };
+
+    if (harnessFilter && harnessFilter !== 'all' && sHarness !== harnessFilter) continue;
+    if (providerFilter && sProvider.toLowerCase() !== providerFilter) continue;
+    if (modelFilter && !sModel.toLowerCase().includes(modelFilter)) continue;
+
+    const totalSpans = tree.chronological.length;
+    const sliceStart = Math.min(boundedOffset, totalSpans);
+    const sliceEnd = Math.min(totalSpans, sliceStart + boundedLimit);
+    const sessionObj = {
+      session_id: sId,
+      stable_ref: buildRedactedStableRef({ repoId: sRepo || repoId, sessionId: sId, revisionSha: obsRev }),
+      harness: sHarness,
+      adapter_id: sAdapter,
+      adapter_kind: String(raw.adapter_kind || 'pincher_observation'),
+      provider: sProvider,
+      model: sModel,
+      repo_id: sRepo,
+      task_id: sTask,
+      observed_revision: obsRev,
+      selected_revision: selRev,
+      revision_match: revMatch,
+      binding_state: bindingState,
+      freshness,
+      authority_boundary: 'read_only_observation_never_authorizes_work',
+      started_at: String(raw.started_at || ''),
+      updated_at: String(raw.updated_at || ''),
+      usage: tree.usage,
+      verification: {
+        activity_status: activityState,
+        decapod_verification_status: verStatus,
+        eligible_candidate_sha: selRev,
+        exact_candidate_verified: exactVerified,
+        activity_never_proves_completion: true,
+        unresolved_checks: unresolvedChecks,
+        verified_proofs: verifiedProofs,
+        authority_evidence_gaps: authGaps,
+        explanation,
+      },
+      outcome_projection: outcomeProjection,
+      source_gaps: sourceGaps,
+      span_total: totalSpans,
+      deduplicated_spans: tree.anomalies.deduplicated_spans,
+      orphaned_spans: tree.anomalies.orphaned_spans,
+      late_spans: tree.anomalies.late_spans,
+      cyclic_refs_broken: tree.anomalies.cyclic_refs_broken,
+      secrets_redacted: tree.anomalies.secrets_redacted + (raw.raw_conversation ? 1 : 0) + (raw.hidden_reasoning ? 1 : 0),
+      window: {
+        offset: sliceStart,
+        limit: boundedLimit,
+        returned: sliceEnd - sliceStart,
+        total: totalSpans,
+        has_more: sliceEnd < totalSpans,
+        virtualized_recommended: totalSpans > 100,
+      },
+      spans: tree.chronological.slice(sliceStart, sliceEnd),
+      waterfall_spans: tree.waterfall.slice(sliceStart, sliceEnd),
+      _all_chronological: tree.chronological,
+      _all_waterfall: tree.waterfall,
+    };
+
+    if (queryFilter) {
+      const hay = `${sId} ${sHarness} ${sProvider} ${sModel} ${sRepo} ${sTask} ${obsRev} ${bindingState} ${verStatus}`.toLowerCase();
+      if (!hay.includes(queryFilter) && !tree.chronological.slice(0, 200).some((sp) => `${sp.title} ${sp.kind} ${sp.tool_name} ${sp.span_id}`.toLowerCase().includes(queryFilter))) {
+        continue;
+      }
+    }
+    projected.push(sessionObj);
+  }
+
+  return {
+    schema: CROSS_HARNESS_INSPECTION_SCHEMA,
+    read_only: true,
+    opt_in_enabled: Boolean(optIn),
+    opt_in_required: true,
+    authorization_scope: authMode === 'hosted' ? 'hosted_authorized' : 'local_readonly',
+    access_restricted: false,
+    readonly_guard: CROSS_HARNESS_READONLY_GUARD,
+    repository: String(repoId || ''),
+    selected_revision: selRev,
+    source_gaps: topSourceGaps,
+    authority_evidence_gaps: topAuthGaps,
+    total_sessions: projected.length,
+    sessions: projected,
+  };
+}
+
+export function buildSynthetic25kCrossHarnessFixture({
+  eventCount = 25000,
+  repoId = 'DecapodLabs/darkmatter',
+  headSha = 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa',
+  otherSha = 'bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb',
+} = {}) {
+  const count = Math.max(100, Math.floor(Number(eventCount) || 25000));
+  const spans25k = new Array(count);
+  for (let i = 0; i < count; i++) {
+    const isRoot = i % 10 === 0;
+    const kind = isRoot ? 'model_call' : (i % 10 === 4 ? 'retry' : (i % 10 === 7 ? 'context_compaction' : (i % 10 === 9 ? 'handoff' : 'tool_call')));
+    spans25k[i] = {
+      span_id: `sp_25k_${String(i).padStart(5, '0')}`,
+      parent_span_id: isRoot ? '' : `sp_25k_${String(Math.floor(i / 10) * 10).padStart(5, '0')}`,
+      kind,
+      title: `Execution step ${i} (${kind})`,
+      started_at: new Date(Date.UTC(2026, 11, 23, 10, 0, 0) + i * 250).toISOString(),
+      seq: i + 1,
+      status: kind === 'retry' ? 'retry' : 'ok',
+      duration_ms: 45,
+      duration_quality: 'observed',
+      input_tokens: isRoot ? 320 : 120,
+      output_tokens: isRoot ? 64 : 24,
+      token_quality: 'observed',
+      cost_basis: 'included_subscription',
+    };
+  }
+  return {
+    repoId,
+    headSha,
+    proofs: [
+      { id: 'proof_25k_pending', target_ref: 'T-130-scale', kind: 'decapod.validate', status: 'pending', applicability: 'pending', candidate_sha: headSha },
+      { id: 'proof_codex_exact', target_ref: 'T-130-codex', kind: 'decapod.validate', status: 'verified', applicability: 'current_verified', candidate_sha: headSha },
+    ],
+    sessions: [
+      {
+        session_id: 'sess_claude_25k',
+        harness: 'claude-code',
+        adapter_id: 'pincher.observation.v1',
+        adapter_kind: 'pincher_observation',
+        provider: 'anthropic',
+        model: 'claude-sonnet-4-6',
+        repo_id: repoId,
+        task_id: 'T-130-scale',
+        observed_revision: headSha,
+        freshness: 'observed',
+        cost_basis: 'included_subscription',
+        external_only: true,
+        spans: spans25k,
+      },
+      {
+        session_id: 'sess_codex_verified',
+        harness: 'codex',
+        adapter_id: 'amnion.projection.v1',
+        adapter_kind: 'amnion_projection',
+        provider: 'openai',
+        model: 'gpt-5.4',
+        repo_id: repoId,
+        task_id: 'T-130-codex',
+        observed_revision: headSha,
+        freshness: 'observed',
+        cost_basis: 'metered_api',
+        spans: [
+          { span_id: 'cx_r1', kind: 'model_call', title: 'Audit patch', started_at: '2026-12-23T10:00:00Z', seq: 1, duration_ms: 1400, duration_quality: 'observed', input_tokens: 4800, output_tokens: 620, cache_read_tokens: 2100, token_quality: 'observed', cost_usd: 0.019, cost_quality: 'observed', cost_basis: 'metered_api' },
+          { span_id: 'cx_v1', parent_span_id: 'cx_r1', kind: 'verified_outcome', title: 'Decapod validate proof', started_at: '2026-12-23T10:01:00Z', seq: 2, duration_ms: 3200, duration_quality: 'observed', proof_ref: 'proof_codex_exact' },
+        ],
+      },
+      {
+        session_id: 'sess_mismatch_rev',
+        harness: 'codex',
+        adapter_id: 'pincher.observation.v1',
+        provider: 'openai',
+        model: 'gpt-5.4',
+        repo_id: repoId,
+        task_id: 'T-130-codex',
+        observed_revision: otherSha,
+        freshness: 'observed',
+        external_only: true,
+        cost_basis: 'unknown',
+        spans: [{ span_id: 'mm_1', kind: 'tool_call', title: 'Stale branch test', started_at: '2026-12-23T09:00:00Z', seq: 1 }],
+      },
+    ],
+  };
+}
+
 export function mountDarkmatter(container, options = {}) {
   if (!container) {
     throw new Error('Darkmatter.mount requires a target container element');
@@ -2731,6 +4977,7 @@ export function mountDarkmatter(container, options = {}) {
     reducedMotion: resolveInitialReducedMotion(options.reducedMotion, win),
     repositories: Array.isArray(options.repositories) ? options.repositories.slice() : [],
     horizon: options.horizon || null,
+    discovery: normalizeDiscoveryReport(options.discovery || options.horizon?.discovery || null),
     selectedRepoId: options.selectedRepoId || (Array.isArray(options.repositories) && options.repositories[0] ? options.repositories[0].id : ''),
     lens: resolvedInitialLens,
     zoomLevel: typeof options.initialZoomLevel === 'number' ? options.initialZoomLevel : 1,
@@ -2828,7 +5075,21 @@ export function mountDarkmatter(container, options = {}) {
     explorerSelectedOutcome: '',
     explorerEpoch: 0,
     explorerAbortCtrl: null,
-    workView: 'board',
+    workView: ['board', 'list', 'execution'].includes(options.initialWorkView) ? options.initialWorkView : 'board',
+    crossHarnessOptIn: Boolean(options.crossHarnessOptIn),
+    crossHarnessMode: options.initialCrossHarnessMode === 'chronological' ? 'chronological' : 'waterfall',
+    crossHarnessSessionId: '',
+    crossHarnessHarnessFilter: 'all',
+    crossHarnessSearch: '',
+    crossHarnessWindowOffset: 0,
+    crossHarnessSelectedSpanId: '',
+    crossHarnessCollapsedParents: new Set(),
+    crossHarnessExpandedSpans: new Set(),
+    crossHarnessCopiedRef: '',
+    crossHarnessPriorSelection: null,
+    crossHarnessRemoteData: null,
+    crossHarnessLoading: false,
+    crossHarnessError: '',
     topologyView: 'map',
     atlasData: options.atlas || null,
     atlasScope: normalizeAtlasScope(options.initialAtlasScope || 'repository'),
@@ -2958,6 +5219,13 @@ export function mountDarkmatter(container, options = {}) {
   let inspectorInvoker = null;
   let horizonAssemblyOrigin = null;
   let assemblyRequestEpoch = 0;
+
+  const glidingPills = createGlidingPillController({ win, reducedMotion: () => state.reducedMotion });
+  const affectiveSurfaces = installAffectiveSurfaceDelegation(root, { win, reducedMotion: () => state.reducedMotion });
+  const manifoldPulse = createKineticPulseController({ win, reducedMotion: () => state.reducedMotion, durationMs: 1350 });
+  let lastManifoldPulseKey = '';
+  let lastInspectorRevealKey = '';
+  let inspectorRevealCtrl = null;
 
   function amnionAvailableForSource() {
     const source = state.snapshot.source;
@@ -4106,6 +6374,8 @@ export function mountDarkmatter(container, options = {}) {
       || observationRenderKey({ repositories: state.repositories }) !== observationRenderKey({ repositories: horizon.repositories });
     state.horizon = horizon;
     state.repositories = horizon.repositories.slice();
+    const nextDisc = normalizeDiscoveryReport(horizon.discovery);
+    if (nextDisc) state.discovery = nextDisc;
     return changed;
   }
 
@@ -4194,7 +6464,7 @@ export function mountDarkmatter(container, options = {}) {
   async function readSnapshot(targetRepo, epoch, signal, request) {
     let pendingHorizon = null;
     try {
-      if (typeof options.fetchHorizon === 'function' && (state.zoomLevel === 0 || !state.horizon || state.snapshot.source.local_state === 'no_repositories')) {
+      if (typeof options.fetchHorizon === 'function' && (state.zoomLevel === 0 || !state.horizon || LOCAL_SETUP_TITLES.has(state.snapshot.source.local_state))) {
         try {
           const hz = await options.fetchHorizon({ signal });
           if (!state.unmounted && epoch === state.requestEpoch && hz && Array.isArray(hz.repositories)) {
@@ -4931,7 +7201,12 @@ export function mountDarkmatter(container, options = {}) {
 
 
     const left = createEl(doc, 'div', 'dm-topbar-left');
-    left.appendChild(createEl(doc, 'span', 'dm-brand-mark', 'DM'));
+    const brandMark = createEl(doc, 'span', 'dm-brand-mark');
+    brandMark.setAttribute('aria-hidden', 'true');
+    const brandGlyph = createEl(doc, 'span', 'brand-glyph');
+    brandGlyph.setAttribute('aria-hidden', 'true');
+    brandMark.appendChild(brandGlyph);
+    left.appendChild(brandMark);
     left.appendChild(createEl(doc, 'span', 'dm-slash-sep', '/'));
 
     const select = createEl(doc, 'select', 'dm-repo-select');
@@ -4984,6 +7259,7 @@ export function mountDarkmatter(container, options = {}) {
 
     const nav = createEl(doc, 'nav', 'dm-lens-tabs');
     nav.setAttribute('aria-label', 'Darkmatter lenses');
+    let activeLensBtn = null;
     for (const l of LENSES) {
       const isActive = !onHorizon && state.lens === l.id;
       const btn = createEl(doc, 'button', 'dm-lens-tab' + (isActive ? ' dm-lens-tab--active' : ''), l.label);
@@ -4999,6 +7275,12 @@ export function mountDarkmatter(container, options = {}) {
         }
       });
       nav.appendChild(btn);
+      if (isActive) activeLensBtn = btn;
+    }
+    if (typeof win?.requestAnimationFrame === 'function') {
+      win.requestAnimationFrame(() => glidingPills.sync(nav, activeLensBtn, { scopeKey: 'dm-lens-tabs', doc }));
+    } else {
+      glidingPills.sync(nav, activeLensBtn, { scopeKey: 'dm-lens-tabs', doc, immediate: true });
     }
     bar.appendChild(nav);
 
@@ -5092,12 +7374,12 @@ export function mountDarkmatter(container, options = {}) {
       proBtn.setAttribute('data-action', 'cloud-connect');
       proBtn.setAttribute('aria-expanded', String(state.cloudModalOpen));
       proBtn.title = state.cloudFleetActive
-        ? 'Connected to Decapod Cloud Team Fleet (Supabase)'
-        : 'Upgrade to Darkmatter Pro to observe your entire team fleet via Decapod Cloud';
+        ? 'Connected to Darkmatter Pro shared workspace'
+        : 'Upgrade to Darkmatter Pro for shared governed repository knowledge and authorized organizational visibility';
       if (state.cloudFleetActive) {
         proBtn.appendChild(createEl(doc, 'span', 'dm-status-dot dm-status-dot--emerald'));
       }
-      proBtn.appendChild(createEl(doc, 'span', '', state.cloudFleetActive ? 'Pro · Fleet' : 'Go Pro'));
+      proBtn.appendChild(createEl(doc, 'span', '', state.cloudFleetActive ? 'Darkmatter Pro · Connected' : 'Darkmatter Pro'));
       proBtn.addEventListener('click', () => {
         state.cloudModalOpen = true;
         state.cmdkOpen = false;
@@ -5137,6 +7419,29 @@ export function mountDarkmatter(container, options = {}) {
     });
   }
 
+  function activeDiscoveryReport() {
+    return state.snapshot?.source?.discovery || state.discovery || null;
+  }
+
+  function resolveChooseProjectFolderHandler() {
+    if (typeof options.onChooseProjectFolder === 'function') {
+      return () => options.onChooseProjectFolder();
+    }
+    const post = win?.webkit?.messageHandlers?.chooseProjectFolder?.postMessage;
+    if (typeof post === 'function') {
+      return () => post.call(win.webkit.messageHandlers.chooseProjectFolder, null);
+    }
+    return null;
+  }
+
+  function inferDiscoveryStatus(src, discovery) {
+    if (discovery && discovery.status) return discovery.status;
+    if (src.local_state === 'directory_missing') return 'missing_root';
+    if (src.local_state === 'directory_unavailable' || src.local_state === 'directory_required') return 'unreadable_root';
+    if (src.local_state === 'no_repositories') return 'empty';
+    return '';
+  }
+
   function showLocalSetup() {
     return state.mode === 'local' && !state.snapshot.source.replayed && LOCAL_SETUP_TITLES.has(state.snapshot.source.local_state) &&
       (state.lens !== 'manifold' || !state.manifoldData);
@@ -5144,30 +7449,144 @@ export function mountDarkmatter(container, options = {}) {
 
   function renderLocalSetup(workspaceNode) {
     const src = state.snapshot.source;
+    const discovery = activeDiscoveryReport();
+    const discStatus = inferDiscoveryStatus(src, discovery);
+    const statusMeta = DISCOVERY_STATUS_META.get(discStatus) || null;
     const scroll = createEl(doc, 'div', 'dm-scroll-view');
-    const panel = renderEmpty(LOCAL_SETUP_TITLES.get(src.local_state), src.notice);
+    const detail = (discovery && discovery.summary) || src.notice;
+    const panel = renderEmpty(LOCAL_SETUP_TITLES.get(src.local_state), detail, statusMeta
+      ? { kind: statusMeta.kind, badgeLabel: statusMeta.badge }
+      : {});
     panel.setAttribute('role', 'region');
     panel.setAttribute('aria-label', 'Local repository setup');
-    const options = createEl(doc, 'div', 'dm-local-setup');
-    if (src.local_state === 'no_local_store') {
-      options.appendChild(createEl(doc, 'span', '', 'Accepted Git history is available in Manifold after the first commit.'));
-    } else if (src.local_state === 'configured_source_unavailable') {
-      options.appendChild(createEl(doc, 'span', '', 'Use the checkout’s configured backend to inspect its governance records.'));
+    if (discStatus) panel.setAttribute('data-discovery-status', discStatus);
+    const setupOpts = createEl(doc, 'div', 'dm-local-setup');
+
+    if (discovery && discovery.scanned_paths.length > 0) {
+      const scannedRow = createEl(doc, 'div', 'dm-discovery-scanned');
+      scannedRow.setAttribute('data-discovery-scanned', 'true');
+      scannedRow.appendChild(createEl(doc, 'span', '', 'Scanned: '));
+      scannedRow.appendChild(createEl(doc, 'code', 'dm-mono-id', discovery.scanned_paths.join(', ')));
+      setupOpts.appendChild(scannedRow);
     }
-    options.appendChild(createEl(doc, 'span', '', 'To select a checkout outside discovery, launch Darkmatter with its directory.'));
-    options.appendChild(createEl(doc, 'code', 'dm-mono-id', 'darkmatter --repo "/path/to/project"'));
-    options.appendChild(createEl(doc, 'span', '', 'To explore sample data, launch the offline fixture.'));
-    options.appendChild(createEl(doc, 'code', 'dm-mono-id', 'darkmatter --fixture'));
+
+    if (discovery && discovery.issues.length > 0) {
+      const issueList = createEl(doc, 'ul', 'dm-discovery-issues');
+      issueList.setAttribute('data-discovery-issues', 'true');
+      for (const issue of discovery.issues) {
+        const li = createEl(doc, 'li', '', issue.message || issue.path || issue.code);
+        li.setAttribute('data-discovery-issue-code', issue.code);
+        issueList.appendChild(li);
+      }
+      setupOpts.appendChild(issueList);
+    }
+
+    if (src.local_state === 'no_local_store') {
+      setupOpts.appendChild(createEl(doc, 'span', '', 'Accepted Git history is available in Manifold after the first commit.'));
+    } else if (src.local_state === 'configured_source_unavailable') {
+      setupOpts.appendChild(createEl(doc, 'span', '', 'Use the checkout’s configured backend to inspect its governance records.'));
+    }
+
+    const chooseFolder = resolveChooseProjectFolderHandler();
+    const actionRow = createEl(doc, 'div', 'dm-discovery-actions');
+    if (chooseFolder) {
+      const chooseBtn = createEl(doc, 'button', 'dm-btn dm-btn--primary', 'Choose folder');
+      chooseBtn.type = 'button';
+      chooseBtn.setAttribute('data-action', 'choose-project-folder');
+      chooseBtn.addEventListener('click', () => chooseFolder());
+      actionRow.appendChild(chooseBtn);
+    }
     const retry = createEl(doc, 'button', 'dm-btn', 'Check again');
     retry.type = 'button';
     retry.addEventListener('click', () => {
       refresh({ force: true });
       if (state.lens === 'manifold') refreshManifold();
     });
-    options.appendChild(retry);
-    panel.appendChild(options);
+    actionRow.appendChild(retry);
+    setupOpts.appendChild(actionRow);
+
+    setupOpts.appendChild(createEl(
+      doc,
+      'span',
+      '',
+      chooseFolder
+        ? 'Choose folder to scan a different project directory, or select a checkout explicitly with --repo (read-only; nothing is initialized or uploaded).'
+        : 'Choose folder in the Darkmatter Mac app (Darkmatter -> Choose Project Folder...), or launch Darkmatter with an explicit --repo directory (read-only; nothing is initialized or uploaded).',
+    ));
+    const explicitRepoCmd = discovery?.recovery?.explicit_repo_cmd || 'darkmatter --repo "/path/to/project"';
+    setupOpts.appendChild(createMachinedCopyBar({
+      doc,
+      win,
+      text: explicitRepoCmd,
+      kind: 'command',
+      codeClass: 'dm-mono-id',
+      ariaLabel: `Copy command: ${explicitRepoCmd}`,
+    }));
+    setupOpts.appendChild(createEl(doc, 'span', '', 'To explore sample data, launch the offline fixture.'));
+    setupOpts.appendChild(createMachinedCopyBar({
+      doc,
+      win,
+      text: 'darkmatter --fixture',
+      kind: 'command',
+      codeClass: 'dm-mono-id',
+      ariaLabel: 'Copy command: darkmatter --fixture',
+    }));
+    panel.appendChild(setupOpts);
     scroll.appendChild(panel);
     workspaceNode.appendChild(scroll);
+  }
+
+  function renderPartialDiscoveryBanner() {
+    if (state.mode !== 'local' || state.snapshot.source.replayed) return null;
+    const discovery = activeDiscoveryReport();
+    if (!discovery || discovery.status !== 'partial_error' || discovery.issues.length === 0) return null;
+    const banner = createEl(doc, 'section', 'dm-discovery-notice');
+    banner.setAttribute('role', 'status');
+    banner.setAttribute('aria-label', 'Partial project discovery warning');
+    banner.setAttribute('data-discovery-status', 'partial_error');
+
+    const head = createEl(doc, 'div', 'dm-discovery-notice-head');
+    head.appendChild(createEl(doc, 'span', 'dm-badge dm-badge--amber', 'Partial discovery'));
+    head.appendChild(createEl(
+      doc,
+      'span',
+      'dm-discovery-notice-summary',
+      discovery.summary || `Discovered ${discovery.discovered_count} readable projects while skipping ${discovery.issue_count} unreadable or broken entries.`,
+    ));
+    const chooseFolder = resolveChooseProjectFolderHandler();
+    if (chooseFolder) {
+      const chooseBtn = createEl(doc, 'button', 'dm-btn', 'Choose folder');
+      chooseBtn.type = 'button';
+      chooseBtn.setAttribute('data-action', 'choose-project-folder');
+      chooseBtn.addEventListener('click', () => chooseFolder());
+      head.appendChild(chooseBtn);
+    }
+    banner.appendChild(head);
+
+    if (discovery.scanned_paths.length > 0) {
+      const scannedRow = createEl(doc, 'div', 'dm-discovery-scanned');
+      scannedRow.setAttribute('data-discovery-scanned', 'true');
+      scannedRow.appendChild(createEl(doc, 'span', '', 'Scanned: '));
+      scannedRow.appendChild(createEl(doc, 'code', 'dm-mono-id', discovery.scanned_paths.join(', ')));
+      banner.appendChild(scannedRow);
+    }
+
+    const list = createEl(doc, 'ul', 'dm-discovery-issues');
+    list.setAttribute('data-discovery-issues', 'true');
+    for (const issue of discovery.issues) {
+      const li = createEl(doc, 'li', '', issue.message || issue.path || issue.code);
+      li.setAttribute('data-discovery-issue-code', issue.code);
+      list.appendChild(li);
+    }
+    banner.appendChild(list);
+
+    banner.appendChild(createEl(
+      doc,
+      'div',
+      'dm-discovery-recover',
+      'Readable projects remain available. Choose folder or open an explicit checkout with darkmatter --repo "/path/to/project" (read-only; nothing is initialized or uploaded).',
+    ));
+    return banner;
   }
 
   function renderSeatRequiredState(parent) {
@@ -9769,8 +12188,515 @@ export function mountDarkmatter(container, options = {}) {
     workspaceNode.appendChild(scroll);
   }
 
+  function renderCrossHarnessWorkExecution(workspaceNode, snap) {
+    const rawSessions = Array.isArray(options.crossHarnessSessions)
+      ? options.crossHarnessSessions
+      : (Array.isArray(state.crossHarnessRemoteData?.sessions) ? state.crossHarnessRemoteData.sessions : []);
+
+    const proj = projectCrossHarnessExecution({
+      sessions: rawSessions,
+      proofs: snap.proofs || [],
+      tasks: snap.tasks || [],
+      selectedRevision: snap.source?.head_sha || snap.cockpit_overview?.observation?.head_sha || '',
+      repoId: state.selectedRepoId || snap.source?.repository || '',
+      optIn: state.crossHarnessOptIn,
+      snapshotFreshness: snap.source?.freshness || 'unknown',
+      auth: options.crossHarnessAuth || options.workInspectionAuth || (state.remoteAuthError ? { mode: 'hosted', authorized: false, revoked: true } : { mode: 'local', authorized: true }),
+      filters: {
+        harness: state.crossHarnessHarnessFilter,
+        q: state.crossHarnessSearch,
+      },
+      windowOffset: 0,
+      windowLimit: 60,
+    });
+
+    const shell = createEl(doc, 'section', 'dm-ch-work-shell');
+    shell.setAttribute('data-cross-harness-work', 'true');
+    shell.setAttribute('data-read-only', 'true');
+    shell.setAttribute('data-authority-boundary', 'read_only_observation_never_authorizes_work');
+    shell.setAttribute('aria-label', 'Cross-harness execution inspection');
+
+    const ctrlBar = createEl(doc, 'div', 'dm-subbar dm-ch-ctrl-bar');
+    const leftGrp = createEl(doc, 'div', 'dm-subbar-group');
+
+    const optBtn = createEl(doc, 'button', 'dm-pill-btn' + (state.crossHarnessOptIn ? ' dm-pill-btn--active' : ''), state.crossHarnessOptIn ? 'Opt-In Host Observation: On' : 'Opt-In Host Observation: Off');
+    optBtn.type = 'button';
+    optBtn.setAttribute('data-ch-opt-in-toggle', 'true');
+    optBtn.setAttribute('aria-pressed', String(state.crossHarnessOptIn));
+    optBtn.addEventListener('click', () => {
+      state.crossHarnessOptIn = !state.crossHarnessOptIn;
+      state.crossHarnessWindowOffset = 0;
+      if (state.crossHarnessOptIn && typeof options.fetchCrossHarnessSessions === 'function') {
+        Promise.resolve(options.fetchCrossHarnessSessions({
+          repoId: state.selectedRepoId || '',
+          rev: snap.source?.head_sha || '',
+          optIn: true,
+        })).then((res) => {
+          if (!state.unmounted && res && Array.isArray(res.sessions)) {
+            state.crossHarnessRemoteData = res;
+            renderWorkspaceOnly();
+          }
+        }).catch(() => {});
+      }
+      renderWorkspaceOnly();
+    });
+    leftGrp.appendChild(optBtn);
+
+    const searchInput = createEl(doc, 'input', 'dm-input dm-ch-search');
+    searchInput.type = 'search';
+    searchInput.placeholder = 'Search sessions, tools, spans (/ to jump)';
+    searchInput.value = state.crossHarnessSearch;
+    searchInput.setAttribute('aria-label', 'Filter cross-harness sessions and spans');
+    searchInput.setAttribute('data-ch-filter-input', 'true');
+    searchInput.addEventListener('input', (e) => {
+      state.crossHarnessSearch = e.target.value;
+      state.crossHarnessWindowOffset = 0;
+      renderWorkspaceOnly();
+    });
+    leftGrp.appendChild(searchInput);
+
+    for (const hName of ['all', 'claude-code', 'codex', 'antigravity', 'pincher']) {
+      const hBtn = createEl(doc, 'button', 'dm-pill-btn' + (state.crossHarnessHarnessFilter === hName ? ' dm-pill-btn--active' : ''), hName === 'all' ? 'All Harnesses' : hName);
+      hBtn.type = 'button';
+      hBtn.setAttribute('data-ch-harness-filter', hName);
+      hBtn.addEventListener('click', () => {
+        state.crossHarnessHarnessFilter = hName;
+        state.crossHarnessWindowOffset = 0;
+        renderWorkspaceOnly();
+      });
+      leftGrp.appendChild(hBtn);
+    }
+    ctrlBar.appendChild(leftGrp);
+
+    const rightGrp = createEl(doc, 'div', 'dm-subbar-group');
+    for (const m of [{ id: 'chronological', lbl: 'Chronological' }, { id: 'waterfall', lbl: 'Causal Waterfall' }]) {
+      const mb = createEl(doc, 'button', 'dm-btn' + (state.crossHarnessMode === m.id ? ' dm-btn--active' : ''), m.lbl);
+      mb.type = 'button';
+      mb.setAttribute('data-ch-mode', m.id);
+      mb.addEventListener('click', () => {
+        state.crossHarnessMode = m.id;
+        state.crossHarnessWindowOffset = 0;
+        renderWorkspaceOnly();
+      });
+      rightGrp.appendChild(mb);
+    }
+
+    const copyRefBar = createMachinedCopyBar({
+      doc,
+      win,
+      text: '',
+      displayText: 'Redacted Ref',
+      kind: 'receipt',
+      compact: true,
+      buttonLabel: 'Copy Redacted Ref (c)',
+      copiedLabel: 'Copied',
+      buttonAttrs: { 'data-ch-copy-ref': 'true' },
+      ariaLabel: 'Copy redacted cross-harness session reference',
+    });
+    rightGrp.appendChild(copyRefBar);
+
+    const returnBtn = createEl(doc, 'button', 'dm-btn dm-btn--subtle', 'Return Selection (Esc)');
+    returnBtn.type = 'button';
+    returnBtn.setAttribute('data-ch-return-selection', 'true');
+    const handleReturnSelection = () => {
+      const prior = state.crossHarnessPriorSelection;
+      if (prior) {
+        state.workView = prior.workView || 'board';
+        state.selectedTaskId = prior.selectedTaskId || null;
+        state.workVerifyFilter = prior.workVerifyFilter || 'all';
+        state.search = prior.search || '';
+      } else {
+        state.workView = 'board';
+      }
+      renderWorkspaceOnly();
+    };
+    returnBtn.addEventListener('click', handleReturnSelection);
+    rightGrp.appendChild(returnBtn);
+    ctrlBar.appendChild(rightGrp);
+    shell.appendChild(ctrlBar);
+
+    if (proj.access_restricted) {
+      const denied = createEl(doc, 'div', 'dm-work-inspection-notice dm-work-inspection-notice--warn', proj.access_notice);
+      denied.setAttribute('data-ch-restricted', 'true');
+      shell.appendChild(denied);
+      workspaceNode.appendChild(shell);
+      return;
+    }
+
+    const sessions = proj.sessions || [];
+    if (sessions.length === 0) {
+      const emptyWrap = createEl(doc, 'div', 'dm-scroll-view');
+      emptyWrap.appendChild(renderEmpty(
+        state.crossHarnessOptIn ? 'No authorized cross-harness sessions match current filter' : 'External host harness observation is opt-in',
+        state.crossHarnessOptIn
+          ? 'Select another harness or clear filters. External observations never authorize work.'
+          : 'Enable Opt-In Host Observation above to inspect supported local Pincher/Amnion session projections without an always-on collector.',
+      ));
+      shell.appendChild(emptyWrap);
+      workspaceNode.appendChild(shell);
+      return;
+    }
+
+    let active = sessions.find((s) => s.session_id === state.crossHarnessSessionId) || sessions[0];
+    state.crossHarnessSessionId = active.session_id;
+    if (copyRefBar?.dlCopyBar) {
+      copyRefBar.dlCopyBar.setText(active.stable_ref, active.stable_ref);
+    }
+
+    const handleCopyRef = () => {
+      const ref = active.stable_ref;
+      state.crossHarnessCopiedRef = ref;
+      if (typeof options.onCopyStableRef === 'function') options.onCopyStableRef(ref);
+      renderWorkspaceOnly();
+    };
+    copyRefBar.dlCopyBar.button.addEventListener('click', handleCopyRef);
+
+    const sessTabs = createEl(doc, 'div', 'dm-ch-session-strip');
+    let activeSessBtn = null;
+    for (const s of sessions) {
+      const isActSess = s.session_id === active.session_id;
+      const tb = createEl(doc, 'button', 'dm-pill-btn' + (isActSess ? ' dm-pill-btn--active' : ''), `${s.harness} · ${s.model} · ${s.session_id}`);
+      tb.type = 'button';
+      tb.setAttribute('data-ch-session-tab', s.session_id);
+      tb.addEventListener('click', () => {
+        state.crossHarnessSessionId = s.session_id;
+        state.crossHarnessWindowOffset = 0;
+        renderWorkspaceOnly();
+      });
+      sessTabs.appendChild(tb);
+      if (isActSess) activeSessBtn = tb;
+    }
+    if (typeof win?.requestAnimationFrame === 'function') {
+      win.requestAnimationFrame(() => glidingPills.sync(sessTabs, activeSessBtn, { scopeKey: 'dm-ch-session-strip', doc }));
+    } else {
+      glidingPills.sync(sessTabs, activeSessBtn, { scopeKey: 'dm-ch-session-strip', doc, immediate: true });
+    }
+    if (state.crossHarnessCopiedRef) {
+      const copiedBadge = createEl(doc, 'span', 'dm-badge dm-badge--neutral', `Copied: ${state.crossHarnessCopiedRef}`);
+      copiedBadge.setAttribute('data-ch-copied-ref', state.crossHarnessCopiedRef);
+      sessTabs.appendChild(copiedBadge);
+    }
+    shell.appendChild(sessTabs);
+
+    const fmtMetric = (m, prefix = '') => {
+      if (!m || m.value === null || m.value === undefined || m.status === 'unknown') return 'unknown';
+      return `${prefix}${m.value} (${m.status})`;
+    };
+
+    const split = createEl(doc, 'div', 'dm-ch-boundary-grid');
+    const actCard = createEl(doc, 'div', 'dm-ch-boundary-card dm-ch-boundary-card--activity');
+    actCard.setAttribute('data-ch-activity-boundary', 'true');
+    actCard.appendChild(createEl(doc, 'div', 'dm-work-inspection-label', 'Execution Activity (Observation Only - Never Authorizes or Verifies Work)'));
+    actCard.appendChild(createEl(doc, 'div', 'dm-work-inspection-value', `${active.harness} / ${active.provider} / ${active.model}`));
+    actCard.appendChild(createEl(doc, 'div', 'dm-work-inspection-detail', `Adapter: ${active.adapter_id} | Binding: ${active.binding_state} (rev: ${active.revision_match}) | Freshness: ${active.freshness} | Ref: ${active.stable_ref}`));
+    actCard.appendChild(createEl(doc, 'div', 'dm-work-inspection-detail', `Time: ${fmtMetric(active.usage?.duration_ms)} ms | Tokens in/out/cache-r/cache-w: ${fmtMetric(active.usage?.input_tokens)} / ${fmtMetric(active.usage?.output_tokens)} / ${fmtMetric(active.usage?.cache_read_tokens)} / ${fmtMetric(active.usage?.cache_write_tokens)}`));
+    actCard.appendChild(createEl(doc, 'div', 'dm-work-inspection-detail', `Resource Cost: ${fmtMetric(active.usage?.cost_usd, '$')} | Basis: ${active.usage?.cost_basis || 'unknown'} | ${active.usage?.cost_disclosure || ''}`));
+    if (Array.isArray(active.source_gaps) && active.source_gaps.length > 0) {
+      const sg = createEl(doc, 'div', 'dm-ch-gap-note', `Source Gaps: ${active.source_gaps.map((g) => `${g.code}: ${g.summary}`).join(' | ')}`);
+      sg.setAttribute('data-ch-source-gaps', 'true');
+      actCard.appendChild(sg);
+    }
+    split.appendChild(actCard);
+
+    const ver = active.verification || {};
+    const verCard = createEl(doc, 'div', 'dm-ch-boundary-card dm-ch-boundary-card--verification');
+    verCard.setAttribute('data-ch-verification-boundary', 'true');
+    verCard.appendChild(createEl(doc, 'div', 'dm-work-inspection-label', 'Decapod Verification & Eligible Candidate Authority'));
+    verCard.appendChild(createEl(doc, 'div', 'dm-work-inspection-value dm-work-inspection-value--' + (ver.exact_candidate_verified ? 'emerald' : 'amber'), ver.decapod_verification_status || 'unverified_activity_only'));
+    verCard.appendChild(createEl(doc, 'div', 'dm-work-inspection-detail', `Eligible Candidate: ${truncateText(ver.eligible_candidate_sha || 'none', 12)} | Exact Verified: ${ver.exact_candidate_verified ? 'yes' : 'no'} | ${ver.explanation || ''}`));
+    if (Array.isArray(ver.unresolved_checks) && ver.unresolved_checks.length > 0) {
+      verCard.appendChild(createEl(doc, 'div', 'dm-work-inspection-detail', `Unresolved Decapod Checks: ${ver.unresolved_checks.map((c) => `${c.label} (${c.status})`).join(', ')}`));
+    }
+    if (Array.isArray(ver.verified_proofs) && ver.verified_proofs.length > 0) {
+      verCard.appendChild(createEl(doc, 'div', 'dm-work-inspection-detail', `Verified Proofs: ${ver.verified_proofs.map((p) => `${p.proof_id} (${p.status})`).join(', ')}`));
+    }
+    if (Array.isArray(ver.authority_evidence_gaps) && ver.authority_evidence_gaps.length > 0) {
+      const ag = createEl(doc, 'div', 'dm-ch-gap-note', `Authority & Evidence Gaps: ${ver.authority_evidence_gaps.map((g) => `${g.code}: ${g.summary}`).join(' | ')}`);
+      ag.setAttribute('data-ch-authority-gaps', 'true');
+      verCard.appendChild(ag);
+    }
+    split.appendChild(verCard);
+    shell.appendChild(split);
+
+    // 4-column Outcome, Resource & Proof Projection (distinct Work / Resources / Qualified Completion / Published Outcome)
+    const op = active.outcome_projection;
+    if (op) {
+      const colGrid = createEl(doc, 'div', 'dm-ch-outcome-grid');
+      colGrid.setAttribute('data-ch-outcome-columns', 'true');
+
+      const wCol = createEl(doc, 'div', 'dm-ch-outcome-col');
+      wCol.setAttribute('data-ch-col', 'work');
+      wCol.appendChild(createEl(doc, 'div', 'dm-work-inspection-label', '1. Requested / Accepted / Observed Work'));
+      wCol.appendChild(createEl(doc, 'div', 'dm-work-inspection-value', `${op.requested_accepted_observed_work.requested_state} / ${op.requested_accepted_observed_work.accepted_state} / ${op.requested_accepted_observed_work.observed_activity_state}`));
+      wCol.appendChild(createEl(doc, 'div', 'dm-work-inspection-detail', `Attempt: ${op.requested_accepted_observed_work.attempt_state} | Late Corrections: ${op.requested_accepted_observed_work.late_corrections.length}`));
+      colGrid.appendChild(wCol);
+
+      const rCol = createEl(doc, 'div', 'dm-ch-outcome-col');
+      rCol.setAttribute('data-ch-col', 'resources');
+      const res = op.actual_resource_consumption;
+      rCol.appendChild(createEl(doc, 'div', 'dm-work-inspection-label', '2. Actual Resource Consumption'));
+      rCol.appendChild(createEl(doc, 'div', 'dm-work-inspection-value', `Class: ${res.cost_class} | Cost: ${fmtMetric(res.cost_usd, '$')}`));
+      rCol.appendChild(createEl(doc, 'div', 'dm-work-inspection-detail', `Attempts: ${res.aggregate.total_attempts} (${res.aggregate.failed_attempts} failed, ${res.aggregate.retry_count} retries, ${res.aggregate.deduplicated_spans} deduped) | Elapsed: ${fmtMetric(res.elapsed_ms)} ms`));
+      if (res.cost_per_outcome?.display_allowed && res.cost_per_outcome?.value !== null) {
+        rCol.appendChild(createEl(doc, 'div', 'dm-work-inspection-detail', `Cost/Outcome: $${res.cost_per_outcome.value} (${res.cost_per_outcome.status}, n=${res.cost_per_outcome.denominator})`));
+      } else {
+        const supEl = createEl(doc, 'div', 'dm-work-inspection-detail', `Cost/Outcome: unknown (omitted - ${res.cost_per_outcome?.suppression_reason || 'denominator unknown'})`);
+        supEl.setAttribute('data-ch-cost-per-outcome-suppressed', 'true');
+        rCol.appendChild(supEl);
+      }
+      colGrid.appendChild(rCol);
+
+      const cCol = createEl(doc, 'div', 'dm-ch-outcome-col');
+      cCol.setAttribute('data-ch-col', 'completion');
+      const comp = op.independently_qualified_completion;
+      cCol.appendChild(createEl(doc, 'div', 'dm-work-inspection-label', '3. Independently Qualified Completion'));
+      cCol.appendChild(createEl(doc, 'div', 'dm-work-inspection-value dm-work-inspection-value--' + (comp.qualified ? 'emerald' : 'amber'), comp.status));
+      cCol.appendChild(createEl(doc, 'div', 'dm-work-inspection-detail', `Qualified: ${comp.qualified ? 'yes' : 'no'} | Unrun: ${comp.unrun_checks.length} | Unmet: ${comp.unresolved_predicates.length} | Unrelated Excluded: ${comp.unrelated_receipts.length}`));
+      colGrid.appendChild(cCol);
+
+      const pCol = createEl(doc, 'div', 'dm-ch-outcome-col');
+      pCol.setAttribute('data-ch-col', 'published');
+      const pub = op.published_outcome;
+      pCol.appendChild(createEl(doc, 'div', 'dm-work-inspection-label', '4. Published Outcome'));
+      pCol.appendChild(createEl(doc, 'div', 'dm-work-inspection-value dm-work-inspection-value--' + (pub.published ? 'emerald' : 'neutral'), pub.status));
+      pCol.appendChild(createEl(doc, 'div', 'dm-work-inspection-detail', pub.published_ref ? `Receipt: ${pub.published_ref} @ ${truncateText(pub.candidate_sha || '', 12)}` : pub.explanation));
+      colGrid.appendChild(pCol);
+
+      shell.appendChild(colGrid);
+    }
+
+    const rawSpanSource = state.crossHarnessMode === 'waterfall'
+      ? (active._all_waterfall || active.waterfall_spans || active.spans || [])
+      : (active._all_chronological || active.spans || []);
+
+    const qLow = state.crossHarnessSearch.trim().toLowerCase();
+    const visibleSpans = [];
+    for (const sp of rawSpanSource) {
+      if (state.crossHarnessMode === 'waterfall' && sp.parent_span_id && state.crossHarnessCollapsedParents.has(sp.parent_span_id)) continue;
+      if (qLow && !`${sp.span_id} ${sp.kind} ${sp.title} ${sp.tool_name || ''}`.toLowerCase().includes(qLow)) continue;
+      visibleSpans.push(sp);
+    }
+
+    const SPAN_ROW_HEIGHT = 40;
+    const winSpec = computeVirtualWindow({
+      totalCount: visibleSpans.length,
+      rowHeight: SPAN_ROW_HEIGHT,
+      maxWindow: VIRTUAL_LIST_DEFAULT_WINDOW,
+      offsetIndex: state.crossHarnessWindowOffset,
+    });
+    state.crossHarnessWindowOffset = winSpec.start;
+
+    if (winSpec.virtualized) {
+      shell.appendChild(renderVirtualWindowBar(doc, 'cross-harness-spans', 'spans', winSpec, (nextOff) => {
+        state.crossHarnessWindowOffset = nextOff;
+        renderWorkspaceOnly();
+      }));
+    }
+
+    const scroll = createEl(doc, 'div', 'dm-scroll-view dm-ch-scroll');
+    const table = createEl(doc, 'div', 'dm-list-table dm-ch-span-table');
+    table.setAttribute('data-ch-span-list', state.crossHarnessMode);
+
+    const renderSpanSlice = (sliceWin) => {
+      clearNode(table);
+      if (sliceWin.virtualized && sliceWin.topSpacerPx > 0) {
+        const topSpacer = createEl(doc, 'div', 'dm-virtual-spacer');
+        topSpacer.setAttribute('aria-hidden', 'true');
+        topSpacer.style.height = `${sliceWin.topSpacerPx}px`;
+        table.appendChild(topSpacer);
+      }
+      for (let i = sliceWin.start; i < sliceWin.end; i++) {
+        const sp = visibleSpans[i];
+        const row = createEl(doc, 'div', 'dm-list-row dm-ch-span-row' + (state.crossHarnessSelectedSpanId === sp.span_id ? ' dm-ch-span-row--selected' : ''));
+        row.setAttribute('data-ch-span-id', sp.span_id);
+        row.setAttribute('data-ch-span-kind', sp.kind);
+        row.setAttribute('data-ch-depth', String(sp.depth || 0));
+
+        if (state.crossHarnessMode === 'waterfall' && sp.depth > 0) {
+          row.style.paddingLeft = `${12 + Math.min(sp.depth, 8) * 16}px`;
+        }
+
+        if (state.crossHarnessMode === 'waterfall' && sp.has_children) {
+          const toggleBtn = createEl(doc, 'button', 'dm-pill-btn dm-ch-expand-btn', state.crossHarnessCollapsedParents.has(sp.span_id) ? '+' : '-');
+          toggleBtn.type = 'button';
+          toggleBtn.setAttribute('data-ch-toggle-children', sp.span_id);
+          toggleBtn.addEventListener('click', (ev) => {
+            ev.stopPropagation?.();
+            if (state.crossHarnessCollapsedParents.has(sp.span_id)) state.crossHarnessCollapsedParents.delete(sp.span_id);
+            else state.crossHarnessCollapsedParents.add(sp.span_id);
+            renderWorkspaceOnly();
+          });
+          row.appendChild(toggleBtn);
+        }
+
+        row.appendChild(createEl(doc, 'span', 'dm-badge dm-badge--neutral', sp.kind));
+        row.appendChild(createEl(doc, 'span', 'dm-task-title', sp.title));
+        row.appendChild(createEl(doc, 'span', 'dm-mono-id', `${fmtMetric(sp.duration_ms)} ms`));
+        row.appendChild(createEl(doc, 'span', 'dm-badge ' + (sp.independently_verified ? 'dm-badge--emerald' : 'dm-badge--neutral'), sp.independently_verified ? `Verified Proof (${sp.proof_ref})` : 'Activity Only'));
+
+        if (sp.orphaned_parent) row.appendChild(createEl(doc, 'span', 'dm-badge dm-badge--amber', 'Orphaned'));
+        if (sp.late_arrival) row.appendChild(createEl(doc, 'span', 'dm-badge dm-badge--amber', 'Late'));
+        if (sp.cycle_broken) row.appendChild(createEl(doc, 'span', 'dm-badge dm-badge--rose', 'Cycle Broken'));
+        if (sp.duplicate_count > 0) row.appendChild(createEl(doc, 'span', 'dm-badge dm-badge--neutral', `Dedup x${sp.duplicate_count + 1}`));
+
+        row.addEventListener('click', () => {
+          state.crossHarnessSelectedSpanId = sp.span_id;
+          if (state.crossHarnessExpandedSpans.has(sp.span_id)) state.crossHarnessExpandedSpans.delete(sp.span_id);
+          else state.crossHarnessExpandedSpans.add(sp.span_id);
+          renderWorkspaceOnly();
+        });
+        table.appendChild(row);
+
+        if (state.crossHarnessExpandedSpans.has(sp.span_id)) {
+          const det = createEl(doc, 'div', 'dm-ch-span-detail');
+          det.setAttribute('data-ch-span-detail', sp.span_id);
+          det.textContent = `Ref: ${sp.stable_ref} | Seq: ${sp.seq} | Tokens in/out/cache: ${fmtMetric(sp.input_tokens)} / ${fmtMetric(sp.output_tokens)} / ${fmtMetric(sp.cache_read_tokens)} | Cost: ${fmtMetric(sp.cost_usd, '$')} (${sp.cost_basis || 'unknown'})`;
+          table.appendChild(det);
+        }
+      }
+      if (sliceWin.virtualized && sliceWin.bottomSpacerPx > 0) {
+        const bottomSpacer = createEl(doc, 'div', 'dm-virtual-spacer');
+        bottomSpacer.setAttribute('aria-hidden', 'true');
+        bottomSpacer.style.height = `${sliceWin.bottomSpacerPx}px`;
+        table.appendChild(bottomSpacer);
+      }
+    };
+
+    renderSpanSlice(winSpec);
+    if (winSpec.virtualized) {
+      let lastStart = winSpec.start;
+      scroll.addEventListener('scroll', () => {
+        const nextWin = computeVirtualWindow({
+          totalCount: visibleSpans.length,
+          scrollTop: scroll.scrollTop || 0,
+          viewportHeight: scroll.clientHeight || 600,
+          rowHeight: SPAN_ROW_HEIGHT,
+          maxWindow: VIRTUAL_LIST_DEFAULT_WINDOW,
+        });
+        if (nextWin.start !== lastStart) {
+          lastStart = nextWin.start;
+          state.crossHarnessWindowOffset = nextWin.start;
+          renderSpanSlice(nextWin);
+        }
+      });
+    }
+
+    shell.addEventListener('keydown', (e) => {
+      if (e.key === '/') {
+        e.preventDefault?.();
+        searchInput.focus?.();
+      } else if (e.key === 'c') {
+        handleCopyRef();
+      } else if (e.key === 'Escape') {
+        handleReturnSelection();
+      }
+    });
+
+    scroll.appendChild(table);
+    shell.appendChild(scroll);
+    workspaceNode.appendChild(shell);
+  }
+
+  function renderWorkInspectionStrip(workspaceNode, inspection) {
+    if (!inspection) return;
+    const panel = createEl(doc, 'section', 'dm-work-inspection');
+    panel.setAttribute('data-work-inspection', 'true');
+    panel.setAttribute('data-read-only', 'true');
+    panel.setAttribute('data-authority-boundary', inspection.host_binding?.authority_boundary || 'observation_only_not_delegation');
+    panel.setAttribute('aria-label', 'Work progress and human intervention inspection');
+
+    const hb = inspection.host_binding || {};
+    const bindingRow = createEl(doc, 'div', 'dm-work-inspection-binding');
+    bindingRow.setAttribute('data-work-host-binding', 'true');
+    bindingRow.appendChild(createEl(doc, 'span', 'dm-badge dm-badge--neutral', `Repo: ${hb.repository || 'unknown'}`));
+    bindingRow.appendChild(createEl(doc, 'span', 'dm-badge dm-badge--neutral', `Task: ${hb.task_id || 'none'}`));
+    bindingRow.appendChild(createEl(doc, 'span', 'dm-badge dm-badge--neutral', `Agent: ${hb.agent_id || 'unknown'}`));
+    bindingRow.appendChild(createEl(doc, 'span', 'dm-badge dm-badge--neutral', `Harness/Model: ${hb.harness || 'unknown'} / ${hb.model || 'unknown'}`));
+    bindingRow.appendChild(createEl(doc, 'span', 'dm-badge dm-badge--neutral', `Rev: ${truncateText(hb.selected_revision || 'unknown', 12)}`));
+    bindingRow.appendChild(createEl(doc, 'span', 'dm-badge dm-badge--amber', 'Observation only (not delegation or authority)'));
+    panel.appendChild(bindingRow);
+
+    if (inspection.access_restricted) {
+      const restricted = createEl(doc, 'div', 'dm-work-inspection-notice dm-work-inspection-notice--warn', 'Access restricted or revoked: work progress and intervention metrics are omitted.');
+      restricted.setAttribute('data-work-access-restricted', 'true');
+      panel.appendChild(restricted);
+      workspaceNode.appendChild(panel);
+      return;
+    }
+
+    if (!inspection.coverage?.complete && Array.isArray(inspection.coverage?.gaps) && inspection.coverage.gaps.length > 0) {
+      const warn = createEl(doc, 'div', 'dm-work-inspection-notice dm-work-inspection-notice--warn', inspection.coverage.gaps.join(' '));
+      warn.setAttribute('data-work-coverage-warning', 'true');
+      panel.appendChild(warn);
+    }
+
+    const totals = inspection.totals || {};
+    const iv = totals.interventions || {};
+    const grid = createEl(doc, 'div', 'dm-work-inspection-grid');
+
+    const addMetric = (attr, label, value, detail, tone = 'neutral') => {
+      const card = createEl(doc, 'div', 'dm-work-inspection-card');
+      card.setAttribute('data-work-metric', attr);
+      card.appendChild(createEl(doc, 'div', 'dm-work-inspection-label', label));
+      card.appendChild(createEl(doc, 'div', 'dm-work-inspection-value dm-work-inspection-value--' + tone, String(value)));
+      if (detail) card.appendChild(createEl(doc, 'div', 'dm-work-inspection-detail', detail));
+      grid.appendChild(card);
+    };
+
+    const ttv = inspection.measured_effort_and_latency?.time_to_verified_completion_ms;
+    const ttvText = ttv && ttv.status === 'observed' ? formatMeasuredDuration(ttv.value) : 'unknown';
+    addMetric(
+      'verified_outcome',
+      'Verified Outcomes',
+      `${totals.verified_complete || 0}/${totals.work_items || 0}`,
+      `Accepted facts: ${totals.accepted_facts || 0} | Avg time to verified: ${ttvText} (${ttv?.denominator || 'unknown'}, ${ttv?.provenance || 'unknown'})`,
+      (totals.accepted_facts || 0) > 0 ? 'emerald' : 'neutral',
+    );
+
+    addMetric(
+      'obligations_and_friction',
+      'Obligations & Friction',
+      `${totals.outstanding_obligations || 0} obligations`,
+      `Pub pending: ${totals.publication_pending || 0} | Repeated unchanged failure: ${totals.repeated_failure_no_progress || 0} | Legitimate waiting: ${totals.legitimate_waiting || 0} | Resumed: ${totals.resumed_after_crash || 0}`,
+      (totals.repeated_failure_no_progress || 0) > 0 || (totals.publication_pending || 0) > 0 ? 'amber' : 'neutral',
+    );
+
+    addMetric(
+      'human_interventions',
+      'Human Interventions',
+      `${iv.avoidable_repair || 0} avoidable / ${iv.required_authority || 0} authority`,
+      `Clarification: ${iv.required_clarification || 0} | Unknown cause: ${iv.unknown_cause || 0} | Coverage: ${inspection.coverage?.status || 'unknown'}`,
+      (iv.avoidable_repair || 0) > 0 ? 'rose' : 'neutral',
+    );
+
+    const repair = inspection.measured_effort_and_latency?.operator_repair_ms;
+    const verLat = inspection.measured_effort_and_latency?.verification_latency_ms;
+    addMetric(
+      'measured_effort_latency',
+      'Measured Effort & Latency',
+      repair && repair.status === 'observed' ? `Repair ${formatMeasuredDuration(repair.value)}` : 'Repair: unknown',
+      `Repair denom: ${repair?.denominator || 'unknown'} (${repair?.provenance || 'unknown'}) | Verify latency: ${verLat && verLat.status === 'observed' ? formatMeasuredDuration(verLat.value) : 'unknown'} (${verLat?.denominator || 'unknown'})`,
+      'neutral',
+    );
+
+    panel.appendChild(grid);
+    const disclaimer = createEl(doc, 'div', 'dm-work-inspection-disclaimer', inspection.low_intervention_disclaimer || 'A low human intervention count is not evidence of quality.');
+    disclaimer.setAttribute('data-work-low-intervention-disclaimer', 'true');
+    panel.appendChild(disclaimer);
+    workspaceNode.appendChild(panel);
+  }
+
   function renderWorkLens(workspaceNode) {
     const snap = state.snapshot;
+    const inspection = projectWorkInspection(snap, {
+      activityEvents: state.activityEvents,
+      repoId: state.selectedRepoId || snap.source?.repository || '',
+      selectedTaskId: state.selectedTaskId || '',
+      selectedRevision: snap.source?.head_sha || snap.cockpit_overview?.observation?.head_sha || '',
+      auth: options.workInspectionAuth || (state.remoteAuthError ? { mode: 'hosted', authorized: false, revoked: true } : { mode: 'local', authorized: true }),
+      hostBinding: options.hostBinding || null,
+    });
+    const inspectionByTaskId = new Map(inspection.items.map((it) => [it.task_id, it]));
 
     const sub = createEl(doc, 'div', 'dm-subbar');
     const left = createEl(doc, 'div', 'dm-subbar-group');
@@ -9798,14 +12724,37 @@ export function mountDarkmatter(container, options = {}) {
     sub.appendChild(left);
 
     const right = createEl(doc, 'div', 'dm-subbar-group');
-    for (const v of [{ id: 'board', lbl: 'Board' }, { id: 'list', lbl: 'List' }]) {
+    for (const v of [{ id: 'board', lbl: 'Board' }, { id: 'list', lbl: 'List' }, { id: 'execution', lbl: 'Execution' }]) {
       const btn = createEl(doc, 'button', 'dm-btn' + (state.workView === v.id ? ' dm-btn--active' : ''), v.lbl);
       btn.type = 'button';
-      btn.addEventListener('click', () => { state.workView = v.id; renderWorkspaceOnly(); });
+      btn.setAttribute('data-work-view', v.id);
+      btn.addEventListener('click', () => {
+        if (v.id === 'execution' && state.workView !== 'execution') {
+          state.crossHarnessPriorSelection = {
+            lens: state.lens,
+            workView: state.workView,
+            selectedTaskId: state.selectedTaskId || '',
+            workVerifyFilter: state.workVerifyFilter,
+            search: state.search,
+          };
+        }
+        state.workView = v.id;
+        renderWorkspaceOnly();
+      });
       right.appendChild(btn);
     }
     sub.appendChild(right);
     workspaceNode.appendChild(sub);
+    renderWorkInspectionStrip(workspaceNode, inspection);
+
+    if (inspection.access_restricted) {
+      return;
+    }
+
+    if (state.workView === 'execution') {
+      renderCrossHarnessWorkExecution(workspaceNode, snap);
+      return;
+    }
 
     const tasks = snap.tasks.filter((t) => {
       if (state.workVerifyFilter === 'verified' && t.verification_state !== 'verified') return false;
@@ -9947,12 +12896,28 @@ export function mountDarkmatter(container, options = {}) {
         card.appendChild(createEl(doc, 'div', 'dm-task-title', t.title));
 
         const tags = createEl(doc, 'div', 'dm-task-tags');
-        if ((t.status === 'done' || t.status === 'closed') && t.verification_state !== 'verified') {
+        const workItem = inspectionByTaskId.get(t.id) || null;
+        if (workItem?.verified_outcome === 'publication_pending') {
+          tags.appendChild(createEl(doc, 'span', 'dm-badge dm-badge--amber', 'Publication Pending'));
+        } else if ((t.status === 'done' || t.status === 'closed') && t.verification_state !== 'verified') {
           tags.appendChild(createEl(doc, 'span', 'dm-badge dm-badge--amber', '! Claimed-Only'));
+        } else if (workItem?.repeated_failures?.no_progress_loop) {
+          tags.appendChild(createEl(doc, 'span', 'dm-badge dm-badge--rose', 'Repeated Failure (Unchanged Inputs)'));
+        } else if (workItem?.legitimate_waiting?.active) {
+          tags.appendChild(createEl(doc, 'span', 'dm-badge dm-badge--neutral', `Waiting (${workItem.legitimate_waiting.reasons.join(', ')})`));
         } else if (t.status === 'blocked') {
           tags.appendChild(createEl(doc, 'span', 'dm-badge dm-badge--rose', '✕ Blocked'));
         } else if (t.verification_state === 'verified') {
           tags.appendChild(createEl(doc, 'span', 'dm-badge dm-badge--' + verifiedTone, verifiedText));
+        }
+        if (workItem?.independent_progress?.crashed_and_resumed) {
+          tags.appendChild(createEl(doc, 'span', 'dm-badge dm-badge--neutral', 'Resumed After Crash'));
+        }
+        if ((workItem?.human_interventions?.avoidable_repair || 0) > 0) {
+          tags.appendChild(createEl(doc, 'span', 'dm-badge dm-badge--rose', `Avoidable Repair: ${workItem.human_interventions.avoidable_repair}`));
+        }
+        if ((workItem?.human_interventions?.required_authority || 0) > 0) {
+          tags.appendChild(createEl(doc, 'span', 'dm-badge dm-badge--neutral', `Required Authority: ${workItem.human_interventions.required_authority}`));
         }
         if (t.lease_state === 'active') {
           tags.appendChild(createEl(doc, 'span', 'dm-badge dm-badge--' + verifiedTone, currentView ? 'Active Lease' : 'Lease active in snapshot'));
@@ -11006,29 +13971,111 @@ export function mountDarkmatter(container, options = {}) {
   }
 
   function evidenceRecordButton(record, details) {
+    const proj = details.projection || projectVerificationEvidenceRecord(record, state.snapshot.source, { frozen: !currentSnapshotView() });
     const card = createEl(doc, 'button', 'dm-info-card dm-evidence-record');
     card.type = 'button';
     card.setAttribute('data-evidence-scope', details.scope);
     card.setAttribute('data-evidence-disposition', details.disposition);
+    card.setAttribute('data-verification-state', proj.state);
     const head = createEl(doc, 'span', 'dm-card-head');
     head.appendChild(createEl(doc, 'span', 'dm-mono-id', details.kind));
     head.appendChild(recordedEvidenceBadge(details));
     card.appendChild(head);
     card.appendChild(createEl(doc, 'span', 'dm-card-title', record.summary || record.id));
     card.appendChild(createEl(doc, 'span', 'dm-mono-id', PROOF_SCOPE_LABELS[details.scope]));
+    const stateRow = createEl(doc, 'span', 'dm-evidence-state-row');
+    const allowEmeraldChip = Boolean(
+      proj.state === 'known_good'
+      && proj.verified_current
+      && currentSnapshotView()
+      && state.snapshot.source.freshness === 'live'
+      && state.snapshot.source.mode !== 'fixture'
+    );
+    const chipTone = proj.state === 'known_good'
+      ? (allowEmeraldChip ? 'emerald' : 'neutral')
+      : proj.tone;
+    const stateChip = createEl(doc, 'span', 'dm-badge dm-badge--' + chipTone, proj.label);
+    stateChip.setAttribute('data-assurance-state', proj.state);
+    stateRow.appendChild(stateChip);
+    card.appendChild(stateRow);
+    if (proj.coverage_scope) {
+      const scopeEl = createEl(doc, 'span', 'dm-evidence-meta-line', 'Scope: ' + proj.coverage_scope);
+      scopeEl.setAttribute('data-evidence-coverage-scope', proj.coverage_scope);
+      card.appendChild(scopeEl);
+    }
+    if (proj.conditions.length > 0) {
+      const condEl = createEl(doc, 'span', 'dm-evidence-meta-line', 'Conditions: ' + proj.conditions.join('; '));
+      condEl.setAttribute('data-evidence-conditions', proj.conditions.join('; '));
+      card.appendChild(condEl);
+    }
+    if (proj.limitations.length > 0) {
+      const limEl = createEl(doc, 'span', 'dm-evidence-meta-line', 'Limits: ' + proj.limitations.join('; '));
+      limEl.setAttribute('data-evidence-uncertainty', proj.limitations.join('; '));
+      card.appendChild(limEl);
+    }
     if (record.recorded_at) card.appendChild(createAgeLabel(doc, 'span', 'dm-mono-id', record.recorded_at));
     card.addEventListener('click', () => openInspector('proof', record.summary || record.id, record));
     return card;
   }
 
-  function constellationApplicabilityTone(app, sourceMode, isCurrentLive) {
+  function bindingVerificationProjection(binding, observedHeadSha, sourceMode, isCurrentLive) {
+    if (!binding || typeof binding !== 'object') return null;
+    const ev = binding.evidence || {};
+    const cand = binding.candidate || {};
+    const pol = binding.policy_custody || {};
+    return projectVerificationEvidenceRecord({
+      id: binding.id || ev.evidence_id || '',
+      kind: ev.record_kind || 'proof_event',
+      status: ev.recorded_status || binding.applicability || '',
+      recorded_status: ev.recorded_status || '',
+      applicability: binding.applicability || '',
+      disposition: binding.applicability || '',
+      assurance_class: ev.assurance_class || '',
+      coverage_scope: ev.coverage_scope || '',
+      conditions: ev.conditions || binding.conditions || [],
+      assumptions: ev.assumptions || binding.assumptions || [],
+      limitations: ev.limitations || binding.limitations || [],
+      uncertainty: ev.uncertainty || binding.uncertainty || [],
+      incomplete: Boolean(ev.incomplete || binding.incomplete),
+      partial: Boolean(ev.partial || binding.partial),
+      candidate_sha: cand.candidate_sha || '',
+      historical_head: Boolean(cand.historical_head),
+      revision_mismatch: Boolean(pol.revision_mismatch),
+      lease_mismatch: Boolean(pol.lease_mismatch),
+      policy_expired: Boolean(pol.policy_expired),
+      freshness: ev.freshness || '',
+      revoked: Boolean(ev.revoked),
+      canonical_bound: Boolean(ev.canonical_bound !== false && binding.applicability === 'applicable'),
+    }, {
+      head_commit: observedHeadSha || cand.observed_head_sha || '',
+      head_sha: observedHeadSha || cand.observed_head_sha || '',
+      freshness: isCurrentLive ? 'live' : 'stale',
+      mode: sourceMode || state.snapshot.source.mode,
+    }, { frozen: !isCurrentLive });
+  }
+
+  function constellationApplicabilityTone(app, sourceMode, isCurrentLive, binding = null, observedHeadSha = '') {
+    if (binding) {
+      const proj = bindingVerificationProjection(binding, observedHeadSha, sourceMode, isCurrentLive);
+      if (proj) {
+        if (proj.state === 'failed') return 'rose';
+        if (proj.state === 'bounded_observed') return 'sky';
+        if (proj.state !== 'known_good') {
+          if (proj.state === 'stale' || proj.state === 'conditional' || proj.state === 'incomplete' || proj.state === 'not_executed' || proj.state === 'unsupported') {
+            return 'amber';
+          }
+          if (app === 'wrong_candidate' || app === 'stale' || app === 'skipped') return 'amber';
+          return 'neutral';
+        }
+      }
+    }
     if (app === 'applicable' && isCurrentLive && sourceMode !== 'fixture') return 'emerald';
     if (app === 'contradicted') return 'rose';
     if (app === 'wrong_candidate' || app === 'stale' || app === 'skipped') return 'amber';
     return 'neutral';
   }
 
-  function renderConstellationSVG(groups, isCurrentLive, sourceMode) {
+  function renderConstellationSVG(groups, isCurrentLive, sourceMode, observedHeadSha = '') {
     const visibleGroups = groups.slice(0, 12);
     const leftX = 16;
     const leftW = 240;
@@ -11077,9 +14124,9 @@ export function mountDarkmatter(container, options = {}) {
 
       item.bindings.forEach((b, idx) => {
         const by = 16 + (item.startRow + idx) * rowH;
-        const bTone = constellationApplicabilityTone(b.applicability, sourceMode, isCurrentLive);
-        const stroke = bTone === 'emerald' ? 'var(--dm-emerald)' : bTone === 'rose' ? 'var(--dm-rose)' : bTone === 'amber' ? 'var(--dm-amber)' : 'var(--dm-text-muted)';
-        const dash = b.applicability === 'applicable' && isCurrentLive && sourceMode !== 'fixture' ? '' : '5 4';
+        const bTone = constellationApplicabilityTone(b.applicability, sourceMode, isCurrentLive, b, observedHeadSha);
+        const stroke = bTone === 'emerald' ? 'var(--dm-emerald)' : bTone === 'rose' ? 'var(--dm-rose)' : bTone === 'sky' ? 'var(--dm-sky-fg)' : bTone === 'amber' ? 'var(--dm-amber)' : 'var(--dm-text-muted)';
+        const dash = bTone === 'emerald' ? '' : '5 4';
         svg.appendChild(createSvg(doc, 'path', {
           d: `M ${leftX + leftW} ${gy + 16} C ${leftX + leftW + 40} ${gy + 16}, ${rightX - 40} ${by + 16}, ${rightX} ${by + 16}`,
           fill: 'none',
@@ -11235,7 +14282,7 @@ export function mountDarkmatter(container, options = {}) {
 
     if (filteredGroups.length > 0) {
       const svgWrap = createEl(doc, 'div', 'dm-constellation-svg-wrap');
-      svgWrap.appendChild(renderConstellationSVG(filteredGroups, isCurrentLive, sourceMode));
+      svgWrap.appendChild(renderConstellationSVG(filteredGroups, isCurrentLive, sourceMode, constellation.observed_head_sha || state.snapshot.source.head_commit || ''));
       section.appendChild(svgWrap);
 
       const groupsEl = createEl(doc, 'div', 'dm-constellation-groups');
@@ -11288,18 +14335,22 @@ export function mountDarkmatter(container, options = {}) {
 
         const bGrid = createEl(doc, 'div', 'dm-constellation-bindings');
         for (const b of grp.bindings) {
+          const bProj = bindingVerificationProjection(b, constellation.observed_head_sha || state.snapshot.source.head_commit || '', sourceMode, isCurrentLive);
           const btn = createEl(doc, 'button', 'dm-constellation-binding');
           btn.type = 'button';
           btn.setAttribute('data-binding-id', b.id);
           btn.setAttribute('data-binding-applicability', b.applicability || 'missing_binding');
           btn.setAttribute('data-binding-stage', b.stage || 'required');
+          if (bProj) btn.setAttribute('data-verification-state', bProj.state);
 
           const bTop = createEl(doc, 'span', 'dm-card-head');
           const bTitle = b.criterion?.description || b.evidence?.evidence_id || b.criterion?.id || b.id;
           bTop.appendChild(createEl(doc, 'span', 'dm-card-title', bTitle));
-          const bTone = constellationApplicabilityTone(b.applicability, sourceMode, isCurrentLive);
-          bTop.appendChild(createEl(doc, 'span', 'dm-badge dm-badge--' + bTone,
-            CONSTELLATION_APPLICABILITY_LABELS[b.applicability] || b.applicability));
+          const bTone = constellationApplicabilityTone(b.applicability, sourceMode, isCurrentLive, b, constellation.observed_head_sha || '');
+          const bBadgeLabel = (bProj && b.applicability === 'applicable' && bProj.state !== 'known_good')
+            ? bProj.label
+            : (CONSTELLATION_APPLICABILITY_LABELS[b.applicability] || b.applicability);
+          bTop.appendChild(createEl(doc, 'span', 'dm-badge dm-badge--' + bTone, bBadgeLabel));
           btn.appendChild(bTop);
 
 
@@ -14129,6 +17180,100 @@ export function mountDarkmatter(container, options = {}) {
       nodesLayer.appendChild(g);
     }
     viewport.appendChild(nodesLayer);
+
+    const pulseSelId = state.manifoldSelectedComponent || ctx.isolatedId || '';
+    const pulseLayer = createSvg(doc, 'g', { class: 'dm-mf-pulses-layer', 'aria-hidden': 'true' });
+    viewport.appendChild(pulseLayer);
+    const pulseKey = pulseSelId ? `${mf.selected_rev || ''}:${pulseSelId}` : '';
+    if (pulseKey !== lastManifoldPulseKey) {
+      lastManifoldPulseKey = pulseKey;
+      if (pulseSelId && posById.has(pulseSelId)) {
+        const focusedEdgeEls = [];
+        for (const ch of edgesLayer.children || []) {
+          if (ch.getAttribute?.('data-relationship-from') === pulseSelId || ch.getAttribute?.('data-relationship-to') === pulseSelId) {
+            focusedEdgeEls.push(ch);
+          }
+        }
+        const originPos = posById.get(pulseSelId);
+        const ringEl = createSvg(doc, 'rect', {
+          x: (originPos.x - nodeW / 2 - 4).toFixed(1),
+          y: (originPos.y - nodeH / 2 - 4).toFixed(1),
+          width: (nodeW + 8).toFixed(1),
+          height: (nodeH + 8).toFixed(1),
+          rx: 10,
+          class: 'dm-mf-pulse-ring',
+        });
+        const packetEls = [];
+        for (const edgeEl of focusedEdgeEls.slice(0, 14)) {
+          const isOut = edgeEl.getAttribute?.('data-relationship-from') === pulseSelId;
+          for (let pIdx = 0; pIdx < 2; pIdx++) {
+            const dot = createSvg(doc, 'circle', {
+              cx: originPos.x.toFixed(1),
+              cy: originPos.y.toFixed(1),
+              r: '3.2',
+              class: isOut ? 'dm-mf-pulse-dot dm-mf-pulse-dot--out' : 'dm-mf-pulse-dot dm-mf-pulse-dot--in',
+            });
+            packetEls.push({ dot, edgeEl, pIdx });
+          }
+        }
+        const updatePulseSvg = (st) => {
+          if (!pulseLayer) return;
+          if (!st.active) {
+            clearNode(pulseLayer);
+            return;
+          }
+          if (pulseLayer.children.length === 0) {
+            pulseLayer.appendChild(ringEl);
+            for (const item of packetEls) pulseLayer.appendChild(item.dot);
+          }
+          const pad = 4 + (st.ringScale - 0.85) * 14;
+          ringEl.setAttribute('x', (originPos.x - nodeW / 2 - pad).toFixed(1));
+          ringEl.setAttribute('y', (originPos.y - nodeH / 2 - pad).toFixed(1));
+          ringEl.setAttribute('width', (nodeW + pad * 2).toFixed(1));
+          ringEl.setAttribute('height', (nodeH + pad * 2).toFixed(1));
+          ringEl.setAttribute('opacity', (0.8 * st.ringAlpha).toFixed(3));
+          for (const item of packetEls) {
+            const pkt = st.packets.find((p) => p.index === item.pIdx);
+            if (!pkt) {
+              item.dot.setAttribute('opacity', '0');
+              continue;
+            }
+            let px = originPos.x;
+            let py = originPos.y;
+            if (typeof item.edgeEl.getTotalLength === 'function' && typeof item.edgeEl.getPointAtLength === 'function') {
+              try {
+                const totalLen = item.edgeEl.getTotalLength();
+                const pt = item.edgeEl.getPointAtLength(totalLen * pkt.t);
+                if (pt && Number.isFinite(pt.x) && Number.isFinite(pt.y)) {
+                  px = pt.x;
+                  py = pt.y;
+                }
+              } catch (_) {}
+            } else {
+              const fromPos = posById.get(item.edgeEl.getAttribute?.('data-relationship-from') || '');
+              const toPos = posById.get(item.edgeEl.getAttribute?.('data-relationship-to') || '');
+              if (fromPos && toPos) {
+                px = fromPos.x + (toPos.x - fromPos.x) * pkt.t;
+                py = fromPos.y + (toPos.y - fromPos.y) * pkt.t;
+              }
+            }
+            item.dot.setAttribute('cx', px.toFixed(1));
+            item.dot.setAttribute('cy', py.toFixed(1));
+            item.dot.setAttribute('opacity', (0.92 * pkt.alpha).toFixed(3));
+          }
+        };
+        const svgPulseCtrl = createKineticPulseController({
+          win,
+          reducedMotion: () => state.reducedMotion,
+          durationMs: 1350,
+          onFrame: updatePulseSvg,
+        });
+        manifoldPulse.stop();
+        svgPulseCtrl.trigger(pulseKey);
+      } else {
+        manifoldPulse.stop();
+      }
+    }
     return svg;
   }
 
@@ -16094,8 +19239,15 @@ export function mountDarkmatter(container, options = {}) {
         `Historical observation: checkout HEAD moved from ${cand.observed_head_sha} to ${activeHead}. Current proof requires fresh canonical readback.`));
     }
 
+    const bProj = bindingVerificationProjection(
+      binding,
+      activeHead || cand.observed_head_sha || '',
+      state.snapshot.source.mode,
+      currentSnapshotView() && state.snapshot.source.freshness === 'live',
+    );
     const rows = [
       ['Binding ID', binding.id],
+      ['Verification state', bProj ? bProj.label : 'Unavailable'],
       ['Applicability', CONSTELLATION_APPLICABILITY_LABELS[binding.applicability] || binding.applicability],
       ['Progression stage', CONSTELLATION_STAGE_LABELS[binding.stage] || binding.stage],
       ['Subject', [subj.kind, subj.id, subj.label].filter(Boolean).join(' · ')],
@@ -16115,6 +19267,8 @@ export function mountDarkmatter(container, options = {}) {
       ['Producer / environment', [ev.producer, ev.environment].filter(Boolean).join(' · ')],
       ['Assurance class', ev.assurance_class],
       ['Coverage scope', ev.coverage_scope],
+      ['Conditions / assumptions', bProj && bProj.conditions.length > 0 ? bProj.conditions.join('; ') : ''],
+      ['Uncertainty / limits', bProj && bProj.limitations.length > 0 ? bProj.limitations.join('; ') : ''],
       ['Recorded status', ev.recorded_status],
       ['Freshness', ev.freshness],
       ['Canonical receipt ID', ev.receipt_id],
@@ -16152,9 +19306,12 @@ export function mountDarkmatter(container, options = {}) {
     const source = state.inspector.source;
     const details = evidenceDescription(record, source);
     const active = evidenceDescription(record);
+    const proj = details.projection || projectVerificationEvidenceRecord(record, source, { frozen: !currentSnapshotView() });
+    const activeProj = active.projection || projectVerificationEvidenceRecord(record, state.snapshot.source, { frozen: !currentSnapshotView() });
     const rows = [
       ['Record ID', record.id],
       ['Reported target', record.target_ref],
+      ['Verification state', proj.label],
       ['Recorded result', details.result],
       ['Disposition', details.disposition],
       ['Assurance class', record.assurance_class],
@@ -16169,6 +19326,12 @@ export function mountDarkmatter(container, options = {}) {
       ['Recorded candidate SHA', details.candidate],
       ['Candidate comparison', PROOF_SCOPE_LABELS[details.scope]],
     ];
+    if (proj.coverage_scope) rows.push(['Coverage scope', proj.coverage_scope]);
+    if (proj.conditions.length > 0) rows.push(['Conditions / assumptions', proj.conditions.join('; ')]);
+    if (proj.limitations.length > 0) rows.push(['Uncertainty / limits', proj.limitations.join('; ')]);
+    if (record.producer) rows.push(['Producer', record.producer]);
+    if (record.environment) rows.push(['Environment', record.environment]);
+    if (record.revoked) rows.push(['Revoked', `Yes (${record.revoked_by_event_id || 'revoked'})`]);
     if (record.tree_sha) rows.push(['Recorded tree SHA', record.tree_sha]);
     if (record.base_sha) rows.push(['Recorded base SHA', record.base_sha]);
     if (record.policy_revision) rows.push(['Policy revision', record.policy_revision]);
@@ -16182,12 +19345,38 @@ export function mountDarkmatter(container, options = {}) {
     if (active.observed && active.observed !== details.observed) {
       rows.push(['Current checkout SHA', active.observed], ['Current comparison', PROOF_SCOPE_LABELS[active.scope]]);
     }
-    rows.push(['Current applicability', record.candidate_applicability === 'unknown'
-      ? 'Candidate applicability unknown'
-      : (record.applicability === 'current_verified' && record.canonical_bound === true && currentSnapshotView()
-        ? 'Current verified (canonical readback)'
-        : 'Canonical receipt readback required')]);
+    const effectiveState = activeProj.state !== proj.state && active.observed && active.observed !== details.observed
+      ? activeProj.state
+      : proj.state;
+    let applicabilityText = 'Canonical receipt readback required';
+    if (record.candidate_applicability === 'unknown') {
+      applicabilityText = 'Candidate applicability unknown';
+    } else if (
+      proj.state === 'known_good'
+      && activeProj.state === 'known_good'
+      && proj.verified_current
+      && activeProj.verified_current
+      && currentSnapshotView()
+    ) {
+      applicabilityText = 'Current verified (canonical readback)';
+    } else if (effectiveState === 'stale') {
+      applicabilityText = 'Stale / inapplicable to selected revision (Canonical receipt readback required)';
+    } else if (effectiveState === 'bounded_observed') {
+      applicabilityText = 'Bounded observed only (not universal proof; Canonical receipt readback required)';
+    } else if (effectiveState === 'conditional') {
+      applicabilityText = 'Conditional (assumptions apply; Canonical receipt readback required)';
+    } else if (effectiveState === 'incomplete') {
+      applicabilityText = 'Incomplete observation (not complete; Canonical receipt readback required)';
+    } else if (effectiveState === 'not_executed') {
+      applicabilityText = 'Not executed (distinct from pass/fail; Canonical receipt readback required)';
+    } else if (effectiveState === 'unsupported') {
+      applicabilityText = 'Unsupported verification target (Canonical receipt readback required)';
+    } else if (effectiveState === 'failed') {
+      applicabilityText = 'Failed verification (not verified; Canonical receipt readback required)';
+    }
+    rows.push(['Current applicability', applicabilityText]);
     const fields = createEl(doc, 'div', 'dm-kv-grid dm-evidence-fields');
+    fields.setAttribute('data-verification-state', effectiveState);
     for (const [label, value] of rows) {
       fields.appendChild(createEl(doc, 'div', 'dm-kv-key', label));
       fields.appendChild(createEl(doc, 'div', 'dm-kv-val', value || 'Unavailable'));
@@ -16253,10 +19442,16 @@ export function mountDarkmatter(container, options = {}) {
       if (e.target === backdrop) closeInspector();
     });
 
-    const drawer = createEl(doc, 'aside', 'dm-drawer' + (isManifoldInspector ? ' dm-drawer--manifold' : ''));
+    const drawer = createEl(doc, 'aside', 'dm-drawer dl-affective' + (isManifoldInspector ? ' dm-drawer--manifold' : ''));
     drawer.setAttribute('role', 'dialog');
     drawer.setAttribute('aria-label', isManifoldInspector ? 'Architectural inspector' : 'Provenance inspector');
     drawer.setAttribute('data-drawer', isManifoldInspector ? kind : 'provenance');
+    const inspRevealKey = `${kind}:${data?.id || title || ''}`;
+    if (inspRevealKey !== lastInspectorRevealKey) {
+      lastInspectorRevealKey = inspRevealKey;
+      if (inspectorRevealCtrl) inspectorRevealCtrl.destroy();
+      inspectorRevealCtrl = triggerSpringReveal(drawer, { win, reducedMotion: () => state.reducedMotion, fromY: 10, fromScale: 0.994 });
+    }
 
     const head = createEl(doc, 'div', 'dm-drawer-head');
     const headLeft = createEl(doc, 'div', 'dm-subbar-group');
@@ -16383,7 +19578,30 @@ export function mountDarkmatter(container, options = {}) {
             }
             return Array.isArray(val) ? val.join(', ') : String(val);
           };
-          kv.appendChild(createEl(doc, 'div', 'dm-kv-val', formatVal(k, v)));
+          const formattedVal = formatVal(k, v);
+          const copyKind = (k === 'commit_sha' || k === 'head_sha' || k === 'candidate_sha' || k === 'revision_sha' || k === 'rev' || k === 'sha')
+            ? 'sha'
+            : (k === 'branch' || k === 'worktree_path' || k === 'worktree_id' || k === 'path')
+              ? 'path'
+              : (k === 'receipt_id' || k === 'stable_ref')
+                ? 'receipt'
+                : (k === 'command' || k === 'cli_handoff')
+                  ? 'command'
+                  : '';
+          if (copyKind && formattedVal && !Array.isArray(v)) {
+            const valWrap = createEl(doc, 'div', 'dm-kv-val');
+            valWrap.appendChild(createMachinedCopyBar({
+              doc,
+              win,
+              text: formattedVal,
+              kind: copyKind,
+              compact: true,
+              ariaLabel: `Copy ${formatFieldLabel(k)}: ${formattedVal}`,
+            }));
+            kv.appendChild(valWrap);
+          } else {
+            kv.appendChild(createEl(doc, 'div', 'dm-kv-val', formattedVal));
+          }
         }
         if (kv.children.length > 0) body.appendChild(kv);
 
@@ -16727,6 +19945,8 @@ export function mountDarkmatter(container, options = {}) {
       renderLocalSetup(workspaceRef);
       return;
     }
+    const partialDiscovery = renderPartialDiscoveryBanner();
+    if (partialDiscovery) workspaceRef.appendChild(partialDiscovery);
     const componentContext = renderManifoldContext();
     if (componentContext) workspaceRef.appendChild(componentContext);
     switch (state.lens) {
@@ -16806,9 +20026,9 @@ export function mountDarkmatter(container, options = {}) {
     const titleWrap = createEl(doc, 'div', 'dm-pro-title-wrap');
     const titleRow = createEl(doc, 'div', 'dm-subbar-group');
     titleRow.appendChild(createEl(doc, 'span', 'dm-pro-title', 'Darkmatter Pro'));
-    titleRow.appendChild(createEl(doc, 'span', 'dm-badge ' + (authed ? 'dm-badge--emerald' : 'dm-badge--sky'), authed ? 'Cloud Connected' : 'Team Fleet · Supabase'));
+    titleRow.appendChild(createEl(doc, 'span', 'dm-badge ' + (authed ? 'dm-badge--emerald' : 'dm-badge--sky'), authed ? 'Darkmatter Pro Connected' : 'Shared Knowledge'));
     titleWrap.appendChild(titleRow);
-    titleWrap.appendChild(createEl(doc, 'div', 'dm-pro-subtitle', 'Connect local Darkmatter to Decapod Cloud (Supabase) via DPoP to see your entire company fleet, not just your local workspace.'));
+    titleWrap.appendChild(createEl(doc, 'div', 'dm-pro-subtitle', 'Darkmatter Pro adds shared governed repository knowledge and authorized organizational visibility per repository. Contributor $50/mo ($552/yr) · Observer / Operator $20/mo ($220.80/yr), per person per repository. Personal local workspaces stay free.'));
     header.appendChild(titleWrap);
 
     const closeBtn = createEl(doc, 'button', 'dm-btn dm-btn--subtle dm-btn--icon', '✕');
@@ -16829,28 +20049,35 @@ export function mountDarkmatter(container, options = {}) {
       render();
       refresh({ force: true });
     });
-    const fleetModeBtn = createEl(doc, 'button', 'dm-pro-mode-opt' + (state.cloudFleetActive ? ' dm-pro-mode-opt--active' : ''), 'Team Fleet (Cloud · Supabase)');
+    const fleetModeBtn = createEl(doc, 'button', 'dm-pro-mode-opt' + (state.cloudFleetActive ? ' dm-pro-mode-opt--active' : ''), 'Darkmatter Pro (Shared)');
     fleetModeBtn.type = 'button';
     fleetModeBtn.setAttribute('data-cloud-mode', 'cloud');
     fleetModeBtn.addEventListener('click', () => {
       state.cloudFleetActive = true;
-      state.cloudActionNotice = authed ? 'Switched local Darkmatter to live Decapod Cloud (Supabase) observation.' : 'Sign in to Decapod Cloud below to stream your team fleet.';
+      state.cloudActionNotice = authed ? 'Switched local Darkmatter to live Darkmatter Pro shared observation.' : 'Sign in below to view your authorized Darkmatter Pro shared repositories.';
       render();
       if (authed) refresh({ force: true });
     });
     modeBar.appendChild(localModeBtn);
     modeBar.appendChild(fleetModeBtn);
+    if (typeof win?.requestAnimationFrame === 'function') {
+      win.requestAnimationFrame(() => glidingPills.sync(modeBar, state.cloudFleetActive ? fleetModeBtn : localModeBtn, { scopeKey: 'dm-pro-mode-bar', doc }));
+    } else {
+      glidingPills.sync(modeBar, state.cloudFleetActive ? fleetModeBtn : localModeBtn, { scopeKey: 'dm-pro-mode-bar', doc, immediate: true });
+    }
     card.appendChild(modeBar);
-    card.appendChild(createEl(doc, 'div', 'dm-pro-boundary-note', 'Switching view changes observation only. Local repositories keep backend = "local" unless explicitly migrated via Decapod.'));
+    card.appendChild(createEl(doc, 'div', 'dm-pro-boundary-note', 'Switching view changes observation only. Local repositories remain local-only until you explicitly enroll and enable Darkmatter Pro.'));
 
 
     const tabRow = createEl(doc, 'div', 'dm-pro-tabs');
+    let activeProTabBtn = null;
     for (const t of [
       { id: 'upgrade', label: '1. Sign up & Connect' },
       { id: 'repos', label: '2. Repositories' },
       { id: 'users', label: '3. Team & Users' },
     ]) {
-      const tb = createEl(doc, 'button', 'dm-pill-btn' + (state.cloudModalTab === t.id ? ' dm-pill-btn--active' : ''), t.label);
+      const isActProTab = state.cloudModalTab === t.id;
+      const tb = createEl(doc, 'button', 'dm-pill-btn' + (isActProTab ? ' dm-pill-btn--active' : ''), t.label);
       tb.type = 'button';
       tb.setAttribute('data-cloud-tab', t.id);
       tb.addEventListener('click', () => {
@@ -16858,6 +20085,12 @@ export function mountDarkmatter(container, options = {}) {
         render();
       });
       tabRow.appendChild(tb);
+      if (isActProTab) activeProTabBtn = tb;
+    }
+    if (typeof win?.requestAnimationFrame === 'function') {
+      win.requestAnimationFrame(() => glidingPills.sync(tabRow, activeProTabBtn, { scopeKey: 'dm-pro-tabs', doc }));
+    } else {
+      glidingPills.sync(tabRow, activeProTabBtn, { scopeKey: 'dm-pro-tabs', doc, immediate: true });
     }
     card.appendChild(tabRow);
 
@@ -17153,6 +20386,27 @@ export function mountDarkmatter(container, options = {}) {
     refreshAssembly,
     refreshAtlas,
     setAtlasScope,
+    setWorkView(view) {
+      if (['board', 'list', 'execution'].includes(view)) {
+        state.workView = view;
+        renderWorkspaceOnly();
+      }
+    },
+    setCrossHarnessOptIn(enabled) {
+      state.crossHarnessOptIn = Boolean(enabled);
+      state.crossHarnessWindowOffset = 0;
+      renderWorkspaceOnly();
+    },
+    getCrossHarnessState() {
+      return {
+        workView: state.workView,
+        optIn: state.crossHarnessOptIn,
+        mode: state.crossHarnessMode,
+        sessionId: state.crossHarnessSessionId,
+        copiedRef: state.crossHarnessCopiedRef,
+        windowOffset: state.crossHarnessWindowOffset,
+      };
+    },
     setEvolutionView(view) {
       if (['capsules', 'map', 'canvas', 'list', 'delivery'].includes(view)) {
         state.evolutionView = view;
@@ -17258,10 +20512,22 @@ export function mountDarkmatter(container, options = {}) {
       state.remoteAuthError = null;
       state.seatRequired = false;
       state.seatNotice = '';
+      state.crossHarnessRemoteData = null;
+      state.crossHarnessOptIn = false;
+      state.crossHarnessCopiedRef = '';
+      state.crossHarnessSessionId = '';
+      state.crossHarnessWindowOffset = 0;
       render();
     },
     unmount() {
       state.unmounted = true;
+      glidingPills.destroy();
+      affectiveSurfaces.destroy();
+      manifoldPulse.destroy();
+      if (inspectorRevealCtrl) {
+        try { inspectorRevealCtrl.destroy(); } catch (_) {}
+        inspectorRevealCtrl = null;
+      }
       unsubscribeSnapshot();
       cancelInFlight();
       if (state.constellationAbortCtrl) {
@@ -17294,8 +20560,42 @@ if (typeof globalThis !== 'undefined') {
     VERSION,
     DESIGN_SYSTEM_CONTRACT,
     SEMANTIC_STATUS_TOKENS,
+    VERIFICATION_EVIDENCE_PROJECTION_SCHEMA,
+    VERIFICATION_EVIDENCE_STATES,
+    VERIFICATION_EVIDENCE_STATE_META,
+    projectVerificationEvidenceRecord,
+    projectVerificationEvidenceBatch,
+    WORK_INSPECTION_SCHEMA,
+    WORK_INTERVENTION_CATEGORIES,
+    projectWorkInspection,
+    CROSS_HARNESS_INSPECTION_SCHEMA,
+    CROSS_HARNESS_SPAN_KINDS,
+    CROSS_HARNESS_METRIC_QUALITIES,
+    CROSS_HARNESS_COST_BASES,
+    CROSS_HARNESS_READONLY_GUARD,
+    buildRedactedStableRef,
+    buildCrossHarnessCausalTree,
+    projectCrossHarnessExecution,
+    buildSynthetic25kCrossHarnessFixture,
     classifySemanticStatus,
     createSemanticBadge,
     renderStatePanel,
+    EXPERIENTIAL_MOTION_SCHEMA,
+    SPRING_PRESETS,
+    prefersReducedMotion,
+    stepSpring,
+    createSpringValue,
+    createSpringGroup,
+    createGlidingPillController,
+    installAffectiveSurfaceDelegation,
+    triggerSpringReveal,
+    createKineticPulseController,
+    tokenizeCopySnippet,
+    copyTextWithFallback,
+    createMachinedCopyBar,
+    SOURCE_READ_CLASSIFICATIONS,
+    classifySourceReadError,
+    executeBoundedSourceRead,
+    WorkspaceStore,
   };
 }

@@ -113,6 +113,7 @@ type HorizonSnapshot struct {
 	ReadOnly      bool                `json:"read_only"`
 	Totals        HorizonTotals       `json:"totals"`
 	Repositories  []RepositorySummary `json:"repositories"`
+	Discovery     *DiscoveryReport    `json:"discovery,omitempty"`
 }
 
 type HorizonTotals struct {
@@ -207,6 +208,7 @@ type Source struct {
 	Notice      string           `json:"notice"`
 	ViewerRole  string           `json:"viewer_role,omitempty"`
 	LocalState  LocalSourceState `json:"local_state,omitempty"`
+	Discovery   *DiscoveryReport `json:"discovery,omitempty"`
 	HeadCommit  string           `json:"head_commit,omitempty"`
 	HeadTreeSHA string           `json:"head_tree_sha,omitempty"`
 
@@ -542,13 +544,17 @@ func IsSyntheticReceiptID(id string) bool {
 }
 
 func (p Proof) IsCurrentVerified() bool {
-	if p.IsNonProofRecord() {
+	if p.IsNonProofRecord() || p.Revoked {
 		return false
 	}
 	if !p.CanonicalBound || strings.TrimSpace(p.CandidateSHA) == "" {
 		return false
 	}
 	if IsSyntheticReceiptID(p.ReceiptID) || IsRetiredCustody(p.CustodyState) {
+		return false
+	}
+	switch strings.ToLower(strings.TrimSpace(p.AssuranceClass)) {
+	case "bounded_observed", "bounded_exploration", "bounded_simulation", "conditional":
 		return false
 	}
 	return strings.EqualFold(strings.TrimSpace(p.Status), "verified") &&
@@ -642,6 +648,18 @@ func NormalizeProofRecord(p Proof, observationHead, observationTree, expectedBas
 	if rawTok == "" {
 		rawTok = strings.ToLower(strings.TrimSpace(p.Status))
 	}
+	if p.Revoked {
+		p.Status = "failed"
+		p.Applicability = "revoked"
+		p.Disposition = "revoked"
+		p.CanonicalBound = false
+		if p.CandidateSHA == "" {
+			p.CandidateApplicability = "unknown"
+		} else {
+			p.CandidateApplicability = "revoked"
+		}
+		return p
+	}
 	switch rawTok {
 	case "denied", "forbidden", "unauthorized":
 		p.Status = "denied"
@@ -685,6 +703,15 @@ func NormalizeProofRecord(p Proof, observationHead, observationTree, expectedBas
 		p.Status = "partial"
 		p.Applicability = "partial"
 		p.Disposition = "partial"
+		p.CanonicalBound = false
+		if p.CandidateSHA == "" {
+			p.CandidateApplicability = "unknown"
+		}
+		return p
+	case "not_executed", "not_run", "skipped":
+		p.Status = "not_executed"
+		p.Applicability = "not_executed"
+		p.Disposition = "not_executed"
 		p.CanonicalBound = false
 		if p.CandidateSHA == "" {
 			p.CandidateApplicability = "unknown"
@@ -788,6 +815,24 @@ func NormalizeProofRecord(p Proof, observationHead, observationTree, expectedBas
 		p.Applicability = "custody_retired"
 		p.CandidateApplicability = "custody_retired"
 		p.Disposition = "stale"
+		p.CanonicalBound = false
+		return p
+	}
+
+	assuranceTok := strings.ToLower(strings.TrimSpace(p.AssuranceClass))
+	if rawTok == "conditional" || assuranceTok == "conditional" {
+		p.Status = "conditional"
+		p.Applicability = "conditional"
+		p.CandidateApplicability = "conditional"
+		p.Disposition = "conditional"
+		p.CanonicalBound = false
+		return p
+	}
+	if rawTok == "bounded_observed" || assuranceTok == "bounded_observed" || assuranceTok == "bounded_exploration" || assuranceTok == "bounded_simulation" {
+		p.Status = "bounded_observed"
+		p.Applicability = "bounded_observed"
+		p.CandidateApplicability = "bounded_observed"
+		p.Disposition = "bounded_observed"
 		p.CanonicalBound = false
 		return p
 	}

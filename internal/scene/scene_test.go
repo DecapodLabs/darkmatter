@@ -848,6 +848,59 @@ func TestAdversarial_MultigraphWitnessesObligationsAndKnowledgeCycles(t *testing
 	}
 }
 
+func TestActionWitnessVsRequestDedupeSeparation(t *testing.T) {
+	root := t.TempDir()
+	db := createLogicalContractV1Schema(t, filepath.Join(root, ".decapod", "data", "decapod.db"))
+	mustExec(t, db, `INSERT INTO tasks(id, title, assigned_to, status, revision, lease_generation) VALUES ('T-14', 'Custody task', 'agent-1', 'in_progress', 1, 1)`)
+	mustExec(t, db, `INSERT INTO request_dedupe(request_id, status, result_envelope, created_at) VALUES
+		('action_execution_witness:w14', 'committed', '{"task_id":"T-14","action":"apply_patch"}', '2026-04-10T01:00:00Z'),
+		('request_dedupe:ack14', 'acknowledged', '{"task_id":"T-14","action":"submit"}', '2026-04-10T01:01:00Z'),
+		('action_reconcile_receipt:ack_only', 'acknowledged', '{"task_id":"T-14","acknowledgement_only":true}', '2026-04-10T01:02:00Z')`)
+	db.Close()
+
+	s, err := NewAdapterV2(root).ReadScene(context.Background(), ReadOptions{
+		RepoScope:       "repo-14",
+		ObservedHeadSHA: "deadbeef0014",
+		ObservedAt:      time.Date(2026, 4, 10, 12, 0, 0, 0, time.UTC),
+	})
+	if err != nil {
+		t.Fatalf("ReadScene: %v", err)
+	}
+
+	w := findEntity(s, "action_witness", "action_execution_witness:w14")
+	if w == nil {
+		t.Fatalf("expected authorized action_witness entity")
+	}
+	if got, _ := w.Fields["is_request_dedupe"].(bool); got {
+		t.Fatalf("authorized action_witness must have is_request_dedupe=false")
+	}
+
+	ack1 := findEntity(s, "request_dedupe", "request_dedupe:ack14")
+	if ack1 == nil {
+		t.Fatalf("expected request_dedupe entity for request_dedupe:ack14")
+	}
+	if findEntity(s, "action_witness", "request_dedupe:ack14") != nil {
+		t.Fatalf("request_dedupe:ack14 must NEVER be projected as action_witness")
+	}
+	if got, _ := ack1.Fields["is_request_dedupe"].(bool); !got {
+		t.Fatalf("request_dedupe:ack14 must have is_request_dedupe=true")
+	}
+
+	ack2 := findEntity(s, "request_dedupe", "action_reconcile_receipt:ack_only")
+	if ack2 == nil {
+		t.Fatalf("expected acknowledgement_only row projected as request_dedupe")
+	}
+	if findEntity(s, "action_witness", "action_reconcile_receipt:ack_only") != nil {
+		t.Fatalf("acknowledgement_only row must NEVER be projected as action_witness")
+	}
+
+	for _, ed := range s.Edges {
+		if ed.FromKey.ID == "request_dedupe:ack14" || ed.FromKey.ID == "action_reconcile_receipt:ack_only" {
+			t.Fatalf("request_dedupe acknowledgement must NOT emit witnessed_effect_on_task edge: %+v", ed)
+		}
+	}
+}
+
 func TestAdversarial_Explicit36TableCoverageAndExclusions(t *testing.T) {
 	root := t.TempDir()
 	db := createLogicalContractV1Schema(t, filepath.Join(root, ".decapod", "data", "decapod.db"))

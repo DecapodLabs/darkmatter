@@ -422,3 +422,15 @@ func TestOperationalReliabilityBackpressureSaturation(t *testing.T) {
 		t.Fatalf("expected 200 after snapshot backpressure clears, got %d", okResp.StatusCode)
 	}
 }
+
+func TestCrossHarness25kActiveSliceScaleBudget(t *testing.T) {
+	report, err := RunCrossHarness25kSliceBudget(context.Background(), EmpiricalBudgetCeilings())
+	if err != nil {
+		t.Fatalf("RunCrossHarness25kSliceBudget: %v", err)
+	}
+	t.Logf("CROSS_HARNESS_25K_BUDGET: total=%d window=%d p95=%.2fms maxBytes=%d goroutineDelta=%d pass=%v",
+		report.TotalSpans, report.WindowSize, report.Latency.P95Ms, report.MaxBodyBytes, report.GoroutineDelta, report.Passed)
+	if !report.Passed {
+		t.Fatalf("cross-harness 25k active slice exceeded scale budget: %+v", report)
+	}
+}

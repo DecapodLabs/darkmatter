@@ -49,10 +49,11 @@ const (
 )
 
 var (
-	ErrWorkspaceInvalidPath = errors.New("workspace: invalid path")
-	ErrWorkspaceInvalidRev  = errors.New("workspace: invalid revision")
-	ErrWorkspaceInvalidSHA  = errors.New("workspace: invalid commit sha")
-	ErrWorkspaceNotFound    = errors.New("workspace: not found")
+	ErrWorkspaceInvalidPath   = errors.New("workspace: invalid path")
+	ErrWorkspaceInvalidRev    = errors.New("workspace: invalid revision")
+	ErrWorkspaceInvalidSHA    = errors.New("workspace: invalid commit sha")
+	ErrWorkspaceNotFound      = errors.New("workspace: not found")
+	ErrWorkspaceUnprocessable = errors.New("workspace: unprocessable request")
 )
 
 var (
@@ -298,20 +299,22 @@ type WorkspaceDiffResponse struct {
 	ParentSHA     string   `json:"parent_sha"`
 	Parents       []string `json:"parents,omitempty"`
 	TreeSHA       string   `json:"tree_sha"`
-	Comparison    string `json:"comparison"`
-	Path          string `json:"path"`
-	Offset        int    `json:"offset"`
-	OldLine       int    `json:"old_line"`
-	NewLine       int    `json:"new_line"`
-	OldPath       string `json:"old_path"`
-	NewPath       string `json:"new_path"`
-	Limit         string `json:"limit,omitempty"`
-	SchemaVersion string `json:"schema_version"`
-	Repository    string `json:"repository,omitempty"`
-	SHA           string `json:"sha"`
-	TotalLines    int    `json:"total_lines"`
-	Truncated     bool   `json:"truncated"`
-	Diff          string `json:"diff"`
+	Comparison    string   `json:"comparison"`
+	Path          string   `json:"path"`
+	Offset        int      `json:"offset"`
+	NextOffset    *int     `json:"next_offset,omitempty"`
+	OldLine       int      `json:"old_line"`
+	NewLine       int      `json:"new_line"`
+	OldPath       string   `json:"old_path"`
+	NewPath       string   `json:"new_path"`
+	Hunk          string   `json:"hunk,omitempty"`
+	Limit         string   `json:"limit,omitempty"`
+	SchemaVersion string   `json:"schema_version"`
+	Repository    string   `json:"repository,omitempty"`
+	SHA           string   `json:"sha"`
+	TotalLines    int      `json:"total_lines"`
+	Truncated     bool     `json:"truncated"`
+	Diff          string   `json:"diff"`
 }
 
 type WorkspaceSymbolsResponse struct {
@@ -1498,6 +1501,9 @@ func resolveWorkspaceRev(ctx context.Context, gr *gitRunner, rev string) (string
 	}
 	resolved, err := resolveHistoryPin(ctx, gr, r, "")
 	if err != nil {
+		if errors.Is(err, ErrWorkspaceAmbiguousRevision) {
+			return "", ErrWorkspaceAmbiguousRevision
+		}
 		return "", ErrWorkspaceNotFound
 	}
 	return resolved, nil
@@ -1640,6 +1646,9 @@ func ReadWorkspaceDiffPageWithParent(ctx context.Context, repoRoot, sha, parentS
 	gr := newGitRunner(repoRoot)
 	id, err := resolveHistoryPin(ctx, gr, sha, "")
 	if err != nil {
+		if errors.Is(err, ErrWorkspaceAmbiguousRevision) {
+			return result, ErrWorkspaceAmbiguousRevision
+		}
 		return result, ErrWorkspaceNotFound
 	}
 	header, err := gr.run(ctx, "show", "-s", "--format=%T %P", id)
@@ -1651,9 +1660,16 @@ func ReadWorkspaceDiffPageWithParent(ctx context.Context, repoRoot, sha, parentS
 	result = WorkspaceDiffResponse{SchemaVersion: WorkspaceDiffSchemaVersion, Repository: gr.detectRepoName(ctx), SHA: id, TreeSHA: fields[0], Parents: parents, Comparison: "root", Path: path, Offset: offset}
 	args := []string{"-c", "core.quotePath=false", "diff-tree", "--root", "--no-commit-id", "-r", "--find-renames", "--unified=2", "--patch", "--no-ext-diff", "--no-textconv", "--no-color"}
 	if parentSha != "" {
+		resolvedParent, pErr := resolveHistoryPin(ctx, gr, parentSha, "")
+		if pErr != nil {
+			if errors.Is(pErr, ErrWorkspaceAmbiguousRevision) {
+				return WorkspaceDiffResponse{}, ErrWorkspaceAmbiguousRevision
+			}
+			return WorkspaceDiffResponse{}, ErrWorkspaceNotFound
+		}
 		matchedParent := ""
 		for _, candidate := range parents {
-			if candidate == parentSha {
+			if candidate == resolvedParent {
 				matchedParent = candidate
 				break
 			}
@@ -1720,6 +1736,7 @@ func ReadWorkspaceDiffPageWithParent(ctx context.Context, repoRoot, sha, parentS
 	var page []string
 	oldLine, newLine := 0, 0
 	oldPath, newPath := "", ""
+	currentHunk := ""
 	for scan.Scan() {
 		line := scan.Text()
 		if result.TotalLines == offset {
@@ -1727,6 +1744,7 @@ func ReadWorkspaceDiffPageWithParent(ctx context.Context, repoRoot, sha, parentS
 			result.NewLine = newLine
 			result.OldPath = oldPath
 			result.NewPath = newPath
+			result.Hunk = currentHunk
 		}
 		if result.TotalLines >= offset && len(page) < workspaceDiffMaxLines {
 			page = append(page, line)
@@ -1736,6 +1754,7 @@ func ReadWorkspaceDiffPageWithParent(ctx context.Context, repoRoot, sha, parentS
 		case strings.HasPrefix(line, "diff --git "):
 			oldLine, newLine = 0, 0
 			oldPath, newPath = "", ""
+			currentHunk = ""
 		case strings.HasPrefix(line, "@@ "):
 			groups := diffRange.FindStringSubmatch(line)
 			if groups == nil {
@@ -1743,6 +1762,7 @@ func ReadWorkspaceDiffPageWithParent(ctx context.Context, repoRoot, sha, parentS
 			}
 			oldLine, _ = strconv.Atoi(groups[1])
 			newLine, _ = strconv.Atoi(groups[3])
+			currentHunk = groups[0]
 		case oldLine != 0 || newLine != 0:
 			if strings.HasPrefix(line, " ") || strings.HasPrefix(line, "-") {
 				oldLine++
@@ -1750,6 +1770,14 @@ func ReadWorkspaceDiffPageWithParent(ctx context.Context, repoRoot, sha, parentS
 			if strings.HasPrefix(line, " ") || strings.HasPrefix(line, "+") {
 				newLine++
 			}
+		case strings.HasPrefix(line, "rename from "):
+			oldPath = strings.TrimSpace(strings.TrimPrefix(line, "rename from "))
+		case strings.HasPrefix(line, "rename to "):
+			newPath = strings.TrimSpace(strings.TrimPrefix(line, "rename to "))
+		case strings.HasPrefix(line, "--- /dev/null"):
+			oldPath = ""
+		case strings.HasPrefix(line, "+++ /dev/null"):
+			newPath = ""
 		case strings.HasPrefix(line, "--- a/"):
 			oldPath = strings.TrimSuffix(line[6:], "\t")
 		case strings.HasPrefix(line, "+++ b/"):
@@ -1766,6 +1794,10 @@ func ReadWorkspaceDiffPageWithParent(ctx context.Context, repoRoot, sha, parentS
 	}
 	result.Diff = strings.Join(page, "\n")
 	result.Truncated = result.TotalLines > offset+len(page)
+	if result.Truncated && result.Limit == "" {
+		nextOff := offset + workspaceDiffMaxLines
+		result.NextOffset = &nextOff
+	}
 	return result, nil
 }
 

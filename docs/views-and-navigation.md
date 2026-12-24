@@ -1,0 +1,96 @@
+# Views & 3D Navigation
+
+Darkmatter pairs spatial 3D exploration with exact matrix, timeline, patch, and custody views so you can move from high-level architecture down to a single commit and its proof status.
+
+---
+
+## Flying Through the 3D Mesh
+
+| Action | Control |
+|---|---|
+| Pan camera (up, left, down, right) | `W`, `A`, `S`, `D` (or `Shift + Drag`) |
+| Orbit camera | `Q` / `E`, `Drag`, or two-finger horizontal scroll |
+| Zoom in / out | `↑` / `↓`, `+` / `-`, or two-finger vertical scroll (`Shift + Scroll` for fine zoom) |
+| Faster / precision movement | Hold `Shift` (fast) or `Z` (precision) |
+| Reset 3D camera framing | `R` |
+| Return to starting camera position | `Shift + R` |
+| Jump to curated 3D camera angles | `Shift + 1`–`5` |
+| Browse targets from center outward | `[` / `]` |
+| Select target / dismiss overlay | `Enter` / `Esc` |
+| Quick-jump to any module or workspace | `/` |
+| Switch active view | `1`–`6` |
+| Toggle View Layers & Filters | `Shift + V` |
+| Cycle label presence (`Full` / `Compact` / `Hover` / `Off`) | `L` |
+| Toggle architecture outline | `O` |
+| Isolate orgs / repos (constellation) | `F` |
+| Inspect selected module in 3D | `⌥ + Arrows` |
+| Show view guide & legend | `I` |
+| Toggle dark / light theme | `T` |
+| Keyboard shortcuts & build ID | `?` |
+| Leave full-screen (Mac app) | `Control + Command + F` |
+
+Adjust flight speed and reading speed for your session in **Settings**.
+
+---
+
+## Matrix (`2`) and Spacetime (`3`)
+
+- **Matrix (`2`):** Reveals reciprocal dependencies immediately—two highlighted cells on opposite sides of the diagonal indicate a circular import between two modules within a strongly connected component.
+- **Spacetime (`3`):** Steps backward and forward through commits so you can see the exact revision where a dependency or cycle first appeared.
+
+![Matrix highlighting reciprocal imports between graph and metrics](images/matrix.png)
+
+![Spacetime displaying successive revisions of the Observatory Core dependency graph](images/spacetime.png)
+
+---
+
+## Source, Custody & Honest Scan Limits
+
+- **Source:** Inspect the exact import, file tree, and patch that introduced a change at the selected revision.
+- **Custody:** See which Decapod task, agent, and verification checks apply to that commit. A passing check on a later commit never retroactively marks an earlier unverified commit as verified, and external CI or runtime observations never establish Decapod proof on their own.
+- **Incomplete-scan disclosure:** Darkmatter explicitly tells you when an analysis hit a file or byte limit. If a scan was partial, a missing edge alone is never presented as proof that two modules are independent.
+
+---
+
+## AI-Native Workstation: Composable Shell, Modal Commands, Terminal & Isolated Browser
+
+Darkmatter extends the spatial observatory into a daily-driver engineering workspace without replacing 3D architecture inspection or weakening Decapod governance boundaries:
+
+| Action | Control |
+|---|---|
+| Open Command Palette (fuzzy search + enabled/disabled reasons) | `:` or `Cmd + Shift + P` |
+| Toggle active repository's real PTY terminal | `` ` `` (backtick, in app navigation context) |
+| Exit Terminal or Isolated Browser focus back to workspace navigation | `Ctrl + Shift + Esc` |
+| Toggle Native Isolated Browser surface | `Cmd + Shift + B` |
+| Show keyboard target hints (with duplicate repo/module disambiguation) | `f` (in repository views) |
+| Vim-style target navigation & tab cycling | `j` / `k`, `gg` / `G`, `gt` / `gT` |
+| Split active workspace horizontally / toggle focus mode | `Cmd + \` / `z` |
+| Open new workspace tab | `Cmd + Shift + T` |
+
+- **Strict input arbitration:** Backtick and single-key navigation commands only fire in app navigation (`NORMAL`) context. They never steal literal characters from your shell, text inputs, IME composition, or isolated browser pages.
+- **Real repo-scoped PTY:** Backtick launches a persistent shell bound to the active repository's canonical root (`--read-only`, `--fixture`, `--snapshot`, and remote views fail closed). Ordinary local shells are explicitly labeled `Local Human Shell · No Governed Proof` and never mint Decapod verification proof.
+- **Native isolated browser:** In the packaged macOS `Darkmatter.app`, external web pages run in separate `WKWebView` instances with non-persistent storage, zero Darkmatter IPC handlers, strict denial of Darkmatter's loopback origin and `file:`/`javascript:`/metadata URLs, and automatic system-browser handoff for OAuth and checkout pages.
+- **Truthful continuity after restart or OS reboot:** Local native workspaces restore tabs, splits, selected repository, and sanitized browser tabs under exact local user + account + canonical repository identity. After an OS reboot (`kern.boottime` change), previously running terminals reconcile explicitly as `killed_after_reboot` rather than falsely claiming to be running or silently re-executing commands.
+- **0 Hz idle rendering:** When the window is hidden or the 3D scene settles, Darkmatter drops its WebGL2 frame loop to `0 Hz` and resumes instantaneously on pointer, wheel, keyboard, or state activity.
+
+---
+
+## Reproducible Spatial Qualification & Lantern Audio UI Replay
+
+Verify the exact candidate frontend assets, portable spatial test suite (`web/morphogenesis/*.test.mjs`), visible-control Lantern Audio investigation replay (keyboard and touch), and native workstation candidate journey against synthetic data without modifying any real repository:
+
+```bash
+# Quick exact-candidate spatial suite + headless browser replay (keyboard) + native workstation proof:
+node tests/engineering/spatial-qualification.mjs --mode quick --input-mode keyboard --with-workstation
+
+# Touch replay across distinct viewport and synthetic seed:
+node tests/engineering/spatial-qualification.mjs --mode quick --seed 2 --input-mode touch
+
+# Verify that decoy selection, stale watermark, and changed-line negative controls fail the replay:
+node tests/engineering/spatial-qualification.mjs --mode quick --fault decoy
+node tests/engineering/spatial-qualification.mjs --mode quick --fault stale
+node tests/engineering/spatial-qualification.mjs --mode quick --fault changed-line
+```
+
+- Every qualification report records `candidate_revision`, `asset_manifest_sha256`, per-file SHA-256 hashes (`renderer_files`), `seed`, `run_class` (`quick` kept separate from `scale` and `device`), `synthetic_only: true`, focus/active-pane/viewport snapshots, and outcomes.
+- Mismatched renderer assets, empty or omitted spatial test modules, and reused reports from a different revision fail closed.

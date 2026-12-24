@@ -522,3 +522,125 @@ func TestClassifyRepositoryDimensionsOrthogonality(t *testing.T) {
 		})
 	}
 }
+
+func TestNormalizeProofRecordAssuranceStates134(t *testing.T) {
+	headA := "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+	headOld := "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+	treeA := "1111111111111111111111111111111111111111"
+	baseA := "3333333333333333333333333333333333333333"
+	pol := "pol-134"
+	repo := "org/synth-assurance-134"
+
+	cases := []struct {
+		name           string
+		in             Proof
+		wantStatus     string
+		wantApp        string
+		wantVerified   bool
+		wantCanonBound bool
+	}{
+		{
+			name: "known_good exact revision match",
+			in: Proof{
+				ID: "p_known_good", Kind: "proof_event", RecordedStatus: "passed",
+				CandidateSHA: headA, TreeSHA: treeA, BaseSHA: baseA,
+				PolicyRevision: pol, RepoScope: repo, ReceiptID: "rcpt_134_good",
+				AssuranceClass: "verified_gate", TargetRef: "t_good",
+			},
+			wantStatus: "verified", wantApp: "current_verified", wantVerified: true, wantCanonBound: true,
+		},
+		{
+			name: "bounded_observed never elevated to universal verified",
+			in: Proof{
+				ID: "p_bounded", Kind: "proof_event", RecordedStatus: "passed",
+				CandidateSHA: headA, TreeSHA: treeA, BaseSHA: baseA,
+				PolicyRevision: pol, RepoScope: repo, ReceiptID: "rcpt_134_bounded",
+				AssuranceClass: "bounded_observed", CoverageScope: "100 synthetic traces", TargetRef: "t_bounded",
+			},
+			wantStatus: "bounded_observed", wantApp: "bounded_observed", wantVerified: false, wantCanonBound: false,
+		},
+		{
+			name: "conditional preserves assumption boundary and never elevates to universal verified",
+			in: Proof{
+				ID: "p_conditional", Kind: "proof_event", RecordedStatus: "conditional",
+				CandidateSHA: headA, TreeSHA: treeA, BaseSHA: baseA,
+				PolicyRevision: pol, RepoScope: repo, ReceiptID: "rcpt_134_cond",
+				AssuranceClass: "conditional", TargetRef: "t_cond",
+			},
+			wantStatus: "conditional", wantApp: "conditional", wantVerified: false, wantCanonBound: false,
+		},
+		{
+			name: "failed stays failed",
+			in: Proof{
+				ID: "p_failed", Kind: "proof_event", RecordedStatus: "failed",
+				CandidateSHA: headA, TargetRef: "t_fail",
+			},
+			wantStatus: "failed", wantApp: "failed", wantVerified: false, wantCanonBound: false,
+		},
+		{
+			name: "revoked passing receipt fails closed",
+			in: Proof{
+				ID: "p_revoked", Kind: "proof_event", RecordedStatus: "passed",
+				CandidateSHA: headA, TreeSHA: treeA, BaseSHA: baseA,
+				PolicyRevision: pol, RepoScope: repo, ReceiptID: "rcpt_134_revoked",
+				Revoked: true, RevokedByEventID: "ev_revoke_1", TargetRef: "t_revoked",
+			},
+			wantStatus: "failed", wantApp: "revoked", wantVerified: false, wantCanonBound: false,
+		},
+		{
+			name: "missing evidence stays missing",
+			in: Proof{
+				ID: "p_missing", Kind: "proof_event", RecordedStatus: "missing",
+				CandidateSHA: headA, TargetRef: "t_missing",
+			},
+			wantStatus: "missing", wantApp: "missing", wantVerified: false, wantCanonBound: false,
+		},
+		{
+			name: "stale revision mismatch never verified",
+			in: Proof{
+				ID: "p_stale", Kind: "proof_event", RecordedStatus: "passed",
+				CandidateSHA: headOld, ReceiptID: "rcpt_134_stale", TargetRef: "t_stale",
+			},
+			wantStatus: "stale", wantApp: "historical_stale_head", wantVerified: false, wantCanonBound: false,
+		},
+		{
+			name: "not_executed distinct from pass and fail",
+			in: Proof{
+				ID: "p_not_exec", Kind: "proof_event", RecordedStatus: "not_executed",
+				CandidateSHA: headA, TargetRef: "t_not_exec",
+			},
+			wantStatus: "not_executed", wantApp: "not_executed", wantVerified: false, wantCanonBound: false,
+		},
+		{
+			name: "unsupported stays unsupported",
+			in: Proof{
+				ID: "p_unsupported", Kind: "proof_event", RecordedStatus: "unsupported",
+				CandidateSHA: headA, TargetRef: "t_unsupported",
+			},
+			wantStatus: "unsupported", wantApp: "unsupported", wantVerified: false, wantCanonBound: false,
+		},
+		{
+			name: "incomplete stays partial and never verified",
+			in: Proof{
+				ID: "p_incomplete", Kind: "proof_event", RecordedStatus: "incomplete",
+				CandidateSHA: headA, TargetRef: "t_incomplete",
+			},
+			wantStatus: "partial", wantApp: "partial", wantVerified: false, wantCanonBound: false,
+		},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			got := NormalizeProofRecord(tc.in, headA, treeA, baseA, pol, repo)
+			if got.Status != tc.wantStatus || got.Applicability != tc.wantApp {
+				t.Fatalf("got status=%q applicability=%q, want status=%q applicability=%q", got.Status, got.Applicability, tc.wantStatus, tc.wantApp)
+			}
+			if got.IsCurrentVerified() != tc.wantVerified {
+				t.Fatalf("IsCurrentVerified()=%v, want %v (%+v)", got.IsCurrentVerified(), tc.wantVerified, got)
+			}
+			if got.CanonicalBound != tc.wantCanonBound {
+				t.Fatalf("CanonicalBound=%v, want %v (%+v)", got.CanonicalBound, tc.wantCanonBound, got)
+			}
+		})
+	}
+}
