@@ -1,5 +1,10 @@
 # Validation
 
+## Hallmark x Impeccable x Taste-Skill Craft Qualification
+
+- **Automated CSS & WCAG AA regression suite (`web/darkmatter-ui.test.mjs`, `web/morphogenesis/workspace_webgl_fallback.test.mjs`, `web/morphogenesis/shared_release_conformance.test.mjs`):** Verifies `font-synthesis: none`, `text-wrap: balance`, `text-wrap: pretty`, universal `tabular-nums` + `"tnum" 1`, cosmic slate-blue obsidian (`#070b13` / `#0d1526` / `#131e34`) and archival paper (`#f8f6f0` / `#fcfbf7`) palettes, Electric Observatory Blue (`.brand-glyph`, `#38bdf8` / `#60a5fa` dark, `#0284c7` / `#0369a1` light), `1px` specular bevels, pure-CSS 0Hz scroll-shadows, Emil Kowalski `:active { transform: scale(0.97); }` and `cubic-bezier(0.23, 1, 0.32, 1)` motion curves, suppression of decorative `.dm-cockpit-panel-num` numbering, programmatic WCAG AA (`>= 4.5:1`) luminance contrast across dark and light ink/status pairs, CSS brace balance, zero `U+2014` em-dashes, and the exact 17-file `SHARED_FRONTEND_ALLOWLIST` (429/429 JS tests passing).
+- **Live headless Chrome visual & computed-style audit:** Verified against a real local Darkmatter loopback server (`-repo` local checkout) across Spatial Workspace (`/morphogenesis/`, dark & light themes, Settings modal) and Classic UI (`/`) with `0` console errors, `0` page errors, `0` low-contrast controls (`22-28` visible controls audited per view), and confirmed computed `font-synthesis: none`, `font-variant-numeric: tabular-nums`, Electric Observatory Blue `.brand-glyph` border (`rgb(56, 189, 248)` dark / `rgb(2, 132, 199)` light), and specular `inset 0 1px 0` catchlights.
+
 ## Experiential Motion & Copy-Bar Qualification
 
 - **Unit & DOM regression suite (`web/darkmatter-ui.test.mjs`):** Verifies damped spring convergence across all 5 `SPRING_PRESETS`, deterministic rAF queue termination to strictly 0Hz idle (`isRunning() === false`, zero pending callbacks), instant synchronous settle with zero rAF allocations under `prefers-reduced-motion: reduce`, gliding pill geometry across DOM re-renders, delegated affective surface hover/leave 0Hz settle, spring reveal class cleanup, bounded kinetic pulse termination, syntax tokenization across all 5 copy-bar kinds, primary clipboard copy, `execCommand('copy')` fallback + `<textarea>` cleanup, `Copied -> Copy` reset, transient `canCopy()` blocking, and Classic UI local-setup copy-bar rendering.
@@ -41,7 +46,7 @@ Keep the approved plan, claims and spec reviews in the current governance record
 
 ## Codebase Attestation
 
-- Repository signal fingerprint: `2ab67da3145f8fb0ee76f39c50ff424168061d2c4e0ee6f26c0705e9fd0cbd1f`
+- Repository signal fingerprint: `8bc88a8785142481e99bc3ebad7850bc72ac9bddc0863cc72460d7147453d1b0`
 - Significant implementation surfaces: `.github/` (1 files), `README.md/` (1 files), `cmd/` (3 files), `desktop/` (1 files), `go.mod/` (1 files), `go.sum/` (1 files), `internal/` (278 files), `tests/` (2 files), `web/` (75 files)
 - Refreshed from the current codebase by `decapod rpc --op specs.refresh`
 <!-- decapod:codebase-attestation:end -->

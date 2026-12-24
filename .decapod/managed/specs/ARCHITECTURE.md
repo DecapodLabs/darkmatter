@@ -1,5 +1,10 @@
 # Architecture
 
+## Hallmark x Impeccable x Taste-Skill Visual Surface & Tactile Motion Architecture
+
+- **Layered tinted surface & brand-accent token architecture (`web/morphogenesis/workspace.css`, `web/darkmatter-ui.css`, `web/morphogenesis/superstructure.css`, `web/standalone.css`):** Preserves the exact 17-file `SHARED_FRONTEND_ALLOWLIST`, `StrictCSP` (`style-src 'self'`), and embedded `#070709` void / `#e0442b` `#f05b37` Precision Vermilion datum tokens while layering dark cosmic slate-blue obsidian elevation (`--bg: #070b13`, `--surface-solid: #0d1526`, `--surface-elevated: rgba(19, 30, 52, 0.94)`) and warm archival light paper (`--bg: #f8f6f0`, `--surface-solid: #fcfbf7`). Harmonizes `.brand-glyph`, `.dm-brand-mark`, `.dl-glide-indicator`, `[data-dl-affective-active="true"]`, `.dm-mf-pulse-ring`, and `:focus-visible` optical rings onto Electric Observatory Blue (`--brand-blue: #38bdf8` / `#60a5fa` dark; `#0284c7` / `#0369a1` light) and resolves previously undefined CSS custom property aliases (`--border-subtle`, `--text-primary`, `--surface-1`, `--dm-muted`) across both dark and light themes.
+- **Zero-JS 0Hz scroll-shadows & GPU-only Emil Kowalski overlay choreography:** Implements pure-CSS scroll-shadow fades (`background-attachment: local, local, scroll, scroll`) on `.dm-settings-body` and `.dm-drawer-body` plus soft mask fades on `.tree-scroll`, `1px` specular top-edge glass bevels (`--specular-top` / `--dm-specular-top`) across floating pills, popovers, drawers, custody cards, and modals, tactile `:active { transform: scale(0.97); }` press response on primary buttons and pills, and finite origin-aware `scale(0.96) -> scale(1)` + `opacity` entrance transitions (`cubic-bezier(0.23, 1, 0.32, 1)`, 160-185ms) that settle to strictly 0Hz idle and collapse cleanly under `prefers-reduced-motion: reduce` and `[data-reduced-motion="true"]`.
+
 ## Experiential Motion Core & Unified Machined Copy-Bar Architecture
 
 - **Shared zero-dependency spring & copy-bar core (`web/morphogenesis/workspace_substrate.js`):** Houses `EXPERIENTIAL_MOTION_SCHEMA` (`darkmatter.experiential_motion.v1`), `SPRING_PRESETS` (`tactile`, `drawer`, `ambient`, `kinetic`, `snappy`), sub-stepped semi-implicit Euler `stepSpring`, `createSpringValue`, `createSpringGroup`, `createGlidingPillController`, `installAffectiveSurfaceDelegation`, `triggerSpringReveal`, `createKineticPulseController`, `tokenizeCopySnippet`, `copyTextWithFallback`, and `createMachinedCopyBar` inside the existing 17-file `SHARED_FRONTEND_ALLOWLIST` without adding external npm packages, CDN URLs, or new bundle files. Imported by `workspace_shell.js`, `workspace_planar.js`, `workspace_mesh3d.js`, `superstructure_controller.js`, `web/darkmatter-ui.js`, and `web/amnion-ui.js` (preloaded in `web/index.html` and `web/morphogenesis/index.html`).
@@ -162,7 +167,7 @@ A single `sharedAccessCoordinator` instance feeds the persistent Observer banner
 
 ## Codebase Attestation
 
-- Repository signal fingerprint: `2ab67da3145f8fb0ee76f39c50ff424168061d2c4e0ee6f26c0705e9fd0cbd1f`
+- Repository signal fingerprint: `8bc88a8785142481e99bc3ebad7850bc72ac9bddc0863cc72460d7147453d1b0`
 - Significant implementation surfaces: `.github/` (1 files), `README.md/` (1 files), `cmd/` (3 files), `desktop/` (1 files), `go.mod/` (1 files), `go.sum/` (1 files), `internal/` (278 files), `tests/` (2 files), `web/` (75 files)
 - Refreshed from the current codebase by `decapod rpc --op specs.refresh`
 <!-- decapod:codebase-attestation:end -->

@@ -1,11 +1,21 @@
 {
   "schema_version": "1.0.0",
   "baseline": {
-    "accepted_commit": "3fbe52bcad6cc35d06c4618b4dd8f31823a9942e",
+    "accepted_commit": "bc63379093a26e52750782a5646b52ac0ff945b9",
     "unresolved": {
       "claim:claim-47-replay": {
         "falsifier": "Fails if any unit/DOM/keyboard test in web/morphogenesis/workspace_trajectory_replay_47.test.mjs, web/morphogenesis/shared_release_conformance.test.mjs, or web/darkmatter-ui.test.mjs fails.",
         "statement": "Decision-by-decision offline trajectory replay highlights affected modules, scrubs to start, distinguishes recorded observations from inferred links, never executes recorded actions, shows review suggested only for explicit dependencies after supporting evidence changes, preserves uncertainty for missing/disputed/partial evidence, restores exact prior selection, emits zero hidden identifiers/counts, and never displays signed observations as authorization.",
+        "status": "open"
+      },
+      "claim:claim-experiential-craft": {
+        "falsifier": "Headless Chrome reports console/JS errors, visual layout defects, broken contrast, or any existing Go/Node/shared-frontend conformance test fails.",
+        "statement": "Gliding spring tab/lens indicators, affective pointer-tracked specular rim cards/drawers, and bounded 0Hz-settling Manim/Two.js kinetic causal provenance pulses render cleanly across dark and light themes in headless Chrome on a real local repository with zero console errors while preserving the 17-file SHARED_FRONTEND_ALLOWLIST and all existing Go and UI suites.",
+        "status": "open"
+      },
+      "claim:claim-machined-copybar": {
+        "falsifier": "Copy-bar unit/DOM tests fail clipboard copy, execCommand fallback, state reset, XSS/StrictCSP checks, or break any existing copy-surface or transient-workspace test.",
+        "statement": "Unified machined obsidian-vermilion copy-bar component (createMachinedCopyBar, tokenizeCopySnippet, copyTextWithFallback) upgrades CLI commands, commit SHAs, branch/worktree paths, proof receipts, redacted stable refs, permalinks, and Amnion agent prompts across morphogenesis and classic UIs with clipboard + execCommand fallback, SVG checkmark state morph/reset, keyboard accessibility, zero innerHTML, and StrictCSP compliance.",
         "status": "open"
       },
       "claim:claim:consume-qualified-releases-77": {
@@ -35,43 +45,43 @@
     }
   },
   "change": {
-    "id": "change_01MAJWFZ4S26PYCQSWATZWWMSM",
-    "base_commit": "3fbe52bcad6cc35d06c4618b4dd8f31823a9942e",
+    "id": "change_01MAK3BH08EAVXKMSWSXCPK0GW",
+    "base_commit": "bc63379093a26e52750782a5646b52ac0ff945b9",
     "target_base": "origin/main"
   },
   "claims": {
-    "claim-experiential-craft": {
-      "statement": "Gliding spring tab/lens indicators, affective pointer-tracked specular rim cards/drawers, and bounded 0Hz-settling Manim/Two.js kinetic causal provenance pulses render cleanly across dark and light themes in headless Chrome on a real local repository with zero console errors while preserving the 17-file SHARED_FRONTEND_ALLOWLIST and all existing Go and UI suites.",
-      "falsifier": "Headless Chrome reports console/JS errors, visual layout defects, broken contrast, or any existing Go/Node/shared-frontend conformance test fails.",
-      "status": "open"
-    },
-    "claim-machined-copybar": {
-      "statement": "Unified machined obsidian-vermilion copy-bar component (createMachinedCopyBar, tokenizeCopySnippet, copyTextWithFallback) upgrades CLI commands, commit SHAs, branch/worktree paths, proof receipts, redacted stable refs, permalinks, and Amnion agent prompts across morphogenesis and classic UIs with clipboard + execCommand fallback, SVG checkmark state morph/reset, keyboard accessibility, zero innerHTML, and StrictCSP compliance.",
-      "falsifier": "Copy-bar unit/DOM tests fail clipboard copy, execCommand fallback, state reset, XSS/StrictCSP checks, or break any existing copy-surface or transient-workspace test.",
-      "status": "open"
-    },
-    "claim-spring-0hz": {
-      "statement": "Damped spring physics core (stepSpring, createSpringValue, createSpringGroup, createGlidingPillController, installAffectiveSurfaceDelegation, createKineticPulseController) converges deterministically within epsilon, cancels rAF to strictly 0Hz at idle, and snaps immediately with zero rAF ticks under prefers-reduced-motion: reduce.",
-      "falsifier": "Any unit test in web/darkmatter-ui.test.mjs or web/morphogenesis/ fails convergence, leaks active rAF callbacks after settle, or schedules rAF under prefers-reduced-motion: reduce.",
+    "claim-observatory-blue-surfaces": {
+      "statement": "Darkmatter harmonizes .brand-glyph and primary active observatory highlights onto Electric Observatory Blue (#38bdf8/#60a5fa dark, #0284c7/#0369a1 light) over layered cosmic slate-blue obsidian (#070b13 -> #0d1526 -> #131e34) and warm archival paper (#f8f6f0 -> #fcfbf7) with 1px specular top-edge glass catchlights, scroll-shadow fades, tactile hover/press micro-craft, and WCAG AA >= 4.5:1 contrast while preserving semantic status distinction, Precision Vermilion datum tokens, 17-file SHARED_FRONTEND_ALLOWLIST, StrictCSP, 0Hz idle motion, zero U+2014 em-dashes, and all existing Go/JS tests.",
+      "falsifier": "Any Go test, JS test, shared_release_conformance audit, CSS brace/em-dash check, WCAG AA contrast audit, or headless Chrome dark/light inspection fails.",
       "status": "supported",
       "proof_refs": [
-        "web/darkmatter-ui.test.mjs,web/morphogenesis/workspace_substrate.js"
+        "headless Chrome live dark & light audit (0 console errors, 0 page errors, 0 low-contrast controls, rgb(56,189,248) dark / rgb(2,132,199) light .brand-glyph)",
+        "node --test web/darkmatter-ui.test.mjs web/morphogenesis/workspace_webgl_fallback.test.mjs web/morphogenesis/shared_release_conformance.test.mjs (429/429 pass)"
+      ]
+    },
+    "claim-taste-typography-tabular": {
+      "statement": "Optical typography precision (font-synthesis: none, text-wrap: balance on headings, text-wrap: pretty on prose/guidance copy, universal font-variant-numeric: tabular-nums on metrics/commits/durations/timestamps/SHAs/diff line numbers/pricing/badges, crisp tracking and weight hierarchy, and dual-theme optical :focus-visible rings) is enforced across web/morphogenesis/workspace.css and web/darkmatter-ui.css.",
+      "falsifier": "Any regression assertion in web/darkmatter-ui.test.mjs or live headless-Chrome computed-style audit fails to verify font-synthesis, text-wrap, tabular-nums, or focus-visible contracts.",
+      "status": "supported",
+      "proof_refs": [
+        "headless Chrome live dark & light audit (0 console errors, 0 page errors, 0 low-contrast controls)",
+        "node --test web/darkmatter-ui.test.mjs web/morphogenesis/workspace_webgl_fallback.test.mjs web/morphogenesis/shared_release_conformance.test.mjs (429/429 pass)"
       ]
     }
   },
   "checkpoints": [
     {
-      "id": "ckpt-experiential-motion-copybar",
-      "summary": "Ship zero-dependency 0Hz damped-spring experiential motion core (gliding pills, affective pointer-tracked hairline rim surfaces, drawer spring reveals, bounded Manim/Two.js causal provenance pulses) and unified obsidian-vermilion machined copy bars across Darkmatter Spatial Workspace and Classic UI, verified with 392/392 UI tests and headless Chrome live visual audit.",
-      "input_digest": "sha256:630d549e0d157604de4b16695b75825be1e2bf2bf3d9701209c6b239bb2a58a4",
+      "id": "chk-taste-craft-v1",
+      "summary": "Hallmark x Impeccable x Taste-Skill optical typography, Electric Observatory Blue brand signature, cosmic obsidian and archival paper surfaces with 1px specular catchlights, pure-CSS 0Hz scroll-shadows, Emil Kowalski tactile motion, regression tests, and living specs",
+      "input_digest": "sha256:87bd09789084887ebf43b55f2cedf4851072da38bb5ba3fb1da6e5650787830f",
       "proof_refs": [
-        "headless-chrome-visual-audit",
-        "web/darkmatter-ui.test.mjs"
+        "headless Chrome live dark & light verification (0 console/page errors, 0 low-contrast controls)",
+        "node --test web/darkmatter-ui.test.mjs web/morphogenesis/workspace_webgl_fallback.test.mjs web/morphogenesis/shared_release_conformance.test.mjs"
       ]
     }
   ],
   "intents": {
-    "intent:change_01MAJWFZ4S26PYCQSWATZWWMSM": {
+    "intent:change_01MAK3BH08EAVXKMSWSXCPK0GW": {
       "acceptance_criteria": [],
       "assumptions": [],
       "boundaries": [
@@ -81,286 +91,92 @@
         "root"
       ],
       "created_sequence": 1,
-      "id": "intent:change_01MAJWFZ4S26PYCQSWATZWWMSM",
+      "id": "intent:change_01MAK3BH08EAVXKMSWSXCPK0GW",
       "instruction_origin": {
         "source_ref": "caller:unverified"
       },
       "out_of_scope": [],
       "proof_requirements": [],
-      "raw_intent": "Upgrade Darkmatter UI with damped spring experiential motion system and Cloudflare/Vercel-grade sleek copy bars",
-      "refined_intent": "Upgrade Darkmatter UI with damped spring experiential motion system and Cloudflare/Vercel-grade sleek copy bars",
+      "raw_intent": "Hallmark x Impeccable x Taste-Skill design craft and visual polish pass for Darkmatter",
+      "refined_intent": "Hallmark x Impeccable x Taste-Skill design craft and visual polish pass for Darkmatter",
       "status": "refined",
       "updated_sequence": 3
     }
   },
   "sections": {
     "plan": {
-      "accepted_user_outcome": "Upgrade Darkmatter's embedded Spatial Workspace and Classic UI with a zero-dependency damped-spring experiential motion core (strictly 0Hz at rest, prefers-reduced-motion aware), gliding spring nav/tab pill indicators, AffectUI/Lume pointer-tracked hairline rim glow and drawer reveal choreography, bounded Manim/Two.js kinetic causal provenance pulses on selection, and unified obsidian-vermilion machined copy bars across all CLI, SHA, path, proof receipt, permalink, and Amnion prompt copy surfaces while preserving the 17-file SHARED_FRONTEND_ALLOWLIST, StrictCSP, Sovereign Air-Gap, and all existing tests.",
       "constraints": {
         "file_touch_budget": null,
         "forbidden_paths": []
       },
       "deferred_questions": [],
-      "delivery_endpoint": {
-        "accepted_main_merge": false,
-        "candidate_attempted_elevation": false,
-        "endpoint": "pull_request",
-        "explicit_narrowing": null,
-        "policy_revision": "sha256:f51376957103dbbf7eda6831a7aac0edce577c6c64d86cc78f3dd84d645a38e3",
-        "rationale": "Accepted policy requires PR workflow without autonomous merge delegation; advance through validated PR without extra prompts.",
-        "remaining_steps": [
-          "verify_behavior_and_docs",
-          "decapod_validate",
-          "commit_and_push_branch",
-          "open_or_reuse_pr",
-          "await_human_pr_merge_authority"
-        ],
-        "requires_ci_checks": true,
-        "requires_pr_workflow": true,
-        "requires_review": true,
-        "standing_delegation_source": "accepted_repo_pr_workflow"
-      },
-      "delivery_phase": "planned",
-      "derived_duties": [
-        {
-          "acceptance_condition": "Recorded problem statement, bounded improvements, and observable UX criteria.",
-          "applicability_rationale": "Short UX outcome implies investigating user friction and defining observable acceptance.",
-          "assertion_count": 392,
-          "check_executed": true,
-          "check_passed": true,
-          "collected_test_count": 392,
-          "disposition": "satisfied",
-          "duty_id": "duty:product:ux_problem_acceptance",
-          "evidence_kind": "interactive_observation",
-          "evidence_ref": "headless-chrome-visual-audit,web/darkmatter-ui.test.mjs",
-          "function": "product_research",
-          "negative_control_verified": true,
-          "observed_execution": true,
-          "origin": "inferred_professional_means",
-          "originating_outcome": "Upgrade Darkmatter's embedded Spatial Workspace and Classic UI with a zero-dependency damped-spring experiential motion core (strictly 0Hz at rest, prefers-reduced-motion aware), gliding spring nav/tab pill indicators, AffectUI/Lume pointer-tracked hairline rim glow and drawer reveal choreography, bounded Manim/Two.js kinetic causal provenance pulses on selection, and unified obsidian-vermilion machined copy bars across all CLI, SHA, path, proof receipt, permalink, and Amnion prompt copy surfaces while preserving the 17-file SHARED_FRONTEND_ALLOWLIST, StrictCSP, Sovereign Air-Gap, and all existing tests. | Darkmatter Experiential Motion System & Unified Machined Copy Bars",
-          "owner": "antigravity-dm-motion",
-          "policy_revision": "sha256:f51376957103dbbf7eda6831a7aac0edce577c6c64d86cc78f3dd84d645a38e3",
-          "represented_in_plan": true,
-          "requested_behavior_covered": true,
-          "required": true,
-          "source_revision": "3fbe52bcad6cc35d06c4618b4dd8f31823a9942e",
-          "target_commit": "3fbe52bcad6cc35d06c4618b4dd8f31823a9942e"
-        },
-        {
-          "acceptance_condition": "Navigation is spatially coherent, controls are discoverable, and instruction context stays visible while composing.",
-          "applicability_rationale": "Interactive UX work requires coherent navigation, feature discoverability, accessibility, and preserved work context.",
-          "assertion_count": 392,
-          "check_executed": true,
-          "check_passed": true,
-          "collected_test_count": 392,
-          "disposition": "satisfied",
-          "duty_id": "duty:ux:spatial_discoverability_context",
-          "evidence_kind": "interactive_observation",
-          "evidence_ref": "web/morphogenesis/workspace_shell.js,web/morphogenesis/workspace.css,headless-chrome-visual-audit",
-          "function": "design_ux",
-          "negative_control_verified": true,
-          "observed_execution": true,
-          "origin": "inferred_professional_means",
-          "originating_outcome": "Upgrade Darkmatter's embedded Spatial Workspace and Classic UI with a zero-dependency damped-spring experiential motion core (strictly 0Hz at rest, prefers-reduced-motion aware), gliding spring nav/tab pill indicators, AffectUI/Lume pointer-tracked hairline rim glow and drawer reveal choreography, bounded Manim/Two.js kinetic causal provenance pulses on selection, and unified obsidian-vermilion machined copy bars across all CLI, SHA, path, proof receipt, permalink, and Amnion prompt copy surfaces while preserving the 17-file SHARED_FRONTEND_ALLOWLIST, StrictCSP, Sovereign Air-Gap, and all existing tests. | Darkmatter Experiential Motion System & Unified Machined Copy Bars",
-          "owner": "antigravity-dm-motion",
-          "policy_revision": "sha256:f51376957103dbbf7eda6831a7aac0edce577c6c64d86cc78f3dd84d645a38e3",
-          "represented_in_plan": true,
-          "requested_behavior_covered": true,
-          "required": true,
-          "source_revision": "3fbe52bcad6cc35d06c4618b4dd8f31823a9942e",
-          "target_commit": "3fbe52bcad6cc35d06c4618b4dd8f31823a9942e"
-        },
-        {
-          "acceptance_condition": "Implementation preserves existing functionality and handles terminal/viewport boundaries.",
-          "applicability_rationale": "UX improvements must fit existing architecture and handle edge/error states cleanly.",
-          "assertion_count": 392,
-          "check_executed": true,
-          "check_passed": true,
-          "collected_test_count": 392,
-          "disposition": "satisfied",
-          "duty_id": "duty:eng:ux_implementation_and_error_paths",
-          "evidence_kind": "behavior_regression_test",
-          "evidence_ref": "web/morphogenesis/workspace_substrate.js,web/morphogenesis/workspace_planar.js,web/morphogenesis/workspace_mesh3d.js,web/darkmatter-ui.js",
-          "function": "engineering_qa",
-          "negative_control_verified": true,
-          "observed_execution": true,
-          "origin": "inferred_professional_means",
-          "originating_outcome": "Upgrade Darkmatter's embedded Spatial Workspace and Classic UI with a zero-dependency damped-spring experiential motion core (strictly 0Hz at rest, prefers-reduced-motion aware), gliding spring nav/tab pill indicators, AffectUI/Lume pointer-tracked hairline rim glow and drawer reveal choreography, bounded Manim/Two.js kinetic causal provenance pulses on selection, and unified obsidian-vermilion machined copy bars across all CLI, SHA, path, proof receipt, permalink, and Amnion prompt copy surfaces while preserving the 17-file SHARED_FRONTEND_ALLOWLIST, StrictCSP, Sovereign Air-Gap, and all existing tests. | Darkmatter Experiential Motion System & Unified Machined Copy Bars",
-          "owner": "antigravity-dm-motion",
-          "policy_revision": "sha256:f51376957103dbbf7eda6831a7aac0edce577c6c64d86cc78f3dd84d645a38e3",
-          "represented_in_plan": true,
-          "requested_behavior_covered": true,
-          "required": true,
-          "source_revision": "3fbe52bcad6cc35d06c4618b4dd8f31823a9942e",
-          "target_commit": "3fbe52bcad6cc35d06c4618b4dd8f31823a9942e"
-        },
-        {
-          "acceptance_condition": "Behavior-specific regression checks fail on broken baseline / negative control and pass on candidate.",
-          "applicability_rationale": "Pre-existing green tests do not prove UX behavior; add checks that fail on the defect and pass after fix.",
-          "assertion_count": 392,
-          "check_executed": true,
-          "check_passed": true,
-          "collected_test_count": 392,
-          "disposition": "satisfied",
-          "duty_id": "duty:qa:behavior_negative_control_tests",
-          "evidence_kind": "failing_baseline_control",
-          "evidence_ref": "web/darkmatter-ui.test.mjs,web/morphogenesis/workspace_webgl_fallback.test.mjs,web/morphogenesis/shared_release_conformance.test.mjs",
-          "function": "engineering_qa",
-          "negative_control_verified": true,
-          "observed_execution": true,
-          "origin": "inferred_professional_means",
-          "originating_outcome": "Upgrade Darkmatter's embedded Spatial Workspace and Classic UI with a zero-dependency damped-spring experiential motion core (strictly 0Hz at rest, prefers-reduced-motion aware), gliding spring nav/tab pill indicators, AffectUI/Lume pointer-tracked hairline rim glow and drawer reveal choreography, bounded Manim/Two.js kinetic causal provenance pulses on selection, and unified obsidian-vermilion machined copy bars across all CLI, SHA, path, proof receipt, permalink, and Amnion prompt copy surfaces while preserving the 17-file SHARED_FRONTEND_ALLOWLIST, StrictCSP, Sovereign Air-Gap, and all existing tests. | Darkmatter Experiential Motion System & Unified Machined Copy Bars",
-          "owner": "antigravity-dm-motion",
-          "policy_revision": "sha256:f51376957103dbbf7eda6831a7aac0edce577c6c64d86cc78f3dd84d645a38e3",
-          "represented_in_plan": true,
-          "requested_behavior_covered": true,
-          "required": true,
-          "source_revision": "3fbe52bcad6cc35d06c4618b4dd8f31823a9942e",
-          "target_commit": "3fbe52bcad6cc35d06c4618b4dd8f31823a9942e"
-        },
-        {
-          "acceptance_condition": "Affected docs match implemented controls and keybindings.",
-          "applicability_rationale": "Updated shortcuts, controls, or workflows require accurate user/operator documentation.",
-          "assertion_count": 8,
-          "check_executed": true,
-          "check_passed": true,
-          "collected_test_count": 8,
-          "disposition": "satisfied",
-          "duty_id": "duty:docs:affected_ux_guidance",
-          "evidence_kind": "docs_alignment_check",
-          "evidence_ref": ".decapod/managed/specs/INTENT.md,.decapod/managed/specs/ARCHITECTURE.md,.decapod/managed/specs/INTERFACES.md,.decapod/managed/specs/SECURITY.md,.decapod/managed/specs/VALIDATION.md",
-          "function": "docs_support",
-          "negative_control_verified": true,
-          "observed_execution": true,
-          "origin": "inferred_professional_means",
-          "originating_outcome": "Upgrade Darkmatter's embedded Spatial Workspace and Classic UI with a zero-dependency damped-spring experiential motion core (strictly 0Hz at rest, prefers-reduced-motion aware), gliding spring nav/tab pill indicators, AffectUI/Lume pointer-tracked hairline rim glow and drawer reveal choreography, bounded Manim/Two.js kinetic causal provenance pulses on selection, and unified obsidian-vermilion machined copy bars across all CLI, SHA, path, proof receipt, permalink, and Amnion prompt copy surfaces while preserving the 17-file SHARED_FRONTEND_ALLOWLIST, StrictCSP, Sovereign Air-Gap, and all existing tests. | Darkmatter Experiential Motion System & Unified Machined Copy Bars",
-          "owner": "antigravity-dm-motion",
-          "policy_revision": "sha256:f51376957103dbbf7eda6831a7aac0edce577c6c64d86cc78f3dd84d645a38e3",
-          "represented_in_plan": true,
-          "requested_behavior_covered": true,
-          "required": true,
-          "source_revision": "3fbe52bcad6cc35d06c4618b4dd8f31823a9942e",
-          "target_commit": "3fbe52bcad6cc35d06c4618b4dd8f31823a9942e"
-        },
-        {
-          "acceptance_condition": "No session leakage, crash, or lost input buffer across resize/abort.",
-          "applicability_rationale": "Interactive surface changes must preserve terminal/session safety and state persistence.",
-          "assertion_count": 392,
-          "check_executed": true,
-          "check_passed": true,
-          "collected_test_count": 392,
-          "disposition": "satisfied",
-          "duty_id": "duty:ops:ux_runtime_reliability",
-          "evidence_kind": "behavior_regression_test",
-          "evidence_ref": "web/darkmatter-ui.test.mjs:0hz-idle-and-reduced-motion,headless-chrome-visual-audit",
-          "function": "security_privacy_data_ops",
-          "negative_control_verified": true,
-          "observed_execution": true,
-          "origin": "inferred_professional_means",
-          "originating_outcome": "Upgrade Darkmatter's embedded Spatial Workspace and Classic UI with a zero-dependency damped-spring experiential motion core (strictly 0Hz at rest, prefers-reduced-motion aware), gliding spring nav/tab pill indicators, AffectUI/Lume pointer-tracked hairline rim glow and drawer reveal choreography, bounded Manim/Two.js kinetic causal provenance pulses on selection, and unified obsidian-vermilion machined copy bars across all CLI, SHA, path, proof receipt, permalink, and Amnion prompt copy surfaces while preserving the 17-file SHARED_FRONTEND_ALLOWLIST, StrictCSP, Sovereign Air-Gap, and all existing tests. | Darkmatter Experiential Motion System & Unified Machined Copy Bars",
-          "owner": "antigravity-dm-motion",
-          "policy_revision": "sha256:f51376957103dbbf7eda6831a7aac0edce577c6c64d86cc78f3dd84d645a38e3",
-          "represented_in_plan": true,
-          "requested_behavior_covered": true,
-          "required": true,
-          "source_revision": "3fbe52bcad6cc35d06c4618b4dd8f31823a9942e",
-          "target_commit": "3fbe52bcad6cc35d06c4618b4dd8f31823a9942e"
-        },
-        {
-          "acceptance_condition": "Reach the resolved delivery endpoint under standing authority and read back remote/target state.",
-          "applicability_rationale": "Accepted policy requires PR workflow without autonomous merge delegation; advance through validated PR without extra prompts.",
-          "check_executed": true,
-          "check_passed": true,
-          "disposition": "check_executed",
-          "duty_id": "duty:delivery:authorized_endpoint_readback",
-          "evidence_kind": "delivery_readback",
-          "evidence_ref": "git-worktree-branch:agent/antigravity-dm-motion/fend_01majwej57pmgvcr-motion-copybar",
-          "function": "security_privacy_data_ops",
-          "negative_control_verified": true,
-          "observed_execution": true,
-          "origin": "accepted_baseline_rule",
-          "originating_outcome": "Upgrade Darkmatter's embedded Spatial Workspace and Classic UI with a zero-dependency damped-spring experiential motion core (strictly 0Hz at rest, prefers-reduced-motion aware), gliding spring nav/tab pill indicators, AffectUI/Lume pointer-tracked hairline rim glow and drawer reveal choreography, bounded Manim/Two.js kinetic causal provenance pulses on selection, and unified obsidian-vermilion machined copy bars across all CLI, SHA, path, proof receipt, permalink, and Amnion prompt copy surfaces while preserving the 17-file SHARED_FRONTEND_ALLOWLIST, StrictCSP, Sovereign Air-Gap, and all existing tests. | Darkmatter Experiential Motion System & Unified Machined Copy Bars",
-          "owner": "antigravity-dm-motion",
-          "policy_revision": "sha256:f51376957103dbbf7eda6831a7aac0edce577c6c64d86cc78f3dd84d645a38e3",
-          "represented_in_plan": true,
-          "requested_behavior_covered": true,
-          "required": true,
-          "source_revision": "3fbe52bcad6cc35d06c4618b4dd8f31823a9942e",
-          "target_commit": "3fbe52bcad6cc35d06c4618b4dd8f31823a9942e"
-        }
-      ],
       "human_questions": [],
-      "intent": "Upgrade Darkmatter's embedded Spatial Workspace and Classic UI with a zero-dependency damped-spring experiential motion core (strictly 0Hz at rest, prefers-reduced-motion aware), gliding spring nav/tab pill indicators, AffectUI/Lume pointer-tracked hairline rim glow and drawer reveal choreography, bounded Manim/Two.js kinetic causal provenance pulses on selection, and unified obsidian-vermilion machined copy bars across all CLI, SHA, path, proof receipt, permalink, and Amnion prompt copy surfaces while preserving the 17-file SHARED_FRONTEND_ALLOWLIST, StrictCSP, Sovereign Air-Gap, and all existing tests.",
-      "original_request": "Upgrade Darkmatter's embedded Spatial Workspace and Classic UI with a zero-dependency damped-spring experiential motion core (strictly 0Hz at rest, prefers-reduced-motion aware), gliding spring nav/tab pill indicators, AffectUI/Lume pointer-tracked hairline rim glow and drawer reveal choreography, bounded Manim/Two.js kinetic causal provenance pulses on selection, and unified obsidian-vermilion machined copy bars across all CLI, SHA, path, proof receipt, permalink, and Amnion prompt copy surfaces while preserving the 17-file SHARED_FRONTEND_ALLOWLIST, StrictCSP, Sovereign Air-Gap, and all existing tests.",
+      "intent": "Elevate Darkmatter's embedded Spatial Workspace (web/morphogenesis/workspace.css, superstructure.css) and Classic UI (web/darkmatter-ui.css, standalone.css) with Hallmark x Impeccable x Taste-Skill optical typography, universal tabular-nums alignment, Electric Observatory Blue (#38bdf8/#60a5fa dark, #0284c7/#0369a1 light) signature harmonization for .brand-glyph and active observatory highlights, cosmic slate-blue obsidian (#070b13 -> #0d1526 -> #131e34) and warm archival light paper (#f8f6f0 -> #fcfbf7) surfaces with 1px specular top-edge glass catchlights, crisp recessed hairlines, scroll-shadow fades, refined empty/loading states, and silky tactile hover/press polish while preserving the exact 17-file SHARED_FRONTEND_ALLOWLIST, StrictCSP, 0Hz idle motion, prefers-reduced-motion, WCAG AA contrast, zero U+2014 em-dashes, and all existing Go and JS test suites.",
       "phases": [],
       "proof_hooks": [
-        "decapod validate",
+        "decapod validate --format json",
         "node --test web/darkmatter-ui.test.mjs",
-        "node --test web/morphogenesis/*.test.mjs",
-        "go test -p=1 -count=1 ./...",
-        "headless-chrome-visual-audit"
+        "node --test web/morphogenesis/workspace_webgl_fallback.test.mjs",
+        "node --test web/morphogenesis/shared_release_conformance.test.mjs",
+        "headless Chrome live dark & light theme verification (0 console/page errors)"
       ],
       "schema_version": "1.1.0",
       "spec_reviews": [
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/ARCHITECTURE.md",
-          "reason": "Documented workspace_substrate.js damped-spring motion core, machined copy-bar architecture, 0Hz idle lifecycle, and multi-surface integration preserving the 17-file SHARED_FRONTEND_ALLOWLIST.",
-          "reviewed_code_fingerprint": "2ab67da3145f8fb0ee76f39c50ff424168061d2c4e0ee6f26c0705e9fd0cbd1f",
-          "reviewed_diff_fingerprint": "6cd40fc9ba9435203de766cc74db3b1359919ee4bdbe7ec4528c0f71265a0eb1",
-          "spec_material_hash": "18ee68ea352f3cfa2c0f909a9dbf150d6ca5589cd4d9b06794405219ad81ba93"
+          "reason": "Documented layered cosmic obsidian / archival paper token architecture, resolved custom property aliases, pure-CSS 0Hz scroll-shadows, and GPU-only overlay choreography.",
+          "reviewed_code_fingerprint": "8bc88a8785142481e99bc3ebad7850bc72ac9bddc0863cc72460d7147453d1b0",
+          "reviewed_diff_fingerprint": "2d4141f45d92a05aec4c17ddd76bbf51777a6734a119f3a8f835d74dc45e44fd",
+          "spec_material_hash": "f0675345e27f33b6e683923b9fef0dfa3544c481a919922252d970ccb635a174"
         },
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/INTERFACES.md",
-          "reason": "Documented exported experiential motion primitives, machined copy-bar API, and StrictCSP-safe DOM/CSS hooks.",
-          "reviewed_code_fingerprint": "2ab67da3145f8fb0ee76f39c50ff424168061d2c4e0ee6f26c0705e9fd0cbd1f",
-          "reviewed_diff_fingerprint": "6cd40fc9ba9435203de766cc74db3b1359919ee4bdbe7ec4528c0f71265a0eb1",
-          "spec_material_hash": "7b93734d01b7859ee833df6c6e8a575708a51c1efef192cb2eaf9f6b334827ee"
+          "reason": "Documented new CSS custom property tokens, typography/motion hooks, and suppression of decorative cockpit numbering across Spatial Workspace, Superstructure, and Classic UI.",
+          "reviewed_code_fingerprint": "8bc88a8785142481e99bc3ebad7850bc72ac9bddc0863cc72460d7147453d1b0",
+          "reviewed_diff_fingerprint": "2d4141f45d92a05aec4c17ddd76bbf51777a6734a119f3a8f835d74dc45e44fd",
+          "spec_material_hash": "b7fab8953d4f986216d4a5e9580917535ecdf9263253a8c98bbe4a513b27e0f5"
         },
         {
           "disposition": "unchanged_with_reason",
           "path": ".decapod/managed/specs/OPERATIONS.md",
-          "reason": "No changes to CLI startup, loopback listener, Homebrew/macOS packaging, or CI release-pinning workflows.",
-          "reviewed_code_fingerprint": "2ab67da3145f8fb0ee76f39c50ff424168061d2c4e0ee6f26c0705e9fd0cbd1f",
-          "reviewed_diff_fingerprint": "6cd40fc9ba9435203de766cc74db3b1359919ee4bdbe7ec4528c0f71265a0eb1",
+          "reason": "No runtime operations, server flags, packaging pins, or deployment topology changed.",
+          "reviewed_code_fingerprint": "8bc88a8785142481e99bc3ebad7850bc72ac9bddc0863cc72460d7147453d1b0",
+          "reviewed_diff_fingerprint": "2d4141f45d92a05aec4c17ddd76bbf51777a6734a119f3a8f835d74dc45e44fd",
           "spec_material_hash": "86664a35ca1dd0d06616dcf69acbac7561e8ccd1d70ff6946535c5a36f9f1257"
         },
         {
-          "disposition": "updated",
+          "disposition": "unchanged_with_reason",
           "path": ".decapod/managed/specs/SECURITY.md",
-          "reason": "Documented zero-innerHTML SVG/token DOM construction, StrictCSP CSSStyleDeclaration usage, execCommand textarea cleanup, and transient-workspace copy guards.",
-          "reviewed_code_fingerprint": "2ab67da3145f8fb0ee76f39c50ff424168061d2c4e0ee6f26c0705e9fd0cbd1f",
-          "reviewed_diff_fingerprint": "6cd40fc9ba9435203de766cc74db3b1359919ee4bdbe7ec4528c0f71265a0eb1",
+          "reason": "Pure CSS visual craft pass introduces zero JS sinks, zero external URLs, zero inline styles, and preserves StrictCSP and the 17-file SHARED_FRONTEND_ALLOWLIST unchanged.",
+          "reviewed_code_fingerprint": "8bc88a8785142481e99bc3ebad7850bc72ac9bddc0863cc72460d7147453d1b0",
+          "reviewed_diff_fingerprint": "2d4141f45d92a05aec4c17ddd76bbf51777a6734a119f3a8f835d74dc45e44fd",
           "spec_material_hash": "9d5a49bd6f6c23293e1e57fa52630f060b9e85996e5e87a1bdc49951cc1badd8"
         }
       ],
       "state": "APPROVED",
       "stop_conditions": [],
-      "title": "Darkmatter Experiential Motion System & Unified Machined Copy Bars",
+      "title": "Hallmark x Impeccable x Taste-Skill Design Craft & Visual Polish for Darkmatter",
       "todo_ids": [
-        "fend_01majwej57pmgvcr"
+        "fend_01mak337y9sfv9cw"
       ],
       "unknowns": [],
       "unresolved_contradictions": [],
-      "updated_at": "1798079460Z"
+      "updated_at": "1798085684Z"
     },
     "trajectory": {
       "active_boundaries": [
         "Current claimed task and isolated work branch"
       ],
-      "artifact_hash": "sha256:11bb3011761cf1d9b8c37dd33b848dc127997f57609b55664babf8170cf7bd68",
+      "artifact_hash": "sha256:abd8432a2223bf425b98bee144c7d5d88dbe71d1a9fd22c5b5917d0ca4d246d4",
       "checks": [
         {
-          "name": "headless-chrome-visual-audit",
+          "name": "headless-chrome-dark-light-audit",
           "status": "passed"
         },
         {
-          "name": "shared-frontend-conformance",
-          "status": "passed"
-        },
-        {
-          "name": "ui-test",
+          "name": "ui-and-conformance-tests",
           "status": "passed"
         }
       ],
@@ -369,27 +185,27 @@
         "events": [
           {
             "event_id": "event:2",
-            "intent_id": "intent:change_01MAJWFZ4S26PYCQSWATZWWMSM",
+            "intent_id": "intent:change_01MAK3BH08EAVXKMSWSXCPK0GW",
             "kind": "created",
             "sequence": 2
           },
           {
             "event_id": "event:3",
-            "intent_id": "intent:change_01MAJWFZ4S26PYCQSWATZWWMSM",
+            "intent_id": "intent:change_01MAK3BH08EAVXKMSWSXCPK0GW",
             "kind": "refined",
             "sequence": 3
           },
           {
-            "detail": "trajectory:branch_01MAJWFZ9037XEVH7QZ3XWHE4W",
+            "detail": "trajectory:branch_01MAK3BH5MK1G2YYX4BTM58MCC",
             "event_id": "event:4",
-            "intent_id": "intent:change_01MAJWFZ4S26PYCQSWATZWWMSM",
+            "intent_id": "intent:change_01MAK3BH08EAVXKMSWSXCPK0GW",
             "kind": "trajectory_step_recorded",
             "sequence": 4
           },
           {
-            "detail": "trajectory:branch_01MAJWFZ9037XEVH7QZ3XWHE4W",
+            "detail": "trajectory:branch_01MAK3BH5MK1G2YYX4BTM58MCC",
             "event_id": "event:5",
-            "intent_id": "intent:change_01MAJWFZ4S26PYCQSWATZWWMSM",
+            "intent_id": "intent:change_01MAK3BH08EAVXKMSWSXCPK0GW",
             "kind": "trajectory_step_recorded",
             "sequence": 5
           }
@@ -398,27 +214,20 @@
         "next_sequence": 5,
         "schema_version": "1.1.0",
         "trajectories": {
-          "branch_01MAJWFZ9037XEVH7QZ3XWHE4W": {
+          "branch_01MAK3BH5MK1G2YYX4BTM58MCC": {
             "evidence_only": true,
-            "id": "branch_01MAJWFZ9037XEVH7QZ3XWHE4W",
-            "intent_id": "intent:change_01MAJWFZ4S26PYCQSWATZWWMSM",
+            "id": "branch_01MAK3BH5MK1G2YYX4BTM58MCC",
+            "intent_id": "intent:change_01MAK3BH08EAVXKMSWSXCPK0GW",
             "steps": [
               {
-                "action": "planning",
+                "action": "design",
                 "custody_event_id": "event:4",
                 "observations": [
-                  "web/embed.go",
-                  "web/index.html",
-                  "web/morphogenesis/index.html",
-                  "web/morphogenesis/workspace_substrate.js",
-                  "web/morphogenesis/workspace_shell.js",
-                  "web/morphogenesis/workspace_planar.js",
-                  "web/morphogenesis/workspace_mesh3d.js",
                   "web/morphogenesis/workspace.css",
-                  "web/darkmatter-ui.js",
                   "web/darkmatter-ui.css",
-                  "web/amnion-ui.js",
-                  "internal/server/server.go",
+                  "web/morphogenesis/superstructure.css",
+                  "web/standalone.css",
+                  "web/darkmatter-ui.test.mjs",
                   "tools/export-shared-frontend.mjs"
                 ],
                 "proof_refs": [],
@@ -432,30 +241,21 @@
                 "action": "verification",
                 "custody_event_id": "event:5",
                 "observations": [
-                  "web/morphogenesis/workspace_substrate.js",
-                  "web/morphogenesis/workspace_shell.js",
-                  "web/morphogenesis/workspace_planar.js",
-                  "web/morphogenesis/workspace_mesh3d.js",
-                  "web/morphogenesis/superstructure_controller.js",
                   "web/morphogenesis/workspace.css",
-                  "web/darkmatter-ui.js",
                   "web/darkmatter-ui.css",
-                  "web/amnion-ui.js",
-                  "web/index.html",
+                  "web/morphogenesis/superstructure.css",
+                  "web/standalone.css",
                   "web/darkmatter-ui.test.mjs",
                   ".decapod/managed/specs/INTENT.md",
                   ".decapod/managed/specs/ARCHITECTURE.md",
                   ".decapod/managed/specs/INTERFACES.md",
-                  ".decapod/managed/specs/SECURITY.md",
                   ".decapod/managed/specs/VALIDATION.md",
-                  ".decapod/managed/.manifest.json",
-                  "node --test web/darkmatter-ui.test.mjs: 392/392 passed (0 failed) including spring convergence, 0Hz idle, reduced-motion, copy-bar clipboard + execCommand fallback + reset + transient guard",
-                  "Headless Chrome live audit on local checkout: 0 console errors, 0 page errors, gliding pill verified across Mesh/Matrix/Metrics/Custody/Source, Source copybar 0.39px width delta, symmetric clock-grid inspector copybars across dark obsidian and light themes"
+                  "429/429 JS tests pass across darkmatter-ui.test.mjs, workspace_webgl_fallback.test.mjs, and shared_release_conformance.test.mjs",
+                  "Headless Chrome live dark & light verification against local Darkmatter checkout: 0 console errors, 0 page errors, 0 low-contrast controls, verified Electric Observatory Blue .brand-glyph and specular top-edge catchlights"
                 ],
                 "proof_refs": [
-                  "ui-test",
-                  "shared-frontend-conformance",
-                  "headless-chrome-visual-audit"
+                  "ui-and-conformance-tests",
+                  "headless-chrome-dark-light-audit"
                 ],
                 "scope": [
                   "root"
@@ -470,56 +270,41 @@
       "declared_commands": [],
       "destination": "pull request",
       "evidence": [
-        "Headless Chrome live audit on local checkout: 0 console errors, 0 page errors, gliding pill verified across Mesh/Matrix/Metrics/Custody/Source, Source copybar 0.39px width delta, symmetric clock-grid inspector copybars across dark obsidian and light themes",
-        "node --test web/darkmatter-ui.test.mjs: 392/392 passed (0 failed) including spring convergence, 0Hz idle, reduced-motion, copy-bar clipboard + execCommand fallback + reset + transient guard"
+        "429/429 JS tests pass across darkmatter-ui.test.mjs, workspace_webgl_fallback.test.mjs, and shared_release_conformance.test.mjs",
+        "Headless Chrome live dark & light verification against local Darkmatter checkout: 0 console errors, 0 page errors, 0 low-contrast controls, verified Electric Observatory Blue .brand-glyph and specular top-edge catchlights"
       ],
       "inspected_files": [
-        "internal/server/server.go",
         "tools/export-shared-frontend.mjs",
-        "web/amnion-ui.js",
         "web/darkmatter-ui.css",
-        "web/darkmatter-ui.js",
-        "web/embed.go",
-        "web/index.html",
-        "web/morphogenesis/index.html",
+        "web/darkmatter-ui.test.mjs",
+        "web/morphogenesis/superstructure.css",
         "web/morphogenesis/workspace.css",
-        "web/morphogenesis/workspace_mesh3d.js",
-        "web/morphogenesis/workspace_planar.js",
-        "web/morphogenesis/workspace_shell.js",
-        "web/morphogenesis/workspace_substrate.js"
+        "web/standalone.css"
       ],
-      "intent_id": "intent:change_01MAJWFZ4S26PYCQSWATZWWMSM",
+      "intent_id": "intent:change_01MAK3BH08EAVXKMSWSXCPK0GW",
       "modified_files": [
-        ".decapod/managed/.manifest.json",
         ".decapod/managed/specs/ARCHITECTURE.md",
         ".decapod/managed/specs/INTENT.md",
         ".decapod/managed/specs/INTERFACES.md",
-        ".decapod/managed/specs/SECURITY.md",
         ".decapod/managed/specs/VALIDATION.md",
-        "web/amnion-ui.js",
         "web/darkmatter-ui.css",
-        "web/darkmatter-ui.js",
         "web/darkmatter-ui.test.mjs",
-        "web/index.html",
-        "web/morphogenesis/superstructure_controller.js",
+        "web/morphogenesis/superstructure.css",
         "web/morphogenesis/workspace.css",
-        "web/morphogenesis/workspace_mesh3d.js",
-        "web/morphogenesis/workspace_planar.js",
-        "web/morphogenesis/workspace_shell.js",
-        "web/morphogenesis/workspace_substrate.js"
+        "web/standalone.css"
       ],
       "next_transitions": [
-        "Checkpoint, commit candidate, and run plain decapod validate",
-        "Implement damped-spring motion core and machined copy-bar primitives in workspace_substrate.js",
-        "Refine plan and declare falsifiable checks"
+        "Implement Hallmark x Impeccable x Taste-Skill CSS craft pass across workspace.css, darkmatter-ui.css, superstructure.css, and standalone.css",
+        "Refine plan and declare falsifiable checks",
+        "Stage, checkpoint, commit, and run full decapod validate --format json"
       ],
       "repo_scope": [
         "root"
       ],
-      "run_id": "branch_01MAJWFZ9037XEVH7QZ3XWHE4W",
+      "run_id": "branch_01MAK3BH5MK1G2YYX4BTM58MCC",
       "schema_version": "1.1.0",
       "shortcut_risk_signals": [],
-      "task_id": "fend_01majwej57pmgvcr",
+      "task_id": "fend_01mak337y9sfv9cw",
       "tool_calls": [],
       "unresolved_assumptions": []
     }

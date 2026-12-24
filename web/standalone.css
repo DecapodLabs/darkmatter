@@ -2,17 +2,19 @@ html,
 body,
 #darkmatter-app,
 #dm-app {
+  --dm-obsidian-void: #070709;
   margin: 0;
   padding: 0;
   width: 100%;
   height: 100vh;
   height: 100dvh;
-  background: #070709;
+  background: #070b13;
+  font-synthesis: none;
   overflow: hidden;
 }
 
 body[data-theme="light"],
 body[data-theme="light"] #darkmatter-app,
 html[data-theme="light"] #dm-app {
-  background: #f5f2eb;
+  background: #f8f6f0;
 }
