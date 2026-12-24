@@ -11375,6 +11375,8 @@ test('#117/#118/#119 workstation Slice 1: composable shell, modal command system
   assert.equal(sched.isRunning(), false, 'hidden document must stay at 0 Hz');
   assert.equal(rafCb, null);
   sched.destroy();
+});
+
 test('#130 Cross-harness execution inspection: opt-in two-harness reconciliation, 25k virtualized dual view, unknown!=0 cost/tokens, activity!=verification, and all negative controls', async () => {
   const {
     CROSS_HARNESS_INSPECTION_SCHEMA,

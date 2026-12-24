@@ -126,6 +126,11 @@
       "id": "chk-dm131-bind-reviews-02010",
       "summary": "Bind canonical spec reviews to merged Darkmatter #131 candidate at Decapod 0.201.0",
       "input_digest": "sha256:908e1381b6f32fca86d8aa454a605fadfdf574713d92e174184c45910530912c"
+    },
+    {
+      "id": "chk-dm131-fix-test-brace",
+      "summary": "Restore closing test callback brace in web/darkmatter-ui.test.mjs after origin/main merge",
+      "input_digest": "sha256:72c7cd062771e0c9b776c0c2bbfe6f3d8a634ec69647cf620954b6107b437caa"
     }
   ],
   "intents": {
@@ -170,32 +175,32 @@
           "disposition": "updated",
           "path": ".decapod/managed/specs/ARCHITECTURE.md",
           "reason": "Merged workstation architecture with #130/#136 cross-harness inspection and observatory craft",
-          "reviewed_code_fingerprint": "40bc5543f4e3b7c89314b6c2af47ad8511d4660ddb07c0292751516f5178d592",
-          "reviewed_diff_fingerprint": "f855ba1156d6d168d6c302a14700ced349254801fbed426b5ce5263b608aa6f0",
+          "reviewed_code_fingerprint": "9e7a4ac6fd19e62b1d7df8ca9f2b5adc1194e7f126ddc13245028177171bf114",
+          "reviewed_diff_fingerprint": "0f17766c454e7149cbbac883c006b6f98b3e3603f027be93dc233aca60445094",
           "spec_material_hash": "eaf3c495bee070f58bdc53e7f69b2a98d344fd0740055fff50d977211dafa373"
         },
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/INTERFACES.md",
           "reason": "Merged workstation APIs and cross-harness inspection contracts with origin/main",
-          "reviewed_code_fingerprint": "40bc5543f4e3b7c89314b6c2af47ad8511d4660ddb07c0292751516f5178d592",
-          "reviewed_diff_fingerprint": "f855ba1156d6d168d6c302a14700ced349254801fbed426b5ce5263b608aa6f0",
+          "reviewed_code_fingerprint": "9e7a4ac6fd19e62b1d7df8ca9f2b5adc1194e7f126ddc13245028177171bf114",
+          "reviewed_diff_fingerprint": "0f17766c454e7149cbbac883c006b6f98b3e3603f027be93dc233aca60445094",
           "spec_material_hash": "484f4428f1754c98a6523682524fadeecf720682a25378bc2e639fda30364be1"
         },
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/OPERATIONS.md",
           "reason": "Documented exact-version SHA-256-verified Decapod CI controller installer in decapod-validate.yml",
-          "reviewed_code_fingerprint": "40bc5543f4e3b7c89314b6c2af47ad8511d4660ddb07c0292751516f5178d592",
-          "reviewed_diff_fingerprint": "f855ba1156d6d168d6c302a14700ced349254801fbed426b5ce5263b608aa6f0",
+          "reviewed_code_fingerprint": "9e7a4ac6fd19e62b1d7df8ca9f2b5adc1194e7f126ddc13245028177171bf114",
+          "reviewed_diff_fingerprint": "0f17766c454e7149cbbac883c006b6f98b3e3603f027be93dc233aca60445094",
           "spec_material_hash": "df81dae655d19662bc02b6dc04109dd80dd7d1f8f55b3f0601e3bd620c52a093"
         },
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/SECURITY.md",
           "reason": "Preserved workstation zero-secret, read-only, and SHA-256 CI binary verification boundaries",
-          "reviewed_code_fingerprint": "40bc5543f4e3b7c89314b6c2af47ad8511d4660ddb07c0292751516f5178d592",
-          "reviewed_diff_fingerprint": "f855ba1156d6d168d6c302a14700ced349254801fbed426b5ce5263b608aa6f0",
+          "reviewed_code_fingerprint": "9e7a4ac6fd19e62b1d7df8ca9f2b5adc1194e7f126ddc13245028177171bf114",
+          "reviewed_diff_fingerprint": "0f17766c454e7149cbbac883c006b6f98b3e3603f027be93dc233aca60445094",
           "spec_material_hash": "3f91528eba11494eb37696b9be10b123622056bf688d08335a5b2f007785ccf0"
         }
       ],
@@ -207,7 +212,7 @@
       ],
       "unknowns": [],
       "unresolved_contradictions": [],
-      "updated_at": "1798093083Z"
+      "updated_at": "1798093617Z"
     },
     "trajectory": {
       "active_boundaries": [

@@ -140,7 +140,7 @@ Transitions `web/darkmatter-ui.test.mjs` to admit the unified `Enable Darkmatter
 
 ## Codebase Attestation
 
-- Repository signal fingerprint: `40bc5543f4e3b7c89314b6c2af47ad8511d4660ddb07c0292751516f5178d592`
+- Repository signal fingerprint: `9e7a4ac6fd19e62b1d7df8ca9f2b5adc1194e7f126ddc13245028177171bf114`
 - Significant implementation surfaces: `.github/` (1 files), `README.md/` (1 files), `cmd/` (3 files), `desktop/` (1 files), `go.mod/` (1 files), `go.sum/` (1 files), `internal/` (293 files), `tests/` (2 files), `web/` (87 files)
 - Refreshed from the current codebase by `decapod rpc --op specs.refresh`
 <!-- decapod:codebase-attestation:end -->
