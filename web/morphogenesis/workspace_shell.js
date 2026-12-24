@@ -8149,7 +8149,7 @@ export function mountWorkspace({
     const proofAvailable = !historical && (!sourceRevision || sourceRevision === model.headSha);
     const vs = model.verificationStatus || {};
     const rawChannels = proofAvailable ? [
-      ['Validation', vs.validation?.status || 'observed'],
+      ['Validation', vs.validation?.status || 'unavailable'],
       ['Formal Verification', vs.formal_anneal?.status || 'provider_not_configured'],
       ['Bounded Simulation', vs.bounded_anomaly_tear?.status || 'provider_not_configured'],
     ].filter(([, st]) => st && st !== 'provider_not_configured')

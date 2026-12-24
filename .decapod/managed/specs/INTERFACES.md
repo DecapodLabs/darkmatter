@@ -1,5 +1,12 @@
 # Interfaces
 
+## Verification Evidence Projection (#134) & Brand Asset Contracts
+
+- **Classic UI Verification Projection API (`web/darkmatter-ui.js`, exposed on `globalThis.Darkmatter`):** Exports `VERIFICATION_EVIDENCE_PROJECTION_SCHEMA` (`darkmatter.verification_evidence_projection.v1`), `VERIFICATION_EVIDENCE_STATES` (`known_good | bounded_observed | conditional | failed | missing | stale | not_executed | unsupported | incomplete`), `VERIFICATION_EVIDENCE_STATE_META`, `projectVerificationEvidenceRecord(record, source, options)`, and `projectVerificationEvidenceBatch(records, source, options)` returning read-only projections (`read_only: true`, `grants_readiness: false`, `coverage_percent: null` whenever incomplete/unknown).
+- **DOM Contracts (`web/darkmatter-ui.js`, `web/darkmatter-ui.css`):** Proof cards (`.dm-evidence-record`), constellation bindings (`[data-binding-id]`), and inspector readback grids (`.dm-evidence-fields`) expose `data-verification-state="<state>"`, `[data-assurance-state="<state>"]`, `[data-evidence-coverage-scope]`, `[data-evidence-conditions]`, and `[data-evidence-uncertainty]`. Topbar `.dm-brand-mark` renders decorative `aria-hidden="true"` Electric Blue diamond `.brand-glyph` with zero text monogram.
+- **Spatial Workspace & Go Snapshot Contracts (`web/morphogenesis/workspace_substrate.js`, `internal/snapshot/snapshot.go`, `internal/snapshot/constellation.go`):** `evaluateVerificationApplicability` accepts optional `assuranceClass`, `coverageScope`, `conditions`, `assumptions`, `limitations`, `uncertainty`, `incomplete`, and `revoked`, exposing `assurance_state`, `universal_proof`, `coverage_scope`, `conditions`, `limitations`, and `coverage_percent: null` for `incomplete`. `NormalizeProofRecord` and `Proof.IsCurrentVerified()` fail closed for `revoked`, `not_executed`, `conditional`, and `bounded_observed` records.
+- **Brand Banner & Qualification Artifacts:** `scripts/render-brand-banner.py` (`--logo`, `--mark`, `--site-repo`, `--out`) verifies SHA-256 input digests before writing `docs/images/darkmatter.png`. `web/assurance-projection-134.test.mjs`, `internal/snapshot/snapshot_test.go` (`TestNormalizeProofRecordAssuranceStates134`), `docs/qualification/assurance-presentation-134.md`, and `docs/qualification/assurance-presentation-134.json` verify expected-vs-observed parity and display-path latency budgets across all 9 verification states.
+
 ## AI-Native Workstation HTTP/WebSocket, Native Host & Frontend Contracts (#115-#129, #112)
 
 - **Loopback Workstation & Terminal API (`internal/server/workstation_handlers.go`):**
@@ -190,8 +197,8 @@ Inspection frames in `web/morphogenesis/workspace_substrate.js` belong to a repo
 
 ## Codebase Attestation
 
-- Repository signal fingerprint: `1d61720e81c4e4544c662e1b5c10e68f09efb159d5a478ff1a5532c1f9802dbd`
-- Significant implementation surfaces: `.github/` (1 files), `README.md/` (1 files), `cmd/` (3 files), `desktop/` (1 files), `go.mod/` (1 files), `go.sum/` (1 files), `internal/` (293 files), `tests/` (2 files), `web/` (87 files)
+- Repository signal fingerprint: `c599ca876581cb628825655bed6a14bf69eeb0c78bb7318fdd7aff585513b873`
+- Significant implementation surfaces: `.github/` (1 files), `README.md/` (1 files), `cmd/` (3 files), `desktop/` (1 files), `go.mod/` (1 files), `go.sum/` (1 files), `internal/` (293 files), `scripts/` (1 files), `tests/` (2 files), `web/` (88 files)
 - Refreshed from the current codebase by `decapod rpc --op specs.refresh`
 <!-- decapod:codebase-attestation:end -->
 

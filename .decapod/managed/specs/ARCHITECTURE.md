@@ -1,5 +1,14 @@
 # Architecture
 
+## Canonical Brand Banner Pipeline & Unified Verification Evidence Projection (#134)
+
+- **Deterministic brand banner compositing (`scripts/render-brand-banner.py`, `docs/images/brand/{logo-b,darkmatter-mark}.png`, `docs/images/darkmatter.png`):** Verifies exact SHA-256 digests of the canonical Decapod Labs wordmark (`59ffd1daee89d8270555c06643f3856a895a184ef1f11f14cc3adce95464e640`) and Darkmatter mark (`27f9e43880caf9e19b7cadd11bef0643f2b80272a964ca2cc43ef6ebfce779e5`) fail-closed before rendering the 1280x640 Obsidian `#090D16` / Electric Observatory Blue `#38BDF8` hero banner. Classic UI topbar (`web/darkmatter-ui.js`, `web/darkmatter-ui.css`) aligns `.dm-brand-mark` with the rotated Electric Blue diamond `.brand-glyph` used in `web/morphogenesis/workspace_shell.js` (`#btn-brand`).
+- **Fail-closed verification evidence projection across UI and Go snapshot layers (`web/darkmatter-ui.js`, `web/morphogenesis/workspace_substrate.js`, `web/morphogenesis/workspace_shell.js`, `internal/snapshot/snapshot.go`, `internal/snapshot/constellation.go`):**
+  - `projectVerificationEvidenceRecord` and `projectVerificationEvidenceBatch` (`VERIFICATION_EVIDENCE_PROJECTION_SCHEMA = 'darkmatter.verification_evidence_projection.v1'`) enforce deterministic fail-closed precedence (`failed` [including `revoked`] -> `stale` [commit/HEAD mismatch `#10`, historical/frozen, policy/lease/tree drift] -> `not_executed` -> `unsupported` -> `incomplete` [`coverage_percent: null`] -> `missing` [unbound/non-proof] -> `conditional` -> `bounded_observed` -> `known_good` [canonical-bound exact revision match only]).
+  - `describeRecordedEvidence`, `evidenceRecordButton`, `renderEvidenceReadback`, `isProofApplicableAndCurrent`, `constellationApplicabilityTone`, `renderConstellationSVG`, `renderValidationConstellation`, and `renderProofBindingReadback` route through this single projection so cards, inspector drawers, constellation badges, and Work view outcomes stay consistent and preserve `coverage_scope`, `conditions`/`assumptions`, and `limitations`/`uncertainty`.
+  - `evaluateVerificationApplicability` and `projectFormalPropertyRecords` in `web/morphogenesis/workspace_substrate.js` keep `bounded_exploration` / `bounded_observed`, `conditional`, `incomplete`, `not_executed`, `unsupported`, `missing`, `stale`, and `revoked` strictly separate from universal `verified: true`, while `workspace_shell.js` falls back absent validation channel status to `'unavailable'` instead of `'observed'`.
+  - `internal/snapshot/snapshot.go` (`Proof.IsCurrentVerified`, `NormalizeProofRecord`) and `internal/snapshot/constellation.go` fail closed on `Revoked`, `bounded_observed`, `conditional`, and `not_executed` receipts without altering the 17-file `SHARED_FRONTEND_ALLOWLIST` or read-only authority boundaries.
+
 ## AI-Native Workstation Runtime, Composable Shell, Isolated Browser & Continuity (#115-#129, #112)
 
 - **Repo-scoped PTY & zero-dependency WebSocket transport (`internal/terminal/session.go`, `internal/terminal/ws.go`, `internal/terminal/escape_filter.go`, `internal/terminal/terminal_test.go`):** Pure-Go supervisor using existing `github.com/creack/pty` and `syscall.SysProcAttr{Setsid: true, Setctty: true}` to run persistent shells scoped to canonical symlink-resolved repository worktrees, with bounded 256 KiB ring-buffer scrollback, non-blocking backpressure subscriber channels, PGID orphan reaping, `EscapeSanitizer` (blocking OSC 52, unsafe OSC 8, OSC 7/1337, and oversized malformed escapes), and zero-dependency RFC 6455 WebSocket framing.
@@ -175,8 +184,8 @@ A single `sharedAccessCoordinator` instance feeds the persistent Observer banner
 
 ## Codebase Attestation
 
-- Repository signal fingerprint: `1d61720e81c4e4544c662e1b5c10e68f09efb159d5a478ff1a5532c1f9802dbd`
-- Significant implementation surfaces: `.github/` (1 files), `README.md/` (1 files), `cmd/` (3 files), `desktop/` (1 files), `go.mod/` (1 files), `go.sum/` (1 files), `internal/` (293 files), `tests/` (2 files), `web/` (87 files)
+- Repository signal fingerprint: `c599ca876581cb628825655bed6a14bf69eeb0c78bb7318fdd7aff585513b873`
+- Significant implementation surfaces: `.github/` (1 files), `README.md/` (1 files), `cmd/` (3 files), `desktop/` (1 files), `go.mod/` (1 files), `go.sum/` (1 files), `internal/` (293 files), `scripts/` (1 files), `tests/` (2 files), `web/` (88 files)
 - Refreshed from the current codebase by `decapod rpc --op specs.refresh`
 <!-- decapod:codebase-attestation:end -->
 
