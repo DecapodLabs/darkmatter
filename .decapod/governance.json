@@ -283,6 +283,17 @@
       "id": "local-team-sharing-main-2bcc39e-reconcile",
       "summary": "Reconcile PR #26 (#25) with origin/main (2bcc39e / PR #149 Pro convergence)",
       "input_digest": "sha256:b567a9862890784388a7ed50e76d6ca9f5e1d2f2f07adf30621596a8a5824172"
+    },
+    {
+      "id": "local-team-sharing-main-2bcc39e-reviews",
+      "summary": "Bind canonical living spec reviews against origin/main (2bcc39e) for #25",
+      "input_digest": "sha256:6a25597773ef873f976d3429e82573ce4dba754b4d9430e3ad57cc381f2365b2",
+      "proof_refs": [
+        "web/morphogenesis/local_team_sharing.test.mjs",
+        "web/morphogenesis/renderer_bfcache.test.mjs",
+        "web/morphogenesis/workspace_observer_access_58_23.test.mjs",
+        "web/morphogenesis/workspace_webgl_fallback.test.mjs"
+      ]
     }
   ],
   "intents": {
@@ -330,33 +341,33 @@
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/ARCHITECTURE.md",
-          "reason": "Reconciled with origin/main e428cfe README update; #25 local workspace sharing architecture and single-trigger lifecycle unchanged.",
-          "reviewed_code_fingerprint": "2ad800b7272b85def4ac8c5f8fda0ff56939ac58bd01719f21f31f2b159a34ac",
-          "reviewed_diff_fingerprint": "c88a3022d4157e6e390f61527995032dca9759707cfda7a8b9927999e0c3695b",
+          "reason": "Preserved #149 Pro activation continuity alongside #25 local workspace sharing architecture and single-trigger lifecycle.",
+          "reviewed_code_fingerprint": "81107fdb2803647a629ae06e7d513b63a393378b23a1aaf117b4d667c40d86d9",
+          "reviewed_diff_fingerprint": "75bb700930aa64461bf4d172b51e8291cb4c6dcc490dd3b9cc036def9d073145",
           "spec_material_hash": "e74fc0877890237a10b5fa588f323db885b7534c4518c5fc7d3e43be371b8026"
         },
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/INTERFACES.md",
-          "reason": "Reconciled with origin/main e428cfe README update; #25 interfaces and tests unchanged.",
-          "reviewed_code_fingerprint": "2ad800b7272b85def4ac8c5f8fda0ff56939ac58bd01719f21f31f2b159a34ac",
-          "reviewed_diff_fingerprint": "c88a3022d4157e6e390f61527995032dca9759707cfda7a8b9927999e0c3695b",
-          "spec_material_hash": "1cd9382cfdab1f5336aa552dc9ad54f92464755d2ef42703bab4cde51d08ec2e"
+          "reason": "Preserved #149 Pro interfaces alongside #25 local team sharing disclosure, banner, and host menu composition.",
+          "reviewed_code_fingerprint": "81107fdb2803647a629ae06e7d513b63a393378b23a1aaf117b4d667c40d86d9",
+          "reviewed_diff_fingerprint": "75bb700930aa64461bf4d172b51e8291cb4c6dcc490dd3b9cc036def9d073145",
+          "spec_material_hash": "8cd31c510e4fd9c867446deb876a1d5947bf687dede67b3315861d65d4c6f92b"
         },
         {
           "disposition": "unchanged_with_reason",
           "path": ".decapod/managed/specs/OPERATIONS.md",
-          "reason": "Operational behavior unchanged after e428cfe README merge; local binary and live destination verified separately.",
-          "reviewed_code_fingerprint": "2ad800b7272b85def4ac8c5f8fda0ff56939ac58bd01719f21f31f2b159a34ac",
-          "reviewed_diff_fingerprint": "c88a3022d4157e6e390f61527995032dca9759707cfda7a8b9927999e0c3695b",
+          "reason": "Operational contracts unchanged; #25 local binary and live destination independently verified.",
+          "reviewed_code_fingerprint": "81107fdb2803647a629ae06e7d513b63a393378b23a1aaf117b4d667c40d86d9",
+          "reviewed_diff_fingerprint": "75bb700930aa64461bf4d172b51e8291cb4c6dcc490dd3b9cc036def9d073145",
           "spec_material_hash": "6f89d684a8d3b192c65c7376a33952dc5dd98ccbfd697699187007c2483e0203"
         },
         {
           "disposition": "unchanged_with_reason",
           "path": ".decapod/managed/specs/SECURITY.md",
-          "reason": "Security and loopback policy boundaries unchanged after e428cfe README merge.",
-          "reviewed_code_fingerprint": "2ad800b7272b85def4ac8c5f8fda0ff56939ac58bd01719f21f31f2b159a34ac",
-          "reviewed_diff_fingerprint": "c88a3022d4157e6e390f61527995032dca9759707cfda7a8b9927999e0c3695b",
+          "reason": "Security boundaries unchanged after #149 merge alongside #25 loopback policy gating and feature-only URL.",
+          "reviewed_code_fingerprint": "81107fdb2803647a629ae06e7d513b63a393378b23a1aaf117b4d667c40d86d9",
+          "reviewed_diff_fingerprint": "75bb700930aa64461bf4d172b51e8291cb4c6dcc490dd3b9cc036def9d073145",
           "spec_material_hash": "16c3cf5fa15691ef253119bfbebd057a87b2cf48b2a19ca9b4bfb43f43fbf7e8"
         }
       ],
@@ -368,7 +379,7 @@
       ],
       "unknowns": [],
       "unresolved_contradictions": [],
-      "updated_at": "1798151421Z"
+      "updated_at": "1798153796Z"
     },
     "trajectory": {
       "active_boundaries": [
