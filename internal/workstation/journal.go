@@ -67,25 +67,37 @@ type PersistedBrowserTab struct {
 	URL   string `json:"url"`
 }
 
+// PinnedBriefingCursor persists only the observation cursor coordinates across restart
+// so Return-to-Work briefings anchor cleanly without duplicating event ledgers or granting authority (#139).
+type PinnedBriefingCursor struct {
+	SinceSeq        *uint64 `json:"since_seq,omitempty"`
+	SinceRevision   string  `json:"since_revision,omitempty"`
+	BaselineRef     string  `json:"baseline_ref,omitempty"`
+	WindowID        string  `json:"window_id,omitempty"`
+	PinnedAt        string  `json:"pinned_at,omitempty"`
+	GrantsAuthority bool    `json:"grants_authority"`
+}
+
 type WorkspaceJournalSnapshot struct {
-	SchemaVersion      string                  `json:"schema_version"`
-	SavedAt            string                  `json:"saved_at"`
-	BootID             string                  `json:"boot_id"`
-	Scope              JournalScope            `json:"scope"`
-	SelectedRepoID     string                  `json:"selected_repo_id"`
-	SelectedRevision   string                  `json:"selected_revision,omitempty"`
-	LayoutMode         string                  `json:"layout_mode"`
-	SplitRatio         float64                 `json:"split_ratio"`
-	FocusMode          bool                    `json:"focus_mode"`
-	ActiveTabID        string                  `json:"active_tab_id,omitempty"`
-	SearchQuery        string                  `json:"search_query,omitempty"`
-	Camera             map[string]any          `json:"camera,omitempty"`
-	Filters            map[string]any          `json:"filters,omitempty"`
-	Terminals          []PersistedTerminalMeta `json:"terminals"`
-	BrowserTabs        []PersistedBrowserTab   `json:"browser_tabs"`
-	RestoredAfterBoot  bool                    `json:"restored_after_boot,omitempty"`
-	ImplicitRerunBlock bool                    `json:"implicit_rerun_blocked"`
-	RestoreStatus      string                  `json:"restore_status,omitempty"`
+	SchemaVersion        string                  `json:"schema_version"`
+	SavedAt              string                  `json:"saved_at"`
+	BootID               string                  `json:"boot_id"`
+	Scope                JournalScope            `json:"scope"`
+	SelectedRepoID       string                  `json:"selected_repo_id"`
+	SelectedRevision     string                  `json:"selected_revision,omitempty"`
+	LayoutMode           string                  `json:"layout_mode"`
+	SplitRatio           float64                 `json:"split_ratio"`
+	FocusMode            bool                    `json:"focus_mode"`
+	ActiveTabID          string                  `json:"active_tab_id,omitempty"`
+	SearchQuery          string                  `json:"search_query,omitempty"`
+	Camera               map[string]any          `json:"camera,omitempty"`
+	Filters              map[string]any          `json:"filters,omitempty"`
+	PinnedBriefingCursor *PinnedBriefingCursor   `json:"pinned_briefing_cursor,omitempty"`
+	Terminals            []PersistedTerminalMeta `json:"terminals"`
+	BrowserTabs          []PersistedBrowserTab   `json:"browser_tabs"`
+	RestoredAfterBoot    bool                    `json:"restored_after_boot,omitempty"`
+	ImplicitRerunBlock   bool                    `json:"implicit_rerun_blocked"`
+	RestoreStatus        string                  `json:"restore_status,omitempty"`
 }
 
 type JournalStore struct {
@@ -166,6 +178,7 @@ func (j *JournalStore) Save(snap WorkspaceJournalSnapshot) (WorkspaceJournalSnap
 		})
 	}
 	clean.BrowserTabs = sanitizedTabs
+	clean.PinnedBriefingCursor = sanitizePinnedBriefingCursor(snap.PinnedBriefingCursor)
 
 	data, err := json.MarshalIndent(clean, "", "  ")
 	if err != nil {
@@ -316,8 +329,37 @@ func (j *JournalStore) LoadAndReconcile(scope JournalScope, termMgr *terminal.Ma
 		reconciledTerms = append(reconciledTerms, tm)
 	}
 	snap.Terminals = reconciledTerms
+	snap.PinnedBriefingCursor = sanitizePinnedBriefingCursor(snap.PinnedBriefingCursor)
 	snap.RestoreStatus = "restored"
 	return snap, "restored", nil
+}
+
+func sanitizePinnedBriefingCursor(cur *PinnedBriefingCursor) *PinnedBriefingCursor {
+	if cur == nil {
+		return nil
+	}
+	clip := func(s string, max int) string {
+		t := strings.TrimSpace(s)
+		if len(t) > max {
+			return t[:max]
+		}
+		return t
+	}
+	out := &PinnedBriefingCursor{
+		SinceRevision:   clip(cur.SinceRevision, 128),
+		BaselineRef:     clip(cur.BaselineRef, 128),
+		WindowID:        clip(cur.WindowID, 128),
+		PinnedAt:        clip(cur.PinnedAt, 64),
+		GrantsAuthority: false,
+	}
+	if cur.SinceSeq != nil {
+		v := *cur.SinceSeq
+		out.SinceSeq = &v
+	}
+	if out.SinceSeq == nil && out.SinceRevision == "" && out.BaselineRef == "" && out.WindowID == "" {
+		return nil
+	}
+	return out
 }
 
 func (j *JournalStore) ResetScope(scope JournalScope) error {

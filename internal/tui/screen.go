@@ -190,7 +190,7 @@ func (s *screen) View() string {
 	header := fire.Render(" ◉ DARKMATTER ") + fit(src.Repository, w-15)
 	meta := mint.Render(" "+fit(p.SourceBadge, w-2)) + "  " + dim.Render(fit(p.ObservedHead, w)+"  ·  READ ONLY")
 	tabs := ""
-	for i, name := range []string{"Overview", "Capsules", "Agents", "Blockers", "Specs", "Proofs"} {
+	for i, name := range []string{"Overview", "Capsules", "Agents", "Blockers", "Specs", "Proofs", "Briefing"} {
 		label := fmt.Sprintf(" %d %s ", i+1, name)
 		if ViewID(i) == s.ActiveView {
 			tabs += focus.Render("›" + label)
@@ -199,7 +199,7 @@ func (s *screen) View() string {
 		}
 	}
 	if lipgloss.Width(tabs) > w {
-		tabs = fire.Render(fmt.Sprintf(" ‹ %d/6  %s ›", s.ActiveView+1, Views()[s.ActiveView].Label))
+		tabs = fire.Render(fmt.Sprintf(" ‹ %d/%d  %s ›", s.ActiveView+1, len(Views()), Views()[s.ActiveView].Label))
 	}
 	ids := s.matches()
 	current := s.Selected[s.ActiveView]

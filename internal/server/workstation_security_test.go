@@ -299,6 +299,60 @@ func TestWorkstationSecurityIsolation121(t *testing.T) {
 			t.Fatalf("GET %s with token must return 200, got %d", ep, authed.StatusCode)
 		}
 	}
+
+	// Verify #127 runtime-adapters returns layer_diagnostics and workloads enforce fail-closed adapter admission + cleanup verification
+	raReq, _ := http.NewRequest(http.MethodGet, srv.URL+"/api/v1/workstation/runtime-adapters", nil)
+	raReq.Header.Set(WorkstationTokenHeader, sessBody.Token)
+	raResp, err := http.DefaultClient.Do(raReq)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var raPayload map[string]any
+	_ = json.NewDecoder(raResp.Body).Decode(&raPayload)
+	raResp.Body.Close()
+	if raPayload["admission_policy"] != "fail_closed_no_downgrade" || raPayload["layer_diagnostics"] == nil {
+		t.Fatalf("expected runtime-adapters layer_diagnostics and fail_closed_no_downgrade, got %+v", raPayload)
+	}
+
+	// Requesting unconfigured authorized_remote_k8s MUST fail closed 403 with zero fallback
+	deniedWLReq, _ := http.NewRequest(http.MethodPost, srv.URL+"/api/v1/workstation/workloads",
+		bytes.NewBufferString(`{"workload_id":"wl-k8s-denied","repo_id":"alpha","kind":"managed_agent","requested_adapter":"authorized_remote_k8s"}`))
+	deniedWLReq.Header.Set(WorkstationTokenHeader, sessBody.Token)
+	deniedWLResp, err := http.DefaultClient.Do(deniedWLReq)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var deniedWLBody map[string]any
+	_ = json.NewDecoder(deniedWLResp.Body).Decode(&deniedWLBody)
+	deniedWLResp.Body.Close()
+	if deniedWLResp.StatusCode != http.StatusForbidden || deniedWLBody["error"] != "isolation_boundary_denied" || deniedWLBody["fallback_occurred"] != false {
+		t.Fatalf("unavailable stronger adapter must fail closed 403 without downgrade, got status=%d body=%+v", deniedWLResp.StatusCode, deniedWLBody)
+	}
+
+	// Admitted host_process workload registers cleanly and DELETE verifies deterministic cleanup
+	okWLReq, _ := http.NewRequest(http.MethodPost, srv.URL+"/api/v1/workstation/workloads",
+		bytes.NewBufferString(`{"workload_id":"wl-host-ok","repo_id":"alpha","kind":"local_human_shell","requested_adapter":"host_process"}`))
+	okWLReq.Header.Set(WorkstationTokenHeader, sessBody.Token)
+	okWLResp, err := http.DefaultClient.Do(okWLReq)
+	if err != nil {
+		t.Fatal(err)
+	}
+	okWLResp.Body.Close()
+	if okWLResp.StatusCode != http.StatusCreated {
+		t.Fatalf("expected 201 for admitted host_process workload, got %d", okWLResp.StatusCode)
+	}
+	cancelWLReq, _ := http.NewRequest(http.MethodDelete, srv.URL+"/api/v1/workstation/workloads/wl-host-ok", nil)
+	cancelWLReq.Header.Set(WorkstationTokenHeader, sessBody.Token)
+	cancelWLResp, err := http.DefaultClient.Do(cancelWLReq)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var cancelWLBody map[string]any
+	_ = json.NewDecoder(cancelWLResp.Body).Decode(&cancelWLBody)
+	cancelWLResp.Body.Close()
+	if cancelWLResp.StatusCode != http.StatusOK || cancelWLBody["cleanup_verified"] != true {
+		t.Fatalf("expected 200 and cleanup_verified=true on workload cancel, got status=%d body=%+v", cancelWLResp.StatusCode, cancelWLBody)
+	}
 }
 
 func writeMaskedClientWS(t *testing.T, conn net.Conn, op byte, payload []byte) {

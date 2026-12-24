@@ -4481,5 +4481,318 @@ export function createPreviewAdapter({ hostMenuActions = [] } = {}) {
     subscribeEvents() {
       return () => {};
     },
+
+    async fetchReturnToWorkBriefing({
+      repoId = '',
+      sinceSeq = '',
+      sinceRevision = '',
+      baselineRef = '',
+      windowId = '',
+    } = {}) {
+      const rid = resolveRepoId(repoId);
+      const head = PREVIEW_COMMITS[PREVIEW_COMMITS.length - 1];
+      const prior = PREVIEW_COMMITS[PREVIEW_COMMITS.length - 2];
+      const parsedSeq = sinceSeq !== '' && Number.isFinite(Number(sinceSeq)) ? Number(sinceSeq) : 12;
+      return {
+        schema_version: 'darkmatter.return_to_work_briefing.v1',
+        generated_at: '2026-05-15T18:30:00Z',
+        read_only: true,
+        grants_authority: false,
+        derived_from_conversation_summary: false,
+        mandatory_morning_ritual: false,
+        small_changes_claimed_safe: false,
+        green_checks_prove_completion: false,
+        access_state: 'preview_reference',
+        repository: rid,
+        observed_head_sha: head.sha,
+        execution_state: 'idle',
+        cursor: {
+          since_seq: parsedSeq,
+          since_revision: sinceRevision || prior.sha,
+          baseline_ref: baselineRef || 'preview-baseline-4000004',
+          window_id: windowId || 'preview-window-01',
+          is_observation_cursor_only: true,
+          grants_authority: false,
+        },
+        window_state: {
+          window_id: windowId || 'preview-window-01',
+          execution_state: 'idle',
+          stop_reason: 'awaiting_scoped_authority',
+          host_restarted: false,
+          budget_exhausted: false,
+          source: 'preview_reference',
+        },
+        deduplication: {
+          raw_notifications: 2,
+          deduplicated_notifications: 1,
+          duplicates_suppressed: 1,
+          conversation_summaries_rejected: 0,
+        },
+        summary: {
+          waiting_for_authority_count: 1,
+          typed_external_prerequisite_count: 1,
+          changed_material_scope_count: 1,
+          unresolved_obligations_count: 1,
+          attempted_failed_checks_count: 0,
+          stale_proof_count: 1,
+          agent_reported_done_count: 1,
+          independently_qualified_count: 1,
+          published_count: 0,
+          active_work_count: 0,
+          missing_coverage_count: 1,
+          requires_actor_attention_count: 2,
+          has_false_completion_signals: true,
+          posture: 'action_required',
+        },
+        waiting_for_authority: [
+          {
+            id: 'dep:preview:policy',
+            state: 'waiting_for_authority',
+            title: 'Approve updated boundary scope for reference candidate',
+            summary: 'Requires reserved maintainer authority; agent cannot settle.',
+            repo_id: rid,
+            task_id: 'task_ref_gateway',
+            revision_sha: head.sha,
+            requires_actor_decision: true,
+            provenance: 'preview_reference',
+          },
+        ],
+        typed_external_prerequisites: [
+          {
+            id: 'prereq:preview:disposable-token',
+            state: 'typed_external_prerequisite',
+            title: 'Scoped disposable publication token required',
+            summary: 'Resolves only the exact disposable target prerequisite without granting blanket authority.',
+            repo_id: rid,
+            task_id: 'task_ref_gateway',
+            revision_sha: head.sha,
+            prerequisite_kind: 'external_credentials',
+            scoped_target: 'disposable:preview-pr-target',
+            requires_actor_decision: true,
+            duplicate_count: 2,
+            provenance: 'preview_reference',
+          },
+        ],
+        changed_material_scope: [
+          {
+            id: 'scope:preview:head-advanced',
+            state: 'changed_material_scope',
+            title: 'Repository HEAD advanced since pinned cursor revision',
+            summary: `Observed HEAD ${head.short_sha} differs from prior baseline ${prior.short_sha}.`,
+            repo_id: rid,
+            revision_sha: head.sha,
+            baseline_revision: prior.sha,
+            requires_actor_decision: false,
+            provenance: 'preview_reference',
+          },
+        ],
+        unresolved_obligations: [
+          {
+            id: 'OB-preview-01',
+            state: 'unresolved_obligations',
+            title: 'Gateway read-only contract obligation remains open',
+            summary: 'Requires current-HEAD verification before completion.',
+            repo_id: rid,
+            revision_sha: head.sha,
+            requires_actor_decision: false,
+            provenance: 'preview_reference',
+          },
+        ],
+        attempted_failed_checks: [],
+        stale_proof: [
+          {
+            id: 'ref-rcpt-04',
+            state: 'stale_proof',
+            title: 'Gateway verification targets prior revision 4000004',
+            summary: 'Stale proof is never promoted to verified completion.',
+            repo_id: rid,
+            task_id: 'task_ref_gateway',
+            revision_sha: prior.sha,
+            baseline_revision: head.sha,
+            requires_actor_decision: false,
+            provenance: 'preview_reference',
+          },
+        ],
+        agent_reported_done: [
+          {
+            id: 'task_ref_gateway',
+            state: 'agent_reported_done',
+            title: 'Agent reported gateway check complete without current receipt',
+            summary: 'Kept distinct from independently qualified completion.',
+            repo_id: rid,
+            task_id: 'task_ref_gateway',
+            revision_sha: head.sha,
+            requires_actor_decision: false,
+            provenance: 'preview_reference',
+          },
+        ],
+        independently_qualified: [
+          {
+            id: 'task_ref_planner',
+            state: 'independently_qualified',
+            title: 'Planner Deterministic Layout Proof',
+            summary: 'Verified against exact HEAD with canonical receipt ref-rcpt-05.',
+            repo_id: rid,
+            task_id: 'task_ref_planner',
+            revision_sha: head.sha,
+            receipt_id: 'ref-rcpt-05',
+            requires_actor_decision: false,
+            provenance: 'preview_reference',
+          },
+        ],
+        published: [],
+        active_work: [],
+        missing_coverage: [
+          {
+            code: 'preview_reference_only',
+            scope: 'preview',
+            severity: 'info',
+            summary: PREVIEW_DISCLOSURE_LABEL,
+          },
+        ],
+        resources: [
+          {
+            repo_id: rid,
+            task_id: 'task_ref_planner',
+            revision_sha: head.sha,
+            harness: 'pincher',
+            elapsed_ms: 1420,
+            input_tokens: 8400,
+            output_tokens: 1950,
+            cost_usd: null,
+            cost_class: 'unknown',
+            cost_status: 'unknown',
+            provenance: 'preview_reference',
+          },
+        ],
+      };
+    },
+
+    async fetchAutomationRules({ repoId = '' } = {}) {
+      const rid = resolveRepoId(repoId);
+      const head = PREVIEW_COMMITS[PREVIEW_COMMITS.length - 1];
+      return {
+        ok: true,
+        schema_version: 'darkmatter.amnion_automation_proxy.v1',
+        available: true,
+        status: 'preview_reference',
+        grants_authority: false,
+        local_scheduler_created: false,
+        local_task_store_created: false,
+        rules: [
+          {
+            schema_version: 'darkmatter.automation_rule.v1',
+            rule_id: 'preview-rule-optin-issues',
+            version: 1,
+            effective_revision: head.sha,
+            owner: 'preview-maintainer',
+            enabled: false,
+            lifecycle_state: 'paused',
+            source: {
+              kind: 'github_issue',
+              repo_id: rid,
+              event_type: 'issues.labeled',
+              poll_cadence_seconds: 300,
+              etag_or_cursor_supported: true,
+              no_idle_per_repo_worker: true,
+              filter: { labels: ['opt-in'], only_opt_in_label: true },
+            },
+            schedule: {
+              timezone: 'UTC',
+              cron_or_interval: 'every 5m',
+              missed_run_policy: 'coalesce_latest',
+            },
+            execution: {
+              allowed_agent_profile: 'managed_agent_oci',
+              concurrency: 1,
+              deadline_seconds: 900,
+              retry: { max_retries: 1, no_silent_reexecution: true },
+            },
+          },
+        ],
+      };
+    },
+
+    async previewAutomationRule({ rule = {}, sampleEvent = {} } = {}) {
+      const state = String(rule?.lifecycle_state || 'paused').toLowerCase();
+      const enabled = Boolean(rule?.enabled) && state === 'active';
+      return {
+        ok: true,
+        schema_version: 'darkmatter.automation_preview.v1',
+        dry_run: true,
+        dispatched: false,
+        writes_performed: 0,
+        estimated_cost_usd: 0,
+        grants_authority: false,
+        local_scheduler_created: false,
+        local_task_store_created: false,
+        rule_id: String(rule?.rule_id || 'preview-rule-optin-issues'),
+        rule_version: Number(rule?.version || 1),
+        event_id: String(sampleEvent?.event_id || 'preview-evt-1'),
+        decision: enabled ? 'would_emit_candidate_intent' : `inert_rule_${state}`,
+        would_emit_intent: enabled,
+        no_silent_reexecution: true,
+        reasons: [
+          enabled
+            ? 'Preview dry-run matched filters with zero dispatch, zero writes, and zero cost.'
+            : `Rule is ${state} in signed-out preview; no execution occurs.`,
+        ],
+      };
+    },
+
+    async controlAutomationRule({ ruleId = '', action = 'pause' } = {}) {
+      return {
+        ok: false,
+        status: 403,
+        error: 'preview_read_only',
+        message: `Automation control (${action}) for ${ruleId || 'rule'} is disabled in signed-out Preview mode.`,
+        grants_authority: false,
+        local_scheduler_created: false,
+        local_task_store_created: false,
+      };
+    },
+
+    async fetchAutomationOccurrences({ repoId = '', ruleId = '' } = {}) {
+      const rid = resolveRepoId(repoId);
+      return {
+        ok: true,
+        schema_version: 'darkmatter.automation_occurrence.v1',
+        availability: 'preview_reference',
+        grants_authority: false,
+        local_scheduler_created: false,
+        local_task_store_created: false,
+        occurrences: [
+          {
+            rule_id: ruleId || 'preview-rule-optin-issues',
+            repo_id: rid,
+            availability: 'preview_reference',
+            grants_authority: false,
+            next_due: { status: 'paused', timezone: 'UTC' },
+            last_observation: { status: 'idle', source_kind: 'github_issue' },
+            actual_run: { state: 'idle', proves_verification: false },
+            independent_verification: { status: 'unverified', independent_only: true },
+            publication_readback: { status: 'not_requested' },
+            dedup: { duplicate_events_suppressed: 0, changed_payload_events: 0, no_silent_reexecution: true },
+            missed_occurrences: [],
+            ui_closed_vs_host_shutdown: {
+              ui_closed_intervals: 0,
+              host_shutdown_intervals: 0,
+              ui_closure_triggers_catch_up: false,
+              catch_up_applies_only_after_host_resume: true,
+            },
+          },
+        ],
+      };
+    },
+
+    async resolveScopedPrerequisite() {
+      return {
+        ok: false,
+        status: 403,
+        error: 'preview_read_only',
+        message: 'Scoped prerequisite resolution is disabled in signed-out Preview mode.',
+        grants_authority: false,
+      };
+    },
   };
 }

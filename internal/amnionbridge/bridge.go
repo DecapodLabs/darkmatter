@@ -313,6 +313,10 @@ func (b *Bridge) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	case strings.HasPrefix(subpath, "/runs/"):
 		b.handleRunSubroute(w, r, strings.TrimPrefix(subpath, "/runs/"))
 		return
+
+	case subpath == "/automation" || strings.HasPrefix(subpath, "/automation/"):
+		b.handleAutomationRoute(w, r, subpath)
+		return
 	}
 
 	writeJSONError(w, http.StatusNotFound, "not_found", "Amnion bridge route not found.")

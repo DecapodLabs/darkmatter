@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"strings"
 
+	"github.com/DecapodLabs/darkmatter/internal/scene"
 	"github.com/DecapodLabs/darkmatter/internal/snapshot"
 	"github.com/DecapodLabs/darkmatter/internal/sqliteadapter"
 )
@@ -18,6 +19,7 @@ const (
 	ViewBlockers
 	ViewSpecs
 	ViewProofs
+	ViewBriefing
 	viewCount
 )
 
@@ -36,6 +38,7 @@ func Views() []ViewMeta {
 		{ID: ViewBlockers, Key: "4", Slug: "blockers", Label: "Blockers & Attention"},
 		{ID: ViewSpecs, Key: "5", Slug: "specs", Label: "Specs & Obligations"},
 		{ID: ViewProofs, Key: "6", Slug: "proofs", Label: "Proofs"},
+		{ID: ViewBriefing, Key: "7", Slug: "briefing", Label: "Briefing"},
 	}
 }
 
@@ -56,6 +59,8 @@ func ParseView(raw string) (ViewID, bool) {
 		return ViewBlockers, true
 	case "obligations", "specs-obligations", "knowledge", "context":
 		return ViewSpecs, true
+	case "return-to-work", "rtw", "return_to_work":
+		return ViewBriefing, true
 	}
 	return ViewOverview, false
 }
@@ -203,8 +208,102 @@ func Project(snap snapshot.Snapshot) Projection {
 	proj.ViewRows[ViewBlockers] = buildBlockerAttentionRows(snap, tasksByID, proofsByID, knowledgeByID)
 	proj.ViewRows[ViewSpecs] = buildSpecObligationRows(snap, proofsByID)
 	proj.ViewRows[ViewProofs] = buildProofRows(snap, observedHead)
+	proj.ViewRows[ViewBriefing] = buildBriefingRows(snap)
 
 	return proj
+}
+
+func buildBriefingRows(snap snapshot.Snapshot) []Row {
+	cp := snap
+	briefing := scene.BuildReturnToWorkBriefing(scene.BriefingInput{
+		RepoID:   snap.Source.Repository,
+		Snapshot: &cp,
+	})
+	rows := make([]Row, 0, 16)
+	rows = append(rows, Row{
+		ID:     "briefing:summary",
+		Kind:   "briefing",
+		Status: fmt.Sprintf("%s/%s", briefing.ExecutionState, briefing.Summary.Posture),
+		Title:  fmt.Sprintf("Return-to-Work Briefing (%s)", valueOrNA(briefing.Repository)),
+		Meta: fmt.Sprintf("auth=%d prereq=%d scope=%d obl=%d fail=%d stale=%d claimed=%d qual=%d pub=%d gaps=%d",
+			briefing.Summary.WaitingForAuthorityCount,
+			briefing.Summary.TypedExternalPrerequisiteCount,
+			briefing.Summary.ChangedMaterialScopeCount,
+			briefing.Summary.UnresolvedObligationsCount,
+			briefing.Summary.AttemptedFailedChecksCount,
+			briefing.Summary.StaleProofCount,
+			briefing.Summary.AgentReportedDoneCount,
+			briefing.Summary.IndependentlyQualifiedCount,
+			briefing.Summary.PublishedCount,
+			briefing.Summary.MissingCoverageCount,
+		),
+		AnchorTitle: "Return-to-Work Briefing Summary (" + briefing.SchemaVersion + ")",
+		AnchorLines: []string{
+			fmt.Sprintf("Schema Version:           %s", briefing.SchemaVersion),
+			fmt.Sprintf("Execution State:          %s", briefing.ExecutionState),
+			fmt.Sprintf("Posture:                  %s", briefing.Summary.Posture),
+			fmt.Sprintf("Observed HEAD:            %s", valueOrNA(briefing.ObservedHeadSHA)),
+			fmt.Sprintf("Grants Authority:         %t | Conversation Summary Used: %t", briefing.GrantsAuthority, briefing.DerivedFromConversationSummary),
+			fmt.Sprintf("Waiting for Authority:    %d", briefing.Summary.WaitingForAuthorityCount),
+			fmt.Sprintf("External Prerequisites:   %d", briefing.Summary.TypedExternalPrerequisiteCount),
+			fmt.Sprintf("Unresolved Obligations:   %d", briefing.Summary.UnresolvedObligationsCount),
+			fmt.Sprintf("Attempted/Failed Checks:  %d | Stale Proof: %d", briefing.Summary.AttemptedFailedChecksCount, briefing.Summary.StaleProofCount),
+			fmt.Sprintf("Agent-Reported Done:      %d (NEVER treated as verified)", briefing.Summary.AgentReportedDoneCount),
+			fmt.Sprintf("Independently Qualified:  %d | Published: %d", briefing.Summary.IndependentlyQualifiedCount, briefing.Summary.PublishedCount),
+			fmt.Sprintf("Missing Coverage Gaps:    %d", briefing.Summary.MissingCoverageCount),
+		},
+	})
+
+	appendItems := func(items []scene.BriefingItem) {
+		for _, it := range items {
+			rows = append(rows, Row{
+				ID:     it.ID,
+				Kind:   it.State,
+				Status: strings.ToUpper(it.State),
+				Title:  it.Title,
+				Meta:   fmt.Sprintf("task=%s rev=%s prov=%s", valueOrNA(it.TaskID), shortToken(it.RevisionSHA, 12), valueOrNA(it.Provenance)),
+				AnchorTitle: "Briefing Item · " + it.State + " · " + it.ID,
+				AnchorLines: []string{
+					fmt.Sprintf("State:            %s", it.State),
+					fmt.Sprintf("ID / Task:        %s / %s", it.ID, valueOrNA(it.TaskID)),
+					fmt.Sprintf("Revision:         %s", valueOrNA(it.RevisionSHA)),
+					fmt.Sprintf("Source Ref:       %s", valueOrNA(it.SourceRef)),
+					fmt.Sprintf("Provenance:       %s", valueOrNA(it.Provenance)),
+					fmt.Sprintf("Actor Required:   %t", it.RequiresActorDecision),
+					fmt.Sprintf("Summary:          %s", valueOrNA(it.Summary)),
+				},
+			})
+		}
+	}
+	appendItems(briefing.WaitingForAuthority)
+	appendItems(briefing.TypedExternalPrerequisites)
+	appendItems(briefing.ChangedMaterialScope)
+	appendItems(briefing.UnresolvedObligations)
+	appendItems(briefing.AttemptedFailedChecks)
+	appendItems(briefing.StaleProof)
+	appendItems(briefing.AgentReportedDone)
+	appendItems(briefing.IndependentlyQualified)
+	appendItems(briefing.Published)
+	appendItems(briefing.ActiveWork)
+
+	for _, gap := range briefing.MissingCoverage {
+		rows = append(rows, Row{
+			ID:     gap.Code,
+			Kind:   scene.BriefingStateMissingCoverage,
+			Status: strings.ToUpper(gap.Severity),
+			Title:  gap.Summary,
+			Meta:   fmt.Sprintf("scope=%s ref=%s", valueOrNA(gap.Scope), valueOrNA(gap.SourceRef)),
+			AnchorTitle: "Missing Coverage Disclosure · " + gap.Code,
+			AnchorLines: []string{
+				fmt.Sprintf("Gap Code:   %s", gap.Code),
+				fmt.Sprintf("Scope:      %s", gap.Scope),
+				fmt.Sprintf("Severity:   %s", gap.Severity),
+				fmt.Sprintf("Source Ref: %s", valueOrNA(gap.SourceRef)),
+				fmt.Sprintf("Summary:    %s", gap.Summary),
+			},
+		})
+	}
+	return rows
 }
 
 func sourceBadgeFor(src snapshot.Source) string {

@@ -31,6 +31,7 @@ const (
 	KeyView4
 	KeyView5
 	KeyView6
+	KeyView7
 	KeyNextView
 	KeyPrevView
 	KeyDown
@@ -167,6 +168,8 @@ func (m *Model) HandleKey(ctx context.Context, k Key) bool {
 		m.SetView(ViewSpecs)
 	case KeyView6:
 		m.SetView(ViewProofs)
+	case KeyView7:
+		m.SetView(ViewBriefing)
 	case KeyNextView:
 		m.SetView((m.ActiveView + 1) % viewCount)
 	case KeyPrevView:
@@ -234,6 +237,8 @@ func ParseKey(buf []byte) (Key, int) {
 		return KeyView5, 1
 	case '6':
 		return KeyView6, 1
+	case '7':
+		return KeyView7, 1
 	case '\t', 'l':
 		return KeyNextView, 1
 	case 'h':
@@ -388,7 +393,7 @@ func (m *Model) Render(width, height int) string {
 	}
 
 	out = append(out, rule)
-	out = append(out, clipLine("Keys: [1-6/Tab/Shift-Tab] View | [j/k/Arrows] Select | [Enter] Inspect Anchor | [Esc] Close | [r] Refresh (RO) | [q] Quit", width))
+	out = append(out, clipLine("Keys: [1-7/Tab/Shift-Tab] View | [j/k/Arrows] Select | [Enter] Inspect Anchor | [Esc] Close | [r] Refresh (RO) | [q] Quit", width))
 	out = append(out, clipLine("Boundary: STRICTLY READ-ONLY · NO COMMANDS · NO CHAT · NO AGENT DISPATCH · NO APPROVALS · NO FILE MUTATIONS", width))
 
 	return strings.Join(out, "\n") + "\n"
@@ -405,6 +410,7 @@ func (m *Model) renderTabBar(width int) string {
 		ViewBlockers: "Blockers&Attn",
 		ViewSpecs:    "Specs&Obl",
 		ViewProofs:   "Proofs",
+		ViewBriefing: "Briefing",
 	}
 	for _, v := range views {
 		count := len(m.Projection.ViewRows[v.ID])

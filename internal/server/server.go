@@ -1657,6 +1657,12 @@ func NewHandler(opts Options) http.Handler {
 			serveSceneReentryDelta(w, r, activeProvider, manifoldEngine, opts.DecapodBinary, sceneCache)
 			return
 
+		case "/api/scene/v1/return-to-work-briefing":
+			secretGate.ServeGated(w, r, func(gw http.ResponseWriter, gr *http.Request) {
+				serveSceneReturnToWorkBriefing(gw, gr, activeProvider, manifoldEngine, opts.DecapodBinary, sceneCache, remoteViewActive, remotePrincipal)
+			})
+			return
+
 		case "/api/scene/v1/intervention-preview":
 			serveSceneInterventionPreview(w, r, activeProvider, manifoldEngine, opts.DecapodBinary, sceneCache)
 			return

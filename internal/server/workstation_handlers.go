@@ -34,6 +34,7 @@ type workstationRuntime struct {
 	terminalMgr  *terminal.Manager
 	journalStore *workstation.JournalStore
 	workloads    *workstation.WorkloadReconciler
+	layerMgr     *workstation.ExecutionLayerManager
 	hotCache     *workstation.BoundedCache
 	frictionLog  *workstation.FrictionLog
 	readOnly     bool
@@ -55,6 +56,8 @@ func newWorkstationRuntime(opts Options) *workstationRuntime {
 	if wl == nil {
 		wl = workstation.NewWorkloadReconciler()
 	}
+	lm := workstation.NewExecutionLayerManager("")
+	wl.WithLayerManager(lm)
 	fLog := opts.FrictionLog
 	if fLog == nil {
 		fLog = workstation.NewFrictionLog("")
@@ -64,6 +67,7 @@ func newWorkstationRuntime(opts Options) *workstationRuntime {
 		terminalMgr:  opts.TerminalManager,
 		journalStore: jStore,
 		workloads:    wl,
+		layerMgr:     lm,
 		hotCache:     workstation.NewBoundedCache(128, 8*1024*1024, 30*time.Second),
 		frictionLog:  fLog,
 		readOnly:     opts.TerminalManager == nil || !opts.TerminalManager.Enabled(),
@@ -495,12 +499,32 @@ func (rt *workstationRuntime) handleWorkloads(w http.ResponseWriter, r *http.Req
 				writeJSONError(w, http.StatusBadRequest, "invalid_workload_body", "Invalid workload spec.")
 				return
 			}
-			st, err := rt.workloads.Register(spec)
+			requestedAdapter := strings.TrimSpace(spec.RequestedAdapter)
+			if requestedAdapter == "" {
+				if strings.EqualFold(spec.Kind, "managed_agent") {
+					requestedAdapter = workstation.AdapterOCIConfined
+				} else {
+					requestedAdapter = workstation.AdapterHostProcess
+				}
+				spec.RequestedAdapter = requestedAdapter
+			}
+			inv := workstation.InventoryRuntimeAdapters()
+			decision := workstation.EvaluateAdapterAdmission(requestedAdapter, inv)
+			if !decision.Admitted || decision.FallbackOccurred {
+				writeJSON(w, http.StatusForbidden, map[string]any{
+					"error":             "isolation_boundary_denied",
+					"message":           "Requested execution isolation profile is unavailable; refusing silent downgrade to weaker isolation.",
+					"admission":         decision,
+					"fallback_occurred": false,
+				})
+				return
+			}
+			st, err := rt.workloads.RegisterWithAdmission(spec, decision)
 			if err != nil {
 				writeJSONError(w, http.StatusBadRequest, "workload_register_failed", err.Error())
 				return
 			}
-			writeJSON(w, http.StatusCreated, map[string]any{"workload": st})
+			writeJSON(w, http.StatusCreated, map[string]any{"workload": st, "admission": decision})
 		default:
 			w.Header().Set("Allow", "GET, POST")
 			writeJSONError(w, http.StatusMethodNotAllowed, "method_not_allowed", "Use GET or POST.")
@@ -508,13 +532,25 @@ func (rt *workstationRuntime) handleWorkloads(w http.ResponseWriter, r *http.Req
 		return
 	}
 	wid := strings.TrimPrefix(r.URL.Path, "/api/v1/workstation/workloads/")
-	if r.Method == http.MethodDelete && wid != "" {
+	if strings.HasSuffix(wid, "/revoke") && r.Method == http.MethodPost {
+		targetID := strings.TrimSuffix(wid, "/revoke")
+		if targetID != "" && !strings.ContainsRune(targetID, '/') {
+			st, ok := rt.workloads.RevokeAuthority(targetID, rt.terminalMgr)
+			if !ok {
+				writeJSONError(w, http.StatusNotFound, "workload_not_found", "Workload not found.")
+				return
+			}
+			writeJSON(w, http.StatusOK, map[string]any{"ok": true, "cleanup_verified": st.CleanupVerified, "workload": st})
+			return
+		}
+	}
+	if r.Method == http.MethodDelete && wid != "" && !strings.ContainsRune(wid, '/') {
 		st, ok := rt.workloads.RequestCancel(wid, "user_cancelled", rt.terminalMgr)
 		if !ok {
 			writeJSONError(w, http.StatusNotFound, "workload_not_found", "Workload not found.")
 			return
 		}
-		writeJSON(w, http.StatusOK, map[string]any{"ok": true, "workload": st})
+		writeJSON(w, http.StatusOK, map[string]any{"ok": true, "cleanup_verified": st.CleanupVerified, "workload": st})
 		return
 	}
 	writeJSONError(w, http.StatusNotFound, "not_found", "Unknown workload endpoint.")
@@ -559,7 +595,16 @@ func (rt *workstationRuntime) handleRuntimeAdapters(w http.ResponseWriter, r *ht
 		writeJSONError(w, http.StatusMethodNotAllowed, "method_not_allowed", "Use GET.")
 		return
 	}
-	writeJSON(w, http.StatusOK, workstation.InventoryRuntimeAdapters())
+	inv := workstation.InventoryRuntimeAdapters()
+	writeJSON(w, http.StatusOK, map[string]any{
+		"schema_version":     inv.SchemaVersion,
+		"host_os":            inv.HostOS,
+		"host_arch":          inv.HostArch,
+		"adapters":           inv.Adapters,
+		"layer_diagnostics":  rt.layerMgr.Diagnostics(),
+		"admission_policy":   "fail_closed_no_downgrade",
+		"fallback_to_weaker": false,
+	})
 }
 
 func (rt *workstationRuntime) handleFriction(w http.ResponseWriter, r *http.Request) {

@@ -59,333 +59,155 @@
     }
   },
   "change": {
-    "id": "pr_wave2_replay_3_7",
+    "id": "change_01MAMY74BTE33CSVM04WTSGWMS",
     "base_commit": "03065f23aa04fda358c802d15f75c8f092920ba8",
     "target_base": "origin/main"
   },
   "claims": {
-    "claim-wave2-replay-3-7": {
-      "statement": "Visible-control Lantern Audio UI replay (#3) passes across keyboard and touch modes with focus/pane/viewport tracking and rejects decoy, stale, and changed-line faults; exact-candidate spatial qualification (#7) portably enumerates all 48 spatial test modules, enforces SHA-256 asset parity, rejects reused/tampered reports and non-synthetic/host-path leaks, exercises missing-auth/stale-response/wrong-repo controls, and passes the compiled native workstation candidate journey including cross-restart continuity and PTY teardown.",
-      "falsifier": "Fails if spatial-qualification.test.mjs, spatial-qualification.mjs (keyboard+workstation or touch), decoy/stale/changed-line fault controls, engineering tests, or decapod validate fails.",
-      "status": "supported",
-      "proof_refs": [
-        "tests/engineering/browser.mjs",
-        "tests/engineering/spatial-qualification.mjs",
-        "tests/engineering/spatial-qualification.test.mjs"
-      ]
+    "darkmatter-127-runtime-adapters-and-execution-layers": {
+      "statement": "Runtime adapter inventory probes host/OCI/remote K8s truthfully with macOS Linux VM disclosure and zero auto-cluster provisioning; content-addressed immutable layer manager verifies base revision, tool versions, SHA-256 digest, and TTL freshness while allocating fresh mutable worktrees and fresh scoped authority per attempt without cloning credentials, conversations, custody, process state, or shared external targets; empirical harness measures actual cold vs warm launch/disk/CPU/RSS/first-qualified-action metrics; and server admission fails closed without silent downgrade.",
+      "falsifier": "Fails if internal/workstation/runtime_adapters_test.go, internal/server/workstation_security_test.go, or docs/runtime-adapters-qualification.md fails on stale cache, changed base revision, corrupted layer digest, denied isolation boundary, shared external target contention, or post-cancellation cleanup.",
+      "status": "open"
+    },
+    "darkmatter-139-briefing-and-automation-proxy": {
+      "statement": "BuildReturnToWorkBriefing (darkmatter.return_to_work_briefing.v1) filters by principal scope before aggregating canonical evidence anchored to a pinned prior cursor, deduplicates notifications, separates running/idle/unknown, typed_external_prerequisite, waiting_for_authority, agent_reported_done, independently_qualified, published, attempted_failed_checks, stale_proof, changed_material_scope, unresolved_obligations, and missing_coverage, and thin fail-closed automation proxy enforces versioned rules, zero-cost dry-run preview, lifecycle controls, separated occurrence readback, and scoped prerequisite resolution without duplicating a scheduler or task store.",
+      "falsifier": "Fails if internal/scene/briefing_test.go, internal/amnionbridge/automation_test.go, cmd/darkmatter/query_test.go, internal/tui/tui_test.go, internal/server/scene_handlers_test.go, or web/darkmatter-ui.test.mjs fails on duplicate notifications, false completion controls, principal pre-filtering, stale/wrong prerequisite replies, or ZeroSecretGate/SHARED_FRONTEND_ALLOWLIST checks.",
+      "status": "open"
     }
   },
   "checkpoints": [
     {
-      "id": "cp_wave2_3_7",
-      "summary": "Wave 2 (#3, #7): visible-control Lantern Audio keyboard/touch replay, exact-candidate spatial + workstation qualification, docs, and living specs",
-      "input_digest": "sha256:1ecf27501179f87f72980e3c9e424f35df3329157dea7144c652ddde02f27bed"
+      "id": "ckpt-139-127-initial",
+      "summary": "Implement Darkmatter #139 return-to-work briefing & automation proxy and #127 runtime adapters & cold-vs-warm immutable execution layers with measurements and specs",
+      "input_digest": "sha256:ec4f71f54066bae7a466e8cb4044b77461ff3fb2a3cf757ca6cd98fd14f10daf"
     },
     {
-      "id": "cp_wave2_mesh3d_fix",
-      "summary": "Fix ReferenceError: anchorPosBySid in workspace_mesh3d.js renderHud caught by live CDP replay",
-      "input_digest": "sha256:ce7fb6dabca5d5f66cb1617c21f4c99a3510bb80c90d97702287ae44b5265e1e"
+      "id": "ckpt-139-127-reconciled-main",
+      "summary": "Reconcile origin/main (c298a0f) with #139 briefing/automation proxy and #127 runtime adapters/immutable execution layers",
+      "input_digest": "sha256:fbb68ccf4c4872577be133a47fcc5f4dab2bdf28847f84be93b5207b49295d5e"
+    },
+    {
+      "id": "ckpt-139-127-post-merge-spec-review",
+      "summary": "Bind canonical spec reviews against committed post-merge candidate",
+      "input_digest": "sha256:c89b43fe0dbeb34724cab0a4ead74968099f9a9bf6b8e8b51ede3888b81f1a9f"
     }
   ],
   "intents": {
-    "intent:branch_01MAMVC6GH22GRWTBY1VE3R22C": {
+    "intent:change_01MAMY74BTE33CSVM04WTSGWMS": {
       "acceptance_criteria": [],
       "assumptions": [],
       "boundaries": [
-        "Isolated worktree only; synthetic fixtures only; zero modification to runtime product code or open peer PRs #26/#34; pause before merge."
+        "Current claimed task and isolated work branch"
       ],
       "constraints": [
-        "tests/engineering/,docs/views-and-navigation.md,.decapod/managed/specs/"
+        "root"
       ],
       "created_sequence": 1,
-      "id": "intent:branch_01MAMVC6GH22GRWTBY1VE3R22C",
+      "id": "intent:change_01MAMY74BTE33CSVM04WTSGWMS",
       "instruction_origin": {
         "source_ref": "caller:unverified"
       },
       "out_of_scope": [],
       "proof_requirements": [],
-      "raw_intent": "Deliver Darkmatter Wave 2 issues #3 (visible-control Lantern Audio replay) and #7 (exact-candidate spatial tests + browser & workstation replay)",
-      "refined_intent": "Extend tests/engineering/browser.mjs and add tests/engineering/spatial-qualification.{mjs,test.mjs} with portable suite enumeration, SHA-256 candidate asset enforcement across allowlist + workstation modules, zero-npm headless Chrome CDP keyboard/touch replay, decoy/stale/changed-line and missing-auth/stale-diff/wrong-repo controls, and live native workstation restart+teardown verification.",
+      "raw_intent": "Implement Darkmatter #139 bounded unattended return-to-work briefing and automation proxy plus #127 cold-vs-warm immutable execution layers with measurements",
+      "refined_intent": "Implement Darkmatter #139 bounded unattended return-to-work briefing and automation proxy plus #127 cold-vs-warm immutable execution layers with measurements",
       "status": "refined",
       "updated_sequence": 3
     }
   },
   "sections": {
     "plan": {
-      "accepted_user_outcome": "Deliver portable exact-candidate spatial test enumeration, SHA-256 asset-verified visible-control Lantern Audio browser replay across keyboard and touch modes with decoy/stale/changed-line and missing-auth/stale-diff/wrong-repo negative controls, and live native workstation journey verification.",
       "constraints": {
         "file_touch_budget": null,
         "forbidden_paths": []
       },
       "deferred_questions": [],
-      "delivery_endpoint": {
-        "accepted_main_merge": false,
-        "candidate_attempted_elevation": false,
-        "endpoint": "pull_request",
-        "explicit_narrowing": null,
-        "policy_revision": "sha256:585d56548cb1c858ad0200f9285b62373a7c90934d36a11a9c73f2a218718f70",
-        "rationale": "Accepted policy requires PR workflow without autonomous merge delegation; advance through validated PR without extra prompts.",
-        "remaining_steps": [
-          "verify_behavior_and_docs",
-          "decapod_validate",
-          "commit_and_push_branch",
-          "open_or_reuse_pr",
-          "await_human_pr_merge_authority"
-        ],
-        "requires_ci_checks": true,
-        "requires_pr_workflow": true,
-        "requires_review": true,
-        "standing_delegation_source": "accepted_repo_pr_workflow"
-      },
-      "delivery_phase": "planned",
-      "derived_duties": [
-        {
-          "acceptance_condition": "Recorded problem statement, bounded improvements, and observable UX criteria.",
-          "applicability_rationale": "Short UX outcome implies investigating user friction and defining observable acceptance.",
-          "check_executed": false,
-          "check_passed": false,
-          "disposition": "planned",
-          "duty_id": "duty:product:ux_problem_acceptance",
-          "evidence_kind": "interactive_observation",
-          "function": "product_research",
-          "negative_control_verified": false,
-          "observed_execution": false,
-          "origin": "inferred_professional_means",
-          "originating_outcome": "Deliver portable exact-candidate spatial test enumeration, SHA-256 asset-verified visible-control Lantern Audio browser replay across keyboard and touch modes with decoy/stale/changed-line and missing-auth/stale-diff/wrong-repo negative controls, and live native workstation journey verification. | Wave 2: Lantern Audio visible-control UI replay (#3) and exact-candidate spatial + workstation qualification (#7)",
-          "owner": "antigravity-sprint-darkmatter",
-          "policy_revision": "sha256:585d56548cb1c858ad0200f9285b62373a7c90934d36a11a9c73f2a218718f70",
-          "represented_in_plan": true,
-          "requested_behavior_covered": false,
-          "required": true,
-          "source_revision": "03065f23aa04fda358c802d15f75c8f092920ba8"
-        },
-        {
-          "acceptance_condition": "Navigation is spatially coherent, controls are discoverable, and instruction context stays visible while composing.",
-          "applicability_rationale": "Interactive UX work requires coherent navigation, feature discoverability, accessibility, and preserved work context.",
-          "check_executed": false,
-          "check_passed": false,
-          "disposition": "planned",
-          "duty_id": "duty:ux:spatial_discoverability_context",
-          "evidence_kind": "interactive_observation",
-          "function": "design_ux",
-          "negative_control_verified": false,
-          "observed_execution": false,
-          "origin": "inferred_professional_means",
-          "originating_outcome": "Deliver portable exact-candidate spatial test enumeration, SHA-256 asset-verified visible-control Lantern Audio browser replay across keyboard and touch modes with decoy/stale/changed-line and missing-auth/stale-diff/wrong-repo negative controls, and live native workstation journey verification. | Wave 2: Lantern Audio visible-control UI replay (#3) and exact-candidate spatial + workstation qualification (#7)",
-          "owner": "antigravity-sprint-darkmatter",
-          "policy_revision": "sha256:585d56548cb1c858ad0200f9285b62373a7c90934d36a11a9c73f2a218718f70",
-          "represented_in_plan": true,
-          "requested_behavior_covered": false,
-          "required": true,
-          "source_revision": "03065f23aa04fda358c802d15f75c8f092920ba8"
-        },
-        {
-          "acceptance_condition": "Implementation preserves existing functionality and handles terminal/viewport boundaries.",
-          "applicability_rationale": "UX improvements must fit existing architecture and handle edge/error states cleanly.",
-          "check_executed": false,
-          "check_passed": false,
-          "disposition": "planned",
-          "duty_id": "duty:eng:ux_implementation_and_error_paths",
-          "evidence_kind": "behavior_regression_test",
-          "function": "engineering_qa",
-          "negative_control_verified": false,
-          "observed_execution": false,
-          "origin": "inferred_professional_means",
-          "originating_outcome": "Deliver portable exact-candidate spatial test enumeration, SHA-256 asset-verified visible-control Lantern Audio browser replay across keyboard and touch modes with decoy/stale/changed-line and missing-auth/stale-diff/wrong-repo negative controls, and live native workstation journey verification. | Wave 2: Lantern Audio visible-control UI replay (#3) and exact-candidate spatial + workstation qualification (#7)",
-          "owner": "antigravity-sprint-darkmatter",
-          "policy_revision": "sha256:585d56548cb1c858ad0200f9285b62373a7c90934d36a11a9c73f2a218718f70",
-          "represented_in_plan": true,
-          "requested_behavior_covered": false,
-          "required": true,
-          "source_revision": "03065f23aa04fda358c802d15f75c8f092920ba8"
-        },
-        {
-          "acceptance_condition": "Behavior-specific regression checks fail on broken baseline / negative control and pass on candidate.",
-          "applicability_rationale": "Pre-existing green tests do not prove UX behavior; add checks that fail on the defect and pass after fix.",
-          "check_executed": false,
-          "check_passed": false,
-          "disposition": "planned",
-          "duty_id": "duty:qa:behavior_negative_control_tests",
-          "evidence_kind": "failing_baseline_control",
-          "function": "engineering_qa",
-          "negative_control_verified": false,
-          "observed_execution": false,
-          "origin": "inferred_professional_means",
-          "originating_outcome": "Deliver portable exact-candidate spatial test enumeration, SHA-256 asset-verified visible-control Lantern Audio browser replay across keyboard and touch modes with decoy/stale/changed-line and missing-auth/stale-diff/wrong-repo negative controls, and live native workstation journey verification. | Wave 2: Lantern Audio visible-control UI replay (#3) and exact-candidate spatial + workstation qualification (#7)",
-          "owner": "antigravity-sprint-darkmatter",
-          "policy_revision": "sha256:585d56548cb1c858ad0200f9285b62373a7c90934d36a11a9c73f2a218718f70",
-          "represented_in_plan": true,
-          "requested_behavior_covered": false,
-          "required": true,
-          "source_revision": "03065f23aa04fda358c802d15f75c8f092920ba8"
-        },
-        {
-          "acceptance_condition": "Affected docs match implemented controls and keybindings.",
-          "applicability_rationale": "Updated shortcuts, controls, or workflows require accurate user/operator documentation.",
-          "check_executed": false,
-          "check_passed": false,
-          "disposition": "planned",
-          "duty_id": "duty:docs:affected_ux_guidance",
-          "evidence_kind": "docs_alignment_check",
-          "function": "docs_support",
-          "negative_control_verified": false,
-          "observed_execution": false,
-          "origin": "inferred_professional_means",
-          "originating_outcome": "Deliver portable exact-candidate spatial test enumeration, SHA-256 asset-verified visible-control Lantern Audio browser replay across keyboard and touch modes with decoy/stale/changed-line and missing-auth/stale-diff/wrong-repo negative controls, and live native workstation journey verification. | Wave 2: Lantern Audio visible-control UI replay (#3) and exact-candidate spatial + workstation qualification (#7)",
-          "owner": "antigravity-sprint-darkmatter",
-          "policy_revision": "sha256:585d56548cb1c858ad0200f9285b62373a7c90934d36a11a9c73f2a218718f70",
-          "represented_in_plan": true,
-          "requested_behavior_covered": false,
-          "required": true,
-          "source_revision": "03065f23aa04fda358c802d15f75c8f092920ba8"
-        },
-        {
-          "acceptance_condition": "No session leakage, crash, or lost input buffer across resize/abort.",
-          "applicability_rationale": "Interactive surface changes must preserve terminal/session safety and state persistence.",
-          "check_executed": false,
-          "check_passed": false,
-          "disposition": "planned",
-          "duty_id": "duty:ops:ux_runtime_reliability",
-          "evidence_kind": "behavior_regression_test",
-          "function": "security_privacy_data_ops",
-          "negative_control_verified": false,
-          "observed_execution": false,
-          "origin": "inferred_professional_means",
-          "originating_outcome": "Deliver portable exact-candidate spatial test enumeration, SHA-256 asset-verified visible-control Lantern Audio browser replay across keyboard and touch modes with decoy/stale/changed-line and missing-auth/stale-diff/wrong-repo negative controls, and live native workstation journey verification. | Wave 2: Lantern Audio visible-control UI replay (#3) and exact-candidate spatial + workstation qualification (#7)",
-          "owner": "antigravity-sprint-darkmatter",
-          "policy_revision": "sha256:585d56548cb1c858ad0200f9285b62373a7c90934d36a11a9c73f2a218718f70",
-          "represented_in_plan": true,
-          "requested_behavior_covered": false,
-          "required": true,
-          "source_revision": "03065f23aa04fda358c802d15f75c8f092920ba8"
-        },
-        {
-          "acceptance_condition": "Reach the resolved delivery endpoint under standing authority and read back remote/target state.",
-          "applicability_rationale": "Accepted policy requires PR workflow without autonomous merge delegation; advance through validated PR without extra prompts.",
-          "check_executed": false,
-          "check_passed": false,
-          "disposition": "planned",
-          "duty_id": "duty:delivery:authorized_endpoint_readback",
-          "evidence_kind": "delivery_readback",
-          "function": "security_privacy_data_ops",
-          "negative_control_verified": false,
-          "observed_execution": false,
-          "origin": "accepted_baseline_rule",
-          "originating_outcome": "Deliver portable exact-candidate spatial test enumeration, SHA-256 asset-verified visible-control Lantern Audio browser replay across keyboard and touch modes with decoy/stale/changed-line and missing-auth/stale-diff/wrong-repo negative controls, and live native workstation journey verification. | Wave 2: Lantern Audio visible-control UI replay (#3) and exact-candidate spatial + workstation qualification (#7)",
-          "owner": "antigravity-sprint-darkmatter",
-          "policy_revision": "sha256:585d56548cb1c858ad0200f9285b62373a7c90934d36a11a9c73f2a218718f70",
-          "represented_in_plan": true,
-          "requested_behavior_covered": false,
-          "required": true,
-          "source_revision": "03065f23aa04fda358c802d15f75c8f092920ba8"
-        }
-      ],
       "human_questions": [],
-      "intent": "Deliver portable exact-candidate spatial test enumeration, SHA-256 asset-verified visible-control Lantern Audio browser replay across keyboard and touch modes with decoy/stale/changed-line and missing-auth/stale-diff/wrong-repo negative controls, and live native workstation journey verification.",
-      "original_request": "Deliver portable exact-candidate spatial test enumeration, SHA-256 asset-verified visible-control Lantern Audio browser replay across keyboard and touch modes with decoy/stale/changed-line and missing-auth/stale-diff/wrong-repo negative controls, and live native workstation journey verification.",
+      "intent": "Implement #139 (canonical evidence return-to-work briefing, thin fail-closed automation control/observation proxy, exception-driven attention, pinned cursor journal, CLI/TUI/HTTP/Web surfaces) and #127 (live capability probes, content-addressed immutable layers with fresh per-attempt worktree/authority isolation, empirical cold-vs-warm measurements, server admission wiring, and qualification doc) without duplicating schedulers, durable task stores, or granting implicit authority.",
       "phases": [],
       "proof_hooks": [
-        "node --test tests/engineering/spatial-qualification.test.mjs",
-        "node tests/engineering/spatial-qualification.mjs --mode quick --input-mode keyboard --with-workstation",
-        "decapod validate"
+        "decapod validate",
+        "go test -p=1 -count=1 ./...",
+        "node --test web/darkmatter-ui.test.mjs",
+        "node tools/export-shared-frontend.mjs"
       ],
       "schema_version": "1.1.0",
       "spec_reviews": [
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/ARCHITECTURE.md",
-          "reason": "Recorded lazy getAnchorPosBySid scoping fix in web/morphogenesis/workspace_mesh3d.js renderHud caught by live Chrome CDP replay.",
-          "reviewed_code_fingerprint": "553b6db8af69d4eb4bf43d0757dca87c90f9545721a10c5399d8f39573779a7f",
-          "reviewed_diff_fingerprint": "0f57f7bad1cef52824d484e2f33c696f961cbe08766b6be6a4ea8c26885e4aeb",
-          "spec_material_hash": "d1bc3622a611d3ccc46348a05e61133c5562562d26ac1951f197c8726a9a8fed"
+          "reason": "Re-bind post-merge architecture spec review against origin/main c298a0f",
+          "reviewed_code_fingerprint": "cd22748eec0f67715e87f566a984a635984f04a8066732dbeff7b123b9fb2970",
+          "reviewed_diff_fingerprint": "328f63d50a2740e994f5fd9f338decc56fdb29d14ccce0487947cf0e2e07bfdb",
+          "spec_material_hash": "dce8a60cd74a11899aba6d08fd8db781b79af9fbb56dafdd4f0cd1d5961aab64"
         },
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/INTERFACES.md",
-          "reason": "Confirmed INTERFACES.md bindings remain current after workspace_mesh3d.js scoping fix.",
-          "reviewed_code_fingerprint": "553b6db8af69d4eb4bf43d0757dca87c90f9545721a10c5399d8f39573779a7f",
-          "reviewed_diff_fingerprint": "0f57f7bad1cef52824d484e2f33c696f961cbe08766b6be6a4ea8c26885e4aeb",
-          "spec_material_hash": "1d4c264764073f6223573553abdc7be3a93d8573a65b3eb17e06a913e26af982"
+          "reason": "Re-bind post-merge interfaces spec review against origin/main c298a0f",
+          "reviewed_code_fingerprint": "cd22748eec0f67715e87f566a984a635984f04a8066732dbeff7b123b9fb2970",
+          "reviewed_diff_fingerprint": "328f63d50a2740e994f5fd9f338decc56fdb29d14ccce0487947cf0e2e07bfdb",
+          "spec_material_hash": "45e666952e8fbd8163b6a908ef99f28aa58103878e0ac2166792427a22987b9b"
         },
         {
-          "disposition": "unchanged_with_reason",
+          "disposition": "updated",
           "path": ".decapod/managed/specs/OPERATIONS.md",
-          "reason": "Operations unaffected by renderHud scoping bugfix.",
-          "reviewed_code_fingerprint": "553b6db8af69d4eb4bf43d0757dca87c90f9545721a10c5399d8f39573779a7f",
-          "reviewed_diff_fingerprint": "0f57f7bad1cef52824d484e2f33c696f961cbe08766b6be6a4ea8c26885e4aeb",
-          "spec_material_hash": "df81dae655d19662bc02b6dc04109dd80dd7d1f8f55b3f0601e3bd620c52a093"
+          "reason": "Re-bind post-merge operations spec review against origin/main c298a0f",
+          "reviewed_code_fingerprint": "cd22748eec0f67715e87f566a984a635984f04a8066732dbeff7b123b9fb2970",
+          "reviewed_diff_fingerprint": "328f63d50a2740e994f5fd9f338decc56fdb29d14ccce0487947cf0e2e07bfdb",
+          "spec_material_hash": "6f89d684a8d3b192c65c7376a33952dc5dd98ccbfd697699187007c2483e0203"
         },
         {
-          "disposition": "unchanged_with_reason",
+          "disposition": "updated",
           "path": ".decapod/managed/specs/SECURITY.md",
-          "reason": "Security boundaries unaffected by renderHud scoping bugfix.",
-          "reviewed_code_fingerprint": "553b6db8af69d4eb4bf43d0757dca87c90f9545721a10c5399d8f39573779a7f",
-          "reviewed_diff_fingerprint": "0f57f7bad1cef52824d484e2f33c696f961cbe08766b6be6a4ea8c26885e4aeb",
-          "spec_material_hash": "3f91528eba11494eb37696b9be10b123622056bf688d08335a5b2f007785ccf0"
+          "reason": "Re-bind post-merge security spec review against origin/main c298a0f",
+          "reviewed_code_fingerprint": "cd22748eec0f67715e87f566a984a635984f04a8066732dbeff7b123b9fb2970",
+          "reviewed_diff_fingerprint": "328f63d50a2740e994f5fd9f338decc56fdb29d14ccce0487947cf0e2e07bfdb",
+          "spec_material_hash": "16c3cf5fa15691ef253119bfbebd057a87b2cf48b2a19ca9b4bfb43f43fbf7e8"
         }
       ],
       "state": "APPROVED",
       "stop_conditions": [],
-      "title": "Wave 2: Lantern Audio visible-control UI replay (#3) and exact-candidate spatial + workstation qualification (#7)",
+      "title": "Darkmatter #139 bounded unattended return-to-work briefing & automation proxy + #127 cold-vs-warm immutable execution layers",
       "todo_ids": [
-        "code_01mamvafqyhehmn5"
+        "feat_01mamy5pff558ge1"
       ],
       "unknowns": [],
       "unresolved_contradictions": [],
-      "updated_at": "1798145227Z"
+      "updated_at": "1798148311Z"
     },
     "trajectory": {
       "active_boundaries": [
-        "Isolated worktree only; synthetic fixtures only; zero modification to runtime product code or open peer PRs #26/#34; pause before merge."
+        "Current claimed task and isolated work branch"
       ],
-      "artifact_hash": "sha256:18ddc8e3a90ad7fab5fc92efa6fdb27d43ddae10410a13f04c9521cb80863800",
-      "checks": [
-        {
-          "name": "engineering-unit-tests",
-          "status": "passed"
-        },
-        {
-          "name": "fault-controls-decoy-stale-changed-line",
-          "status": "passed"
-        },
-        {
-          "name": "shared-release-conformance",
-          "status": "passed"
-        },
-        {
-          "name": "spatial-qualification-keyboard-workstation",
-          "status": "passed"
-        },
-        {
-          "name": "spatial-qualification-touch",
-          "status": "passed"
-        }
-      ],
+      "artifact_hash": "sha256:1978bb6a9e0346ed6ccd957b4bc31847dab719c852a4fe8c446b4c2c103e4ce7",
+      "checks": [],
+      "current_phase": "verification",
       "custody": {
         "events": [
           {
             "event_id": "event:2",
-            "intent_id": "intent:branch_01MAMVC6GH22GRWTBY1VE3R22C",
+            "intent_id": "intent:change_01MAMY74BTE33CSVM04WTSGWMS",
             "kind": "created",
             "sequence": 2
           },
           {
             "event_id": "event:3",
-            "intent_id": "intent:branch_01MAMVC6GH22GRWTBY1VE3R22C",
+            "intent_id": "intent:change_01MAMY74BTE33CSVM04WTSGWMS",
             "kind": "refined",
             "sequence": 3
           },
           {
-            "detail": "trajectory:branch_01MAMVC6GH22GRWTBY1VE3R22C",
+            "detail": "trajectory:branch_01MAMY74GRPFK00PPBSTW9GNF2",
             "event_id": "event:4",
-            "intent_id": "intent:branch_01MAMVC6GH22GRWTBY1VE3R22C",
+            "intent_id": "intent:change_01MAMY74BTE33CSVM04WTSGWMS",
             "kind": "trajectory_step_recorded",
             "sequence": 4
           },
           {
-            "detail": "trajectory:branch_01MAMVC6GH22GRWTBY1VE3R22C",
+            "detail": "trajectory:branch_01MAMY74GRPFK00PPBSTW9GNF2",
             "event_id": "event:5",
-            "intent_id": "intent:branch_01MAMVC6GH22GRWTBY1VE3R22C",
+            "intent_id": "intent:change_01MAMY74BTE33CSVM04WTSGWMS",
             "kind": "trajectory_step_recorded",
             "sequence": 5
           }
@@ -394,54 +216,82 @@
         "next_sequence": 5,
         "schema_version": "1.1.0",
         "trajectories": {
-          "branch_01MAMVC6GH22GRWTBY1VE3R22C": {
+          "branch_01MAMY74GRPFK00PPBSTW9GNF2": {
             "evidence_only": true,
-            "id": "branch_01MAMVC6GH22GRWTBY1VE3R22C",
-            "intent_id": "intent:branch_01MAMVC6GH22GRWTBY1VE3R22C",
+            "id": "branch_01MAMY74GRPFK00PPBSTW9GNF2",
+            "intent_id": "intent:change_01MAMY74BTE33CSVM04WTSGWMS",
             "steps": [
               {
-                "action": "trajectory.record",
+                "action": "design",
                 "custody_event_id": "event:4",
                 "observations": [
-                  "tests/engineering/browser.mjs",
-                  "tests/engineering/hosts.mjs",
-                  "web/morphogenesis/workspace_shell.js",
-                  "web/morphogenesis/workspace_planar.js",
+                  "internal/scene/supervisory.go",
+                  "internal/scene/reentry.go",
+                  "internal/scene/schema.go",
+                  "internal/amnionbridge/bridge.go",
+                  "internal/amnionbridge/governance_state.go",
+                  "internal/server/scene_handlers.go",
+                  "internal/server/server.go",
+                  "internal/server/remote_view.go",
+                  "internal/server/zero_secret_gate.go",
                   "internal/server/workstation_handlers.go",
-                  "tests/engineering/browser.mjs",
-                  "tests/engineering/spatial-qualification.mjs",
-                  "tests/engineering/spatial-qualification.test.mjs",
-                  "docs/views-and-navigation.md",
-                  ".decapod/managed/specs/INTENT.md",
-                  ".decapod/managed/specs/ARCHITECTURE.md",
-                  ".decapod/managed/specs/INTERFACES.md",
-                  ".decapod/managed/specs/VALIDATION.md"
+                  "internal/workstation/journal.go",
+                  "internal/workstation/runtime_adapters.go",
+                  "internal/workstation/workload.go",
+                  "cmd/darkmatter/query.go",
+                  "internal/tui/projection.go",
+                  "web/morphogenesis/local_http_adapter.js",
+                  "web/morphogenesis/preview_adapter.js",
+                  "web/darkmatter-ui.js",
+                  "web/darkmatter-ui.css",
+                  "tools/export-shared-frontend.mjs"
                 ],
-                "proof_refs": [
-                  "engineering-unit-tests",
-                  "spatial-qualification-keyboard-workstation",
-                  "spatial-qualification-touch",
-                  "fault-controls-decoy-stale-changed-line"
-                ],
+                "proof_refs": [],
                 "scope": [
-                  "tests/engineering/,docs/views-and-navigation.md,.decapod/managed/specs/"
+                  "root"
                 ],
                 "sequence": 4,
                 "validation_findings": []
               },
               {
-                "action": "trajectory.record",
+                "action": "verification",
                 "custody_event_id": "event:5",
                 "observations": [
-                  "web/morphogenesis/workspace_mesh3d.js",
-                  "web/morphogenesis/workspace_mesh3d.js",
-                  ".decapod/managed/specs/ARCHITECTURE.md"
+                  "internal/scene/briefing.go",
+                  "internal/scene/briefing_test.go",
+                  "internal/amnionbridge/automation.go",
+                  "internal/amnionbridge/automation_test.go",
+                  "internal/amnionbridge/bridge.go",
+                  "internal/server/scene_handlers.go",
+                  "internal/server/scene_handlers_test.go",
+                  "internal/server/server.go",
+                  "internal/server/remote_view.go",
+                  "internal/server/zero_secret_gate.go",
+                  "internal/server/workstation_handlers.go",
+                  "internal/server/workstation_security_test.go",
+                  "internal/workstation/journal.go",
+                  "internal/workstation/runtime_adapters.go",
+                  "internal/workstation/execution_layers.go",
+                  "internal/workstation/runtime_adapters_test.go",
+                  "internal/workstation/workload.go",
+                  "internal/workstation/workstation_test.go",
+                  "cmd/darkmatter/query.go",
+                  "cmd/darkmatter/query_test.go",
+                  "internal/tui/projection.go",
+                  "internal/tui/tui.go",
+                  "internal/tui/screen.go",
+                  "internal/tui/tui_test.go",
+                  "internal/tui/terminal_unix_test.go",
+                  "web/morphogenesis/local_http_adapter.js",
+                  "web/morphogenesis/preview_adapter.js",
+                  "web/darkmatter-ui.js",
+                  "web/darkmatter-ui.css",
+                  "web/darkmatter-ui.test.mjs",
+                  "docs/runtime-adapters-qualification.md"
                 ],
-                "proof_refs": [
-                  "shared-release-conformance"
-                ],
+                "proof_refs": [],
                 "scope": [
-                  "tests/engineering/,docs/views-and-navigation.md,.decapod/managed/specs/"
+                  "root"
                 ],
                 "sequence": 5,
                 "validation_findings": []
@@ -451,34 +301,76 @@
         }
       },
       "declared_commands": [],
+      "destination": "pull request",
       "evidence": [],
       "inspected_files": [
+        "cmd/darkmatter/query.go",
+        "internal/amnionbridge/bridge.go",
+        "internal/amnionbridge/governance_state.go",
+        "internal/scene/reentry.go",
+        "internal/scene/schema.go",
+        "internal/scene/supervisory.go",
+        "internal/server/remote_view.go",
+        "internal/server/scene_handlers.go",
+        "internal/server/server.go",
         "internal/server/workstation_handlers.go",
-        "tests/engineering/browser.mjs",
-        "tests/engineering/hosts.mjs",
-        "web/morphogenesis/workspace_mesh3d.js",
-        "web/morphogenesis/workspace_planar.js",
-        "web/morphogenesis/workspace_shell.js"
+        "internal/server/zero_secret_gate.go",
+        "internal/tui/projection.go",
+        "internal/workstation/journal.go",
+        "internal/workstation/runtime_adapters.go",
+        "internal/workstation/workload.go",
+        "tools/export-shared-frontend.mjs",
+        "web/darkmatter-ui.css",
+        "web/darkmatter-ui.js",
+        "web/morphogenesis/local_http_adapter.js",
+        "web/morphogenesis/preview_adapter.js"
       ],
-      "intent_id": "intent:branch_01MAMVC6GH22GRWTBY1VE3R22C",
+      "intent_id": "intent:change_01MAMY74BTE33CSVM04WTSGWMS",
       "modified_files": [
-        ".decapod/managed/specs/ARCHITECTURE.md",
-        ".decapod/managed/specs/INTENT.md",
-        ".decapod/managed/specs/INTERFACES.md",
-        ".decapod/managed/specs/VALIDATION.md",
-        "docs/views-and-navigation.md",
-        "tests/engineering/browser.mjs",
-        "tests/engineering/spatial-qualification.mjs",
-        "tests/engineering/spatial-qualification.test.mjs",
-        "web/morphogenesis/workspace_mesh3d.js"
+        "cmd/darkmatter/query.go",
+        "cmd/darkmatter/query_test.go",
+        "docs/runtime-adapters-qualification.md",
+        "internal/amnionbridge/automation.go",
+        "internal/amnionbridge/automation_test.go",
+        "internal/amnionbridge/bridge.go",
+        "internal/scene/briefing.go",
+        "internal/scene/briefing_test.go",
+        "internal/server/remote_view.go",
+        "internal/server/scene_handlers.go",
+        "internal/server/scene_handlers_test.go",
+        "internal/server/server.go",
+        "internal/server/workstation_handlers.go",
+        "internal/server/workstation_security_test.go",
+        "internal/server/zero_secret_gate.go",
+        "internal/tui/projection.go",
+        "internal/tui/screen.go",
+        "internal/tui/terminal_unix_test.go",
+        "internal/tui/tui.go",
+        "internal/tui/tui_test.go",
+        "internal/workstation/execution_layers.go",
+        "internal/workstation/journal.go",
+        "internal/workstation/runtime_adapters.go",
+        "internal/workstation/runtime_adapters_test.go",
+        "internal/workstation/workload.go",
+        "internal/workstation/workstation_test.go",
+        "web/darkmatter-ui.css",
+        "web/darkmatter-ui.js",
+        "web/darkmatter-ui.test.mjs",
+        "web/morphogenesis/local_http_adapter.js",
+        "web/morphogenesis/preview_adapter.js"
+      ],
+      "next_transitions": [
+        "Commit candidate and run plain decapod validate",
+        "Implement Part A (#139) and Part B (#127) across Go and Web modules with comprehensive tests",
+        "Refine plan and declare falsifiable checks"
       ],
       "repo_scope": [
-        "tests/engineering/,docs/views-and-navigation.md,.decapod/managed/specs/"
+        "root"
       ],
-      "run_id": "branch_01MAMVC6GH22GRWTBY1VE3R22C",
+      "run_id": "branch_01MAMY74GRPFK00PPBSTW9GNF2",
       "schema_version": "1.1.0",
       "shortcut_risk_signals": [],
-      "task_id": "code_01mamvafqyhehmn5",
+      "task_id": "feat_01mamy5pff558ge1",
       "tool_calls": [],
       "unresolved_assumptions": []
     }
