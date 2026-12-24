@@ -1,96 +1,191 @@
-<h1 align="center"><img src="docs/images/darkmatter.png" width="100%" alt="Darkmatter · Know your software."></h1>
-
-<p align="center"><strong>Know your software.</strong> Map your codebase in 3D. Rewind a change. See what your agents proved.</p>
-
 <p align="center">
-  <a href="https://decapodlabs.ai/darkmatter/"><strong>Open in your browser</strong></a> ·
-  <a href="https://decapodlabs.ai/#darkmatter-film">Watch the film</a> ·
-  <a href="https://github.com/DecapodLabs/darkmatter-releases/releases/latest">Download for Mac</a> ·
-  <a href="LICENSE">MIT</a>
+  <a href="https://decapodlabs.ai/"><img src="docs/images/darkmatter.png" width="780" alt="Darkmatter by Decapod Labs — Know your software."></a>
 </p>
 
-## Install with Homebrew
+<h1 align="center">Know your software.</h1>
 
-**Mac · Apple silicon · macOS 14+**
+<p align="center"><strong>Scale autonomous engineering without losing control of your software.</strong></p>
+
+<p align="center">
+  Navigate your engineering estate in 3D. Rewind architecture through Git history.
+  Inspect what your agents changed, the decisions they recorded, and the evidence available for the exact revision.
+</p>
+
+<p align="center"><strong>Open source. Free locally. Shared team custody from $50/month per Contributor, per enrolled repository.</strong></p>
+
+<p align="center">
+  <a href="https://decapodlabs.ai/darkmatter/"><strong>Explore Darkmatter</strong></a> ·
+  <a href="#install"><strong>Install free</strong></a> ·
+  <a href="https://decapodlabs.ai/#pricing"><strong>Get Darkmatter Pro</strong></a> ·
+  <a href="https://decapodlabs.ai/#darkmatter-film">Watch the film</a> ·
+  <a href="https://decapodlabs.ai/docs/darkmatter/">Documentation</a>
+</p>
+
+<p align="center">
+  <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-238636?style=flat-square" alt="MIT license"></a>
+  <a href="https://github.com/DecapodLabs/darkmatter-releases/releases/latest"><img src="https://img.shields.io/github/v/release/DecapodLabs/darkmatter-releases?style=flat-square&amp;label=Mac%20release" alt="Latest Mac release"></a>
+  <a href="https://github.com/DecapodLabs/homebrew-tap"><img src="https://img.shields.io/badge/Homebrew-Apple%20silicon-FBB040?style=flat-square&amp;logo=homebrew&amp;logoColor=black" alt="Homebrew for Apple silicon"></a>
+</p>
+
+[![Darkmatter spatial workspace: Observatory Core, with a reciprocal dependency highlighted](docs/images/observatory.png)](https://decapodlabs.ai/darkmatter/)
+
+<p align="center"><em>Observatory Core — an inspectable synthetic project. Explore it directly in your browser, without creating an account.</em></p>
+
+## When your agents ship faster than you can read
+
+The number of agents running tells you very little about the state of your software.
+
+Darkmatter gives engineers and technical leaders a way to inspect the engineering estate itself. Find the module that changed, follow its dependencies, rewind to the revision where a problem appeared, and examine the available evidence for the change. When verification is missing, partial, or belongs to another revision, that distinction matters.
+
+| As an engineering leader, I need to know… | In Darkmatter |
+| --- | --- |
+| What software do we own, and how is it connected? | Navigate repositories, modules and dependencies across the estate. |
+| What changed, when, and where did the change originate? | Rewind architecture through Git history and inspect the exact source and patch. |
+| What work are humans and agents performing? | Inspect available Decapod task custody, agent activity, decisions and recorded evidence. |
+| What was actually verified? | Inspect verification records against the selected revision rather than assuming a green check applies everywhere. |
+| Can the next engineer or agent pick up the work? | Enroll a repository in Darkmatter Pro for authorized shared Decapod custody across people and machines. |
+
+### Three foundations, one engineering vision
+
+| Project | Purpose |
+| --- | --- |
+| [**Decapod**](https://github.com/DecapodLabs/decapod) | Fleet coherence. A governance kernel for intent, work ownership, isolated execution and commit-bound proof. |
+| [**Memoria**](https://github.com/DecapodLabs/memoria) | Shared knowledge. A Git-native knowledge database for retaining what agents learn across sessions, models and providers. |
+| **Darkmatter** | Spatial engineering. A navigable workspace for understanding repositories, architecture, history and the evidence behind engineering work. |
+
+Git supplies source and history. Decapod supplies governance and custody. Memoria is a separate open-source knowledge system; adaptable native Memoria integration into Darkmatter is a direction of development, not a capability claimed for the current binary. Each project is independently useful.
+
+## Install
+
+**macOS 14+ · Apple silicon · Homebrew**
 
 ```sh
 brew install decapodlabs/tap/darkmatter
 darkmatter
 ```
 
-Run `darkmatter` to open the Mac app. It looks for projects in `~/src` by default. Click the top-right gear or press **⌘,** and choose **Choose project folder…** to change where it looks on the next launch. To open a specific checkout, run `darkmatter --repo .` from that directory.
+Or [download the release archive and checksums](https://github.com/DecapodLabs/darkmatter-releases/releases/latest). The Homebrew distribution includes verified Pincher, Amnion and Decapod components.
 
-Prefer the web? [Open Darkmatter](https://decapodlabs.ai/darkmatter/) and choose **Continue with GitHub**.
+Darkmatter discovers projects in `~/src` by default. Choose a different project folder in Settings, or open a checkout directly:
 
-[![Darkmatter Mesh showing Observatory Core, with two modules highlighted in a dependency cycle](docs/images/observatory.png)](https://decapodlabs.ai/darkmatter/)
+```sh
+darkmatter --repo .
+```
 
-<p align="center"><em>Observatory Core · A synthetic project with 12 modules, 18 links and one circular dependency.</em></p>
-
-## Fly through the workspace
-
-Use **WASD** to pan, **Q / E** to orbit and **↑ / ↓** to zoom. Hold **Shift** for speed or **Z** for precision. **Shift + R** takes you back to the camera position where you started. Press **R** to frame the whole view.
-
-Press **]** or **[** to highlight a target near the center, then cycle forward or back through projected stars or components. **Enter** opens the highlighted repository or inspects the component. **Esc** dismisses the current overlay or target. In the full-screen Mac app, use **Control + Command + F** to leave full screen. Scroll sideways with two fingers to orbit and vertically to zoom.
-
-**Listen back.** Open Amnion with **⌘A** on the canvas. Choose **Dictate** and review the words before pressing **Run**. Choose **Play both** to hear your question followed by Amnion’s answer summary. **Stop** interrupts playback. The Mac app requires on-device recognition. A browser may send speech to its own service and asks first. Playback needs a local voice.
-
-Use **Settings** to set flight and reading speeds for this session or open the web workspace for account management.
-
-Press **⌘A** on the canvas to ask Amnion. In a text field, **⌘A** still selects all text. **?** shows the keyboard guide and the available build identifier.
-
-## Why did a metrics change break the graph?
-
-Start with the two highlighted modules. Follow the arrow from `domain/graph` to `domain/metrics`. Now look for the arrow back.
-
-| **Matrix** · Which modules depend on each other? | **Spacetime** · When did that relationship appear? |
+| Start here | Command |
 | --- | --- |
-| [![Matrix highlighting the two reciprocal imports between graph and metrics](docs/images/matrix.png)](docs/images/matrix.png) | [![Spacetime displaying successive revisions of the Observatory Core dependency graph](docs/images/spacetime.gif)](docs/images/spacetime.png) |
-| Select **Matrix** or press <kbd>2</kbd>. The two red cells sit on opposite sides of the diagonal. Each module imports the other. | Select **Spacetime** or press <kbd>3</kbd>. Step through earlier commits and compare the same pair of modules. [Still frame](docs/images/spacetime.png) |
+| Explore a deterministic sample | `darkmatter --fixture` |
+| Inspect a checkout without agent actions | `darkmatter --repo . --read-only` |
+| Open the local workspace in a browser | `darkmatter --repo . --browser` |
+| Enforce air-gap mode | `darkmatter --repo . --air-gap` |
+| Inspect in the terminal | `darkmatter tui --repo .` |
 
-On your own checkout, open **Source** to inspect the import and the patch that introduced it. Then open **Custody** to see which task and checks apply to that commit. A passing check for a later revision leaves the earlier change unverified.
+No account is required for offline local inspection. Plain Git repositories are useful immediately; Decapod records enrich the available custody and proof views when present.
 
-Darkmatter shows when an analysis is incomplete. If a scan reached a file or byte limit, a missing edge alone cannot tell you that two modules are independent.
+No installation? [Open the web workspace](https://decapodlabs.ai/darkmatter/) to explore the public preview. Choose **Continue with GitHub** when you want to inspect repositories you are authorized to access.
 
-## What does your teammate’s agent know?
+## The spatial engineering plane
 
-Your agent traces the cycle, records why it exists and verifies a fix. You push the commit. Your teammate pulls the code, but the investigation stays in your local Decapod database.
-
-**Darkmatter Pro** is designed to give your team and its Decapod-powered agents one shared knowledge base per repository. An agent picking up the next task can find the decision, see which revision passed and check what still needs work.
-
-Local Git and Decapod work is free. Paid seats cover the shared repository. **Observers** can read the team’s work. **Contributors** can also record tasks, decisions and evidence.
-
-## Explore your own project
-
-To inspect a checkout without enabling local agent actions, run `darkmatter --repo . --read-only`. To explore a sample project, run `darkmatter --fixture`.
-
-### What Git and Decapod each show you
-
-Git provides the files, commits and changes behind the map. [Decapod](https://github.com/DecapodLabs/decapod) adds the work behind those changes, including the original intent, agent activity, decisions and verification records.
-
-Each checkout keeps its local records in `.decapod/data/decapod.db`. Pushing a Git branch leaves that database on your machine. Keep snapshots, credentials and local work records out of version control.
-
-## Investigate in the terminal
-
-Run `darkmatter tui --repo .` in a project to open a read-only terminal workspace. Try `darkmatter tui --fixture` to explore sample data.
-
-On the main branch, the terminal shows a record list and an evidence inspector side by side. Narrow the window and the inspector opens over the list.
-
-| To | Press |
+| Mesh & Constellation | Matrix |
 | --- | --- |
-| Move between Overview, Capsules, Agents, Blockers, Specs and Proofs | <kbd>←</kbd> <kbd>→</kbd> or <kbd>1</kbd>–<kbd>6</kbd> |
-| Select a record | <kbd>↑</kbd> <kbd>↓</kbd> |
-| Filter the current list | <kbd>/</kbd> then type |
-| Inspect evidence or return to the list | <kbd>Enter</kbd> or <kbd>Esc</kbd> |
-| Refresh or quit | <kbd>r</kbd> or <kbd>q</kbd> |
+| [![Darkmatter mesh displaying module dependencies](docs/images/observatory.png)](docs/images/observatory.png) | [![Matrix exposing reciprocal dependencies](docs/images/matrix.png)](docs/images/matrix.png) |
+| Navigate repositories and architecture spatially. Follow relationships from the estate to the module. | See which modules depend on each other, including reciprocal dependencies and cycles. |
+
+[![Spacetime showing the evolution of repository dependencies across successive Git revisions](docs/images/spacetime.gif)](docs/images/spacetime.png)
+
+**Spacetime** lets you navigate architectural evolution through Git history. Move between revisions, identify when a dependency appeared, then inspect the relevant source and custody. [Still frame](docs/images/spacetime.png).
+
+- **Source:** Inspect the files, imports and patches at the selected revision.
+- **Custody:** Inspect available Decapod tasks, decisions, agent activity and verification evidence applicable to that revision.
+- **Amnion:** Ask questions from the workspace by text or voice. Review dictated text before sending; playback and recognition depend on the active platform and permissions.
+- **Terminal:** Inspect Overview, Capsules, Agents, Blockers, Specs and Proofs without leaving the command line.
+
+Darkmatter reports scan limitations. If a repository scan hits a file or byte boundary, the absence of an edge does not prove the absence of a dependency. A passing check on one commit is not proof of another. Darkmatter presents evidence; Decapod establishes governance authority.
+
+[Trace your first investigation](docs/first-investigation.md) · [Views and navigation](docs/views-and-navigation.md) · [Amnion and TUI](docs/amnion-and-tui.md)
+
+## From observatory to engineering workstation
+
+The accepted `main` branch extends Darkmatter into an AI-native engineering workstation. The following capabilities have landed in source; consult the current release notes before assuming they are available in your installed package:
+
+- **Composable workspace:** Tabs, splits, focus mode, keyboard-driven navigation and a command palette that preserves terminal and text-input focus.
+- **Repository-scoped terminal:** A real PTY associated with the active canonical checkout. Ordinary shell activity does not establish Decapod proof.
+- **Isolated native browser:** External pages run in a separate, non-persistent macOS web view without privileged Darkmatter IPC. Authentication and checkout hand off to the system browser.
+- **Return to work:** Restore eligible workspace layout and obtain an evidence-based briefing on what changed since a pinned observation. Missing coverage, failed checks, stale proof and unresolved obligations remain distinct.
+- **Execution environments:** Probe available local, OCI and explicitly authorized remote runtimes; reject unavailable isolation instead of silently falling back. Reuse verified immutable layers without reusing credentials, conversations or mutable task state.
+- **Machine-readable observation:** The read-only `darkmatter query` command gives agents bounded JSON observations against an exact Git revision.
+
+These are local workstation capabilities and integration surfaces, not a claim that every upstream automation, knowledge or remote runtime is configured. The automation proxy fails closed when its upstream authority is unavailable.
+
+[Source: workstation PR #131](https://github.com/DecapodLabs/darkmatter/pull/131) · [Return-to-work and execution layers PR #147](https://github.com/DecapodLabs/darkmatter/pull/147) · [CLI reference](docs/cli-and-troubleshooting.md)
+
+**Release status:** The published Homebrew and binary release is [v5.2.10](https://github.com/DecapodLabs/darkmatter-releases/releases/tag/v5.2.10). The workstation features above are described separately because accepted source and distributed binaries are different claims.
+
+## Darkmatter Pro — shared engineering custody
+
+A Git push shares code. It does not automatically share the investigation, work ownership, decisions or local Decapod custody database behind that code.
+
+Darkmatter Pro is the hosted shared-repository offering for teams. Explicitly enroll a repository, assign the appropriate people, and give their agents access to shared Decapod custody under the repository's authority boundaries.
+
+| | Darkmatter Local | Darkmatter Pro |
+| --- | --- | --- |
+| Local repositories and local agents | Unlimited | Unlimited |
+| Local spatial workspace and repository inspection | Free | Free |
+| Local Decapod governance | Free | Free |
+| Shared hosted repository custody | Local records stay local | Explicitly enrolled repositories |
+| Collaboration across authorized humans and agents | Local only | Repository-scoped shared access |
+| Account required | No for offline local work | Yes for hosted shared custody |
+
+### Transparent pricing
+
+| Seat | Monthly | Annual | Authority |
+| --- | ---: | ---: | --- |
+| **Contributor** | $50 | $552 | Shared read and authorized task, decision and evidence writes |
+| **Observer** | $20 | $220.80 | Read-only shared inspection |
+
+USD, before applicable tax; one seat is one person on one enrolled repository. Each shared repository requires at least one Contributor. Coding agents, sessions, worktrees and devices do not create additional human seats. Model/provider spend remains separate. Paid resource overages are off by default.
+
+Start with a single repository. Expand only where the organization needs shared custody. Local work remains free, without a repository quota or mandatory cloud dependency.
+
+<p align="center">
+  <a href="https://decapodlabs.ai/#pricing"><strong>View pricing &amp; get Darkmatter Pro</strong></a> ·
+  <a href="https://decapodlabs.ai/contact/"><strong>Talk to Decapod Labs</strong></a>
+</p>
+
+Bounded guided setup for the first shared repository is included with Pro, on request. [Teams and Darkmatter Pro](docs/teams-and-darkmatter-pro.md).
+
+## Trust, authority and ownership
+
+- **Local-first:** Inspect local Git checkouts and Decapod records without uploading your source or requiring a cloud account for offline local operation.
+- **Explicit authority:** Repository connections, hosted enrollment, external integrations and actions are permissioned. Opening a repository is not consent to purchase, upload or execute.
+- **Read-only when requested:** Fixture, snapshot, read-only and remote observation modes do not grant local execution authority.
+- **Revision-bound evidence:** Unknown, stale, missing and incomplete evidence must not be elevated to verified outcomes.
+- **Your tools, your agents:** Decapod's governance and Memoria's portable knowledge are not tied to a single model provider.
+
+[Trust & Privacy](https://decapodlabs.ai/trust/index.html) · [Architecture](docs/architecture.md) · [Assurance presentation qualification](docs/qualification/assurance-presentation-134.md)
+
+## Navigation and verification
 
 <details>
-<summary><strong>Update and verify your installation</strong></summary>
+<summary><strong>Workspace controls</strong></summary>
 
-Starting with 5.2.6, the Apple silicon Homebrew app checks at launch and hourly. When a compatible release is ready, open **ⓘ** for a short changelog and choose **⌘+R**, or press **Command-R** to install it and restart. Finish any unsaved drafts first. The new window starts a fresh session with your supported launch options. With no update ready, **⌘R** reloads the current window.
+| Action | Control |
+| --- | --- |
+| Pan / orbit / zoom | `WASD` / `Q E` / arrow keys |
+| Faster / precision movement | `Shift` / `Z` |
+| Reset view / return to starting position | `R` / `Shift + R` |
+| Select previous or next target | `[` / `]` |
+| Inspect / dismiss | `Enter` / `Esc` |
+| Mesh / Matrix / Spacetime | `1` / `2` / `3` |
+| Ask Amnion | `⌘A` on the canvas |
+| Settings / keyboard guide | `⌘,` / `?` |
 
-Use **Darkmatter → Check for Updates** for a manual check or turn off **Fetch Updates Automatically**. Automatic checks contact the official Homebrew tap, fast-forward compatible release metadata and cache the archive. Air-gapped, custom and fixed-port launches skip these checks.
+For current source workstation controls, including the command palette, terminal and isolated browser, see [Views and navigation](docs/views-and-navigation.md).
 
-To update manually or upgrade from an older version:
+</details>
+
+<details>
+<summary><strong>Update and verify installed components</strong></summary>
 
 ```sh
 brew upgrade decapodlabs/tap/darkmatter
@@ -98,14 +193,44 @@ darkmatter --version
 darkmatter components --json
 ```
 
-Check that Pincher, Amnion and Decapod each report `available` and `verified`. The [binary releases](https://github.com/DecapodLabs/darkmatter-releases/releases) include the archive checksums and a manifest identifying the source revision and bundled components.
+Check that Pincher, Amnion and Decapod report `available` and `verified`. The release archive includes checksums and a manifest identifying the bundled components and source revision.
+
+Compatible packaged releases can be checked using **Darkmatter → Check for Updates**. Offline and air-gapped operation skip automatic network update checks.
 
 </details>
 
-## Contributing
+## Documentation
 
-Read the [client specifications](.decapod/managed/specs/README.md) for the product boundaries and verification requirements. Start with the [CLI](cmd/darkmatter/main.go), [repository analysis](internal/manifold), [HTTP server](internal/server) or [browser workspace](web/morphogenesis).
+| | |
+| --- | --- |
+| [Installation & quick start](docs/getting-started.md) | [First investigation](docs/first-investigation.md) |
+| [Views & navigation](docs/views-and-navigation.md) | [Amnion & terminal workspace](docs/amnion-and-tui.md) |
+| [Teams & Darkmatter Pro](docs/teams-and-darkmatter-pro.md) | [CLI reference & troubleshooting](docs/cli-and-troubleshooting.md) |
+| [Architecture](docs/architecture.md) | [Client specifications](.decapod/managed/specs/README.md) |
+| [Terminal qualification](docs/terminal-qualification.md) | [Execution runtime qualification](docs/runtime-adapters-qualification.md) |
 
-[Report a bug](https://github.com/DecapodLabs/darkmatter/issues/new) with your version, view, viewport size and a reproducible example using synthetic data.
+## Build with us
+
+Darkmatter is written in Go with an embedded browser workspace and a native macOS host. Contributions should preserve the project's independent governance, privacy, evidence and authority boundaries.
+
+Start with the [CLI](cmd/darkmatter/main.go), [repository analysis](internal/manifold), [HTTP server](internal/server), or [spatial workspace](web/morphogenesis).
+
+[Report a bug or propose an improvement](https://github.com/DecapodLabs/darkmatter/issues/new). Include the installed version, active view, platform and a reproducible example using synthetic data.
+
+## Support open-source engineering infrastructure
+
+Decapod Labs is building the infrastructure for autonomous engineering without giving up human authority, organizational knowledge or architectural comprehension.
+
+If Darkmatter, Decapod or Memoria helps you, sponsor the work that keeps the foundations open.
+
+<p align="center">
+  <a href="https://github.com/sponsors/DecapodLabs"><img src="https://img.shields.io/badge/GitHub_Sponsors-EA4AAA?style=for-the-badge&amp;logo=githubsponsors&amp;logoColor=white" alt="Sponsor Decapod Labs on GitHub"></a>
+  &nbsp;
+  <a href="https://ko-fi.com/decapodlabs"><img src="https://img.shields.io/badge/Ko--fi-FF5E5B?style=for-the-badge&amp;logo=kofi&amp;logoColor=white" alt="Support Decapod Labs on Ko-fi"></a>
+</p>
+
+<p align="center">
+  <strong><a href="https://decapodlabs.ai/">Decapod Labs</a></strong> · <a href="https://github.com/DecapodLabs/decapod">Decapod</a> · <a href="https://github.com/DecapodLabs/memoria">Memoria</a>
+</p>
 
 Darkmatter is [MIT licensed](LICENSE). See [third-party notices](THIRD_PARTY_NOTICES.md) for bundled components.
