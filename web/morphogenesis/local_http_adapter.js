@@ -585,12 +585,23 @@ export function createLocalHttpAdapter({ baseUrl = '', fetchImpl = null } = {}) 
     },
 
     async fetchFileSource({ repoId, path, rev = '', line = 1, signal } = {}) {
-      return getJSON('/api/codebase/v1/source', {
-        repo: repoParam(repoId),
-        path,
-        rev,
-        line,
-      }, signal);
+      try {
+        return await getJSON('/api/codebase/v1/source', { repo: repoParam(repoId), path, rev, line }, signal);
+      } catch (err) {
+        if (signal?.aborted || err?.name === 'AbortError') throw err;
+        const status = Number(err?.status) || 0;
+        const reason = {
+          400: 'Invalid read. Check the revision, path and line.',
+          401: 'Access unavailable. Check authorization before trying again.',
+          403: 'Access unavailable. Check authorization before trying again.',
+          404: 'File or revision unavailable. Check the selected revision, file path and access.',
+          422: 'Read rejected. Check the file type, revision and path.',
+          429: 'Rate limited. Wait before retrying.',
+        }[status] || (err?.name === 'TimeoutError' || status === 408
+          ? 'Read timed out. Retry when connected.' : 'Read failed. Check the local connection.');
+        const localReadTransient = status === 408 || status === 429 || status >= 500 || err?.name === 'TimeoutError';
+        return { localReadTransient, error: `${path}:${line} @ ${rev || 'HEAD'}${status ? ' (HTTP ' + status + ')' : ''}. ${reason}`, status };
+      }
     },
 
     async fetchCommitDiff({ repoId, sha, parentSha = '', path, offset, signal } = {}) {

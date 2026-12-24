@@ -1056,8 +1056,33 @@ export async function executeAmnionDirective(store, inputText) {
     edges: history.graph.edges.map(edge => ({ ...edge, isCodeEdge: edge.edgeKind !== 'spec_ref' })) } : null;
   const selectedHistory = history && historicalSelection(store, history);
   const { graph: _graph, ...historicalBinding } = history || {};
-  const asksDependents = /^what depends on this\s*[?!.]*$/.test(lower);
-  if (asksDependents || /^(?:what is this|explain this)\s*[?!.]*$/.test(lower)) {
+  const followUp = /^tell me more[?!.]*$/.test(lower);
+  const selected = history ? selectedHistory?.record : currentSelection(store, model, activePaneId);
+  const asksDependents = /^what depends on this\s*[?!.]*$/.test(lower) ||
+    (followUp && selected?.primitive_kind === 'component_node');
+  const asksView = /^what am i seeing\s*[?!.]*$/.test(lower);
+  const asksRepo = /^(?:(?:give me|show me) (?:the )?)?(?:repository|repo) context\s*[?!.]*$/.test(lower);
+  if (asksRepo || (asksView && !store.selectedRecord)) {
+    if (!history && !currentObservation(store, model)) {
+      return finish(unresolvedSubject({ ...model, headSha: null }, 'contextual_graph',
+        'No observed dependency graph is available at this revision.'));
+    }
+    const graph = historicalModel || model;
+    const slice = store.getActiveSlice();
+    const keys = new Set(slice?.edgeKeys || []);
+    const edge = graph.edges.find(e => e.isCodeEdge && (history || asksRepo || keys.has(e.key)));
+    const scope = asksRepo ? 'repository' : slice?.name || 'active view';
+    return finish({
+      ok: Boolean(edge), intent: 'contextual_graph', title: graph.repository,
+      summary: edge
+        ? `In this ${scope}, ${edge.from} depends on ${edge.to}. Changes to ${edge.to} may affect ${edge.from}. Check the dependency before changing its interface.`
+        : `No recorded code dependency is available in this ${scope}. Coverage may be incomplete.`,
+      citations: [`repo:${graph.repository}`, `rev:${graph.headSha}`, ...(edge ? [`edge:${edge.key}`] : [])],
+      actions_taken: [], recipe: 'inspect_dependencies()',
+      epistemic_note: 'One static dependency is illustrative. Runtime behavior and impact remain unverified.',
+    });
+  }
+  if (asksDependents || asksView || followUp || /^(?:what is this|explain this)\s*[?!.]*$/.test(lower)) {
     if (history) {
       const answer = answerSelectedSubject(historicalModel, selectedHistory?.record, asksDependents);
       if (answer.ok && selectedHistory) {
@@ -1649,11 +1674,16 @@ export async function executeAmnionDirective(store, inputText) {
   const activePane = store.getActivePane();
   const activeSlice = store.getActiveSlice();
   const activeEpoch = activePane?.epochId ? store.getEpochDetail(activePane.epochId) : null;
-  const inspectionRecord =
-    store.selectedRecord ||
-    (activeSlice?.componentIds[0]
-      ? store.selectSubject('component_node', activeSlice.componentIds[0], activePaneId)
-      : null);
+  const inspectionRecord = selected || null;
+  const revision = history?.revision || (currentObservation(store, model) ? model.headSha : null);
+  if (!revision || (store.selectedRecord && !inspectionRecord)) {
+    return finish(unresolvedSubject({ ...model, headSha: revision }, 'contextual_explanation',
+      'Select a subject in an observed view at the current revision.'));
+  }
+  const activeEpochId = activePane?.epochId;
+  const submittedRepo = store.repoKey;
+  const submittedAdapter = store.adapter;
+  const generation = store._loadSequence;
 
   try {
     const data = await store.askAmnion({
@@ -1661,7 +1691,8 @@ export async function executeAmnionDirective(store, inputText) {
         context: {
           prototype: 'darkmatter-workspace-v1',
           repository: model.repository,
-          head_short: model.headShort,
+          head_short: revision.slice(0, 8),
+          revision,
           representation: activePane?.representation || 'mesh',
           slice: activeSlice
             ? {
@@ -1685,40 +1716,34 @@ export async function executeAmnionDirective(store, inputText) {
         },
     });
 
-    if (data) {
+    if (store.model !== model || store.repoKey !== submittedRepo || store.adapter !== submittedAdapter ||
+        store._loadSequence !== generation || store.getActivePane()?.epochId !== activeEpochId) {
+      return { ok: false, intent: 'contextual_explanation', title: 'Inquiry superseded',
+        summary: 'The observation changed. Ask again in the current view.', citations: [], actions_taken: [] };
+    }
+    if (typeof data?.answer === 'string' && data.answer.trim()) {
       return finish({
         ok: true,
         intent: 'contextual_explanation',
         title: inspectionRecord ? `Amnion Context: ${inspectionRecord.title}` : `Amnion Context: ${model.repository}`,
-        summary: data.answer || 'Contextual observation returned.',
+        summary: data.answer,
         recipe: `explain(slice=${activeSlice?.expression || 'repo'}, repr=${activePane?.representation || 'mesh'})`,
         actions_taken: [`Queried host Amnion context (${data.runtime_status || 'local_context_packet'})`],
         citations: Array.isArray(data.evidence_citations) && data.evidence_citations.length > 0
           ? data.evidence_citations
-          : [`repo:${model.repository}`, `rev:${model.headShort}`],
+          : [`repo:${model.repository}`, `rev:${revision}`],
         epistemic_note:
           data.epistemic_note ||
           'Read-only contextual analysis grounded strictly in the bound inspection record; Darkmatter observes and explains, Decapod adjudicates.',
         data: { runtime_status: data.runtime_status },
       });
     }
-  } catch {}
-
-  return finish({
-    ok: true,
-    intent: 'contextual_explanation',
-    title: `Observed State: ${model.repository} @ ${model.headShort}`,
-    summary:
-      `Observing ${activeSlice?.name || 'Full Architecture'} (${activeSlice?.componentIds.length || model.components.length} components, ${activeSlice?.edgeKeys.length || model.edges.length} edges) in ${activePane?.representation || 'mesh'} view. ` +
-      `Tarjan SCCs=${model.sccs.length}, SDP violations=${model.sdpViolations.length}, Governance bindings=${model.overlay.bindings.length}.`,
-    recipe: `observe(slice=${activeSlice?.expression || `repo(${model.repoKey})`}, repr=${activePane?.representation || 'mesh'})`,
-    actions_taken: [store._adapterMethod('askAmnion') ? 'Synthesized local bounded state summary (host Amnion returned no packet)' : 'Synthesized local bounded state summary (host Amnion capability unavailable)'],
-    citations: [`repo:${model.repository}`, `rev:${model.headShort}`],
-    epistemic_note: 'Read-only observation grounded strictly in recorded corpus telemetry; Darkmatter observes and explains, Decapod adjudicates.',
-  });
+  } catch {
+    // Never display transport details or substitute telemetry for a missing explanation.
+  }
+  return finish(unresolvedSubject({ ...model, headSha: revision }, 'contextual_explanation',
+    'No host answer is available. Select a component and ask “What depends on this?” to inspect recorded dependencies.'));
 }
-
-
 
 export const AMNION_CONTEXT_ENVELOPE_SCHEMA = 'darkmatter.amnion.investigation_envelope.v1';
 

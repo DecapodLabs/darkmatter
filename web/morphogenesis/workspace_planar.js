@@ -3453,6 +3453,11 @@ function createSourceView(containerEl, store, paneId) {
         return;
       }
     }
+    // Keep only the previously displayed local window for this exact observation.
+    const previous = !activeDiffSha && reader.querySelector('.source-code-scroll') &&
+      matchesWorkspaceSourceRead(lastLoadedSource?.data, filePath, basis) &&
+      lastLoadedSource.data.source_origin !== 'browser_github'
+      ? { source: lastLoadedSource, line: activeLine } : null;
     activeFile = filePath;
     activeLine = targetLine;
     delete store.getPane(paneId).comparison;
@@ -3469,6 +3474,15 @@ function createSourceView(containerEl, store, paneId) {
       ]);
       if (token !== loadingToken || !owns(basis)) return;
       if (!matchesWorkspaceSourceRead(srcData, filePath, basis)) {
+        if (previous && srcData?.localReadTransient === true && store.canReadSource()) {
+          activeLine = previous.line;
+          lastLoadedSource = previous.source;
+          renderSourceContent(previous.source.data, symbolsByFile.get(filePath));
+          const stale = el('p', 'source-reader-warning', `Stale window at line ${activeLine}. ${srcData.error}`);
+          stale.setAttribute('role', 'status');
+          reader.prepend(stale);
+          return;
+        }
         lastLoadedSource = null;
         renderReaderError(srcData?.disclosure || srcData?.error || 'Source response does not match the observed revision.', srcData);
         return;

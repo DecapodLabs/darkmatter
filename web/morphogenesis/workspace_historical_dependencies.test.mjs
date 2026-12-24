@@ -531,3 +531,48 @@ test('Cloud history requires a complete edge inventory at the selected commit an
     assert.deepEqual(names(observation), expected === 'observed' && rows.length ? ['entry->blue'] : []);
   }
 });
+
+test('question-specific observation, follow-up and unavailable host preserve selection and revision', async () => {
+  const { store } = await fixture();
+  const ask = q => executeAmnionDirective(store, q);
+  assert.equal((await ask('Tell me more')).ok, false);
+  const repo = await ask('Repository context');
+  assert.match(repo.summary, /entry depends on green/);
+  assert.ok(repo.citations.includes('rev:' + head));
+  assert.ok(!store.selectedRecord);
+  store.selectSubject('component_node', 'green', 'pane_1');
+  const observed = await ask('What am I seeing?');
+  const more = await ask('Tell me more');
+  assert.equal(observed.data.componentId, undefined);
+  assert.deepEqual(more.data.dependents, ['entry']);
+  let release;
+  store.adapter.askAmnion = async ({context}) => {
+    assert.equal(context.revision, head);
+    return new Promise(resolve => { release = resolve; });
+  };
+  const reply = ask('Why was that design chosen?');
+  await store.setPaneEpoch('pane_1', 'old');
+  release({answer: 'stale'});
+  assert.equal((await reply).ok, false);
+  assert.match((await ask('Repository context')).summary, /entry depends on blue/);
+  delete store.adapter.askAmnion;
+  assert.equal((await ask('Why was that design chosen?')).ok, false);
+});
+
+test('Source failure retains requested coordinates without disclosure, redirects or retries', async () => {
+  const {createLocalHttpAdapter} = await import('./local_http_adapter.js');
+  for (const status of [400, 401, 403, 404, 422, 429, 503, 0]) {
+    let reads = 0;
+    const adapter = createLocalHttpAdapter({fetchImpl: async () => {
+      reads++;
+      if (!status) throw new DOMException('private detail', 'TimeoutError');
+      return new Response('private detail', {status});
+    }});
+    const result = await adapter.fetchFileSource({repoId: 'fixture', path: 'entry/sample.go', rev: old, line: 42});
+    assert.equal(reads, 1);
+    assert.equal(result.status, status);
+    assert.equal(result.localReadTransient, [429, 503, 0].includes(status));
+    assert.ok(result.error.includes('entry/sample.go:42 @ ' + old));
+    assert.doesNotMatch(result.error, /private detail/);
+  }
+});

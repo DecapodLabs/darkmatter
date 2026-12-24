@@ -174,7 +174,7 @@ Inspection frames in `web/morphogenesis/workspace_substrate.js` belong to a repo
 
 ## Codebase Attestation
 
-- Repository signal fingerprint: `2ab67da3145f8fb0ee76f39c50ff424168061d2c4e0ee6f26c0705e9fd0cbd1f`
+- Repository signal fingerprint: `a13b87bf43b5ed25147581f18d1f181fef70ac558e66c2c5e6e29198e864ce19`
 - Significant implementation surfaces: `.github/` (1 files), `README.md/` (1 files), `cmd/` (3 files), `desktop/` (1 files), `go.mod/` (1 files), `go.sum/` (1 files), `internal/` (278 files), `tests/` (2 files), `web/` (75 files)
 - Refreshed from the current codebase by `decapod rpc --op specs.refresh`
 <!-- decapod:codebase-attestation:end -->
@@ -228,3 +228,9 @@ The desktop Settings panel groups local folder and appearance actions, session f
 - **`scripts/build-release.sh` defaults:** Emits `darkmatter.bundle.v1` manifest entries with `components.pincher` (`version: "0.4.0"`, `commit: "5849a33acef4c0bf02dc1f10c3292879abc6395e"`, `protocol: "pincher.host.v1"`, `embedded_decapod: "0.185.0"`), `components.amnion` (`version: "0.4.0"`, `commit: "bf675d07d78d34e8ad1c79ef4891d43dd785775d"`), and `components.decapod` (`version: "0.196.1"`, `commit: "dc146e6e68cff77e53594638b972f7365a6f1b33"`).
 - **`scripts/check-runtime-freshness.sh` (`darkmatter.runtime_freshness.v1`):** Exposes `--check-freshness` (also callable via `scripts/build-release.sh --check-freshness`) and `--expected-{pincher,amnion,decapod}-version`. Returns JSON `{ schema_version, status: "ok"|"blocked", blocked: bool, components: { pincher, amnion (crate: "amnion-ai", binary: "amnion"), decapod }, blockers: [...] }` with exit code `0` on `ok` and `2` on `blocked`.
 - **Bridge health & packaged dispatch contracts:** `GET /api/amnion/v1/status` reports `pincher.healthy: true`, `pincher_protocol: "pincher.host.v1"`, `embedded_decapod_version: "0.185.0"`, and verified `darkmatter.bundle.v1` component digests; `POST /api/amnion/v1/dispatch` returns `202 Accepted` with `darkmatter.orchestration_envelope.v1` and immediate `ack` on valid requests and fails closed (`400 empty_prompt`, `401 unauthorized`, `403 repo_forbidden`) on invalid inputs.
+
+### Read-only investigation recovery
+
+Source reads that fail on the local HTTP adapter report the requested file, line, revision and safe recovery guidance. A 404 cannot establish whether the file is missing, the revision is unavailable or access is restricted. A rejected read never initiates a retry or authorization.
+
+In the workspace, “What am I seeing?” resolves the bound subject or a recorded dependency in the observed view. “Tell me more” on a component enumerates its recorded direct dependents. Repository context identifies an observed dependency at the selected revision and distinguishes possible impact from runtime evidence. An inquiry without a host answer must report its limit and leave the selection unchanged. Superseded host answers cannot enter the new repository or epoch.
