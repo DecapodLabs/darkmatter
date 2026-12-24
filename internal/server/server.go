@@ -508,6 +508,7 @@ type Options struct {
 	WarRoomStore                *warroom.Store
 	ControlPlaneStore           *controlplane.Store
 	ControlPlaneHosted          bool
+	CrossHarnessObserver        CrossHarnessObservationSource
 	VerifyAmnionToken           func(string) bool
 	SecretGateCanaries          []string
 	AmnionHandler               http.Handler
@@ -638,6 +639,7 @@ func NewHandler(opts Options) http.Handler {
 		"/morphogenesis/workspace_amnion.js":          "morphogenesis/workspace_amnion.js",
 		"/morphogenesis/workspace_shell.js":           "morphogenesis/workspace_shell.js",
 		"/morphogenesis/workspace.css":                "morphogenesis/workspace.css",
+		"/assets/obsidian-fluted-plate.jpg":           "assets/obsidian-fluted-plate.jpg",
 	}
 	contentTypes := map[string]string{
 		"index.html":                                 "text/html; charset=utf-8",
@@ -667,6 +669,7 @@ func NewHandler(opts Options) http.Handler {
 		"morphogenesis/workspace_amnion.js":          "application/javascript; charset=utf-8",
 		"morphogenesis/workspace_shell.js":           "application/javascript; charset=utf-8",
 		"morphogenesis/workspace.css":                "text/css; charset=utf-8",
+		"assets/obsidian-fluted-plate.jpg":           "image/jpeg",
 	}
 
 	remoteViewActive := opts.RemoteView != nil && opts.RemoteView.Enabled()
@@ -1388,6 +1391,12 @@ func NewHandler(opts Options) http.Handler {
 
 		case "/api/v1/adapter/evidence":
 			serveAdapterEvidence(w, r, activeProvider)
+			return
+
+		case "/api/v1/sessions/cross-harness":
+			secretGate.ServeGated(w, r, func(gw http.ResponseWriter, gr *http.Request) {
+				serveCrossHarnessSessions(gw, gr, activeProvider, opts.CrossHarnessObserver, remoteViewActive, remotePrincipal)
+			})
 			return
 
 		case "/api/v1/evolution-capsules":

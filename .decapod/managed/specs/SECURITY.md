@@ -1,5 +1,10 @@
 # Security
 
+## Cross-Harness Session Inspection Fail-Closed & ZeroSecretGate Boundary (#130)
+
+- **Server-side authorization, opt-in consent, and secret gating (`internal/server/cross_harness_handlers.go`, `internal/server/remote_view.go`, `internal/server/zero_secret_gate.go`):** `GET /api/v1/sessions/cross-harness` is strictly read-only (`POST` returns `405 method_not_allowed`), requires explicit `opt_in=true` before reading external host observations (never running an always-on background collector or implicitly uploading data), enforces live principal/repo/account/revocation boundaries via `RemoteViewAuthorizer` (omitting unbound external sessions and foreign repo/account observations in remote view mode and rejecting wrong accounts or repos with `403` and revoked/expired tokens with `401`), scrubs raw conversations, hidden reasoning, and secret patterns before emission, and executes inside `ZeroSecretGate.ServeGated` (`X-Darkmatter-Secret-Gate: enforced`; fail-closed `500 secret_guard_blocked` on any surviving secret canary, pattern, forbidden JSON field, or secret header).
+- **Client XSS, cycle, and authority-confusion boundaries (`web/darkmatter-ui.js`, `web/morphogenesis/workspace_substrate.js`, `web/morphogenesis/workspace_shell.js`):** All cross-harness spans and metadata render exclusively via `textContent` (zero `innerHTML`), cyclic `parent_span_id` chains are broken iteratively in O(N) time without stack overflow, revoked or mismatched account/repo contexts return zeroed redacted payloads with zero leaked IDs or counts, and execution activity spans never grant admission, approval, delegation, or Decapod verification authority.
+
 ## Live Grant Enforcement, Spatial Delegation Boundary (#80) & Work Inspection Fail-Closed Posture (#113)
 
 - **Server/kernel grant & restricted-relationship confidentiality (`internal/server/server.go`, `internal/server/remote_view.go`, `internal/server/ownership_delegation_80_test.go`)**: All remote single-repo observation routes—including `/api/manifold/source-revision` and `/api/v1/manifold/source-revision`—execute exclusively against the principal-scoped `activeProvider` and fail closed on unauthorized, expired, or live-revoked tokens/principals. Named task ownership and lease state never confer write, approval, or delegation authority in remote view mode; server-side handlers reject POST delegation/mutation routes regardless of client headers, and restricted cross-repository relationships and foreign-tenant identifiers are omitted across search, graph, export, and history endpoints.
@@ -58,8 +63,8 @@ Keep credentials, session files, local databases and private proofs outside Git.
 
 ## Codebase Attestation
 
-- Repository signal fingerprint: `1ce05e55ed787e08e72a61fc82bc30d8e2b2fc2f969d4497a5fcd9dbac9a83a5`
-- Significant implementation surfaces: `.github/` (1 files), `README.md/` (1 files), `cmd/` (3 files), `desktop/` (1 files), `go.mod/` (1 files), `go.sum/` (1 files), `internal/` (276 files), `tests/` (2 files), `web/` (74 files)
+- Repository signal fingerprint: `13b9434dd098ece72ec360716096d83b5f6e4c78a7eb6e01d0e922c0db761d44`
+- Significant implementation surfaces: `.github/` (1 files), `README.md/` (1 files), `cmd/` (3 files), `desktop/` (1 files), `go.mod/` (1 files), `go.sum/` (1 files), `internal/` (278 files), `tests/` (2 files), `web/` (75 files)
 - Refreshed from the current codebase by `decapod rpc --op specs.refresh`
 <!-- decapod:codebase-attestation:end -->
 

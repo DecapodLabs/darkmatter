@@ -1,5 +1,9 @@
 # Operations
 
+## Deterministic Release-Pinned CI Validation
+
+`.github/workflows/decapod-validate.yml` installs `decapod` deterministically by parsing `<!-- decapod-release: X.Y.Z -->` from `AGENTS.md` (failing closed if absent), downloading the matching `decapod-x86_64-unknown-linux-gnu.tar.xz` archive and `.sha256` checksum from `DecapodLabs/decapod` GitHub Releases, verifying integrity with `sha256sum -c`, extracting `~/.cargo/bin/decapod` under a release-bound cache key (`${{ runner.os }}-decapod-release-v2-${{ hashFiles('AGENTS.md') }}`), and asserting `decapod system version` matches the declared release on every run before executing `decapod validate --refresh-specs` and the spec/entrypoint drift check. `.decapod/config.toml` binds `.github/workflows/decapod-validate.yml` via `reviewed_sources_digest` and keeps `source_coverage` mapped to `build`, `go-test`, and `ui-test` without weakening any proof commands.
+
 ## Visual & Interaction Regression Qualification (#93)
 
 Reconcile `.decapod/config.toml` `reviewed_sources_digest` to include `scripts/ux-craft-qualify.mjs`, which drives headless Chromium against the deterministic `-fixture` loopback server to capture desktop/mobile screenshots and verify zero unstyled controls, zero WCAG AA contrast failures, zero clipped controls, and zero overlay viewport overflows.
@@ -52,8 +56,8 @@ When a comparison looks stale, check the selected repository, commit and tree be
 
 ## Codebase Attestation
 
-- Repository signal fingerprint: `1ce05e55ed787e08e72a61fc82bc30d8e2b2fc2f969d4497a5fcd9dbac9a83a5`
-- Significant implementation surfaces: `.github/` (1 files), `README.md/` (1 files), `cmd/` (3 files), `desktop/` (1 files), `go.mod/` (1 files), `go.sum/` (1 files), `internal/` (276 files), `tests/` (2 files), `web/` (74 files)
+- Repository signal fingerprint: `13b9434dd098ece72ec360716096d83b5f6e4c78a7eb6e01d0e922c0db761d44`
+- Significant implementation surfaces: `.github/` (1 files), `README.md/` (1 files), `cmd/` (3 files), `desktop/` (1 files), `go.mod/` (1 files), `go.sum/` (1 files), `internal/` (278 files), `tests/` (2 files), `web/` (75 files)
 - Refreshed from the current codebase by `decapod rpc --op specs.refresh`
 <!-- decapod:codebase-attestation:end -->
 

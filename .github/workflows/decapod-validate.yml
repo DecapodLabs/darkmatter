@@ -14,22 +14,47 @@ jobs:
         with:
           fetch-depth: 0
           persist-credentials: false
-      - name: Install Rust
-        uses: dtolnay/rust-toolchain@stable
-      - name: Cache cargo-binstall and Decapod
+      - name: Cache Decapod release binary
         id: cache_decapod_tools
         uses: actions/cache@v4
         with:
-          path: |
-            ~/.cargo/bin/cargo-binstall
-            ~/.cargo/bin/decapod
-          key: ${{ runner.os }}-decapod-tools-v1-${{ hashFiles('AGENTS.md') }}
-      - name: Install cargo-binstall
+          path: ~/.cargo/bin/decapod
+          key: ${{ runner.os }}-decapod-release-v2-${{ hashFiles('AGENTS.md') }}
+      - name: Install pinned Decapod release
         if: steps.cache_decapod_tools.outputs.cache-hit != 'true'
-        uses: cargo-bins/cargo-binstall@main
-      - name: Install Decapod
-        if: steps.cache_decapod_tools.outputs.cache-hit != 'true'
-        run: cargo binstall --no-confirm decapod
+        run: |
+          set -euo pipefail
+          DECAPOD_RELEASE="$(sed -n 's/^<!-- decapod-release: \([0-9][0-9.]*\) -->$/\1/p' AGENTS.md | head -n 1)"
+          if [ -z "${DECAPOD_RELEASE}" ]; then
+            echo "::error::Failed to parse decapod-release pin from AGENTS.md"
+            exit 1
+          fi
+          ARCHIVE="decapod-x86_64-unknown-linux-gnu.tar.xz"
+          BASE_URL="https://github.com/DecapodLabs/decapod/releases/download/v${DECAPOD_RELEASE}"
+          WORK_DIR="$(mktemp -d)"
+          trap 'rm -rf "${WORK_DIR}"' EXIT
+          curl -fsSL --retry 3 --retry-delay 2 -o "${WORK_DIR}/${ARCHIVE}" "${BASE_URL}/${ARCHIVE}"
+          curl -fsSL --retry 3 --retry-delay 2 -o "${WORK_DIR}/${ARCHIVE}.sha256" "${BASE_URL}/${ARCHIVE}.sha256"
+          (cd "${WORK_DIR}" && sha256sum -c "${ARCHIVE}.sha256")
+          tar -xJf "${WORK_DIR}/${ARCHIVE}" -C "${WORK_DIR}"
+          mkdir -p "${HOME}/.cargo/bin"
+          install -m 0755 "${WORK_DIR}/decapod-x86_64-unknown-linux-gnu/decapod" "${HOME}/.cargo/bin/decapod"
+      - name: Verify pinned Decapod release
+        run: |
+          set -euo pipefail
+          echo "${HOME}/.cargo/bin" >> "${GITHUB_PATH}"
+          export PATH="${HOME}/.cargo/bin:${PATH}"
+          DECAPOD_RELEASE="$(sed -n 's/^<!-- decapod-release: \([0-9][0-9.]*\) -->$/\1/p' AGENTS.md | head -n 1)"
+          if [ -z "${DECAPOD_RELEASE}" ]; then
+            echo "::error::Failed to parse decapod-release pin from AGENTS.md"
+            exit 1
+          fi
+          INSTALLED_VERSION="$(decapod system version | sed -n 's/^Decapod version: \([0-9][0-9.]*\)[[:space:]]*$/\1/p' | head -n 1)"
+          if [ "${INSTALLED_VERSION}" != "${DECAPOD_RELEASE}" ]; then
+            echo "::error::Decapod release mismatch: expected ${DECAPOD_RELEASE}, got ${INSTALLED_VERSION:-<empty>}"
+            exit 1
+          fi
+          echo "Verified Decapod release ${INSTALLED_VERSION}"
       - name: Decapod Validate
         env:
           # Bind validation to the immutable provider range. Never substitute
