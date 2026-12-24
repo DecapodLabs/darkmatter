@@ -1414,6 +1414,14 @@ export function mountSuperstructure({ rootEl, adapter, initialOptions = {} } = {
   function syncWorkspaceStageVisibility() {
     const wsActive = Boolean(workspaceHandle && workspaceHost && !workspaceHost.hidden);
     stageEl.hidden = wsActive;
+    if (stageSharingButton) {
+      stageSharingButton.hidden = wsActive;
+      if (wsActive && stageSharingButton.parentNode === stageEl) {
+        stageEl.removeChild(stageSharingButton);
+      } else if (!wsActive && stageSharingButton.parentNode !== stageEl) {
+        stageEl.appendChild(stageSharingButton);
+      }
+    }
     if (wsActive) stageEl.setAttribute('aria-hidden', 'true');
     else stageEl.removeAttribute('aria-hidden');
   }

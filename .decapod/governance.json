@@ -217,6 +217,14 @@
         "web/morphogenesis/workspace_observer_access_58_23.test.mjs",
         "web/morphogenesis/workspace_webgl_fallback.test.mjs"
       ]
+    },
+    {
+      "id": "local-team-sharing-single-visible-trigger",
+      "summary": "Detach fallback stage sharing trigger while primary workspace is active so keyboard and focus return target the visible compact banner button",
+      "input_digest": "sha256:9463bb037d4656f07383215980560f71d2c1cf5b21f524a994d6a6989b726854",
+      "proof_refs": [
+        "web/morphogenesis/local_team_sharing.test.mjs"
+      ]
     }
   ],
   "intents": {
