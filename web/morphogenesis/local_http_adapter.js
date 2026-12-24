@@ -509,6 +509,10 @@ export function createLocalHttpAdapter({ baseUrl = '', fetchImpl = null } = {}) 
       };
     },
 
+    getTeamSharingInformationURL() {
+      return 'https://decapodlabs.ai/darkmatter/#feature=team-sharing';
+    },
+
     getHostMenuActions() {
       return [];
     },

@@ -377,6 +377,41 @@ export function shouldShowLocalProDiscovery({
   return backend !== 'darkmatter' && backend !== 'cloud' && backend !== 'dactyl';
 }
 
+export function evaluateLocalTeamSharingBanner({
+  surface = 'local_desktop',
+  repoBackend = 'local',
+  verifiedEnrolled = false,
+  accessState = null,
+  dismissed = false,
+  loading = false,
+  hasHandler = false,
+} = {}) {
+  const st = accessState || createSharedAccessControllerState();
+  const backend = String(repoBackend || 'local').toLowerCase().trim();
+  const isSharedBackend = backend === 'darkmatter' || backend === 'cloud' || backend === 'dactyl';
+  const isSharedSource = st.source === 'shared' || st.source === 'darkmatter' || st.source === 'cloud' || st.source === 'hosted_web';
+  const observerBanner = evaluateObserverBanner(st);
+  const isVerifiedObserver = observerBanner.visible || (st.roleVerified && String(st.role || '').toLowerCase() === 'observer');
+
+  let suppressedReason = '';
+  if (surface !== 'local_desktop') suppressedReason = 'non_local_surface';
+  else if (!hasHandler) suppressedReason = 'no_handler';
+  else if (loading) suppressedReason = 'loading';
+  else if (isVerifiedObserver) suppressedReason = 'observer_banner_active';
+  else if (isSharedSource || isSharedBackend || verifiedEnrolled) suppressedReason = 'shared_workspace';
+  else if (dismissed) suppressedReason = 'dismissed';
+
+  const isShared = isSharedSource || isSharedBackend || Boolean(verifiedEnrolled);
+  return Object.freeze({
+    visible: suppressedReason === '',
+    workspaceSource: isShared ? 'shared' : 'local',
+    sourceLabel: isShared ? 'Shared workspace' : 'Local checkout · Not shared',
+    text: isShared ? '' : 'Tasks, decisions, history, and proofs stay on this machine.',
+    actionLabel: 'Share with team',
+    suppressedReason,
+  });
+}
+
 export function createDarkmatterProControllerState({ airGapEnforced = false } = {}) {
   return {
     checked: false,
@@ -1444,6 +1479,13 @@ function buildWorkspaceSkeleton(doc, rootEl) {
 
   app.appendChild(mk('div', { id: 'context-banner-wrap', className: 'context-banner-wrap hidden', role: 'status', 'aria-live': 'polite' }));
   app.appendChild(mk('div', {
+    id: 'local-team-sharing-banner',
+    className: 'local-team-sharing-banner hidden',
+    role: 'region',
+    'aria-label': 'Local workspace sharing status',
+    'data-local-team-sharing-banner': 'true',
+  }));
+  app.appendChild(mk('div', {
     id: 'observer-access-banner',
     className: 'observer-access-banner hidden',
     role: 'region',
@@ -1695,6 +1737,7 @@ export function mountWorkspace({
   initialView = '',
   theme = 'dark',
   hostMenuActions = null,
+  onLocalTeamSharing = null,
   onAddRepositories = null,
   onReorderRepositories = null,
   onRemoveRepository = null,
@@ -1834,8 +1877,10 @@ export function mountWorkspace({
   const btnRolePerspective = $id('btn-role-perspective');
   const rolePerspectiveLabel = $id('role-perspective-label');
   const contextBannerWrap = $id('context-banner-wrap');
+  const localTeamSharingBanner = $id('local-team-sharing-banner');
   const observerAccessBanner = $id('observer-access-banner');
   const popoverActionGuidance = $id('popover-action-guidance');
+  let localSharingBannerDismissed = false;
 
   const btnCompare = $id('btn-compare');
   const btnAddPane = $id('btn-add-pane');
@@ -1954,6 +1999,7 @@ export function mountWorkspace({
     onStateChange() {
       syncProDiscoveryPill();
       renderObserverAccessBanner();
+      renderLocalTeamSharingBanner();
       if (actionGuidanceOpen && actionGuidanceSpec) {
         const refreshed = evaluateUnavailableActionGuidance({
           actionId: actionGuidanceSpec.actionId,
@@ -1969,9 +2015,70 @@ export function mountWorkspace({
           renderActionGuidancePopover(refreshed);
         }
       }
+      if (store.selectedRecord) renderInspector();
       syncAccountSurfaces();
     },
   });
+
+  function getLocalTeamSharingView({ ignoreDismissed = false } = {}) {
+    return evaluateLocalTeamSharingBanner({
+      surface,
+      repoBackend: proState.repoBackend,
+      verifiedEnrolled: proState.detectedRepoEnrolled,
+      accessState: sharedAccessCoordinator.getState(),
+      dismissed: ignoreDismissed ? false : localSharingBannerDismissed,
+      loading: Boolean(store.loading || (loadingVeil && !loadingVeil.classList.contains('hidden'))),
+      hasHandler: typeof onLocalTeamSharing === 'function',
+    });
+  }
+
+  function renderLocalTeamSharingBanner() {
+    const view = getLocalTeamSharingView();
+    appRoot.setAttribute('data-workspace-source', view.workspaceSource);
+    if (!localTeamSharingBanner) return;
+    localTeamSharingBanner.replaceChildren();
+    if (!view.visible) {
+      localTeamSharingBanner.classList.add('hidden');
+      localTeamSharingBanner.setAttribute('data-workspace-source', view.workspaceSource);
+      return;
+    }
+
+    localTeamSharingBanner.classList.remove('hidden');
+    localTeamSharingBanner.setAttribute('data-workspace-source', 'local');
+
+    const copyWrap = el('div', 'local-sharing-banner-copy');
+    const badge = el('span', 'local-sharing-banner-badge', view.sourceLabel);
+    badge.setAttribute('data-local-sharing-source', 'local');
+    copyWrap.appendChild(badge);
+    const msg = el('span', 'local-sharing-banner-text', view.text);
+    msg.setAttribute('data-local-sharing-text', 'true');
+    copyWrap.appendChild(msg);
+    localTeamSharingBanner.appendChild(copyWrap);
+
+    const actionWrap = el('div', 'local-sharing-banner-actions');
+    const shareBtn = el('button', 'dm-team-sharing-trigger local-sharing-banner-btn', view.actionLabel);
+    shareBtn.type = 'button';
+    shareBtn.setAttribute('data-local-team-sharing', 'workspace');
+    shareBtn.setAttribute('aria-haspopup', 'dialog');
+    shareBtn.addEventListener('click', () => {
+      if (typeof onLocalTeamSharing === 'function') {
+        onLocalTeamSharing(shareBtn, { context: 'workspace', sourceLabel: view.sourceLabel });
+      }
+    });
+    actionWrap.appendChild(shareBtn);
+
+    const dismissBtn = el('button', 'local-sharing-banner-dismiss', '\u00d7');
+    dismissBtn.type = 'button';
+    dismissBtn.setAttribute('aria-label', 'Dismiss local workspace sharing notice');
+    dismissBtn.setAttribute('data-local-sharing-dismiss', 'true');
+    dismissBtn.addEventListener('click', () => {
+      localSharingBannerDismissed = true;
+      renderLocalTeamSharingBanner();
+      btnEstate?.focus?.({ preventScroll: true });
+    });
+    actionWrap.appendChild(dismissBtn);
+    localTeamSharingBanner.appendChild(actionWrap);
+  }
 
   function renderObserverAccessBanner() {
     if (!observerAccessBanner) return;
@@ -2200,6 +2307,7 @@ export function mountWorkspace({
   }
 
   function syncProDiscoveryPill() {
+    renderLocalTeamSharingBanner();
     if (!proDiscoveryPill) return;
     const accessState = sharedAccessCoordinator.getState();
     const show = shouldShowLocalProDiscovery({
@@ -2919,10 +3027,11 @@ export function mountWorkspace({
   let currentHostMenuActions = normalizeHostActions(hostMenuActions);
 
   function visibleHostMenuActions() {
-
-    if (currentHostMenuActions.some((a) => a.id !== 'sign_in')) return currentHostMenuActions;
-    if (surface !== 'local_desktop') return [];
-    return [
+    const hostActions = currentHostMenuActions.some((a) => a.id !== 'sign_in')
+      ? currentHostMenuActions
+      : [];
+    if (surface !== 'local_desktop') return hostActions;
+    const defaults = [
       ...(typeof win.webkit?.messageHandlers?.chooseProjectFolder?.postMessage === 'function' ? [{
         id: 'local_scan_root', label: 'Choose project folder…', detail: 'Scan its immediate subfolders on next launch',
         onSelect: () => win.webkit.messageHandlers.chooseProjectFolder.postMessage(null),
@@ -2933,6 +3042,9 @@ export function mountWorkspace({
         onSelect: () => store.cycleLabelMode('mesh') },
       { id: 'local_shortcuts', label: 'Keyboard shortcuts', onSelect: () => openShortcuts(true) },
     ];
+    const actions = new Map(defaults.map((action) => [action.id, action]));
+    for (const action of hostActions) actions.set(action.id || Symbol(), action);
+    return [...actions.values()];
   }
 
   function detectSystemTheme() {
@@ -6600,6 +6712,9 @@ export function mountWorkspace({
     const hostOpenSettingsAction = actions.find((a) => a.id === 'open_settings' && !a.disabled && typeof a.onSelect === 'function');
     const scanRootAction = actions.find((a) => a.id === 'local_scan_root');
     const labelsAction = actions.find((a) => a.id === 'local_labels');
+    const shortcutsAction = actions.find((a) => a.id === 'local_shortcuts');
+    const localSharingEligible = getLocalTeamSharingView({ ignoreDismissed: true }).workspaceSource === 'local'
+      && !evaluateObserverBanner(sharedAccessCoordinator.getState()).visible;
     const extraManageActions = actions.filter(
       (a) => a !== signOutAction
         && a !== hostOpenSettingsAction
@@ -6608,6 +6723,7 @@ export function mountWorkspace({
         && a.id !== 'local_theme'
         && a.id !== 'local_shortcuts'
         && a.id !== 'connect_repositories'
+        && (a.id !== 'local-team-sharing' || localSharingEligible)
         && !orgActions.includes(a)
     );
 
@@ -6690,7 +6806,11 @@ export function mountWorkspace({
     kbBtn.appendChild(el('span', 'host-menu-label', 'Keyboard shortcuts (?)'));
     kbBtn.addEventListener('click', () => {
       openHostMenu(false);
-      openShortcuts(true);
+      if (typeof shortcutsAction?.onSelect === 'function') {
+        shortcutsAction.onSelect();
+      } else {
+        openShortcuts(true);
+      }
     });
     navList.appendChild(kbBtn);
     navSec.appendChild(navList);
@@ -8989,6 +9109,37 @@ export function mountWorkspace({
         sDet.appendChild(card);
       }
       sec.appendChild(sDet);
+    }
+
+    const localShareCtxView = evaluateLocalTeamSharingBanner({
+      surface,
+      repoBackend: proState.repoBackend,
+      verifiedEnrolled: proState.detectedRepoEnrolled,
+      accessState: sharedAccessCoordinator.getState(),
+      dismissed: false,
+      loading: false,
+      hasHandler: typeof onLocalTeamSharing === 'function',
+    });
+    if (localShareCtxView.visible) {
+      const ctxKind = rec?.primitive_kind === 'governance_decision'
+        ? 'decision'
+        : (rec?.primitive_kind === 'governance_plan'
+          ? 'task'
+          : (gt.trajectories.length > 0 && rec?.primitive_kind !== 'governance_claim' ? 'history' : 'proof'));
+      const shareBar = el('div', 'dm-team-sharing-inline-bar');
+      shareBar.setAttribute('data-local-team-sharing-context', ctxKind);
+      const srcBadge = el('span', 'dm-team-sharing-source-badge', 'Local only · Not shared');
+      srcBadge.setAttribute('data-local-source-label', 'local');
+      shareBar.appendChild(srcBadge);
+      const shareBtn = el('button', 'dm-team-sharing-trigger dm-team-sharing-inline', 'Share with team');
+      shareBtn.type = 'button';
+      shareBtn.setAttribute('data-local-team-sharing', ctxKind);
+      shareBtn.setAttribute('aria-haspopup', 'dialog');
+      shareBtn.addEventListener('click', () => {
+        onLocalTeamSharing(shareBtn, { context: ctxKind, sourceLabel: 'Local checkout · Not shared' });
+      });
+      shareBar.appendChild(shareBtn);
+      sec.appendChild(shareBar);
     }
 
     container.appendChild(sec);
@@ -15197,6 +15348,7 @@ export function mountWorkspace({
     }
 
     loadingVeil.classList.toggle('hidden', !snap.loading);
+    renderLocalTeamSharingBanner();
     if (snap.loading) {
       const targetKey = String(meta?.repoKey || snap.loadingRepoKey || snap.repoKey || '').trim();
       const constellationRepos = typeof store.getConstellationRepos === 'function' ? store.getConstellationRepos() : [];
@@ -16067,6 +16219,7 @@ export function mountWorkspace({
     if (lifecycle.signal.aborted) return;
     renderCapabilityBanner();
     renderObserverAccessBanner();
+    renderLocalTeamSharingBanner();
     await store.loadConstellation();
     if (lifecycle.signal.aborted) return;
     renderCapabilityBanner();

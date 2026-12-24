@@ -235,6 +235,14 @@ Inspection frames in `web/morphogenesis/workspace_substrate.js` belong to a repo
 - `#observer-access-banner` renders the persistent Observer role banner with `"Request Contributor access"` or `"Review seats"` (for authorized administrators); `#popover-action-guidance` renders a single keyboard- and touch-dismissible explanation popover with Escape focus restoration and zero network or write side effects on open/dismiss; Settings (`#popover-host-menu`) renders `[data-settings-role-section]` showing the verified role and shared request status while suppressing promotional sales pitches for verified Observers.
 
 
+## Local Team Sharing Disclosure and Host Action Composition Interfaces (#25)
+
+- `web/morphogenesis/local_http_adapter.js` exposes `getTeamSharingInformationURL()`, returning the fixed feature-only URL `https://decapodlabs.ai/darkmatter/#feature=team-sharing` with zero query parameters, paths, repository identifiers, account identifiers, tokens, or task IDs.
+- `web/morphogenesis/renderer.js` exports `createLocalTeamSharing(doc, hostAdapter)` returning `{ open(trigger, contextOpts), close(), destroy() }` and wires `onLocalTeamSharing` plus the `local-team-sharing` host menu action in `createDesktopSuperstructureLifecycle`.
+- `web/morphogenesis/superstructure_controller.js` forwards `initialOptions.onLocalTeamSharing` into `mountWorkspace`, mounts a `stageSharingButton` only on the fallback `stageEl` (hidden whenever `workspaceHost` is active), and attaches contextual `[data-local-team-sharing="decision"]` buttons beside actionable local dependencies in `renderReentryPane`.
+- `web/morphogenesis/workspace_shell.js` exports `evaluateLocalTeamSharingBanner({ surface, repoBackend, verifiedEnrolled, accessState, dismissed, loading, hasHandler })`, accepts `onLocalTeamSharing` in `mountWorkspace`, mounts `#local-team-sharing-banner` (`data-workspace-source="local"`) and contextual `.dm-team-sharing-inline-bar` controls in `renderGovernanceTruthSection`, suppresses local sharing items in `#popover-host-menu` on shared or `#58` Observer workspaces, and preserves built-in desktop menu defaults while letting supplied actions with matching IDs replace a default once in `visibleHostMenuActions`.
+- `web/morphogenesis/local_team_sharing.test.mjs` and `web/morphogenesis/workspace_webgl_fallback.test.mjs` verify offline zero-network behavior, loopback policy gating, late-response cancellation, Escape and dismiss focus return, mounted workspace transitions between local, existing shared, and `#58` Observer states, bfcache teardown/restore, narrow-screen/reduced-motion CSS, and host menu composition.
+
 ## Darkmatter Pro Activation Button Transition (#78 Step 1)
 
 `web/darkmatter-ui.test.mjs` accepts both the legacy `Enable Pro in this repo (backend = darkmatter)` and the unified `Enable Darkmatter Pro for this repo` label during the #78 transition window.
@@ -251,8 +259,8 @@ Inspection frames in `web/morphogenesis/workspace_substrate.js` belong to a repo
 
 ## Codebase Attestation
 
-- Repository signal fingerprint: `4c5c878e6c3179c465fa8fcd1041f71cbeab3d80083cecc8d504258654ff8894`
-- Significant implementation surfaces: `.github/` (1 files), `README.md/` (1 files), `cmd/` (5 files), `desktop/` (1 files), `go.mod/` (1 files), `go.sum/` (1 files), `internal/` (304 files), `scripts/` (1 files), `tests/` (2 files), `web/` (88 files)
+- Repository signal fingerprint: `81107fdb2803647a629ae06e7d513b63a393378b23a1aaf117b4d667c40d86d9`
+- Significant implementation surfaces: `.github/` (1 files), `README.md/` (1 files), `cmd/` (5 files), `desktop/` (1 files), `go.mod/` (1 files), `go.sum/` (1 files), `internal/` (304 files), `scripts/` (1 files), `tests/` (2 files), `web/` (89 files)
 - Refreshed from the current codebase by `decapod rpc --op specs.refresh`
 <!-- decapod:codebase-attestation:end -->
 

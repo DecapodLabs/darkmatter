@@ -203,6 +203,14 @@ A single `sharedAccessCoordinator` instance feeds the persistent Observer banner
 - `buildWorkspaceSkeleton` mounts `#btn-view-guide` inside `.pill-top-right` immediately before `#btn-host-menu` (`.user-avatar-btn` with `#dm-user-avatar`), anchors `#popover-view-guide` at the top-right (`top: 62px; right: 16px`), and mounts `#settings-backdrop` / `#settings-modal` alongside `#shortcuts-backdrop`.
 - `renderHostMenuPopover` renders the compact account popup (identity header, `buildAppearanceSegmentedControl('popup')`, one-click Settings launcher, shortcuts, and sign-out), while `renderSettingsModal` renders the 4-tab Settings workspace (`account`, `appearance`, `workspace`, `billing`) sharing `syncAccountSurfaces()` across Pro status, shared access role, and theme updates without triggering any unsolicited network calls on open.
 
+## Local Workspace Team Sharing Disclosure Architecture (#25)
+
+- `web/morphogenesis/local_http_adapter.js` (`getTeamSharingInformationURL`) owns the fixed outbound destination (`https://decapodlabs.ai/darkmatter/#feature=team-sharing`) so `web/morphogenesis/renderer.js`, `web/morphogenesis/superstructure_controller.js`, and `web/morphogenesis/workspace_shell.js` retain zero embedded external URLs and pass the offline renderer and 17-file shared export audits.
+- `web/morphogenesis/renderer.js` exports `createLocalTeamSharing(doc, hostAdapter)` and integrates its lifecycle into `createDesktopSuperstructureLifecycle` so `mountFresh` creates at most one `<dialog id="dm-local-team-sharing">` and `teardownActive` / `pagehide` / `dispose` aborts any in-flight loopback health check and removes the dialog cleanly across bfcache cycles.
+- `createLocalTeamSharing` stays fully functional offline: when `navigator.onLine === false`, it skips loopback policy fetches, displays `#dm-team-sharing-offline`, keeps the synthetic two-engineer example readable, and keeps `#dm-team-sharing-online` hidden without an `href`. When online, an `AbortController`-scoped loopback `fetchHealth` check enables the single-activation `noopener noreferrer` link only when `status === 'ok'`, `air_gap_enforced === false`, and `!remote_view_enabled`.
+- `web/morphogenesis/workspace_shell.js` evaluates `evaluateLocalTeamSharingBanner` across loading, repository backend, verified enrollment, and `sharedAccessCoordinator` state to mount `#local-team-sharing-banner` (`Local checkout · Not shared`), render contextual `.dm-team-sharing-inline-bar` controls inside `renderGovernanceTruthSection`, keep `data-workspace-source` synchronized (`local` vs `shared`), compose host-supplied menu actions over desktop defaults in `visibleHostMenuActions`, and withdraw all local sharing surfaces immediately when viewing an existing shared workspace or when the `#58` Observer banner is active.
+- `web/morphogenesis/workspace.css` scopes dark/light design tokens onto `#dm-local-team-sharing`, styles `.local-team-sharing-banner` and `.dm-team-sharing-inline-bar`, enforces `44px` minimum touch targets, stacks cleanly at `max-width: 680px`, and disables transitions under `@media (prefers-reduced-motion: reduce)`.
+
 <!-- decapod:codebase-contract:start -->
 
 ## Codebase Contract Snapshot
@@ -216,8 +224,8 @@ A single `sharedAccessCoordinator` instance feeds the persistent Observer banner
 
 ## Codebase Attestation
 
-- Repository signal fingerprint: `4c5c878e6c3179c465fa8fcd1041f71cbeab3d80083cecc8d504258654ff8894`
-- Significant implementation surfaces: `.github/` (1 files), `README.md/` (1 files), `cmd/` (5 files), `desktop/` (1 files), `go.mod/` (1 files), `go.sum/` (1 files), `internal/` (304 files), `scripts/` (1 files), `tests/` (2 files), `web/` (88 files)
+- Repository signal fingerprint: `81107fdb2803647a629ae06e7d513b63a393378b23a1aaf117b4d667c40d86d9`
+- Significant implementation surfaces: `.github/` (1 files), `README.md/` (1 files), `cmd/` (5 files), `desktop/` (1 files), `go.mod/` (1 files), `go.sum/` (1 files), `internal/` (304 files), `scripts/` (1 files), `tests/` (2 files), `web/` (89 files)
 - Refreshed from the current codebase by `decapod rpc --op specs.refresh`
 <!-- decapod:codebase-attestation:end -->
 

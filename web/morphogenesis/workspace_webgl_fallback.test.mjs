@@ -1207,6 +1207,26 @@ test('desktop settings work without an account and preserve the hosted settings 
           assert.ok(choose);
           choose.click();
           assert.deepEqual(messages, [null], 'no page-supplied path');
+
+          let sharingOpened = 0;
+          let customShortcutsOpened = 0;
+          app.setHostMenuActions([
+            { id: 'local-team-sharing', label: 'Share with team', onSelect: () => sharingOpened++ },
+            { id: 'local_shortcuts', label: 'Keyboard shortcuts', onSelect: () => customShortcutsOpened++ },
+          ]);
+          avatarBtn.click();
+          const hostActionIds = menu.querySelectorAll('.host-menu-item')
+            .map((action) => action.getAttribute('data-host-action'))
+            .filter(Boolean);
+          assert.deepEqual(new Set(hostActionIds), new Set([
+            'local_scan_root', 'local_labels', 'local-team-sharing',
+          ]));
+          assert.equal(new Set(hostActionIds).size, hostActionIds.length, 'a supplied action replaces its default once');
+          menu.querySelector('[data-host-action="local-team-sharing"]').click();
+          assert.equal(sharingOpened, 1);
+          avatarBtn.click();
+          menu.querySelector('[data-settings-action="keybindings"]').click();
+          assert.equal(customShortcutsOpened, 1);
         } else {
           let count = 0;
           app.setHostMenuActions([{ id: 'open_settings', label: 'Settings', onSelect: () => count++ }]);

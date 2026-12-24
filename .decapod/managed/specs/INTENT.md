@@ -165,6 +165,12 @@ When a user holds a verified Observer role on a shared repository (including org
 When an Observer or a user lacking a required capability activates a restricted action (such as claiming a shared task, recording a shared decision, publishing shared proof, or continuing another agent's work), Darkmatter opens a single short, dismissible contextual popover at the trigger that explains the exact missing capability while preserving selection, file, revision, viewport, and Escape focus return (#23). Outages, offline state, missing evidence, loading, stale status, and policy or GitHub authorization denials remain distinct from role restrictions and never recommend a seat. Opening or dismissing an explanation triggers no protected data fetch, code upload, shared write, or purchase. Contributor access requests require an explicit human click, deduplicate concurrent clicks, distinguish request (`pending`), approval (`provisioning`), and effective verified access (`active`), never fabricate confirmations on error, discard stale replies on repository/account/role/source/organization switch, and never automatically replay a blocked write after approval.
 
 
+## Local Workspace Team Sharing Explanation Without Sending Project Data (#25)
+
+Engineers can keep all available local tasks, decisions, history, and verification proofs usable offline without an account or remote transmission. On local desktop repositories that are not already enrolled in a shared workspace, Darkmatter displays a compact workspace banner (`#local-team-sharing-banner`) labeled `Local checkout · Not shared` alongside contextual `Share with team` actions beside local governed items and actionable decisions, without ever implying existing local data has been shared.
+
+Activating `Share with team` opens an offline modal disclosure (`#dm-local-team-sharing`) presenting a synthetic example of two engineers and their agents reviewing the same repository (recording a UTC timestamp decision and verifying the timezone check at Revision B). Viewing the example from a signed-out or signed-in local workspace requires no additional sign-in and makes no network call when offline. Paid access to a team's hosted workspace (`Darkmatter Pro`) stays collapsed inside `Learn more` and resets closed on every open. Dismissing the dialog by button, Escape, or backdrop leaves local repository selection and work intact and restores focus to the activating control. Only an explicit user click on the policy-gated outbound link navigates to the public feature page with a fixed feature identifier alone (`#feature=team-sharing`), carrying no local path, repository identity, account, token, or task, and never enrolling a repository, starting checkout, or authorizing access. Existing shared workspaces and `#58` read-only Observer workspaces automatically suppress local sharing banners and contextual local sharing controls so the persistent Observer banner remains authoritative.
+
 ## Darkmatter Pro UI Specification Transition (#78 Step 1)
 
 Transitions `web/darkmatter-ui.test.mjs` to admit the unified `Enable Darkmatter Pro for this repo` activation button label alongside the legacy label prior to landing the #78 UI copy unification.
@@ -173,7 +179,7 @@ Transitions `web/darkmatter-ui.test.mjs` to admit the unified `Enable Darkmatter
 
 ## Codebase Contract Snapshot
 
-- Tracked significant codebase files: 405 across `.github/` (1), `README.md/` (1), `cmd/` (5), `desktop/` (1), `go.mod/` (1), `go.sum/` (1), `internal/` (304), `scripts/` (1), `tests/` (2), `web/` (88)
+- Tracked significant codebase files: 406 across `.github/` (1), `README.md/` (1), `cmd/` (5), `desktop/` (1), `go.mod/` (1), `go.sum/` (1), `internal/` (304), `scripts/` (1), `tests/` (2), `web/` (89)
 - Core modules: 0 | Workflows: 1 | Integration targets: 0
 <!-- decapod:codebase-contract:end -->
 
@@ -181,8 +187,8 @@ Transitions `web/darkmatter-ui.test.mjs` to admit the unified `Enable Darkmatter
 
 ## Codebase Attestation
 
-- Repository signal fingerprint: `4c5c878e6c3179c465fa8fcd1041f71cbeab3d80083cecc8d504258654ff8894`
-- Significant implementation surfaces: `.github/` (1 files), `README.md/` (1 files), `cmd/` (5 files), `desktop/` (1 files), `go.mod/` (1 files), `go.sum/` (1 files), `internal/` (304 files), `scripts/` (1 files), `tests/` (2 files), `web/` (88 files)
+- Repository signal fingerprint: `81107fdb2803647a629ae06e7d513b63a393378b23a1aaf117b4d667c40d86d9`
+- Significant implementation surfaces: `.github/` (1 files), `README.md/` (1 files), `cmd/` (5 files), `desktop/` (1 files), `go.mod/` (1 files), `go.sum/` (1 files), `internal/` (304 files), `scripts/` (1 files), `tests/` (2 files), `web/` (89 files)
 - Refreshed from the current codebase by `decapod rpc --op specs.refresh`
 <!-- decapod:codebase-attestation:end -->
 

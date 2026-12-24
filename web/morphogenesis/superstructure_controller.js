@@ -559,6 +559,26 @@ export function mountSuperstructure({ rootEl, adapter, initialOptions = {} } = {
   topRightBar.appendChild(amnionBtn);
 
 
+  function localTeamSharingButton(context) {
+    if (typeof initialOptions.onLocalTeamSharing !== 'function') return null;
+    const button = el('button', 'dm-team-sharing-trigger', 'Share with team');
+    button.type = 'button';
+    button.setAttribute('data-local-team-sharing', context);
+    button.setAttribute('aria-haspopup', 'dialog');
+    button.addEventListener('click', () => {
+      if (!button.disabled) {
+        initialOptions.onLocalTeamSharing(button, {
+          context,
+          sourceLabel: context === 'decision' ? 'Local decision · Not shared' : 'Local checkout · Not shared',
+        });
+      }
+    });
+    return button;
+  }
+
+  const stageSharingButton = localTeamSharingButton('workspace');
+  if (stageSharingButton) stageEl.appendChild(stageSharingButton);
+
   const appMenuWrap = el('div', 'dm-app-menu-wrap');
   const appMenuBtn = el('button', 'dm-hair-btn');
   appMenuBtn.type = 'button';
@@ -1394,6 +1414,14 @@ export function mountSuperstructure({ rootEl, adapter, initialOptions = {} } = {
   function syncWorkspaceStageVisibility() {
     const wsActive = Boolean(workspaceHandle && workspaceHost && !workspaceHost.hidden);
     stageEl.hidden = wsActive;
+    if (stageSharingButton) {
+      stageSharingButton.hidden = wsActive;
+      if (wsActive && stageSharingButton.parentNode === stageEl) {
+        stageEl.removeChild(stageSharingButton);
+      } else if (!wsActive && stageSharingButton.parentNode !== stageEl) {
+        stageEl.appendChild(stageSharingButton);
+      }
+    }
     if (wsActive) stageEl.setAttribute('aria-hidden', 'true');
     else stageEl.removeAttribute('aria-hidden');
   }
@@ -1424,6 +1452,7 @@ export function mountSuperstructure({ rootEl, adapter, initialOptions = {} } = {
         initialView: desiredInitialView,
         theme: (opts.theme || urlParams.get('theme')) === 'light' ? 'light' : 'dark',
         hostMenuActions: getActiveHostMenuActions(),
+        onLocalTeamSharing: typeof initialOptions.onLocalTeamSharing === 'function' ? initialOptions.onLocalTeamSharing : null,
         onSelectRepo: typeof initialOptions.onSelectRepo === 'function' ? initialOptions.onSelectRepo : null,
         onThemeChange: (nextTheme) => {
           opts.theme = nextTheme === 'light' ? 'light' : 'dark';
@@ -3842,6 +3871,8 @@ export function mountSuperstructure({ rootEl, adapter, initialOptions = {} } = {
           item.textContent = dep.summary || dep.title || dep.id || 'Actionable dependency';
           card.appendChild(item);
         }
+        const decisionSharingButton = localTeamSharingButton('decision');
+        if (decisionSharingButton) card.appendChild(decisionSharingButton);
       }
       paneReentry.appendChild(card);
 
