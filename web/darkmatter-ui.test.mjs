@@ -23,8 +23,12 @@ import {
   classifySourceReadError,
   executeBoundedSourceRead,
   WorkspaceStore,
+  RETURN_TO_WORK_BRIEFING_SCHEMA,
+  ATTENTION_STATE_META,
+  projectReturnToWorkBriefingFromSnapshot,
 } from './darkmatter-ui.js';
 import { createLocalHttpAdapter } from './morphogenesis/local_http_adapter.js';
+import { createPreviewAdapter } from './morphogenesis/preview_adapter.js';
 import { createAmnionHost, createAmnionAdapter, mountAmnionPanel, statusMeta } from './amnion-ui.js';
 
 class FakeNode {
@@ -12634,4 +12638,138 @@ test('Darkmatter #135: independent replay of all 7 source-read cases across loca
   assert.ok(planarSrc.includes("reader.dataset.sourceStale = 'true'"), 'workspace_planar.js must explicitly mark rendered source stale on recoverable refresh failure');
   assert.ok(planarSrc.includes('markRenderedSourceStale('), 'workspace_planar.js must preserve already-rendered source on recoverable refresh errors');
   assert.ok(planarSrc.includes('source-pinned-context'), 'workspace_planar.js must display preserved pinned context on source read error');
+});
+
+test('Darkmatter #139: optional Return-to-Work Briefing drawer, distinct exception badges, false-completion control, and dry-run automation controls', async () => {
+  assert.equal(RETURN_TO_WORK_BRIEFING_SCHEMA, 'darkmatter.return_to_work_briefing.v1');
+  assert.equal(ATTENTION_STATE_META.agent_reported_done.verified, false);
+  assert.equal(ATTENTION_STATE_META.independently_qualified.verified, true);
+  assert.equal(ATTENTION_STATE_META.published.verified, true);
+
+  // Verify preview_adapter exposes deterministic preview briefing & fail-closed automation controls
+  const preview = createPreviewAdapter();
+  const prevBriefing = await preview.fetchReturnToWorkBriefing({ windowId: 'win-preview-139' });
+  assert.equal(prevBriefing.schema_version, RETURN_TO_WORK_BRIEFING_SCHEMA);
+  assert.equal(prevBriefing.grants_authority, false);
+  assert.equal(prevBriefing.derived_from_conversation_summary, false);
+  assert.equal(prevBriefing.cursor.window_id, 'win-preview-139');
+  assert.equal(prevBriefing.deduplication.duplicates_suppressed, 1);
+
+  const prevRules = await preview.fetchAutomationRules({ repoId: 'ref-observatory-core' });
+  assert.equal(prevRules.local_scheduler_created, false);
+  assert.equal(prevRules.rules.length, 1);
+  const dryPreview = await preview.previewAutomationRule({ rule: prevRules.rules[0], sampleEvent: { event_id: 'e-1' } });
+  assert.equal(dryPreview.dry_run, true);
+  assert.equal(dryPreview.dispatched, false);
+  assert.equal(dryPreview.writes_performed, 0);
+  assert.equal(dryPreview.estimated_cost_usd, 0);
+  const prevCtrl = await preview.controlAutomationRule({ ruleId: prevRules.rules[0].rule_id, action: 'pause' });
+  assert.equal(prevCtrl.ok, false);
+  assert.equal(prevCtrl.status, 403);
+
+  // Verify local_http_adapter routes briefing and automation proxy through injected fetchImpl
+  const calls = [];
+  const adapter = createLocalHttpAdapter({
+    fetchImpl: async (url, init = {}) => {
+      calls.push({ url: String(url), method: init.method || 'GET' });
+      if (String(url).includes('/api/amnion/v1/session')) {
+        return { ok: true, status: 200, headers: new Map([['content-type', 'application/json']]), async json() { return { token: 'tok-139' }; } };
+      }
+      if (String(url).includes('/api/scene/v1/return-to-work-briefing')) {
+        return { ok: true, status: 200, headers: new Map([['content-type', 'application/json']]), async json() { return prevBriefing; } };
+      }
+      return {
+        ok: true,
+        status: 200,
+        headers: new Map([['content-type', 'application/json']]),
+        async text() { return JSON.stringify({ dry_run: true, dispatched: false, writes_performed: 0, decision: 'would_emit_candidate_intent' }); },
+      };
+    },
+  });
+  await adapter.fetchReturnToWorkBriefing({ repoId: 'alpha', sinceSeq: 9, windowId: 'win-http-1' });
+  assert.ok(calls.some((c) => c.url.includes('/api/scene/v1/return-to-work-briefing') && c.url.includes('since_seq=9') && c.url.includes('window_id=win-http-1')));
+  const httpPreview = await adapter.previewAutomationRule({ rule: prevRules.rules[0], sampleEvent: { event_id: 'e-2' } });
+  assert.equal(httpPreview.ok, true);
+  assert.equal(httpPreview.dispatched, false);
+
+  // Verify mounted UI drawer starts collapsed (no mandatory ritual), renders distinct badges, separates false completions, and exercises preview/pause controls
+  const doc = createFakeDocument();
+  const container = doc.createElement('div');
+  const controlInvocations = [];
+  const handle = mountDarkmatter(container, {
+    async fetchSnapshot() {
+      return sampleSnapshot({
+        tasks: [
+          { id: 't-claimed', title: 'Agent claimed done', status: 'done', verification_state: 'claimed_unverified' },
+          { id: 't-verified', title: 'Verified delivery', status: 'done', verification_state: 'verified' },
+        ],
+        proofs: [
+          { id: 'p-stale', kind: 'task_verification', status: 'verified', candidate_sha: '00001111', target_ref: 't-claimed', summary: 'Old SHA check' },
+          { id: 'p-ok', kind: 'task_verification', status: 'verified', candidate_sha: '09125edf', target_ref: 't-verified', summary: 'Current SHA proof' },
+        ],
+      });
+    },
+    automationRules: prevRules.rules,
+    automation: {
+      async previewRule(args) { return preview.previewAutomationRule(args); },
+      async controlRule(args) {
+        controlInvocations.push(args);
+        return { ok: false, status: 501, message: 'Upstream unsupported; no local scheduler created.' };
+      },
+    },
+  });
+
+  try {
+    await handle.refresh();
+    // Collapsed by default
+    assert.equal(container.findAll((n) => n.getAttribute('data-drawer') === 'briefing').length, 0);
+
+    const toggleBtn = container.findAll((n) => n.getAttribute('data-action') === 'briefing-toggle')[0];
+    assert.ok(toggleBtn);
+    toggleBtn.dispatch('click');
+    await new Promise((r) => setTimeout(r, 0));
+
+    const drawer = container.findAll((n) => n.getAttribute('data-drawer') === 'briefing')[0];
+    assert.ok(drawer, 'briefing drawer must open on explicit click');
+
+    // Agent-reported done MUST remain separated from independently_qualified and never marked verified-completion=true
+    const agentDoneBadge = drawer.findAll((n) => n.getAttribute('data-attention-state') === 'agent_reported_done')[0];
+    assert.ok(agentDoneBadge);
+    assert.equal(agentDoneBadge.getAttribute('data-verified-completion'), 'false');
+
+    const agentDoneSec = drawer.findAll((n) => n.getAttribute('data-briefing-section') === 'agent_reported_done')[0];
+    assert.ok(agentDoneSec && agentDoneSec.textContent.includes('Agent claimed done'));
+    const qualSec = drawer.findAll((n) => n.getAttribute('data-briefing-section') === 'independently_qualified')[0];
+    assert.ok(qualSec && !qualSec.textContent.includes('Agent claimed done'));
+
+    // Dry-run preview button runs with zero dispatch
+    const previewBtn = drawer.findAll((n) => n.getAttribute('data-automation-action') === 'preview')[0];
+    assert.ok(previewBtn);
+    previewBtn.dispatch('click');
+    await new Promise((r) => setTimeout(r, 0));
+    const pvRes = container.findAll((n) => n.getAttribute('data-automation-preview-result') === 'true')[0];
+    assert.ok(pvRes && pvRes.textContent.includes('dry_run=true') && pvRes.textContent.includes('dispatched=false'));
+
+    // Pause control invokes proxy fail-closed without crashing
+    const pauseBtn = container.findAll((n) => n.getAttribute('data-automation-action') === 'pause')[0];
+    assert.ok(pauseBtn);
+    pauseBtn.dispatch('click');
+    await new Promise((r) => setTimeout(r, 0));
+    assert.equal(controlInvocations.length, 1);
+    assert.equal(controlInvocations[0].action, 'pause');
+
+    // Escape closes briefing drawer cleanly
+    doc.defaultView.dispatch('keydown', { key: 'Escape' });
+    assert.equal(container.findAll((n) => n.getAttribute('data-drawer') === 'briefing').length, 0);
+  } finally {
+    handle.unmount();
+  }
+
+  // Verify zero U+2014 em-dashes in modified UI files
+  const uiJs = fs.readFileSync(new URL('./darkmatter-ui.js', import.meta.url), 'utf8');
+  const prevJs = fs.readFileSync(new URL('./morphogenesis/preview_adapter.js', import.meta.url), 'utf8');
+  const localJs = fs.readFileSync(new URL('./morphogenesis/local_http_adapter.js', import.meta.url), 'utf8');
+  assert.ok(!uiJs.includes('\u2014'), 'darkmatter-ui.js must not contain U+2014 em-dashes');
+  assert.ok(!prevJs.includes('\u2014'), 'preview_adapter.js must not contain U+2014 em-dashes');
+  assert.ok(!localJs.includes('\u2014'), 'local_http_adapter.js must not contain U+2014 em-dashes');
 });

@@ -27,7 +27,7 @@ A zero dependency count requires examined code and a complete observation. Compa
 
 ## Codebase Attestation
 
-- Repository signal fingerprint: `5d1c7bfe9f93889190ac9b6130fbe9f576edfbe6bf69013ff2120611c7feec8a`
-- Significant implementation surfaces: `.github/` (1 files), `README.md/` (1 files), `cmd/` (5 files), `desktop/` (1 files), `go.mod/` (1 files), `go.sum/` (1 files), `internal/` (298 files), `scripts/` (1 files), `tests/` (2 files), `web/` (89 files)
+- Repository signal fingerprint: `c93f1168c0bbf07b46bef16b126eb9a09ecc22631ef93d203cbf04b1dcb7e7fd`
+- Significant implementation surfaces: `.github/` (1 files), `README.md/` (1 files), `cmd/` (5 files), `desktop/` (1 files), `go.mod/` (1 files), `go.sum/` (1 files), `internal/` (304 files), `scripts/` (1 files), `tests/` (2 files), `web/` (89 files)
 - Refreshed from the current codebase by `decapod rpc --op specs.refresh`
 <!-- decapod:codebase-attestation:end -->

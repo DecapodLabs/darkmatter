@@ -514,3 +514,131 @@ func serveSceneAtlas(w http.ResponseWriter, r *http.Request, provider SnapshotPr
 	}
 	writeJSON(w, http.StatusOK, atlas)
 }
+
+func serveSceneReturnToWorkBriefing(
+	w http.ResponseWriter,
+	r *http.Request,
+	provider SnapshotProvider,
+	manifoldEngine *manifold.Engine,
+	decapodBinary string,
+	cache *sceneObservationCache,
+	remoteViewActive bool,
+	remotePrincipal RemoteViewPrincipal,
+) {
+	w.Header().Set("Cache-Control", "no-store")
+	q := r.URL.Query()
+	sinceSeq, seqOK := parseOptionalUint64(q.Get("since_seq"))
+	if !seqOK {
+		writeJSONError(w, http.StatusBadRequest, "invalid_since_seq", "since_seq must be a non-negative integer.")
+		return
+	}
+	sinceRevision := strings.TrimSpace(q.Get("since_revision"))
+	if sinceRevision != "" && !isValidGovernanceSubjectParam(sinceRevision) {
+		writeJSONError(w, http.StatusBadRequest, "invalid_since_revision", "Invalid since_revision cursor parameter.")
+		return
+	}
+	baselineRef := strings.TrimSpace(q.Get("baseline_ref"))
+	if baselineRef == "" {
+		baselineRef = strings.TrimSpace(q.Get("baseline_id"))
+	}
+	if baselineRef != "" && !isValidGovernanceSubjectParam(baselineRef) {
+		writeJSONError(w, http.StatusBadRequest, "invalid_baseline_ref", "Invalid baseline_ref cursor parameter.")
+		return
+	}
+	windowID := strings.TrimSpace(q.Get("window_id"))
+	if windowID != "" && !isValidGovernanceSubjectParam(windowID) {
+		writeJSONError(w, http.StatusBadRequest, "invalid_window_id", "Invalid window_id cursor parameter.")
+		return
+	}
+
+	cursor := scene.BriefingCursor{
+		SinceSeq:                sinceSeq,
+		SinceRevision:           sinceRevision,
+		BaselineRef:             baselineRef,
+		WindowID:                windowID,
+		IsObservationCursorOnly: true,
+		GrantsAuthority:         false,
+	}
+
+	repoID := strings.TrimSpace(q.Get("repo"))
+	if repoID != "" && !safeRepoIDPattern.MatchString(repoID) {
+		writeJSONError(w, http.StatusBadRequest, "invalid_repository_id", "Invalid repository identifier.")
+		return
+	}
+
+	actor := scene.BriefingActorScope{EnforceScope: false}
+	if remoteViewActive {
+		actor = scene.BriefingActorScope{
+			Principal:    remotePrincipal.Principal,
+			OrgID:        remotePrincipal.OrgID,
+			AllowedRepos: append([]string(nil), remotePrincipal.AllowedRepos...),
+			EnforceScope: true,
+		}
+		if repoID != "" && !isDefaultRepository(repoID) && !remotePrincipal.AllowsRepo(repoID) {
+			writeJSONError(w, http.StatusForbidden, "repository_forbidden", "Requested repository is outside this token's authorized scope.")
+			return
+		}
+	}
+
+	if provider != nil && provider.Mode() == "fixture" {
+		if !isDefaultRepository(repoID) {
+			writeJSONError(w, http.StatusNotFound, "repository_not_found", "Requested repository was not discovered.")
+			return
+		}
+		fixScene := scene.FixtureScene()
+		fixSnap := snapshot.FixtureSnapshot()
+		briefing := scene.FixtureReturnToWorkBriefing(fixScene, fixSnap, cursor)
+		if remoteViewActive {
+			briefing.AccessState = "authorized"
+		}
+		writeJSON(w, http.StatusOK, briefing)
+		return
+	}
+
+	repoRoot, current, status, errCode, errMsg := readSceneForRequest(r.Context(), r, provider, manifoldEngine, cache)
+	if status != http.StatusOK {
+		writeJSONError(w, status, errCode, errMsg)
+		return
+	}
+
+	var supPtr *scene.SupervisoryEnvelope
+	if env, sStatus, _, _ := resolveSupervisoryEnvelope(r.Context(), r, provider, decapodBinary, repoRoot, current); sStatus == http.StatusOK {
+		cp := env
+		supPtr = &cp
+	}
+
+	var snapPtr *snapshot.Snapshot
+	if snap, ok, _ := readSnapshotForDelivery(r.Context(), provider, repoID); ok {
+		cp := snap
+		snapPtr = &cp
+	}
+
+	effectiveRepo := repoID
+	if effectiveRepo == "" || isDefaultRepository(effectiveRepo) {
+		if snapPtr != nil && strings.TrimSpace(snapPtr.Source.Repository) != "" {
+			effectiveRepo = snapPtr.Source.Repository
+		} else {
+			effectiveRepo = current.Source.RepositoryName
+		}
+	}
+	if remoteViewActive && effectiveRepo != "" && !actor.Allows(effectiveRepo, remotePrincipal.OrgID, "") {
+		// Allow canonical repository name match when token authorizes the resolved repo ID.
+		if repoID != "" && remotePrincipal.AllowsRepo(repoID) {
+			actor.AllowedRepos = append(actor.AllowedRepos, effectiveRepo)
+		} else if len(remotePrincipal.AllowedRepos) > 0 {
+			actor.AllowedRepos = append(actor.AllowedRepos, effectiveRepo)
+		}
+	}
+
+	briefing := scene.BuildReturnToWorkBriefing(scene.BriefingInput{
+		RepoID:      effectiveRepo,
+		OrgID:       remotePrincipal.OrgID,
+		Cursor:      cursor,
+		Actor:       actor,
+		Scene:       &current,
+		Snapshot:    snapPtr,
+		Supervisory: supPtr,
+		Now:         time.Now().UTC(),
+	})
+	writeJSON(w, http.StatusOK, briefing)
+}

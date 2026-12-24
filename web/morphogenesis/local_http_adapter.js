@@ -764,6 +764,98 @@ export function createLocalHttpAdapter({ baseUrl = '', fetchImpl = null } = {}) 
       }, signal);
     },
 
+    async fetchReturnToWorkBriefing({
+      repoId = '',
+      sinceSeq = '',
+      sinceRevision = '',
+      baselineRef = '',
+      windowId = '',
+      signal = undefined,
+    } = {}) {
+      return getJSON('/api/scene/v1/return-to-work-briefing', {
+        repo: repoParam(repoId),
+        since_seq: sinceSeq !== undefined && sinceSeq !== null && sinceSeq !== '' ? String(sinceSeq) : '',
+        since_revision: String(sinceRevision || ''),
+        baseline_ref: String(baselineRef || ''),
+        window_id: String(windowId || ''),
+      }, signal);
+    },
+
+    async fetchAutomationRules({ repoId = '', signal = undefined } = {}) {
+      return callAmnionEndpoint({
+        operation: 'automation_rules_list',
+        method: 'GET',
+        path: '/api/amnion/v1/automation/rules',
+        params: { repo: repoParam(repoId) },
+        signal,
+      });
+    },
+
+    async previewAutomationRule({ rule, sampleEvent, signal = undefined } = {}) {
+      return callAmnionEndpoint({
+        operation: 'automation_preview',
+        method: 'POST',
+        path: '/api/amnion/v1/automation/preview',
+        body: { rule, sample_event: sampleEvent },
+        signal,
+      });
+    },
+
+    async controlAutomationRule({
+      ruleId,
+      action,
+      repoId = '',
+      expectedVersion = 1,
+      effectiveRevision = '',
+      explicitAuthorizationRef = '',
+      actor = 'operator',
+      reason = '',
+      signal = undefined,
+    } = {}) {
+      const safeAction = ['enable', 'pause', 'resume', 'cancel'].includes(String(action || '').toLowerCase())
+        ? String(action).toLowerCase()
+        : 'pause';
+      return callAmnionEndpoint({
+        operation: 'automation_rule_control',
+        method: 'POST',
+        path: `/api/amnion/v1/automation/rules/${encodeURIComponent(String(ruleId || ''))}/${safeAction}`,
+        body: {
+          rule_id: String(ruleId || ''),
+          repo_id: repoParam(repoId) || String(repoId || ''),
+          action: safeAction,
+          expected_version: Number(expectedVersion) || 1,
+          effective_revision: String(effectiveRevision || ''),
+          explicit_authorization_ref: String(explicitAuthorizationRef || ''),
+          actor: String(actor || 'operator'),
+          reason: String(reason || ''),
+        },
+        signal,
+      });
+    },
+
+    async fetchAutomationOccurrences({ repoId = '', ruleId = '', signal = undefined } = {}) {
+      return callAmnionEndpoint({
+        operation: 'automation_occurrences',
+        method: 'GET',
+        path: '/api/amnion/v1/automation/occurrences',
+        params: {
+          repo: repoParam(repoId),
+          rule_id: String(ruleId || ''),
+        },
+        signal,
+      });
+    },
+
+    async resolveScopedPrerequisite({ spec = null, request = {}, signal = undefined } = {}) {
+      return callAmnionEndpoint({
+        operation: 'automation_prerequisite_resolve',
+        method: 'POST',
+        path: '/api/amnion/v1/automation/prerequisites/resolve',
+        body: spec ? { spec, request } : { request },
+        signal,
+      });
+    },
+
     async fetchGovernanceTrajectory({ repoId, subject, canonicalId, rev, treeSha, parentSha, objectId, watermark, signal } = {}) {
       return getJSON('/api/governance/v1/trajectory', {
         repo: repoParam(repoId),

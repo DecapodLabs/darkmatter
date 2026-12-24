@@ -1,5 +1,11 @@
 # Security
 
+## Unattended Briefing Scope Isolation, Scoped Prerequisite Rejection & Execution Layer Non-Inheritance (#139, #127)
+
+- **Pre-aggregation principal scope & ZeroSecretGate (`internal/scene/briefing.go`, `internal/server/scene_handlers.go`, `internal/server/remote_view.go`, `internal/server/zero_secret_gate.go`):** `BuildReturnToWorkBriefing` evaluates `BriefingActorScope.Allows` on every notification, window state, scene/snapshot source, and resource observation *before* aggregation or counting. Revoked principals fail closed immediately with zero leaked task IDs, titles, counts, repository names, or resource metrics. `GET /api/scene/v1/return-to-work-briefing` enforces `RemoteViewAuthorizer` (401 on revoked/expired tokens, 403 on out-of-scope repos) and `ZeroSecretGate.ServeGated`. Conversation summaries are strictly rejected (`derived_from_conversation_summary: false`), and claimed-only done tasks or stale/unqualified checks can never enter `independently_qualified`.
+- **Fail-closed automation proxy & scoped prerequisite guards (`internal/amnionbridge/automation.go`):** All `/api/amnion/v1/automation/*` routes require loopback origin validation + `X-Amnion-Token` and are blocked in remote read-only view. `ValidateAutomationRule` rejects unallowlisted repos, unbounded polling/concurrency/retries, and active rules lacking `explicit_authorization_ref`. `EvaluateScopedPrerequisiteResolution` resolves only the exact `(prerequisite_id, repo_id, task_id, scope, expected_revision_sha)` tuple and rejects wrong IDs, duplicate `reply_id`s, expired prerequisites, scope/revision drift, and any request for blanket execution or verification authority (`grants_execution_authority: false`, `grants_verification_authority: false`, `grants_blanket_authority: false`).
+- **Fail-closed isolation admission & zero warm-layer authority inheritance (`internal/workstation/runtime_adapters.go`, `internal/workstation/execution_layers.go`, `internal/server/workstation_handlers.go`):** `EvaluateAdapterAdmission` and `POST /api/v1/workstation/workloads` refuse unavailable stronger isolation profiles (`403 isolation_boundary_denied`, `fallback_occurred: false`) with zero silent downgrade to `host_process`. `ExecutionLayerManager` strips and refuses `.env*`, `*.pem`, `*.key`, SSH keys, `cloud-account.json`, `credentials.json`, `conversations/`, `transcripts/`, `.decapod/{data,workspaces,sessions,governance.json}`, and `*.pid`/`*.sock` from immutable baselines, mints fresh per-attempt `AttemptAuthorityScope` tokens (`inherited_from_layer: false`, `inherited_credentials: false`), blocks concurrent attempts targeting the same non-disposable external effect target (`ErrSharedExternalTargetConflict`), and verifies zero residual worktree/temp paths after cancellation or revocation.
+
 ## Workstation Terminal, Isolated Browser, Continuity & Workload Security Boundaries (#116, #120–#127)
 
 - **Authenticated loopback & cross-origin isolation (`internal/server/workstation_handlers.go`, `internal/server/workstation_security_test.go`)**: All workstation mutating endpoints (`/api/v1/terminal/*`, `/api/v1/workstation/*`) require cryptographic session tokens (`X-Darkmatter-Workstation-Token`) issued only after `loopback.RequestRejection` passes, plus single-use 30-second WebSocket tickets (`/api/v1/terminal/sessions/{id}/ws-ticket`). Cross-origin HTTP/WebSocket requests, missing/forged tokens, and `--read-only`/`--fixture`/`--snapshot`/remote-view modes fail closed (`403 Forbidden`).
@@ -75,8 +81,8 @@ Keep credentials, session files, local databases and private proofs outside Git.
 
 ## Codebase Attestation
 
-- Repository signal fingerprint: `5d1c7bfe9f93889190ac9b6130fbe9f576edfbe6bf69013ff2120611c7feec8a`
-- Significant implementation surfaces: `.github/` (1 files), `README.md/` (1 files), `cmd/` (5 files), `desktop/` (1 files), `go.mod/` (1 files), `go.sum/` (1 files), `internal/` (298 files), `scripts/` (1 files), `tests/` (2 files), `web/` (89 files)
+- Repository signal fingerprint: `c93f1168c0bbf07b46bef16b126eb9a09ecc22631ef93d203cbf04b1dcb7e7fd`
+- Significant implementation surfaces: `.github/` (1 files), `README.md/` (1 files), `cmd/` (5 files), `desktop/` (1 files), `go.mod/` (1 files), `go.sum/` (1 files), `internal/` (304 files), `scripts/` (1 files), `tests/` (2 files), `web/` (89 files)
 - Refreshed from the current codebase by `decapod rpc --op specs.refresh`
 <!-- decapod:codebase-attestation:end -->
 

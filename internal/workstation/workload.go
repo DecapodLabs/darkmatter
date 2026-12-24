@@ -1,7 +1,9 @@
 package workstation
 
 import (
+	"context"
 	"errors"
+	"fmt"
 	"strings"
 	"sync"
 	"time"
@@ -39,9 +41,12 @@ type WorkloadSpec struct {
 	TaskID                  string `json:"task_id,omitempty"`
 	AttemptID               string `json:"attempt_id,omitempty"`
 	RevisionSHA             string `json:"revision_sha,omitempty"`
-	Kind                    string `json:"kind"` // local_human_shell | managed_agent | browser_surface | observation_sync
-	AuthorityProfile        string `json:"authority_profile"`
-	DesiredState            string `json:"desired_state"`
+	Kind                    string   `json:"kind"` // local_human_shell | managed_agent | browser_surface | observation_sync
+	AuthorityProfile        string   `json:"authority_profile"`
+	RequestedAdapter        string   `json:"requested_adapter,omitempty"`
+	LayerDigest             string   `json:"layer_digest,omitempty"`
+	ExternalEffectTargets   []string `json:"external_effect_targets,omitempty"`
+	DesiredState            string   `json:"desired_state"`
 	RestartPolicy           string `json:"restart_policy"`
 	MaxRetries              int    `json:"max_retries"`
 	DeadlineAt              string `json:"deadline_at,omitempty"`
@@ -64,6 +69,9 @@ type WorkloadStatus struct {
 	AuthorityRevoked              bool                        `json:"authority_revoked"`
 	GrantsAuthority               bool                        `json:"grants_authority"`
 	EstablishesVerifiedCompletion bool                        `json:"establishes_verified_completion"`
+	Admission                     *AdmissionDecision          `json:"admission,omitempty"`
+	CleanupVerified               bool                        `json:"cleanup_verified,omitempty"`
+	CleanupReport                 *AttemptCleanupReport       `json:"cleanup_report,omitempty"`
 	ProcessTree                   *terminal.ProcessTreeSample `json:"process_tree,omitempty"`
 	UpdatedAt                     string                      `json:"updated_at"`
 }
@@ -83,6 +91,7 @@ type LifecycleEvent struct {
 type WorkloadReconciler struct {
 	mu        sync.RWMutex
 	workloads map[string]*WorkloadStatus
+	layers    *ExecutionLayerManager
 	now       func() time.Time
 }
 
@@ -91,6 +100,31 @@ func NewWorkloadReconciler() *WorkloadReconciler {
 		workloads: make(map[string]*WorkloadStatus),
 		now:       func() time.Time { return time.Now().UTC() },
 	}
+}
+
+func (r *WorkloadReconciler) WithLayerManager(lm *ExecutionLayerManager) *WorkloadReconciler {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	r.layers = lm
+	return r
+}
+
+func (r *WorkloadReconciler) RegisterWithAdmission(spec WorkloadSpec, decision AdmissionDecision) (WorkloadStatus, error) {
+	if !decision.Admitted || decision.FallbackOccurred {
+		return WorkloadStatus{}, fmt.Errorf("%w: %s", ErrIsolationBoundaryDenied, decision.Reason)
+	}
+	st, err := r.Register(spec)
+	if err != nil {
+		return WorkloadStatus{}, err
+	}
+	r.mu.Lock()
+	if cur, ok := r.workloads[spec.WorkloadID]; ok {
+		dCopy := decision
+		cur.Admission = &dCopy
+		st = *cur
+	}
+	r.mu.Unlock()
+	return st, nil
 }
 
 func (r *WorkloadReconciler) Register(spec WorkloadSpec) (WorkloadStatus, error) {
@@ -173,16 +207,29 @@ func (r *WorkloadReconciler) RequestCancel(workloadID, reason string, termMgr *t
 	st.RetryAllowed = false
 	st.RetryBlockedReason = "explicitly_cancelled"
 	sid := st.Spec.SessionID
+	attID := st.Spec.AttemptID
+	layerMgr := r.layers
 	r.mu.Unlock()
 
 	if sid != "" && termMgr != nil {
 		_ = termMgr.Terminate(sid, reason)
+	}
+	var cleanRep *AttemptCleanupReport
+	cleanupVerified := false
+	if attID != "" && layerMgr != nil {
+		rep, _ := layerMgr.CleanupAttempt(context.Background(), attID)
+		cleanRep = &rep
+		cleanupVerified = rep.WorktreeRemoved && rep.TempStateRemoved && rep.TargetsReleased && rep.AuthorityRevoked && len(rep.ResidualPaths) == 0
+	} else {
+		cleanupVerified = true
 	}
 
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	st.ObservedState = ObservedTerminated
 	st.Readiness = "not_ready"
+	st.CleanupVerified = cleanupVerified
+	st.CleanupReport = cleanRep
 	st.UpdatedAt = r.now().Format(time.RFC3339)
 	return *st, true
 }
@@ -200,16 +247,29 @@ func (r *WorkloadReconciler) RevokeAuthority(workloadID string, termMgr *termina
 	st.RetryBlockedReason = "authority_revoked"
 	st.ExitReason = "authority_revoked"
 	sid := st.Spec.SessionID
+	attID := st.Spec.AttemptID
+	layerMgr := r.layers
 	r.mu.Unlock()
 
 	if sid != "" && termMgr != nil {
 		_ = termMgr.Terminate(sid, "authority_revoked")
+	}
+	var cleanRep *AttemptCleanupReport
+	cleanupVerified := false
+	if attID != "" && layerMgr != nil {
+		rep, _ := layerMgr.CleanupAttempt(context.Background(), attID)
+		cleanRep = &rep
+		cleanupVerified = rep.WorktreeRemoved && rep.TempStateRemoved && rep.TargetsReleased && rep.AuthorityRevoked && len(rep.ResidualPaths) == 0
+	} else {
+		cleanupVerified = true
 	}
 
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	st.ObservedState = ObservedTerminated
 	st.Readiness = "not_ready"
+	st.CleanupVerified = cleanupVerified
+	st.CleanupReport = cleanRep
 	st.UpdatedAt = r.now().Format(time.RFC3339)
 	return *st, true
 }

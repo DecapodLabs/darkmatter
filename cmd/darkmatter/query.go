@@ -10,10 +10,12 @@ import (
 	"os"
 	"path/filepath"
 	"sort"
+	"strconv"
 	"strings"
 
 	"github.com/DecapodLabs/darkmatter/internal/cloudaccount"
 	"github.com/DecapodLabs/darkmatter/internal/manifold"
+	"github.com/DecapodLabs/darkmatter/internal/scene"
 	"github.com/DecapodLabs/darkmatter/internal/server"
 	"github.com/DecapodLabs/darkmatter/internal/snapshot"
 	"github.com/DecapodLabs/darkmatter/internal/sqliteadapter"
@@ -122,10 +124,11 @@ type LocalQueryResult struct {
 	Session       LocalQuerySession     `json:"session"`
 	Evidence      LocalQueryEvidence    `json:"evidence"`
 	Bounds        LocalQueryBounds      `json:"bounds"`
-	Components    []LocalQueryComponent `json:"components,omitempty"`
-	Dependencies  []LocalQueryEdge      `json:"dependencies,omitempty"`
-	Tasks         []LocalQueryTask      `json:"tasks,omitempty"`
-	Proofs        []LocalQueryProof     `json:"proofs,omitempty"`
+	Components    []LocalQueryComponent      `json:"components,omitempty"`
+	Dependencies  []LocalQueryEdge           `json:"dependencies,omitempty"`
+	Tasks         []LocalQueryTask           `json:"tasks,omitempty"`
+	Proofs        []LocalQueryProof          `json:"proofs,omitempty"`
+	Briefing      *scene.ReturnToWorkBriefing `json:"briefing,omitempty"`
 }
 
 func runQuerySubcommand(args []string, stdout, stderr io.Writer) int {
@@ -134,9 +137,13 @@ func runQuerySubcommand(args []string, stdout, stderr io.Writer) int {
 	repoPath := fs.String("repo", "", "local Git repository path to inspect strictly read-only")
 	useFixture := fs.Bool("fixture", false, "query the built-in synthetic demonstration fixture (watermarked FIXTURE)")
 	rev := fs.String("rev", "", "explicit Git revision (defaults to accepted default-branch HEAD)")
-	view := fs.String("view", "all", "observation view: summary | components | dependencies | governance | proofs | all")
+	view := fs.String("view", "all", "observation view: summary | components | dependencies | governance | proofs | briefing | all")
 	componentFilter := fs.String("component", "", "optional exact component ID filter")
 	limit := fs.Int("limit", queryDefaultLimit, "maximum items per collection (1..200)")
+	sinceSeqRaw := fs.String("since-seq", "", "optional pinned briefing cursor sequence number")
+	sinceRev := fs.String("since-revision", "", "optional pinned briefing cursor prior revision")
+	baselineRef := fs.String("baseline-ref", "", "optional pinned briefing cursor baseline ref")
+	windowID := fs.String("window-id", "", "optional pinned briefing cursor unattended window ID")
 	requireSession := fs.Bool("require-session", false, "require an authenticated local GitHub sign-in session (fails closed with exit 5 without exposing project data)")
 	sessionFile := fs.String("session-file", strings.TrimSpace(os.Getenv("DARKMATTER_CLOUD_SESSION_FILE")), "optional override path for the local GitHub sign-in session file")
 
@@ -150,10 +157,28 @@ func runQuerySubcommand(args []string, stdout, stderr io.Writer) int {
 
 	viewNorm := strings.ToLower(strings.TrimSpace(*view))
 	switch viewNorm {
-	case "summary", "components", "dependencies", "governance", "proofs", "all":
+	case "summary", "components", "dependencies", "governance", "proofs", "briefing", "all":
 	default:
-		fmt.Fprintf(stderr, "darkmatter query: unsupported --view %q (use summary|components|dependencies|governance|proofs|all)\n", *view)
+		fmt.Fprintf(stderr, "darkmatter query: unsupported --view %q (use summary|components|dependencies|governance|proofs|briefing|all)\n", *view)
 		return queryExitInvalidInput
+	}
+
+	var sinceSeq *uint64
+	if s := strings.TrimSpace(*sinceSeqRaw); s != "" {
+		v, err := strconv.ParseUint(s, 10, 64)
+		if err != nil {
+			fmt.Fprintf(stderr, "darkmatter query: invalid --since-seq %q (expected non-negative integer)\n", s)
+			return queryExitInvalidInput
+		}
+		sinceSeq = &v
+	}
+	briefingCursor := scene.BriefingCursor{
+		SinceSeq:                sinceSeq,
+		SinceRevision:           strings.TrimSpace(*sinceRev),
+		BaselineRef:             strings.TrimSpace(*baselineRef),
+		WindowID:                strings.TrimSpace(*windowID),
+		IsObservationCursorOnly: true,
+		GrantsAuthority:         false,
 	}
 
 	if *limit < 1 || *limit > queryMaxLimit {
@@ -191,10 +216,10 @@ func runQuerySubcommand(args []string, stdout, stderr io.Writer) int {
 
 	ctx := context.Background()
 	if *useFixture {
-		return runFixtureQuery(ctx, viewNorm, strings.TrimSpace(*componentFilter), *limit, sessionInfo, stdout, stderr)
+		return runFixtureQuery(ctx, viewNorm, strings.TrimSpace(*componentFilter), *limit, briefingCursor, sessionInfo, stdout, stderr)
 	}
 
-	return runLocalRepoQuery(ctx, repo, strings.TrimSpace(*rev), viewNorm, strings.TrimSpace(*componentFilter), *limit, sessionInfo, stdout, stderr)
+	return runLocalRepoQuery(ctx, repo, strings.TrimSpace(*rev), viewNorm, strings.TrimSpace(*componentFilter), *limit, briefingCursor, sessionInfo, stdout, stderr)
 }
 
 func runFixtureQuery(
@@ -202,6 +227,7 @@ func runFixtureQuery(
 	view string,
 	componentFilter string,
 	limit int,
+	cursor scene.BriefingCursor,
 	sessionInfo LocalQuerySession,
 	stdout, stderr io.Writer,
 ) int {
@@ -232,6 +258,10 @@ func runFixtureQuery(
 	}
 
 	populateSnapshotCollections(&res, snap, view, limit)
+	if view == "briefing" {
+		b := scene.FixtureReturnToWorkBriefing(scene.FixtureScene(), snap, cursor)
+		res.Briefing = &b
+	}
 	fmt.Fprintln(stderr, "darkmatter query: notice: querying built-in OFFLINE FIXTURE (demonstration data; not live repository truth)")
 	return writeQueryJSON(res, stdout, stderr)
 }
@@ -243,6 +273,7 @@ func runLocalRepoQuery(
 	view string,
 	componentFilter string,
 	limit int,
+	cursor scene.BriefingCursor,
 	sessionInfo LocalQuerySession,
 	stdout, stderr io.Writer,
 ) int {
@@ -391,6 +422,24 @@ func runLocalRepoQuery(
 	}
 	if hasStore {
 		populateSnapshotCollections(&res, snap, view, limit)
+	}
+	if view == "briefing" {
+		var scPtr *scene.Scene
+		if sc, scErr := scene.NewAdapterV2(absRoot).ReadScene(ctx, scene.ReadOptions{Limit: limit}); scErr == nil || sc.SchemaVersion != "" {
+			scPtr = &sc
+		}
+		var snapPtr *snapshot.Snapshot
+		if hasStore {
+			cp := snap
+			snapPtr = &cp
+		}
+		b := scene.BuildReturnToWorkBriefing(scene.BriefingInput{
+			RepoID:   mesh.Repository,
+			Cursor:   cursor,
+			Scene:    scPtr,
+			Snapshot: snapPtr,
+		})
+		res.Briefing = &b
 	}
 
 	if res.Bounds.ComponentsTruncated || res.Bounds.EdgesTruncated || res.Bounds.TasksTruncated || res.Bounds.ProofsTruncated {

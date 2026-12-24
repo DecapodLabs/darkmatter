@@ -236,6 +236,11 @@
         "web/morphogenesis/workspace_observer_access_58_23.test.mjs",
         "web/morphogenesis/workspace_webgl_fallback.test.mjs"
       ]
+    },
+    {
+      "id": "local-team-sharing-main-0e0bc30-reconcile",
+      "summary": "Reconcile PR #26 (#25) with origin/main (0e0bc30 / PR #147), preserving all #139/#127 specs and #25 local sharing implementation",
+      "input_digest": "sha256:4100170d645748071e0916c5648c642a74478d8feba03aa35e216a225af6d173"
     }
   ],
   "intents": {

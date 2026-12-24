@@ -344,3 +344,64 @@ func TestCLIQuerySignedInZeroNetworkAndUnauthenticatedIsolation20(t *testing.T) 
 		t.Fatalf("signed-in local query mutated checkout! before=%s after=%s", beforeHash, afterHash)
 	}
 }
+
+func TestCLIQueryReturnToWorkBriefingView139(t *testing.T) {
+	// 1. Fixture briefing with explicit pinned cursor flags
+	var fixOut, fixErr bytes.Buffer
+	code := runWithWriters([]string{
+		"query", "--fixture", "--view", "briefing",
+		"--since-seq", "42",
+		"--since-revision", "111122223333",
+		"--baseline-ref", "baseline:overnight",
+		"--window-id", "win-cli-01",
+	}, &fixOut, &fixErr)
+	if code != queryExitOK {
+		t.Fatalf("query --fixture --view briefing exit=%d stderr=%s", code, fixErr.String())
+	}
+	var fixRes LocalQueryResult
+	if err := json.Unmarshal(fixOut.Bytes(), &fixRes); err != nil {
+		t.Fatalf("unmarshal fixture briefing: %v", err)
+	}
+	if fixRes.Briefing == nil || fixRes.Briefing.SchemaVersion != "darkmatter.return_to_work_briefing.v1" {
+		t.Fatalf("expected return_to_work_briefing.v1 payload, got %+v", fixRes.Briefing)
+	}
+	if fixRes.Briefing.GrantsAuthority || fixRes.Briefing.Cursor.SinceSeq == nil || *fixRes.Briefing.Cursor.SinceSeq != 42 ||
+		fixRes.Briefing.Cursor.SinceRevision != "111122223333" || fixRes.Briefing.Cursor.BaselineRef != "baseline:overnight" ||
+		fixRes.Briefing.Cursor.WindowID != "win-cli-01" {
+		t.Fatalf("unexpected briefing cursor metadata: %+v", fixRes.Briefing.Cursor)
+	}
+
+	// 2. Local repo briefing with stale proof (c1 proof at HEAD c2) MUST keep false completion out of independently_qualified
+	dir, c1, c2 := createDisposableQueryRepo(t)
+	writeQueryGovernanceDB(t, dir, c1, "verified", "done")
+	beforeHash := hashDirTree(t, dir)
+
+	var localOut, localErr bytes.Buffer
+	code = runWithWriters([]string{
+		"query", "--repo", dir, "--view", "briefing",
+		"--since-revision", c1,
+		"--window-id", "win-local-02",
+	}, &localOut, &localErr)
+	if code != queryExitOK {
+		t.Fatalf("query --repo --view briefing exit=%d stderr=%s", code, localErr.String())
+	}
+	var localRes LocalQueryResult
+	if err := json.Unmarshal(localOut.Bytes(), &localRes); err != nil {
+		t.Fatalf("unmarshal local briefing: %v", err)
+	}
+	if localRes.Briefing == nil || len(localRes.Briefing.IndependentlyQualified) != 0 || len(localRes.Briefing.StaleProof) == 0 || len(localRes.Briefing.AgentReportedDone) == 0 {
+		t.Fatalf("stale proof + claimed done must stay out of independently_qualified: %+v", localRes.Briefing)
+	}
+	if len(localRes.Briefing.ChangedMaterialScope) == 0 || localRes.Revision.SHA != c2 {
+		t.Fatalf("expected HEAD drift vs since-revision c1 in changed_material_scope: %+v", localRes.Briefing)
+	}
+	if afterHash := hashDirTree(t, dir); afterHash != beforeHash {
+		t.Fatalf("briefing CLI query mutated checkout!")
+	}
+
+	// 3. Invalid --since-seq returns exit 2 with zero stdout
+	var badOut, badErr bytes.Buffer
+	if code := runWithWriters([]string{"query", "--fixture", "--view", "briefing", "--since-seq", "notanint"}, &badOut, &badErr); code != queryExitInvalidInput || badOut.Len() != 0 {
+		t.Fatalf("expected exit 2 on bad --since-seq, got %d stdout=%q", code, badOut.String())
+	}
+}

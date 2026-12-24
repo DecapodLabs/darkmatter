@@ -912,6 +912,7 @@ func isSingleRepoObservationRoute(path string) bool {
 		"/api/scene/v1/constellation",
 		"/api/scene/v1/atlas",
 		"/api/scene/v1/reentry-delta", "/api/scene/v1/supervisory",
+		"/api/scene/v1/return-to-work-briefing",
 		"/api/scene/v1/intervention-preview",
 		"/api/codebase/v1/history",
 		"/api/codebase/v1/mesh",
