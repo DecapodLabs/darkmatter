@@ -1,5 +1,10 @@
 # Interfaces
 
+## Observatory Typography, Surface & Tactile Craft Tokens
+
+- **Spatial Workspace & Superstructure CSS contracts (`web/morphogenesis/workspace.css`, `web/morphogenesis/superstructure.css`, `web/standalone.css`):** Exposes `--obsidian-void`, `--brand-blue`, `--brand-blue-hi`, `--brand-blue-soft`, `--brand-blue-border`, `--specular-top`, `--specular-top-strong`, `--recess-shadow`, `--ease-out-expo` (`cubic-bezier(0.23, 1, 0.32, 1)`), and explicit aliases `--border-subtle`, `--text-primary`, `--surface-1` across dark (`#070b13` / `#0d1526` / `#131e34`) and light (`#f8f6f0` / `#fcfbf7`) themes. Enforces `font-synthesis: none`, `text-wrap: balance` on headings, `text-wrap: pretty` on prose/guidance copy, `font-variant-numeric: tabular-nums` + `"tnum" 1` on metrics/SHAs/line numbers/badges/pricing, origin-aware `@keyframes dm-ws-popover-in` / `dm-ws-popover-up` / `dm-ws-drawer-in` / `dm-ws-modal-in`, and `:active { transform: scale(0.97); }` on primary interactive controls.
+- **Classic UI CSS contracts (`web/darkmatter-ui.css`):** Exposes `--dm-obsidian-void`, `--dm-brand-blue`, `--dm-brand-blue-hi`, `--dm-accent`, `--dm-accent-soft`, `--dm-accent-border`, `--dm-focus-ring-soft`, `--dm-specular-top`, `--dm-recess-shadow`, `--dm-ease-out-expo`, and explicit aliases `--border-subtle` / `--dm-muted`. Suppresses decorative `.dm-cockpit-panel-num` (`01`/`02`/`03`) badges while preserving all existing DOM selectors, `data-*` hooks, and accessibility roles.
+
 ## Experiential Motion Core & Unified Copy-Bar Interfaces
 
 - **Motion primitives (`web/morphogenesis/workspace_substrate.js`, re-exported by `web/darkmatter-ui.js` & `globalThis.Darkmatter`):** Exports `EXPERIENTIAL_MOTION_SCHEMA` (`darkmatter.experiential_motion.v1`), `SPRING_PRESETS`, `prefersReducedMotion(win)`, `stepSpring(state, dtSeconds, config)`, `createSpringValue(initialValue, config, env)`, `createSpringGroup(initialValues, config, env)`, `createGlidingPillController(options)`, `installAffectiveSurfaceDelegation(rootEl, options)`, `triggerSpringReveal(el, options)`, and `createKineticPulseController(options)`.
@@ -174,7 +179,7 @@ Inspection frames in `web/morphogenesis/workspace_substrate.js` belong to a repo
 
 ## Codebase Attestation
 
-- Repository signal fingerprint: `2ab67da3145f8fb0ee76f39c50ff424168061d2c4e0ee6f26c0705e9fd0cbd1f`
+- Repository signal fingerprint: `8bc88a8785142481e99bc3ebad7850bc72ac9bddc0863cc72460d7147453d1b0`
 - Significant implementation surfaces: `.github/` (1 files), `README.md/` (1 files), `cmd/` (3 files), `desktop/` (1 files), `go.mod/` (1 files), `go.sum/` (1 files), `internal/` (278 files), `tests/` (2 files), `web/` (75 files)
 - Refreshed from the current codebase by `decapod rpc --op specs.refresh`
 <!-- decapod:codebase-attestation:end -->

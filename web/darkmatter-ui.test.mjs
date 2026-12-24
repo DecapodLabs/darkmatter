@@ -11975,3 +11975,68 @@ test('Machined copy-bar component: syntax tokenization, clipboard copy, execComm
   assert.ok(copybars.some((b) => b.textContent.includes('darkmatter --fixture')));
   handle.unmount();
 });
+
+test('Hallmark x Impeccable x Taste-Skill design craft: optical typography, tabular numerals, Electric Observatory Blue signature, specular bevels, scroll-shadows, and Emil Kowalski tactile motion', () => {
+  const wsCss = fs.readFileSync(new URL('./morphogenesis/workspace.css', import.meta.url), 'utf8');
+  const uiCss = fs.readFileSync(new URL('./darkmatter-ui.css', import.meta.url), 'utf8');
+  const supCss = fs.readFileSync(new URL('./morphogenesis/superstructure.css', import.meta.url), 'utf8');
+  const stCss = fs.readFileSync(new URL('./standalone.css', import.meta.url), 'utf8');
+
+  // 1. Optical typography precision across Spatial Workspace and Classic UI
+  for (const [name, src] of [['workspace.css', wsCss], ['darkmatter-ui.css', uiCss]]) {
+    assert.ok(src.includes('font-synthesis: none;'), `${name} must disable faux bold/italic via font-synthesis: none`);
+    assert.ok(src.includes('text-wrap: balance;'), `${name} must balance headings with text-wrap: balance`);
+    assert.ok(src.includes('text-wrap: pretty;'), `${name} must set prose/guidance copy with text-wrap: pretty`);
+    assert.ok(src.includes('font-variant-numeric: tabular-nums;'), `${name} must enforce tabular-nums alignment`);
+    assert.ok(src.includes('font-feature-settings: "tnum" 1;'), `${name} must explicitly reinforce tnum across metrics/badges/line numbers`);
+    assert.ok(src.includes('cubic-bezier(0.23, 1, 0.32, 1)'), `${name} must use crisp exponential ease-out motion curve`);
+    assert.ok(src.includes('transform: scale(0.97);'), `${name} must apply Emil Kowalski tactile :active scale(0.97) press response`);
+    assert.ok(src.includes('scale(0.96)'), `${name} must use GPU-only origin-aware scale(0.96) popover/modal entry`);
+    assert.ok(src.includes('inset 0 1px 0 rgba('), `${name} must apply 1px specular top-edge glass catchlights`);
+    assert.ok(src.includes('no-repeat local') && src.includes('no-repeat scroll'), `${name} must implement pure-CSS 0Hz scroll-shadow fades`);
+    assert.ok(!src.includes('\u2014'), `${name} must remain free of U+2014 em-dashes`);
+  }
+
+  // 2. Electric Observatory Blue brand signature & cosmic obsidian / archival paper surface hierarchy
+  assert.ok(wsCss.includes('--bg: #070b13;') && wsCss.includes('#0d1526') && wsCss.includes('rgba(19, 30, 52,'), 'workspace.css must layer cosmic slate-blue obsidian surfaces');
+  assert.ok(wsCss.includes('--bg: #f8f6f0;') && wsCss.includes('#fcfbf7'), 'workspace.css must define warm archival light paper surfaces');
+  assert.ok(wsCss.includes('--brand-blue: #38bdf8;') && wsCss.includes('--brand-blue-hi: #60a5fa;'), 'workspace.css dark theme must define Electric Observatory Blue signature tokens');
+  assert.ok(wsCss.includes('--brand-blue: #0284c7;') && wsCss.includes('--accent-text: #0369a1;'), 'workspace.css light theme must define deep sapphire AA tokens');
+  assert.ok(wsCss.includes('.brand-glyph {') && wsCss.includes('transform: rotate(45deg);') && wsCss.includes('var(--brand-blue, #38bdf8)'), '.brand-glyph diamond must harmonize on Electric Observatory Blue');
+  assert.ok(wsCss.includes('--focus-ring: #38bdf8;') && wsCss.includes('--focus-ring: #0369a1;'), 'workspace.css must define dual-theme optical focus rings');
+
+  assert.ok(uiCss.includes('--dm-bg: #070b13;') && uiCss.includes('--dm-surface: #0d1526;') && uiCss.includes('--dm-surface-elevated: #131e34;'), 'darkmatter-ui.css must layer cosmic slate-blue obsidian surfaces');
+  assert.ok(uiCss.includes('--dm-bg: #f8f6f0;') && uiCss.includes('--dm-surface: #fcfbf7;'), 'darkmatter-ui.css must define warm archival light paper surfaces');
+  assert.ok(uiCss.includes('--dm-brand-blue: #38bdf8;') && uiCss.includes('--dm-brand-blue-hi: #60a5fa;'), 'darkmatter-ui.css dark theme must define Electric Observatory Blue tokens');
+  assert.ok(uiCss.includes('--dm-brand-blue: #0284c7;') && uiCss.includes('--dm-focus-ring: #0369a1;'), 'darkmatter-ui.css light theme must define deep sapphire AA tokens');
+  assert.ok(uiCss.includes('.dm-root .dm-cockpit-panel-num {\n  display: none;'), 'darkmatter-ui.css must suppress decorative 01/02/03 cockpit numbering');
+  assert.ok(supCss.includes('--void: #070b13;') && supCss.includes('--brand-blue: #38bdf8;') && supCss.includes('font-synthesis: none;'), 'superstructure.css must stay harmonized with cosmic obsidian and Electric Observatory Blue');
+  assert.ok(stCss.includes('background: #070b13;') && stCss.includes('background: #f8f6f0;'), 'standalone.css must match cosmic obsidian dark and archival paper light roots');
+
+  // 3. Programmatic WCAG AA (>= 4.5:1) contrast check for dark & light ink and semantic status tokens
+  function relLum(hex) {
+    const n = parseInt(hex.slice(1), 16);
+    const [r, g, b] = [(n >> 16) & 255, (n >> 8) & 255, n & 255].map((v) => {
+      const s = v / 255;
+      return s <= 0.03928 ? s / 12.92 : Math.pow((s + 0.055) / 1.055, 2.4);
+    });
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+  }
+  function contrastRatio(a, b) {
+    const l1 = relLum(a);
+    const l2 = relLum(b);
+    return (Math.max(l1, l2) + 0.05) / (Math.min(l1, l2) + 0.05);
+  }
+  for (const bg of ['#070b13', '#0d1526', '#131e34']) {
+    for (const fg of ['#f1f5fb', '#9fb0c9', '#8396b3', '#38bdf8', '#60a5fa', '#4ade80', '#f0b756', '#fb7185']) {
+      assert.ok(contrastRatio(fg, bg) >= 4.5, `dark pair ${fg} on ${bg} must satisfy WCAG AA >= 4.5:1`);
+    }
+  }
+  assert.ok(contrastRatio('#06141a', '#38bdf8') >= 4.5, '--on-accent dark ink on #38bdf8 must satisfy WCAG AA');
+  for (const bg of ['#f8f6f0', '#fcfbf7']) {
+    for (const fg of ['#121a28', '#425066', '#55637a', '#0369a1', '#146c35', '#9a5608', '#be2438']) {
+      assert.ok(contrastRatio(fg, bg) >= 4.5, `light pair ${fg} on ${bg} must satisfy WCAG AA >= 4.5:1`);
+    }
+  }
+  assert.ok(contrastRatio('#ffffff', '#0369a1') >= 4.5, '--on-accent white ink on #0369a1 must satisfy WCAG AA');
+});
