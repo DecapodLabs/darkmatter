@@ -67,12 +67,21 @@
     "golden-key-control-plane-lifecycle": {
       "statement": "DomainCloudKMSPQ enforces non-secret golden-key lifecycle transitions (issue -> verify target via negative-control rejection -> rotate preserving immutable superseded history -> revoke forbidding subsequent rotate), CAS expected_epoch conflicts, idempotent replay and idempotency_conflict, strict Org Admin + AAL2 RBAC isolation, air-gap fail-closed 403 unsupported_in_air_gap, and ZeroSecretGate blocking of private_key, kms_key_ref, kms_arn, signing_secret, and PEM private key blocks on both requests and responses.",
       "falsifier": "Fails if any Go unit or HTTP handler test in internal/controlplane or internal/server fails, or if any golden-key mutation leaks secret material, skips negative-control verification before protected state, permits rotation after revocation, or succeeds under Contributor/Observer/AAL1/air-gap.",
-      "status": "open"
+      "status": "supported",
+      "proof_refs": [
+        "internal/controlplane/golden_key_test.go",
+        "internal/server/golden_key_handlers_test.go"
+      ]
     },
     "golden-key-ui-controls": {
       "statement": "The existing cloud_kms_pq panel inside #drawer-control-plane renders crisp golden-key status badges (never claiming Protected while pending_target_verification), non-secret fingerprint copy and immutable epoch history, role-gated admin Issue/Rotate/Revoke controls sending single authorized POSTs with expected_epoch and idempotency_key, clean AAL2_STEP_UP_REQUIRED handling, zero new top-level navigation tabs, zero private key export/YAML/approval controls, and zero U+2014 em-dashes while passing shared frontend conformance.",
       "falsifier": "Fails if web/darkmatter-ui.test.mjs or web/morphogenesis/workspace_controlplane.test.mjs fails, if shared frontend audit rejects any file, or if any em-dash or forbidden UI control appears.",
-      "status": "open"
+      "status": "supported",
+      "proof_refs": [
+        "web/darkmatter-ui.test.mjs",
+        "web/morphogenesis/shared_release_conformance.test.mjs",
+        "web/morphogenesis/workspace_controlplane.test.mjs"
+      ]
     }
   },
   "checkpoints": [
@@ -96,6 +105,17 @@
         ".decapod/managed/specs/INTERFACES.md",
         ".decapod/managed/specs/OPERATIONS.md",
         ".decapod/managed/specs/SECURITY.md"
+      ]
+    },
+    {
+      "id": "golden-key-verified-claims",
+      "summary": "Mark golden-key control-plane and UI claims supported with proof references and renew lease before final validation",
+      "input_digest": "sha256:5aa0d75456a99d70e816451eaa0bf6de80eb0b9b6a8a309810a02dd361bbc83f",
+      "proof_refs": [
+        "internal/controlplane/golden_key_test.go",
+        "internal/server/golden_key_handlers_test.go",
+        "web/darkmatter-ui.test.mjs",
+        "web/morphogenesis/workspace_controlplane.test.mjs"
       ]
     }
   ],
@@ -187,8 +207,16 @@
       "active_boundaries": [
         "Current claimed task and isolated work branch"
       ],
-      "artifact_hash": "sha256:172fc812f9e9dfd8760390e4f4bcc2bf130c4026fbf26ee69b8d18c82fa3e39c",
+      "artifact_hash": "sha256:67509fb78d1817c1adc9851c6f5a38b29b01971a1f56d4914324456217e9ac91",
       "checks": [
+        {
+          "name": "build",
+          "status": "passed"
+        },
+        {
+          "name": "go-test",
+          "status": "passed"
+        },
         {
           "name": "targeted-go-controlplane-server-race",
           "status": "passed"
@@ -196,9 +224,13 @@
         {
           "name": "targeted-ui-controlplane-shared-conformance",
           "status": "passed"
+        },
+        {
+          "name": "ui-test",
+          "status": "passed"
         }
       ],
-      "current_phase": "implementation",
+      "current_phase": "verification",
       "custody": {
         "events": [
           {
@@ -226,10 +258,17 @@
             "intent_id": "intent:change_01MAKHDYH2GYCC4JF6117YH1Q2",
             "kind": "trajectory_step_recorded",
             "sequence": 5
+          },
+          {
+            "detail": "trajectory:branch_01MAKHDYQEKEDM0XTP1X5DB4WZ",
+            "event_id": "event:6",
+            "intent_id": "intent:change_01MAKHDYH2GYCC4JF6117YH1Q2",
+            "kind": "trajectory_step_recorded",
+            "sequence": 6
           }
         ],
         "knowledge_candidates": [],
-        "next_sequence": 5,
+        "next_sequence": 6,
         "schema_version": "1.1.0",
         "trajectories": {
           "branch_01MAKHDYQEKEDM0XTP1X5DB4WZ": {
@@ -295,6 +334,27 @@
                   "root"
                 ],
                 "sequence": 5,
+                "validation_findings": []
+              },
+              {
+                "action": "verification",
+                "custody_event_id": "event:6",
+                "observations": [
+                  "internal/controlplane/golden_key_test.go",
+                  "internal/server/golden_key_handlers_test.go",
+                  "web/morphogenesis/workspace_controlplane.test.mjs",
+                  "web/morphogenesis/shared_release_conformance.test.mjs",
+                  "web/darkmatter-ui.test.mjs"
+                ],
+                "proof_refs": [
+                  "build",
+                  "go-test",
+                  "ui-test"
+                ],
+                "scope": [
+                  "root"
+                ],
+                "sequence": 6,
                 "validation_findings": []
               }
             ]
