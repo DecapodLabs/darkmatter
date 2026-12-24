@@ -1,7 +1,7 @@
 {
   "schema_version": "1.0.0",
   "baseline": {
-    "accepted_commit": "cfe1a6bc3d027f9648ae39d6996b7956d2722e33",
+    "accepted_commit": "5f1c2b06ceb10be619c24cbb2f98a5facb4d73d2",
     "unresolved": {
       "claim:claim-47-replay": {
         "falsifier": "Fails if any unit/DOM/keyboard test in web/morphogenesis/workspace_trajectory_replay_47.test.mjs, web/morphogenesis/shared_release_conformance.test.mjs, or web/darkmatter-ui.test.mjs fails.",
@@ -59,50 +59,29 @@
     }
   },
   "change": {
-    "id": "change_01MAMPW1GZM41D6B0W4ZRNVQQZ",
-    "base_commit": "cfe1a6bc3d027f9648ae39d6996b7956d2722e33",
+    "id": "change_01MAMRQPW2DG5DP0S78ASH35AR",
+    "base_commit": "5f1c2b06ceb10be619c24cbb2f98a5facb4d73d2",
     "target_base": "origin/main"
-  },
-  "claims": {
-    "clm_135_diagnostics": {
-      "statement": "Repository-scoped source reads across local and hosted paths emit redacted diagnostics with correlation IDs and truthful classification without leaking private existence.",
-      "falsifier": "Any 401/403 hosted source read leaks private repo/path or any 404/422 is misattributed to unconfigured credentials or loops on retry.",
-      "status": "supported",
-      "proof_refs": [
-        "internal/server/source_diagnostics_135_test.go::TestSourceDiagnostics135_LocalAndHostedReplayMatrix"
-      ]
-    },
-    "clm_135_recovery": {
-      "statement": "Pinned source investigation preserves repo/ref/component/line, guards late out-of-order responses with scope tokens, retries only bounded transient errors, and preserves rendered source as stale on recoverable refresh failure.",
-      "falsifier": "A late response restores an old account/repo/revision, a 404/422 loops, or a recoverable refresh failure blanks rendered source.",
-      "status": "supported",
-      "proof_refs": [
-        "web/darkmatter-ui.test.mjs::Darkmatter #135"
-      ]
-    }
   },
   "checkpoints": [
     {
-      "id": "cp_135_source_diagnostics",
-      "summary": "Diagnose repository-scoped 404/422 source reads and recover pinned source investigation (#135)",
-      "input_digest": "sha256:db673d8af93b4ba670ca2a2689b5cf63b2357ce1ad41ab8c73caa57ad6c4e93d",
-      "proof_refs": [
-        "internal/server/source_diagnostics_135_test.go",
-        "web/darkmatter-ui.test.mjs"
-      ]
+      "id": "chk_130_outcome_proof",
+      "summary": "Add 4-column outcome/resource/proof inspection, 6 adverse controls on pinned task, compact per-attempt/aggregate without double-counting, suppressed cost-per-outcome, and 25k O(window) optimization (#130)",
+      "input_digest": "sha256:4cc5989bce43a9b7fd14d3bbeb0ddd88dc8847f36380d6d32b6aae4625a14f26"
     },
     {
-      "id": "cp_135_source_diagnostics_fix",
-      "summary": "Preserve ErrWorkspaceNotFound for non-parent diff while keeping 422 for blob-as-tree (#135)",
-      "input_digest": "sha256:cffd26eafb1cb9adac7de9380c4e8c75585ff546da4233bd346a5043b55f33a2",
-      "proof_refs": [
-        "internal/manifold/source_context_17_18_test.go",
-        "internal/server/source_diagnostics_135_test.go"
-      ]
+      "id": "chk_130_plan_approved",
+      "summary": "Approve governed plan for #130 cross-harness outcome/resource/proof qualification",
+      "input_digest": "sha256:81e27a28b3a878773985174d09c9bd41ad4d14cda99a804cb6355eeffc78cc2a"
+    },
+    {
+      "id": "chk_130_spec_reviews",
+      "summary": "Re-bound canonical spec reviews for #130",
+      "input_digest": "sha256:792c6d0eac47d3032add542970d4a6e9086356f3cacd4d8fe174e3e39b0d5e65"
     }
   ],
   "intents": {
-    "intent:change_01MAMPW1GZM41D6B0W4ZRNVQQZ": {
+    "intent:change_01MAMRQPW2DG5DP0S78ASH35AR": {
       "acceptance_criteria": [],
       "assumptions": [],
       "boundaries": [
@@ -112,14 +91,14 @@
         "root"
       ],
       "created_sequence": 1,
-      "id": "intent:change_01MAMPW1GZM41D6B0W4ZRNVQQZ",
+      "id": "intent:change_01MAMRQPW2DG5DP0S78ASH35AR",
       "instruction_origin": {
         "source_ref": "caller:unverified"
       },
       "out_of_scope": [],
       "proof_requirements": [],
-      "raw_intent": "Diagnose repository-scoped 404/422 source reads and recover pinned source investigation (#135)",
-      "refined_intent": "Diagnose repository-scoped 404/422 source reads and recover pinned source investigation (#135)",
+      "raw_intent": "Implement #130: cross-harness execution inspection without confusing activity with verification",
+      "refined_intent": "Implement #130: cross-harness execution inspection without confusing activity with verification",
       "status": "refined",
       "updated_sequence": 3
     }
@@ -132,7 +111,7 @@
       },
       "deferred_questions": [],
       "human_questions": [],
-      "intent": "Diagnose repository-scoped 404/422 source reads and recover pinned source investigation (#135)",
+      "intent": "Implement #130: cross-harness execution inspection without confusing activity with verification",
       "phases": [],
       "proof_hooks": [
         "decapod validate"
@@ -142,64 +121,64 @@
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/ARCHITECTURE.md",
-          "reason": "Updated #135 architecture spec to reflect 422 on blob-as-tree and 404 on non-parent diff.",
-          "reviewed_code_fingerprint": "569bb019e66c7d51e0d7f73be74f6776b8fdd8a6bbf21da89823b68dc67cc9c8",
-          "reviewed_diff_fingerprint": "9dad56a96567927ed33222aad765011a6c7f4f2a4346471a87880f6f67ce3624",
-          "spec_material_hash": "40cab419e08e9ffe535d618c5577be7594f22e212c7808af092b0882389fbddf"
+          "reason": "Updated #130 architecture with CrossHarnessOutcomeProjection, O(window) 25k optimization, and 4-column UI grid",
+          "reviewed_code_fingerprint": "b5b2ddbdb34f55095b14dc11a7e42a6482e4c029d951722d0c21dacc2c65116d",
+          "reviewed_diff_fingerprint": "4304e301ea6b178d7bb5c739e6fbd959a0816cf8b56f0e4c86b86952fc51801f",
+          "spec_material_hash": "ad44e30e798e0be134f64ba9f962e1aa28e087fdad712748ff9cce46a9ffc695"
         },
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/INTERFACES.md",
-          "reason": "Confirmed #135 interface contract against updated tests.",
-          "reviewed_code_fingerprint": "569bb019e66c7d51e0d7f73be74f6776b8fdd8a6bbf21da89823b68dc67cc9c8",
-          "reviewed_diff_fingerprint": "9dad56a96567927ed33222aad765011a6c7f4f2a4346471a87880f6f67ce3624",
-          "spec_material_hash": "25b986ccb1f80f89b3992d85e9cbfcf371d24ec9b1851029a04068b8e954b01f"
+          "reason": "Updated #130 HTTP/UI contracts with outcome_projection, cost_class, attempts/aggregate, cost_per_outcome suppression, and data-ch-col hooks",
+          "reviewed_code_fingerprint": "b5b2ddbdb34f55095b14dc11a7e42a6482e4c029d951722d0c21dacc2c65116d",
+          "reviewed_diff_fingerprint": "4304e301ea6b178d7bb5c739e6fbd959a0816cf8b56f0e4c86b86952fc51801f",
+          "spec_material_hash": "af2caa1f0f73769476dbdf077102c8673932338730eba8d6e44aad47dfbc6241"
         },
         {
           "disposition": "unchanged_with_reason",
           "path": ".decapod/managed/specs/OPERATIONS.md",
-          "reason": "No deployment topology or operational runbook changes required for #135.",
-          "reviewed_code_fingerprint": "569bb019e66c7d51e0d7f73be74f6776b8fdd8a6bbf21da89823b68dc67cc9c8",
-          "reviewed_diff_fingerprint": "9dad56a96567927ed33222aad765011a6c7f4f2a4346471a87880f6f67ce3624",
+          "reason": "No runtime deployment or operational topology changes in #130",
+          "reviewed_code_fingerprint": "b5b2ddbdb34f55095b14dc11a7e42a6482e4c029d951722d0c21dacc2c65116d",
+          "reviewed_diff_fingerprint": "4304e301ea6b178d7bb5c739e6fbd959a0816cf8b56f0e4c86b86952fc51801f",
           "spec_material_hash": "df81dae655d19662bc02b6dc04109dd80dd7d1f8f55b3f0601e3bd620c52a093"
         },
         {
           "disposition": "unchanged_with_reason",
           "path": ".decapod/managed/specs/SECURITY.md",
-          "reason": "Hosted 401/403 existence redaction upholds existing zero-leakage security model.",
-          "reviewed_code_fingerprint": "569bb019e66c7d51e0d7f73be74f6776b8fdd8a6bbf21da89823b68dc67cc9c8",
-          "reviewed_diff_fingerprint": "9dad56a96567927ed33222aad765011a6c7f4f2a4346471a87880f6f67ce3624",
+          "reason": "Existing read-only, ZeroSecretGate, and RemoteViewAuthorizer boundaries preserved without weakening",
+          "reviewed_code_fingerprint": "b5b2ddbdb34f55095b14dc11a7e42a6482e4c029d951722d0c21dacc2c65116d",
+          "reviewed_diff_fingerprint": "4304e301ea6b178d7bb5c739e6fbd959a0816cf8b56f0e4c86b86952fc51801f",
           "spec_material_hash": "3f91528eba11494eb37696b9be10b123622056bf688d08335a5b2f007785ccf0"
         }
       ],
       "state": "APPROVED",
       "stop_conditions": [],
-      "title": "Diagnose repository-scoped 404/422 source reads and recover pinned source investigation (#135)",
+      "title": "Implement #130: cross-harness execution inspection without confusing activity with verification",
       "todo_ids": [
-        "code_01mamprthz0ps39v"
+        "feat_01mamrnmmvh2mdza"
       ],
       "unknowns": [],
       "unresolved_contradictions": [],
-      "updated_at": "1798140368Z"
+      "updated_at": "1798141510Z"
     },
     "trajectory": {
       "active_boundaries": [
         "Current claimed task and isolated work branch"
       ],
-      "artifact_hash": "sha256:3ccfeff0d0f05045ffa1cece38552232a964f8153dffba6336c11cf01b5e4684",
+      "artifact_hash": "sha256:cbb2c2b942887a89a50ee4cecb80e3d4434b355759444bfc754be9706074da21",
       "checks": [],
       "current_phase": "intent",
       "custody": {
         "events": [
           {
             "event_id": "event:2",
-            "intent_id": "intent:change_01MAMPW1GZM41D6B0W4ZRNVQQZ",
+            "intent_id": "intent:change_01MAMRQPW2DG5DP0S78ASH35AR",
             "kind": "created",
             "sequence": 2
           },
           {
             "event_id": "event:3",
-            "intent_id": "intent:change_01MAMPW1GZM41D6B0W4ZRNVQQZ",
+            "intent_id": "intent:change_01MAMRQPW2DG5DP0S78ASH35AR",
             "kind": "refined",
             "sequence": 3
           }
@@ -213,7 +192,7 @@
       "destination": "pull request",
       "evidence": [],
       "inspected_files": [],
-      "intent_id": "intent:change_01MAMPW1GZM41D6B0W4ZRNVQQZ",
+      "intent_id": "intent:change_01MAMRQPW2DG5DP0S78ASH35AR",
       "modified_files": [],
       "next_transitions": [
         "Refine plan and declare falsifiable checks"
@@ -221,10 +200,10 @@
       "repo_scope": [
         "root"
       ],
-      "run_id": "branch_01MAMPW1N8DWN8QM4PXM8DP396",
+      "run_id": "branch_01MAMRQQ29BZWZZMZ89XNR6388",
       "schema_version": "1.1.0",
       "shortcut_risk_signals": [],
-      "task_id": "code_01mamprthz0ps39v",
+      "task_id": "feat_01mamrnmmvh2mdza",
       "tool_calls": [],
       "unresolved_assumptions": []
     }

@@ -7127,6 +7127,25 @@
   border-left: 2px solid var(--dm-emerald);
 }
 
+.dm-ch-outcome-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+  padding: 10px 20px;
+  border-bottom: 1px solid var(--dm-border);
+  background: var(--dm-bg);
+}
+
+.dm-ch-outcome-col {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 9px 11px;
+  border-radius: 6px;
+  border: 1px solid var(--dm-border);
+  background: var(--dm-surface);
+}
+
 .dm-ch-gap-note {
   font-family: var(--dm-font-mono);
   font-size: 11px;
@@ -7163,7 +7182,8 @@
 }
 
 @media (max-width: 900px) {
-  .dm-ch-boundary-grid {
+  .dm-ch-boundary-grid,
+  .dm-ch-outcome-grid {
     grid-template-columns: 1fr;
   }
 }

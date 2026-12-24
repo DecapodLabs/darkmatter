@@ -211,6 +211,108 @@ type CrossHarnessVerificationBoundary struct {
 	Explanation                   string                 `json:"explanation"`
 }
 
+type CrossHarnessUnrelatedReceipt struct {
+	ProofID         string `json:"proof_id"`
+	TargetRef       string `json:"target_ref,omitempty"`
+	CandidateSHA    string `json:"candidate_sha,omitempty"`
+	Status          string `json:"status"`
+	ExclusionReason string `json:"exclusion_reason"`
+	Provenance      string `json:"provenance"`
+}
+
+type CrossHarnessLateCorrection struct {
+	RefID      string `json:"ref_id"`
+	Source     string `json:"source"`
+	Summary    string `json:"summary"`
+	RecordedAt string `json:"recorded_at,omitempty"`
+	Effect     string `json:"effect"`
+}
+
+type CrossHarnessAttemptSummary struct {
+	Attempt          int                     `json:"attempt"`
+	State            string                  `json:"state"`
+	SpanCount        int                     `json:"span_count"`
+	DurationMs       CrossHarnessIntMetric   `json:"duration_ms"`
+	InputTokens      CrossHarnessIntMetric   `json:"input_tokens"`
+	OutputTokens     CrossHarnessIntMetric   `json:"output_tokens"`
+	CacheReadTokens  CrossHarnessIntMetric   `json:"cache_read_tokens"`
+	CacheWriteTokens CrossHarnessIntMetric   `json:"cache_write_tokens"`
+	CostUSD          CrossHarnessFloatMetric `json:"cost_usd"`
+	QualifiedOutcome bool                    `json:"qualified_outcome"`
+}
+
+type CrossHarnessAggregateUsage struct {
+	TotalAttempts           int  `json:"total_attempts"`
+	FailedAttempts          int  `json:"failed_attempts"`
+	RetryCount              int  `json:"retry_count"`
+	DeduplicatedSpans       int  `json:"deduplicated_spans"`
+	DoubleCountingPrevented bool `json:"double_counting_prevented"`
+}
+
+type CrossHarnessCostPerOutcome struct {
+	Value             *float64 `json:"value"`
+	Unit              string   `json:"unit"`
+	Status            string   `json:"status"`
+	Denominator       int      `json:"denominator"`
+	DenominatorStatus string   `json:"denominator_status"`
+	DisplayAllowed    bool     `json:"display_allowed"`
+	SuppressionReason string   `json:"suppression_reason,omitempty"`
+}
+
+type CrossHarnessWorkProjection struct {
+	RequestedState         string                       `json:"requested_state"`
+	AcceptedState          string                       `json:"accepted_state"`
+	ObservedActivityState  string                       `json:"observed_activity_state"`
+	AttemptState           string                       `json:"attempt_state"`
+	CompactionObserved     bool                         `json:"compaction_observed"`
+	StalledObserved        bool                         `json:"stalled_observed"`
+	LateCorrectionObserved bool                         `json:"late_correction_observed"`
+	LateCorrections        []CrossHarnessLateCorrection `json:"late_corrections"`
+	AuthorityNote          string                       `json:"authority_note"`
+}
+
+type CrossHarnessResourceProjection struct {
+	ElapsedMs        CrossHarnessIntMetric        `json:"elapsed_ms"`
+	InputTokens      CrossHarnessIntMetric        `json:"input_tokens"`
+	OutputTokens     CrossHarnessIntMetric        `json:"output_tokens"`
+	CacheReadTokens  CrossHarnessIntMetric        `json:"cache_read_tokens"`
+	CacheWriteTokens CrossHarnessIntMetric        `json:"cache_write_tokens"`
+	CostUSD          CrossHarnessFloatMetric      `json:"cost_usd"`
+	CostClass        string                       `json:"cost_class"`
+	CostDisclosure   string                       `json:"cost_disclosure"`
+	Attempts         []CrossHarnessAttemptSummary `json:"attempts"`
+	Aggregate        CrossHarnessAggregateUsage   `json:"aggregate"`
+	CostPerOutcome   CrossHarnessCostPerOutcome   `json:"cost_per_outcome"`
+}
+
+type CrossHarnessCompletionProjection struct {
+	Status               string                         `json:"status"`
+	Qualified            bool                           `json:"qualified"`
+	EligibleCandidateSHA string                         `json:"eligible_candidate_sha,omitempty"`
+	ExactRevisionBound   bool                           `json:"exact_revision_bound"`
+	UnrunChecks          []CrossHarnessCheckRef         `json:"unrun_checks"`
+	UnresolvedPredicates []CrossHarnessCheckRef         `json:"unresolved_predicates"`
+	UnrelatedReceipts    []CrossHarnessUnrelatedReceipt `json:"unrelated_receipts"`
+	VerifiedProofs       []CrossHarnessProofRef         `json:"verified_proofs"`
+	LateCorrections      []CrossHarnessLateCorrection   `json:"late_corrections"`
+	Explanation          string                         `json:"explanation"`
+}
+
+type CrossHarnessPublishedProjection struct {
+	Status       string `json:"status"`
+	Published    bool   `json:"published"`
+	PublishedRef string `json:"published_ref,omitempty"`
+	CandidateSHA string `json:"candidate_sha,omitempty"`
+	Explanation  string `json:"explanation"`
+}
+
+type CrossHarnessOutcomeProjection struct {
+	RequestedAcceptedObservedWork    CrossHarnessWorkProjection       `json:"requested_accepted_observed_work"`
+	ActualResourceConsumption        CrossHarnessResourceProjection   `json:"actual_resource_consumption"`
+	IndependentlyQualifiedCompletion CrossHarnessCompletionProjection `json:"independently_qualified_completion"`
+	PublishedOutcome                 CrossHarnessPublishedProjection  `json:"published_outcome"`
+}
+
 type CrossHarnessSpanWindow struct {
 	Offset                 int  `json:"offset"`
 	Limit                  int  `json:"limit"`
@@ -273,6 +375,7 @@ type CrossHarnessSession struct {
 	UpdatedAt         string                           `json:"updated_at,omitempty"`
 	Usage             CrossHarnessUsageSummary         `json:"usage"`
 	Verification      CrossHarnessVerificationBoundary `json:"verification"`
+	OutcomeProjection CrossHarnessOutcomeProjection    `json:"outcome_projection"`
 	SourceGaps        []CrossHarnessGap                `json:"source_gaps"`
 	SpanTotal         int                              `json:"span_total"`
 	DeduplicatedSpans int                              `json:"deduplicated_spans"`
@@ -819,6 +922,21 @@ func normalizeCostBasis(raw string) string {
 	}
 }
 
+func normalizeCostClass(basis string) string {
+	switch normalizeCostBasis(basis) {
+	case "included_subscription":
+		return "included_subscription"
+	case "local_compute":
+		return "local"
+	case "metered_api":
+		return "metered_api"
+	case "list_equivalent_estimate":
+		return "list_equivalent_estimate"
+	default:
+		return "unknown"
+	}
+}
+
 func defaultCostDisclosure(basis string) string {
 	switch basis {
 	case "included_subscription":
@@ -968,6 +1086,11 @@ func projectCrossHarnessSession(
 	verifiedProofByID := map[string]snapshot.Proof{}
 	verifiedProofs := []CrossHarnessProofRef{}
 	unresolvedChecks := []CrossHarnessCheckRef{}
+	unrunChecks := []CrossHarnessCheckRef{}
+	unrelatedReceipts := []CrossHarnessUnrelatedReceipt{}
+	lateCorrections := []CrossHarnessLateCorrection{}
+	publishedRef := ""
+	publishedCandSHA := ""
 	authGaps := []CrossHarnessGap{}
 	snapLive := strings.ToLower(strings.TrimSpace(snap.Source.Freshness)) == "live" || strings.ToLower(strings.TrimSpace(snap.Source.Freshness)) == "fixture"
 
@@ -975,14 +1098,97 @@ func projectCrossHarnessSession(
 		if p.IsNonProofRecord() {
 			continue
 		}
-		if taskID != "" && strings.TrimSpace(p.TargetRef) != "" && strings.TrimSpace(p.TargetRef) != taskID {
-			continue
-		}
+		targetRef := strings.TrimSpace(p.TargetRef)
 		st := strings.ToLower(strings.TrimSpace(p.Status))
+		kindLow := strings.ToLower(strings.TrimSpace(p.Kind))
 		app := strings.ToLower(strings.TrimSpace(p.Applicability))
 		candApp := strings.ToLower(strings.TrimSpace(p.CandidateApplicability))
 		cand := strings.TrimSpace(p.CandidateSHA)
-		candMatches := eligibleSHA == "" || cand == "" || strings.EqualFold(cand, eligibleSHA)
+
+		if taskID != "" && targetRef != "" && targetRef != taskID {
+			unrelatedReceipts = append(unrelatedReceipts, CrossHarnessUnrelatedReceipt{
+				ProofID:         p.ID,
+				TargetRef:       targetRef,
+				CandidateSHA:    cand,
+				Status:          nonEmptyOr(st, "unknown"),
+				ExclusionReason: "wrong_scope",
+				Provenance:      "decapod.proof:" + p.ID,
+			})
+			continue
+		}
+
+		// Late correction / retraction record
+		if st == "retracted" || st == "superseded" || st == "late_correction" || app == "late_correction" || kindLow == "late_correction" {
+			lateCorrections = append(lateCorrections, CrossHarnessLateCorrection{
+				RefID:      p.ID,
+				Source:     "decapod.proof:" + p.ID,
+				Summary:    fmt.Sprintf("Late correction on %s (%s)", nonEmptyOr(p.Kind, p.ID), nonEmptyOr(st, app)),
+				RecordedAt: strings.TrimSpace(p.RecordedAt),
+				Effect:     nonEmptyOr(st, "corrected"),
+			})
+			if st == "retracted" || st == "superseded" {
+				unresolvedChecks = append(unresolvedChecks, CrossHarnessCheckRef{
+					CheckID:      p.ID,
+					Label:        nonEmptyOr(p.Kind, p.ID),
+					Status:       st,
+					CandidateSHA: cand,
+					Provenance:   "decapod.proof:" + p.ID,
+				})
+				continue
+			}
+		}
+
+		// Wrong candidate revision receipt: never satisfies pinned candidate!
+		if eligibleSHA != "" && cand != "" && !strings.EqualFold(cand, eligibleSHA) {
+			unrelatedReceipts = append(unrelatedReceipts, CrossHarnessUnrelatedReceipt{
+				ProofID:         p.ID,
+				TargetRef:       targetRef,
+				CandidateSHA:    cand,
+				Status:          nonEmptyOr(st, "unknown"),
+				ExclusionReason: "wrong_revision",
+				Provenance:      "decapod.proof:" + p.ID,
+			})
+			continue
+		}
+
+		// Missing revision binding on a pinned candidate: never satisfies exact candidate!
+		if eligibleSHA != "" && cand == "" && (st == "verified" || st == "pass" || st == "passed" || st == "ok" || st == "published") {
+			unrelatedReceipts = append(unrelatedReceipts, CrossHarnessUnrelatedReceipt{
+				ProofID:         p.ID,
+				TargetRef:       targetRef,
+				CandidateSHA:    "",
+				Status:          nonEmptyOr(st, "unknown"),
+				ExclusionReason: "missing_revision_binding",
+				Provenance:      "decapod.proof:" + p.ID,
+			})
+			continue
+		}
+
+		// Unrun check: explicitly surface as no_checks_run / unknown (never pass!).
+		if st == "not_run" || st == "unrun" || st == "no_checks_run" || st == "unknown" || app == "not_run" {
+			chk := CrossHarnessCheckRef{
+				CheckID:      p.ID,
+				Label:        nonEmptyOr(p.Kind, p.ID),
+				Status:       "no_checks_run",
+				CandidateSHA: cand,
+				Provenance:   "decapod.proof:" + p.ID,
+			}
+			unrunChecks = append(unrunChecks, chk)
+			unresolvedChecks = append(unresolvedChecks, chk)
+			continue
+		}
+
+		candMatches := eligibleSHA == "" || (cand != "" && strings.EqualFold(cand, eligibleSHA))
+		isPublishedRec := (kindLow == "published" || kindLow == "publication" || kindLow == "merge" || st == "published") &&
+			snapLive && !p.Revoked && candMatches &&
+			candApp != "stale" && candApp != "historical_stale_head" && candApp != "wrong_candidate" &&
+			app != "stale" && app != "historical_stale_head" && app != "custody_retired" && app != "wrong_candidate" && !strings.HasPrefix(app, "mismatched_")
+		if isPublishedRec {
+			publishedRef = p.ID
+			publishedCandSHA = cand
+			continue
+		}
+
 		isCurrentValid := snapLive &&
 			!p.Revoked &&
 			(st == "verified" || st == "pass" || st == "passed" || st == "ok") &&
@@ -1008,11 +1214,14 @@ func projectCrossHarnessSession(
 			})
 		}
 	}
+	var matchedTask *snapshot.Task
 	if taskID != "" {
-		for _, t := range snap.Tasks {
+		for i := range snap.Tasks {
+			t := &snap.Tasks[i]
 			if t.ID != taskID {
 				continue
 			}
+			matchedTask = t
 			if t.VerificationState != "verified" && len(verifiedProofs) == 0 {
 				unresolvedChecks = append(unresolvedChecks, CrossHarnessCheckRef{
 					CheckID:      "task:" + t.ID + ":verification",
@@ -1114,12 +1323,62 @@ func projectCrossHarnessSession(
 		}
 	}
 
-	// Build normalized span slice and sort chronologically while flagging late arrivals.
-	allSpans := make([]CrossHarnessSpan, 0, len(orderedIDs))
+	// Build normalized span slice (windowed for O(window) formatting/regex work on 25k+ spans).
+	totalSpans := len(orderedIDs)
+	start := offset
+	if start > totalSpans {
+		start = totalSpans
+	}
+	end := start + limit
+	if end > totalSpans {
+		end = totalSpans
+	}
+	windowSpans := make([]CrossHarnessSpan, 0, end-start)
+	sessionBaseRef := buildRedactedStableRef(nonEmptyOr(repoID, defaultRepoID), sessionID, obsRev, "")
 	var maxPrevTS time.Time
 	hasRetries := false
 	hasWaiting := false
 	hasActive := false
+	hasCompaction := false
+	hasStalled := false
+	hasGreenCommand := false
+	retryCount := 0
+
+	type attemptAcc struct {
+		attempt         int
+		spanCount       int
+		hasFailed       bool
+		hasRetry        bool
+		hasActive       bool
+		hasCompleted    bool
+		durSum          int64
+		durCnt          int
+		durEst          bool
+		inTokSum        int64
+		inTokCnt        int
+		outTokSum       int64
+		outTokCnt       int
+		cacheReadSum    int64
+		cacheReadCnt    int
+		cacheWriteSum   int64
+		cacheWriteCnt   int
+		tokEst          bool
+		costSum         float64
+		costCnt         int
+		costEst         bool
+		qualifiedVerify bool
+	}
+	attemptMap := map[int]*attemptAcc{}
+	attemptOrder := []int{}
+	getAttemptAcc := func(att int) *attemptAcc {
+		if a, ok := attemptMap[att]; ok {
+			return a
+		}
+		a := &attemptAcc{attempt: att}
+		attemptMap[att] = a
+		attemptOrder = append(attemptOrder, att)
+		return a
+	}
 
 	// Metric accumulators: leaf-only token/cost summation avoids double-counting parent rollups.
 	var (
@@ -1137,7 +1396,8 @@ func projectCrossHarnessSession(
 	)
 
 	sessionCostBasis := normalizeCostBasis(raw.CostBasis)
-	for _, sid := range orderedIDs {
+	for spanIdx, sid := range orderedIDs {
+		inWindow := spanIdx >= start && spanIdx < end
 		acc := seenSpans[sid]
 		sp := acc.raw
 		depth := resolveDepth(sid)
@@ -1149,10 +1409,6 @@ func projectCrossHarnessSession(
 		if strings.TrimSpace(sp.HiddenReasoning) != "" {
 			secretsRedacted++
 		}
-		cleanTitle, titleRedacted := scrubCrossHarnessText(nonEmptyOr(sp.Title, kind+" "+sid))
-		secretsRedacted += titleRedacted
-		cleanTool, toolRedacted := scrubCrossHarnessText(sp.ToolName)
-		secretsRedacted += toolRedacted
 
 		late := sp.LateArrival
 		if t, err := time.Parse(time.RFC3339Nano, strings.TrimSpace(sp.StartedAt)); err == nil {
@@ -1162,8 +1418,28 @@ func projectCrossHarnessSession(
 				maxPrevTS = t
 			}
 		}
+		cleanTitle := ""
+		cleanTool := ""
+		if inWindow || late {
+			var titleRedacted, toolRedacted int
+			cleanTitle, titleRedacted = scrubCrossHarnessText(nonEmptyOr(sp.Title, kind+" "+sid))
+			secretsRedacted += titleRedacted
+			if inWindow {
+				cleanTool, toolRedacted = scrubCrossHarnessText(sp.ToolName)
+				secretsRedacted += toolRedacted
+			}
+		}
 		if late && len(lateIDs) < maxCrossHarnessGapSpanIDs {
 			lateIDs = append(lateIDs, sid)
+		}
+		if late {
+			lateCorrections = append(lateCorrections, CrossHarnessLateCorrection{
+				RefID:      sid,
+				Source:     nonEmptyOr(sp.Provenance, adapterID),
+				Summary:    cleanTitle,
+				RecordedAt: strings.TrimSpace(sp.StartedAt),
+				Effect:     "late_span_observed",
+			})
 		}
 
 		durQual := normalizeMetricQuality(sp.DurationQuality, sp.DurationMs != nil, sessionStale)
@@ -1272,12 +1548,88 @@ func projectCrossHarnessSession(
 		}
 		if kind == "retry" || st == "retry" {
 			hasRetries = true
+			retryCount++
 		}
 		if kind == "waiting" || st == "waiting" {
 			hasWaiting = true
 		}
+		if kind == "context_compaction" {
+			hasCompaction = true
+		}
+		if st == "stalled" || st == "blocked" {
+			hasStalled = true
+		}
 		if st == "running" || st == "active" {
 			hasActive = true
+		}
+		if (kind == "tool_call" || kind == "model_call" || kind == "child_run") && (st == "ok" || st == "pass" || st == "passed" || st == "completed") {
+			hasGreenCommand = true
+		}
+
+		// Accumulate compact per-attempt usage without double-counting parent rollups or duplicates.
+		attNum := sp.Attempt
+		if attNum <= 0 {
+			attNum = 1
+		}
+		aAcc := getAttemptAcc(attNum)
+		aAcc.spanCount++
+		switch st {
+		case "fail", "failed", "error":
+			aAcc.hasFailed = true
+		case "retry":
+			aAcc.hasRetry = true
+		case "running", "active":
+			aAcc.hasActive = true
+		case "ok", "pass", "passed", "completed":
+			aAcc.hasCompleted = true
+		}
+		if kind == "retry" {
+			aAcc.hasRetry = true
+		}
+		if verifiedSpan {
+			aAcc.qualifiedVerify = true
+		}
+		if countDur && durVal != nil {
+			aAcc.durSum += *durVal
+			aAcc.durCnt++
+			if durQual == "estimated" {
+				aAcc.durEst = true
+			}
+		}
+		if countTok {
+			if inVal != nil {
+				aAcc.inTokSum += *inVal
+				aAcc.inTokCnt++
+				if inQual == "estimated" {
+					aAcc.tokEst = true
+				}
+			}
+			if outVal != nil {
+				aAcc.outTokSum += *outVal
+				aAcc.outTokCnt++
+				if outQual == "estimated" {
+					aAcc.tokEst = true
+				}
+			}
+			if crVal != nil {
+				aAcc.cacheReadSum += *crVal
+				aAcc.cacheReadCnt++
+			}
+			if cwVal != nil {
+				aAcc.cacheWriteSum += *cwVal
+				aAcc.cacheWriteCnt++
+			}
+		}
+		if countCost && costVal != nil {
+			aAcc.costSum += *costVal
+			aAcc.costCnt++
+			if costQual == "estimated" || spCostBasis == "list_equivalent_estimate" {
+				aAcc.costEst = true
+			}
+		}
+
+		if !inWindow {
+			continue
 		}
 
 		parentOut := strings.TrimSpace(sp.ParentSpanID)
@@ -1285,7 +1637,7 @@ func projectCrossHarnessSession(
 			parentOut = ""
 		}
 
-		allSpans = append(allSpans, CrossHarnessSpan{
+		windowSpans = append(windowSpans, CrossHarnessSpan{
 			SpanID:       sid,
 			ParentSpanID: parentOut,
 			Kind:         kind,
@@ -1351,7 +1703,7 @@ func projectCrossHarnessSession(
 			IndependentlyVerified: verifiedSpan,
 			ActivityOnly:          !verifiedSpan,
 			ProofRef:              strings.TrimSpace(sp.ProofRef),
-			StableRef:             buildRedactedStableRef(nonEmptyOr(repoID, defaultRepoID), sessionID, obsRev, sid),
+			StableRef:             sessionBaseRef + "#" + sanitizeStableRefSegment(sid, "span"),
 		})
 	}
 
@@ -1402,7 +1754,7 @@ func projectCrossHarnessSession(
 		return CrossHarnessIntMetric{Value: &v, Unit: unit, Status: st, Denominator: denom, Provenance: prov}
 	}
 
-	durMetric := CrossHarnessIntMetric{Value: nil, Unit: "ms", Status: "unknown", Denominator: fmt.Sprintf("0/%d spans", len(allSpans)), Provenance: "not_observed"}
+	durMetric := CrossHarnessIntMetric{Value: nil, Unit: "ms", Status: "unknown", Denominator: fmt.Sprintf("0/%d spans", totalSpans), Provenance: "not_observed"}
 	if durObservedCnt > 0 && durEstimatedCnt == 0 {
 		v := durObservedSum
 		st := "observed"
@@ -1433,16 +1785,20 @@ func projectCrossHarnessSession(
 
 	// Strictly separate execution activity status from Decapod verification authority!
 	activityStatus := "spans_completed"
-	if len(allSpans) == 0 {
+	if totalSpans == 0 {
 		activityStatus = "no_activity_observed"
 	} else if sessionStale {
 		activityStatus = "stale_observation"
+	} else if hasStalled {
+		activityStatus = "stalled"
 	} else if hasActive {
 		activityStatus = "active"
 	} else if hasWaiting {
 		activityStatus = "waiting"
 	} else if hasRetries {
 		activityStatus = "retries_observed"
+	} else if hasCompaction {
+		activityStatus = "compaction_observed"
 	}
 
 	verStatus := "unverified_activity_only"
@@ -1474,15 +1830,22 @@ func projectCrossHarnessSession(
 		explanation = "Decapod ledger is not live; verification cannot be claimed from cached or external activity."
 	} else if len(unresolvedChecks) > 0 {
 		hasFailed := false
+		hasOtherNonUnrun := false
 		for _, chk := range unresolvedChecks {
 			if chk.Status == "fail" || chk.Status == "failed" || chk.Status == "error" {
 				hasFailed = true
 				break
 			}
+			if chk.Status != "no_checks_run" && !strings.HasPrefix(chk.CheckID, "task:") {
+				hasOtherNonUnrun = true
+			}
 		}
 		if hasFailed {
 			verStatus = "failed_checks"
 			explanation = "One or more required Decapod verification checks failed for the candidate; green execution spans do not override failed checks."
+		} else if len(unrunChecks) > 0 && !hasOtherNonUnrun {
+			verStatus = "no_checks_run"
+			explanation = "Required Decapod verification checks have not been run; unrun checks remain unknown and never pass."
 		} else {
 			verStatus = "unresolved_checks"
 			explanation = "Decapod verification checks remain unresolved for the exact eligible candidate; execution activity is not completion."
@@ -1504,21 +1867,178 @@ func projectCrossHarnessSession(
 		})
 	}
 
-	// Apply bounded window slice (supports 25,000+ active events cleanly).
-	totalSpans := len(allSpans)
-	start := offset
-	if start > totalSpans {
-		start = totalSpans
+	// Build 4-column Outcome, Resource & Proof Projection.
+	sort.Ints(attemptOrder)
+	attempts := make([]CrossHarnessAttemptSummary, 0, len(attemptOrder))
+	failedAttempts := 0
+	latestAttemptState := "unknown"
+	for _, attNum := range attemptOrder {
+		a := attemptMap[attNum]
+		aState := "unknown"
+		if a.hasFailed {
+			aState = "failed"
+			failedAttempts++
+		} else if a.hasActive {
+			aState = "active"
+		} else if a.hasRetry {
+			aState = "retry"
+		} else if a.hasCompleted {
+			aState = "completed"
+		}
+		latestAttemptState = aState
+		aCostMetric := CrossHarnessFloatMetric{Value: nil, Unit: "usd", Status: "unknown", Denominator: sessionCostBasis, Provenance: "not_observed"}
+		if a.costCnt > 0 {
+			cv := float64(int64(a.costSum*100000+0.5)) / 100000.0
+			cst := "observed"
+			if sessionStale {
+				cst = "stale"
+			} else if a.costEst || sessionCostBasis == "list_equivalent_estimate" {
+				cst = "estimated"
+			}
+			aCostMetric = CrossHarnessFloatMetric{Value: &cv, Unit: "usd", Status: cst, Denominator: fmt.Sprintf("attempt %d (%s)", attNum, sessionCostBasis), Provenance: adapterID}
+		}
+		attempts = append(attempts, CrossHarnessAttemptSummary{
+			Attempt:          attNum,
+			State:            aState,
+			SpanCount:        a.spanCount,
+			DurationMs:       mkIntMetric(a.durSum, a.durCnt, a.durEst, "ms", fmt.Sprintf("attempt %d", attNum), adapterID),
+			InputTokens:      mkIntMetric(a.inTokSum, a.inTokCnt, a.tokEst, "tokens", fmt.Sprintf("attempt %d", attNum), adapterID),
+			OutputTokens:     mkIntMetric(a.outTokSum, a.outTokCnt, a.tokEst, "tokens", fmt.Sprintf("attempt %d", attNum), adapterID),
+			CacheReadTokens:  mkIntMetric(a.cacheReadSum, a.cacheReadCnt, a.tokEst, "tokens", fmt.Sprintf("attempt %d", attNum), adapterID),
+			CacheWriteTokens: mkIntMetric(a.cacheWriteSum, a.cacheWriteCnt, a.tokEst, "tokens", fmt.Sprintf("attempt %d", attNum), adapterID),
+			CostUSD:          aCostMetric,
+			QualifiedOutcome: exactVerified && a.qualifiedVerify && !a.hasFailed,
+		})
 	}
-	end := start + limit
-	if end > totalSpans {
-		end = totalSpans
+
+	costClass := normalizeCostClass(sessionCostBasis)
+	qualifiedOutcomeCount := 0
+	if exactVerified {
+		qualifiedOutcomeCount = 1
 	}
-	windowSpans := allSpans[start:end]
+	costPerOutcome := CrossHarnessCostPerOutcome{
+		Value:             nil,
+		Unit:              "usd_per_outcome",
+		Status:            "unknown",
+		Denominator:       qualifiedOutcomeCount,
+		DenominatorStatus: "unknown",
+		DisplayAllowed:    false,
+	}
+	switch {
+	case qualifiedOutcomeCount == 0:
+		costPerOutcome.SuppressionReason = "Denominator is unknown/zero: no independently qualified outcome exists for this candidate."
+	case costMetric.Value == nil || costMetric.Status == "unknown":
+		costPerOutcome.DenominatorStatus = "observed"
+		costPerOutcome.SuppressionReason = "Resource cost is unknown; unknown cost is never coerced to zero."
+	case costClass == "included_subscription" || costClass == "local" || costClass == "unknown":
+		costPerOutcome.DenominatorStatus = "observed"
+		costPerOutcome.SuppressionReason = fmt.Sprintf("Cost class %q does not represent metered per-outcome spend.", costClass)
+	default:
+		v := float64(int64((*costMetric.Value/float64(qualifiedOutcomeCount))*100000+0.5)) / 100000.0
+		costPerOutcome.Value = &v
+		costPerOutcome.Status = costMetric.Status
+		costPerOutcome.DenominatorStatus = "observed"
+		costPerOutcome.DisplayAllowed = true
+	}
+
+	requestedState := "untracked_external"
+	acceptedState := "unaccepted"
+	if matchedTask != nil {
+		requestedState = nonEmptyOr(strings.ToLower(strings.TrimSpace(matchedTask.Status)), "requested")
+		acceptedState = "accepted"
+	} else if taskID != "" && bindingState != "unbound_external" {
+		requestedState = "requested"
+		acceptedState = "unknown"
+	}
+
+	completionStatus := verStatus
+	if exactVerified {
+		completionStatus = "qualified"
+	} else if hasGreenCommand && len(unresolvedChecks) > 0 && verStatus == "unresolved_checks" {
+		completionStatus = "unqualified_green_activity_unmet_predicate"
+	}
+
+	pubOutcome := CrossHarnessPublishedProjection{
+		Status:       "unpublished",
+		Published:    false,
+		CandidateSHA: eligibleSHA,
+		Explanation:  "Candidate has no canonical publication receipt bound to the exact revision.",
+	}
+	if !snapLive || bindingState == "unbound_external" {
+		pubOutcome.Status = "unknown"
+		pubOutcome.Explanation = "Publication status is unknown because the session is unbound or the Decapod snapshot is not live."
+	} else if exactVerified && publishedRef != "" {
+		pubOutcome.Status = "published"
+		pubOutcome.Published = true
+		pubOutcome.PublishedRef = publishedRef
+		pubOutcome.CandidateSHA = nonEmptyOr(publishedCandSHA, eligibleSHA)
+		pubOutcome.Explanation = "Published outcome bound to independently qualified exact candidate revision."
+	} else if !exactVerified && publishedRef != "" {
+		pubOutcome.Status = "unpublished"
+		pubOutcome.Explanation = "Publication receipt cannot promote an unqualified candidate to published."
+	}
+
+	usageSummary := CrossHarnessUsageSummary{
+		DurationMs:               durMetric,
+		InputTokens:              mkIntMetric(inTokSum, inTokCnt, tokEstimated, "tokens", fmt.Sprintf("%d leaf span(s)", inTokCnt), adapterID),
+		OutputTokens:             mkIntMetric(outTokSum, outTokCnt, tokEstimated, "tokens", fmt.Sprintf("%d leaf span(s)", outTokCnt), adapterID),
+		CacheReadTokens:          mkIntMetric(cacheReadSum, cacheReadCnt, tokEstimated, "tokens", fmt.Sprintf("%d leaf span(s)", cacheReadCnt), adapterID),
+		CacheWriteTokens:         mkIntMetric(cacheWriteSum, cacheWriteCnt, tokEstimated, "tokens", fmt.Sprintf("%d leaf span(s)", cacheWriteCnt), adapterID),
+		CostUSD:                  costMetric,
+		CostBasis:                sessionCostBasis,
+		CostDisclosure:           nonEmptyOr(raw.CostDisclosure, defaultCostDisclosure(sessionCostBasis)),
+		DuplicateCountsPrevented: true,
+	}
+
+	outcomeProj := CrossHarnessOutcomeProjection{
+		RequestedAcceptedObservedWork: CrossHarnessWorkProjection{
+			RequestedState:         requestedState,
+			AcceptedState:          acceptedState,
+			ObservedActivityState:  activityStatus,
+			AttemptState:           latestAttemptState,
+			CompactionObserved:     hasCompaction,
+			StalledObserved:        hasStalled,
+			LateCorrectionObserved: len(lateCorrections) > 0,
+			LateCorrections:        lateCorrections,
+			AuthorityNote:          "Activity and authorization are distinct from independent proof; read-only external observations never authorize work.",
+		},
+		ActualResourceConsumption: CrossHarnessResourceProjection{
+			ElapsedMs:        usageSummary.DurationMs,
+			InputTokens:      usageSummary.InputTokens,
+			OutputTokens:     usageSummary.OutputTokens,
+			CacheReadTokens:  usageSummary.CacheReadTokens,
+			CacheWriteTokens: usageSummary.CacheWriteTokens,
+			CostUSD:          usageSummary.CostUSD,
+			CostClass:        costClass,
+			CostDisclosure:   usageSummary.CostDisclosure,
+			Attempts:         attempts,
+			Aggregate: CrossHarnessAggregateUsage{
+				TotalAttempts:           len(attempts),
+				FailedAttempts:          failedAttempts,
+				RetryCount:              retryCount,
+				DeduplicatedSpans:       totalDuplicates,
+				DoubleCountingPrevented: true,
+			},
+			CostPerOutcome: costPerOutcome,
+		},
+		IndependentlyQualifiedCompletion: CrossHarnessCompletionProjection{
+			Status:               completionStatus,
+			Qualified:            exactVerified,
+			EligibleCandidateSHA: eligibleSHA,
+			ExactRevisionBound:   bindingState == "bound_verified" && revMatch == "exact",
+			UnrunChecks:          unrunChecks,
+			UnresolvedPredicates: unresolvedChecks,
+			UnrelatedReceipts:    unrelatedReceipts,
+			VerifiedProofs:       verifiedProofs,
+			LateCorrections:      lateCorrections,
+			Explanation:          explanation,
+		},
+		PublishedOutcome: pubOutcome,
+	}
 
 	return CrossHarnessSession{
 		SessionID:         sessionID,
-		StableRef:         buildRedactedStableRef(nonEmptyOr(repoID, defaultRepoID), sessionID, obsRev, ""),
+		StableRef:         sessionBaseRef,
 		Harness:           harness,
 		AdapterID:         adapterID,
 		AdapterKind:       adapterKind,
@@ -1534,17 +2054,7 @@ func projectCrossHarnessSession(
 		AuthorityBoundary: crossHarnessAuthorityBoundary,
 		StartedAt:         strings.TrimSpace(raw.StartedAt),
 		UpdatedAt:         strings.TrimSpace(raw.UpdatedAt),
-		Usage: CrossHarnessUsageSummary{
-			DurationMs:               durMetric,
-			InputTokens:              mkIntMetric(inTokSum, inTokCnt, tokEstimated, "tokens", fmt.Sprintf("%d leaf span(s)", inTokCnt), adapterID),
-			OutputTokens:             mkIntMetric(outTokSum, outTokCnt, tokEstimated, "tokens", fmt.Sprintf("%d leaf span(s)", outTokCnt), adapterID),
-			CacheReadTokens:          mkIntMetric(cacheReadSum, cacheReadCnt, tokEstimated, "tokens", fmt.Sprintf("%d leaf span(s)", cacheReadCnt), adapterID),
-			CacheWriteTokens:         mkIntMetric(cacheWriteSum, cacheWriteCnt, tokEstimated, "tokens", fmt.Sprintf("%d leaf span(s)", cacheWriteCnt), adapterID),
-			CostUSD:                  costMetric,
-			CostBasis:                sessionCostBasis,
-			CostDisclosure:           nonEmptyOr(raw.CostDisclosure, defaultCostDisclosure(sessionCostBasis)),
-			DuplicateCountsPrevented: true,
-		},
+		Usage: usageSummary,
 		Verification: CrossHarnessVerificationBoundary{
 			ActivityStatus:                activityStatus,
 			DecapodVerificationStatus:     verStatus,
@@ -1556,6 +2066,7 @@ func projectCrossHarnessSession(
 			AuthorityEvidenceGaps:         authGaps,
 			Explanation:                   explanation,
 		},
+		OutcomeProjection: outcomeProj,
 		SourceGaps:        sourceGaps,
 		SpanTotal:         totalSpans,
 		DeduplicatedSpans: totalDuplicates,
