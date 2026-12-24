@@ -742,6 +742,341 @@ function isNonProofEvidence(record) {
     app === 'approval_only' || app === 'claim_only' || app === 'health_cache_only';
 }
 
+export const VERIFICATION_EVIDENCE_PROJECTION_SCHEMA = 'darkmatter.verification_evidence_projection.v1';
+
+export const VERIFICATION_EVIDENCE_STATES = Object.freeze([
+  'known_good',
+  'bounded_observed',
+  'conditional',
+  'failed',
+  'missing',
+  'stale',
+  'not_executed',
+  'unsupported',
+  'incomplete',
+]);
+
+export const VERIFICATION_EVIDENCE_STATE_META = Object.freeze({
+  known_good: Object.freeze({
+    id: 'known_good',
+    label: 'Known good (verified at revision)',
+    shortLabel: 'Verified',
+    tone: 'emerald',
+    verifiedCurrent: true,
+    universalProof: true,
+  }),
+  bounded_observed: Object.freeze({
+    id: 'bounded_observed',
+    label: 'Bounded observed (not universal proof)',
+    shortLabel: 'Bounded observed',
+    tone: 'sky',
+    verifiedCurrent: false,
+    universalProof: false,
+  }),
+  conditional: Object.freeze({
+    id: 'conditional',
+    label: 'Conditional (assumptions apply)',
+    shortLabel: 'Conditional',
+    tone: 'amber',
+    verifiedCurrent: false,
+    universalProof: false,
+  }),
+  failed: Object.freeze({
+    id: 'failed',
+    label: 'Failed verification',
+    shortLabel: 'Failed',
+    tone: 'rose',
+    verifiedCurrent: false,
+    universalProof: false,
+  }),
+  missing: Object.freeze({
+    id: 'missing',
+    label: 'Missing or unbound evidence',
+    shortLabel: 'Missing',
+    tone: 'amber',
+    verifiedCurrent: false,
+    universalProof: false,
+  }),
+  stale: Object.freeze({
+    id: 'stale',
+    label: 'Stale (revision mismatch / inapplicable)',
+    shortLabel: 'Stale',
+    tone: 'amber',
+    verifiedCurrent: false,
+    universalProof: false,
+  }),
+  not_executed: Object.freeze({
+    id: 'not_executed',
+    label: 'Not executed (distinct from pass/fail)',
+    shortLabel: 'Not executed',
+    tone: 'amber',
+    verifiedCurrent: false,
+    universalProof: false,
+  }),
+  unsupported: Object.freeze({
+    id: 'unsupported',
+    label: 'Unsupported verification target',
+    shortLabel: 'Unsupported',
+    tone: 'amber',
+    verifiedCurrent: false,
+    universalProof: false,
+  }),
+  incomplete: Object.freeze({
+    id: 'incomplete',
+    label: 'Incomplete observation (partial)',
+    shortLabel: 'Incomplete',
+    tone: 'amber',
+    verifiedCurrent: false,
+    universalProof: false,
+  }),
+});
+
+const EVIDENCE_FAILED_TOKENS = new Set([
+  'fail', 'failed', 'error', 'denied', 'rejected', 'contradictory',
+  'contradicted', 'persistence_failed', 'synthetic_receipt', 'revoked',
+  'counterexample_found',
+]);
+const EVIDENCE_STALE_TOKENS = new Set([
+  'stale', 'stale_proof', 'stale_behind_head', 'stale_revision_mismatch',
+  'historical_stale_head', 'custody_retired', 'wrong_candidate',
+]);
+const EVIDENCE_NOT_EXECUTED_TOKENS = new Set([
+  'not_executed', 'not_run', 'skipped', 'unexecuted', 'pending', 'queued',
+]);
+const EVIDENCE_UNSUPPORTED_TOKENS = new Set([
+  'unsupported', 'provider_not_configured', 'not_configured',
+  'solver_unavailable', 'unsupported_target', 'unsupported_environment',
+]);
+const EVIDENCE_INCOMPLETE_TOKENS = new Set([
+  'incomplete', 'partial', 'truncated', 'solver_timeout', 'inconclusive',
+]);
+const EVIDENCE_MISSING_TOKENS = new Set([
+  'missing', 'missing_binding', 'missing_receipt', 'missing_proof',
+  'unobserved', 'unavailable', 'unverified', 'claimed_unverified',
+  'unknown', 'unknown_binding',
+]);
+const EVIDENCE_BOUNDED_TOKENS = new Set([
+  'bounded_observed', 'bounded_exploration', 'bounded_simulation',
+  'bounded_check', 'observed_bounded', 'sampling_tested',
+]);
+const EVIDENCE_PASSING_TOKENS = new Set([
+  'pass', 'passed', 'verified', 'ok', 'known_good',
+  'current_verified', 'applicable', 'proof_obligation_discharged',
+]);
+
+function normalizeEvidenceStringList(values, singleFallback = '') {
+  const out = [];
+  const seen = new Set();
+  const add = (item) => {
+    if (typeof item !== 'string') return;
+    const clean = item.trim();
+    if (!clean || seen.has(clean)) return;
+    seen.add(clean);
+    out.push(clean);
+  };
+  if (Array.isArray(values)) {
+    for (const v of values) add(v);
+  }
+  add(singleFallback);
+  return Object.freeze(out);
+}
+
+export function projectVerificationEvidenceRecord(record, source = {}, options = {}) {
+  const rec = (record && typeof record === 'object') ? record : null;
+  const src = (source && typeof source === 'object') ? source : {};
+  const frozen = Boolean(options.frozen);
+
+  const headCandidate = options.activeRevision || src.head_commit || src.head_sha || '';
+  const observedHead = typeof headCandidate === 'string' && FULL_GIT_OBJECT_ID.test(headCandidate.trim())
+    ? headCandidate.trim().toLowerCase()
+    : '';
+
+  if (!rec) {
+    const meta = VERIFICATION_EVIDENCE_STATE_META.missing;
+    return Object.freeze({
+      schema_version: VERIFICATION_EVIDENCE_PROJECTION_SCHEMA,
+      record_id: '',
+      state: 'missing',
+      label: meta.label,
+      short_label: meta.shortLabel,
+      tone: meta.tone,
+      verified_current: false,
+      universal_proof: false,
+      applicable_to_active_revision: false,
+      exact_revision_match: false,
+      complete: false,
+      executed: false,
+      coverage_percent: null,
+      candidate_sha: '',
+      observed_head_sha: observedHead,
+      assurance_class: '',
+      coverage_scope: '',
+      conditions: Object.freeze([]),
+      limitations: Object.freeze(['No verification receipt record present.']),
+      revoked: false,
+      canonical_bound: false,
+      read_only: true,
+      grants_readiness: false,
+    });
+  }
+
+  const nonProof = isNonProofEvidence(rec);
+  const candidateSha = typeof rec.candidate_sha === 'string' && FULL_GIT_OBJECT_ID.test(rec.candidate_sha.trim())
+    ? rec.candidate_sha.trim().toLowerCase()
+    : '';
+  const statusTok = String(rec.status || '').trim().toLowerCase();
+  const recordedTok = String(rec.recorded_status || '').trim().toLowerCase();
+  const appTok = String(rec.applicability || '').trim().toLowerCase();
+  const dispTok = String(rec.disposition || '').trim().toLowerCase();
+  const freshTok = String(rec.freshness || '').trim().toLowerCase();
+  const classTok = String(rec.assurance_class || '').trim().toLowerCase();
+  const channelTok = String(rec.channel || '').trim().toLowerCase();
+  const completenessTok = String(rec.completeness || '').trim().toLowerCase();
+  const execTok = String(rec.execution_status || '').trim().toLowerCase();
+
+  const tokens = [recordedTok, statusTok, dispTok, appTok, freshTok, completenessTok, execTok].filter(Boolean);
+  const hasToken = (set) => tokens.some((t) => set.has(t));
+  const hasPrefix = (prefix) => tokens.some((t) => t.startsWith(prefix));
+
+  const conditions = normalizeEvidenceStringList(
+    [
+      ...(Array.isArray(rec.conditions) ? rec.conditions : []),
+      ...(Array.isArray(rec.assumptions) ? rec.assumptions : []),
+    ],
+    typeof rec.condition === 'string' ? rec.condition : '',
+  );
+  const limitations = normalizeEvidenceStringList(
+    [
+      ...(Array.isArray(rec.limitations) ? rec.limitations : []),
+      ...(Array.isArray(rec.uncertainty) ? rec.uncertainty : []),
+    ],
+    typeof rec.uncertainty === 'string' ? rec.uncertainty : '',
+  );
+  const coverageScope = String(rec.coverage_scope || rec.scope_bound || '').trim();
+  const exactRevisionMatch = Boolean(
+    candidateSha
+    && observedHead
+    && candidateSha === observedHead
+    && rec.candidate_applicability !== 'unknown'
+  );
+  const revisionMismatch = Boolean(
+    (candidateSha && observedHead && candidateSha !== observedHead)
+    || rec.historical_head === true
+    || rec.revision_mismatch === true
+    || rec.lease_mismatch === true
+    || rec.policy_expired === true
+    || hasToken(EVIDENCE_STALE_TOKENS)
+    || hasPrefix('mismatched_')
+  );
+  const historicalObservation = Boolean(
+    frozen || src.replayed === true || (src.freshness && src.freshness !== 'live')
+  );
+  const incompleteSignal = Boolean(
+    rec.incomplete === true
+    || rec.partial === true
+    || rec.truncated === true
+    || rec.coverage_complete === false
+    || hasToken(EVIDENCE_INCOMPLETE_TOKENS)
+  );
+  const boundedSignal = Boolean(
+    rec.bounded === true
+    || EVIDENCE_BOUNDED_TOKENS.has(classTok)
+    || EVIDENCE_BOUNDED_TOKENS.has(channelTok)
+    || hasToken(EVIDENCE_BOUNDED_TOKENS)
+  );
+  const conditionalSignal = Boolean(
+    classTok === 'conditional'
+    || tokens.includes('conditional')
+    || conditions.length > 0
+  );
+  const revoked = Boolean(rec.revoked === true);
+  const canonicalBound = Boolean(rec.canonical_bound === true);
+
+  let state = 'missing';
+  if (revoked || hasToken(EVIDENCE_FAILED_TOKENS)) {
+    state = 'failed';
+  } else if (revisionMismatch || historicalObservation) {
+    state = 'stale';
+  } else if (hasToken(EVIDENCE_NOT_EXECUTED_TOKENS)) {
+    state = 'not_executed';
+  } else if (hasToken(EVIDENCE_UNSUPPORTED_TOKENS) || EVIDENCE_UNSUPPORTED_TOKENS.has(classTok)) {
+    state = 'unsupported';
+  } else if (incompleteSignal) {
+    state = 'incomplete';
+  } else if (
+    nonProof
+    || !candidateSha
+    || !exactRevisionMatch
+    || rec.candidate_applicability === 'unknown'
+    || hasToken(EVIDENCE_MISSING_TOKENS)
+  ) {
+    state = 'missing';
+  } else if (conditionalSignal) {
+    state = 'conditional';
+  } else if (boundedSignal) {
+    state = 'bounded_observed';
+  } else if (
+    (EVIDENCE_PASSING_TOKENS.has(recordedTok) || (!recordedTok && EVIDENCE_PASSING_TOKENS.has(statusTok)))
+    && (canonicalBound || appTok === 'current_verified' || appTok === 'applicable')
+    && src.mode !== 'fixture'
+  ) {
+    state = 'known_good';
+  } else {
+    state = 'missing';
+  }
+
+  const meta = VERIFICATION_EVIDENCE_STATE_META[state] || VERIFICATION_EVIDENCE_STATE_META.missing;
+  const verifiedCurrent = Boolean(state === 'known_good' && canonicalBound && exactRevisionMatch && !historicalObservation);
+
+  return Object.freeze({
+    schema_version: VERIFICATION_EVIDENCE_PROJECTION_SCHEMA,
+    record_id: String(rec.id || ''),
+    state,
+    label: meta.label,
+    short_label: meta.shortLabel,
+    tone: meta.tone,
+    verified_current: verifiedCurrent,
+    universal_proof: verifiedCurrent,
+    applicable_to_active_revision: Boolean(exactRevisionMatch && !revisionMismatch && !historicalObservation && !revoked),
+    exact_revision_match: exactRevisionMatch,
+    complete: Boolean(state !== 'incomplete' && state !== 'missing' && state !== 'not_executed' && state !== 'unsupported'),
+    executed: Boolean(state !== 'not_executed' && state !== 'missing' && state !== 'unsupported'),
+    coverage_percent: null,
+    candidate_sha: candidateSha,
+    observed_head_sha: observedHead,
+    assurance_class: String(rec.assurance_class || ''),
+    coverage_scope: coverageScope,
+    conditions,
+    limitations,
+    revoked,
+    canonical_bound: canonicalBound,
+    read_only: true,
+    grants_readiness: false,
+  });
+}
+
+export function projectVerificationEvidenceBatch(records = [], source = {}, options = {}) {
+  const list = Array.isArray(records) ? records : [];
+  const counts = Object.fromEntries(VERIFICATION_EVIDENCE_STATES.map((s) => [s, 0]));
+  const items = list.map((rec) => {
+    const projected = projectVerificationEvidenceRecord(rec, source, options);
+    counts[projected.state] = (counts[projected.state] || 0) + 1;
+    return projected;
+  });
+  return Object.freeze({
+    schema_version: VERIFICATION_EVIDENCE_PROJECTION_SCHEMA,
+    total: items.length,
+    counts_by_state: Object.freeze(counts),
+    has_incomplete_or_unknown: Boolean(
+      counts.incomplete > 0 || counts.missing > 0 || counts.stale > 0 || counts.not_executed > 0 || counts.unsupported > 0
+    ),
+    coverage_percent: null,
+    items: Object.freeze(items),
+    read_only: true,
+    grants_readiness: false,
+  });
+}
+
 function describeRecordedEvidence(record, source, frozen) {
   const result = record.recorded_status || record.status || 'unavailable';
   const nonProof = isNonProofEvidence(record);
@@ -757,10 +1092,33 @@ function describeRecordedEvidence(record, source, frozen) {
     scope = 'different';
   }
   if (scope !== 'different' && (frozen || source.replayed || source.freshness !== 'live')) scope = 'historical';
-  const failedTokens = ['fail', 'failed', 'error', 'denied', 'rejected', 'contradictory', 'persistence_failed', 'synthetic_receipt'];
-  const warnTokens = ['stale', 'historical_stale_head', 'custody_retired', 'partial', 'unsupported', 'missing', 'mismatched_tree', 'mismatched_base', 'mismatched_policy', 'mismatched_repo', 'mismatched_task'];
-  const failed = failedTokens.includes(String(result).toLowerCase()) || failedTokens.includes(String(record.status || '').toLowerCase()) || failedTokens.includes(disposition);
-  const warned = !failed && (warnTokens.includes(String(record.status || '').toLowerCase()) || warnTokens.includes(disposition));
+  const projection = projectVerificationEvidenceRecord(record, source, { frozen });
+  const failedTokens = ['fail', 'failed', 'error', 'denied', 'rejected', 'contradictory', 'contradicted', 'persistence_failed', 'synthetic_receipt', 'revoked'];
+  const warnTokens = [
+    'stale', 'historical_stale_head', 'custody_retired', 'partial', 'incomplete', 'truncated',
+    'unsupported', 'missing', 'not_executed', 'not_run', 'skipped', 'conditional',
+    'mismatched_tree', 'mismatched_base', 'mismatched_policy', 'mismatched_repo', 'mismatched_task',
+  ];
+  const failed = projection.state === 'failed'
+    || failedTokens.includes(String(result).toLowerCase())
+    || failedTokens.includes(String(record.status || '').toLowerCase())
+    || failedTokens.includes(disposition);
+  const warned = !failed && (
+    scope === 'different'
+    || projection.state === 'stale'
+    || projection.state === 'incomplete'
+    || projection.state === 'not_executed'
+    || projection.state === 'unsupported'
+    || projection.state === 'conditional'
+    || warnTokens.includes(String(result).toLowerCase())
+    || warnTokens.includes(String(record.status || '').toLowerCase())
+    || warnTokens.includes(disposition)
+  );
+  const tone = failed
+    ? 'rose'
+    : (projection.state === 'bounded_observed'
+      ? 'sky'
+      : (warned ? 'amber' : 'neutral'));
   return {
     result,
     kind: PROOF_RECORD_LABELS.get(record.kind) || 'Evidence record',
@@ -769,7 +1127,8 @@ function describeRecordedEvidence(record, source, frozen) {
     scope,
     disposition: disposition || (nonProof ? (record.kind + '_only') : 'unknown_binding'),
     nonProof,
-    tone: failed ? 'rose' : (warned ? 'amber' : 'neutral'),
+    tone,
+    projection,
   };
 }
 
@@ -2846,17 +3205,25 @@ function isHumanInterventionEvent(ev) {
 
 function isProofApplicableAndCurrent(proof, headSha) {
   if (!proof || typeof proof !== 'object') return false;
-  if (proof.revoked === true) return false;
-  const st = String(proof.status || '').toLowerCase();
-  const app = String(proof.applicability || '').toLowerCase();
-  const fresh = String(proof.freshness || '').toLowerCase();
+  if (proof.revoked === true || isNonProofEvidence(proof)) return false;
+  const st = String(proof.status || '').trim().toLowerCase();
+  const recSt = String(proof.recorded_status || '').trim().toLowerCase();
+  const app = String(proof.applicability || '').trim().toLowerCase();
+  const fresh = String(proof.freshness || '').trim().toLowerCase();
+  const cls = String(proof.assurance_class || '').trim().toLowerCase();
   if (st !== 'verified' && st !== 'passed' && st !== 'pass' && st !== 'ok') return false;
-  if (fresh === 'stale' || app === 'historical_stale_head' || app === 'custody_retired' || app === 'stale' || app === 'wrong_candidate' || app === 'contradicted' || app === 'unrelated' || app.startsWith('mismatched_')) {
+  if (recSt && !EVIDENCE_PASSING_TOKENS.has(recSt)) return false;
+  if (EVIDENCE_BOUNDED_TOKENS.has(cls) || cls === 'conditional' || proof.bounded === true) return false;
+  if (proof.incomplete === true || proof.partial === true || proof.truncated === true || proof.coverage_complete === false) return false;
+  if (Array.isArray(proof.conditions) && proof.conditions.length > 0) return false;
+  if (Array.isArray(proof.assumptions) && proof.assumptions.length > 0) return false;
+  if (fresh === 'stale' || app === 'historical_stale_head' || app === 'custody_retired' || app === 'stale' || app === 'wrong_candidate' || app === 'contradicted' || app === 'unrelated' || app === 'missing' || app === 'partial' || app === 'incomplete' || app === 'not_executed' || app === 'unsupported' || app === 'conditional' || app === 'bounded_observed' || app.startsWith('mismatched_')) {
     return false;
   }
   const cand = String(proof.candidate_sha || '').trim().toLowerCase();
   const head = String(headSha || '').trim().toLowerCase();
-  if (cand && head && cand !== head) return false;
+  if (!cand) return false;
+  if (head && cand !== head) return false;
   return true;
 }
 
@@ -6552,7 +6919,12 @@ export function mountDarkmatter(container, options = {}) {
 
 
     const left = createEl(doc, 'div', 'dm-topbar-left');
-    left.appendChild(createEl(doc, 'span', 'dm-brand-mark', 'DM'));
+    const brandMark = createEl(doc, 'span', 'dm-brand-mark');
+    brandMark.setAttribute('aria-hidden', 'true');
+    const brandGlyph = createEl(doc, 'span', 'brand-glyph');
+    brandGlyph.setAttribute('aria-hidden', 'true');
+    brandMark.appendChild(brandGlyph);
+    left.appendChild(brandMark);
     left.appendChild(createEl(doc, 'span', 'dm-slash-sep', '/'));
 
     const select = createEl(doc, 'select', 'dm-repo-select');
@@ -13270,29 +13642,111 @@ export function mountDarkmatter(container, options = {}) {
   }
 
   function evidenceRecordButton(record, details) {
+    const proj = details.projection || projectVerificationEvidenceRecord(record, state.snapshot.source, { frozen: !currentSnapshotView() });
     const card = createEl(doc, 'button', 'dm-info-card dm-evidence-record');
     card.type = 'button';
     card.setAttribute('data-evidence-scope', details.scope);
     card.setAttribute('data-evidence-disposition', details.disposition);
+    card.setAttribute('data-verification-state', proj.state);
     const head = createEl(doc, 'span', 'dm-card-head');
     head.appendChild(createEl(doc, 'span', 'dm-mono-id', details.kind));
     head.appendChild(recordedEvidenceBadge(details));
     card.appendChild(head);
     card.appendChild(createEl(doc, 'span', 'dm-card-title', record.summary || record.id));
     card.appendChild(createEl(doc, 'span', 'dm-mono-id', PROOF_SCOPE_LABELS[details.scope]));
+    const stateRow = createEl(doc, 'span', 'dm-evidence-state-row');
+    const allowEmeraldChip = Boolean(
+      proj.state === 'known_good'
+      && proj.verified_current
+      && currentSnapshotView()
+      && state.snapshot.source.freshness === 'live'
+      && state.snapshot.source.mode !== 'fixture'
+    );
+    const chipTone = proj.state === 'known_good'
+      ? (allowEmeraldChip ? 'emerald' : 'neutral')
+      : proj.tone;
+    const stateChip = createEl(doc, 'span', 'dm-badge dm-badge--' + chipTone, proj.label);
+    stateChip.setAttribute('data-assurance-state', proj.state);
+    stateRow.appendChild(stateChip);
+    card.appendChild(stateRow);
+    if (proj.coverage_scope) {
+      const scopeEl = createEl(doc, 'span', 'dm-evidence-meta-line', 'Scope: ' + proj.coverage_scope);
+      scopeEl.setAttribute('data-evidence-coverage-scope', proj.coverage_scope);
+      card.appendChild(scopeEl);
+    }
+    if (proj.conditions.length > 0) {
+      const condEl = createEl(doc, 'span', 'dm-evidence-meta-line', 'Conditions: ' + proj.conditions.join('; '));
+      condEl.setAttribute('data-evidence-conditions', proj.conditions.join('; '));
+      card.appendChild(condEl);
+    }
+    if (proj.limitations.length > 0) {
+      const limEl = createEl(doc, 'span', 'dm-evidence-meta-line', 'Limits: ' + proj.limitations.join('; '));
+      limEl.setAttribute('data-evidence-uncertainty', proj.limitations.join('; '));
+      card.appendChild(limEl);
+    }
     if (record.recorded_at) card.appendChild(createAgeLabel(doc, 'span', 'dm-mono-id', record.recorded_at));
     card.addEventListener('click', () => openInspector('proof', record.summary || record.id, record));
     return card;
   }
 
-  function constellationApplicabilityTone(app, sourceMode, isCurrentLive) {
+  function bindingVerificationProjection(binding, observedHeadSha, sourceMode, isCurrentLive) {
+    if (!binding || typeof binding !== 'object') return null;
+    const ev = binding.evidence || {};
+    const cand = binding.candidate || {};
+    const pol = binding.policy_custody || {};
+    return projectVerificationEvidenceRecord({
+      id: binding.id || ev.evidence_id || '',
+      kind: ev.record_kind || 'proof_event',
+      status: ev.recorded_status || binding.applicability || '',
+      recorded_status: ev.recorded_status || '',
+      applicability: binding.applicability || '',
+      disposition: binding.applicability || '',
+      assurance_class: ev.assurance_class || '',
+      coverage_scope: ev.coverage_scope || '',
+      conditions: ev.conditions || binding.conditions || [],
+      assumptions: ev.assumptions || binding.assumptions || [],
+      limitations: ev.limitations || binding.limitations || [],
+      uncertainty: ev.uncertainty || binding.uncertainty || [],
+      incomplete: Boolean(ev.incomplete || binding.incomplete),
+      partial: Boolean(ev.partial || binding.partial),
+      candidate_sha: cand.candidate_sha || '',
+      historical_head: Boolean(cand.historical_head),
+      revision_mismatch: Boolean(pol.revision_mismatch),
+      lease_mismatch: Boolean(pol.lease_mismatch),
+      policy_expired: Boolean(pol.policy_expired),
+      freshness: ev.freshness || '',
+      revoked: Boolean(ev.revoked),
+      canonical_bound: Boolean(ev.canonical_bound !== false && binding.applicability === 'applicable'),
+    }, {
+      head_commit: observedHeadSha || cand.observed_head_sha || '',
+      head_sha: observedHeadSha || cand.observed_head_sha || '',
+      freshness: isCurrentLive ? 'live' : 'stale',
+      mode: sourceMode || state.snapshot.source.mode,
+    }, { frozen: !isCurrentLive });
+  }
+
+  function constellationApplicabilityTone(app, sourceMode, isCurrentLive, binding = null, observedHeadSha = '') {
+    if (binding) {
+      const proj = bindingVerificationProjection(binding, observedHeadSha, sourceMode, isCurrentLive);
+      if (proj) {
+        if (proj.state === 'failed') return 'rose';
+        if (proj.state === 'bounded_observed') return 'sky';
+        if (proj.state !== 'known_good') {
+          if (proj.state === 'stale' || proj.state === 'conditional' || proj.state === 'incomplete' || proj.state === 'not_executed' || proj.state === 'unsupported') {
+            return 'amber';
+          }
+          if (app === 'wrong_candidate' || app === 'stale' || app === 'skipped') return 'amber';
+          return 'neutral';
+        }
+      }
+    }
     if (app === 'applicable' && isCurrentLive && sourceMode !== 'fixture') return 'emerald';
     if (app === 'contradicted') return 'rose';
     if (app === 'wrong_candidate' || app === 'stale' || app === 'skipped') return 'amber';
     return 'neutral';
   }
 
-  function renderConstellationSVG(groups, isCurrentLive, sourceMode) {
+  function renderConstellationSVG(groups, isCurrentLive, sourceMode, observedHeadSha = '') {
     const visibleGroups = groups.slice(0, 12);
     const leftX = 16;
     const leftW = 240;
@@ -13341,9 +13795,9 @@ export function mountDarkmatter(container, options = {}) {
 
       item.bindings.forEach((b, idx) => {
         const by = 16 + (item.startRow + idx) * rowH;
-        const bTone = constellationApplicabilityTone(b.applicability, sourceMode, isCurrentLive);
-        const stroke = bTone === 'emerald' ? 'var(--dm-emerald)' : bTone === 'rose' ? 'var(--dm-rose)' : bTone === 'amber' ? 'var(--dm-amber)' : 'var(--dm-text-muted)';
-        const dash = b.applicability === 'applicable' && isCurrentLive && sourceMode !== 'fixture' ? '' : '5 4';
+        const bTone = constellationApplicabilityTone(b.applicability, sourceMode, isCurrentLive, b, observedHeadSha);
+        const stroke = bTone === 'emerald' ? 'var(--dm-emerald)' : bTone === 'rose' ? 'var(--dm-rose)' : bTone === 'sky' ? 'var(--dm-sky-fg)' : bTone === 'amber' ? 'var(--dm-amber)' : 'var(--dm-text-muted)';
+        const dash = bTone === 'emerald' ? '' : '5 4';
         svg.appendChild(createSvg(doc, 'path', {
           d: `M ${leftX + leftW} ${gy + 16} C ${leftX + leftW + 40} ${gy + 16}, ${rightX - 40} ${by + 16}, ${rightX} ${by + 16}`,
           fill: 'none',
@@ -13499,7 +13953,7 @@ export function mountDarkmatter(container, options = {}) {
 
     if (filteredGroups.length > 0) {
       const svgWrap = createEl(doc, 'div', 'dm-constellation-svg-wrap');
-      svgWrap.appendChild(renderConstellationSVG(filteredGroups, isCurrentLive, sourceMode));
+      svgWrap.appendChild(renderConstellationSVG(filteredGroups, isCurrentLive, sourceMode, constellation.observed_head_sha || state.snapshot.source.head_commit || ''));
       section.appendChild(svgWrap);
 
       const groupsEl = createEl(doc, 'div', 'dm-constellation-groups');
@@ -13552,18 +14006,22 @@ export function mountDarkmatter(container, options = {}) {
 
         const bGrid = createEl(doc, 'div', 'dm-constellation-bindings');
         for (const b of grp.bindings) {
+          const bProj = bindingVerificationProjection(b, constellation.observed_head_sha || state.snapshot.source.head_commit || '', sourceMode, isCurrentLive);
           const btn = createEl(doc, 'button', 'dm-constellation-binding');
           btn.type = 'button';
           btn.setAttribute('data-binding-id', b.id);
           btn.setAttribute('data-binding-applicability', b.applicability || 'missing_binding');
           btn.setAttribute('data-binding-stage', b.stage || 'required');
+          if (bProj) btn.setAttribute('data-verification-state', bProj.state);
 
           const bTop = createEl(doc, 'span', 'dm-card-head');
           const bTitle = b.criterion?.description || b.evidence?.evidence_id || b.criterion?.id || b.id;
           bTop.appendChild(createEl(doc, 'span', 'dm-card-title', bTitle));
-          const bTone = constellationApplicabilityTone(b.applicability, sourceMode, isCurrentLive);
-          bTop.appendChild(createEl(doc, 'span', 'dm-badge dm-badge--' + bTone,
-            CONSTELLATION_APPLICABILITY_LABELS[b.applicability] || b.applicability));
+          const bTone = constellationApplicabilityTone(b.applicability, sourceMode, isCurrentLive, b, constellation.observed_head_sha || '');
+          const bBadgeLabel = (bProj && b.applicability === 'applicable' && bProj.state !== 'known_good')
+            ? bProj.label
+            : (CONSTELLATION_APPLICABILITY_LABELS[b.applicability] || b.applicability);
+          bTop.appendChild(createEl(doc, 'span', 'dm-badge dm-badge--' + bTone, bBadgeLabel));
           btn.appendChild(bTop);
 
 
@@ -18452,8 +18910,15 @@ export function mountDarkmatter(container, options = {}) {
         `Historical observation: checkout HEAD moved from ${cand.observed_head_sha} to ${activeHead}. Current proof requires fresh canonical readback.`));
     }
 
+    const bProj = bindingVerificationProjection(
+      binding,
+      activeHead || cand.observed_head_sha || '',
+      state.snapshot.source.mode,
+      currentSnapshotView() && state.snapshot.source.freshness === 'live',
+    );
     const rows = [
       ['Binding ID', binding.id],
+      ['Verification state', bProj ? bProj.label : 'Unavailable'],
       ['Applicability', CONSTELLATION_APPLICABILITY_LABELS[binding.applicability] || binding.applicability],
       ['Progression stage', CONSTELLATION_STAGE_LABELS[binding.stage] || binding.stage],
       ['Subject', [subj.kind, subj.id, subj.label].filter(Boolean).join(' · ')],
@@ -18473,6 +18938,8 @@ export function mountDarkmatter(container, options = {}) {
       ['Producer / environment', [ev.producer, ev.environment].filter(Boolean).join(' · ')],
       ['Assurance class', ev.assurance_class],
       ['Coverage scope', ev.coverage_scope],
+      ['Conditions / assumptions', bProj && bProj.conditions.length > 0 ? bProj.conditions.join('; ') : ''],
+      ['Uncertainty / limits', bProj && bProj.limitations.length > 0 ? bProj.limitations.join('; ') : ''],
       ['Recorded status', ev.recorded_status],
       ['Freshness', ev.freshness],
       ['Canonical receipt ID', ev.receipt_id],
@@ -18510,9 +18977,12 @@ export function mountDarkmatter(container, options = {}) {
     const source = state.inspector.source;
     const details = evidenceDescription(record, source);
     const active = evidenceDescription(record);
+    const proj = details.projection || projectVerificationEvidenceRecord(record, source, { frozen: !currentSnapshotView() });
+    const activeProj = active.projection || projectVerificationEvidenceRecord(record, state.snapshot.source, { frozen: !currentSnapshotView() });
     const rows = [
       ['Record ID', record.id],
       ['Reported target', record.target_ref],
+      ['Verification state', proj.label],
       ['Recorded result', details.result],
       ['Disposition', details.disposition],
       ['Assurance class', record.assurance_class],
@@ -18527,6 +18997,12 @@ export function mountDarkmatter(container, options = {}) {
       ['Recorded candidate SHA', details.candidate],
       ['Candidate comparison', PROOF_SCOPE_LABELS[details.scope]],
     ];
+    if (proj.coverage_scope) rows.push(['Coverage scope', proj.coverage_scope]);
+    if (proj.conditions.length > 0) rows.push(['Conditions / assumptions', proj.conditions.join('; ')]);
+    if (proj.limitations.length > 0) rows.push(['Uncertainty / limits', proj.limitations.join('; ')]);
+    if (record.producer) rows.push(['Producer', record.producer]);
+    if (record.environment) rows.push(['Environment', record.environment]);
+    if (record.revoked) rows.push(['Revoked', `Yes (${record.revoked_by_event_id || 'revoked'})`]);
     if (record.tree_sha) rows.push(['Recorded tree SHA', record.tree_sha]);
     if (record.base_sha) rows.push(['Recorded base SHA', record.base_sha]);
     if (record.policy_revision) rows.push(['Policy revision', record.policy_revision]);
@@ -18540,12 +19016,38 @@ export function mountDarkmatter(container, options = {}) {
     if (active.observed && active.observed !== details.observed) {
       rows.push(['Current checkout SHA', active.observed], ['Current comparison', PROOF_SCOPE_LABELS[active.scope]]);
     }
-    rows.push(['Current applicability', record.candidate_applicability === 'unknown'
-      ? 'Candidate applicability unknown'
-      : (record.applicability === 'current_verified' && record.canonical_bound === true && currentSnapshotView()
-        ? 'Current verified (canonical readback)'
-        : 'Canonical receipt readback required')]);
+    const effectiveState = activeProj.state !== proj.state && active.observed && active.observed !== details.observed
+      ? activeProj.state
+      : proj.state;
+    let applicabilityText = 'Canonical receipt readback required';
+    if (record.candidate_applicability === 'unknown') {
+      applicabilityText = 'Candidate applicability unknown';
+    } else if (
+      proj.state === 'known_good'
+      && activeProj.state === 'known_good'
+      && proj.verified_current
+      && activeProj.verified_current
+      && currentSnapshotView()
+    ) {
+      applicabilityText = 'Current verified (canonical readback)';
+    } else if (effectiveState === 'stale') {
+      applicabilityText = 'Stale / inapplicable to selected revision (Canonical receipt readback required)';
+    } else if (effectiveState === 'bounded_observed') {
+      applicabilityText = 'Bounded observed only (not universal proof; Canonical receipt readback required)';
+    } else if (effectiveState === 'conditional') {
+      applicabilityText = 'Conditional (assumptions apply; Canonical receipt readback required)';
+    } else if (effectiveState === 'incomplete') {
+      applicabilityText = 'Incomplete observation (not complete; Canonical receipt readback required)';
+    } else if (effectiveState === 'not_executed') {
+      applicabilityText = 'Not executed (distinct from pass/fail; Canonical receipt readback required)';
+    } else if (effectiveState === 'unsupported') {
+      applicabilityText = 'Unsupported verification target (Canonical receipt readback required)';
+    } else if (effectiveState === 'failed') {
+      applicabilityText = 'Failed verification (not verified; Canonical receipt readback required)';
+    }
+    rows.push(['Current applicability', applicabilityText]);
     const fields = createEl(doc, 'div', 'dm-kv-grid dm-evidence-fields');
+    fields.setAttribute('data-verification-state', effectiveState);
     for (const [label, value] of rows) {
       fields.appendChild(createEl(doc, 'div', 'dm-kv-key', label));
       fields.appendChild(createEl(doc, 'div', 'dm-kv-val', value || 'Unavailable'));
@@ -19729,6 +20231,11 @@ if (typeof globalThis !== 'undefined') {
     VERSION,
     DESIGN_SYSTEM_CONTRACT,
     SEMANTIC_STATUS_TOKENS,
+    VERIFICATION_EVIDENCE_PROJECTION_SCHEMA,
+    VERIFICATION_EVIDENCE_STATES,
+    VERIFICATION_EVIDENCE_STATE_META,
+    projectVerificationEvidenceRecord,
+    projectVerificationEvidenceBatch,
     WORK_INSPECTION_SCHEMA,
     WORK_INTERVENTION_CATEGORIES,
     projectWorkInspection,

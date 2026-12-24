@@ -352,7 +352,7 @@ func ClassifyStatusToken(raw string) string {
 		return "passed"
 	case "fail", "failed", "error", "rejected", "denied", "refuted", "broken", "unhealthy":
 		return "failed"
-	case "skip", "skipped", "omitted", "bypassed", "not_run", "ignored":
+	case "skip", "skipped", "omitted", "bypassed", "not_run", "not_executed", "ignored":
 		return "skipped"
 	case "running", "in_progress", "executing", "in_flight":
 		return "running"

@@ -1,5 +1,10 @@
 # Intent
 
+## Brand Asset Remediation & Verification Evidence Projection Qualification (#134)
+
+- **Canonical brand asset alignment (`scripts/render-brand-banner.py`, `docs/images/brand/{logo-b,darkmatter-mark}.png`, `docs/images/darkmatter.png`, `README.md`, `web/darkmatter-ui.js`, `web/darkmatter-ui.css`):** Generates the 1280x640 Darkmatter hero banner deterministically from SHA-256-verified canonical Decapod Labs `logo-b.png` and `darkmatter-mark.png` inputs on Obsidian (`#090D16`) with restrained Electric Observatory Blue (`#38BDF8`) architectural accents and the official `"Know your software."` tagline (eliminating typeset `"DECAPOD LABS"`, legacy orange black-hole art, and `"Code × Time × Proof"` copy). Replaces the legacy `"DM"` monogram pill in `web/darkmatter-ui.js` with Darkmatter's Electric Blue diamond `.brand-glyph` (`aria-hidden="true"`) matching `#btn-brand`, while preserving capability-first plain English in `README.md` and zero `U+2014` em-dashes in `web/`.
+- **Truthful verification evidence projection in existing proof inspection UI (#134):** Ensures Darkmatter's existing Classic Proofs lens, Provenance Evidence Readback Drawer, Validation Constellation, Work View (`web/darkmatter-ui.js`), Spatial Workspace verification applicability (`web/morphogenesis/workspace_substrate.js`, `web/morphogenesis/workspace_shell.js`), and Go snapshot proof normalization (`internal/snapshot/snapshot.go`, `internal/snapshot/constellation.go`) faithfully distinguish all nine verification states (`known_good`, `bounded_observed`, `conditional`, `failed`, `missing`, `stale`, `not_executed`, `unsupported`, and `incomplete`). Stale revision mismatches (`#10`), revoked receipts, unbound claims, bounded observations, conditional assumptions, not-executed checks, unsupported targets, and incomplete observations never elevate to verified proof or fabricate coverage percentages, and all scope, assumption, and uncertainty disclosures remain visible across cards and inspector readbacks within measured display-path latency budgets (`web/assurance-projection-134.test.mjs`, `docs/qualification/assurance-presentation-134.{md,json}`).
+
 ## AI-Native Daily-Driver Engineering Workstation (#115-#129, #112)
 
 Darkmatter evolves from a read-only spatial observatory into a lightweight, keyboard-native, AI-native daily engineering workstation while strictly preserving Decapod as the sole independent governance kernel and keeping free offline local use independent of hosted accounts:
@@ -132,7 +137,7 @@ Transitions `web/darkmatter-ui.test.mjs` to admit the unified `Enable Darkmatter
 
 ## Codebase Contract Snapshot
 
-- Tracked significant codebase files: 390 across `.github/` (1), `README.md/` (1), `cmd/` (3), `desktop/` (1), `go.mod/` (1), `go.sum/` (1), `internal/` (293), `tests/` (2), `web/` (87)
+- Tracked significant codebase files: 392 across `.github/` (1), `README.md/` (1), `cmd/` (3), `desktop/` (1), `go.mod/` (1), `go.sum/` (1), `internal/` (293), `scripts/` (1), `tests/` (2), `web/` (88)
 - Core modules: 0 | Workflows: 1 | Integration targets: 0
 <!-- decapod:codebase-contract:end -->
 
@@ -140,8 +145,8 @@ Transitions `web/darkmatter-ui.test.mjs` to admit the unified `Enable Darkmatter
 
 ## Codebase Attestation
 
-- Repository signal fingerprint: `1d61720e81c4e4544c662e1b5c10e68f09efb159d5a478ff1a5532c1f9802dbd`
-- Significant implementation surfaces: `.github/` (1 files), `README.md/` (1 files), `cmd/` (3 files), `desktop/` (1 files), `go.mod/` (1 files), `go.sum/` (1 files), `internal/` (293 files), `tests/` (2 files), `web/` (87 files)
+- Repository signal fingerprint: `c599ca876581cb628825655bed6a14bf69eeb0c78bb7318fdd7aff585513b873`
+- Significant implementation surfaces: `.github/` (1 files), `README.md/` (1 files), `cmd/` (3 files), `desktop/` (1 files), `go.mod/` (1 files), `go.sum/` (1 files), `internal/` (293 files), `scripts/` (1 files), `tests/` (2 files), `web/` (88 files)
 - Refreshed from the current codebase by `decapod rpc --op specs.refresh`
 <!-- decapod:codebase-attestation:end -->
 

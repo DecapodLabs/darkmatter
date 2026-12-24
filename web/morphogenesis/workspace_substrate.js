@@ -226,12 +226,18 @@ function sanitizeNonEmptyStringList(values) {
 
 function normalizeVerificationResultToken(value, explicitVerified = undefined) {
   const raw = sanitizeNonEmptyString(value).toLowerCase();
-  if (raw === 'pass' || raw === 'passed' || raw === 'verified') return 'passed';
+  if (raw === 'pass' || raw === 'passed' || raw === 'verified' || raw === 'known_good') return 'passed';
   if (raw === 'fail' || raw === 'failed') return 'failed';
   if (raw === 'contradicted') return 'contradicted';
   if (raw === 'inconclusive') return 'inconclusive';
   if (raw === 'error') return 'error';
   if (raw === 'not_run') return 'not_run';
+  if (raw === 'not_executed' || raw === 'skipped') return 'not_executed';
+  if (raw === 'incomplete' || raw === 'partial' || raw === 'truncated') return 'incomplete';
+  if (raw === 'conditional') return 'conditional';
+  if (raw === 'bounded_observed') return 'bounded_observed';
+  if (raw === 'unsupported') return 'unsupported';
+  if (raw === 'missing') return 'missing';
   if (raw === 'unverified') return 'unverified';
   if (!raw) {
     if (explicitVerified === true) return 'passed';
@@ -9257,6 +9263,9 @@ export const VERIFICATION_OBSERVATION_STATUSES = Object.freeze([
   'not_configured',
   'unavailable',
   'not_run',
+  'not_executed',
+  'missing',
+  'incomplete',
   'unsupported',
   'stale',
   'unknown',
@@ -9269,6 +9278,12 @@ export const VERIFICATION_RESULT_KINDS = Object.freeze([
   'error',
   'contradicted',
   'not_run',
+  'not_executed',
+  'incomplete',
+  'conditional',
+  'bounded_observed',
+  'unsupported',
+  'missing',
   'unknown',
 ]);
 
@@ -9278,7 +9293,24 @@ function normalizeObservationStatus(raw) {
   if (!norm) return 'unknown';
   if (VERIFICATION_OBSERVATION_STATUSES.includes(norm)) return norm;
   if (norm === 'skipped' || norm === 'pending' || norm === 'queued') return 'not_run';
+  if (norm === 'partial' || norm === 'truncated') return 'incomplete';
   return 'unknown';
+}
+
+function normalizeStringListField(list, fallbackSingle = '') {
+  const out = [];
+  const seen = new Set();
+  const push = (v) => {
+    const clean = sanitizeNonEmptyString(v);
+    if (!clean || seen.has(clean)) return;
+    seen.add(clean);
+    out.push(clean);
+  };
+  if (Array.isArray(list)) {
+    for (const item of list) push(item);
+  }
+  push(fallbackSingle);
+  return Object.freeze(out);
 }
 
 export function evaluateVerificationApplicability({
@@ -9293,6 +9325,14 @@ export function evaluateVerificationApplicability({
   result = '',
   freshness = '',
   stale = false,
+  assuranceClass = '',
+  coverageScope = '',
+  conditions = [],
+  assumptions = [],
+  limitations = [],
+  uncertainty = [],
+  incomplete = false,
+  revoked = false,
 } = {}) {
   const rawObsInput = observationStatus !== undefined
     ? observationStatus
@@ -9310,6 +9350,16 @@ export function evaluateVerificationApplicability({
   const subjRef = sanitizeNonEmptyString(subjectRef);
   const evRev = sanitizeNonEmptyString(evidenceRevision);
   const actRev = sanitizeNonEmptyString(activeRevision);
+  const cleanAssuranceClass = sanitizeNonEmptyString(assuranceClass).toLowerCase();
+  const cleanCoverageScope = sanitizeNonEmptyString(coverageScope);
+  const normalizedConditions = normalizeStringListField([
+    ...(Array.isArray(conditions) ? conditions : []),
+    ...(Array.isArray(assumptions) ? assumptions : []),
+  ]);
+  const normalizedLimitations = normalizeStringListField([
+    ...(Array.isArray(limitations) ? limitations : []),
+    ...(Array.isArray(uncertainty) ? uncertainty : []),
+  ]);
 
   const revisionMatch = Boolean(evRev && actRev && evRev === actRev);
   const revisionStatus = (!evRev && !actRev)
@@ -9326,11 +9376,32 @@ export function evaluateVerificationApplicability({
     || normFreshness === 'stale_behind_head'
     || normFreshness === 'historical_selection'
   );
+  const incompleteSignal = Boolean(
+    incomplete === true
+    || normObservation === 'incomplete'
+    || normalizedResult === 'incomplete'
+    || normalizedResult === 'inconclusive'
+  );
+  const boundedSignal = Boolean(
+    normalizedChannel === 'bounded_exploration'
+    || cleanAssuranceClass === 'bounded_observed'
+    || cleanAssuranceClass === 'bounded_exploration'
+    || cleanAssuranceClass === 'bounded_simulation'
+    || normalizedResult === 'bounded_observed'
+  );
+  const conditionalSignal = Boolean(
+    cleanAssuranceClass === 'conditional'
+    || normalizedResult === 'conditional'
+    || normalizedConditions.length > 0
+  );
 
   let applicable = false;
   let status = 'unknown';
 
-  if (normObservation !== 'observed') {
+  if (revoked === true) {
+    applicable = false;
+    status = 'revoked';
+  } else if (normObservation !== 'observed') {
     applicable = false;
     status = normObservation;
   } else if (normalizedResult === 'contradicted') {
@@ -9348,12 +9419,46 @@ export function evaluateVerificationApplicability({
   } else if (!channelKnown) {
     applicable = false;
     status = 'unknown_channel';
+  } else if (incompleteSignal) {
+    applicable = false;
+    status = 'incomplete';
+  } else if (normalizedResult === 'not_executed' || normalizedResult === 'not_run') {
+    applicable = false;
+    status = normalizedResult;
+  } else if (normalizedResult === 'unsupported') {
+    applicable = false;
+    status = 'unsupported';
+  } else if (normalizedResult === 'missing') {
+    applicable = false;
+    status = 'missing';
   } else {
     applicable = true;
     status = 'applicable_exact_revision';
   }
 
-  const verified = Boolean(applicable && normalizedResult === 'passed');
+  let assuranceState = 'missing';
+  if (revoked === true || normalizedResult === 'failed' || normalizedResult === 'error' || normalizedResult === 'contradicted') {
+    assuranceState = 'failed';
+  } else if (status === 'stale' || status === 'stale_revision_mismatch') {
+    assuranceState = 'stale';
+  } else if (status === 'not_executed' || status === 'not_run') {
+    assuranceState = 'not_executed';
+  } else if (status === 'unsupported' || status === 'provider_not_configured' || status === 'not_configured') {
+    assuranceState = 'unsupported';
+  } else if (status === 'incomplete') {
+    assuranceState = 'incomplete';
+  } else if (!applicable || status === 'missing' || status === 'missing_revision' || status === 'unavailable' || status === 'unknown' || status === 'unknown_channel') {
+    assuranceState = 'missing';
+  } else if (conditionalSignal) {
+    assuranceState = 'conditional';
+  } else if (boundedSignal) {
+    assuranceState = 'bounded_observed';
+  } else if (normalizedResult === 'passed') {
+    assuranceState = 'known_good';
+  }
+
+  const verified = Boolean(applicable && assuranceState === 'known_good');
+  const universalProof = verified;
 
   return Object.freeze({
     property_id: propId,
@@ -9366,6 +9471,13 @@ export function evaluateVerificationApplicability({
     result: normalizedResult,
     applicable,
     verified,
+    universal_proof: universalProof,
+    assurance_state: assuranceState,
+    assurance_class: cleanAssuranceClass || null,
+    coverage_scope: cleanCoverageScope || null,
+    conditions: normalizedConditions,
+    limitations: normalizedLimitations,
+    coverage_percent: assuranceState === 'incomplete' ? null : undefined,
     status,
     evidence_revision: evRev,
     active_revision: actRev,
@@ -9394,6 +9506,14 @@ export function projectFormalPropertyRecords(records = [], activeRevision = '') 
       result: safeRec.result ?? '',
       freshness: safeRec.freshness ?? '',
       stale: Boolean(safeRec.stale),
+      assuranceClass: safeRec.assurance_class ?? '',
+      coverageScope: safeRec.coverage_scope ?? '',
+      conditions: safeRec.conditions ?? [],
+      assumptions: safeRec.assumptions ?? [],
+      limitations: safeRec.limitations ?? [],
+      uncertainty: safeRec.uncertainty ?? [],
+      incomplete: Boolean(safeRec.incomplete),
+      revoked: Boolean(safeRec.revoked),
     });
     return {
       property_id: sanitizeNonEmptyString(safeRec.property_id),

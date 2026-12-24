@@ -1,7 +1,7 @@
 {
   "schema_version": "1.0.0",
   "baseline": {
-    "accepted_commit": "23057ce67729a26f6c725f4959376401c206f559",
+    "accepted_commit": "0de20386123bde53a37fd3ea423858e1e03645cc",
     "unresolved": {
       "claim:claim-47-replay": {
         "falsifier": "Fails if any unit/DOM/keyboard test in web/morphogenesis/workspace_trajectory_replay_47.test.mjs, web/morphogenesis/shared_release_conformance.test.mjs, or web/darkmatter-ui.test.mjs fails.",
@@ -31,132 +31,111 @@
         "statement": "Temporary repository workspaces suppress perspective links and bookmarks.",
         "status": "open"
       },
+      "claim:workstation-slice1-118-112-117-119": {
+        "falsifier": "Fails if TestWorkstationBaselineAndEstateScale, TestReleaseScriptHomebrewParityContract112, web/morphogenesis/workstation_*.test.mjs, web/darkmatter-ui.test.mjs, or decapod validate fails.",
+        "proof_refs": [
+          "internal/eval/workstation_baseline_test.go,internal/bundle/release_parity_test.go,web/morphogenesis/workstation_shell.test.mjs,web/morphogenesis/workstation_commands.test.mjs,web/morphogenesis/workstation_perf.test.mjs"
+        ],
+        "statement": "Whole-workstation baseline and multi-scale (1/10/550/4000-repo) budgets pass (#118/#6), scripts/build-release.sh packages Darkmatter.app, LICENSE, THIRD_PARTY_NOTICES.md, and release-manifest.json with Homebrew parity verification (#112), composable workspace shell supports tabs/splits/resize/focus-mode/peer surface slots while preserving temporary hosted isolation (#117/#21), and modal command system provides palette, Vim navigation, 200-overlap target hints (#49), reduced-motion stopping (#50), and strict input/terminal/browser focus arbitration (#119).",
+        "status": "open"
+      },
+      "claim:workstation-slice2-116-123-122-121": {
+        "falsifier": "Fails if internal/terminal tests, TestWorkstationSecurityIsolation121, desktop/macos/test-security.sh, terminal_browser_surface.test.mjs, or decapod validate fails.",
+        "proof_refs": [
+          "internal/terminal/terminal_test.go,internal/server/workstation_security_test.go,desktop/macos/test-security.sh,web/morphogenesis/terminal_browser_surface.test.mjs,docs/terminal-qualification.md"
+        ],
+        "statement": "Real repo-scoped creack/pty sessions with pure-Go authenticated WebSocket transport, SIGWINCH, backpressure, PGID orphan reaping, and server+client OSC 52/8 mediation (#116/#123), vendored MIT @xterm/xterm@6.0.0 with measured ghostty-web comparison (#123), native isolated WKWebView browser surface with zero Darkmatter IPC bridges and strict URL isolation (#122), and independent adversarial security suite (#121) all pass.",
+        "status": "open"
+      },
+      "claim:workstation-slice3-120-124-125-126-127": {
+        "falsifier": "Fails if internal/workstation tests, TestWorkstationSecurityIsolation121, headless Chrome idle_raf_hz > 2.0, or decapod validate fails.",
+        "proof_refs": [
+          "internal/workstation/workstation_test.go,internal/server/workstation_security_test.go,docs/state-cache-qualification.md,docs/runtime-adapters-qualification.md"
+        ],
+        "statement": "Atomic boot-ID workspace continuity journal reconciles live PTY vs killed_after_reboot/interrupted/recoverable_governed_task without implicit re-run or cross-account leakage (#120), demand-driven visibility-aware WebGL2 rendering drops idle RAF from 58.5 Hz to 0.0 Hz (#124), declarative workload reconciler enforces desired-vs-observed lifecycle and blocks blind retries of ambiguous effects (#125), bounded in-process cache disqualifies mandatory Valkey (#126), runtime adapter inventory fails closed without silent isolation downgrade (#127), and opt-in local friction log requires consent and redacts secrets.",
+        "status": "open"
+      },
       "trajectory:1afe136dd08473c7": "Physical input, system permissions and user-specific voice availability require separate qualification."
     }
   },
   "change": {
-    "id": "change_01MAJ981VSPZRCS20EC2TSQ73T",
-    "base_commit": "23057ce67729a26f6c725f4959376401c206f559",
+    "id": "change-brand-assurance-134",
+    "base_commit": "0de20386123bde53a37fd3ea423858e1e03645cc",
     "target_base": "origin/main"
   },
   "claims": {
-    "workstation-slice1-118-112-117-119": {
-      "statement": "Whole-workstation baseline and multi-scale (1/10/550/4000-repo) budgets pass (#118/#6), scripts/build-release.sh packages Darkmatter.app, LICENSE, THIRD_PARTY_NOTICES.md, and release-manifest.json with Homebrew parity verification (#112), composable workspace shell supports tabs/splits/resize/focus-mode/peer surface slots while preserving temporary hosted isolation (#117/#21), and modal command system provides palette, Vim navigation, 200-overlap target hints (#49), reduced-motion stopping (#50), and strict input/terminal/browser focus arbitration (#119).",
-      "falsifier": "Fails if TestWorkstationBaselineAndEstateScale, TestReleaseScriptHomebrewParityContract112, web/morphogenesis/workstation_*.test.mjs, web/darkmatter-ui.test.mjs, or decapod validate fails.",
-      "status": "open",
+    "claim-assurance-projection-134": {
+      "statement": "Existing Darkmatter proof inspection UI (web/darkmatter-ui.js, web/morphogenesis/workspace_substrate.js, web/morphogenesis/workspace_shell.js) and Go snapshot proof normalization (internal/snapshot) truthfully project all 9 verification states (known_good, bounded_observed, conditional, failed, missing, stale, not_executed, unsupported, incomplete) without elevating stale, missing, bounded, conditional, not_executed, unsupported, or incomplete records to verified or fabricating coverage percentages, and meet measured display-path latency budgets in web/assurance-projection-134.test.mjs with sanitized qualification artifacts under docs/qualification/.",
+      "falsifier": "Any of the 9 verification states fails expected-vs-observed assertions in web/assurance-projection-134.test.mjs, Go tests, or web/darkmatter-ui.test.mjs, or any stale/missing/incomplete/bounded/conditional record elevates to current verified.",
+      "status": "supported",
       "proof_refs": [
-        "internal/eval/workstation_baseline_test.go,internal/bundle/release_parity_test.go,web/morphogenesis/workstation_shell.test.mjs,web/morphogenesis/workstation_commands.test.mjs,web/morphogenesis/workstation_perf.test.mjs"
+        "docs/qualification/assurance-presentation-134.json",
+        "docs/qualification/assurance-presentation-134.md",
+        "internal/snapshot/snapshot_test.go",
+        "web/assurance-projection-134.test.mjs"
       ]
     },
-    "workstation-slice2-116-123-122-121": {
-      "statement": "Real repo-scoped creack/pty sessions with pure-Go authenticated WebSocket transport, SIGWINCH, backpressure, PGID orphan reaping, and server+client OSC 52/8 mediation (#116/#123), vendored MIT @xterm/xterm@6.0.0 with measured ghostty-web comparison (#123), native isolated WKWebView browser surface with zero Darkmatter IPC bridges and strict URL isolation (#122), and independent adversarial security suite (#121) all pass.",
-      "falsifier": "Fails if internal/terminal tests, TestWorkstationSecurityIsolation121, desktop/macos/test-security.sh, terminal_browser_surface.test.mjs, or decapod validate fails.",
-      "status": "open",
+    "claim-brand-remediation": {
+      "statement": "Darkmatter hero banner (docs/images/darkmatter.png) is rendered deterministically from SHA-256-verified canonical Decapod Labs logo-b.png and darkmatter-mark.png on Obsidian #090D16 with Electric Blue #38BDF8 accents and official tagline Know your software., legacy DM monogram in web/darkmatter-ui.js is replaced with the Electric Blue diamond brand-glyph matching #btn-brand, and README.md preserves Know your software. and capability-first plain English.",
+      "falsifier": "SHA-256 verification fails, visual inspection shows clipping/contrast/typeset DECAPOD LABS/orange black-hole defects, legacy DM monogram remains, or web/darkmatter-ui.test.mjs fails.",
+      "status": "supported",
       "proof_refs": [
-        "internal/terminal/terminal_test.go,internal/server/workstation_security_test.go,desktop/macos/test-security.sh,web/morphogenesis/terminal_browser_surface.test.mjs,docs/terminal-qualification.md"
-      ]
-    },
-    "workstation-slice3-120-124-125-126-127": {
-      "statement": "Atomic boot-ID workspace continuity journal reconciles live PTY vs killed_after_reboot/interrupted/recoverable_governed_task without implicit re-run or cross-account leakage (#120), demand-driven visibility-aware WebGL2 rendering drops idle RAF from 58.5 Hz to 0.0 Hz (#124), declarative workload reconciler enforces desired-vs-observed lifecycle and blocks blind retries of ambiguous effects (#125), bounded in-process cache disqualifies mandatory Valkey (#126), runtime adapter inventory fails closed without silent isolation downgrade (#127), and opt-in local friction log requires consent and redacts secrets.",
-      "falsifier": "Fails if internal/workstation tests, TestWorkstationSecurityIsolation121, headless Chrome idle_raf_hz > 2.0, or decapod validate fails.",
-      "status": "open",
-      "proof_refs": [
-        "internal/workstation/workstation_test.go,internal/server/workstation_security_test.go,docs/state-cache-qualification.md,docs/runtime-adapters-qualification.md"
+        "docs/images/darkmatter.png",
+        "scripts/render-brand-banner.py",
+        "web/darkmatter-ui.test.mjs"
       ]
     }
   },
   "checkpoints": [
     {
-      "id": "ws-slice2-pty-xterm-browser-security",
-      "summary": "Slice 2 (#116, #123, #122, #121): repo-scoped persistent creack/pty + pure-Go WebSocket, vendored @xterm/xterm@6.0.0 qualification, native isolated WKWebView browser surface, and independent adversarial security suite.",
-      "input_digest": "sha256:ecfafdf4bd2f1c6998ad02fde53c850bf572d2fd1e2275807e24a4dfcde630d8",
+      "id": "cp-brand-assurance-134",
+      "summary": "Remediate Darkmatter brand assets (canonical logo-b/darkmatter-mark hero banner, Electric Blue diamond topbar glyph, README tagline) and qualify/fix all 9 verification evidence projection states across Classic Proofs UI, Spatial Workspace, and Go snapshot layer (#134)",
+      "input_digest": "sha256:d78f18bfe7d86955f3cc5864a4719c059a62e60c8ab5c99dc63f1be8a068c96a",
       "proof_refs": [
-        "internal/terminal/terminal_test.go,internal/server/workstation_security_test.go,desktop/macos/test-security.sh,web/morphogenesis/terminal_browser_surface.test.mjs"
+        "docs/images/darkmatter.png",
+        "docs/qualification/assurance-presentation-134.json",
+        "web/assurance-projection-134.test.mjs"
       ]
     },
     {
-      "id": "ws-slice3-continuity-resources-workloads-cache-adapters",
-      "summary": "Slice 3 (#120, #124, #125, #126, #127): atomic boot-ID continuity journal, 0Hz-idle visibility-aware WebGL2 rendering (58.5Hz -> 0.0Hz verified in Chrome), workload lifecycle reconciler, bounded in-process cache + Valkey qualification, runtime adapter inventory, and opt-in dogfood friction log.",
-      "input_digest": "sha256:7739b2959eab6e2d107a8cd569ff05d013a6883a34396e72e62c6b8662e47144",
+      "id": "cp-reconcile-sources-digest",
+      "summary": "Reconcile proof.required_profile.reviewed_sources_digest in .decapod/config.toml after adding scripts/render-brand-banner.py",
+      "input_digest": "sha256:864b9a4f9d989c900b4635271ef830ed9fb7cd2c40d29a55033d3b5e8e1e4316",
       "proof_refs": [
-        "internal/workstation/workstation_test.go,internal/server/workstation_security_test.go,web/morphogenesis/workspace_mesh3d.js"
+        ".decapod/config.toml",
+        "scripts/render-brand-banner.py"
       ]
     },
     {
-      "id": "slice4-e2e-craft-specs",
-      "summary": "Slice 4 (#128, #129, #98): packaged darwin/arm64 E2E qualification (0.0 Hz idle RAF, 8.1 ms palette ack, live @xterm/xterm WebSocket PTY, continuity restore, 403 read-only control, isolated browser), precision UX polish, docs, and authored living specs.",
-      "input_digest": "sha256:d1abb16a525c952102300f6be4a8290054e25f5b2a5f86b2deb069dcc7100cef"
-    },
-    {
-      "id": "reconcile-0200-entrypoints-and-digest",
-      "summary": "Refresh 0.200.0 governed entrypoints and specs manifest, reconcile reviewed_sources_digest after reviewing scripts/build-release.sh and workstation qualification scripts, and set plan state to APPROVED.",
-      "input_digest": "sha256:f860750583d7acfb0e7f711a6b2a3e956f32e34910fd14d69c99b75fdefa6afb"
-    },
-    {
-      "id": "workstation-115-complete",
-      "summary": "Complete Darkmatter AI-native workstation initiative (#115, #112, #116-#129): empirical baseline & estate scale proofs, macOS Darkmatter.app Homebrew parity packaging, composable workspace shell, unified modal keyboard command system & disambiguated target hints, repo-scoped PTY + vendored @xterm/xterm@6.0.0 qualification, native isolated WKWebView browser, security isolation, atomic boot-ID continuity journal, 0.0 Hz idle WebGL2 rendering, workload lifecycle reconciler, bounded in-process cache + runtime adapter qualification, packaged darwin/arm64 E2E & UX craft qualification, 0.200.0 entrypoints, and updated living specs.",
-      "input_digest": "sha256:f860750583d7acfb0e7f711a6b2a3e956f32e34910fd14d69c99b75fdefa6afb"
-    },
-    {
-      "id": "workstation-115-validated",
-      "summary": "Complete Darkmatter AI-native workstation initiative (#115, #112, #116-#129) with updated INTENT, ARCHITECTURE, INTERFACES, and SECURITY living specs, 0.200.0 entrypoints, and reconciled reviewed_sources_digest.",
-      "input_digest": "sha256:12db012507c3a09a9658b1081e0041ed02a2c28ae147a4a9fd7933b41d0e22f7"
-    },
-    {
-      "id": "workstation-115-hermetic-proof",
-      "summary": "Complete Darkmatter AI-native workstation initiative (#115, #112, #116-#129) with hermetic PTY tests (pure /bin/sh + pty.Getsize), updated INTENT/ARCHITECTURE/INTERFACES/SECURITY living specs, 0.200.0 entrypoints, and reconciled reviewed_sources_digest.",
-      "input_digest": "sha256:b0153fc974e30c5ea45e7e02a33086462d913f636ea3f66ca51bb9bcb3fdf481"
-    },
-    {
-      "id": "workstation-115-ustar-validated",
-      "summary": "Complete Darkmatter AI-native workstation initiative (#115, #112, #116-#129): hermetic PTY tests, reproducible USTAR_FORMAT macOS Darkmatter.app Homebrew parity archive, reconciled reviewed_sources_digest, 0.200.0 entrypoints, and updated living specs.",
-      "input_digest": "sha256:60723786aec6dc18b60beb8bee771488ab3364d3f043f7cacd930a9b0e0b1614"
-    },
-    {
-      "id": "workstation-115-utf8-validated",
-      "summary": "Complete Darkmatter AI-native workstation initiative (#115, #112, #116-#129): UTF-8 default locale for GUI/minimal-env PTY sessions, hermetic PTY tests, reproducible USTAR_FORMAT macOS Darkmatter.app Homebrew parity archive, reconciled reviewed_sources_digest, 0.200.0 entrypoints, and updated living specs.",
-      "input_digest": "sha256:5a2acd05a94352aa3e3b8a4888ed74efdd5bd54292490e75a6ab1db7d0176c58"
-    },
-    {
-      "id": "chk-dm131-merge-8cf166e-ci2675",
-      "summary": "Sync Darkmatter #131 with origin/main (8cf166e / #136), upgrade decapod-validate.yml to exact-version SHA-256 installer, and refresh projections to Decapod 0.201.0",
-      "input_digest": "sha256:e4fd47886c2935885da20650f632b98650928d6b55cf41a13b1ae97c47193893"
-    },
-    {
-      "id": "chk-dm131-bind-reviews-02010",
-      "summary": "Bind canonical spec reviews to merged Darkmatter #131 candidate at Decapod 0.201.0",
-      "input_digest": "sha256:908e1381b6f32fca86d8aa454a605fadfdf574713d92e174184c45910530912c"
-    },
-    {
-      "id": "chk-dm131-fix-test-brace",
-      "summary": "Restore closing test callback brace in web/darkmatter-ui.test.mjs after origin/main merge",
-      "input_digest": "sha256:72c7cd062771e0c9b776c0c2bbfe6f3d8a634ec69647cf620954b6107b437caa"
-    },
-    {
-      "id": "chk-dm131-fix-css-braces",
-      "summary": "Restore closing @media braces in web/morphogenesis/workspace.css after origin/main merge",
-      "input_digest": "sha256:42c6bf0b7ffa6b92f8f95cbc2acab456adb9afeeaca9b70e805eff518a0f59ce"
+      "id": "cp-spec-reviews-134",
+      "summary": "Bind explicit living spec reviews for brand remediation and #134 verification evidence projection",
+      "input_digest": "sha256:200f961ade570441db2592798109c10c3fa8d94f00068a4bb8883b7662f91a8f",
+      "proof_refs": [
+        ".decapod/managed/specs/ARCHITECTURE.md",
+        ".decapod/managed/specs/INTENT.md",
+        ".decapod/managed/specs/INTERFACES.md"
+      ]
     }
   ],
   "intents": {
-    "intent:change_01MAJ981VSPZRCS20EC2TSQ73T": {
+    "intent:run-brand-assurance-134": {
       "acceptance_criteria": [],
       "assumptions": [],
       "boundaries": [
-        "Current claimed task and isolated work branch"
+        "Public DecapodLabs/darkmatter isolated worktree branch off origin/main (0de2038)"
       ],
       "constraints": [
         "root"
       ],
       "created_sequence": 1,
-      "id": "intent:change_01MAJ981VSPZRCS20EC2TSQ73T",
+      "id": "intent:run-brand-assurance-134",
       "instruction_origin": {
         "source_ref": "caller:unverified"
       },
       "out_of_scope": [],
       "proof_requirements": [],
-      "raw_intent": "Darkmatter workstation Slice 1: #118 baseline budgets, #112 macOS packaging parity, #117 composable workspace shell, #119 modal keyboard command system",
-      "refined_intent": "Darkmatter workstation Slice 1: #118 baseline budgets, #112 macOS packaging parity, #117 composable workspace shell, #119 modal keyboard command system",
+      "raw_intent": "Remediate Darkmatter brand assets and qualify verification evidence projection UI (#134)",
+      "refined_intent": "Remediate Darkmatter hero banner and Classic topbar brand mark with canonical Decapod Labs assets, align README tagline, fix and qualify all 9 verification states across Classic Proofs UI, Spatial Workspace, and Go snapshot layer (#134)",
       "status": "refined",
       "updated_sequence": 3
     }
@@ -169,98 +148,101 @@
       },
       "deferred_questions": [],
       "human_questions": [],
-      "intent": "Establish whole-workstation empirical baseline & regression budgets (#118, #6, #7), fix macOS Darkmatter.app + LICENSE + release-manifest.json Homebrew packaging parity (#112), build the persistent lightweight composable workspace shell without replacing the observatory (#117), and unify the discoverable modal keyboard command system with target hints, Vim movement, and strict focus arbitration (#119, #49, #50).",
+      "intent": "Remediate Darkmatter hero banner and topbar brand mark using canonical Decapod Labs and Darkmatter assets, align README tagline copy, fix verification evidence projection defects across Classic Proofs UI, Spatial Workspace, and Go snapshot normalization, qualify all 9 verification states with frozen synthetic fixtures and display-path latency budgets (#134), and validate for publication.",
       "phases": [],
       "proof_hooks": [
-        "decapod validate"
+        "decapod validate",
+        "node --test web/assurance-projection-134.test.mjs",
+        "node --test web/darkmatter-ui.test.mjs",
+        "go test -p=1 -count=1 ./..."
       ],
       "schema_version": "1.1.0",
       "spec_reviews": [
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/ARCHITECTURE.md",
-          "reason": "Merged workstation architecture with #130/#136 cross-harness inspection and observatory craft",
-          "reviewed_code_fingerprint": "1d61720e81c4e4544c662e1b5c10e68f09efb159d5a478ff1a5532c1f9802dbd",
-          "reviewed_diff_fingerprint": "0127ac67b15433160f45a844358ad8335856c54a8fadffc5bb595021611df081",
-          "spec_material_hash": "eaf3c495bee070f58bdc53e7f69b2a98d344fd0740055fff50d977211dafa373"
+          "reason": "Updated ARCHITECTURE.md with scripts/render-brand-banner.py SHA-256 verification pipeline and fail-closed verification evidence projection across web/darkmatter-ui.js, web/morphogenesis/workspace_substrate.js, web/morphogenesis/workspace_shell.js, and internal/snapshot.",
+          "reviewed_code_fingerprint": "c599ca876581cb628825655bed6a14bf69eeb0c78bb7318fdd7aff585513b873",
+          "reviewed_diff_fingerprint": "9f5f5e631754b888a63503cb54e25a0472e19fbb67df98bd6bb983886f0329d1",
+          "spec_material_hash": "d6e55ce0056aedb152ae6ac794fd98554733d5bf9ca796203133549ce29d906b"
         },
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/INTERFACES.md",
-          "reason": "Merged workstation APIs and cross-harness inspection contracts with origin/main",
-          "reviewed_code_fingerprint": "1d61720e81c4e4544c662e1b5c10e68f09efb159d5a478ff1a5532c1f9802dbd",
-          "reviewed_diff_fingerprint": "0127ac67b15433160f45a844358ad8335856c54a8fadffc5bb595021611df081",
-          "spec_material_hash": "484f4428f1754c98a6523682524fadeecf720682a25378bc2e639fda30364be1"
+          "reason": "Updated INTERFACES.md with VERIFICATION_EVIDENCE_PROJECTION_SCHEMA, projectVerificationEvidenceRecord/Batch, DOM data-verification-state attributes, .dm-brand-mark .brand-glyph contract, and #134 qualification artifacts.",
+          "reviewed_code_fingerprint": "c599ca876581cb628825655bed6a14bf69eeb0c78bb7318fdd7aff585513b873",
+          "reviewed_diff_fingerprint": "9f5f5e631754b888a63503cb54e25a0472e19fbb67df98bd6bb983886f0329d1",
+          "spec_material_hash": "3e6c8f451758f0dffc6e80d9dc25fb18cd159f33ba5c3e3d56c035daf7dcc627"
         },
         {
-          "disposition": "updated",
+          "disposition": "unchanged_with_reason",
           "path": ".decapod/managed/specs/OPERATIONS.md",
-          "reason": "Documented exact-version SHA-256-verified Decapod CI controller installer in decapod-validate.yml",
-          "reviewed_code_fingerprint": "1d61720e81c4e4544c662e1b5c10e68f09efb159d5a478ff1a5532c1f9802dbd",
-          "reviewed_diff_fingerprint": "0127ac67b15433160f45a844358ad8335856c54a8fadffc5bb595021611df081",
+          "reason": "Reviewed OPERATIONS.md; no operational deployment or runtime listener changes introduced.",
+          "reviewed_code_fingerprint": "c599ca876581cb628825655bed6a14bf69eeb0c78bb7318fdd7aff585513b873",
+          "reviewed_diff_fingerprint": "9f5f5e631754b888a63503cb54e25a0472e19fbb67df98bd6bb983886f0329d1",
           "spec_material_hash": "df81dae655d19662bc02b6dc04109dd80dd7d1f8f55b3f0601e3bd620c52a093"
         },
         {
-          "disposition": "updated",
+          "disposition": "unchanged_with_reason",
           "path": ".decapod/managed/specs/SECURITY.md",
-          "reason": "Preserved workstation zero-secret, read-only, and SHA-256 CI binary verification boundaries",
-          "reviewed_code_fingerprint": "1d61720e81c4e4544c662e1b5c10e68f09efb159d5a478ff1a5532c1f9802dbd",
-          "reviewed_diff_fingerprint": "0127ac67b15433160f45a844358ad8335856c54a8fadffc5bb595021611df081",
+          "reason": "Reviewed SECURITY.md; all changes preserve read-only loopback isolation, StrictCSP, zero innerHTML, and public-repo sanitization.",
+          "reviewed_code_fingerprint": "c599ca876581cb628825655bed6a14bf69eeb0c78bb7318fdd7aff585513b873",
+          "reviewed_diff_fingerprint": "9f5f5e631754b888a63503cb54e25a0472e19fbb67df98bd6bb983886f0329d1",
           "spec_material_hash": "3f91528eba11494eb37696b9be10b123622056bf688d08335a5b2f007785ccf0"
         }
       ],
       "state": "APPROVED",
       "stop_conditions": [],
-      "title": "Darkmatter workstation Slice 1: #118 baseline budgets, #112 macOS packaging parity, #117 composable shell, #119 modal commands",
+      "title": "Remediate Darkmatter brand assets and qualify verification evidence projection UI (#134)",
       "todo_ids": [
-        "code_01maj97gct034z3d"
+        "fend_01makbq0183mn1cv"
       ],
       "unknowns": [],
       "unresolved_contradictions": [],
-      "updated_at": "1798093915Z"
+      "updated_at": "1798095750Z"
     },
     "trajectory": {
       "active_boundaries": [
-        "Current claimed task and isolated work branch"
+        "Public DecapodLabs/darkmatter isolated worktree branch off origin/main (0de2038)"
       ],
-      "artifact_hash": "sha256:f2346102250de4d09944a8b460d3e45cb42f444d2e17facbb3feb99b48d37ad4",
+      "artifact_hash": "sha256:2605878c9551c899998676f1e04680ea4cc258a8552cd2efe327f45063cd0572",
       "checks": [
         {
-          "name": "idle_raf_zero_hz",
+          "name": "assurance-projection-134",
           "status": "passed"
         },
         {
-          "name": "node_ui_tests",
+          "name": "brand-banner-sha256-and-visual",
           "status": "passed"
         },
         {
-          "name": "packaged_darwin_arm64_e2e",
+          "name": "darkmatter-ui-test",
           "status": "passed"
         },
         {
-          "name": "ux_craft_audit",
+          "name": "snapshot-go-test",
           "status": "passed"
         }
       ],
-      "current_phase": "intent",
+      "current_phase": "verification",
       "custody": {
         "events": [
           {
             "event_id": "event:2",
-            "intent_id": "intent:change_01MAJ981VSPZRCS20EC2TSQ73T",
+            "intent_id": "intent:run-brand-assurance-134",
             "kind": "created",
             "sequence": 2
           },
           {
             "event_id": "event:3",
-            "intent_id": "intent:change_01MAJ981VSPZRCS20EC2TSQ73T",
+            "intent_id": "intent:run-brand-assurance-134",
             "kind": "refined",
             "sequence": 3
           },
           {
-            "detail": "trajectory:branch_01MAJ9820GAMH03YEZKS4Y3RRW",
+            "detail": "trajectory:run-brand-assurance-134",
             "event_id": "event:4",
-            "intent_id": "intent:change_01MAJ981VSPZRCS20EC2TSQ73T",
+            "intent_id": "intent:run-brand-assurance-134",
             "kind": "trajectory_step_recorded",
             "sequence": 4
           }
@@ -269,26 +251,54 @@
         "next_sequence": 4,
         "schema_version": "1.1.0",
         "trajectories": {
-          "branch_01MAJ9820GAMH03YEZKS4Y3RRW": {
+          "run-brand-assurance-134": {
             "evidence_only": true,
-            "id": "branch_01MAJ9820GAMH03YEZKS4Y3RRW",
-            "intent_id": "intent:change_01MAJ981VSPZRCS20EC2TSQ73T",
+            "id": "run-brand-assurance-134",
+            "intent_id": "intent:run-brand-assurance-134",
             "steps": [
               {
-                "action": "trajectory.record",
+                "action": "verification",
+                "command": "uv run --with pillow python3 scripts/render-brand-banner.py",
                 "custody_event_id": "event:4",
                 "observations": [
+                  "README.md",
+                  "web/darkmatter-ui.js",
+                  "web/darkmatter-ui.css",
+                  "web/darkmatter-ui.test.mjs",
+                  "web/morphogenesis/workspace_substrate.js",
                   "web/morphogenesis/workspace_shell.js",
-                  "web/morphogenesis/workstation_commands.js",
-                  "web/morphogenesis/workspace.css",
-                  "scripts/workstation-e2e-qualify.mjs",
-                  "docs/views-and-navigation.md"
+                  "web/morphogenesis/workspace_verification.test.mjs",
+                  "internal/snapshot/snapshot.go",
+                  "internal/snapshot/constellation.go",
+                  "internal/lenses/inquisition.go",
+                  "internal/formal/formal.go",
+                  "README.md",
+                  "scripts/render-brand-banner.py",
+                  "docs/images/darkmatter.png",
+                  "docs/images/brand/logo-b.png",
+                  "docs/images/brand/darkmatter-mark.png",
+                  "docs/qualification/assurance-presentation-134.md",
+                  "docs/qualification/assurance-presentation-134.json",
+                  "web/darkmatter-ui.js",
+                  "web/darkmatter-ui.css",
+                  "web/darkmatter-ui.test.mjs",
+                  "web/assurance-projection-134.test.mjs",
+                  "web/morphogenesis/workspace_substrate.js",
+                  "web/morphogenesis/workspace_shell.js",
+                  "internal/snapshot/snapshot.go",
+                  "internal/snapshot/constellation.go",
+                  "internal/snapshot/snapshot_test.go",
+                  ".decapod/managed/specs/INTENT.md",
+                  ".decapod/managed/specs/ARCHITECTURE.md",
+                  ".decapod/managed/specs/INTERFACES.md",
+                  "docs/images/darkmatter.png sha256=c9722c6b2daf1200f65466db1bbc3d9a703ba3f2bd71395efbdb520410d61346 visually verified at 1280x640",
+                  "docs/qualification/assurance-presentation-134.json fixture_sha256=9e5135dd881738797d68857ed9c1380c00864d7031f2cc72ee9bce2fb0eeb225 11/11 passed"
                 ],
                 "proof_refs": [
-                  "node_ui_tests",
-                  "packaged_darwin_arm64_e2e",
-                  "ux_craft_audit",
-                  "idle_raf_zero_hz"
+                  "brand-banner-sha256-and-visual",
+                  "assurance-projection-134",
+                  "darkmatter-ui-test",
+                  "snapshot-go-test"
                 ],
                 "scope": [
                   "root"
@@ -300,28 +310,62 @@
           }
         }
       },
-      "declared_commands": [],
-      "destination": "pull request",
-      "evidence": [],
-      "inspected_files": [
-        "docs/views-and-navigation.md",
-        "scripts/workstation-e2e-qualify.mjs",
-        "web/morphogenesis/workspace.css",
-        "web/morphogenesis/workspace_shell.js",
-        "web/morphogenesis/workstation_commands.js"
+      "declared_commands": [
+        "go test -p=1 -count=1 ./internal/snapshot/...",
+        "node --test web/assurance-projection-134.test.mjs",
+        "node --test web/darkmatter-ui.test.mjs",
+        "uv run --with pillow python3 scripts/render-brand-banner.py"
       ],
-      "intent_id": "intent:change_01MAJ981VSPZRCS20EC2TSQ73T",
-      "modified_files": [],
+      "destination": "pull request",
+      "evidence": [
+        "docs/images/darkmatter.png sha256=c9722c6b2daf1200f65466db1bbc3d9a703ba3f2bd71395efbdb520410d61346 visually verified at 1280x640",
+        "docs/qualification/assurance-presentation-134.json fixture_sha256=9e5135dd881738797d68857ed9c1380c00864d7031f2cc72ee9bce2fb0eeb225 11/11 passed"
+      ],
+      "inspected_files": [
+        "README.md",
+        "internal/formal/formal.go",
+        "internal/lenses/inquisition.go",
+        "internal/snapshot/constellation.go",
+        "internal/snapshot/snapshot.go",
+        "web/darkmatter-ui.css",
+        "web/darkmatter-ui.js",
+        "web/darkmatter-ui.test.mjs",
+        "web/morphogenesis/workspace_shell.js",
+        "web/morphogenesis/workspace_substrate.js",
+        "web/morphogenesis/workspace_verification.test.mjs"
+      ],
+      "intent_id": "intent:run-brand-assurance-134",
+      "modified_files": [
+        ".decapod/managed/specs/ARCHITECTURE.md",
+        ".decapod/managed/specs/INTENT.md",
+        ".decapod/managed/specs/INTERFACES.md",
+        "README.md",
+        "docs/images/brand/darkmatter-mark.png",
+        "docs/images/brand/logo-b.png",
+        "docs/images/darkmatter.png",
+        "docs/qualification/assurance-presentation-134.json",
+        "docs/qualification/assurance-presentation-134.md",
+        "internal/snapshot/constellation.go",
+        "internal/snapshot/snapshot.go",
+        "internal/snapshot/snapshot_test.go",
+        "scripts/render-brand-banner.py",
+        "web/assurance-projection-134.test.mjs",
+        "web/darkmatter-ui.css",
+        "web/darkmatter-ui.js",
+        "web/darkmatter-ui.test.mjs",
+        "web/morphogenesis/workspace_shell.js",
+        "web/morphogenesis/workspace_substrate.js"
+      ],
       "next_transitions": [
-        "Refine plan and declare falsifiable checks"
+        "Run decapod validate on committed candidate"
       ],
       "repo_scope": [
         "root"
       ],
-      "run_id": "branch_01MAJ9820GAMH03YEZKS4Y3RRW",
+      "run_id": "run-brand-assurance-134",
       "schema_version": "1.1.0",
       "shortcut_risk_signals": [],
-      "task_id": "code_01maj97gct034z3d",
+      "task_id": "fend_01makbq0183mn1cv",
       "tool_calls": [],
       "unresolved_assumptions": []
     }

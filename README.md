@@ -1,6 +1,6 @@
-<h1 align="center"><img src="docs/images/darkmatter.png" width="100%" alt="Darkmatter · Code × Time × Proof"></h1>
+<h1 align="center"><img src="docs/images/darkmatter.png" width="100%" alt="Darkmatter · Know your software."></h1>
 
-<p align="center"><strong>Map your codebase in 3D. Rewind a change. See what your agents proved.</strong></p>
+<p align="center"><strong>Know your software.</strong> Map your codebase in 3D. Rewind a change. See what your agents proved.</p>
 
 <p align="center">
   <a href="https://decapodlabs.ai/darkmatter/"><strong>Open in your browser</strong></a> ·

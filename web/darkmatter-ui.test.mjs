@@ -12124,3 +12124,31 @@ test('Hallmark x Impeccable x Taste-Skill design craft: optical typography, tabu
   }
   assert.ok(contrastRatio('#ffffff', '#0369a1') >= 4.5, '--on-accent white ink on #0369a1 must satisfy WCAG AA');
 });
+
+test('Brand remediation invariants: Classic topbar renders Electric Blue diamond .brand-glyph (zero legacy DM monogram) and README preserves official tagline', async () => {
+  const container = createFakeDocument().createElement('div');
+  const handle = mountDarkmatter(container, {
+    fetchSnapshot: async () => sampleSnapshot(),
+  });
+  try {
+    await handle.refresh();
+    const mark = container.findAll((n) => n.className.includes('dm-brand-mark'))[0];
+    assert.ok(mark, 'Classic topbar must render .dm-brand-mark');
+    assert.equal(mark.getAttribute('aria-hidden'), 'true', '.dm-brand-mark must be decorative aria-hidden=true');
+    assert.equal(mark.textContent.trim(), '', '.dm-brand-mark must not render improvised DM text monogram');
+    const glyph = mark.findAll((n) => n.className.includes('brand-glyph'))[0];
+    assert.ok(glyph, '.dm-brand-mark must contain Electric Blue diamond .brand-glyph matching #btn-brand');
+    assert.equal(glyph.getAttribute('aria-hidden'), 'true', '.brand-glyph must carry aria-hidden=true');
+  } finally {
+    handle.unmount();
+  }
+
+  const uiCss = fs.readFileSync(new URL('./darkmatter-ui.css', import.meta.url), 'utf8');
+  assert.ok(uiCss.includes('.dm-brand-mark .brand-glyph {') && uiCss.includes('transform: rotate(45deg);'), 'darkmatter-ui.css must style .dm-brand-mark .brand-glyph as rotated Electric Blue diamond');
+  assert.ok(!uiCss.includes('\u2014'), 'darkmatter-ui.css must remain free of U+2014 em-dashes');
+
+  const readme = fs.readFileSync(new URL('../README.md', import.meta.url), 'utf8');
+  assert.ok(readme.includes('Know your software.'), 'README.md must preserve official tagline Know your software.');
+  assert.ok(readme.includes('docs/images/darkmatter.png'), 'README.md must reference canonical hero banner docs/images/darkmatter.png');
+  assert.ok(!readme.includes('Code \u00d7 Time \u00d7 Proof'), 'README.md must not retain superseded Code x Time x Proof alt text');
+});
