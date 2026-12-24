@@ -1,12 +1,12 @@
 {
   "schema_version": "1.1.0",
   "template_version": "scaffold-v5",
-  "generated_at": "1798142830Z",
+  "generated_at": "1798145041Z",
   "repo_signal_fingerprint": "00c724abf4ea2309c05b0498560c2f1a0472dc5d8f50217047e7fe44b6c314d4",
   "declared_capabilities": [],
   "capability_definition_version": "1.0.0",
   "config_input_hash": "7c78fabeb32e3451a22a78903e742d1ada813acd669cfe7067ab5336054b2986",
-  "spec_input_hash": "eafaced02e8d6efcf514450c14f0684ef61c175e98e596715f1752222c28c4a6",
+  "spec_input_hash": "5ce800a906d648e7e802b4ac68706c7d4d43da40c146c699393d22aef5bce688",
   "decapod_release": "0.201.2",
   "entrypoints": [
     {
@@ -44,25 +44,25 @@
     {
       "path": ".decapod/managed/specs/INTENT.md",
       "template_hash": "89c426b1d0acd1dc4734e76d3de7170d1ea26452db7f269f747358000fce3c96",
-      "content_hash": "04510b5ba5d9a111f0ee365c058ec82ce1bd557d1b5101f3845bce83a7bae701",
+      "content_hash": "6c79e5c30a435b77d04b5372d9f4e11d3d3dbf1bdcc71aeb8d6638c14d7f9530",
       "fingerprint": ""
     },
     {
       "path": ".decapod/managed/specs/ARCHITECTURE.md",
       "template_hash": "10f543ddcc1de741ba3d2edf9c5fb2b92592d2ecaba3ec22517ff22016667590",
-      "content_hash": "8f6918d6656a50514d9c94a2628091c6da23b92e577944b4041bb4f2375dcde8",
+      "content_hash": "4196a3c3d8745b539e82efccf0b24ccb517318f79df12298555f81d90623f3e2",
       "fingerprint": ""
     },
     {
       "path": ".decapod/managed/specs/INTERFACES.md",
       "template_hash": "83fc87dcd25c37bb525b9a5fe3f11ab53d13dd1806c132882cef3372143aaa4b",
-      "content_hash": "76063aa0befa9502668dcf126065428b09b7ac5410bf0e16281e2b87236b8312",
+      "content_hash": "5897410a28fa613eb02b2deef8718bc5dc75aa454bfa182054cc2d39822d3e58",
       "fingerprint": ""
     },
     {
       "path": ".decapod/managed/specs/VALIDATION.md",
       "template_hash": "a02e4eb1ec81b40f2197f45270ca56cea2d546d5ddcc56086857bfad045392a2",
-      "content_hash": "52218840868e23080b253a6a18c6990f1be254c6c4b65802e5d8258ae5b0591f",
+      "content_hash": "bcd4be94edf96e41a27f4663353dc64c859bd5952c1a482fad8c680366155eb5",
       "fingerprint": ""
     },
     {
