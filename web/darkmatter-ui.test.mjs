@@ -10457,12 +10457,20 @@ test('Historical activity in the revision drawer preserves independently missing
 test('Darkmatter Pro seat planner, URL allowlist, contextual discovery, and state transitions', async () => {
   const {
     WORKSPACE_SHELL_CONTRACT,
+    DARKMATTER_PRO_PURCHASE_CONTRACT_VERSION,
+    DARKMATTER_PRO_ACTIVATION_STAGES,
+    DARKMATTER_PRO_INTENT_STORAGE_KEY,
+    DARKMATTER_PRO_NO_DUPLICATE_CHARGE_NOTICE,
     isAllowedDarkmatterExternalUrl,
     validateDarkmatterProSeatPlan,
     buildDarkmatterProCheckoutUrl,
     shouldShowLocalProDiscovery,
     createDarkmatterProControllerState,
     reconcileDarkmatterProStatus,
+    evaluateDarkmatterProActivation,
+    persistDarkmatterProPurchaseIntent,
+    restoreDarkmatterProPurchaseIntent,
+    clearDarkmatterProPurchaseIntent,
   } = await import('./morphogenesis/workspace_shell.js');
   const { createLocalHttpAdapter } = await import('./morphogenesis/local_http_adapter.js');
 
@@ -10479,26 +10487,38 @@ test('Darkmatter Pro seat planner, URL allowlist, contextual discovery, and stat
   assert.equal(isAllowedDarkmatterExternalUrl('https://evil.example/darkmatter/'), false);
   assert.equal(isAllowedDarkmatterExternalUrl('https://user:pass@decapodlabs.ai/darkmatter/'), false);
 
-  // Contributors < 1 rejected fail-closed before checkout URL activates
+  // Contributors/seats < 1, repos < 1, observers < 0, and invalid repo slugs rejected fail-closed
+  assert.equal(DARKMATTER_PRO_PURCHASE_CONTRACT_VERSION, 'v1');
   assert.equal(validateDarkmatterProSeatPlan({ repository: 'example-org/sample-repo', contributors: 0, observers: 2, cadence: 'month' }).valid, false);
+  assert.equal(validateDarkmatterProSeatPlan({ repository: 'example-org/sample-repo', seats: 2, observers: -1, billing: 'month' }).valid, false);
+  assert.equal(validateDarkmatterProSeatPlan({ repository: 'example-org/sample-repo', seats: 2, observers: 0, billing: 'month', repos: 0 }).valid, false);
   assert.equal(buildDarkmatterProCheckoutUrl({ repository: 'example-org/sample-repo', contributors: 0, observers: 2, cadence: 'month' }), '');
   assert.equal(buildDarkmatterProCheckoutUrl({ repository: 'example-org/sample-repo', contributors: -1, observers: 0, cadence: 'year' }), '');
   assert.equal(buildDarkmatterProCheckoutUrl({ repository: '../escape', contributors: 2, observers: 0, cadence: 'month' }), '');
+  assert.equal(buildDarkmatterProCheckoutUrl({ repository: 'example-org/sample-repo', seats: 2, observers: 0, billing: 'month', repos: 0 }), '');
 
+  // Canonical purchase_contract=v1 query parameter emission (matches decapodlabs.ai/cloud-flow.js)
   const checkoutUrl = buildDarkmatterProCheckoutUrl({
     repository: 'example-org/sample-repo',
     contributors: 3,
     observers: 2,
     cadence: 'year',
+    repos: 4,
   });
   const parsed = new URL(checkoutUrl);
   assert.equal(parsed.origin, 'https://decapodlabs.ai');
   assert.equal(parsed.pathname, '/darkmatter/');
-  assert.equal(parsed.searchParams.get('repo'), 'example-org/sample-repo');
-  assert.equal(parsed.searchParams.get('contributors'), '3');
-  assert.equal(parsed.searchParams.get('observers'), '2');
-  assert.equal(parsed.searchParams.get('cadence'), 'year');
+  assert.equal(parsed.searchParams.get('purchase_contract'), 'v1');
   assert.equal(parsed.searchParams.get('source'), 'desktop');
+  assert.equal(parsed.searchParams.get('seats'), '3');
+  assert.equal(parsed.searchParams.get('observers'), '2');
+  assert.equal(parsed.searchParams.get('billing'), 'year');
+  assert.equal(parsed.searchParams.get('repos'), '4');
+  assert.equal(parsed.searchParams.get('repository'), 'example-org/sample-repo');
+  assert.equal(parsed.searchParams.get('contributors'), null, 'canonical contract emits seats, not legacy contributors');
+  assert.equal(parsed.searchParams.get('cadence'), null, 'canonical contract emits billing, not legacy cadence');
+  assert.equal(parsed.searchParams.get('repo'), null, 'canonical contract emits repository, not legacy repo');
+  assert.equal(parsed.searchParams.get('prepaid'), null, 'never advertises disabled prepaid commitments');
 
   // Contextual Pro discovery hides for verified Pro repos, air-gap, remote surface, or dismissed
   assert.equal(shouldShowLocalProDiscovery({ surface: 'local_desktop', repoBackend: 'local', verifiedEnrolled: false, airGapEnforced: false, dismissed: false }), true);
@@ -10509,13 +10529,48 @@ test('Darkmatter Pro seat planner, URL allowlist, contextual discovery, and stat
   assert.equal(shouldShowLocalProDiscovery({ surface: 'local_desktop', repoBackend: 'local', verifiedEnrolled: false, airGapEnforced: false, dismissed: true }), false);
   assert.equal(shouldShowLocalProDiscovery({ surface: 'hosted_web', repoBackend: 'local', verifiedEnrolled: false, airGapEnforced: false, dismissed: false }), false);
 
-  // Preserves selected repo/seats/cadence across refresh/cancel, clears pending state on account switch or sign-out
+  // In-memory storage mock to prove exact purchase-intent continuity across reload, cancel, restart, account switch, and sign-out
+  const backing = new Map();
+  const mockStorage = {
+    getItem: (k) => (backing.has(k) ? backing.get(k) : null),
+    setItem: (k, v) => { backing.set(k, String(v)); },
+    removeItem: (k) => { backing.delete(k); },
+  };
+
+  // Preserves selected repo/seats/observers/billing/repos across sign-in, reload, restart, and checkout cancel
   let st = createDarkmatterProControllerState({ airGapEnforced: false });
   st.selectedRepo = 'example-org/sample-repo';
   st.contributors = 4;
   st.observers = 2;
   st.cadence = 'year';
+  st.repos = 3;
+  assert.equal(persistDarkmatterProPurchaseIntent(mockStorage, st), true);
+  assert.ok(backing.has(DARKMATTER_PRO_INTENT_STORAGE_KEY), 'purchase intent persisted under versioned key');
 
+  // Simulated reload / restart restores exact purchase intent
+  const reloaded = restoreDarkmatterProPurchaseIntent(mockStorage, createDarkmatterProControllerState({ airGapEnforced: false }));
+  assert.equal(reloaded.selectedRepo, 'example-org/sample-repo');
+  assert.equal(reloaded.contributors, 4);
+  assert.equal(reloaded.observers, 2);
+  assert.equal(reloaded.cadence, 'year');
+  assert.equal(reloaded.repos, 3);
+
+  st = reconcileDarkmatterProStatus(reloaded, {
+    authenticated: true,
+    account: 'alice',
+    repo_backend: 'local',
+    detected_repo: 'example-org/sample-repo',
+    enrolled_repos: [],
+    detected_repo_enrolled: false,
+  }, { storage: mockStorage });
+  assert.equal(st.contributors, 4, 'contributors preserved when signing in');
+  assert.equal(st.observers, 2, 'observers preserved when signing in');
+  assert.equal(st.cadence, 'year', 'cadence preserved when signing in');
+  assert.equal(st.repos, 3, 'repos count preserved when signing in');
+  assert.equal(st.detectedRepoEnrolled, false, 'never claims Pro without verified server entitlement');
+
+  // Checkout cancellation preserves exact seat plan and clears awaitingBrowserReturn
+  st.awaitingBrowserReturn = true;
   st = reconcileDarkmatterProStatus(st, {
     authenticated: true,
     account: 'alice',
@@ -10523,13 +10578,112 @@ test('Darkmatter Pro seat planner, URL allowlist, contextual discovery, and stat
     detected_repo: 'example-org/sample-repo',
     enrolled_repos: [],
     detected_repo_enrolled: false,
-  });
-  assert.equal(st.contributors, 4, 'contributors preserved when signing in');
-  assert.equal(st.observers, 2, 'observers preserved when signing in');
-  assert.equal(st.cadence, 'year', 'cadence preserved when signing in');
-  assert.equal(st.detectedRepoEnrolled, false, 'never claims Pro without verified server entitlement');
+    checkout_canceled: true,
+  }, { storage: mockStorage });
+  assert.equal(st.awaitingBrowserReturn, false, 'cancellation clears awaitingBrowserReturn');
+  assert.equal(st.contributors, 4, 'cancellation preserves contributors');
+  assert.equal(st.observers, 2, 'cancellation preserves observers');
+  assert.equal(st.cadence, 'year', 'cancellation preserves billing cadence');
+  assert.equal(st.repos, 3, 'cancellation preserves repo count');
 
-  // Account switch clears pending seat selection
+  // Durable 7-stage activation progression and no-duplicate-charge guard
+  assert.deepEqual(
+    DARKMATTER_PRO_ACTIVATION_STAGES.map((s) => s.label),
+    [
+      'Purchase',
+      'Settlement verified',
+      'Organization provisioned',
+      'Repository authorized',
+      'Seats assigned',
+      'Workspace connected',
+      'First shared evidence verified',
+    ],
+    'exact 7-stage activation progression exposed'
+  );
+
+  // Negative control: unpaid customer can purchase (no duplicate-purchase block)
+  const unpaidAct = evaluateDarkmatterProActivation(st);
+  assert.equal(unpaidAct.paymentVerified, false);
+  assert.equal(unpaidAct.activationPending, false);
+  assert.equal(unpaidAct.blockDuplicatePurchase, false);
+  assert.equal(unpaidAct.resumeAction, null);
+
+  // Paid customer with pending org provisioning: paymentVerified=true, activationPending=true, blocks duplicate purchase
+  const paidPendingOrg = reconcileDarkmatterProStatus(st, {
+    authenticated: true,
+    account: 'alice',
+    repo_backend: 'local',
+    detected_repo: 'example-org/sample-repo',
+    enrolled_repos: [],
+    detected_repo_enrolled: false,
+    settlement_verified: true,
+    resume_activation_url: 'https://decapodlabs.ai/darkmatter/activate?session=cs_123',
+  }, { storage: mockStorage });
+  const pendingOrgAct = evaluateDarkmatterProActivation(paidPendingOrg);
+  assert.equal(pendingOrgAct.paymentVerified, true);
+  assert.equal(pendingOrgAct.activationPending, true);
+  assert.equal(pendingOrgAct.activationComplete, false);
+  assert.equal(pendingOrgAct.blockDuplicatePurchase, true, 'paid customer must never be sent into duplicate purchase');
+  assert.equal(pendingOrgAct.currentStageId, 'organization_provisioned');
+  assert.equal(pendingOrgAct.currentStageLabel, 'Organization provisioned');
+  assert.equal(pendingOrgAct.completedCount, 2);
+  assert.equal(pendingOrgAct.noDuplicateChargeNotice, DARKMATTER_PRO_NO_DUPLICATE_CHARGE_NOTICE);
+  assert.equal(pendingOrgAct.resumeAction?.kind, 'open_resume_url');
+  assert.equal(pendingOrgAct.resumeAction?.url, 'https://decapodlabs.ai/darkmatter/activate?session=cs_123');
+
+  // Hostile resume_activation_url is rejected by allowlist (falls back to refresh_status)
+  const hostileResume = reconcileDarkmatterProStatus(st, {
+    authenticated: true,
+    account: 'alice',
+    settlement_verified: true,
+    resume_activation_url: 'https://evil.example/phish',
+  });
+  assert.equal(evaluateDarkmatterProActivation(hostileResume).resumeAction?.kind, 'refresh_status');
+
+  // Repository authorized + seats assigned, workspace not yet connected -> resumeAction enables repo backend
+  const paidPendingConnect = reconcileDarkmatterProStatus(paidPendingOrg, {
+    authenticated: true,
+    account: 'alice',
+    repo_backend: 'local',
+    detected_repo: 'example-org/sample-repo',
+    enrolled_repos: ['example-org/sample-repo'],
+    detected_repo_enrolled: true,
+    settlement_verified: true,
+    organization_provisioned: true,
+    repository_authorized: true,
+    seats_assigned: true,
+    workspace_connected: false,
+    first_shared_evidence_verified: false,
+  });
+  const pendingConnectAct = evaluateDarkmatterProActivation(paidPendingConnect);
+  assert.equal(pendingConnectAct.activationPending, true);
+  assert.equal(pendingConnectAct.blockDuplicatePurchase, true);
+  assert.equal(pendingConnectAct.currentStageId, 'workspace_connected');
+  assert.equal(pendingConnectAct.resumeAction?.kind, 'enable_repo_backend');
+
+  // Full 7-stage completion only when first_shared_evidence_verified is true
+  const fullyActive = reconcileDarkmatterProStatus(paidPendingConnect, {
+    authenticated: true,
+    account: 'alice',
+    repo_backend: 'darkmatter',
+    repo_backend_is_cloud: true,
+    detected_repo: 'example-org/sample-repo',
+    enrolled_repos: ['example-org/sample-repo'],
+    detected_repo_enrolled: true,
+    settlement_verified: true,
+    organization_provisioned: true,
+    repository_authorized: true,
+    seats_assigned: true,
+    workspace_connected: true,
+    first_shared_evidence_verified: true,
+  });
+  const completeAct = evaluateDarkmatterProActivation(fullyActive);
+  assert.equal(completeAct.activationComplete, true);
+  assert.equal(completeAct.activationPending, false);
+  assert.equal(completeAct.completedCount, 7);
+  assert.equal(completeAct.blockDuplicatePurchase, true);
+
+  // Account switch clears pending seat selection AND persisted storage
   st = reconcileDarkmatterProStatus(st, {
     authenticated: true,
     account: 'bob',
@@ -10537,24 +10691,32 @@ test('Darkmatter Pro seat planner, URL allowlist, contextual discovery, and stat
     detected_repo: 'example-org/sample-repo',
     enrolled_repos: ['example-org/sample-repo'],
     detected_repo_enrolled: true,
-  });
+  }, { storage: mockStorage });
   assert.equal(st.contributors, 1, 'contributors reset on account switch');
   assert.equal(st.observers, 0, 'observers reset on account switch');
   assert.equal(st.cadence, 'month', 'cadence reset on account switch');
+  assert.equal(st.repos, 1, 'repos reset on account switch');
   assert.equal(st.detectedRepoEnrolled, true, 'verified entitlement recognized');
+  assert.equal(backing.has(DARKMATTER_PRO_INTENT_STORAGE_KEY), false, 'persisted purchase intent cleared on account switch');
 
-  // Sign-out clears pending state and enrolled repos
+  // Sign-out clears pending state, activation state, enrolled repos, and persisted storage
   st.contributors = 5;
+  st.repos = 2;
+  persistDarkmatterProPurchaseIntent(mockStorage, st);
   st = reconcileDarkmatterProStatus(st, {
     authenticated: false,
     repo_backend: 'local',
     detected_repo: 'example-org/sample-repo',
     enrolled_repos: [],
     detected_repo_enrolled: false,
-  });
+  }, { storage: mockStorage });
   assert.equal(st.authenticated, false);
   assert.equal(st.contributors, 1, 'contributors cleared on sign-out');
+  assert.equal(st.repos, 1, 'repos cleared on sign-out');
+  assert.equal(st.settlementVerified, false, 'settlement state cleared on sign-out');
   assert.deepEqual(st.enrolledRepos, [], 'enrolled repos cleared on sign-out');
+  assert.equal(backing.has(DARKMATTER_PRO_INTENT_STORAGE_KEY), false, 'persisted purchase intent cleared on sign-out');
+  assert.equal(clearDarkmatterProPurchaseIntent(mockStorage), true);
 
   // Local HTTP adapter wires /api/v1/cloud/init-backend, login, and billing
   const calls = [];
@@ -10574,6 +10736,75 @@ test('Darkmatter Pro seat planner, URL allowlist, contextual discovery, and stat
   assert.ok(calls[1].url.includes('/api/v1/cloud/billing?repo=sample'));
   assert.ok(calls[2].url.includes('/api/v1/cloud/init-backend?repo=sample'));
   assert.deepEqual(JSON.parse(calls[2].body), { repository: 'example-org/sample-repo', confirm: true });
+});
+
+test('Darkmatter Pro modal emits canonical purchase_contract=v1 and blocks duplicate purchase during pending activation', async () => {
+  const { mountDarkmatter } = await import('./darkmatter-ui.js');
+  const doc = createFakeDocument();
+  const root = doc.createElement('div');
+  let statusMode = 'unpaid';
+  const handle = mountDarkmatter(root, {
+    doc,
+    win: doc.defaultView,
+    fetchSnapshot: async () => ({ source: { mode: 'local_sqlite', freshness: 'live', repository: 'demo' }, tasks: [] }),
+    cloudConnect: {
+      async getStatus() {
+        if (statusMode === 'paid_pending') {
+          return {
+            available: true,
+            authenticated: true,
+            account: 'alice',
+            detected_repo: 'DecapodLabs/darkmatter',
+            settlement_verified: true,
+            organization_provisioned: false,
+            repository_authorized: false,
+            workspace_connected: false,
+            first_shared_evidence_verified: false,
+            darkmatter_cloud_url: 'https://decapodlabs.ai/darkmatter/',
+          };
+        }
+        return {
+          available: true,
+          authenticated: false,
+          detected_repo: 'DecapodLabs/darkmatter',
+          darkmatter_cloud_url: 'https://decapodlabs.ai/darkmatter/',
+        };
+      },
+    },
+  });
+  await new Promise((r) => setTimeout(r, 20));
+
+  root.findAll((n) => n.getAttribute('data-action') === 'cloud-connect')[0].dispatch('click');
+  await new Promise((r) => setTimeout(r, 20));
+
+  // Unpaid user gets canonical purchase_contract=v1 link with explicit desktop purchase intent
+  const signupLinks = root.findAll((n) => n.getAttribute('data-cloud-action') === 'signup');
+  assert.equal(signupLinks.length, 1);
+  const href = new URL(signupLinks[0].href);
+  assert.equal(href.searchParams.get('purchase_contract'), 'v1');
+  assert.equal(href.searchParams.get('source'), 'desktop');
+  assert.equal(href.searchParams.get('seats'), '1');
+  assert.equal(href.searchParams.get('observers'), '0');
+  assert.equal(href.searchParams.get('billing'), 'month');
+  assert.equal(href.searchParams.get('repos'), '1');
+  assert.equal(href.searchParams.get('repository'), 'DecapodLabs/darkmatter');
+  assert.equal(root.findAll((n) => n.getAttribute('data-pro-activation-stages') === 'true').length, 1);
+  assert.equal(root.findAll((n) => n.getAttribute('data-pro-stage')).length, 7);
+
+  // Paid customer with pending activation sees current stage + no-duplicate-charge notice + Resume Activation, NEVER duplicate purchase CTA
+  statusMode = 'paid_pending';
+  const refreshBtns = root.findAll((n) => n.tagName === 'BUTTON' && n.textContent === 'Refresh');
+  refreshBtns[0].dispatch('click');
+  await new Promise((r) => setTimeout(r, 20));
+
+  assert.equal(root.findAll((n) => n.getAttribute('data-cloud-action') === 'signup').length, 0, 'paid pending customer must never see duplicate purchase CTA');
+  assert.equal(root.findAll((n) => n.getAttribute('data-cloud-action') === 'resume-activation').length, 1, 'paid pending customer sees Resume Activation CTA');
+  const pendingBanner = root.findAll((n) => n.getAttribute('data-pro-pending-activation') === 'true');
+  assert.equal(pendingBanner.length, 1);
+  assert.match(pendingBanner[0].textContent, /Organization provisioned/);
+  assert.match(pendingBanner[0].textContent, /will not charge you twice/i);
+
+  handle.unmount();
 });
 
 test('Settings -> Darkmatter Pro UI: zero auto network calls, WKWebView + browser mode, air-gap fail-closed, boundary copy', async () => {

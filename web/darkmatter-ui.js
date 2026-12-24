@@ -20580,8 +20580,53 @@ export function mountDarkmatter(container, options = {}) {
     const card = createEl(doc, 'div', 'dm-pro-modal');
     const st = state.cloudStatus || {};
     const authed = Boolean(st.authenticated);
-    const signupUrl = st.signup_url || 'https://decapodlabs.ai/signup/';
     const cloudWebUrl = st.darkmatter_cloud_url || 'https://decapodlabs.ai/darkmatter/';
+    const repoHint = String(st.detected_repo || st.selected_project || '').trim();
+    const buildCanonicalPurchaseHref = () => {
+      try {
+        const u = new URL(cloudWebUrl);
+        u.searchParams.set('purchase_contract', 'v1');
+        u.searchParams.set('source', 'desktop');
+        u.searchParams.set('seats', '1');
+        u.searchParams.set('observers', '0');
+        u.searchParams.set('billing', 'month');
+        u.searchParams.set('repos', '1');
+        if (/^[A-Za-z0-9_.-]{1,100}\/[A-Za-z0-9_.-]{1,100}$/.test(repoHint)) {
+          u.searchParams.set('repository', repoHint);
+        }
+        return u.toString();
+      } catch (_) {
+        return 'https://decapodlabs.ai/darkmatter/?purchase_contract=v1&source=desktop&seats=1&observers=0&billing=month&repos=1';
+      }
+    };
+    const signupUrl = buildCanonicalPurchaseHref();
+    const paymentVerified = Boolean(
+      st.settlement_verified === true
+      || st.payment_status === 'paid'
+      || st.payment_status === 'settled'
+      || st.detected_repo_enrolled === true
+      || st.repo_backend_is_cloud === true
+    );
+    const activationFlags = [
+      paymentVerified,
+      paymentVerified,
+      Boolean(st.organization_provisioned === true || (Array.isArray(st.organizations) && st.organizations.length > 0) || st.detected_repo_enrolled === true || st.repo_backend_is_cloud === true),
+      Boolean(st.repository_authorized === true || st.detected_repo_enrolled === true || st.repo_backend_is_cloud === true),
+      Boolean(st.seats_assigned === true || (Array.isArray(st.members) && st.members.length > 0) || st.repo_backend_is_cloud === true),
+      Boolean(st.workspace_connected === true || st.repo_backend_is_cloud === true),
+      Boolean(st.first_shared_evidence_verified === true || st.shared_evidence_verified === true),
+    ];
+    const activationStages = [
+      ['purchase', 'Purchase'],
+      ['settlement_verified', 'Settlement verified'],
+      ['organization_provisioned', 'Organization provisioned'],
+      ['repository_authorized', 'Repository authorized'],
+      ['seats_assigned', 'Seats assigned'],
+      ['workspace_connected', 'Workspace connected'],
+      ['first_shared_evidence_verified', 'First shared evidence verified'],
+    ];
+    const firstIncompleteIdx = activationFlags.findIndex((done) => !done);
+    const activationPending = paymentVerified && firstIncompleteIdx !== -1;
 
     const header = createEl(doc, 'div', 'dm-pro-header');
     const titleWrap = createEl(doc, 'div', 'dm-pro-title-wrap');
@@ -20669,13 +20714,44 @@ export function mountDarkmatter(container, options = {}) {
       statusBox.appendChild(refBtn);
       body.appendChild(statusBox);
 
+      const stageList = createEl(doc, 'ol', 'dm-pro-activation-steps');
+      stageList.setAttribute('data-pro-activation-stages', 'true');
+      activationStages.forEach(([stageId, stageLabel], idx) => {
+        const status = activationFlags[idx] ? 'complete' : (idx === firstIncompleteIdx ? 'current' : 'pending');
+        const li = createEl(doc, 'li', 'dm-pro-activation-step is-' + status, stageLabel);
+        li.setAttribute('data-pro-stage', stageId);
+        li.setAttribute('data-pro-stage-status', status);
+        stageList.appendChild(li);
+      });
+      body.appendChild(stageList);
+
+      if (activationPending) {
+        const pendingNotice = createEl(
+          doc,
+          'div',
+          'dm-pro-callout',
+          'Payment confirmed · Current stage: ' + activationStages[firstIncompleteIdx][1] + '. Your Darkmatter Pro payment is already confirmed. Resuming activation will not charge you twice.'
+        );
+        pendingNotice.setAttribute('data-pro-pending-activation', 'true');
+        pendingNotice.setAttribute('data-pro-no-duplicate-charge', 'true');
+        body.appendChild(pendingNotice);
+      }
+
       const ctaRow = createEl(doc, 'div', 'dm-pro-actions');
-      const signupLink = createEl(doc, 'a', 'dm-btn dm-btn--active', 'Sign up & Pay \u2192');
-      signupLink.href = signupUrl;
-      signupLink.target = '_blank';
-      signupLink.rel = 'noopener noreferrer';
-      signupLink.setAttribute('data-cloud-action', 'signup');
-      ctaRow.appendChild(signupLink);
+      if (!paymentVerified) {
+        const signupLink = createEl(doc, 'a', 'dm-btn dm-btn--active', 'Get Darkmatter Pro \u2192');
+        signupLink.href = signupUrl;
+        signupLink.target = '_blank';
+        signupLink.rel = 'noopener noreferrer';
+        signupLink.setAttribute('data-cloud-action', 'signup');
+        ctaRow.appendChild(signupLink);
+      } else if (activationPending) {
+        const resumeBtn = createEl(doc, 'button', 'dm-btn dm-btn--active', 'Resume Activation');
+        resumeBtn.type = 'button';
+        resumeBtn.setAttribute('data-cloud-action', 'resume-activation');
+        resumeBtn.addEventListener('click', () => loadCloudConnectStatus());
+        ctaRow.appendChild(resumeBtn);
+      }
 
       if (typeof options.cloudConnect.startLogin === 'function') {
         const loginBtn = createEl(doc, 'button', 'dm-btn', authed ? 'Re-authenticate DPoP' : 'Sign in');

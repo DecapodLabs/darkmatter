@@ -26,7 +26,7 @@ Maintain these documents alongside the code. Decapod refreshes the generated con
 
 ## Codebase Attestation
 
-- Repository signal fingerprint: `2ad800b7272b85def4ac8c5f8fda0ff56939ac58bd01719f21f31f2b159a34ac`
+- Repository signal fingerprint: `81107fdb2803647a629ae06e7d513b63a393378b23a1aaf117b4d667c40d86d9`
 - Significant implementation surfaces: `.github/` (1 files), `README.md/` (1 files), `cmd/` (5 files), `desktop/` (1 files), `go.mod/` (1 files), `go.sum/` (1 files), `internal/` (304 files), `scripts/` (1 files), `tests/` (2 files), `web/` (89 files)
 - Refreshed from the current codebase by `decapod rpc --op specs.refresh`
 <!-- decapod:codebase-attestation:end -->

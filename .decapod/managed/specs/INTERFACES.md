@@ -1,5 +1,11 @@
 # Interfaces
 
+## Darkmatter Pro Purchase Contract (`purchase_contract=v1`) & Activation Continuity
+
+- **Canonical checkout & validation exports (`web/morphogenesis/workspace_shell.js`):** Exports `DARKMATTER_PRO_PURCHASE_CONTRACT_VERSION` (`"v1"`), `DARKMATTER_PRO_ACTIVATION_STAGES` (7 ordered stages from `purchase` through `first_shared_evidence_verified`), `DARKMATTER_PRO_INTENT_STORAGE_KEY`, `DARKMATTER_PRO_NO_DUPLICATE_CHARGE_NOTICE`, `validateDarkmatterProSeatPlan`, `buildDarkmatterProCheckoutUrl`, `evaluateDarkmatterProActivation`, `persistDarkmatterProPurchaseIntent`, `restoreDarkmatterProPurchaseIntent`, `clearDarkmatterProPurchaseIntent`, and `reconcileDarkmatterProStatus`. `buildDarkmatterProCheckoutUrl` emits `purchase_contract=v1`, `source=desktop`, `seats`, `observers`, `billing` (`month|year`), `repos`, and optional `repository` on allowlisted `decapodlabs.ai` HTTPS URLs.
+- **DOM & CSS hooks (`web/morphogenesis/workspace_shell.js`, `web/darkmatter-ui.js`, `web/morphogenesis/workspace.css`):** Exposes `[data-pro-activation-stages="true"]`, `[data-pro-stage="<id>"]`, `[data-pro-stage-status="complete|current|pending"]`, `[data-pro-pending-activation="true"]`, `[data-pro-no-duplicate-charge="true"]`, `[data-pro-action="resume-activation"]`, `[data-cloud-action="resume-activation"]`, and `[data-pro-input="repos"]`. `mountWorkspace` accepts optional `proIntentStorage` so `workspace_shell.js` remains free of direct `localStorage` coupling and passes the shared-frontend confidentiality audit.
+- **Automated verification (`web/darkmatter-ui.test.mjs`):** Verifies canonical `purchase_contract=v1` URL emission, fail-closed validation, 7-stage activation evaluation, pending-activation no-duplicate-purchase guard (including hostile `resume_activation_url` allowlist rejection), reload/cancel/restart continuity, and clean reset on account switch or sign-out.
+
 ## Return-to-Work Briefing, Automation Proxy & Runtime Execution Layer Contracts (#139, #127)
 
 - **Return-to-Work Briefing HTTP, CLI & TUI Interfaces (`internal/scene/briefing.go`, `internal/server/scene_handlers.go`, `cmd/darkmatter/query.go`, `internal/tui/projection.go`):**
@@ -253,7 +259,7 @@ Inspection frames in `web/morphogenesis/workspace_substrate.js` belong to a repo
 
 ## Codebase Attestation
 
-- Repository signal fingerprint: `2ad800b7272b85def4ac8c5f8fda0ff56939ac58bd01719f21f31f2b159a34ac`
+- Repository signal fingerprint: `81107fdb2803647a629ae06e7d513b63a393378b23a1aaf117b4d667c40d86d9`
 - Significant implementation surfaces: `.github/` (1 files), `README.md/` (1 files), `cmd/` (5 files), `desktop/` (1 files), `go.mod/` (1 files), `go.sum/` (1 files), `internal/` (304 files), `scripts/` (1 files), `tests/` (2 files), `web/` (89 files)
 - Refreshed from the current codebase by `decapod rpc --op specs.refresh`
 <!-- decapod:codebase-attestation:end -->

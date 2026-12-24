@@ -21,6 +21,16 @@
         "statement": "Preserve required client commands and verify revision-specific inspection, MIT notices, and local-only documentation using a reference preview.",
         "status": "open"
       },
+      "claim:darkmatter-127-runtime-adapters-and-execution-layers": {
+        "falsifier": "Fails if internal/workstation/runtime_adapters_test.go, internal/server/workstation_security_test.go, or docs/runtime-adapters-qualification.md fails on stale cache, changed base revision, corrupted layer digest, denied isolation boundary, shared external target contention, or post-cancellation cleanup.",
+        "statement": "Runtime adapter inventory probes host/OCI/remote K8s truthfully with macOS Linux VM disclosure and zero auto-cluster provisioning; content-addressed immutable layer manager verifies base revision, tool versions, SHA-256 digest, and TTL freshness while allocating fresh mutable worktrees and fresh scoped authority per attempt without cloning credentials, conversations, custody, process state, or shared external targets; empirical harness measures actual cold vs warm launch/disk/CPU/RSS/first-qualified-action metrics; and server admission fails closed without silent downgrade.",
+        "status": "open"
+      },
+      "claim:darkmatter-139-briefing-and-automation-proxy": {
+        "falsifier": "Fails if internal/scene/briefing_test.go, internal/amnionbridge/automation_test.go, cmd/darkmatter/query_test.go, internal/tui/tui_test.go, internal/server/scene_handlers_test.go, or web/darkmatter-ui.test.mjs fails on duplicate notifications, false completion controls, principal pre-filtering, stale/wrong prerequisite replies, or ZeroSecretGate/SHARED_FRONTEND_ALLOWLIST checks.",
+        "statement": "BuildReturnToWorkBriefing (darkmatter.return_to_work_briefing.v1) filters by principal scope before aggregating canonical evidence anchored to a pinned prior cursor, deduplicates notifications, separates running/idle/unknown, typed_external_prerequisite, waiting_for_authority, agent_reported_done, independently_qualified, published, attempted_failed_checks, stale_proof, changed_material_scope, unresolved_obligations, and missing_coverage, and thin fail-closed automation proxy enforces versioned rules, zero-cost dry-run preview, lifecycle controls, separated occurrence readback, and scoped prerequisite resolution without duplicating a scheduler or task store.",
+        "status": "open"
+      },
       "claim:qualification": {
         "falsifier": "A missing proof is credited or an unobserved duration becomes zero",
         "statement": "Missing evidence and unknown effort remain explicit in synthetic comparison",
@@ -268,6 +278,11 @@
         "web/morphogenesis/workspace_observer_access_58_23.test.mjs",
         "web/morphogenesis/workspace_webgl_fallback.test.mjs"
       ]
+    },
+    {
+      "id": "local-team-sharing-main-2bcc39e-reconcile",
+      "summary": "Reconcile PR #26 (#25) with origin/main (2bcc39e / PR #149 Pro convergence)",
+      "input_digest": "sha256:b567a9862890784388a7ed50e76d6ca9f5e1d2f2f07adf30621596a8a5824172"
     }
   ],
   "intents": {
