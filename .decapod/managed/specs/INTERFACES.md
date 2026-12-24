@@ -1,5 +1,12 @@
 # Interfaces
 
+## Source Read Diagnostics & Pinned Recovery Contracts (#135)
+
+- **HTTP diagnostic envelope (`internal/server/source_diagnostics.go`, `internal/server/workspace_handlers.go`, `internal/server/server.go`):** Source/git/diff/component-detail/SDLC responses emit `X-Darkmatter-Correlation-Id`, and error responses preserve `error` + `message` alongside `correlation_id` and `diagnostic` (`classification: unavailable | inaccessible | not_found | invalid_input | partial`, `request_class`, `repo`, `ref`, `resource`, `http_status`, `correlation_id`, `retryable`, `existence_redacted`). Hosted `401`/`403` denials redact `repo`, `ref`, and `resource` with `existence_redacted: true`.
+- **Frontend source-read exports (`web/morphogenesis/workspace_substrate.js`, re-exported by `web/darkmatter-ui.js`):** Exports `SOURCE_READ_CLASSIFICATIONS`, `classifySourceReadError(errOrPayload, context)`, `executeBoundedSourceRead(fn, options)`, and `WorkspaceStore` scope-token methods (`setAccountScope`, `bumpSourceScope`, `captureSourceScopeToken`, `isSourceScopeCurrent`).
+- **Source planar DOM contracts (`web/morphogenesis/workspace_planar.js`):** Marks preserved rendered source with `[data-source-stale="true"]` and `.source-stale-banner` on recoverable refresh failures, and renders `.source-diag-meta`, `.source-pinned-context`, and `.source-recovery-actions` in `renderReaderError` without unintended branch, account, or sign-in mutations.
+- **Automated replay verification (`internal/server/source_diagnostics_135_test.go`, `web/darkmatter-ui.test.mjs`):** Independently replays valid `200` (fixture content and line identity), missing revision (`404`), `404`/`422`, timeout (`504`), rate limit (`429`), revoked access (`401`/`403`), and late/out-of-order response across local and hosted paths (fresh and warm).
+
 ## Repository Golden-Key Lifecycle Contracts (`cloud_kms_pq`)
 
 - **Go control-plane constants & models (`internal/controlplane/golden_key.go`, `internal/controlplane/controlplane.go`):**
@@ -201,7 +208,7 @@ Inspection frames in `web/morphogenesis/workspace_substrate.js` belong to a repo
 
 ## Codebase Contract Snapshot
 
-- CLI/RPC/protocol surfaces (64): `internal/server/activity_handlers.go`, `internal/server/activity_handlers_test.go`, `internal/server/adapter_evidence_handlers.go`, `internal/server/adapter_evidence_handlers_test.go`, `internal/server/capsules_handler_test.go`, `internal/server/cloud_account_handlers.go`, `internal/server/cloud_account_handlers_test.go`, `internal/server/cloud_connect.go`, `internal/server/cloud_connect_test.go`, `internal/server/cockpit_handlers.go`, `internal/server/cockpit_handlers_test.go`, `internal/server/codebase_handlers.go`, `internal/server/codebase_handlers_test.go`, `internal/server/connectors_delivery_handlers.go`, `internal/server/connectors_delivery_handlers_test.go`, `internal/server/controlplane_handlers.go`, (+48 more)
+- CLI/RPC/protocol surfaces (66): `internal/server/activity_handlers.go`, `internal/server/activity_handlers_test.go`, `internal/server/adapter_evidence_handlers.go`, `internal/server/adapter_evidence_handlers_test.go`, `internal/server/capsules_handler_test.go`, `internal/server/cloud_account_handlers.go`, `internal/server/cloud_account_handlers_test.go`, `internal/server/cloud_connect.go`, `internal/server/cloud_connect_test.go`, `internal/server/cockpit_handlers.go`, `internal/server/cockpit_handlers_test.go`, `internal/server/codebase_handlers.go`, `internal/server/codebase_handlers_test.go`, `internal/server/connectors_delivery_handlers.go`, `internal/server/connectors_delivery_handlers_test.go`, `internal/server/controlplane_handlers.go`, (+50 more)
 - Manifest authority path: `.decapod/managed/.manifest.json`
 <!-- decapod:codebase-contract:end -->
 
@@ -209,8 +216,8 @@ Inspection frames in `web/morphogenesis/workspace_substrate.js` belong to a repo
 
 ## Codebase Attestation
 
-- Repository signal fingerprint: `c7ef741285b195054911ed89eeb0fca919f3ac1ddf68c27b831bcb575991e8a7`
-- Significant implementation surfaces: `.github/` (1 files), `README.md/` (1 files), `cmd/` (3 files), `desktop/` (1 files), `go.mod/` (1 files), `go.sum/` (1 files), `internal/` (296 files), `scripts/` (1 files), `tests/` (2 files), `web/` (88 files)
+- Repository signal fingerprint: `569bb019e66c7d51e0d7f73be74f6776b8fdd8a6bbf21da89823b68dc67cc9c8`
+- Significant implementation surfaces: `.github/` (1 files), `README.md/` (1 files), `cmd/` (3 files), `desktop/` (1 files), `go.mod/` (1 files), `go.sum/` (1 files), `internal/` (298 files), `scripts/` (1 files), `tests/` (2 files), `web/` (88 files)
 - Refreshed from the current codebase by `decapod rpc --op specs.refresh`
 <!-- decapod:codebase-attestation:end -->
 

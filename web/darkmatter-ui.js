@@ -12,6 +12,10 @@ import {
   tokenizeCopySnippet,
   copyTextWithFallback,
   createMachinedCopyBar,
+  SOURCE_READ_CLASSIFICATIONS,
+  classifySourceReadError,
+  executeBoundedSourceRead,
+  WorkspaceStore,
 } from './morphogenesis/workspace_substrate.js';
 
 export {
@@ -28,6 +32,10 @@ export {
   tokenizeCopySnippet,
   copyTextWithFallback,
   createMachinedCopyBar,
+  SOURCE_READ_CLASSIFICATIONS,
+  classifySourceReadError,
+  executeBoundedSourceRead,
+  WorkspaceStore,
 };
 
 export const VERSION = '4.0.0';
@@ -20264,5 +20272,9 @@ if (typeof globalThis !== 'undefined') {
     tokenizeCopySnippet,
     copyTextWithFallback,
     createMachinedCopyBar,
+    SOURCE_READ_CLASSIFICATIONS,
+    classifySourceReadError,
+    executeBoundedSourceRead,
+    WorkspaceStore,
   };
 }

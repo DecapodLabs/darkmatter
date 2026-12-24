@@ -639,6 +639,8 @@ func ClassifyUpstreamError(statusCode int, err error) (sdlc.HealthState, vaultbr
 			return sdlc.HealthDegraded, vaultbridge.AuthStatusPermissionDenied, "Upstream host denied by connector allowlist."
 		case errors.Is(err, sdlc.ErrMethodNotAllowed):
 			return sdlc.HealthDegraded, vaultbridge.AuthStatusPermissionDenied, "Read-only connector rejected non-GET/HEAD method."
+		case errors.Is(err, context.DeadlineExceeded):
+			return sdlc.HealthDegraded, vaultbridge.AuthStatusAuthenticatedSSO, "Upstream read timed out (unavailable)."
 		}
 	}
 	switch statusCode {
@@ -646,6 +648,12 @@ func ClassifyUpstreamError(statusCode int, err error) (sdlc.HealthState, vaultbr
 		return sdlc.HealthAuthExpired, vaultbridge.AuthStatusAuthExpired, "Upstream returned HTTP 401 Unauthorized (token expired or invalid)."
 	case http.StatusForbidden:
 		return sdlc.HealthDegraded, vaultbridge.AuthStatusPermissionDenied, "Upstream returned HTTP 403 Forbidden (insufficient read-only scope)."
+	case http.StatusNotFound:
+		return sdlc.HealthDegraded, vaultbridge.AuthStatusAuthenticatedSSO, "Upstream resource not found (HTTP 404). Verify repository or workflow path."
+	case http.StatusUnprocessableEntity:
+		return sdlc.HealthDegraded, vaultbridge.AuthStatusAuthenticatedSSO, "Upstream rejected request parameters (HTTP 422 invalid input)."
+	case http.StatusBadRequest:
+		return sdlc.HealthDegraded, vaultbridge.AuthStatusAuthenticatedSSO, "Upstream rejected request parameters (HTTP 400 invalid input)."
 	case http.StatusTooManyRequests:
 		return sdlc.HealthRateLimited, vaultbridge.AuthStatusAuthenticatedSSO, "Upstream returned HTTP 429 Too Many Requests (rate limited)."
 	}
@@ -653,10 +661,10 @@ func ClassifyUpstreamError(statusCode int, err error) (sdlc.HealthState, vaultbr
 		return sdlc.HealthDegraded, vaultbridge.AuthStatusAuthenticatedSSO, fmt.Sprintf("Upstream service error (HTTP %d).", statusCode)
 	}
 	if statusCode >= 400 {
-		return sdlc.HealthDegraded, vaultbridge.AuthStatusUnconfigured, fmt.Sprintf("Upstream rejected read request (HTTP %d).", statusCode)
+		return sdlc.HealthDegraded, vaultbridge.AuthStatusAuthenticatedSSO, fmt.Sprintf("Upstream rejected read request (HTTP %d).", statusCode)
 	}
 	if err != nil {
-		return sdlc.HealthDegraded, vaultbridge.AuthStatusUnconfigured, ScrubString(err.Error())
+		return sdlc.HealthDegraded, vaultbridge.AuthStatusAuthenticatedSSO, ScrubString(err.Error())
 	}
 	return sdlc.HealthActiveFresh, vaultbridge.AuthStatusAuthenticatedSSO, "Read-only upstream probe succeeded."
 }

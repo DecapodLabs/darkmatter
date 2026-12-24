@@ -1,5 +1,10 @@
 # Intent
 
+## Repository-Scoped Source Read Diagnostics & Pinned Source Recovery (#135)
+
+- **Truthful classification & redacted diagnostics (`internal/server/source_diagnostics.go`, `internal/server/workspace_handlers.go`, `internal/server/codebase_handlers.go`, `internal/server/sdlc_handlers.go`, `internal/server/server.go`, `internal/sdlc/connectors/registry.go`):** Diagnoses repository-scoped source reads (tree/file, revision comparison, component detail, and GitHub Actions where supported) across local and hosted remote-view paths. Captures redacted request class, selected repo/ref, resource, HTTP status, and `X-Darkmatter-Correlation-Id`, distinguishing `unavailable`, `inaccessible`, `not_found`, `invalid_input`, and `partial` without leaking private resource existence (`existence_redacted: true` on hosted `401`/`403`) or misattributing HTTP `404`/`422` to forge outages or unconfigured credentials.
+- **Pinned source recovery, bounded retries & stale-response guard (`web/morphogenesis/local_http_adapter.js`, `web/morphogenesis/workspace_substrate.js`, `web/morphogenesis/workspace_planar.js`, `web/darkmatter-ui.js`):** Preserves selected repo, revision, component, file, line, and return path on error without blanking Source, reporting false zeroes, changing branches, or triggering automatic sign-in/policy changes. Retries only eligible transient failures (`timeout`/`504`, `429`, `502`/`503`) under bounded, cancellable `AbortSignal` limits while refusing to loop on `400`/`401`/`403`/`404`/`409`/`422`. Guards against late/out-of-order responses with monotonic scope tokens (`_sourceScopeSeq`, `_accountScope`, `_loadSequence`, `repoKey`, `pinnedRevision`), and preserves already-rendered source marked explicitly `stale` on recoverable refresh failures.
+
 ## Repository Golden-Key Lifecycle Controls
 
 - **Generic non-secret golden-key lifecycle inside existing `cloud_kms_pq` control-plane domain (`internal/controlplane/golden_key.go`, `internal/controlplane/controlplane.go`, `internal/server/controlplane_handlers.go`, `internal/server/zero_secret_gate.go`):** Extends Darkmatter's existing `cloud_kms_pq` control-plane domain with strictly non-secret repository golden-key lifecycle controls (`issue_golden_key`, `verify_golden_key_target`, `rotate_golden_key`, `revoke_golden_key`). Enforces Org Admin role + AAL2 step-up, CAS `expected_epoch` concurrency checks, idempotent replay returning the exact original audit receipt alongside `idempotency_conflict` detection on differing payloads, allowlisted signature algorithms (`ed25519` default, `ecdsa_p256_sha256`, `ed25519+ml-dsa-65`) with algorithm downgrade refusal, negative-control-gated transition from `pending_target_verification` to `protected` (only when observed negative-control verification reports unauthorized candidates rejected), immutable preservation of superseded and revoked epochs in `epoch_history[]`, strict refusal to rotate revoked or suspended keys, air-gap fail-closed denial (`403 unsupported_in_air_gap`), and `ZeroSecretGate` blocking of `private_key`, `kms_key_ref`, `kms_arn`, `signing_secret`, and PEM private key blocks on both requests and responses.
@@ -142,7 +147,7 @@ Transitions `web/darkmatter-ui.test.mjs` to admit the unified `Enable Darkmatter
 
 ## Codebase Contract Snapshot
 
-- Tracked significant codebase files: 395 across `.github/` (1), `README.md/` (1), `cmd/` (3), `desktop/` (1), `go.mod/` (1), `go.sum/` (1), `internal/` (296), `scripts/` (1), `tests/` (2), `web/` (88)
+- Tracked significant codebase files: 397 across `.github/` (1), `README.md/` (1), `cmd/` (3), `desktop/` (1), `go.mod/` (1), `go.sum/` (1), `internal/` (298), `scripts/` (1), `tests/` (2), `web/` (88)
 - Core modules: 0 | Workflows: 1 | Integration targets: 0
 <!-- decapod:codebase-contract:end -->
 
@@ -150,8 +155,8 @@ Transitions `web/darkmatter-ui.test.mjs` to admit the unified `Enable Darkmatter
 
 ## Codebase Attestation
 
-- Repository signal fingerprint: `c7ef741285b195054911ed89eeb0fca919f3ac1ddf68c27b831bcb575991e8a7`
-- Significant implementation surfaces: `.github/` (1 files), `README.md/` (1 files), `cmd/` (3 files), `desktop/` (1 files), `go.mod/` (1 files), `go.sum/` (1 files), `internal/` (296 files), `scripts/` (1 files), `tests/` (2 files), `web/` (88 files)
+- Repository signal fingerprint: `569bb019e66c7d51e0d7f73be74f6776b8fdd8a6bbf21da89823b68dc67cc9c8`
+- Significant implementation surfaces: `.github/` (1 files), `README.md/` (1 files), `cmd/` (3 files), `desktop/` (1 files), `go.mod/` (1 files), `go.sum/` (1 files), `internal/` (298 files), `scripts/` (1 files), `tests/` (2 files), `web/` (88 files)
 - Refreshed from the current codebase by `decapod rpc --op specs.refresh`
 <!-- decapod:codebase-attestation:end -->
 

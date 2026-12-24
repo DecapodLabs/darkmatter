@@ -755,7 +755,11 @@ func NewHandler(opts Options) http.Handler {
 					Decision:   "deny",
 					Reason:     authReason,
 				})
-				writeJSONError(w, authStatus, authCode, remoteViewAuthErrorMessage(authCode))
+				if reqClass := sourceRequestClassForPath(r.URL.Path); reqClass != "" {
+					writeSourceReadError(w, r, authStatus, authCode, remoteViewAuthErrorMessage(authCode), reqClass, "", "", "", true)
+				} else {
+					writeJSONError(w, authStatus, authCode, remoteViewAuthErrorMessage(authCode))
+				}
 				return
 			}
 			remotePrincipal = p
@@ -828,7 +832,11 @@ func NewHandler(opts Options) http.Handler {
 					Decision:   "deny",
 					Reason:     scopeReason,
 				})
-				writeJSONError(w, scopeStatus, scopeCode, scopeMsg)
+				if reqClass := sourceRequestClassForPath(r.URL.Path); reqClass != "" {
+					writeSourceReadError(w, r, scopeStatus, scopeCode, scopeMsg, reqClass, "", "", "", scopeStatus == http.StatusForbidden)
+				} else {
+					writeJSONError(w, scopeStatus, scopeCode, scopeMsg)
+				}
 				return
 			}
 			remoteAuditRepo = auditRepo

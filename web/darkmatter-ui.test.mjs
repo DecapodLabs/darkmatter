@@ -19,7 +19,12 @@ import {
   isNavigationOnlyPaletteEntry,
   filterNavigationPaletteEntries,
   renderStatePanel,
+  SOURCE_READ_CLASSIFICATIONS,
+  classifySourceReadError,
+  executeBoundedSourceRead,
+  WorkspaceStore,
 } from './darkmatter-ui.js';
+import { createLocalHttpAdapter } from './morphogenesis/local_http_adapter.js';
 import { createAmnionHost, createAmnionAdapter, mountAmnionPanel, statusMeta } from './amnion-ui.js';
 
 class FakeNode {
@@ -12220,4 +12225,264 @@ test('Brand remediation invariants: Classic topbar renders Electric Blue diamond
   assert.ok(readme.includes('Know your software.'), 'README.md must preserve official tagline Know your software.');
   assert.ok(readme.includes('docs/images/darkmatter.png'), 'README.md must reference canonical hero banner docs/images/darkmatter.png');
   assert.ok(!readme.includes('Code \u00d7 Time \u00d7 Proof'), 'README.md must not retain superseded Code x Time x Proof alt text');
+});
+
+test('Darkmatter #135: independent replay of all 7 source-read cases across local and hosted paths (fresh and warm)', async () => {
+  const shaA = 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa';
+  const shaB = 'bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb';
+  const missingSha = 'deadbeefdeadbeefdeadbeefdeadbeefdeadbeef';
+  const fixtureContent = 'package core\n\n// Pin line 3\nfunc Pin() string { return "fixture-line-4" }\n';
+
+  assert.deepEqual(
+    [...SOURCE_READ_CLASSIFICATIONS],
+    ['unavailable', 'inaccessible', 'not_found', 'invalid_input', 'partial'],
+  );
+
+  // Exercise both local (createLocalHttpAdapter) and hosted (browser_github / hosted surface) paths separately.
+  for (const pathMode of ['local', 'hosted']) {
+    let fetchCount = 0;
+    let nextMode = 'valid_200';
+    let lateResolver = null;
+
+    const makeJsonResp = (status, body, headers = {}) => ({
+      ok: status >= 200 && status < 300,
+      status,
+      headers: {
+        get(name) {
+          const k = Object.keys(headers).find((h) => h.toLowerCase() === String(name).toLowerCase());
+          return k ? headers[k] : '';
+        },
+      },
+      async json() { return body; },
+    });
+
+    const mockFetch = async (url, init = {}) => {
+      fetchCount += 1;
+      if (init.signal?.aborted) {
+        const e = new Error('Aborted');
+        e.name = 'AbortError';
+        throw e;
+      }
+      if (nextMode === 'valid_200') {
+        return makeJsonResp(200, {
+          schema_version: 'darkmatter.workspace.source.v1',
+          repository: 'demo/repo',
+          revision: shaA,
+          path: 'internal/core/pin.go',
+          total_lines: 4,
+          start_line: 1,
+          focus_line: 4,
+          truncated: false,
+          content: fixtureContent,
+        }, { 'X-Darkmatter-Correlation-Id': `corr-${pathMode}-200` });
+      }
+      if (nextMode === 'missing_revision') {
+        return makeJsonResp(404, {
+          error: 'not_found',
+          message: 'Requested revision was not found.',
+          correlation_id: `corr-${pathMode}-missrev`,
+          diagnostic: {
+            classification: 'not_found',
+            request_class: 'source_file',
+            repo: 'demo/repo',
+            ref: missingSha,
+            resource: 'internal/core/pin.go',
+            http_status: 404,
+            correlation_id: `corr-${pathMode}-missrev`,
+            retryable: false,
+          },
+        }, { 'X-Darkmatter-Correlation-Id': `corr-${pathMode}-missrev` });
+      }
+      if (nextMode === 'unprocessable_422') {
+        return makeJsonResp(422, {
+          error: 'unprocessable_source_request',
+          message: 'Requested revision or resource could not be processed.',
+          correlation_id: `corr-${pathMode}-422`,
+          diagnostic: {
+            classification: 'invalid_input',
+            request_class: 'source_tree',
+            repo: 'demo/repo',
+            ref: shaA,
+            resource: 'internal/core/pin.go',
+            http_status: 422,
+            correlation_id: `corr-${pathMode}-422`,
+            retryable: false,
+          },
+        }, { 'X-Darkmatter-Correlation-Id': `corr-${pathMode}-422` });
+      }
+      if (nextMode === 'timeout_then_recover') {
+        if (fetchCount === 1) {
+          return makeJsonResp(504, {
+            error: 'source_read_timeout',
+            message: 'Source read timed out.',
+            correlation_id: `corr-${pathMode}-504`,
+          }, { 'X-Darkmatter-Correlation-Id': `corr-${pathMode}-504` });
+        }
+        return makeJsonResp(200, {
+          schema_version: 'darkmatter.workspace.source.v1',
+          repository: 'demo/repo',
+          revision: shaA,
+          path: 'internal/core/pin.go',
+          total_lines: 4,
+          start_line: 1,
+          focus_line: 4,
+          truncated: false,
+          content: fixtureContent,
+        }, { 'X-Darkmatter-Correlation-Id': `corr-${pathMode}-200-retry` });
+      }
+      if (nextMode === 'rate_limit_429') {
+        return makeJsonResp(429, {
+          error: 'rate_limited',
+          message: 'Rate limit exceeded.',
+          correlation_id: `corr-${pathMode}-429`,
+        }, { 'X-Darkmatter-Correlation-Id': `corr-${pathMode}-429`, 'Retry-After': '0' });
+      }
+      if (nextMode === 'revoked_401') {
+        return makeJsonResp(401, {
+          error: 'token_revoked',
+          message: 'Access revoked.',
+          correlation_id: `corr-${pathMode}-401`,
+          diagnostic: {
+            classification: 'inaccessible',
+            request_class: 'source_file',
+            http_status: 401,
+            correlation_id: `corr-${pathMode}-401`,
+            retryable: false,
+            existence_redacted: true,
+          },
+        }, { 'X-Darkmatter-Correlation-Id': `corr-${pathMode}-401` });
+      }
+      if (nextMode === 'late_response') {
+        return new Promise((resolve) => {
+          lateResolver = () => resolve(makeJsonResp(200, {
+            schema_version: 'darkmatter.workspace.source.v1',
+            repository: 'old/repo',
+            revision: shaB,
+            path: 'internal/core/pin.go',
+            total_lines: 4,
+            start_line: 1,
+            focus_line: 4,
+            truncated: false,
+            content: 'STALE_OLD_ACCOUNT_CONTENT',
+          }));
+        });
+      }
+      throw new Error(`Unhandled mode ${nextMode}`);
+    };
+
+    const httpAdapter = createLocalHttpAdapter({ baseUrl: '', fetchImpl: mockFetch });
+    const adapter = pathMode === 'hosted'
+      ? { ...httpAdapter, surface: 'hosted', sourceFree: true, browserSourceAvailable: true }
+      : httpAdapter;
+    const store = new WorkspaceStore({ adapter, initialRepo: 'demo/repo', accountScope: 'acct-1' });
+    store.loading = false;
+    store.pinnedRevision = shaA;
+    store.model = {
+      repoKey: 'demo/repo',
+      repository: 'demo/repo',
+      headSha: shaA,
+      defaultBranch: 'main',
+      sourceFree: pathMode === 'hosted',
+    };
+    if (pathMode === 'hosted') {
+      store._browserSourceReady = true;
+    }
+
+    // Case 1: Valid 200 (fresh) - exact fixture content & line identity
+    fetchCount = 0;
+    nextMode = 'valid_200';
+    const valid = await store.fetchSource('internal/core/pin.go', shaA, 4, { bypassCache: true });
+    assert.equal(valid.error, undefined);
+    assert.equal(valid.revision, shaA);
+    assert.equal(valid.focus_line, 4);
+    assert.equal(valid.content.split('\n')[3], 'func Pin() string { return "fixture-line-4" }');
+    assert.equal(valid.correlation_id, `corr-${pathMode}-200`);
+    assert.equal(fetchCount, 1);
+
+    // Case 2: Missing revision (404 not_found, MUST NOT retry/loop)
+    fetchCount = 0;
+    nextMode = 'missing_revision';
+    const missRev = await store.fetchSource('internal/core/pin.go', missingSha, 4, { bypassCache: true });
+    assert.equal(fetchCount, 1, `${pathMode}: missing revision 404 must not loop`);
+    assert.equal(missRev.diagnostic.classification, 'not_found');
+    assert.equal(missRev.diagnostic.http_status, 404);
+    assert.equal(missRev.diagnostic.retryable, false);
+    assert.equal(missRev.diagnostic.correlation_id, `corr-${pathMode}-missrev`);
+    assert.equal(store.pinnedRevision, shaA, 'pinned revision must remain unchanged on 404');
+
+    // Case 3: 422 invalid_input (MUST NOT retry/loop)
+    fetchCount = 0;
+    nextMode = 'unprocessable_422';
+    const unproc = await store.fetchGitTree({ rev: shaA, path: 'internal/core/pin.go' });
+    assert.equal(fetchCount, 1, `${pathMode}: 422 must not loop`);
+    assert.equal(unproc.diagnostic.classification, 'invalid_input');
+    assert.equal(unproc.diagnostic.http_status, 422);
+    assert.equal(unproc.diagnostic.retryable, false);
+
+    // Case 4: Timeout (504 transient) - bounded retry succeeds on attempt 2, and AbortSignal cancels immediately
+    fetchCount = 0;
+    nextMode = 'timeout_then_recover';
+    const recovered = await store.fetchSource('internal/core/pin.go', shaA, 4, { bypassCache: true, baseDelayMs: 1 });
+    assert.equal(recovered.error, undefined);
+    assert.equal(fetchCount, 2, `${pathMode}: transient timeout should retry once within bound`);
+    assert.equal(recovered.content, fixtureContent);
+
+    const abortCtrl = new AbortController();
+    abortCtrl.abort();
+    const cancelled = await executeBoundedSourceRead(
+      async () => { throw new Error('should not run'); },
+      { signal: abortCtrl.signal },
+    );
+    assert.equal(cancelled.superseded, true);
+    assert.equal(cancelled.attempts, 0);
+
+    // Case 5: Rate limit (429) - bounded retry (max 2 attempts), classified unavailable & retryable
+    fetchCount = 0;
+    nextMode = 'rate_limit_429';
+    const rateLimited = await store.fetchSource('internal/core/pin.go', shaA, 4, { bypassCache: true, maxAttempts: 2, baseDelayMs: 1 });
+    assert.equal(fetchCount, 2, `${pathMode}: 429 must be bounded to maxAttempts`);
+    assert.equal(rateLimited.diagnostic.classification, 'unavailable');
+    assert.equal(rateLimited.diagnostic.code, 'rate_limited');
+    assert.equal(rateLimited.diagnostic.http_status, 429);
+    assert.equal(rateLimited.diagnostic.retryable, true);
+
+    // Case 6: Revoked access (401/403) - inaccessible, existence_redacted=true, NO retry, NO auto sign-in
+    fetchCount = 0;
+    nextMode = 'revoked_401';
+    const revoked = await store.fetchSource('internal/core/pin.go', shaA, 4, { bypassCache: true });
+    assert.equal(fetchCount, 1, `${pathMode}: 401 must not retry`);
+    assert.equal(revoked.diagnostic.classification, 'inaccessible');
+    assert.equal(revoked.diagnostic.existence_redacted, true);
+    assert.equal(revoked.diagnostic.repo, '');
+    assert.equal(revoked.diagnostic.resource, '');
+    assert.equal(revoked.diagnostic.retryable, false);
+    assert.equal(revoked.auth_required, true);
+
+    // Case 7: Late / out-of-order response after account/repo/revision switch MUST be rejected as superseded
+    fetchCount = 0;
+    nextMode = 'late_response';
+    const pendingLate = store.fetchSource('internal/core/pin.go', shaA, 4, { bypassCache: true });
+    assert.equal(typeof lateResolver, 'function');
+    // Switch account scope before late response settles
+    store.setAccountScope('acct-2');
+    lateResolver();
+    const lateResult = await pendingLate;
+    assert.equal(lateResult.superseded, true, `${pathMode}: late response after account switch must be superseded`);
+    assert.equal(lateResult.content, undefined);
+
+    // Partial classification sanity check
+    const partialDiag = classifySourceReadError(
+      { partial: true, code: 'partial_observation', message: 'Partial tree entries returned.' },
+      { requestClass: 'source_tree', repo: 'demo/repo', ref: shaA, resource: 'internal/core', pathMode },
+    );
+    assert.equal(partialDiag.classification, 'partial');
+    assert.equal(partialDiag.retryable, true);
+    assert.equal(partialDiag.auto_retry_eligible, false);
+  }
+
+  // Verify warm refresh preserves rendered source and marks it stale explicitly in workspace_planar.js
+  const planarSrc = fs.readFileSync(new URL('./morphogenesis/workspace_planar.js', import.meta.url), 'utf8');
+  assert.ok(planarSrc.includes("reader.dataset.sourceStale = 'true'"), 'workspace_planar.js must explicitly mark rendered source stale on recoverable refresh failure');
+  assert.ok(planarSrc.includes('markRenderedSourceStale('), 'workspace_planar.js must preserve already-rendered source on recoverable refresh errors');
+  assert.ok(planarSrc.includes('source-pinned-context'), 'workspace_planar.js must display preserved pinned context on source read error');
 });

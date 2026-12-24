@@ -1,5 +1,10 @@
 # Architecture
 
+## Source Read Diagnostics, Bounded Retry & Stale-Response Architecture (#135)
+
+- **Server-side redacted diagnostics & semantic HTTP 422 (`internal/server/source_diagnostics.go`, `internal/server/workspace_handlers.go`, `internal/server/codebase_handlers.go`, `internal/server/sdlc_handlers.go`, `internal/server/server.go`, `internal/manifold/workspace_inspect.go`, `internal/manifold/git_browser.go`):** Attaches `X-Darkmatter-Correlation-Id` across `/api/codebase/v1/{source,diff,symbols,git/refs,git/commits,git/commit,git/tree,tracked-context,component-detail}` and `/api/sdlc/v1/observation`. `writeSourceReadError` and `workspaceInspectErrorDiagnostic` map `context.DeadlineExceeded` to `504` (`unavailable`, `retryable: true`), `manifold.ErrWorkspaceUnprocessable` (file/blob path passed to `/git/tree`) to `422` (`invalid_input`, `retryable: false`), `ErrWorkspaceNotFound` to `404` (`not_found`, `retryable: false`), and hosted remote-view `401`/`403` denials to `inaccessible` with `existence_redacted: true` and omitted repo/ref/resource fields. `internal/sdlc/connectors/registry.go` (`ClassifyUpstreamError`) keeps `404`, `422`, `400`, and `context.DeadlineExceeded` distinct from `AuthStatusUnconfigured`.
+- **Single-source frontend adapter, scope tokens & planar stale preservation (`web/morphogenesis/local_http_adapter.js`, `web/morphogenesis/workspace_substrate.js`, `web/morphogenesis/workspace_planar.js`, `web/darkmatter-ui.js`):** `local_http_adapter.js` parses structured error payloads, `X-Darkmatter-Correlation-Id`, and `Retry-After` inside `getJSON` without duplicating provider clients. `WorkspaceStore` reuses `classifySourceReadError`, `executeBoundedSourceRead`, `captureSourceScopeToken`, and `isSourceScopeCurrent` across `fetchSource`, `fetchDiff`, `fetchGitTree`, `fetchGitCommit`, `fetchGitCommits`, `fetchGitRefs`, and `fetchRepoHead` so late responses after account, repo, or revision switches return `{ superseded: true }` and never overwrite active state or caches. `workspace_planar.js` (`loadFileIntoReader`, `markRenderedSourceStale`, `renderReaderError`) retains already-rendered source with `data-source-stale="true"` and `.source-stale-banner` on recoverable refresh failures while surfacing pinned context and actionable recovery controls on fresh errors.
+
 ## Repository Golden-Key Lifecycle Engine & Zero-Secret Enforcement
 
 - **Control-plane lifecycle state machine (`internal/controlplane/golden_key.go`, `internal/controlplane/controlplane.go`):** Extends `Store` with mutex-serialized `goldenKeys` (`GoldenKeyStatus`) and `goldenKeyIdempotency` maps scoped by `(org_id, repository_key)`. `executeGoldenKeyMutation` validates `repository_key`, `idempotency_key`, explicit non-negative integer `expected_epoch`, allowlisted `sig_alg` (`ed25519`, `ecdsa_p256_sha256`, `ed25519+ml-dsa-65`, rank-ordered to refuse downgrades), and non-empty revocation reasons; commits state transitions, immutable `epoch_history[]` updates, hash-chained `AuditReceipt` appends (`appendReceiptLocked`), and idempotency records atomically so concurrent CAS races serialize deterministically. Ephemeral private key scalars used to derive public bytes are cleared immediately and never stored or emitted. `ExecuteMutation` enforces `RoleOrgAdmin`, `AAL2`, and air-gap fail-closed rejection (`403 unsupported_in_air_gap`) before dispatching remote mutations.
@@ -190,8 +195,8 @@ A single `sharedAccessCoordinator` instance feeds the persistent Observer banner
 
 ## Codebase Attestation
 
-- Repository signal fingerprint: `c7ef741285b195054911ed89eeb0fca919f3ac1ddf68c27b831bcb575991e8a7`
-- Significant implementation surfaces: `.github/` (1 files), `README.md/` (1 files), `cmd/` (3 files), `desktop/` (1 files), `go.mod/` (1 files), `go.sum/` (1 files), `internal/` (296 files), `scripts/` (1 files), `tests/` (2 files), `web/` (88 files)
+- Repository signal fingerprint: `569bb019e66c7d51e0d7f73be74f6776b8fdd8a6bbf21da89823b68dc67cc9c8`
+- Significant implementation surfaces: `.github/` (1 files), `README.md/` (1 files), `cmd/` (3 files), `desktop/` (1 files), `go.mod/` (1 files), `go.sum/` (1 files), `internal/` (298 files), `scripts/` (1 files), `tests/` (2 files), `web/` (88 files)
 - Refreshed from the current codebase by `decapod rpc --op specs.refresh`
 <!-- decapod:codebase-attestation:end -->
 

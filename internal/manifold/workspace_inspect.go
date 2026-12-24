@@ -49,10 +49,11 @@ const (
 )
 
 var (
-	ErrWorkspaceInvalidPath = errors.New("workspace: invalid path")
-	ErrWorkspaceInvalidRev  = errors.New("workspace: invalid revision")
-	ErrWorkspaceInvalidSHA  = errors.New("workspace: invalid commit sha")
-	ErrWorkspaceNotFound    = errors.New("workspace: not found")
+	ErrWorkspaceInvalidPath   = errors.New("workspace: invalid path")
+	ErrWorkspaceInvalidRev    = errors.New("workspace: invalid revision")
+	ErrWorkspaceInvalidSHA    = errors.New("workspace: invalid commit sha")
+	ErrWorkspaceNotFound      = errors.New("workspace: not found")
+	ErrWorkspaceUnprocessable = errors.New("workspace: unprocessable request")
 )
 
 var (

@@ -1,7 +1,7 @@
 {
   "schema_version": "1.0.0",
   "baseline": {
-    "accepted_commit": "537bb868f5c3ff7a8d9a6efde4987af8560649cd",
+    "accepted_commit": "cfe1a6bc3d027f9648ae39d6996b7956d2722e33",
     "unresolved": {
       "claim:claim-47-replay": {
         "falsifier": "Fails if any unit/DOM/keyboard test in web/morphogenesis/workspace_trajectory_replay_47.test.mjs, web/morphogenesis/shared_release_conformance.test.mjs, or web/darkmatter-ui.test.mjs fails.",
@@ -59,68 +59,50 @@
     }
   },
   "change": {
-    "id": "change_01MAKHDYH2GYCC4JF6117YH1Q2",
-    "base_commit": "537bb868f5c3ff7a8d9a6efde4987af8560649cd",
+    "id": "change_01MAMPW1GZM41D6B0W4ZRNVQQZ",
+    "base_commit": "cfe1a6bc3d027f9648ae39d6996b7956d2722e33",
     "target_base": "origin/main"
   },
   "claims": {
-    "golden-key-control-plane-lifecycle": {
-      "statement": "DomainCloudKMSPQ enforces non-secret golden-key lifecycle transitions (issue -> verify target via negative-control rejection -> rotate preserving immutable superseded history -> revoke forbidding subsequent rotate), CAS expected_epoch conflicts, idempotent replay and idempotency_conflict, strict Org Admin + AAL2 RBAC isolation, air-gap fail-closed 403 unsupported_in_air_gap, and ZeroSecretGate blocking of private_key, kms_key_ref, kms_arn, signing_secret, and PEM private key blocks on both requests and responses.",
-      "falsifier": "Fails if any Go unit or HTTP handler test in internal/controlplane or internal/server fails, or if any golden-key mutation leaks secret material, skips negative-control verification before protected state, permits rotation after revocation, or succeeds under Contributor/Observer/AAL1/air-gap.",
+    "clm_135_diagnostics": {
+      "statement": "Repository-scoped source reads across local and hosted paths emit redacted diagnostics with correlation IDs and truthful classification without leaking private existence.",
+      "falsifier": "Any 401/403 hosted source read leaks private repo/path or any 404/422 is misattributed to unconfigured credentials or loops on retry.",
       "status": "supported",
       "proof_refs": [
-        "internal/controlplane/golden_key_test.go",
-        "internal/server/golden_key_handlers_test.go"
+        "internal/server/source_diagnostics_135_test.go::TestSourceDiagnostics135_LocalAndHostedReplayMatrix"
       ]
     },
-    "golden-key-ui-controls": {
-      "statement": "The existing cloud_kms_pq panel inside #drawer-control-plane renders crisp golden-key status badges (never claiming Protected while pending_target_verification), non-secret fingerprint copy and immutable epoch history, role-gated admin Issue/Rotate/Revoke controls sending single authorized POSTs with expected_epoch and idempotency_key, clean AAL2_STEP_UP_REQUIRED handling, zero new top-level navigation tabs, zero private key export/YAML/approval controls, and zero U+2014 em-dashes while passing shared frontend conformance.",
-      "falsifier": "Fails if web/darkmatter-ui.test.mjs or web/morphogenesis/workspace_controlplane.test.mjs fails, if shared frontend audit rejects any file, or if any em-dash or forbidden UI control appears.",
+    "clm_135_recovery": {
+      "statement": "Pinned source investigation preserves repo/ref/component/line, guards late out-of-order responses with scope tokens, retries only bounded transient errors, and preserves rendered source as stale on recoverable refresh failure.",
+      "falsifier": "A late response restores an old account/repo/revision, a 404/422 loops, or a recoverable refresh failure blanks rendered source.",
       "status": "supported",
       "proof_refs": [
-        "web/darkmatter-ui.test.mjs",
-        "web/morphogenesis/shared_release_conformance.test.mjs",
-        "web/morphogenesis/workspace_controlplane.test.mjs"
+        "web/darkmatter-ui.test.mjs::Darkmatter #135"
       ]
     }
   },
   "checkpoints": [
     {
-      "id": "golden-key-lifecycle-impl",
-      "summary": "Add generic golden-key lifecycle controls to cloud_kms_pq control plane, ZeroSecretGate, embedded UI panel, tests, and living specs",
-      "input_digest": "sha256:060d5461019532401ee5c796b3d54629a3e62d29d74ad587a091000fb7beaa7d",
+      "id": "cp_135_source_diagnostics",
+      "summary": "Diagnose repository-scoped 404/422 source reads and recover pinned source investigation (#135)",
+      "input_digest": "sha256:db673d8af93b4ba670ca2a2689b5cf63b2357ce1ad41ab8c73caa57ad6c4e93d",
       "proof_refs": [
-        "internal/controlplane/golden_key_test.go",
-        "internal/server/golden_key_handlers_test.go",
-        "web/darkmatter-ui.test.mjs",
-        "web/morphogenesis/workspace_controlplane.test.mjs"
+        "internal/server/source_diagnostics_135_test.go",
+        "web/darkmatter-ui.test.mjs"
       ]
     },
     {
-      "id": "golden-key-plan-spec-reviews",
-      "summary": "Approve plan and bind explicit living spec reviews for repository golden-key lifecycle controls",
-      "input_digest": "sha256:a9443509e52e8e3482290db5367bcdbaa9e9b9b54ef07a89e1fa7467428fff52",
+      "id": "cp_135_source_diagnostics_fix",
+      "summary": "Preserve ErrWorkspaceNotFound for non-parent diff while keeping 422 for blob-as-tree (#135)",
+      "input_digest": "sha256:cffd26eafb1cb9adac7de9380c4e8c75585ff546da4233bd346a5043b55f33a2",
       "proof_refs": [
-        ".decapod/managed/specs/ARCHITECTURE.md",
-        ".decapod/managed/specs/INTERFACES.md",
-        ".decapod/managed/specs/OPERATIONS.md",
-        ".decapod/managed/specs/SECURITY.md"
-      ]
-    },
-    {
-      "id": "golden-key-verified-claims",
-      "summary": "Mark golden-key control-plane and UI claims supported with proof references and renew lease before final validation",
-      "input_digest": "sha256:5aa0d75456a99d70e816451eaa0bf6de80eb0b9b6a8a309810a02dd361bbc83f",
-      "proof_refs": [
-        "internal/controlplane/golden_key_test.go",
-        "internal/server/golden_key_handlers_test.go",
-        "web/darkmatter-ui.test.mjs",
-        "web/morphogenesis/workspace_controlplane.test.mjs"
+        "internal/manifold/source_context_17_18_test.go",
+        "internal/server/source_diagnostics_135_test.go"
       ]
     }
   ],
   "intents": {
-    "intent:change_01MAKHDYH2GYCC4JF6117YH1Q2": {
+    "intent:change_01MAMPW1GZM41D6B0W4ZRNVQQZ": {
       "acceptance_criteria": [],
       "assumptions": [],
       "boundaries": [
@@ -130,14 +112,14 @@
         "root"
       ],
       "created_sequence": 1,
-      "id": "intent:change_01MAKHDYH2GYCC4JF6117YH1Q2",
+      "id": "intent:change_01MAMPW1GZM41D6B0W4ZRNVQQZ",
       "instruction_origin": {
         "source_ref": "caller:unverified"
       },
       "out_of_scope": [],
       "proof_requirements": [],
-      "raw_intent": "Implement golden-key lifecycle controls in Darkmatter control plane and UI\n\nExtend existing cloud_kms_pq control-plane domain with non-secret golden-key lifecycle controls (issue, verify target, rotate, revoke), RBAC/AAL2/CAS/idempotency/air-gap/ZeroSecretGate enforcement, embedded UI controls, tests, and living specs.",
-      "refined_intent": "Implement golden-key lifecycle controls in Darkmatter control plane and UI\n\nExtend existing cloud_kms_pq control-plane domain with non-secret golden-key lifecycle controls (issue, verify target, rotate, revoke), RBAC/AAL2/CAS/idempotency/air-gap/ZeroSecretGate enforcement, embedded UI controls, tests, and living specs.",
+      "raw_intent": "Diagnose repository-scoped 404/422 source reads and recover pinned source investigation (#135)",
+      "refined_intent": "Diagnose repository-scoped 404/422 source reads and recover pinned source investigation (#135)",
       "status": "refined",
       "updated_sequence": 3
     }
@@ -150,269 +132,99 @@
       },
       "deferred_questions": [],
       "human_questions": [],
-      "intent": "Extend existing cloud_kms_pq control-plane domain in internal/controlplane and internal/server with non-secret golden-key lifecycle controls (issue_golden_key, verify_golden_key_target, rotate_golden_key, revoke_golden_key), CAS expected_epoch, idempotent replay and idempotency_conflict detection, strict RBAC/AAL2 enforcement, air-gap fail-closed rejection (403 unsupported_in_air_gap), and ZeroSecretGate enforcement blocking private_key/kms_key_ref/kms_arn/signing_secret/PEM blocks. Surface crisp non-secret status, fingerprint copy, immutable epoch history, and role-gated admin lifecycle controls inside the existing cloud_kms_pq control-plane UI panel with zero new nav tabs, zero YAML editors, zero private key export, zero approval queues, and zero em-dashes.",
+      "intent": "Diagnose repository-scoped 404/422 source reads and recover pinned source investigation (#135)",
       "phases": [],
       "proof_hooks": [
-        "decapod validate",
-        "go test -count=1 ./...",
-        "node --test web/darkmatter-ui.test.mjs",
-        "node --test web/morphogenesis/workspace_controlplane.test.mjs"
+        "decapod validate"
       ],
       "schema_version": "1.1.0",
       "spec_reviews": [
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/ARCHITECTURE.md",
-          "reason": "Updated ARCHITECTURE.md with golden-key lifecycle state machine, CAS/idempotency atomicity, ZeroSecretGate enforcement, and shared-frontend cloud_kms_pq panel.",
-          "reviewed_code_fingerprint": "c7ef741285b195054911ed89eeb0fca919f3ac1ddf68c27b831bcb575991e8a7",
-          "reviewed_diff_fingerprint": "2639d8e5337c71851c7ddcd5a3772ad40cb7760cd332f93131e258ace3478d8f",
-          "spec_material_hash": "8339f1cb6958c954adc7af376e2cba8e0626fec522a5ef66135bf0836157bc6d"
+          "reason": "Updated #135 architecture spec to reflect 422 on blob-as-tree and 404 on non-parent diff.",
+          "reviewed_code_fingerprint": "569bb019e66c7d51e0d7f73be74f6776b8fdd8a6bbf21da89823b68dc67cc9c8",
+          "reviewed_diff_fingerprint": "9dad56a96567927ed33222aad765011a6c7f4f2a4346471a87880f6f67ce3624",
+          "spec_material_hash": "40cab419e08e9ffe535d618c5577be7594f22e212c7808af092b0882389fbddf"
         },
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/INTERFACES.md",
-          "reason": "Updated INTERFACES.md with golden-key action constants, GoldenKeyStatus readback fields, error codes, HTTP query contract, and DOM data-gk-* hooks.",
-          "reviewed_code_fingerprint": "c7ef741285b195054911ed89eeb0fca919f3ac1ddf68c27b831bcb575991e8a7",
-          "reviewed_diff_fingerprint": "2639d8e5337c71851c7ddcd5a3772ad40cb7760cd332f93131e258ace3478d8f",
-          "spec_material_hash": "4be200a88ea616e339255e8f9e5359536f7f0fd9d0a35c741de2ca9073aa78df"
+          "reason": "Confirmed #135 interface contract against updated tests.",
+          "reviewed_code_fingerprint": "569bb019e66c7d51e0d7f73be74f6776b8fdd8a6bbf21da89823b68dc67cc9c8",
+          "reviewed_diff_fingerprint": "9dad56a96567927ed33222aad765011a6c7f4f2a4346471a87880f6f67ce3624",
+          "spec_material_hash": "25b986ccb1f80f89b3992d85e9cbfcf371d24ec9b1851029a04068b8e954b01f"
         },
         {
           "disposition": "unchanged_with_reason",
           "path": ".decapod/managed/specs/OPERATIONS.md",
-          "reason": "Reviewed OPERATIONS.md; no operational deployment or runtime listener changes introduced.",
-          "reviewed_code_fingerprint": "c7ef741285b195054911ed89eeb0fca919f3ac1ddf68c27b831bcb575991e8a7",
-          "reviewed_diff_fingerprint": "2639d8e5337c71851c7ddcd5a3772ad40cb7760cd332f93131e258ace3478d8f",
+          "reason": "No deployment topology or operational runbook changes required for #135.",
+          "reviewed_code_fingerprint": "569bb019e66c7d51e0d7f73be74f6776b8fdd8a6bbf21da89823b68dc67cc9c8",
+          "reviewed_diff_fingerprint": "9dad56a96567927ed33222aad765011a6c7f4f2a4346471a87880f6f67ce3624",
           "spec_material_hash": "df81dae655d19662bc02b6dc04109dd80dd7d1f8f55b3f0601e3bd620c52a093"
         },
         {
           "disposition": "unchanged_with_reason",
           "path": ".decapod/managed/specs/SECURITY.md",
-          "reason": "Reviewed SECURITY.md; all changes strengthen ZeroSecretGate blocking (private_key, kms_key_ref, kms_arn, signing_secret, PEM blocks), RBAC/AAL2, and air-gap fail-closed posture.",
-          "reviewed_code_fingerprint": "c7ef741285b195054911ed89eeb0fca919f3ac1ddf68c27b831bcb575991e8a7",
-          "reviewed_diff_fingerprint": "2639d8e5337c71851c7ddcd5a3772ad40cb7760cd332f93131e258ace3478d8f",
+          "reason": "Hosted 401/403 existence redaction upholds existing zero-leakage security model.",
+          "reviewed_code_fingerprint": "569bb019e66c7d51e0d7f73be74f6776b8fdd8a6bbf21da89823b68dc67cc9c8",
+          "reviewed_diff_fingerprint": "9dad56a96567927ed33222aad765011a6c7f4f2a4346471a87880f6f67ce3624",
           "spec_material_hash": "3f91528eba11494eb37696b9be10b123622056bf688d08335a5b2f007785ccf0"
         }
       ],
       "state": "APPROVED",
       "stop_conditions": [],
-      "title": "Implement golden-key lifecycle controls in Darkmatter control plane and UI",
+      "title": "Diagnose repository-scoped 404/422 source reads and recover pinned source investigation (#135)",
       "todo_ids": [
-        "feat_01makh2t5p8p7wpb"
+        "code_01mamprthz0ps39v"
       ],
       "unknowns": [],
       "unresolved_contradictions": [],
-      "updated_at": "1798100727Z"
+      "updated_at": "1798140368Z"
     },
     "trajectory": {
       "active_boundaries": [
         "Current claimed task and isolated work branch"
       ],
-      "artifact_hash": "sha256:67509fb78d1817c1adc9851c6f5a38b29b01971a1f56d4914324456217e9ac91",
-      "checks": [
-        {
-          "name": "build",
-          "status": "passed"
-        },
-        {
-          "name": "go-test",
-          "status": "passed"
-        },
-        {
-          "name": "targeted-go-controlplane-server-race",
-          "status": "passed"
-        },
-        {
-          "name": "targeted-ui-controlplane-shared-conformance",
-          "status": "passed"
-        },
-        {
-          "name": "ui-test",
-          "status": "passed"
-        }
-      ],
-      "current_phase": "verification",
+      "artifact_hash": "sha256:3ccfeff0d0f05045ffa1cece38552232a964f8153dffba6336c11cf01b5e4684",
+      "checks": [],
+      "current_phase": "intent",
       "custody": {
         "events": [
           {
             "event_id": "event:2",
-            "intent_id": "intent:change_01MAKHDYH2GYCC4JF6117YH1Q2",
+            "intent_id": "intent:change_01MAMPW1GZM41D6B0W4ZRNVQQZ",
             "kind": "created",
             "sequence": 2
           },
           {
             "event_id": "event:3",
-            "intent_id": "intent:change_01MAKHDYH2GYCC4JF6117YH1Q2",
+            "intent_id": "intent:change_01MAMPW1GZM41D6B0W4ZRNVQQZ",
             "kind": "refined",
             "sequence": 3
-          },
-          {
-            "detail": "trajectory:branch_01MAKHDYQEKEDM0XTP1X5DB4WZ",
-            "event_id": "event:4",
-            "intent_id": "intent:change_01MAKHDYH2GYCC4JF6117YH1Q2",
-            "kind": "trajectory_step_recorded",
-            "sequence": 4
-          },
-          {
-            "detail": "trajectory:branch_01MAKHDYQEKEDM0XTP1X5DB4WZ",
-            "event_id": "event:5",
-            "intent_id": "intent:change_01MAKHDYH2GYCC4JF6117YH1Q2",
-            "kind": "trajectory_step_recorded",
-            "sequence": 5
-          },
-          {
-            "detail": "trajectory:branch_01MAKHDYQEKEDM0XTP1X5DB4WZ",
-            "event_id": "event:6",
-            "intent_id": "intent:change_01MAKHDYH2GYCC4JF6117YH1Q2",
-            "kind": "trajectory_step_recorded",
-            "sequence": 6
           }
         ],
         "knowledge_candidates": [],
-        "next_sequence": 6,
+        "next_sequence": 3,
         "schema_version": "1.1.0",
-        "trajectories": {
-          "branch_01MAKHDYQEKEDM0XTP1X5DB4WZ": {
-            "evidence_only": true,
-            "id": "branch_01MAKHDYQEKEDM0XTP1X5DB4WZ",
-            "intent_id": "intent:change_01MAKHDYH2GYCC4JF6117YH1Q2",
-            "steps": [
-              {
-                "action": "research",
-                "custody_event_id": "event:4",
-                "observations": [
-                  "internal/controlplane/controlplane.go",
-                  "internal/controlplane/controlplane_test.go",
-                  "internal/server/controlplane_handlers.go",
-                  "internal/server/controlplane_handlers_test.go",
-                  "internal/server/zero_secret_gate.go",
-                  "internal/server/server.go",
-                  "web/morphogenesis/workspace_shell.js",
-                  "web/morphogenesis/workspace_substrate.js",
-                  "web/morphogenesis/preview_adapter.js",
-                  "web/morphogenesis/local_http_adapter.js",
-                  "web/morphogenesis/workspace_controlplane.test.mjs",
-                  "tools/export-shared-frontend.mjs"
-                ],
-                "proof_refs": [],
-                "scope": [
-                  "root"
-                ],
-                "sequence": 4,
-                "validation_findings": []
-              },
-              {
-                "action": "implementation",
-                "custody_event_id": "event:5",
-                "observations": [
-                  "internal/controlplane/golden_key.go",
-                  "internal/controlplane/golden_key_test.go",
-                  "internal/controlplane/controlplane.go",
-                  "internal/server/controlplane_handlers.go",
-                  "internal/server/zero_secret_gate.go",
-                  "internal/server/golden_key_handlers_test.go",
-                  "web/morphogenesis/workspace_shell.js",
-                  "web/morphogenesis/workspace_substrate.js",
-                  "web/morphogenesis/preview_adapter.js",
-                  "web/morphogenesis/local_http_adapter.js",
-                  "web/morphogenesis/workspace.css",
-                  "web/morphogenesis/workspace_controlplane.test.mjs",
-                  "web/darkmatter-ui.test.mjs",
-                  ".decapod/managed/specs/INTENT.md",
-                  ".decapod/managed/specs/ARCHITECTURE.md",
-                  ".decapod/managed/specs/INTERFACES.md",
-                  "internal/controlplane/golden_key_test.go",
-                  "internal/server/golden_key_handlers_test.go",
-                  "web/morphogenesis/workspace_controlplane.test.mjs",
-                  "web/morphogenesis/shared_release_conformance.test.mjs",
-                  "web/darkmatter-ui.test.mjs"
-                ],
-                "proof_refs": [
-                  "targeted-go-controlplane-server-race",
-                  "targeted-ui-controlplane-shared-conformance"
-                ],
-                "scope": [
-                  "root"
-                ],
-                "sequence": 5,
-                "validation_findings": []
-              },
-              {
-                "action": "verification",
-                "custody_event_id": "event:6",
-                "observations": [
-                  "internal/controlplane/golden_key_test.go",
-                  "internal/server/golden_key_handlers_test.go",
-                  "web/morphogenesis/workspace_controlplane.test.mjs",
-                  "web/morphogenesis/shared_release_conformance.test.mjs",
-                  "web/darkmatter-ui.test.mjs"
-                ],
-                "proof_refs": [
-                  "build",
-                  "go-test",
-                  "ui-test"
-                ],
-                "scope": [
-                  "root"
-                ],
-                "sequence": 6,
-                "validation_findings": []
-              }
-            ]
-          }
-        }
+        "trajectories": {}
       },
       "declared_commands": [],
       "destination": "pull request",
-      "evidence": [
-        "internal/controlplane/golden_key_test.go",
-        "internal/server/golden_key_handlers_test.go",
-        "web/darkmatter-ui.test.mjs",
-        "web/morphogenesis/shared_release_conformance.test.mjs",
-        "web/morphogenesis/workspace_controlplane.test.mjs"
-      ],
-      "inspected_files": [
-        "internal/controlplane/controlplane.go",
-        "internal/controlplane/controlplane_test.go",
-        "internal/server/controlplane_handlers.go",
-        "internal/server/controlplane_handlers_test.go",
-        "internal/server/server.go",
-        "internal/server/zero_secret_gate.go",
-        "tools/export-shared-frontend.mjs",
-        "web/morphogenesis/local_http_adapter.js",
-        "web/morphogenesis/preview_adapter.js",
-        "web/morphogenesis/workspace_controlplane.test.mjs",
-        "web/morphogenesis/workspace_shell.js",
-        "web/morphogenesis/workspace_substrate.js"
-      ],
-      "intent_id": "intent:change_01MAKHDYH2GYCC4JF6117YH1Q2",
-      "modified_files": [
-        ".decapod/managed/specs/ARCHITECTURE.md",
-        ".decapod/managed/specs/INTENT.md",
-        ".decapod/managed/specs/INTERFACES.md",
-        "internal/controlplane/controlplane.go",
-        "internal/controlplane/golden_key.go",
-        "internal/controlplane/golden_key_test.go",
-        "internal/server/controlplane_handlers.go",
-        "internal/server/golden_key_handlers_test.go",
-        "internal/server/zero_secret_gate.go",
-        "web/darkmatter-ui.test.mjs",
-        "web/morphogenesis/local_http_adapter.js",
-        "web/morphogenesis/preview_adapter.js",
-        "web/morphogenesis/workspace.css",
-        "web/morphogenesis/workspace_controlplane.test.mjs",
-        "web/morphogenesis/workspace_shell.js",
-        "web/morphogenesis/workspace_substrate.js"
-      ],
+      "evidence": [],
+      "inspected_files": [],
+      "intent_id": "intent:change_01MAMPW1GZM41D6B0W4ZRNVQQZ",
+      "modified_files": [],
       "next_transitions": [
         "Refine plan and declare falsifiable checks"
       ],
       "repo_scope": [
         "root"
       ],
-      "run_id": "branch_01MAKHDYQEKEDM0XTP1X5DB4WZ",
+      "run_id": "branch_01MAMPW1N8DWN8QM4PXM8DP396",
       "schema_version": "1.1.0",
       "shortcut_risk_signals": [],
-      "task_id": "feat_01makh2t5p8p7wpb",
+      "task_id": "code_01mamprthz0ps39v",
       "tool_calls": [],
       "unresolved_assumptions": []
     }

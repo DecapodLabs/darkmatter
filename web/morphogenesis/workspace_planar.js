@@ -3248,6 +3248,9 @@ function createSourceView(containerEl, store, paneId) {
       } else {
         setGitBanner(`Pinned revision ${String(activeRev || curSha).slice(0, 8)} is up to date.`);
       }
+      if (activeFile && !activeDiffSha) {
+        loadFileIntoReader(activeFile, activeLine, { isRefresh: true, bypassCache: true });
+      }
     });
     gitBar.appendChild(refreshBtn);
   }
@@ -3432,18 +3435,46 @@ function createSourceView(containerEl, store, paneId) {
     renderNavAndRegistry();
   }
 
-  async function loadFileIntoReader(filePath, line = 1) {
+  let fileRequestAbort = null;
+
+  function markRenderedSourceStale(diag, retryFn) {
+    if (!reader.querySelector('.source-code-scroll')) return false;
+    reader.dataset.sourceStale = 'true';
+    const existing = reader.querySelector('.source-stale-banner');
+    if (existing) existing.remove();
+    const banner = el('div', 'source-stale-banner');
+    banner.dataset.classification = String(diag?.classification || 'unavailable');
+    const summaryParts = ['Stale source'];
+    if (diag?.classification) summaryParts.push(diag.classification);
+    if (diag?.http_status) summaryParts.push(`HTTP ${diag.http_status}`);
+    if (diag?.correlation_id) summaryParts.push(`corr:${diag.correlation_id}`);
+    banner.appendChild(el('span', 'source-stale-title mono', summaryParts.join(' · ')));
+    banner.appendChild(el('span', 'source-stale-msg', diag?.message || 'Refresh failed; showing last rendered source.'));
+    if (diag?.retryable && typeof retryFn === 'function') {
+      const retryBtn = el('button', 'planar-mini-btn', 'Retry refresh');
+      retryBtn.type = 'button';
+      retryBtn.addEventListener('click', () => retryFn());
+      banner.appendChild(retryBtn);
+    }
+    reader.prepend(banner);
+    return true;
+  }
+
+  async function loadFileIntoReader(filePath, line = 1, options = {}) {
     const basis = store.getPaneSourceBasis(paneId);
     if (!filePath || !basis || !owns(basis)) return;
     const targetLine = Math.max(1, Number(line) || 1);
+    const isRefresh = Boolean(options?.isRefresh);
 
-    if (
-      lastLoadedSource &&
-      !activeDiffSha &&
-      lastLoadedSource.path === filePath &&
-      lastLoadedSource.revision === basis.revision &&
-      reader.querySelector('.source-code-scroll')
-    ) {
+    const hasSameRendered = Boolean(
+      lastLoadedSource
+      && !activeDiffSha
+      && lastLoadedSource.path === filePath
+      && lastLoadedSource.revision === basis.revision
+      && reader.querySelector('.source-code-scroll')
+    );
+
+    if (!isRefresh && hasSameRendered) {
       const d = lastLoadedSource.data;
       const startL = Number(d.start_line || 1);
       const endL = startL + String(d.content || '').split('\n').length - 1;
@@ -3453,35 +3484,89 @@ function createSourceView(containerEl, store, paneId) {
         return;
       }
     }
+    const previousRendered = hasSameRendered ? lastLoadedSource : null;
     activeFile = filePath;
     activeLine = targetLine;
     delete store.getPane(paneId).comparison;
     activeDiffSha = null;
     const token = ++loadingToken;
+    fileRequestAbort?.abort();
+    fileRequestAbort = new AbortController();
+    const reqSignal = fileRequestAbort.signal;
 
-    renderReaderLoading(`Reading ${filePath}:${activeLine} ...`);
+    const pinnedContext = {
+      repo: basis.repoKey || store.repoKey || '',
+      ref: basis.revision || '',
+      componentId: expandedCompId || '',
+      resource: filePath,
+      line: activeLine,
+      returnPath: expandedCompId || filePath,
+    };
+
+    if (!previousRendered) {
+      renderReaderLoading(`Reading ${filePath}:${activeLine} ...`);
+    }
     try {
       const [srcData, symData] = await Promise.all([
-        store.fetchSource(filePath, basis.revision, activeLine),
+        store.fetchSource(filePath, basis.revision, activeLine, {
+          signal: reqSignal,
+          bypassCache: Boolean(options?.bypassCache || isRefresh),
+          componentId: expandedCompId || '',
+          returnPath: pinnedContext.returnPath,
+        }),
         symbolsByFile.has(filePath)
           ? Promise.resolve(symbolsByFile.get(filePath))
           : store.fetchSymbols(filePath, basis.revision).catch(() => null),
       ]);
-      if (token !== loadingToken || !owns(basis)) return;
+      if (token !== loadingToken || reqSignal.aborted || !owns(basis)) return;
+      if (srcData?.superseded) return;
       if (!matchesWorkspaceSourceRead(srcData, filePath, basis)) {
+        const diag = srcData?.diagnostic || null;
+        if (previousRendered && (isRefresh || diag?.retryable)) {
+          lastLoadedSource = previousRendered;
+          markRenderedSourceStale(
+            diag || { classification: 'unavailable', retryable: true, message: srcData?.error || 'Refresh failed; showing last rendered source.' },
+            () => loadFileIntoReader(filePath, activeLine, { isRefresh: true, bypassCache: true }),
+          );
+          return;
+        }
         lastLoadedSource = null;
-        renderReaderError(srcData?.disclosure || srcData?.error || 'Source response does not match the observed revision.', srcData);
+        renderReaderError(
+          srcData?.disclosure || srcData?.error || 'Source response does not match the observed revision.',
+          srcData,
+          {
+            pinnedContext,
+            onRetry: diag?.retryable ? () => loadFileIntoReader(filePath, activeLine, { bypassCache: true }) : null,
+            onReturn: () => {
+              showCompactFiles = true;
+              body.classList.add('source-files-visible');
+              renderNavAndRegistry();
+            },
+          },
+        );
         return;
       }
+      delete reader.dataset.sourceStale;
       const symbols = matchesWorkspaceSourceRead(symData, filePath, basis) ? symData : null;
       if (symbols && Array.isArray(symbols.symbols)) symbolsByFile.set(filePath, symbols);
       lastLoadedSource = { path: filePath, revision: basis.revision, data: srcData };
       renderNavAndRegistry();
       renderSourceContent(srcData, symbols);
     } catch (err) {
-      if (token !== loadingToken || !owns(basis)) return;
+      if (token !== loadingToken || reqSignal.aborted || !owns(basis)) return;
+      if (previousRendered) {
+        lastLoadedSource = previousRendered;
+        markRenderedSourceStale(
+          { classification: 'unavailable', retryable: true, message: `Unable to refresh ${filePath}: ${String(err?.message || err)}` },
+          () => loadFileIntoReader(filePath, activeLine, { isRefresh: true, bypassCache: true }),
+        );
+        return;
+      }
       lastLoadedSource = null;
-      renderReaderError(`Unable to load ${filePath}: ${String(err)}`);
+      renderReaderError(`Unable to load ${filePath}: ${String(err?.message || err)}`, err, {
+        pinnedContext,
+        onRetry: () => loadFileIntoReader(filePath, activeLine, { bypassCache: true }),
+      });
     }
   }
 
@@ -3516,18 +3601,54 @@ function createSourceView(containerEl, store, paneId) {
     reader.appendChild(box);
   }
 
-  function renderReaderError(msg, detail = null) {
+  function renderReaderError(msg, detail = null, recovery = {}) {
+    delete reader.dataset.sourceStale;
     reader.replaceChildren();
+    const diag = detail?.diagnostic && typeof detail.diagnostic === 'object' ? detail.diagnostic : null;
     const box = el('div', 'source-reader-empty error');
+    if (diag?.classification) {
+      box.dataset.classification = diag.classification;
+      const badgeParts = [diag.classification];
+      if (diag.request_class) badgeParts.push(diag.request_class);
+      if (diag.http_status) badgeParts.push(`HTTP ${diag.http_status}`);
+      if (diag.correlation_id) badgeParts.push(`corr:${diag.correlation_id}`);
+      box.appendChild(el('div', 'source-diag-meta mono', badgeParts.join(' · ')));
+    }
     box.appendChild(el('p', '', msg));
-    if (detail?.auth_required && typeof store.canAuthorizeSource === 'function' && store.canAuthorizeSource()) {
+    const pinned = recovery?.pinnedContext || diag?.pinned_context || null;
+    if (pinned && (pinned.repo || pinned.ref || pinned.resource)) {
+      const pinBits = [];
+      if (pinned.repo) pinBits.push(`repo:${pinned.repo}`);
+      if (pinned.ref) pinBits.push(`ref:${String(pinned.ref).slice(0, 12)}`);
+      if (pinned.componentId || pinned.component_id) pinBits.push(`component:${pinned.componentId || pinned.component_id}`);
+      if (pinned.resource) pinBits.push(`file:${pinned.resource}:${pinned.line || 1}`);
+      if (pinBits.length > 0) {
+        box.appendChild(el('div', 'source-pinned-context mono', `Pinned: ${pinBits.join(' · ')}`));
+      }
+    }
+    const actionsRow = el('div', 'source-recovery-actions');
+    if (diag?.retryable && typeof recovery?.onRetry === 'function') {
+      const retryBtn = el('button', 'planar-pill-btn active', 'Retry read');
+      retryBtn.type = 'button';
+      retryBtn.addEventListener('click', () => recovery.onRetry());
+      actionsRow.appendChild(retryBtn);
+    }
+    if ((detail?.auth_required || diag?.classification === 'inaccessible') && typeof store.canAuthorizeSource === 'function' && store.canAuthorizeSource()) {
       const authBtn = el('button', 'planar-pill-btn active', 'Refresh GitHub Access');
       authBtn.type = 'button';
-      authBtn.style.marginTop = '12px';
       authBtn.addEventListener('click', () => {
         store.requestSourceAuthorization();
       });
-      box.appendChild(authBtn);
+      actionsRow.appendChild(authBtn);
+    }
+    if (typeof recovery?.onReturn === 'function') {
+      const backBtn = el('button', 'planar-pill-btn', 'Return to pinned files');
+      backBtn.type = 'button';
+      backBtn.addEventListener('click', () => recovery.onReturn());
+      actionsRow.appendChild(backBtn);
+    }
+    if (actionsRow.children.length > 0) {
+      box.appendChild(actionsRow);
     }
     reader.appendChild(box);
   }
