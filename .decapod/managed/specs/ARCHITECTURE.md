@@ -224,7 +224,7 @@ A single `sharedAccessCoordinator` instance feeds the persistent Observer banner
 
 ## Codebase Attestation
 
-- Repository signal fingerprint: `c93f1168c0bbf07b46bef16b126eb9a09ecc22631ef93d203cbf04b1dcb7e7fd`
+- Repository signal fingerprint: `2ad800b7272b85def4ac8c5f8fda0ff56939ac58bd01719f21f31f2b159a34ac`
 - Significant implementation surfaces: `.github/` (1 files), `README.md/` (1 files), `cmd/` (5 files), `desktop/` (1 files), `go.mod/` (1 files), `go.sum/` (1 files), `internal/` (304 files), `scripts/` (1 files), `tests/` (2 files), `web/` (89 files)
 - Refreshed from the current codebase by `decapod rpc --op specs.refresh`
 <!-- decapod:codebase-attestation:end -->

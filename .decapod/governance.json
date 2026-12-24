@@ -252,6 +252,11 @@
         "web/morphogenesis/workspace_observer_access_58_23.test.mjs",
         "web/morphogenesis/workspace_webgl_fallback.test.mjs"
       ]
+    },
+    {
+      "id": "local-team-sharing-main-e428cfe-reconcile",
+      "summary": "Reconcile PR #26 (#25) with origin/main (e428cfe / PR #148 README update)",
+      "input_digest": "sha256:df69a52526c202c202b573e612505c85dd0fc9970c6b701a6e85a15f11c3064e"
     }
   ],
   "intents": {
