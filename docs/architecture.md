@@ -34,7 +34,7 @@ Darkmatter is a pure-Go loopback server that embeds its browser workspace direct
 +----------------------------------------------------------------------+
          |                                      |
          v (read-only)                          v (opt-in account)
-  Local Git checkout &                  Decapod Cloud / Darkmatter Pro
+  Local Git checkout &                  Darkmatter Pro
   .decapod/data/decapod.db              (internal/cloudaccount)
 ```
 
@@ -67,4 +67,4 @@ Darkmatter is a pure-Go loopback server that embeds its browser workspace direct
 
 ### 6. Local vs. Hosted Permission Boundary (`internal/cloudaccount`)
 - Solo local inspection requires no sign-in and keeps `.decapod/data/decapod.db` strictly on your machine.
-- When signed in to Darkmatter Pro / Decapod Cloud, repository access and Observer vs. Contributor permissions are enforced at the service boundary.
+- When signed in to Darkmatter Pro, repository access and Observer vs. Contributor permissions are enforced at the service boundary.

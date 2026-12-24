@@ -508,7 +508,11 @@ esac
 	billReq.Header.Set("Origin", "http://127.0.0.1:4190")
 	recBill := httptest.NewRecorder()
 	hCloud.ServeHTTP(recBill, billReq)
-	if recBill.Code != http.StatusOK || strings.Contains(recBill.Body.String(), "javascript:") || !strings.Contains(recBill.Body.String(), "https://decapodlabs.ai/signup/") {
+	var billPayload map[string]any
+	if err := json.Unmarshal(recBill.Body.Bytes(), &billPayload); err != nil {
+		t.Fatalf("decode billing response: %v (%s)", err, recBill.Body.String())
+	}
+	if recBill.Code != http.StatusOK || strings.Contains(recBill.Body.String(), "javascript:") || strings.Contains(recBill.Body.String(), "/signup/") || billPayload["portal_url"] != canonicalDarkmatterProCheckoutURL {
 		t.Fatalf("untrusted portal_url was not sanitized: %d %s", recBill.Code, recBill.Body.String())
 	}
 

@@ -58,7 +58,7 @@ func (c *CloudConnector) handleAccountLogin(w http.ResponseWriter, r *http.Reque
 	if err != nil {
 		writeJSON(w, http.StatusOK, map[string]any{
 			"status": "unavailable",
-			"notice": "Decapod Cloud sign-in is unreachable right now. Check your connection and try again.",
+			"notice": "Darkmatter Pro sign-in is unreachable right now. Check your connection and try again.",
 		})
 		return
 	}
@@ -120,7 +120,7 @@ func (c *CloudConnector) handleAuthCallback(w http.ResponseWriter, r *http.Reque
 	}
 	c.Account.StartSync()
 	writeAccountCallbackPage(w, http.StatusOK, "Signed in as @"+prof.GitHubLogin,
-		"You can close this tab and return to Darkmatter. Your GitHub profile and repositories are syncing to your Decapod Cloud account.")
+		"You can close this tab and return to Darkmatter. Your GitHub profile and repositories are syncing to your Darkmatter Pro account.")
 }
 
 // handleAccountStatus reports local account custody without invoking the

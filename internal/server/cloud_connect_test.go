@@ -2,15 +2,20 @@ package server
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
+	"io"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"os"
 	"path/filepath"
 	"strings"
+	"sync"
 	"testing"
 
 	"github.com/DecapodLabs/darkmatter/internal/amnionbridge"
+	"github.com/DecapodLabs/darkmatter/internal/cloudaccount"
 	"github.com/DecapodLabs/darkmatter/internal/controlplane"
 	"github.com/DecapodLabs/darkmatter/internal/localgit"
 	"github.com/DecapodLabs/darkmatter/internal/manifold"
@@ -363,13 +368,303 @@ esac
 	if err := json.Unmarshal(billRec.Body.Bytes(), &billOut); err != nil {
 		t.Fatal(err)
 	}
-	if billOut["portal_url"] != "https://decapodlabs.ai/signup/" {
-		t.Fatalf("expected evil billing URL to be sanitized to fallback, got %v", billOut["portal_url"])
+	if billOut["portal_url"] != canonicalDarkmatterProCheckoutURL {
+		t.Fatalf("expected evil billing URL to be sanitized to canonical Darkmatter Pro fallback, got %v", billOut["portal_url"])
 	}
-	if got := sanitizePortalURL("https://billing.stripe.com/p/session/test_123", "https://decapodlabs.ai/signup/"); got != "https://billing.stripe.com/p/session/test_123" {
+	if billOut["signup_url"] != canonicalDarkmatterProCheckoutURL {
+		t.Fatalf("expected canonical signup_url, got %v", billOut["signup_url"])
+	}
+	if strings.Contains(billRec.Body.String(), "/signup/") || strings.Contains(billRec.Body.String(), "AAL2") || strings.Contains(billRec.Body.String(), "Decapod Cloud") {
+		t.Fatalf("billing response retained legacy /signup/ or jargon: %s", billRec.Body.String())
+	}
+	if got := sanitizePortalURL("https://billing.stripe.com/p/session/test_123", canonicalDarkmatterProCheckoutURL); got != "https://billing.stripe.com/p/session/test_123" {
 		t.Fatalf("expected allowlisted billing.stripe.com URL to pass, got %q", got)
 	}
-	if got := sanitizePortalURL("https://checkout.stripe.com/c/pay/cs_test_123", "https://decapodlabs.ai/signup/"); got != "https://checkout.stripe.com/c/pay/cs_test_123" {
+	if got := sanitizePortalURL("https://checkout.stripe.com/c/pay/cs_test_123", canonicalDarkmatterProCheckoutURL); got != "https://checkout.stripe.com/c/pay/cs_test_123" {
 		t.Fatalf("expected allowlisted checkout.stripe.com URL to pass, got %q", got)
 	}
+}
+
+func TestCloudAccountSessionBridgesStatusBillingAndInitBackend(t *testing.T) {
+	var mu sync.Mutex
+	entitled := true
+	stepUpRequired := false
+	remoteHits := 0
+
+	var apiSrv *httptest.Server
+	apiSrv = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		mu.Lock()
+		defer mu.Unlock()
+		remoteHits++
+		switch r.URL.Path {
+		case "/functions/v1/decapod-onboarding/config":
+			_ = json.NewEncoder(w).Encode(map[string]any{
+				"version":         1,
+				"project_origin":  apiSrv.URL,
+				"publishable_key": "sb_publishable_testKEY_123",
+			})
+		case "/auth/v1/token":
+			_, _ = io.WriteString(w, `{"access_token":"tok_bridge_secret","refresh_token":"ref_bridge_secret","expires_in":3600,"user":{"id":"u_bridge","user_metadata":{"user_name":"octocat","full_name":"The Octocat"}}}`)
+		case "/functions/v1/decapod-onboarding/account-status":
+			var body map[string]any
+			_ = json.NewDecoder(r.Body).Decode(&body)
+			if pid, _ := body["project_id"].(string); pid != "" {
+				if !entitled {
+					_ = json.NewEncoder(w).Encode(map[string]any{
+						"version":            1,
+						"status":             "entitlement_required",
+						"project_id":         pid,
+						"backend_authorized": false,
+					})
+					return
+				}
+				_ = json.NewEncoder(w).Encode(map[string]any{
+					"version":            1,
+					"status":             "active",
+					"project_id":         pid,
+					"organization_id":    "org_bridge_1",
+					"cloud_org_id":       "example-org",
+					"backend_authorized": true,
+					"admin":              true,
+					"role":               "contributor",
+				})
+				return
+			}
+			projects := []map[string]any{}
+			if entitled {
+				projects = append(projects, map[string]any{
+					"project_id":         "example-org/sample-repo",
+					"status":             "active",
+					"backend_authorized": true,
+				})
+			}
+			_ = json.NewEncoder(w).Encode(map[string]any{
+				"version":               1,
+				"status":                "registered",
+				"account_id":            "u_bridge",
+				"marketing_eligibility": map[bool]string{true: "paid", false: "eligible"}[entitled],
+				"organizations": []map[string]any{
+					{"id": "org_bridge_1", "scm_owner_slug": "example-org", "admin": true},
+				},
+				"projects": projects,
+			})
+		case "/functions/v1/decapod-onboarding/billing-manage":
+			if !entitled {
+				_ = json.NewEncoder(w).Encode(map[string]any{"version": 1, "status": "unconfigured"})
+				return
+			}
+			_ = json.NewEncoder(w).Encode(map[string]any{
+				"version":                  1,
+				"status":                   "active",
+				"quantity":                 3,
+				"overseer_quantity":        1,
+				"billing_portal_available": true,
+				"reservations":             []map[string]any{{"id": "res_bridge_1", "status": "available"}},
+			})
+		case "/functions/v1/decapod-onboarding/billing-portal":
+			if stepUpRequired {
+				w.WriteHeader(http.StatusForbidden)
+				_ = json.NewEncoder(w).Encode(map[string]any{"error": map[string]any{"code": "AAL2_STEP_UP_REQUIRED"}})
+				return
+			}
+			_ = json.NewEncoder(w).Encode(map[string]any{
+				"version":    1,
+				"portal_url": "https://billing.stripe.com/p/session/acct_bridge_123",
+			})
+		default:
+			w.WriteHeader(http.StatusNotFound)
+		}
+	}))
+	defer apiSrv.Close()
+
+	acct := cloudaccount.New(cloudaccount.Config{
+		APIOrigin:             apiSrv.URL,
+		SessionPath:           filepath.Join(t.TempDir(), "cloud-account.json"),
+		HTTPClient:            apiSrv.Client(),
+		DisableBackgroundSync: true,
+	})
+	rawAuth, err := acct.StartLogin(context.Background(), 47123)
+	if err != nil {
+		t.Fatalf("StartLogin: %v", err)
+	}
+	u, _ := url.Parse(rawAuth)
+	redirect, _ := url.Parse(u.Query().Get("redirect_to"))
+	state := strings.SplitN(redirect.Query().Get("dm_local"), ".", 2)[1]
+	if _, err := acct.Complete(context.Background(), "auth-code-123456", state); err != nil {
+		t.Fatalf("Complete: %v", err)
+	}
+
+	// Fake decapod CLI has NO `decapod cloud login` session (signed_out),
+	// proving desktop cloudaccount bridges cleanly without terminal login!
+	bin := writeFakeDecapodBin(t, `
+case "$1 $2" in
+  "cloud status") printf '%s' '{"status":"signed_out","session_present":false}' ;;
+  "cloud projects") exit 1 ;;
+  "cloud billing") exit 1 ;;
+  "init --backend")
+    if [ "$3" != "darkmatter" ]; then exit 2; fi
+    printf '[repo]\nbackend = "darkmatter"\nproduct_name = "sample-repo"\n' > .decapod/config.toml
+    printf '{"status":"ok","backend":"darkmatter"}\n'
+    ;;
+  *) exit 1 ;;
+esac
+`)
+
+	t.Run("verified cloudaccount bridges status, billing portal, and init-backend", func(t *testing.T) {
+		mu.Lock()
+		entitled = true
+		stepUpRequired = false
+		mu.Unlock()
+		repoDir := setupSampleGitRepo(t, "git@github.com:example-org/sample-repo.git", "local")
+		h := NewHandler(Options{CloudConnector: &CloudConnector{
+			ResolveDecapodBin: func() (string, error) { return bin, nil },
+			RepoResolver:      staticRepoResolver{roots: map[string]string{"default": repoDir}},
+			Account:           acct,
+		}})
+
+		stReq := httptest.NewRequest(http.MethodGet, "/api/v1/cloud/status", nil)
+		stReq.Host = "127.0.0.1:8787"
+		stRec := httptest.NewRecorder()
+		h.ServeHTTP(stRec, stReq)
+		if stRec.Code != http.StatusOK {
+			t.Fatalf("status=%d body=%s", stRec.Code, stRec.Body.String())
+		}
+		if strings.Contains(stRec.Body.String(), "tok_bridge_secret") || strings.Contains(stRec.Body.String(), "ref_bridge_secret") {
+			t.Fatalf("status leaked session credentials: %s", stRec.Body.String())
+		}
+		var st map[string]any
+		if err := json.Unmarshal(stRec.Body.Bytes(), &st); err != nil {
+			t.Fatal(err)
+		}
+		if st["authenticated"] != true || st["account_session"] != true || st["detected_repo_enrolled"] != true ||
+			st["settlement_verified"] != true || st["prior_purchaser"] != true || st["promotional_suppressed"] != true ||
+			st["signup_url"] != canonicalDarkmatterProCheckoutURL {
+			t.Fatalf("unexpected bridged status: %+v", st)
+		}
+
+		billReq := httptest.NewRequest(http.MethodPost, "/api/v1/cloud/billing", strings.NewReader("{}"))
+		billReq.Host = "127.0.0.1:8787"
+		billReq.Header.Set("Origin", "http://127.0.0.1:8787")
+		billReq.Header.Set("Content-Type", "application/json")
+		billRec := httptest.NewRecorder()
+		h.ServeHTTP(billRec, billReq)
+		var bill map[string]any
+		if err := json.Unmarshal(billRec.Body.Bytes(), &bill); err != nil {
+			t.Fatal(err)
+		}
+		if billRec.Code != http.StatusOK || bill["portal_url"] != "https://billing.stripe.com/p/session/acct_bridge_123" {
+			t.Fatalf("expected bridged Stripe billing portal URL, got %d %+v", billRec.Code, bill)
+		}
+
+		initReq := httptest.NewRequest(http.MethodPost, "/api/v1/cloud/init-backend", strings.NewReader(`{"repository":"example-org/sample-repo","confirm":true}`))
+		initReq.Host = "127.0.0.1:8787"
+		initReq.Header.Set("Origin", "http://127.0.0.1:8787")
+		initReq.Header.Set("Content-Type", "application/json")
+		initRec := httptest.NewRecorder()
+		h.ServeHTTP(initRec, initReq)
+		if initRec.Code != http.StatusOK {
+			t.Fatalf("expected bridged init-backend 200 OK, got %d %s", initRec.Code, initRec.Body.String())
+		}
+		var initOut map[string]any
+		_ = json.Unmarshal(initRec.Body.Bytes(), &initOut)
+		if initOut["ok"] != true || initOut["verified_entitlement"] != true || initOut["entitlement_source"] != "account" {
+			t.Fatalf("unexpected init-backend response: %+v", initOut)
+		}
+		if !amnionbridge.DetectRepoBackend(repoDir).IsCloud {
+			t.Fatalf("expected repo backend to switch to darkmatter after verified cloudaccount activation")
+		}
+	})
+
+	t.Run("unentitled signed-in cloudaccount fails closed 403", func(t *testing.T) {
+		mu.Lock()
+		entitled = false
+		mu.Unlock()
+		repoDir := setupSampleGitRepo(t, "git@github.com:example-org/sample-repo.git", "local")
+		h := NewHandler(Options{CloudConnector: &CloudConnector{
+			ResolveDecapodBin: func() (string, error) { return bin, nil },
+			RepoResolver:      staticRepoResolver{roots: map[string]string{"default": repoDir}},
+			Account:           acct,
+		}})
+
+		initReq := httptest.NewRequest(http.MethodPost, "/api/v1/cloud/init-backend", strings.NewReader(`{"repository":"example-org/sample-repo","confirm":true}`))
+		initReq.Host = "127.0.0.1:8787"
+		initReq.Header.Set("Origin", "http://127.0.0.1:8787")
+		initReq.Header.Set("Content-Type", "application/json")
+		initRec := httptest.NewRecorder()
+		h.ServeHTTP(initRec, initReq)
+		if initRec.Code != http.StatusForbidden || !strings.Contains(initRec.Body.String(), "entitlement_unverified") {
+			t.Fatalf("expected 403 entitlement_unverified for unentitled cloudaccount, got %d %s", initRec.Code, initRec.Body.String())
+		}
+		if amnionbridge.DetectRepoBackend(repoDir).IsCloud {
+			t.Fatalf("unentitled cloudaccount must never switch config.toml")
+		}
+	})
+
+	t.Run("read-only mode blocks init-backend even with verified cloudaccount", func(t *testing.T) {
+		mu.Lock()
+		entitled = true
+		mu.Unlock()
+		repoDir := setupSampleGitRepo(t, "git@github.com:example-org/sample-repo.git", "local")
+		h := NewHandler(Options{CloudConnector: &CloudConnector{
+			ResolveDecapodBin: func() (string, error) { return bin, nil },
+			RepoResolver:      staticRepoResolver{roots: map[string]string{"default": repoDir}},
+			Account:           acct,
+			ReadOnly:          true,
+		}})
+		initReq := httptest.NewRequest(http.MethodPost, "/api/v1/cloud/init-backend", strings.NewReader(`{"repository":"example-org/sample-repo","confirm":true}`))
+		initReq.Host = "127.0.0.1:8787"
+		initReq.Header.Set("Origin", "http://127.0.0.1:8787")
+		initReq.Header.Set("Content-Type", "application/json")
+		initRec := httptest.NewRecorder()
+		h.ServeHTTP(initRec, initReq)
+		if initRec.Code != http.StatusForbidden || !strings.Contains(initRec.Body.String(), "read_only_mode") {
+			t.Fatalf("expected 403 read_only_mode, got %d %s", initRec.Code, initRec.Body.String())
+		}
+	})
+
+	t.Run("air-gap mode makes zero remote cloudaccount calls", func(t *testing.T) {
+		mu.Lock()
+		hitsBefore := remoteHits
+		mu.Unlock()
+		repoDir := setupSampleGitRepo(t, "git@github.com:example-org/sample-repo.git", "local")
+		h := NewHandler(Options{
+			AirGapMode: true,
+			CloudConnector: &CloudConnector{
+				RepoResolver: staticRepoResolver{roots: map[string]string{"default": repoDir}},
+				Account:      acct,
+			},
+		})
+		stReq := httptest.NewRequest(http.MethodGet, "/api/v1/cloud/status", nil)
+		stReq.Host = "127.0.0.1:8787"
+		stRec := httptest.NewRecorder()
+		h.ServeHTTP(stRec, stReq)
+		mu.Lock()
+		hitsAfter := remoteHits
+		mu.Unlock()
+		if stRec.Code != http.StatusForbidden || hitsAfter != hitsBefore {
+			t.Fatalf("air-gap expected 403 and zero network hits, got %d (hits %d -> %d)", stRec.Code, hitsBefore, hitsAfter)
+		}
+	})
+
+	t.Run("billing step-up fallback uses zero-jargon two-factor wording", func(t *testing.T) {
+		mu.Lock()
+		entitled = true
+		stepUpRequired = true
+		mu.Unlock()
+		repoDir := setupSampleGitRepo(t, "git@github.com:example-org/sample-repo.git", "local")
+		h := NewHandler(Options{CloudConnector: &CloudConnector{
+			RepoResolver: staticRepoResolver{roots: map[string]string{"default": repoDir}},
+			Account:      acct,
+		}})
+		billReq := httptest.NewRequest(http.MethodPost, "/api/v1/cloud/billing", strings.NewReader("{}"))
+		billReq.Host = "127.0.0.1:8787"
+		billReq.Header.Set("Origin", "http://127.0.0.1:8787")
+		billReq.Header.Set("Content-Type", "application/json")
+		billRec := httptest.NewRecorder()
+		h.ServeHTTP(billRec, billReq)
+		body := billRec.Body.String()
+		if billRec.Code != http.StatusOK || !strings.Contains(body, "two-factor verification") || strings.Contains(body, "AAL2") || strings.Contains(body, "/signup/") {
+			t.Fatalf("expected zero-jargon two-factor fallback, got %d %s", billRec.Code, body)
+		}
+	})
 }

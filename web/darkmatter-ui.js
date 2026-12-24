@@ -20585,18 +20585,18 @@ export function mountDarkmatter(container, options = {}) {
     const buildCanonicalPurchaseHref = () => {
       try {
         const u = new URL(cloudWebUrl);
-        u.searchParams.set('purchase_contract', 'v1');
-        u.searchParams.set('source', 'desktop');
+        u.searchParams.set('intent', 'onboard');
+        u.searchParams.set('purchase_contract', 'darkmatter_pro');
         u.searchParams.set('seats', '1');
         u.searchParams.set('observers', '0');
         u.searchParams.set('billing', 'month');
-        u.searchParams.set('repos', '1');
+        u.searchParams.set('source', 'desktop');
         if (/^[A-Za-z0-9_.-]{1,100}\/[A-Za-z0-9_.-]{1,100}$/.test(repoHint)) {
-          u.searchParams.set('repository', repoHint);
+          u.searchParams.set('repo', repoHint);
         }
         return u.toString();
       } catch (_) {
-        return 'https://decapodlabs.ai/darkmatter/?purchase_contract=v1&source=desktop&seats=1&observers=0&billing=month&repos=1';
+        return 'https://decapodlabs.ai/darkmatter/?intent=onboard&purchase_contract=darkmatter_pro&seats=1&observers=0&billing=month&source=desktop';
       }
     };
     const signupUrl = buildCanonicalPurchaseHref();
@@ -20704,10 +20704,10 @@ export function mountDarkmatter(container, options = {}) {
     if (state.cloudModalTab === 'upgrade') {
       const statusBox = createEl(doc, 'div', 'dm-pro-status-row');
       statusBox.appendChild(createEl(doc, 'span', 'dm-mono-id', state.cloudStatusLoading
-        ? 'Inspecting DPoP device custody…'
+        ? 'Checking Darkmatter Pro status…'
         : (authed
           ? ('Signed in' + (st.account ? ' as ' + st.account : '') + (st.selected_project ? ' · ' + st.selected_project : ''))
-          : (st.device_key_present ? 'DPoP device enrolled · sign in to connect' : 'Local-only mode · no Cloud account connected'))));
+          : (st.device_key_present ? 'Device enrolled · sign in to connect' : 'Local-only mode · no Darkmatter Pro account connected'))));
       const refBtn = createEl(doc, 'button', 'dm-btn dm-btn--subtle', 'Refresh');
       refBtn.type = 'button';
       refBtn.addEventListener('click', () => loadCloudConnectStatus());
@@ -20754,22 +20754,22 @@ export function mountDarkmatter(container, options = {}) {
       }
 
       if (typeof options.cloudConnect.startLogin === 'function') {
-        const loginBtn = createEl(doc, 'button', 'dm-btn', authed ? 'Re-authenticate DPoP' : 'Sign in');
+        const loginBtn = createEl(doc, 'button', 'dm-btn', authed ? 'Reconnect GitHub' : 'Sign in with GitHub');
         loginBtn.type = 'button';
         loginBtn.setAttribute('data-cloud-action', 'login');
         loginBtn.addEventListener('click', async () => {
-          state.cloudActionNotice = 'Starting DPoP Cloud sign-in…';
+          state.cloudActionNotice = 'Starting Darkmatter Pro sign-in…';
           render();
           try {
             const res = await options.cloudConnect.startLogin(state.selectedRepoId);
             if (state.unmounted) return;
             state.cloudAuthUrl = (res && res.authorize_url) ? String(res.authorize_url) : '';
-            state.cloudActionNotice = (res && res.notice) ? String(res.notice) : 'Cloud login initiated.';
+            state.cloudActionNotice = (res && res.notice) ? String(res.notice) : 'Darkmatter Pro sign-in initiated.';
             render();
             loadCloudConnectStatus();
           } catch (err) {
             if (state.unmounted) return;
-            state.cloudActionNotice = (err && err.message) ? String(err.message) : 'Cloud login failed.';
+            state.cloudActionNotice = (err && err.message) ? String(err.message) : 'Darkmatter Pro sign-in failed.';
             render();
           }
         });

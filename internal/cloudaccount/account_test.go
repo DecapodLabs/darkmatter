@@ -283,3 +283,230 @@ func mustLoad(t *testing.T, m *Manager) *storedSession {
 	}
 	return s
 }
+
+func TestAccountEntitlementBillingPortalAndFallback(t *testing.T) {
+	var mu sync.Mutex
+	var projectAuthorized bool
+	var billingPortalStatus int = http.StatusOK
+	var billingPortalCode string
+	var primary503 bool
+
+	var fallbackSrv *httptest.Server
+	fallbackSrv = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		mu.Lock()
+		defer mu.Unlock()
+		switch r.URL.Path {
+		case onboardingPrefix + "/config":
+			_ = json.NewEncoder(w).Encode(map[string]any{
+				"version":         1,
+				"project_origin":  fallbackSrv.URL,
+				"publishable_key": "sb_publishable_fallbackKEY_456",
+			})
+		case onboardingPrefix + "/account-status":
+			var body map[string]any
+			_ = json.NewDecoder(r.Body).Decode(&body)
+			if pid, _ := body["project_id"].(string); pid != "" {
+				_ = json.NewEncoder(w).Encode(map[string]any{
+					"version":            1,
+					"status":             "active",
+					"project_id":         pid,
+					"organization_id":    "org_fallback_1",
+					"backend_authorized": projectAuthorized,
+					"admin":              true,
+					"role":               "contributor",
+				})
+				return
+			}
+			_ = json.NewEncoder(w).Encode(map[string]any{
+				"version":               1,
+				"status":                "active",
+				"account_id":            "7b9a0e0e-0000-4000-8000-000000000001",
+				"marketing_eligibility": "paid",
+				"organizations": []map[string]any{
+					{"id": "org_fallback_1", "scm_owner_slug": "example-org", "admin": true},
+				},
+				"projects": []map[string]any{
+					{"project_id": "example-org/sample-repo", "status": "active", "backend_authorized": true},
+				},
+			})
+		case onboardingPrefix + "/billing-manage":
+			_ = json.NewEncoder(w).Encode(map[string]any{
+				"version":                  1,
+				"status":                   "active",
+				"quantity":                 2,
+				"overseer_quantity":        1,
+				"billing_portal_available": true,
+				"reservations":             []map[string]any{{"id": "res_1", "status": "available"}},
+			})
+		case onboardingPrefix + "/billing-portal":
+			if billingPortalStatus != http.StatusOK {
+				w.WriteHeader(billingPortalStatus)
+				_ = json.NewEncoder(w).Encode(map[string]any{"error": map[string]any{"code": billingPortalCode}})
+				return
+			}
+			_ = json.NewEncoder(w).Encode(map[string]any{
+				"version":    1,
+				"portal_url": "https://billing.stripe.com/p/session/fallback_123",
+			})
+		default:
+			w.WriteHeader(http.StatusNotFound)
+		}
+	}))
+	defer fallbackSrv.Close()
+
+	var primarySrv *httptest.Server
+	primarySrv = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		mu.Lock()
+		defer mu.Unlock()
+		if primary503 && strings.HasPrefix(r.URL.Path, onboardingPrefix+"/") && r.URL.Path != onboardingPrefix+"/config" {
+			w.WriteHeader(http.StatusServiceUnavailable)
+			return
+		}
+		switch r.URL.Path {
+		case onboardingPrefix + "/config":
+			_ = json.NewEncoder(w).Encode(map[string]any{
+				"version":         1,
+				"project_origin":  primarySrv.URL,
+				"publishable_key": "sb_publishable_testKEY_123",
+			})
+		case "/auth/v1/token":
+			_, _ = io.WriteString(w, `{"access_token":"access-ent-1","refresh_token":"refresh-ent-1","expires_in":3600,"user":`+fakeUser+`}`)
+		case onboardingPrefix + "/account-status":
+			var body map[string]any
+			_ = json.NewDecoder(r.Body).Decode(&body)
+			if pid, _ := body["project_id"].(string); pid != "" {
+				if !projectAuthorized {
+					_ = json.NewEncoder(w).Encode(map[string]any{
+						"version":            1,
+						"status":             "entitlement_required",
+						"project_id":         pid,
+						"backend_authorized": false,
+					})
+					return
+				}
+				_ = json.NewEncoder(w).Encode(map[string]any{
+					"version":            1,
+					"status":             "active",
+					"project_id":         pid,
+					"organization_id":    "org_1",
+					"cloud_org_id":       "example-org",
+					"backend_authorized": true,
+					"admin":              true,
+					"role":               "contributor",
+				})
+				return
+			}
+			_ = json.NewEncoder(w).Encode(map[string]any{
+				"version":               1,
+				"status":                "registered",
+				"account_id":            "7b9a0e0e-0000-4000-8000-000000000001",
+				"marketing_eligibility": "paid",
+				"organizations": []map[string]any{
+					{"id": "org_1", "scm_owner_slug": "example-org", "admin": true},
+				},
+				"projects": []map[string]any{
+					{"project_id": "example-org/sample-repo", "status": "active", "backend_authorized": true},
+					{"project_id": "example-org/revoked-repo", "status": "revoked", "backend_authorized": false},
+				},
+			})
+		case onboardingPrefix + "/billing-manage":
+			_ = json.NewEncoder(w).Encode(map[string]any{
+				"version":                  1,
+				"status":                   "active",
+				"quantity":                 2,
+				"overseer_quantity":        1,
+				"billing_portal_available": true,
+				"reservations":             []map[string]any{{"id": "res_1", "status": "available"}},
+			})
+		case onboardingPrefix + "/billing-portal":
+			if billingPortalStatus != http.StatusOK {
+				w.WriteHeader(billingPortalStatus)
+				_ = json.NewEncoder(w).Encode(map[string]any{"error": map[string]any{"code": billingPortalCode}})
+				return
+			}
+			_ = json.NewEncoder(w).Encode(map[string]any{
+				"version":    1,
+				"portal_url": "https://billing.stripe.com/p/session/primary_123",
+			})
+		default:
+			w.WriteHeader(http.StatusNotFound)
+		}
+	}))
+	defer primarySrv.Close()
+
+	now := time.Date(2026, 12, 24, 18, 0, 0, 0, time.UTC)
+	m := New(Config{
+		APIOrigin:             primarySrv.URL,
+		FallbackOrigin:        fallbackSrv.URL,
+		SessionPath:           filepath.Join(t.TempDir(), "cloud-account.json"),
+		HTTPClient:            primarySrv.Client(),
+		Now:                   func() time.Time { return now },
+		DisableBackgroundSync: true,
+	})
+	rawAuth, err := m.StartLogin(context.Background(), 47123)
+	if err != nil {
+		t.Fatalf("StartLogin: %v", err)
+	}
+	u, _ := url.Parse(rawAuth)
+	redirect, _ := url.Parse(u.Query().Get("redirect_to"))
+	state := strings.SplitN(redirect.Query().Get("dm_local"), ".", 2)[1]
+	if _, err := m.Complete(context.Background(), "auth-code-123456", state); err != nil {
+		t.Fatalf("Complete: %v", err)
+	}
+
+	// 1. Unentitled per-project verdict must fail closed even if directory listed the repo.
+	projectAuthorized = false
+	ok, err := m.VerifyRepositoryEntitlement(context.Background(), "example-org/sample-repo")
+	if err != nil || ok {
+		t.Fatalf("expected fail-closed false when project backend_authorized=false, got ok=%v err=%v", ok, err)
+	}
+	snap, err := m.FetchAccountStatus(context.Background(), "example-org/sample-repo")
+	if err != nil {
+		t.Fatalf("FetchAccountStatus unentitled: %v", err)
+	}
+	for _, repo := range snap.EnrolledRepos {
+		if strings.EqualFold(repo, "example-org/sample-repo") || strings.EqualFold(repo, "example-org/revoked-repo") {
+			t.Fatalf("unentitled/revoked repo must not appear in EnrolledRepos: %v", snap.EnrolledRepos)
+		}
+	}
+
+	// 2. Authorized project returns verified entitlement, reservations, org, and promotional suppression.
+	projectAuthorized = true
+	ok, err = m.VerifyRepositoryEntitlement(context.Background(), "example-org/sample-repo")
+	if err != nil || !ok {
+		t.Fatalf("expected verified true for entitled repo, got ok=%v err=%v", ok, err)
+	}
+	snap, err = m.FetchAccountStatus(context.Background(), "example-org/sample-repo")
+	if err != nil {
+		t.Fatalf("FetchAccountStatus entitled: %v", err)
+	}
+	if !snap.BackendAuthorized || !snap.SettlementVerified || !snap.PriorPurchaser || !snap.PromotionalSuppressed {
+		t.Fatalf("expected entitled/paid/suppressed flags, got %+v", snap)
+	}
+	if len(snap.Organizations) != 1 || len(snap.Reservations) != 1 || snap.OrganizationSlug != "example-org" || snap.Role != "contributor" {
+		t.Fatalf("expected org/reservation/role metadata, got %+v", snap)
+	}
+	if len(snap.EnrolledRepos) != 1 || snap.EnrolledRepos[0] != "example-org/sample-repo" {
+		t.Fatalf("expected exact enrolled repo, got %v", snap.EnrolledRepos)
+	}
+
+	// 3. Billing portal URL resolves via primary, and maps 403 step-up cleanly to ErrStepUpRequired.
+	portalURL, err := m.BillingPortalURL(context.Background(), "", "example-org/sample-repo")
+	if err != nil || portalURL != "https://billing.stripe.com/p/session/primary_123" {
+		t.Fatalf("BillingPortalURL = %q err=%v", portalURL, err)
+	}
+	billingPortalStatus = http.StatusForbidden
+	billingPortalCode = "AAL2_STEP_UP_REQUIRED"
+	if _, err := m.BillingPortalURL(context.Background(), "org_1", ""); err != ErrStepUpRequired {
+		t.Fatalf("expected ErrStepUpRequired on 403 step-up, got %v", err)
+	}
+
+	// 4. Primary 503 falls back cleanly to configured pinned fallback origin.
+	billingPortalStatus = http.StatusOK
+	billingPortalCode = ""
+	primary503 = true
+	portalURL, err = m.BillingPortalURL(context.Background(), "org_fallback_1", "")
+	if err != nil || portalURL != "https://billing.stripe.com/p/session/fallback_123" {
+		t.Fatalf("expected fallback BillingPortalURL, got %q err=%v", portalURL, err)
+	}
+}

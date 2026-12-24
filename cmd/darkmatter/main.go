@@ -392,6 +392,7 @@ func runWithIO(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 				cloudConnector.RepoResolver = resolver
 			}
 		}
+		cloudConnector.ReadOnly = *readOnly
 		cloudConnector.OpenExternalURL = openCloudSignInURL
 		accountResolver := cloudConnector.RepoResolver
 		cloudConnector.Account = cloudaccount.New(cloudaccount.Config{
