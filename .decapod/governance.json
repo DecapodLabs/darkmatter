@@ -85,6 +85,11 @@
       "id": "ckpt-139-127-reconciled-main",
       "summary": "Reconcile origin/main (c298a0f) with #139 briefing/automation proxy and #127 runtime adapters/immutable execution layers",
       "input_digest": "sha256:fbb68ccf4c4872577be133a47fcc5f4dab2bdf28847f84be93b5207b49295d5e"
+    },
+    {
+      "id": "ckpt-139-127-post-merge-spec-review",
+      "summary": "Bind canonical spec reviews against committed post-merge candidate",
+      "input_digest": "sha256:c89b43fe0dbeb34724cab0a4ead74968099f9a9bf6b8e8b51ede3888b81f1a9f"
     }
   ],
   "intents": {
@@ -131,33 +136,33 @@
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/ARCHITECTURE.md",
-          "reason": "Reconciled #139/#127 architecture with origin/main #3/#7 spatial qualification",
+          "reason": "Re-bind post-merge architecture spec review against origin/main c298a0f",
           "reviewed_code_fingerprint": "cd22748eec0f67715e87f566a984a635984f04a8066732dbeff7b123b9fb2970",
-          "reviewed_diff_fingerprint": "215304357ea22f06a95822ab4d17e0cfd7f63ef66fb3a0716d8e9ff55ae9b0ac",
+          "reviewed_diff_fingerprint": "328f63d50a2740e994f5fd9f338decc56fdb29d14ccce0487947cf0e2e07bfdb",
           "spec_material_hash": "dce8a60cd74a11899aba6d08fd8db781b79af9fbb56dafdd4f0cd1d5961aab64"
         },
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/INTERFACES.md",
-          "reason": "Reconciled #139/#127 interfaces with origin/main #3/#7 spatial qualification",
+          "reason": "Re-bind post-merge interfaces spec review against origin/main c298a0f",
           "reviewed_code_fingerprint": "cd22748eec0f67715e87f566a984a635984f04a8066732dbeff7b123b9fb2970",
-          "reviewed_diff_fingerprint": "215304357ea22f06a95822ab4d17e0cfd7f63ef66fb3a0716d8e9ff55ae9b0ac",
+          "reviewed_diff_fingerprint": "328f63d50a2740e994f5fd9f338decc56fdb29d14ccce0487947cf0e2e07bfdb",
           "spec_material_hash": "45e666952e8fbd8163b6a908ef99f28aa58103878e0ac2166792427a22987b9b"
         },
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/OPERATIONS.md",
-          "reason": "Refreshed #139/#127 operations spec post-merge with origin/main",
+          "reason": "Re-bind post-merge operations spec review against origin/main c298a0f",
           "reviewed_code_fingerprint": "cd22748eec0f67715e87f566a984a635984f04a8066732dbeff7b123b9fb2970",
-          "reviewed_diff_fingerprint": "215304357ea22f06a95822ab4d17e0cfd7f63ef66fb3a0716d8e9ff55ae9b0ac",
+          "reviewed_diff_fingerprint": "328f63d50a2740e994f5fd9f338decc56fdb29d14ccce0487947cf0e2e07bfdb",
           "spec_material_hash": "6f89d684a8d3b192c65c7376a33952dc5dd98ccbfd697699187007c2483e0203"
         },
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/SECURITY.md",
-          "reason": "Refreshed #139/#127 security spec post-merge with origin/main",
+          "reason": "Re-bind post-merge security spec review against origin/main c298a0f",
           "reviewed_code_fingerprint": "cd22748eec0f67715e87f566a984a635984f04a8066732dbeff7b123b9fb2970",
-          "reviewed_diff_fingerprint": "215304357ea22f06a95822ab4d17e0cfd7f63ef66fb3a0716d8e9ff55ae9b0ac",
+          "reviewed_diff_fingerprint": "328f63d50a2740e994f5fd9f338decc56fdb29d14ccce0487947cf0e2e07bfdb",
           "spec_material_hash": "16c3cf5fa15691ef253119bfbebd057a87b2cf48b2a19ca9b4bfb43f43fbf7e8"
         }
       ],
@@ -169,7 +174,7 @@
       ],
       "unknowns": [],
       "unresolved_contradictions": [],
-      "updated_at": "1798148161Z"
+      "updated_at": "1798148311Z"
     },
     "trajectory": {
       "active_boundaries": [
