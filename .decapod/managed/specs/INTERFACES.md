@@ -1,5 +1,17 @@
 # Interfaces
 
+## Repository Golden-Key Lifecycle Contracts (`cloud_kms_pq`)
+
+- **Go control-plane constants & models (`internal/controlplane/golden_key.go`, `internal/controlplane/controlplane.go`):**
+  - Actions on `DomainCloudKMSPQ` (`cloud_kms_pq`): `ActionIssueGoldenKey` (`issue_golden_key`), `ActionVerifyGoldenKeyTarget` (`verify_golden_key_target`), `ActionRotateGoldenKey` (`rotate_golden_key`), and `ActionRevokeGoldenKey` (`revoke_golden_key`).
+  - Protection states: `not_configured | pending_target_verification | protected | revoked | suspended`.
+  - Allowlisted signature algorithms: `ed25519` (default), `ecdsa_p256_sha256`, `ed25519+ml-dsa-65` (downgrades refused with `400 GOLDEN_KEY_ALGORITHM_DOWNGRADE`).
+  - Non-secret `GoldenKeyStatus` readback exposed under `effective_config.golden_key` for all roles: `scope_id`, `repository_key`, `protection_state`, `active_epoch`, `key_id`, `sig_alg`, `public_key_fingerprint` (`sha256:...`), `public_key_b64`, `target_verified_at`, `epoch_history[]`, and `last_verified_admission`.
+  - Error codes: `EPOCH_CONFLICT` (`409`), `idempotency_conflict` (`409`), `GOLDEN_KEY_REVOKED` (`409`), `GOLDEN_KEY_SUSPENDED` (`409`), `GOLDEN_KEY_ALGORITHM_DOWNGRADE` (`400`), `TARGET_VERIFICATION_FAILED` (`412`/`409`), `unsupported_in_air_gap` (`403`), `AAL2_STEP_UP_REQUIRED` (`403`), `ORG_ADMIN_REQUIRED` (`403`), `CONTROL_PLANE_READ_ONLY` (`403`), and `PLAINTEXT_SECRET_FORBIDDEN` (`400`) / `secret_guard_blocked` (`500`).
+- **HTTP routes (`internal/server/controlplane_handlers.go`, `internal/server/zero_secret_gate.go`):** Reuses `GET /api/v1/control-plane/manifest`, `GET /api/v1/control-plane/domain/cloud_kms_pq` (optional `?repository_key=...`), and `POST /api/v1/control-plane/domain/cloud_kms_pq` behind `ZeroSecretGate.ServeGated`.
+- **Frontend & DOM contracts (`web/morphogenesis/workspace_shell.js`, `web/morphogenesis/workspace_substrate.js`, `web/morphogenesis/local_http_adapter.js`, `web/morphogenesis/preview_adapter.js`):** Exports `GOLDEN_KEY_PROTECTION_STATES`, `GOLDEN_KEY_SIG_ALGS`, and `GOLDEN_KEY_ACTIONS`. Inside `#drawer-control-plane` (`cloud_kms_pq`), exposes `[data-gk-panel="true"]`, `[data-gk-status-badge="<state>"]`, `[data-gk-readback="true"]`, `[data-gk-fingerprint]`, `[data-gk-copy-fingerprint="true"]`, `[data-gk-key-id]`, `[data-gk-sig-alg]`, `[data-gk-epoch]`, `[data-gk-last-admission]`, `[data-gk-epoch-history="true"]`, `[data-gk-aal2-banner="true"]`, and Org Admin-only `[data-gk-controls="true"]` (`[data-gk-action="issue_golden_key|rotate_golden_key|revoke_golden_key"]`, `[data-gk-revoke-confirm="true"]`, `[data-gk-revoke-reason="true"]`, `[data-gk-confirm-revoke="true"]`).
+- **Automated proof:** `internal/controlplane/golden_key_test.go`, `internal/server/golden_key_handlers_test.go`, `web/morphogenesis/workspace_controlplane.test.mjs`, `web/morphogenesis/shared_release_conformance.test.mjs`, and `web/darkmatter-ui.test.mjs`.
+
 ## Verification Evidence Projection (#134) & Brand Asset Contracts
 
 - **Classic UI Verification Projection API (`web/darkmatter-ui.js`, exposed on `globalThis.Darkmatter`):** Exports `VERIFICATION_EVIDENCE_PROJECTION_SCHEMA` (`darkmatter.verification_evidence_projection.v1`), `VERIFICATION_EVIDENCE_STATES` (`known_good | bounded_observed | conditional | failed | missing | stale | not_executed | unsupported | incomplete`), `VERIFICATION_EVIDENCE_STATE_META`, `projectVerificationEvidenceRecord(record, source, options)`, and `projectVerificationEvidenceBatch(records, source, options)` returning read-only projections (`read_only: true`, `grants_readiness: false`, `coverage_percent: null` whenever incomplete/unknown).
@@ -189,7 +201,7 @@ Inspection frames in `web/morphogenesis/workspace_substrate.js` belong to a repo
 
 ## Codebase Contract Snapshot
 
-- CLI/RPC/protocol surfaces (63): `internal/server/activity_handlers.go`, `internal/server/activity_handlers_test.go`, `internal/server/adapter_evidence_handlers.go`, `internal/server/adapter_evidence_handlers_test.go`, `internal/server/capsules_handler_test.go`, `internal/server/cloud_account_handlers.go`, `internal/server/cloud_account_handlers_test.go`, `internal/server/cloud_connect.go`, `internal/server/cloud_connect_test.go`, `internal/server/cockpit_handlers.go`, `internal/server/cockpit_handlers_test.go`, `internal/server/codebase_handlers.go`, `internal/server/codebase_handlers_test.go`, `internal/server/connectors_delivery_handlers.go`, `internal/server/connectors_delivery_handlers_test.go`, `internal/server/controlplane_handlers.go`, (+47 more)
+- CLI/RPC/protocol surfaces (64): `internal/server/activity_handlers.go`, `internal/server/activity_handlers_test.go`, `internal/server/adapter_evidence_handlers.go`, `internal/server/adapter_evidence_handlers_test.go`, `internal/server/capsules_handler_test.go`, `internal/server/cloud_account_handlers.go`, `internal/server/cloud_account_handlers_test.go`, `internal/server/cloud_connect.go`, `internal/server/cloud_connect_test.go`, `internal/server/cockpit_handlers.go`, `internal/server/cockpit_handlers_test.go`, `internal/server/codebase_handlers.go`, `internal/server/codebase_handlers_test.go`, `internal/server/connectors_delivery_handlers.go`, `internal/server/connectors_delivery_handlers_test.go`, `internal/server/controlplane_handlers.go`, (+48 more)
 - Manifest authority path: `.decapod/managed/.manifest.json`
 <!-- decapod:codebase-contract:end -->
 
@@ -197,8 +209,8 @@ Inspection frames in `web/morphogenesis/workspace_substrate.js` belong to a repo
 
 ## Codebase Attestation
 
-- Repository signal fingerprint: `c599ca876581cb628825655bed6a14bf69eeb0c78bb7318fdd7aff585513b873`
-- Significant implementation surfaces: `.github/` (1 files), `README.md/` (1 files), `cmd/` (3 files), `desktop/` (1 files), `go.mod/` (1 files), `go.sum/` (1 files), `internal/` (293 files), `scripts/` (1 files), `tests/` (2 files), `web/` (88 files)
+- Repository signal fingerprint: `c7ef741285b195054911ed89eeb0fca919f3ac1ddf68c27b831bcb575991e8a7`
+- Significant implementation surfaces: `.github/` (1 files), `README.md/` (1 files), `cmd/` (3 files), `desktop/` (1 files), `go.mod/` (1 files), `go.sum/` (1 files), `internal/` (296 files), `scripts/` (1 files), `tests/` (2 files), `web/` (88 files)
 - Refreshed from the current codebase by `decapod rpc --op specs.refresh`
 <!-- decapod:codebase-attestation:end -->
 

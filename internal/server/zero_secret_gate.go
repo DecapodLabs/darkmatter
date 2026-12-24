@@ -31,6 +31,7 @@ var (
 		regexp.MustCompile(`\beyJ[A-Za-z0-9_-]{10,}\.eyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\b`),
 		regexp.MustCompile(`(?i)\bBearer\s+[A-Za-z0-9._~+/=-]{16,}`),
 		regexp.MustCompile(`(?i)\b(?:postgres(?:ql)?|mysql|mongodb(?:\+srv)?|redis|rediss|amqp|amqps|mssql|sqlserver)://[^/\s:@]+:[^@\s]+@`),
+		regexp.MustCompile(`(?i)\barn:aws[a-z0-9-]*:kms:[^\s"']+`),
 		regexp.MustCompile(`DARKMATTER_SECRET_CANARY_[A-Za-z0-9_-]+`),
 	}
 
@@ -40,6 +41,9 @@ var (
 		"plaintext":             {},
 		"plaintext_secret":      {},
 		"private_key":           {},
+		"kms_key_ref":           {},
+		"kms_arn":               {},
+		"signing_secret":        {},
 		"access_token":          {},
 		"refresh_token":         {},
 		"id_token":              {},
@@ -125,6 +129,10 @@ func findForbiddenSecretField(v any) (string, bool) {
 					}
 				case []any:
 					if len(s) > 0 {
+						return low, true
+					}
+				default:
+					if val != nil {
 						return low, true
 					}
 				}

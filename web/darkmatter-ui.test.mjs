@@ -10317,6 +10317,75 @@ test('Role-Aware Control & Access Plane: 12 domains, Org Admin AAL2, Contributor
   assert.ok(urls.some((u) => u.includes('/api/v1/control-plane/manifest?repo=alpha&role=org_admin&aal=aal2')));
   assert.ok(urls.some((u) => u.includes('/api/v1/control-plane/domain/delivery_policy?repo=alpha&role=contributor')));
   assert.ok(urls.some((u) => u.includes('/api/v1/control-plane/agent-config?repo=alpha&role=overseer')));
+
+  // Golden-key lifecycle contract inside existing cloud_kms_pq domain (zero new nav tabs, non-secret readback).
+  const gkIssueAal1 = await store.submitControlPlaneAction({
+    domainId: 'cloud_kms_pq',
+    action: 'issue_golden_key',
+    parameters: { repository_key: 'ref-observatory-core', expected_epoch: 0, idempotency_key: 'dm-ui-aal1' },
+    role: 'org_admin',
+    aal: 'aal1',
+  });
+  assert.equal(gkIssueAal1.ok, false);
+  assert.equal(gkIssueAal1.error, 'AAL2_STEP_UP_REQUIRED');
+
+  const gkIssue = await store.submitControlPlaneAction({
+    domainId: 'cloud_kms_pq',
+    action: 'issue_golden_key',
+    parameters: { repository_key: 'ref-observatory-core', expected_epoch: 0, idempotency_key: 'dm-ui-issue-1' },
+    role: 'org_admin',
+    aal: 'aal2',
+  });
+  assert.equal(gkIssue.ok, true);
+  assert.equal(gkIssue.updated_domain.effective_config.golden_key.protection_state, 'pending_target_verification');
+  assert.equal(gkIssue.updated_domain.effective_config.golden_key.active_epoch, 1);
+
+  const gkVerify = await store.submitControlPlaneAction({
+    domainId: 'cloud_kms_pq',
+    action: 'verify_golden_key_target',
+    parameters: {
+      repository_key: 'ref-observatory-core',
+      expected_epoch: 1,
+      idempotency_key: 'dm-ui-verify-1',
+      unauthorized_candidates_rejected: true,
+    },
+    role: 'org_admin',
+    aal: 'aal2',
+  });
+  assert.equal(gkVerify.ok, true);
+  assert.equal(gkVerify.updated_domain.effective_config.golden_key.protection_state, 'protected');
+
+  const gkRotate = await store.submitControlPlaneAction({
+    domainId: 'cloud_kms_pq',
+    action: 'rotate_golden_key',
+    parameters: { repository_key: 'ref-observatory-core', expected_epoch: 1, idempotency_key: 'dm-ui-rotate-2' },
+    role: 'org_admin',
+    aal: 'aal2',
+  });
+  assert.equal(gkRotate.ok, true);
+  assert.equal(gkRotate.updated_domain.effective_config.golden_key.active_epoch, 2);
+  assert.equal(gkRotate.updated_domain.effective_config.golden_key.epoch_history[0].status, 'superseded');
+
+  const gkRevoke = await store.submitControlPlaneAction({
+    domainId: 'cloud_kms_pq',
+    action: 'revoke_golden_key',
+    reason: 'rotation_audit_test',
+    parameters: { repository_key: 'ref-observatory-core', expected_epoch: 2, idempotency_key: 'dm-ui-revoke-2', reason: 'rotation_audit_test' },
+    role: 'org_admin',
+    aal: 'aal2',
+  });
+  assert.equal(gkRevoke.ok, true);
+  assert.equal(gkRevoke.updated_domain.effective_config.golden_key.protection_state, 'revoked');
+
+  const gkRotAfterRev = await store.submitControlPlaneAction({
+    domainId: 'cloud_kms_pq',
+    action: 'rotate_golden_key',
+    parameters: { repository_key: 'ref-observatory-core', expected_epoch: 2, idempotency_key: 'dm-ui-rot-after-rev' },
+    role: 'org_admin',
+    aal: 'aal2',
+  });
+  assert.equal(gkRotAfterRev.ok, false);
+  assert.equal(gkRotAfterRev.error, 'GOLDEN_KEY_REVOKED');
 });
 
 test('Historical activity keeps missing, partial and observed zero counts distinct', async () => {

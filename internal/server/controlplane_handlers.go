@@ -45,6 +45,10 @@ func resolveControlPlaneCaller(
 	if !okE {
 		return controlplane.CallerContext{}, sdlc.RepoTarget{}, http.StatusBadRequest, "invalid_query_param", "Invalid env query parameter."
 	}
+	rawRepoKey, okRK := validateWave3BQueryToken(q.Get("repository_key"))
+	if !okRK {
+		return controlplane.CallerContext{}, sdlc.RepoTarget{}, http.StatusBadRequest, "invalid_query_param", "Invalid repository_key query parameter."
+	}
 
 	target, isFixture, status, code, msg := resolveSDLCTarget(r, provider)
 	if status != http.StatusOK {
@@ -54,6 +58,7 @@ func resolveControlPlaneCaller(
 	repoID := nonEmptyStr(target.RepoID, "default")
 	caller := controlplane.CallerContext{
 		RepoID:             repoID,
+		RepositoryKey:      rawRepoKey,
 		Environment:        nonEmptyStr(env, "default"),
 		HostedConnected:    hostedConnected && !remoteViewActive,
 		RemoteViewReadOnly: remoteViewActive,
@@ -61,6 +66,18 @@ func resolveControlPlaneCaller(
 	}
 
 	if remoteViewActive {
+		if rawRepoKey != "" && rawRepoKey != repoID {
+			allowed := false
+			for _, ar := range remotePrincipal.AllowedRepos {
+				if ar == rawRepoKey {
+					allowed = true
+					break
+				}
+			}
+			if !allowed {
+				return controlplane.CallerContext{}, sdlc.RepoTarget{}, http.StatusForbidden, "repository_forbidden", "Requested repository_key is outside the remote viewer allowlist."
+			}
+		}
 
 		caller.Role = controlplane.RoleOverseer
 		caller.AAL = controlplane.AAL1

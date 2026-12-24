@@ -1,5 +1,10 @@
 # Intent
 
+## Repository Golden-Key Lifecycle Controls
+
+- **Generic non-secret golden-key lifecycle inside existing `cloud_kms_pq` control-plane domain (`internal/controlplane/golden_key.go`, `internal/controlplane/controlplane.go`, `internal/server/controlplane_handlers.go`, `internal/server/zero_secret_gate.go`):** Extends Darkmatter's existing `cloud_kms_pq` control-plane domain with strictly non-secret repository golden-key lifecycle controls (`issue_golden_key`, `verify_golden_key_target`, `rotate_golden_key`, `revoke_golden_key`). Enforces Org Admin role + AAL2 step-up, CAS `expected_epoch` concurrency checks, idempotent replay returning the exact original audit receipt alongside `idempotency_conflict` detection on differing payloads, allowlisted signature algorithms (`ed25519` default, `ecdsa_p256_sha256`, `ed25519+ml-dsa-65`) with algorithm downgrade refusal, negative-control-gated transition from `pending_target_verification` to `protected` (only when observed negative-control verification reports unauthorized candidates rejected), immutable preservation of superseded and revoked epochs in `epoch_history[]`, strict refusal to rotate revoked or suspended keys, air-gap fail-closed denial (`403 unsupported_in_air_gap`), and `ZeroSecretGate` blocking of `private_key`, `kms_key_ref`, `kms_arn`, `signing_secret`, and PEM private key blocks on both requests and responses.
+- **Minimal role-gated UI inside existing `#drawer-control-plane` (`web/morphogenesis/workspace_shell.js`, `web/morphogenesis/workspace_substrate.js`, `web/morphogenesis/preview_adapter.js`, `web/morphogenesis/local_http_adapter.js`, `web/morphogenesis/workspace.css`):** Surfaces crisp protection-state badges (`Not configured`, `Pending target verification`, `Protected`, `Revoked`, `Suspended`, never claiming `Protected` while `pending_target_verification`), non-secret readback (copyable public key fingerprint, key ID, algorithm, active epoch, last verified admission, and compact immutable epoch history), and Org Admin controls (`Issue Golden Key`, `Rotate Key`, `Revoke Key` with required reason confirmation and clean `AAL2_STEP_UP_REQUIRED` step-up handling) directly inside the existing `cloud_kms_pq` panel with zero new top-level navigation tabs, zero YAML/manifest editors, zero private key export controls, zero approval queues, zero billing upsells, and zero `U+2014` em-dashes.
+
 ## Brand Asset Remediation & Verification Evidence Projection Qualification (#134)
 
 - **Canonical brand asset alignment (`scripts/render-brand-banner.py`, `docs/images/brand/{logo-b,darkmatter-mark}.png`, `docs/images/darkmatter.png`, `README.md`, `web/darkmatter-ui.js`, `web/darkmatter-ui.css`):** Generates the 1280x640 Darkmatter hero banner deterministically from SHA-256-verified canonical Decapod Labs `logo-b.png` and `darkmatter-mark.png` inputs on Obsidian (`#090D16`) with restrained Electric Observatory Blue (`#38BDF8`) architectural accents and the official `"Know your software."` tagline (eliminating typeset `"DECAPOD LABS"`, legacy orange black-hole art, and `"Code × Time × Proof"` copy). Replaces the legacy `"DM"` monogram pill in `web/darkmatter-ui.js` with Darkmatter's Electric Blue diamond `.brand-glyph` (`aria-hidden="true"`) matching `#btn-brand`, while preserving capability-first plain English in `README.md` and zero `U+2014` em-dashes in `web/`.
@@ -137,7 +142,7 @@ Transitions `web/darkmatter-ui.test.mjs` to admit the unified `Enable Darkmatter
 
 ## Codebase Contract Snapshot
 
-- Tracked significant codebase files: 392 across `.github/` (1), `README.md/` (1), `cmd/` (3), `desktop/` (1), `go.mod/` (1), `go.sum/` (1), `internal/` (293), `scripts/` (1), `tests/` (2), `web/` (88)
+- Tracked significant codebase files: 395 across `.github/` (1), `README.md/` (1), `cmd/` (3), `desktop/` (1), `go.mod/` (1), `go.sum/` (1), `internal/` (296), `scripts/` (1), `tests/` (2), `web/` (88)
 - Core modules: 0 | Workflows: 1 | Integration targets: 0
 <!-- decapod:codebase-contract:end -->
 
@@ -145,8 +150,8 @@ Transitions `web/darkmatter-ui.test.mjs` to admit the unified `Enable Darkmatter
 
 ## Codebase Attestation
 
-- Repository signal fingerprint: `c599ca876581cb628825655bed6a14bf69eeb0c78bb7318fdd7aff585513b873`
-- Significant implementation surfaces: `.github/` (1 files), `README.md/` (1 files), `cmd/` (3 files), `desktop/` (1 files), `go.mod/` (1 files), `go.sum/` (1 files), `internal/` (293 files), `scripts/` (1 files), `tests/` (2 files), `web/` (88 files)
+- Repository signal fingerprint: `c7ef741285b195054911ed89eeb0fca919f3ac1ddf68c27b831bcb575991e8a7`
+- Significant implementation surfaces: `.github/` (1 files), `README.md/` (1 files), `cmd/` (3 files), `desktop/` (1 files), `go.mod/` (1 files), `go.sum/` (1 files), `internal/` (296 files), `scripts/` (1 files), `tests/` (2 files), `web/` (88 files)
 - Refreshed from the current codebase by `decapod rpc --op specs.refresh`
 <!-- decapod:codebase-attestation:end -->
 

@@ -478,3 +478,157 @@ test('Contracts, Local HTTP Adapter wiring, 17-file #151/#434 shared frontend co
   walk(webRoot);
   assert.deepEqual(violations, [], `Found forbidden U+2014 em-dashes in web/: ${violations.join(', ')}`);
 });
+
+test('Golden-Key Lifecycle Panel inside cloud_kms_pq: Issue -> Verify Target -> Rotate -> Revoke, AAL2 step-up, RBAC read-only isolation, and ZeroSecret client refusal', async () => {
+  const env = createHarnessEnv();
+  const origErr = console.error;
+  console.error = (...args) => {
+    env.win.console.error(...args);
+  };
+  try {
+    const adapter = createPreviewAdapter();
+    const handle = mountWorkspace({
+      rootEl: env.rootEl,
+      adapter,
+      initialRepoId: 'ref-observatory-core',
+      theme: 'dark',
+    });
+    await handle.booted;
+    const initialGLCount = env.glContextsCreated;
+
+    await handle.openControlPlane(true, { role: 'org_admin', aal: 'aal1', domain: 'cloud_kms_pq' });
+    const drawer = env.rootEl.querySelector('#drawer-control-plane');
+    assert.ok(drawer.querySelector('[data-gk-panel="true"]'), 'Golden-key panel must render inside cloud_kms_pq');
+    const initBadge = drawer.querySelector('[data-gk-status-badge="not_configured"]');
+    assert.ok(initBadge, 'Initial state badge must be not_configured');
+    assert.equal(initBadge.textContent, 'Not configured');
+
+    // AAL1 Issue click shows inline AAL2 step-up banner cleanly.
+    const issueBtnAal1 = drawer.querySelector('[data-gk-action="issue_golden_key"]');
+    assert.ok(issueBtnAal1, 'Org Admin must see Issue Golden Key button when not_configured');
+    issueBtnAal1.click();
+    await new Promise((r) => setTimeout(r, 0));
+    assert.ok(drawer.querySelector('[data-gk-aal2-banner="true"]'), 'AAL1 golden-key mutation must surface AAL2 step-up banner');
+    assert.ok(drawer.querySelector('[data-gk-status-badge="not_configured"]'), 'Failed AAL1 issue must leave state not_configured');
+
+    // Step up to AAL2 and click Issue Golden Key (single POST with expected_epoch: 0).
+    await handle.openControlPlane(true, { role: 'org_admin', aal: 'aal2', domain: 'cloud_kms_pq' });
+    const issueBtn = drawer.querySelector('[data-gk-action="issue_golden_key"]');
+    assert.ok(issueBtn, 'Org Admin AAL2 must see Issue Golden Key button');
+    issueBtn.click();
+    await new Promise((r) => setTimeout(r, 0));
+
+    // Pending target verification NEVER claims Protected.
+    const pendBadge = drawer.querySelector('[data-gk-status-badge="pending_target_verification"]');
+    assert.ok(pendBadge, 'Issued golden key must enter pending_target_verification');
+    assert.equal(pendBadge.textContent, 'Pending target verification');
+    assert.equal(drawer.querySelector('[data-gk-status-badge="protected"]'), null, 'Must never claim Protected while pending_target_verification');
+    assert.ok(drawer.querySelector('[data-gk-copy-fingerprint="true"]'), 'Fingerprint copy button must render after issuance');
+    assert.equal(drawer.querySelector('[data-gk-epoch]')?.textContent, '1');
+    assert.equal(drawer.querySelectorAll('[data-gk-history-epoch]').length, 1);
+
+    // Negative-control failure leaves state pending_target_verification.
+    const negFail = await handle.store.submitControlPlaneAction({
+      domainId: 'cloud_kms_pq',
+      action: 'verify_golden_key_target',
+      parameters: {
+        repository_key: 'ref-observatory-core',
+        expected_epoch: 1,
+        idempotency_key: 'ui-neg-fail-1',
+        unauthorized_candidates_rejected: false,
+      },
+      role: 'org_admin',
+      aal: 'aal2',
+    });
+    assert.equal(negFail.ok, false);
+    assert.equal(negFail.error, 'TARGET_VERIFICATION_FAILED');
+    assert.ok(drawer.querySelector('[data-gk-status-badge="pending_target_verification"]'));
+
+    // Observed negative-control rejection transitions to Protected.
+    const verifyOk = await handle.store.submitControlPlaneAction({
+      domainId: 'cloud_kms_pq',
+      action: 'verify_golden_key_target',
+      parameters: {
+        repository_key: 'ref-observatory-core',
+        expected_epoch: 1,
+        idempotency_key: 'ui-verify-ok-1',
+        unauthorized_candidates_rejected: true,
+        probe_ref: 'neg-ctrl-1',
+      },
+      role: 'org_admin',
+      aal: 'aal2',
+    });
+    assert.equal(verifyOk.ok, true);
+    const protBadge = drawer.querySelector('[data-gk-status-badge="protected"]');
+    assert.ok(protBadge, 'Observed negative-control rejection must transition badge to Protected');
+    assert.equal(protBadge.textContent, 'Protected');
+    assert.ok(drawer.querySelector('[data-gk-last-admission]')?.textContent.includes('unauthorized_rejected=true'));
+
+    // Rotate Key advances to epoch 2 and preserves superseded epoch 1 in history.
+    const rotBtn = drawer.querySelector('[data-gk-action="rotate_golden_key"]');
+    assert.ok(rotBtn, 'Active key must render Rotate Key button');
+    rotBtn.click();
+    await new Promise((r) => setTimeout(r, 0));
+    assert.equal(drawer.querySelector('[data-gk-epoch]')?.textContent, '2');
+    assert.ok(drawer.querySelector('[data-gk-history-epoch="1"][data-gk-history-status="superseded"]'), 'Epoch 1 must remain immutably superseded');
+    assert.ok(drawer.querySelector('[data-gk-history-epoch="2"][data-gk-history-status="active"]'), 'Epoch 2 must be active');
+
+    // Contributor and Observer get read-only non-secret readback and ZERO admin controls.
+    for (const roRole of ['contributor', 'overseer']) {
+      await handle.openControlPlane(true, { role: roRole, aal: 'aal1', domain: 'cloud_kms_pq' });
+      assert.ok(drawer.querySelector('[data-gk-readback="true"]'), `${roRole} must see non-secret golden-key readback`);
+      assert.ok(drawer.querySelector('[data-gk-status-badge="protected"]'), `${roRole} must see current status badge`);
+      assert.equal(drawer.querySelector('[data-gk-controls="true"]'), null, `${roRole} must NOT see admin golden-key controls`);
+      assert.equal(drawer.querySelectorAll('[data-gk-action]').length, 0, `${roRole} must see zero golden-key action buttons`);
+    }
+
+    // Revoke Key opens inline confirmation prompt with reason and transitions to Revoked (hiding Rotate Key).
+    await handle.openControlPlane(true, { role: 'org_admin', aal: 'aal2', domain: 'cloud_kms_pq' });
+    const revBtn = drawer.querySelector('[data-gk-action="revoke_golden_key"]');
+    assert.ok(revBtn, 'Org Admin must see Revoke Key button');
+    revBtn.click();
+    const reasonInput = drawer.querySelector('[data-gk-revoke-reason="true"]');
+    const confirmBtn = drawer.querySelector('[data-gk-confirm-revoke="true"]');
+    assert.ok(reasonInput && confirmBtn, 'Revoke Key must open confirmation prompt with reason input');
+    reasonInput.value = 'incident_rotation_drill';
+    reasonInput.dispatchEvent({ type: 'input' });
+    confirmBtn.click();
+    await new Promise((r) => setTimeout(r, 0));
+
+    const revBadge = drawer.querySelector('[data-gk-status-badge="revoked"]');
+    assert.ok(revBadge, 'Confirmed revocation must show Revoked badge');
+    assert.equal(revBadge.textContent, 'Revoked');
+    assert.equal(drawer.querySelector('[data-gk-action="rotate_golden_key"]'), null, 'Revoked key must not expose Rotate Key control');
+    assert.ok(drawer.querySelector('[data-gk-history-epoch="2"][data-gk-history-status="revoked"]'), 'Epoch 2 must be marked revoked in history');
+
+    // Client ZeroSecret guard blocks kms_key_ref, kms_arn, signing_secret, and private_key before transmission.
+    for (const [k, v] of [
+      ['private_key', 'raw-key'],
+      ['kms_key_ref', 'kms-slot-1'],
+      ['kms_arn', 'arn:aws:kms:us-east-1:123456789012:key/test'],
+      ['signing_secret', 'hmac-secret'],
+    ]) {
+      const blocked = await handle.store.submitControlPlaneAction({
+        domainId: 'cloud_kms_pq',
+        action: 'issue_golden_key',
+        parameters: { [k]: v },
+        role: 'org_admin',
+        aal: 'aal2',
+      });
+      assert.equal(blocked.ok, false);
+      assert.equal(blocked.error, 'PLAINTEXT_SECRET_FORBIDDEN', `client must block forbidden field ${k}`);
+    }
+
+    // Zero private key export buttons, zero YAML editors, zero approval queues, zero em-dashes in rendered text.
+    const text = drawer.textContent;
+    assert.equal(text.includes('\u2014'), false, 'Rendered drawer text must contain zero em-dashes');
+    assert.equal(/export private key|download private key/i.test(text), false, 'Must not expose private key export controls');
+    assert.equal(env.glContextsCreated, initialGLCount, 'Zero WebGL2 context teardowns allowed');
+    assert.deepEqual(env.subscriberErrors, [], 'Zero WorkspaceStore subscriber errors allowed');
+
+    handle.destroy?.();
+  } finally {
+    console.error = origErr;
+    env.restore();
+  }
+});

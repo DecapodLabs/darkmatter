@@ -6128,6 +6128,138 @@
   font-size: 11px;
 }
 
+.workspace-app .gk-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 12px;
+  margin: 6px 0;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  background: var(--surface-solid);
+}
+
+.workspace-app .gk-status-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 9px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  font-size: 10.5px;
+  font-weight: 600;
+}
+
+.workspace-app .gk-status-badge.is-ok {
+  border-color: rgba(74, 222, 128, 0.45);
+  background: rgba(74, 222, 128, 0.14);
+  color: var(--ok);
+}
+
+.workspace-app .gk-status-badge.is-warn {
+  border-color: rgba(234, 176, 84, 0.5);
+  background: rgba(234, 176, 84, 0.14);
+  color: var(--warn);
+}
+
+.workspace-app .gk-status-badge.is-danger {
+  border-color: rgba(248, 113, 113, 0.5);
+  background: rgba(248, 113, 113, 0.14);
+  color: var(--err, #f87171);
+}
+
+.workspace-app .gk-status-badge.is-muted {
+  color: var(--text-muted);
+}
+
+.workspace-app .gk-meta-grid {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.workspace-app .gk-meta-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 8px;
+  font-size: 11px;
+}
+
+.workspace-app .gk-meta-label {
+  color: var(--text-muted);
+  font-size: 10.5px;
+  font-weight: 600;
+}
+
+.workspace-app .gk-meta-value {
+  color: var(--text);
+  font-size: 10.5px;
+  text-align: right;
+  word-break: break-word;
+}
+
+.workspace-app .gk-history-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding-top: 6px;
+  border-top: 1px solid var(--border);
+}
+
+.workspace-app .gk-history-list {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.workspace-app .gk-history-item {
+  padding: 5px 8px;
+  border-radius: 7px;
+  border: 1px solid var(--border);
+  background: var(--bg-canvas);
+  font-size: 10.5px;
+}
+
+.workspace-app .gk-controls-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding-top: 6px;
+  border-top: 1px solid var(--border);
+}
+
+.workspace-app .gk-controls-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+}
+
+.workspace-app .gk-select {
+  padding: 5px 8px;
+  border-radius: 7px;
+  border: 1px solid var(--border);
+  background: var(--bg-canvas);
+  color: var(--text);
+  font-size: 11px;
+}
+
+.workspace-app .gk-confirm-box,
+.workspace-app .gk-aal2-banner {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 8px 10px;
+  border-radius: 8px;
+  border: 1px solid rgba(234, 176, 84, 0.5);
+  background: rgba(234, 176, 84, 0.08);
+}
+
+.workspace-app .ext-action-btn.is-danger {
+  border-color: rgba(248, 113, 113, 0.5);
+  color: var(--err, #f87171);
+}
+
 @media (max-width: 680px) {
   .workspace-app .cp-domain-grid {
     grid-template-columns: 1fr;

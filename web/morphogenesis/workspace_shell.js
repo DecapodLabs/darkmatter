@@ -2319,6 +2319,11 @@ export function mountWorkspace({
     controlPlaneTab: 'domains',
     controlPlaneDomain: 'delivery_policy',
     controlPlaneNotice: '',
+    controlPlaneStepUpPrompt: null,
+    goldenKeySelectedAlg: 'ed25519',
+    goldenKeyRevokeConfirmOpen: false,
+    goldenKeyRevokeReason: '',
+    goldenKeyIdemCounter: 0,
     companyMatrixOpen: false,
     permalinkNotice: '',
     lastInquisition: null,
@@ -11497,6 +11502,9 @@ export function mountWorkspace({
       rBtn.addEventListener('click', async () => {
         if (manifest?.remote_view_read_only) return;
         uiState.controlPlaneNotice = '';
+        uiState.controlPlaneStepUpPrompt = null;
+        uiState.goldenKeyRevokeConfirmOpen = false;
+        uiState.goldenKeyRevokeReason = '';
         store.controlPlaneRole = rm.id;
         await Promise.all([
           store.loadControlPlaneManifest({ role: rm.id, aal: store.controlPlaneAAL }),
@@ -11525,6 +11533,7 @@ export function mountWorkspace({
       stepBtn.addEventListener('click', async () => {
         const nextAAL = aalVerified ? 'aal1' : 'aal2';
         store.controlPlaneAAL = nextAAL;
+        if (nextAAL === 'aal2') uiState.controlPlaneStepUpPrompt = null;
         uiState.controlPlaneNotice = nextAAL === 'aal2'
           ? 'AAL2 step-up active for session (CLI equivalent: decapod auth step-up).'
           : 'Returned to AAL1 (Org Admin mutations require AAL2 step-up).';
@@ -11593,6 +11602,9 @@ export function mountWorkspace({
         tabBtn.addEventListener('click', () => {
           uiState.controlPlaneDomain = dom.domain_id;
           uiState.controlPlaneNotice = '';
+          uiState.controlPlaneStepUpPrompt = null;
+          uiState.goldenKeyRevokeConfirmOpen = false;
+          uiState.goldenKeyRevokeReason = '';
           renderControlPlaneDrawer();
           void store.loadControlPlaneDomain(dom.domain_id, { role: activeRole, aal: activeAAL });
         });
@@ -11618,13 +11630,367 @@ export function mountWorkspace({
         }
         detailSec.appendChild(pillsRow);
 
+        const GOLDEN_KEY_ACTION_SET = new Set([
+          'issue_golden_key',
+          'verify_golden_key_target',
+          'rotate_golden_key',
+          'revoke_golden_key',
+        ]);
+
+        if (activeDom.domain_id === 'cloud_kms_pq') {
+          const gk = (activeDom.effective_config && typeof activeDom.effective_config.golden_key === 'object' && activeDom.effective_config.golden_key)
+            ? activeDom.effective_config.golden_key
+            : {
+                scope_id: '',
+                repository_key: store.repoKey || 'default',
+                protection_state: 'not_configured',
+                active_epoch: 0,
+                key_id: '',
+                sig_alg: '',
+                public_key_fingerprint: '',
+                public_key_b64: '',
+                target_verified_at: '',
+                epoch_history: [],
+                last_verified_admission: null,
+              };
+          const gkState = ['not_configured', 'pending_target_verification', 'protected', 'revoked', 'suspended'].includes(String(gk.protection_state || ''))
+            ? String(gk.protection_state)
+            : 'not_configured';
+          const gkBadgeMeta = {
+            not_configured: { label: 'Not configured', tone: 'is-muted' },
+            pending_target_verification: { label: 'Pending target verification', tone: 'is-warn' },
+            protected: { label: 'Protected', tone: 'is-ok' },
+            revoked: { label: 'Revoked', tone: 'is-danger' },
+            suspended: { label: 'Suspended', tone: 'is-warn' },
+          }[gkState];
+          const gkRepoKey = String(gk.repository_key || store.repoKey || 'default');
+          const gkEpoch = Number.isInteger(gk.active_epoch) ? gk.active_epoch : 0;
+
+          const makeGoldenKeyIdempotencyKey = (actionName, epochVal) => {
+            uiState.goldenKeyIdemCounter += 1;
+            const slug = gkRepoKey.replace(/[^a-zA-Z0-9._-]/g, '_').slice(0, 32) || 'repo';
+            const randHex = Math.floor(Math.random() * 0xffffffff).toString(16).padStart(8, '0');
+            return `gk-${actionName}-${slug}-e${epochVal}-${uiState.goldenKeyIdemCounter}-${randHex}`;
+          };
+
+          const handleGoldenKeyResponse = (actionName, res) => {
+            if (res?.ok) {
+              uiState.controlPlaneStepUpPrompt = null;
+              uiState.goldenKeyRevokeConfirmOpen = false;
+              uiState.goldenKeyRevokeReason = '';
+              uiState.controlPlaneNotice = `Applied ${actionName} (receipt ${res.receipt?.receipt_id || 'recorded'}, grants_readiness=false).`;
+            } else {
+              if (res?.error === 'AAL2_STEP_UP_REQUIRED' || res?.step_up_required) {
+                uiState.controlPlaneStepUpPrompt = {
+                  action: actionName,
+                  command: res?.step_up_command || 'decapod auth step-up',
+                  message: res?.message || 'Org Admin golden-key mutations require AAL2 step-up.',
+                };
+              } else {
+                uiState.controlPlaneStepUpPrompt = null;
+              }
+              uiState.controlPlaneNotice = `${res?.error || 'REFUSED'}: ${res?.message || 'Golden-key action refused.'}`;
+            }
+            renderControlPlaneDrawer();
+          };
+
+          const gkPanel = el('div', 'gk-panel');
+          gkPanel.setAttribute('data-gk-panel', 'true');
+          gkPanel.setAttribute('data-gk-state', gkState);
+
+          const gkHead = el('div', 'cockpit-card-top');
+          gkHead.appendChild(el('span', 'cockpit-card-title', 'Repository Golden Key'));
+          const statusBadge = el('span', `gk-status-badge ${gkBadgeMeta.tone} mono`, gkBadgeMeta.label);
+          statusBadge.setAttribute('data-gk-status-badge', gkState);
+          gkHead.appendChild(statusBadge);
+          gkPanel.appendChild(gkHead);
+
+          if (gkState === 'pending_target_verification') {
+            const pendNote = el(
+              'div',
+              'gov-subline',
+              'Target negative-control verification is pending. Repository is not yet protected.',
+            );
+            pendNote.setAttribute('data-gk-pending-note', 'true');
+            gkPanel.appendChild(pendNote);
+          }
+
+          if (uiState.controlPlaneStepUpPrompt && isAdmin) {
+            const stepBanner = el('div', 'gk-aal2-banner');
+            stepBanner.setAttribute('data-gk-aal2-banner', 'true');
+            stepBanner.appendChild(el('div', 'cockpit-card-title', 'AAL2 Step-Up Required'));
+            stepBanner.appendChild(el('div', 'cockpit-card-desc', uiState.controlPlaneStepUpPrompt.message));
+            const stepRow = el('div', 'cp-input-row');
+            stepRow.appendChild(el('span', 'gov-pill mono', uiState.controlPlaneStepUpPrompt.command));
+            const inlineStepBtn = el('button', 'ext-action-btn', 'Step Up AAL2');
+            inlineStepBtn.type = 'button';
+            inlineStepBtn.setAttribute('data-gk-aal2-step-up', 'true');
+            inlineStepBtn.addEventListener('click', async () => {
+              store.controlPlaneAAL = 'aal2';
+              uiState.controlPlaneStepUpPrompt = null;
+              uiState.controlPlaneNotice = 'AAL2 step-up active for session (CLI equivalent: decapod auth step-up).';
+              await Promise.all([
+                store.loadControlPlaneManifest({ role: 'org_admin', aal: 'aal2' }),
+                store.loadControlPlaneAgentConfig({ role: 'org_admin', aal: 'aal2' }),
+              ]);
+              renderControlPlaneDrawer();
+            });
+            stepRow.appendChild(inlineStepBtn);
+            stepBanner.appendChild(stepRow);
+            gkPanel.appendChild(stepBanner);
+          }
+
+          const readback = el('div', 'gk-meta-grid');
+          readback.setAttribute('data-gk-readback', 'true');
+          const addMetaRow = (label, value, dataAttr) => {
+            const row = el('div', 'gk-meta-row');
+            row.appendChild(el('span', 'gk-meta-label', label));
+            const valEl = el('span', 'gk-meta-value mono', value);
+            if (dataAttr) valEl.setAttribute(dataAttr, String(value));
+            row.appendChild(valEl);
+            readback.appendChild(row);
+          };
+          addMetaRow('Repository', gkRepoKey, 'data-gk-repo');
+          addMetaRow('Key ID', gk.key_id || 'Not issued', 'data-gk-key-id');
+          addMetaRow('Algorithm', gk.sig_alg || 'ed25519 (default)', 'data-gk-sig-alg');
+          addMetaRow('Active Epoch', String(gkEpoch), 'data-gk-epoch');
+          const adm = gk.last_verified_admission;
+          const admText = (adm && typeof adm === 'object' && adm.verified_at)
+            ? `epoch ${adm.epoch} · ${adm.key_id || gk.key_id} · ${adm.verified_at} · unauthorized_rejected=${String(Boolean(adm.unauthorized_candidates_rejected))}`
+            : 'None observed';
+          addMetaRow('Last Verified Admission', admText, 'data-gk-last-admission');
+          gkPanel.appendChild(readback);
+
+          if (gk.public_key_fingerprint) {
+            const fpWrap = el('div', 'gk-fp-wrap');
+            fpWrap.setAttribute('data-gk-fingerprint', gk.public_key_fingerprint);
+            fpWrap.appendChild(createMachinedCopyBar({
+              doc,
+              win,
+              text: String(gk.public_key_fingerprint),
+              displayText: String(gk.public_key_fingerprint),
+              kind: 'fingerprint',
+              label: 'Public key fingerprint',
+              compact: true,
+              buttonDataset: { gkCopyFingerprint: 'true' },
+              ariaLabel: `Copy public key fingerprint ${gk.public_key_fingerprint}`,
+              onCopy: () => {
+                uiState.controlPlaneNotice = 'Copied public key fingerprint.';
+                const existingNotice = drawerControlPlane?.querySelector?.('[data-cp-notice="true"]');
+                if (existingNotice) existingNotice.textContent = uiState.controlPlaneNotice;
+              },
+            }));
+            gkPanel.appendChild(fpWrap);
+          } else {
+            const noFp = el('div', 'gov-subline mono', 'Public key fingerprint: Not issued');
+            noFp.setAttribute('data-gk-fingerprint', '');
+            gkPanel.appendChild(noFp);
+          }
+
+          const history = Array.isArray(gk.epoch_history) ? gk.epoch_history : [];
+          const histSec = el('div', 'gk-history-wrap');
+          histSec.setAttribute('data-gk-epoch-history', 'true');
+          histSec.appendChild(el('div', 'gk-meta-label', `Epoch History (${history.length})`));
+          if (history.length === 0) {
+            histSec.appendChild(el('div', 'gov-subline', 'No key epochs issued yet.'));
+          } else {
+            const histList = el('div', 'gk-history-list');
+            for (const rec of history) {
+              const item = el('div', 'gk-history-item mono');
+              item.setAttribute('data-gk-history-epoch', String(rec.epoch));
+              item.setAttribute('data-gk-history-status', String(rec.status || 'active'));
+              const fpShort = String(rec.public_key_fingerprint || '').slice(0, 20);
+              const detailParts = [
+                `Epoch ${rec.epoch}`,
+                String(rec.status || 'active'),
+                String(rec.sig_alg || ''),
+                String(rec.key_id || ''),
+                fpShort,
+              ].filter(Boolean);
+              item.appendChild(el('div', 'gk-history-main', detailParts.join(' · ')));
+              const subParts = [];
+              if (rec.issued_at) subParts.push(`issued=${rec.issued_at}`);
+              if (rec.superseded_at) subParts.push(`superseded=${rec.superseded_at}`);
+              if (rec.revoked_at) subParts.push(`revoked=${rec.revoked_at}`);
+              if (rec.revoke_reason) subParts.push(`reason=${rec.revoke_reason}`);
+              if (subParts.length > 0) {
+                item.appendChild(el('div', 'gov-subline', subParts.join(' · ')));
+              }
+              histList.appendChild(item);
+            }
+            histSec.appendChild(histList);
+          }
+          gkPanel.appendChild(histSec);
+
+          if (isAdmin) {
+            const controlsWrap = el('div', 'gk-controls-wrap');
+            controlsWrap.setAttribute('data-gk-controls', 'true');
+            const airGapBlocked = Boolean(activeDom.effective_config?.air_gap_enforced);
+
+            if (gkState === 'not_configured') {
+              mutationControlsRendered += 1;
+              const issueRow = el('div', 'gk-controls-row');
+              const algSelect = doc.createElement('select');
+              algSelect.className = 'gk-select mono';
+              algSelect.setAttribute('data-gk-alg-select', 'true');
+              algSelect.setAttribute('aria-label', 'Golden key signature algorithm');
+              for (const alg of ['ed25519', 'ecdsa_p256_sha256', 'ed25519+ml-dsa-65']) {
+                const opt = doc.createElement('option');
+                opt.value = alg;
+                opt.textContent = alg;
+                if (uiState.goldenKeySelectedAlg === alg) opt.selected = true;
+                algSelect.appendChild(opt);
+              }
+              algSelect.value = uiState.goldenKeySelectedAlg || 'ed25519';
+              algSelect.addEventListener('change', () => {
+                uiState.goldenKeySelectedAlg = String(algSelect.value || 'ed25519');
+              });
+              issueRow.appendChild(algSelect);
+
+              const issueBtn = el('button', 'ext-action-btn', 'Issue Golden Key');
+              issueBtn.type = 'button';
+              issueBtn.setAttribute('data-gk-action', 'issue_golden_key');
+              issueBtn.disabled = airGapBlocked;
+              issueBtn.addEventListener('click', async () => {
+                const sigAlg = String(algSelect.value || uiState.goldenKeySelectedAlg || 'ed25519');
+                const res = await store.submitControlPlaneAction({
+                  domainId: 'cloud_kms_pq',
+                  action: 'issue_golden_key',
+                  reason: 'Issue repository golden key',
+                  parameters: {
+                    repository_key: gkRepoKey,
+                    expected_epoch: 0,
+                    idempotency_key: makeGoldenKeyIdempotencyKey('issue', 0),
+                    sig_alg: sigAlg,
+                  },
+                  role: activeRole,
+                  aal: activeAAL,
+                });
+                handleGoldenKeyResponse('issue_golden_key', res);
+              });
+              issueRow.appendChild(issueBtn);
+              controlsWrap.appendChild(issueRow);
+            } else if (gkState === 'pending_target_verification' || gkState === 'protected') {
+              mutationControlsRendered += 2;
+              const activeRow = el('div', 'gk-controls-row');
+
+              const rotateBtn = el('button', 'ext-action-btn', 'Rotate Key');
+              rotateBtn.type = 'button';
+              rotateBtn.setAttribute('data-gk-action', 'rotate_golden_key');
+              rotateBtn.disabled = airGapBlocked;
+              rotateBtn.addEventListener('click', async () => {
+                const res = await store.submitControlPlaneAction({
+                  domainId: 'cloud_kms_pq',
+                  action: 'rotate_golden_key',
+                  reason: 'Rotate repository golden key',
+                  parameters: {
+                    repository_key: gkRepoKey,
+                    expected_epoch: gkEpoch,
+                    idempotency_key: makeGoldenKeyIdempotencyKey('rotate', gkEpoch),
+                  },
+                  role: activeRole,
+                  aal: activeAAL,
+                });
+                handleGoldenKeyResponse('rotate_golden_key', res);
+              });
+              activeRow.appendChild(rotateBtn);
+
+              const revokeBtn = el('button', 'ext-action-btn is-danger', 'Revoke Key');
+              revokeBtn.type = 'button';
+              revokeBtn.setAttribute('data-gk-action', 'revoke_golden_key');
+              revokeBtn.disabled = airGapBlocked;
+              revokeBtn.addEventListener('click', () => {
+                uiState.goldenKeyRevokeConfirmOpen = !uiState.goldenKeyRevokeConfirmOpen;
+                renderControlPlaneDrawer();
+              });
+              activeRow.appendChild(revokeBtn);
+              controlsWrap.appendChild(activeRow);
+
+              if (uiState.goldenKeyRevokeConfirmOpen) {
+                const confirmBox = el('div', 'gk-confirm-box');
+                confirmBox.setAttribute('data-gk-revoke-confirm', 'true');
+                confirmBox.appendChild(el('div', 'cockpit-card-desc', 'Confirm golden-key revocation. Revoked keys cannot be rotated.'));
+                const reasonRow = el('div', 'cp-input-row');
+                const reasonInput = doc.createElement('input');
+                reasonInput.type = 'text';
+                reasonInput.className = 'cp-text-input';
+                reasonInput.placeholder = 'Required revocation reason';
+                reasonInput.value = uiState.goldenKeyRevokeReason || '';
+                reasonInput.setAttribute('data-gk-revoke-reason', 'true');
+                reasonInput.setAttribute('aria-label', 'Golden key revocation reason');
+                reasonInput.addEventListener('input', () => {
+                  uiState.goldenKeyRevokeReason = String(reasonInput.value || '');
+                });
+                reasonRow.appendChild(reasonInput);
+
+                const confirmBtn = el('button', 'ext-action-btn is-danger', 'Confirm Revoke');
+                confirmBtn.type = 'button';
+                confirmBtn.setAttribute('data-gk-confirm-revoke', 'true');
+                confirmBtn.addEventListener('click', async () => {
+                  const trimmedReason = String(reasonInput.value || uiState.goldenKeyRevokeReason || '').trim();
+                  if (!trimmedReason) {
+                    uiState.controlPlaneNotice = 'INVALID_CONTROL_PLANE_REQUEST: A non-empty revocation reason is required.';
+                    renderControlPlaneDrawer();
+                    return;
+                  }
+                  const res = await store.submitControlPlaneAction({
+                    domainId: 'cloud_kms_pq',
+                    action: 'revoke_golden_key',
+                    reason: trimmedReason,
+                    parameters: {
+                      repository_key: gkRepoKey,
+                      expected_epoch: gkEpoch,
+                      idempotency_key: makeGoldenKeyIdempotencyKey('revoke', gkEpoch),
+                      reason: trimmedReason,
+                    },
+                    role: activeRole,
+                    aal: activeAAL,
+                  });
+                  handleGoldenKeyResponse('revoke_golden_key', res);
+                });
+                reasonRow.appendChild(confirmBtn);
+
+                const cancelBtn = el('button', 'ext-action-btn', 'Cancel');
+                cancelBtn.type = 'button';
+                cancelBtn.setAttribute('data-gk-cancel-revoke', 'true');
+                cancelBtn.addEventListener('click', () => {
+                  uiState.goldenKeyRevokeConfirmOpen = false;
+                  uiState.goldenKeyRevokeReason = '';
+                  renderControlPlaneDrawer();
+                });
+                reasonRow.appendChild(cancelBtn);
+                confirmBox.appendChild(reasonRow);
+                controlsWrap.appendChild(confirmBox);
+              }
+            } else if (gkState === 'revoked') {
+              const revNote = el('div', 'gov-subline', 'Golden key is revoked. Rotation is refused for revoked keys.');
+              revNote.setAttribute('data-gk-revoked-note', 'true');
+              controlsWrap.appendChild(revNote);
+            } else if (gkState === 'suspended') {
+              const suspNote = el('div', 'gov-subline', 'Golden key is suspended. Lifecycle mutations are blocked while suspended.');
+              suspNote.setAttribute('data-gk-suspended-note', 'true');
+              controlsWrap.appendChild(suspNote);
+            }
+
+            if (airGapBlocked) {
+              controlsWrap.appendChild(el('div', 'gov-subline mono', 'Air-gap mode active: remote golden-key mutations are blocked fail-closed.'));
+            }
+            gkPanel.appendChild(controlsWrap);
+          }
+
+          detailSec.appendChild(gkPanel);
+        }
+
         const cfgPre = el('pre', 'cp-code-preview', JSON.stringify(activeDom.effective_config || {}, null, 2));
         cfgPre.setAttribute('data-cp-effective-config', activeDom.domain_id);
         detailSec.appendChild(cfgPre);
 
 
         const admissibleActions = (!isObserver && Array.isArray(activeDom.actions))
-          ? activeDom.actions.filter((a) => (isAdmin ? true : Boolean(a.contributor_allowed)))
+          ? activeDom.actions.filter((a) => (
+              (isAdmin ? true : Boolean(a.contributor_allowed))
+              && !(activeDom.domain_id === 'cloud_kms_pq' && GOLDEN_KEY_ACTION_SET.has(a.action_id))
+            ))
           : [];
 
         if (isObserver) {

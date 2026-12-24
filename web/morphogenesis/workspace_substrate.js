@@ -11032,6 +11032,9 @@ const FORBIDDEN_BROWSER_SECRET_KEYS = new Set([
   'plaintext',
   'plaintext_secret',
   'private_key',
+  'kms_key_ref',
+  'kms_arn',
+  'signing_secret',
   'access_token',
   'refresh_token',
   'id_token',
@@ -11103,6 +11106,7 @@ const CLIENT_PLAINTEXT_SECRET_PATTERNS = Object.freeze([
   /\bsk-(?:proj-|live-|test-)?[A-Za-z0-9_-]{24,}\b/,
   /\bhvs\.[A-Za-z0-9_-]{20,}\b/,
   /\beyJ[A-Za-z0-9_-]{10,}\.eyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\b/,
+  /\barn:aws[a-z0-9-]*:kms:[^\s"']+/i,
   /DARKMATTER_SECRET_CANARY_[A-Za-z0-9_-]+/,
 ]);
 
@@ -11188,6 +11192,27 @@ export const CONTROL_PLANE_DOMAINS = Object.freeze([
   'outbound_broker',
   'warroom_marketplace',
   'topologies_residency',
+]);
+
+export const GOLDEN_KEY_PROTECTION_STATES = Object.freeze([
+  'not_configured',
+  'pending_target_verification',
+  'protected',
+  'revoked',
+  'suspended',
+]);
+
+export const GOLDEN_KEY_SIG_ALGS = Object.freeze([
+  'ed25519',
+  'ecdsa_p256_sha256',
+  'ed25519+ml-dsa-65',
+]);
+
+export const GOLDEN_KEY_ACTIONS = Object.freeze([
+  'issue_golden_key',
+  'verify_golden_key_target',
+  'rotate_golden_key',
+  'revoke_golden_key',
 ]);
 
 export const TRAJECTORY_REPLAY_SCHEMA = 'darkmatter.trajectory_replay.v1';

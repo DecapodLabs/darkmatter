@@ -1072,18 +1072,20 @@ export function createLocalHttpAdapter({ baseUrl = '', fetchImpl = null } = {}) 
     },
 
 
-    async fetchControlPlaneManifest({ repoId = '', role = '', aal = '', env = '', signal } = {}) {
+    async fetchControlPlaneManifest({ repoId = '', repositoryKey = '', role = '', aal = '', env = '', signal } = {}) {
       return getJSON('/api/v1/control-plane/manifest', {
         repo: repoParam(repoId),
+        ...(repositoryKey ? { repository_key: String(repositoryKey) } : {}),
         role,
         aal,
         env,
       }, signal);
     },
 
-    async fetchControlPlaneDomain({ repoId = '', domainId = '', role = '', aal = '', env = '', signal } = {}) {
+    async fetchControlPlaneDomain({ repoId = '', repositoryKey = '', domainId = '', role = '', aal = '', env = '', signal } = {}) {
       return getJSON(`/api/v1/control-plane/domain/${encodeURIComponent(String(domainId || ''))}`, {
         repo: repoParam(repoId),
+        ...(repositoryKey ? { repository_key: String(repositoryKey) } : {}),
         role,
         aal,
         env,

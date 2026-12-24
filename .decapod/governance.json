@@ -1,7 +1,7 @@
 {
   "schema_version": "1.0.0",
   "baseline": {
-    "accepted_commit": "0de20386123bde53a37fd3ea423858e1e03645cc",
+    "accepted_commit": "537bb868f5c3ff7a8d9a6efde4987af8560649cd",
     "unresolved": {
       "claim:claim-47-replay": {
         "falsifier": "Fails if any unit/DOM/keyboard test in web/morphogenesis/workspace_trajectory_replay_47.test.mjs, web/morphogenesis/shared_release_conformance.test.mjs, or web/darkmatter-ui.test.mjs fails.",
@@ -59,83 +59,85 @@
     }
   },
   "change": {
-    "id": "change-brand-assurance-134",
-    "base_commit": "0de20386123bde53a37fd3ea423858e1e03645cc",
+    "id": "change_01MAKHDYH2GYCC4JF6117YH1Q2",
+    "base_commit": "537bb868f5c3ff7a8d9a6efde4987af8560649cd",
     "target_base": "origin/main"
   },
   "claims": {
-    "claim-assurance-projection-134": {
-      "statement": "Existing Darkmatter proof inspection UI (web/darkmatter-ui.js, web/morphogenesis/workspace_substrate.js, web/morphogenesis/workspace_shell.js) and Go snapshot proof normalization (internal/snapshot) truthfully project all 9 verification states (known_good, bounded_observed, conditional, failed, missing, stale, not_executed, unsupported, incomplete) without elevating stale, missing, bounded, conditional, not_executed, unsupported, or incomplete records to verified or fabricating coverage percentages, and meet measured display-path latency budgets in web/assurance-projection-134.test.mjs with sanitized qualification artifacts under docs/qualification/.",
-      "falsifier": "Any of the 9 verification states fails expected-vs-observed assertions in web/assurance-projection-134.test.mjs, Go tests, or web/darkmatter-ui.test.mjs, or any stale/missing/incomplete/bounded/conditional record elevates to current verified.",
+    "golden-key-control-plane-lifecycle": {
+      "statement": "DomainCloudKMSPQ enforces non-secret golden-key lifecycle transitions (issue -> verify target via negative-control rejection -> rotate preserving immutable superseded history -> revoke forbidding subsequent rotate), CAS expected_epoch conflicts, idempotent replay and idempotency_conflict, strict Org Admin + AAL2 RBAC isolation, air-gap fail-closed 403 unsupported_in_air_gap, and ZeroSecretGate blocking of private_key, kms_key_ref, kms_arn, signing_secret, and PEM private key blocks on both requests and responses.",
+      "falsifier": "Fails if any Go unit or HTTP handler test in internal/controlplane or internal/server fails, or if any golden-key mutation leaks secret material, skips negative-control verification before protected state, permits rotation after revocation, or succeeds under Contributor/Observer/AAL1/air-gap.",
       "status": "supported",
       "proof_refs": [
-        "docs/qualification/assurance-presentation-134.json",
-        "docs/qualification/assurance-presentation-134.md",
-        "internal/snapshot/snapshot_test.go",
-        "web/assurance-projection-134.test.mjs"
+        "internal/controlplane/golden_key_test.go",
+        "internal/server/golden_key_handlers_test.go"
       ]
     },
-    "claim-brand-remediation": {
-      "statement": "Darkmatter hero banner (docs/images/darkmatter.png) is rendered deterministically from SHA-256-verified canonical Decapod Labs logo-b.png and darkmatter-mark.png on Obsidian #090D16 with Electric Blue #38BDF8 accents and official tagline Know your software., legacy DM monogram in web/darkmatter-ui.js is replaced with the Electric Blue diamond brand-glyph matching #btn-brand, and README.md preserves Know your software. and capability-first plain English.",
-      "falsifier": "SHA-256 verification fails, visual inspection shows clipping/contrast/typeset DECAPOD LABS/orange black-hole defects, legacy DM monogram remains, or web/darkmatter-ui.test.mjs fails.",
+    "golden-key-ui-controls": {
+      "statement": "The existing cloud_kms_pq panel inside #drawer-control-plane renders crisp golden-key status badges (never claiming Protected while pending_target_verification), non-secret fingerprint copy and immutable epoch history, role-gated admin Issue/Rotate/Revoke controls sending single authorized POSTs with expected_epoch and idempotency_key, clean AAL2_STEP_UP_REQUIRED handling, zero new top-level navigation tabs, zero private key export/YAML/approval controls, and zero U+2014 em-dashes while passing shared frontend conformance.",
+      "falsifier": "Fails if web/darkmatter-ui.test.mjs or web/morphogenesis/workspace_controlplane.test.mjs fails, if shared frontend audit rejects any file, or if any em-dash or forbidden UI control appears.",
       "status": "supported",
       "proof_refs": [
-        "docs/images/darkmatter.png",
-        "scripts/render-brand-banner.py",
-        "web/darkmatter-ui.test.mjs"
+        "web/darkmatter-ui.test.mjs",
+        "web/morphogenesis/shared_release_conformance.test.mjs",
+        "web/morphogenesis/workspace_controlplane.test.mjs"
       ]
     }
   },
   "checkpoints": [
     {
-      "id": "cp-brand-assurance-134",
-      "summary": "Remediate Darkmatter brand assets (canonical logo-b/darkmatter-mark hero banner, Electric Blue diamond topbar glyph, README tagline) and qualify/fix all 9 verification evidence projection states across Classic Proofs UI, Spatial Workspace, and Go snapshot layer (#134)",
-      "input_digest": "sha256:d78f18bfe7d86955f3cc5864a4719c059a62e60c8ab5c99dc63f1be8a068c96a",
+      "id": "golden-key-lifecycle-impl",
+      "summary": "Add generic golden-key lifecycle controls to cloud_kms_pq control plane, ZeroSecretGate, embedded UI panel, tests, and living specs",
+      "input_digest": "sha256:060d5461019532401ee5c796b3d54629a3e62d29d74ad587a091000fb7beaa7d",
       "proof_refs": [
-        "docs/images/darkmatter.png",
-        "docs/qualification/assurance-presentation-134.json",
-        "web/assurance-projection-134.test.mjs"
+        "internal/controlplane/golden_key_test.go",
+        "internal/server/golden_key_handlers_test.go",
+        "web/darkmatter-ui.test.mjs",
+        "web/morphogenesis/workspace_controlplane.test.mjs"
       ]
     },
     {
-      "id": "cp-reconcile-sources-digest",
-      "summary": "Reconcile proof.required_profile.reviewed_sources_digest in .decapod/config.toml after adding scripts/render-brand-banner.py",
-      "input_digest": "sha256:864b9a4f9d989c900b4635271ef830ed9fb7cd2c40d29a55033d3b5e8e1e4316",
-      "proof_refs": [
-        ".decapod/config.toml",
-        "scripts/render-brand-banner.py"
-      ]
-    },
-    {
-      "id": "cp-spec-reviews-134",
-      "summary": "Bind explicit living spec reviews for brand remediation and #134 verification evidence projection",
-      "input_digest": "sha256:200f961ade570441db2592798109c10c3fa8d94f00068a4bb8883b7662f91a8f",
+      "id": "golden-key-plan-spec-reviews",
+      "summary": "Approve plan and bind explicit living spec reviews for repository golden-key lifecycle controls",
+      "input_digest": "sha256:a9443509e52e8e3482290db5367bcdbaa9e9b9b54ef07a89e1fa7467428fff52",
       "proof_refs": [
         ".decapod/managed/specs/ARCHITECTURE.md",
-        ".decapod/managed/specs/INTENT.md",
-        ".decapod/managed/specs/INTERFACES.md"
+        ".decapod/managed/specs/INTERFACES.md",
+        ".decapod/managed/specs/OPERATIONS.md",
+        ".decapod/managed/specs/SECURITY.md"
+      ]
+    },
+    {
+      "id": "golden-key-verified-claims",
+      "summary": "Mark golden-key control-plane and UI claims supported with proof references and renew lease before final validation",
+      "input_digest": "sha256:5aa0d75456a99d70e816451eaa0bf6de80eb0b9b6a8a309810a02dd361bbc83f",
+      "proof_refs": [
+        "internal/controlplane/golden_key_test.go",
+        "internal/server/golden_key_handlers_test.go",
+        "web/darkmatter-ui.test.mjs",
+        "web/morphogenesis/workspace_controlplane.test.mjs"
       ]
     }
   ],
   "intents": {
-    "intent:run-brand-assurance-134": {
+    "intent:change_01MAKHDYH2GYCC4JF6117YH1Q2": {
       "acceptance_criteria": [],
       "assumptions": [],
       "boundaries": [
-        "Public DecapodLabs/darkmatter isolated worktree branch off origin/main (0de2038)"
+        "Current claimed task and isolated work branch"
       ],
       "constraints": [
         "root"
       ],
       "created_sequence": 1,
-      "id": "intent:run-brand-assurance-134",
+      "id": "intent:change_01MAKHDYH2GYCC4JF6117YH1Q2",
       "instruction_origin": {
         "source_ref": "caller:unverified"
       },
       "out_of_scope": [],
       "proof_requirements": [],
-      "raw_intent": "Remediate Darkmatter brand assets and qualify verification evidence projection UI (#134)",
-      "refined_intent": "Remediate Darkmatter hero banner and Classic topbar brand mark with canonical Decapod Labs assets, align README tagline, fix and qualify all 9 verification states across Classic Proofs UI, Spatial Workspace, and Go snapshot layer (#134)",
+      "raw_intent": "Implement golden-key lifecycle controls in Darkmatter control plane and UI\n\nExtend existing cloud_kms_pq control-plane domain with non-secret golden-key lifecycle controls (issue, verify target, rotate, revoke), RBAC/AAL2/CAS/idempotency/air-gap/ZeroSecretGate enforcement, embedded UI controls, tests, and living specs.",
+      "refined_intent": "Implement golden-key lifecycle controls in Darkmatter control plane and UI\n\nExtend existing cloud_kms_pq control-plane domain with non-secret golden-key lifecycle controls (issue, verify target, rotate, revoke), RBAC/AAL2/CAS/idempotency/air-gap/ZeroSecretGate enforcement, embedded UI controls, tests, and living specs.",
       "status": "refined",
       "updated_sequence": 3
     }
@@ -148,79 +150,83 @@
       },
       "deferred_questions": [],
       "human_questions": [],
-      "intent": "Remediate Darkmatter hero banner and topbar brand mark using canonical Decapod Labs and Darkmatter assets, align README tagline copy, fix verification evidence projection defects across Classic Proofs UI, Spatial Workspace, and Go snapshot normalization, qualify all 9 verification states with frozen synthetic fixtures and display-path latency budgets (#134), and validate for publication.",
+      "intent": "Extend existing cloud_kms_pq control-plane domain in internal/controlplane and internal/server with non-secret golden-key lifecycle controls (issue_golden_key, verify_golden_key_target, rotate_golden_key, revoke_golden_key), CAS expected_epoch, idempotent replay and idempotency_conflict detection, strict RBAC/AAL2 enforcement, air-gap fail-closed rejection (403 unsupported_in_air_gap), and ZeroSecretGate enforcement blocking private_key/kms_key_ref/kms_arn/signing_secret/PEM blocks. Surface crisp non-secret status, fingerprint copy, immutable epoch history, and role-gated admin lifecycle controls inside the existing cloud_kms_pq control-plane UI panel with zero new nav tabs, zero YAML editors, zero private key export, zero approval queues, and zero em-dashes.",
       "phases": [],
       "proof_hooks": [
         "decapod validate",
-        "node --test web/assurance-projection-134.test.mjs",
+        "go test -count=1 ./...",
         "node --test web/darkmatter-ui.test.mjs",
-        "go test -p=1 -count=1 ./..."
+        "node --test web/morphogenesis/workspace_controlplane.test.mjs"
       ],
       "schema_version": "1.1.0",
       "spec_reviews": [
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/ARCHITECTURE.md",
-          "reason": "Updated ARCHITECTURE.md with scripts/render-brand-banner.py SHA-256 verification pipeline and fail-closed verification evidence projection across web/darkmatter-ui.js, web/morphogenesis/workspace_substrate.js, web/morphogenesis/workspace_shell.js, and internal/snapshot.",
-          "reviewed_code_fingerprint": "c599ca876581cb628825655bed6a14bf69eeb0c78bb7318fdd7aff585513b873",
-          "reviewed_diff_fingerprint": "9f5f5e631754b888a63503cb54e25a0472e19fbb67df98bd6bb983886f0329d1",
-          "spec_material_hash": "d6e55ce0056aedb152ae6ac794fd98554733d5bf9ca796203133549ce29d906b"
+          "reason": "Updated ARCHITECTURE.md with golden-key lifecycle state machine, CAS/idempotency atomicity, ZeroSecretGate enforcement, and shared-frontend cloud_kms_pq panel.",
+          "reviewed_code_fingerprint": "c7ef741285b195054911ed89eeb0fca919f3ac1ddf68c27b831bcb575991e8a7",
+          "reviewed_diff_fingerprint": "2639d8e5337c71851c7ddcd5a3772ad40cb7760cd332f93131e258ace3478d8f",
+          "spec_material_hash": "8339f1cb6958c954adc7af376e2cba8e0626fec522a5ef66135bf0836157bc6d"
         },
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/INTERFACES.md",
-          "reason": "Updated INTERFACES.md with VERIFICATION_EVIDENCE_PROJECTION_SCHEMA, projectVerificationEvidenceRecord/Batch, DOM data-verification-state attributes, .dm-brand-mark .brand-glyph contract, and #134 qualification artifacts.",
-          "reviewed_code_fingerprint": "c599ca876581cb628825655bed6a14bf69eeb0c78bb7318fdd7aff585513b873",
-          "reviewed_diff_fingerprint": "9f5f5e631754b888a63503cb54e25a0472e19fbb67df98bd6bb983886f0329d1",
-          "spec_material_hash": "3e6c8f451758f0dffc6e80d9dc25fb18cd159f33ba5c3e3d56c035daf7dcc627"
+          "reason": "Updated INTERFACES.md with golden-key action constants, GoldenKeyStatus readback fields, error codes, HTTP query contract, and DOM data-gk-* hooks.",
+          "reviewed_code_fingerprint": "c7ef741285b195054911ed89eeb0fca919f3ac1ddf68c27b831bcb575991e8a7",
+          "reviewed_diff_fingerprint": "2639d8e5337c71851c7ddcd5a3772ad40cb7760cd332f93131e258ace3478d8f",
+          "spec_material_hash": "4be200a88ea616e339255e8f9e5359536f7f0fd9d0a35c741de2ca9073aa78df"
         },
         {
           "disposition": "unchanged_with_reason",
           "path": ".decapod/managed/specs/OPERATIONS.md",
           "reason": "Reviewed OPERATIONS.md; no operational deployment or runtime listener changes introduced.",
-          "reviewed_code_fingerprint": "c599ca876581cb628825655bed6a14bf69eeb0c78bb7318fdd7aff585513b873",
-          "reviewed_diff_fingerprint": "9f5f5e631754b888a63503cb54e25a0472e19fbb67df98bd6bb983886f0329d1",
+          "reviewed_code_fingerprint": "c7ef741285b195054911ed89eeb0fca919f3ac1ddf68c27b831bcb575991e8a7",
+          "reviewed_diff_fingerprint": "2639d8e5337c71851c7ddcd5a3772ad40cb7760cd332f93131e258ace3478d8f",
           "spec_material_hash": "df81dae655d19662bc02b6dc04109dd80dd7d1f8f55b3f0601e3bd620c52a093"
         },
         {
           "disposition": "unchanged_with_reason",
           "path": ".decapod/managed/specs/SECURITY.md",
-          "reason": "Reviewed SECURITY.md; all changes preserve read-only loopback isolation, StrictCSP, zero innerHTML, and public-repo sanitization.",
-          "reviewed_code_fingerprint": "c599ca876581cb628825655bed6a14bf69eeb0c78bb7318fdd7aff585513b873",
-          "reviewed_diff_fingerprint": "9f5f5e631754b888a63503cb54e25a0472e19fbb67df98bd6bb983886f0329d1",
+          "reason": "Reviewed SECURITY.md; all changes strengthen ZeroSecretGate blocking (private_key, kms_key_ref, kms_arn, signing_secret, PEM blocks), RBAC/AAL2, and air-gap fail-closed posture.",
+          "reviewed_code_fingerprint": "c7ef741285b195054911ed89eeb0fca919f3ac1ddf68c27b831bcb575991e8a7",
+          "reviewed_diff_fingerprint": "2639d8e5337c71851c7ddcd5a3772ad40cb7760cd332f93131e258ace3478d8f",
           "spec_material_hash": "3f91528eba11494eb37696b9be10b123622056bf688d08335a5b2f007785ccf0"
         }
       ],
       "state": "APPROVED",
       "stop_conditions": [],
-      "title": "Remediate Darkmatter brand assets and qualify verification evidence projection UI (#134)",
+      "title": "Implement golden-key lifecycle controls in Darkmatter control plane and UI",
       "todo_ids": [
-        "fend_01makbq0183mn1cv"
+        "feat_01makh2t5p8p7wpb"
       ],
       "unknowns": [],
       "unresolved_contradictions": [],
-      "updated_at": "1798095750Z"
+      "updated_at": "1798100727Z"
     },
     "trajectory": {
       "active_boundaries": [
-        "Public DecapodLabs/darkmatter isolated worktree branch off origin/main (0de2038)"
+        "Current claimed task and isolated work branch"
       ],
-      "artifact_hash": "sha256:2605878c9551c899998676f1e04680ea4cc258a8552cd2efe327f45063cd0572",
+      "artifact_hash": "sha256:67509fb78d1817c1adc9851c6f5a38b29b01971a1f56d4914324456217e9ac91",
       "checks": [
         {
-          "name": "assurance-projection-134",
+          "name": "build",
           "status": "passed"
         },
         {
-          "name": "brand-banner-sha256-and-visual",
+          "name": "go-test",
           "status": "passed"
         },
         {
-          "name": "darkmatter-ui-test",
+          "name": "targeted-go-controlplane-server-race",
           "status": "passed"
         },
         {
-          "name": "snapshot-go-test",
+          "name": "targeted-ui-controlplane-shared-conformance",
+          "status": "passed"
+        },
+        {
+          "name": "ui-test",
           "status": "passed"
         }
       ],
@@ -229,143 +235,184 @@
         "events": [
           {
             "event_id": "event:2",
-            "intent_id": "intent:run-brand-assurance-134",
+            "intent_id": "intent:change_01MAKHDYH2GYCC4JF6117YH1Q2",
             "kind": "created",
             "sequence": 2
           },
           {
             "event_id": "event:3",
-            "intent_id": "intent:run-brand-assurance-134",
+            "intent_id": "intent:change_01MAKHDYH2GYCC4JF6117YH1Q2",
             "kind": "refined",
             "sequence": 3
           },
           {
-            "detail": "trajectory:run-brand-assurance-134",
+            "detail": "trajectory:branch_01MAKHDYQEKEDM0XTP1X5DB4WZ",
             "event_id": "event:4",
-            "intent_id": "intent:run-brand-assurance-134",
+            "intent_id": "intent:change_01MAKHDYH2GYCC4JF6117YH1Q2",
             "kind": "trajectory_step_recorded",
             "sequence": 4
+          },
+          {
+            "detail": "trajectory:branch_01MAKHDYQEKEDM0XTP1X5DB4WZ",
+            "event_id": "event:5",
+            "intent_id": "intent:change_01MAKHDYH2GYCC4JF6117YH1Q2",
+            "kind": "trajectory_step_recorded",
+            "sequence": 5
+          },
+          {
+            "detail": "trajectory:branch_01MAKHDYQEKEDM0XTP1X5DB4WZ",
+            "event_id": "event:6",
+            "intent_id": "intent:change_01MAKHDYH2GYCC4JF6117YH1Q2",
+            "kind": "trajectory_step_recorded",
+            "sequence": 6
           }
         ],
         "knowledge_candidates": [],
-        "next_sequence": 4,
+        "next_sequence": 6,
         "schema_version": "1.1.0",
         "trajectories": {
-          "run-brand-assurance-134": {
+          "branch_01MAKHDYQEKEDM0XTP1X5DB4WZ": {
             "evidence_only": true,
-            "id": "run-brand-assurance-134",
-            "intent_id": "intent:run-brand-assurance-134",
+            "id": "branch_01MAKHDYQEKEDM0XTP1X5DB4WZ",
+            "intent_id": "intent:change_01MAKHDYH2GYCC4JF6117YH1Q2",
             "steps": [
               {
-                "action": "verification",
-                "command": "uv run --with pillow python3 scripts/render-brand-banner.py",
+                "action": "research",
                 "custody_event_id": "event:4",
                 "observations": [
-                  "README.md",
-                  "web/darkmatter-ui.js",
-                  "web/darkmatter-ui.css",
-                  "web/darkmatter-ui.test.mjs",
-                  "web/morphogenesis/workspace_substrate.js",
+                  "internal/controlplane/controlplane.go",
+                  "internal/controlplane/controlplane_test.go",
+                  "internal/server/controlplane_handlers.go",
+                  "internal/server/controlplane_handlers_test.go",
+                  "internal/server/zero_secret_gate.go",
+                  "internal/server/server.go",
                   "web/morphogenesis/workspace_shell.js",
-                  "web/morphogenesis/workspace_verification.test.mjs",
-                  "internal/snapshot/snapshot.go",
-                  "internal/snapshot/constellation.go",
-                  "internal/lenses/inquisition.go",
-                  "internal/formal/formal.go",
-                  "README.md",
-                  "scripts/render-brand-banner.py",
-                  "docs/images/darkmatter.png",
-                  "docs/images/brand/logo-b.png",
-                  "docs/images/brand/darkmatter-mark.png",
-                  "docs/qualification/assurance-presentation-134.md",
-                  "docs/qualification/assurance-presentation-134.json",
-                  "web/darkmatter-ui.js",
-                  "web/darkmatter-ui.css",
-                  "web/darkmatter-ui.test.mjs",
-                  "web/assurance-projection-134.test.mjs",
                   "web/morphogenesis/workspace_substrate.js",
-                  "web/morphogenesis/workspace_shell.js",
-                  "internal/snapshot/snapshot.go",
-                  "internal/snapshot/constellation.go",
-                  "internal/snapshot/snapshot_test.go",
-                  ".decapod/managed/specs/INTENT.md",
-                  ".decapod/managed/specs/ARCHITECTURE.md",
-                  ".decapod/managed/specs/INTERFACES.md",
-                  "docs/images/darkmatter.png sha256=c9722c6b2daf1200f65466db1bbc3d9a703ba3f2bd71395efbdb520410d61346 visually verified at 1280x640",
-                  "docs/qualification/assurance-presentation-134.json fixture_sha256=9e5135dd881738797d68857ed9c1380c00864d7031f2cc72ee9bce2fb0eeb225 11/11 passed"
+                  "web/morphogenesis/preview_adapter.js",
+                  "web/morphogenesis/local_http_adapter.js",
+                  "web/morphogenesis/workspace_controlplane.test.mjs",
+                  "tools/export-shared-frontend.mjs"
                 ],
-                "proof_refs": [
-                  "brand-banner-sha256-and-visual",
-                  "assurance-projection-134",
-                  "darkmatter-ui-test",
-                  "snapshot-go-test"
-                ],
+                "proof_refs": [],
                 "scope": [
                   "root"
                 ],
                 "sequence": 4,
+                "validation_findings": []
+              },
+              {
+                "action": "implementation",
+                "custody_event_id": "event:5",
+                "observations": [
+                  "internal/controlplane/golden_key.go",
+                  "internal/controlplane/golden_key_test.go",
+                  "internal/controlplane/controlplane.go",
+                  "internal/server/controlplane_handlers.go",
+                  "internal/server/zero_secret_gate.go",
+                  "internal/server/golden_key_handlers_test.go",
+                  "web/morphogenesis/workspace_shell.js",
+                  "web/morphogenesis/workspace_substrate.js",
+                  "web/morphogenesis/preview_adapter.js",
+                  "web/morphogenesis/local_http_adapter.js",
+                  "web/morphogenesis/workspace.css",
+                  "web/morphogenesis/workspace_controlplane.test.mjs",
+                  "web/darkmatter-ui.test.mjs",
+                  ".decapod/managed/specs/INTENT.md",
+                  ".decapod/managed/specs/ARCHITECTURE.md",
+                  ".decapod/managed/specs/INTERFACES.md",
+                  "internal/controlplane/golden_key_test.go",
+                  "internal/server/golden_key_handlers_test.go",
+                  "web/morphogenesis/workspace_controlplane.test.mjs",
+                  "web/morphogenesis/shared_release_conformance.test.mjs",
+                  "web/darkmatter-ui.test.mjs"
+                ],
+                "proof_refs": [
+                  "targeted-go-controlplane-server-race",
+                  "targeted-ui-controlplane-shared-conformance"
+                ],
+                "scope": [
+                  "root"
+                ],
+                "sequence": 5,
+                "validation_findings": []
+              },
+              {
+                "action": "verification",
+                "custody_event_id": "event:6",
+                "observations": [
+                  "internal/controlplane/golden_key_test.go",
+                  "internal/server/golden_key_handlers_test.go",
+                  "web/morphogenesis/workspace_controlplane.test.mjs",
+                  "web/morphogenesis/shared_release_conformance.test.mjs",
+                  "web/darkmatter-ui.test.mjs"
+                ],
+                "proof_refs": [
+                  "build",
+                  "go-test",
+                  "ui-test"
+                ],
+                "scope": [
+                  "root"
+                ],
+                "sequence": 6,
                 "validation_findings": []
               }
             ]
           }
         }
       },
-      "declared_commands": [
-        "go test -p=1 -count=1 ./internal/snapshot/...",
-        "node --test web/assurance-projection-134.test.mjs",
-        "node --test web/darkmatter-ui.test.mjs",
-        "uv run --with pillow python3 scripts/render-brand-banner.py"
-      ],
+      "declared_commands": [],
       "destination": "pull request",
       "evidence": [
-        "docs/images/darkmatter.png sha256=c9722c6b2daf1200f65466db1bbc3d9a703ba3f2bd71395efbdb520410d61346 visually verified at 1280x640",
-        "docs/qualification/assurance-presentation-134.json fixture_sha256=9e5135dd881738797d68857ed9c1380c00864d7031f2cc72ee9bce2fb0eeb225 11/11 passed"
+        "internal/controlplane/golden_key_test.go",
+        "internal/server/golden_key_handlers_test.go",
+        "web/darkmatter-ui.test.mjs",
+        "web/morphogenesis/shared_release_conformance.test.mjs",
+        "web/morphogenesis/workspace_controlplane.test.mjs"
       ],
       "inspected_files": [
-        "README.md",
-        "internal/formal/formal.go",
-        "internal/lenses/inquisition.go",
-        "internal/snapshot/constellation.go",
-        "internal/snapshot/snapshot.go",
-        "web/darkmatter-ui.css",
-        "web/darkmatter-ui.js",
-        "web/darkmatter-ui.test.mjs",
+        "internal/controlplane/controlplane.go",
+        "internal/controlplane/controlplane_test.go",
+        "internal/server/controlplane_handlers.go",
+        "internal/server/controlplane_handlers_test.go",
+        "internal/server/server.go",
+        "internal/server/zero_secret_gate.go",
+        "tools/export-shared-frontend.mjs",
+        "web/morphogenesis/local_http_adapter.js",
+        "web/morphogenesis/preview_adapter.js",
+        "web/morphogenesis/workspace_controlplane.test.mjs",
         "web/morphogenesis/workspace_shell.js",
-        "web/morphogenesis/workspace_substrate.js",
-        "web/morphogenesis/workspace_verification.test.mjs"
+        "web/morphogenesis/workspace_substrate.js"
       ],
-      "intent_id": "intent:run-brand-assurance-134",
+      "intent_id": "intent:change_01MAKHDYH2GYCC4JF6117YH1Q2",
       "modified_files": [
         ".decapod/managed/specs/ARCHITECTURE.md",
         ".decapod/managed/specs/INTENT.md",
         ".decapod/managed/specs/INTERFACES.md",
-        "README.md",
-        "docs/images/brand/darkmatter-mark.png",
-        "docs/images/brand/logo-b.png",
-        "docs/images/darkmatter.png",
-        "docs/qualification/assurance-presentation-134.json",
-        "docs/qualification/assurance-presentation-134.md",
-        "internal/snapshot/constellation.go",
-        "internal/snapshot/snapshot.go",
-        "internal/snapshot/snapshot_test.go",
-        "scripts/render-brand-banner.py",
-        "web/assurance-projection-134.test.mjs",
-        "web/darkmatter-ui.css",
-        "web/darkmatter-ui.js",
+        "internal/controlplane/controlplane.go",
+        "internal/controlplane/golden_key.go",
+        "internal/controlplane/golden_key_test.go",
+        "internal/server/controlplane_handlers.go",
+        "internal/server/golden_key_handlers_test.go",
+        "internal/server/zero_secret_gate.go",
         "web/darkmatter-ui.test.mjs",
+        "web/morphogenesis/local_http_adapter.js",
+        "web/morphogenesis/preview_adapter.js",
+        "web/morphogenesis/workspace.css",
+        "web/morphogenesis/workspace_controlplane.test.mjs",
         "web/morphogenesis/workspace_shell.js",
         "web/morphogenesis/workspace_substrate.js"
       ],
       "next_transitions": [
-        "Run decapod validate on committed candidate"
+        "Refine plan and declare falsifiable checks"
       ],
       "repo_scope": [
         "root"
       ],
-      "run_id": "run-brand-assurance-134",
+      "run_id": "branch_01MAKHDYQEKEDM0XTP1X5DB4WZ",
       "schema_version": "1.1.0",
       "shortcut_risk_signals": [],
-      "task_id": "fend_01makbq0183mn1cv",
+      "task_id": "feat_01makh2t5p8p7wpb",
       "tool_calls": [],
       "unresolved_assumptions": []
     }
