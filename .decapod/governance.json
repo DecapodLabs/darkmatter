@@ -89,6 +89,14 @@
       "proof_refs": [
         "internal/bundle/release_parity_test.go,cmd/darkmatter/query_test.go,internal/manifold/workspace_inspect_test.go,internal/server/workspace_handlers_test.go,web/morphogenesis/investigation.test.mjs,tests/engineering/estate.test.mjs"
       ]
+    },
+    {
+      "id": "cp-wave1-spec-reviews",
+      "summary": "Bound canonical living spec reviews to merged Wave 1 candidate",
+      "input_digest": "sha256:c7c795ed99781d2d27e6cbfa480e219308fdae52dcbecc11844a7fa3c6e69a0e",
+      "proof_refs": [
+        "internal/bundle/release_parity_test.go,cmd/darkmatter/query_test.go,internal/manifold/workspace_inspect_test.go,internal/server/workspace_handlers_test.go,web/morphogenesis/investigation.test.mjs,tests/engineering/estate.test.mjs"
+      ]
     }
   ],
   "intents": {
@@ -132,33 +140,33 @@
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/ARCHITECTURE.md",
-          "reason": "Reconciled Wave 1 (#112, #20, #2, #8, #9) architecture with origin/main (c85d85d)",
+          "reason": "Verified Wave 1 (#112, #20, #2, #8, #9) architecture against merged candidate 1b48380",
           "reviewed_code_fingerprint": "00c724abf4ea2309c05b0498560c2f1a0472dc5d8f50217047e7fe44b6c314d4",
-          "reviewed_diff_fingerprint": "d112ed74f544275187a213116cccebddd2d39e3c56970bde2114ff662f44fd63",
+          "reviewed_diff_fingerprint": "5110a92f9a33d48c81700c45c06ac01ce2e038cbdc883fcd3e78c6637a7d955b",
           "spec_material_hash": "b0f358f5e3ef66f765f47e7793c64552767e2df5f72b87c2d53093e49d1de82e"
         },
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/INTERFACES.md",
-          "reason": "Reconciled Wave 1 (#112, #20, #2, #8, #9) interface contracts with origin/main (c85d85d)",
+          "reason": "Verified Wave 1 (#112, #20, #2, #8, #9) interface contracts against merged candidate 1b48380",
           "reviewed_code_fingerprint": "00c724abf4ea2309c05b0498560c2f1a0472dc5d8f50217047e7fe44b6c314d4",
-          "reviewed_diff_fingerprint": "d112ed74f544275187a213116cccebddd2d39e3c56970bde2114ff662f44fd63",
+          "reviewed_diff_fingerprint": "5110a92f9a33d48c81700c45c06ac01ce2e038cbdc883fcd3e78c6637a7d955b",
           "spec_material_hash": "4a61cf6898ad2667b48b18baedd5a67f827e483b8ce7ec2b0849f95e002f31c0"
         },
         {
           "disposition": "unchanged_with_reason",
           "path": ".decapod/managed/specs/OPERATIONS.md",
-          "reason": "Operational runbooks unchanged after syncing origin/main (c85d85d)",
+          "reason": "Operational runbooks unchanged on merged candidate 1b48380",
           "reviewed_code_fingerprint": "00c724abf4ea2309c05b0498560c2f1a0472dc5d8f50217047e7fe44b6c314d4",
-          "reviewed_diff_fingerprint": "d112ed74f544275187a213116cccebddd2d39e3c56970bde2114ff662f44fd63",
+          "reviewed_diff_fingerprint": "5110a92f9a33d48c81700c45c06ac01ce2e038cbdc883fcd3e78c6637a7d955b",
           "spec_material_hash": "df81dae655d19662bc02b6dc04109dd80dd7d1f8f55b3f0601e3bd620c52a093"
         },
         {
           "disposition": "unchanged_with_reason",
           "path": ".decapod/managed/specs/SECURITY.md",
-          "reason": "Security invariants preserved after syncing origin/main (c85d85d)",
+          "reason": "Security invariants preserved on merged candidate 1b48380",
           "reviewed_code_fingerprint": "00c724abf4ea2309c05b0498560c2f1a0472dc5d8f50217047e7fe44b6c314d4",
-          "reviewed_diff_fingerprint": "d112ed74f544275187a213116cccebddd2d39e3c56970bde2114ff662f44fd63",
+          "reviewed_diff_fingerprint": "5110a92f9a33d48c81700c45c06ac01ce2e038cbdc883fcd3e78c6637a7d955b",
           "spec_material_hash": "3f91528eba11494eb37696b9be10b123622056bf688d08335a5b2f007785ccf0"
         }
       ],
@@ -170,7 +178,7 @@
       ],
       "unknowns": [],
       "unresolved_contradictions": [],
-      "updated_at": "1798142849Z"
+      "updated_at": "1798142963Z"
     },
     "trajectory": {
       "active_boundaries": [
