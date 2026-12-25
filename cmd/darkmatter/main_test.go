@@ -840,6 +840,32 @@ func TestCLIComponentsJSONProvenancePlatformTruthAndLicensingAudit(t *testing.T)
 			t.Fatalf("scripts/build-release.sh missing reproducible build requirement %q", requiredFlag)
 		}
 	}
+
+	// Verify darkmatter components --json and text output surface decapod embedded_memoria from manifest.json.
+	devDir := t.TempDir()
+	decBin := []byte("#!/bin/sh\necho decapod\n")
+	if err := os.WriteFile(filepath.Join(devDir, "decapod"), decBin, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	devManifest := `{"schema_version":"darkmatter.bundle.v1","darkmatter_version":"5.2.0-dev","components":{"decapod":{"version":"0.201.2","commit":"f08c404346e0c3ca112fd5fff91ae60675886337","license":"MIT","embedded_memoria":"0.2.0"}}}`
+	if err := os.WriteFile(filepath.Join(devDir, "manifest.json"), []byte(devManifest), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("DARKMATTER_DEV_COMPONENTS_DIR", devDir)
+	var memJSONOut, memJSONErr bytes.Buffer
+	if code := runWithWriters([]string{"components", "--json"}, &memJSONOut, &memJSONErr); code != 0 {
+		t.Fatalf("components --json (dev memoria) exit=%d stderr=%s", code, memJSONErr.String())
+	}
+	if !strings.Contains(memJSONOut.String(), `"embedded_memoria": "0.2.0"`) {
+		t.Fatalf("components --json missing embedded_memoria: %s", memJSONOut.String())
+	}
+	var memTextOut, memTextErr bytes.Buffer
+	if code := runWithWriters([]string{"components"}, &memTextOut, &memTextErr); code != 0 {
+		t.Fatalf("components text (dev memoria) exit=%d stderr=%s", code, memTextErr.String())
+	}
+	if !strings.Contains(memTextOut.String(), "embedded_memoria=0.2.0") {
+		t.Fatalf("components text output missing embedded_memoria=0.2.0: %s", memTextOut.String())
+	}
 }
 
 func TestCLIRemoteViewConfigFailClosedAndLoopbackDefault(t *testing.T) {

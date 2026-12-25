@@ -2,12 +2,20 @@ package amnionbridge
 
 import (
 	"bytes"
+	"compress/gzip"
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"runtime"
+	"strings"
 	"testing"
+	"time"
+
+	"github.com/DecapodLabs/darkmatter/internal/bundle"
 )
 
 type staticTestResolver struct {
@@ -409,5 +417,493 @@ func TestDispatchEstateLevelWithoutLoadedRepo942(t *testing.T) {
 	b.ServeHTTP(unauthRec, unauthReq)
 	if unauthRec.Code != http.StatusNotFound && unauthRec.Code != http.StatusForbidden {
 		t.Fatalf("unauthorized repo must fail closed (403/404), got %d body=%s", unauthRec.Code, unauthRec.Body.String())
+	}
+}
+
+func makeTestBundledManagerForRouting(t *testing.T, corruptPincher bool) *bundle.Manager {
+	t.Helper()
+	rawBins := map[string][]byte{
+		"pincher": []byte("#!/bin/sh\necho bundled-pincher\n"),
+		"amnion":  []byte("#!/bin/sh\necho bundled-amnion\n"),
+		"decapod": []byte("#!/bin/sh\necho bundled-decapod\n"),
+	}
+	gzipRaw := func(raw []byte) []byte {
+		var buf bytes.Buffer
+		gz := gzip.NewWriter(&buf)
+		if _, err := gz.Write(raw); err != nil {
+			t.Fatal(err)
+		}
+		if err := gz.Close(); err != nil {
+			t.Fatal(err)
+		}
+		return buf.Bytes()
+	}
+	hexSHA := func(raw []byte) string {
+		s := sha256.Sum256(raw)
+		return hex.EncodeToString(s[:])
+	}
+	manifest := bundle.Manifest{
+		SchemaVersion:     bundle.ManifestSchemaVersion,
+		DarkmatterVersion: "5.2.0",
+		TargetOS:          runtime.GOOS,
+		TargetArch:        runtime.GOARCH,
+		BuiltAt:           "2026-12-24T00:00:00Z",
+		Components: map[string]bundle.ComponentSpec{
+			"pincher": {
+				Version:         "0.5.0",
+				Commit:          "f3ca0e3479a1492189364f5e26f2d8d30a8e23b0",
+				SHA256:          hexSHA(rawBins["pincher"]),
+				License:         "MIT",
+				Protocol:        "pincher.host.v1",
+				EmbeddedDecapod: "0.201.2",
+			},
+			"amnion": {
+				Version: "0.4.1",
+				Commit:  "31fe12adf4152125f826808122aa54b341bc3aa4",
+				SHA256:  hexSHA(rawBins["amnion"]),
+				License: "MIT",
+			},
+			"decapod": {
+				Version:         "0.201.2",
+				Commit:          "f08c404346e0c3ca112fd5fff91ae60675886337",
+				SHA256:          hexSHA(rawBins["decapod"]),
+				License:         "MIT",
+				EmbeddedMemoria: "0.2.0",
+			},
+		},
+	}
+	payloads := map[string][]byte{
+		"pincher": gzipRaw(rawBins["pincher"]),
+		"amnion":  gzipRaw(rawBins["amnion"]),
+		"decapod": gzipRaw(rawBins["decapod"]),
+	}
+	if corruptPincher {
+		payloads["pincher"] = gzipRaw([]byte("CORRUPTED_PINCHER"))
+	}
+	mgr, err := bundle.NewManager(bundle.Options{
+		Bundled:   true,
+		Manifest:  manifest,
+		Payloads:  payloads,
+		CacheRoot: t.TempDir(),
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return mgr
+}
+
+func TestBundledVerifiedPincherReportsInstalledEvenWithoutPATH(t *testing.T) {
+	// Ensure pincher is NOT on ambient PATH so exec.LookPath("pincher") is guaranteed false.
+	t.Setenv("PATH", t.TempDir())
+
+	tmp := t.TempDir()
+	repoDir := filepath.Join(tmp, "repo-a")
+	if err := os.MkdirAll(filepath.Join(repoDir, ".decapod"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	resolver := staticTestResolver{roots: map[string]string{"repo-a": repoDir}}
+
+	findPincher := func(t *testing.T, harnesses []HarnessOption) HarnessOption {
+		t.Helper()
+		for _, h := range harnesses {
+			if h.ID == "pincher" {
+				return h
+			}
+		}
+		t.Fatalf("pincher harness missing from %+v", harnesses)
+		return HarnessOption{}
+	}
+
+	// 1. Without BundleManager and without PATH binary -> installed: false.
+	bNoBundle, err := New(Options{
+		RepoResolver:        resolver,
+		RoutingOverridePath: filepath.Join(tmp, "ov1.json"),
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer bNoBundle.Close()
+	snapNoBundle := bNoBundle.resolveRoutingSnapshot("repo-a", repoDir)
+	if findPincher(t, snapNoBundle.AvailableHarnesses).Installed {
+		t.Fatalf("expected pincher installed=false without BundleManager or PATH binary")
+	}
+
+	// 2. With verified bundled Pincher and empty PATH -> installed: true on GET /routing!
+	bBundled, err := New(Options{
+		BundleManager:       makeTestBundledManagerForRouting(t, false),
+		RepoResolver:        resolver,
+		RoutingOverridePath: filepath.Join(tmp, "ov2.json"),
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer bBundled.Close()
+
+	req := httptest.NewRequest(http.MethodGet, "http://127.0.0.1:8080/api/amnion/v1/routing?repo=repo-a", nil)
+	req.Header.Set(SessionTokenHeader, bBundled.sessionToken)
+	rec := httptest.NewRecorder()
+	bBundled.ServeHTTP(rec, req)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("GET routing status=%d body=%s", rec.Code, rec.Body.String())
+	}
+	var snapBundled RoutingSnapshot
+	if err := json.Unmarshal(rec.Body.Bytes(), &snapBundled); err != nil {
+		t.Fatal(err)
+	}
+	if !findPincher(t, snapBundled.AvailableHarnesses).Installed {
+		t.Fatalf("expected pincher installed=true when bundled verified Pincher is available, got %+v", snapBundled.AvailableHarnesses)
+	}
+
+	// 3. Negative control: corrupt bundled Pincher payload fails SHA-256 verification -> installed: false.
+	bCorrupt, err := New(Options{
+		BundleManager:       makeTestBundledManagerForRouting(t, true),
+		RepoResolver:        resolver,
+		RoutingOverridePath: filepath.Join(tmp, "ov3.json"),
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer bCorrupt.Close()
+	snapCorrupt := bCorrupt.resolveRoutingSnapshot("repo-a", repoDir)
+	if findPincher(t, snapCorrupt.AvailableHarnesses).Installed {
+		t.Fatalf("expected pincher installed=false when bundled payload fails SHA-256 verification")
+	}
+}
+
+func TestLiveNIMModelsAndRetiredOverrideNormalization(t *testing.T) {
+	retiredModels := []string{
+		"nvidia/nemotron-ultra-253b",
+		"deepseek-ai/deepseek-r1",
+		"qwen/qwen3-coder-480b",
+		"meta/llama-3.3-70b-instruct",
+		"qwen/qwen2.5-coder-32b-instruct",
+	}
+	wantActive := []string{
+		"latest",
+		"nvidia/nemotron-3-ultra-550b-a55b",
+		"mistralai/mistral-large-4-1t-a52b",
+		"qwen/qwen4-35b-a3b",
+	}
+
+	// 1. Verify DefaultAvailableHarnesses carries live active NIM models and zero retired IDs.
+	var pincherOpt *HarnessOption
+	for _, h := range DefaultAvailableHarnesses() {
+		if h.ID == "pincher" {
+			cp := h
+			pincherOpt = &cp
+			break
+		}
+	}
+	if pincherOpt == nil {
+		t.Fatal("missing pincher harness in DefaultAvailableHarnesses")
+	}
+	if len(pincherOpt.Models) != len(wantActive) {
+		t.Fatalf("unexpected pincher models: got %v want %v", pincherOpt.Models, wantActive)
+	}
+	for i, want := range wantActive {
+		if pincherOpt.Models[i] != want {
+			t.Fatalf("pincher models[%d] = %q, want %q", i, pincherOpt.Models[i], want)
+		}
+	}
+	for _, dead := range retiredModels {
+		for _, m := range pincherOpt.Models {
+			if strings.EqualFold(m, dead) {
+				t.Fatalf("retired dead NIM model %q must not appear in DefaultAvailableHarnesses", dead)
+			}
+		}
+	}
+
+	tmp := t.TempDir()
+	repoDir := filepath.Join(tmp, "nim-repo")
+	if err := os.MkdirAll(filepath.Join(repoDir, ".decapod"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	overridePath := filepath.Join(tmp, "routing-overrides.json")
+	b, err := New(Options{
+		RepoResolver:        staticTestResolver{roots: map[string]string{"nim-repo": repoDir}},
+		RoutingOverridePath: overridePath,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer b.Close()
+
+	// 2. Saved local overrides referencing any retired dead NIM model normalize cleanly to "latest" when offline.
+	for _, dead := range retiredModels {
+		rawOv, _ := json.Marshal(map[string]LocalRouteOverride{
+			"nim-repo": {Harness: "pincher", Model: dead, UpdatedAt: "2026-12-24T00:00:00Z"},
+		})
+		if err := os.WriteFile(overridePath, rawOv, 0o600); err != nil {
+			t.Fatal(err)
+		}
+		snap := b.resolveRoutingSnapshot("nim-repo", repoDir)
+		if snap.Effective.Model != "latest" {
+			t.Fatalf("retired override %q expected effective.model=latest, got %q", dead, snap.Effective.Model)
+		}
+		if snap.LocalOverride == nil || snap.LocalOverride.Model != "latest" {
+			t.Fatalf("retired override %q expected local_override.model=latest, got %+v", dead, snap.LocalOverride)
+		}
+	}
+
+	// 3. PUT /api/amnion/v1/routing with a retired model normalizes before persisting.
+	putBody, _ := json.Marshal(map[string]any{"repo": "nim-repo", "harness": "pincher", "model": "nvidia/nemotron-ultra-253b"})
+	putReq := httptest.NewRequest(http.MethodPut, "http://127.0.0.1:8080/api/amnion/v1/routing", bytes.NewReader(putBody))
+	putReq.Header.Set(SessionTokenHeader, b.sessionToken)
+	putRec := httptest.NewRecorder()
+	b.ServeHTTP(putRec, putReq)
+	if putRec.Code != http.StatusOK {
+		t.Fatalf("PUT routing status=%d body=%s", putRec.Code, putRec.Body.String())
+	}
+	var putSnap RoutingSnapshot
+	if err := json.Unmarshal(putRec.Body.Bytes(), &putSnap); err != nil {
+		t.Fatal(err)
+	}
+	if putSnap.Effective.Model != "latest" {
+		t.Fatalf("PUT retired model expected latest, got %q", putSnap.Effective.Model)
+	}
+
+	// 3b. Explicit retired dead NIM model on POST /api/amnion/v1/dispatch also normalizes to "latest".
+	dispBody, _ := json.Marshal(map[string]any{
+		"repo":    "nim-repo",
+		"prompt":  "Audit module dependencies",
+		"harness": "pincher",
+		"model":   "qwen/qwen3-coder-480b",
+	})
+	dispReq := httptest.NewRequest(http.MethodPost, "http://127.0.0.1:8080/api/amnion/v1/dispatch", bytes.NewReader(dispBody))
+	dispReq.Header.Set(SessionTokenHeader, b.sessionToken)
+	dispRec := httptest.NewRecorder()
+	b.ServeHTTP(dispRec, dispReq)
+	if dispRec.Code != http.StatusAccepted {
+		t.Fatalf("POST dispatch retired model status=%d body=%s", dispRec.Code, dispRec.Body.String())
+	}
+	var dispSnap struct {
+		Envelope OrchestrationEnvelope `json:"envelope"`
+	}
+	if err := json.Unmarshal(dispRec.Body.Bytes(), &dispSnap); err != nil {
+		t.Fatal(err)
+	}
+	if dispSnap.Envelope.EffectiveRoute.Model != "latest" {
+		t.Fatalf("POST dispatch explicit retired model expected latest, got %q", dispSnap.Envelope.EffectiveRoute.Model)
+	}
+
+	// 4. When live Pincher reports a configured active provider model, retired override falls back to it.
+	const bearer = "test-live-pincher-token-0123456789abcdef"
+	liveModel := "nvidia/nemotron-3-ultra-550b-a55b"
+	liveSrv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/v1/provider" {
+			writeJSON(w, http.StatusOK, map[string]any{
+				"configured":  true,
+				"provider":    "nvidia_nim",
+				"model":       liveModel,
+				"has_api_key": true,
+			})
+			return
+		}
+		http.NotFound(w, r)
+	}))
+	defer liveSrv.Close()
+
+	b.mu.Lock()
+	b.child = &childRuntime{
+		baseURL:     liveSrv.URL,
+		bearerToken: bearer,
+		done:        make(chan struct{}),
+	}
+	b.mu.Unlock()
+
+	rawDead, _ := json.Marshal(map[string]LocalRouteOverride{
+		"nim-repo": {Harness: "pincher", Model: "deepseek-ai/deepseek-r1"},
+	})
+	if err := os.WriteFile(overridePath, rawDead, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	snapLive := b.resolveRoutingSnapshot("nim-repo", repoDir)
+	if snapLive.Effective.Model != liveModel {
+		t.Fatalf("expected retired override to normalize to live configured provider model %q, got %q", liveModel, snapLive.Effective.Model)
+	}
+
+	// 5. If the live provider itself reports a retired model, still fall back to "latest".
+	liveModel = "meta/llama-3.3-70b-instruct"
+	snapDeadProvider := b.resolveRoutingSnapshot("nim-repo", repoDir)
+	if snapDeadProvider.Effective.Model != "latest" {
+		t.Fatalf("expected retired live provider model to normalize to latest, got %q", snapDeadProvider.Effective.Model)
+	}
+
+	// Prevent Bridge.Close from calling stopChild on nil cmd.
+	b.mu.Lock()
+	b.child = nil
+	b.mu.Unlock()
+}
+
+func TestForwardEnvelopeToPincherPersistsErrorsAndRedactsSecrets(t *testing.T) {
+	tmp := t.TempDir()
+	repoDir := filepath.Join(tmp, "err-repo")
+	if err := os.MkdirAll(filepath.Join(repoDir, ".decapod"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	overridePath := filepath.Join(tmp, "overrides.json")
+	mgr := makeTestBundledManagerForRouting(t, false)
+	resolver := staticTestResolver{roots: map[string]string{"err-repo": repoDir}}
+
+	var nextStatus int
+	var nextPayload map[string]any
+	mockPincher := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/v1/intents" {
+			writeJSON(w, nextStatus, nextPayload)
+			return
+		}
+		http.NotFound(w, r)
+	}))
+	defer mockPincher.Close()
+
+	dispatchAndWait := func(t *testing.T, prompt string, status int, payload map[string]any) (StashedIntent, StashedIntent) {
+		t.Helper()
+		nextStatus = status
+		nextPayload = payload
+
+		b, err := New(Options{
+			BundleManager:       mgr,
+			RepoResolver:        resolver,
+			RoutingOverridePath: overridePath,
+			RequestTimeout:      5 * time.Second,
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		b.mu.Lock()
+		b.child = &childRuntime{
+			baseURL:     mockPincher.URL,
+			bearerToken: "test-pincher-token-0123456789abcdef0123456789abcdef",
+			done:        make(chan struct{}),
+		}
+		b.mu.Unlock()
+		defer func() {
+			b.mu.Lock()
+			b.child = nil
+			b.mu.Unlock()
+			_ = b.Close()
+		}()
+
+		body, _ := json.Marshal(map[string]any{
+			"repo":   "err-repo",
+			"prompt": prompt,
+			"source": "text",
+		})
+		req := httptest.NewRequest(http.MethodPost, "http://127.0.0.1:8080/api/amnion/v1/dispatch", bytes.NewReader(body))
+		req.Header.Set(SessionTokenHeader, b.sessionToken)
+		rec := httptest.NewRecorder()
+		b.ServeHTTP(rec, req)
+		if rec.Code != http.StatusAccepted {
+			t.Fatalf("dispatch status=%d body=%s", rec.Code, rec.Body.String())
+		}
+		var dispResp struct {
+			Intent StashedIntent `json:"intent"`
+		}
+		if err := json.Unmarshal(rec.Body.Bytes(), &dispResp); err != nil {
+			t.Fatal(err)
+		}
+		intentID := dispResp.Intent.ID
+
+		// Poll until async forwardEnvelopeToPincher completes and transitions out of "submitted".
+		deadline := time.Now().Add(3 * time.Second)
+		var memItem StashedIntent
+		for time.Now().Before(deadline) {
+			for _, it := range b.stashed.list("err-repo") {
+				if it.ID == intentID && it.State != "submitted" {
+					memItem = it
+					break
+				}
+			}
+			if memItem.ID != "" {
+				break
+			}
+			time.Sleep(15 * time.Millisecond)
+		}
+		if memItem.ID == "" {
+			t.Fatalf("intent %s remained stuck in submitted state", intentID)
+		}
+
+		// Hydrate from a brand-new Bridge reading SQLite to prove durable persistence (never stuck in SQLite).
+		bFresh, err := New(Options{
+			RepoResolver:        resolver,
+			RoutingOverridePath: overridePath,
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer bFresh.Close()
+
+		var persistedItem StashedIntent
+		for _, it := range bFresh.loadPersistedAmnionSessions(repoDir, "err-repo", 32) {
+			if it.ID == intentID {
+				persistedItem = it
+				break
+			}
+		}
+		if persistedItem.ID == "" {
+			t.Fatalf("intent %s missing from persisted SQLite amnion_sessions", intentID)
+		}
+		return memItem, persistedItem
+	}
+
+	// Case 1: HTTP 500 with error/message containing secret API key + Bearer token.
+	mem500, db500 := dispatchAndWait(t, "trigger 500", http.StatusInternalServerError, map[string]any{
+		"error":   "provider_error",
+		"message": "NIM upstream 404 for key nvapi-SECRETKEY999999999 with Bearer tok_secret_abc123",
+	})
+	for label, it := range map[string]StashedIntent{"memory": mem500, "sqlite": db500} {
+		if it.State != "failed" {
+			t.Fatalf("%s 500 state = %q, want failed", label, it.State)
+		}
+		if !strings.HasPrefix(it.Summary, "Dispatch failed (500): ") || !strings.Contains(it.Summary, "NIM upstream 404") {
+			t.Fatalf("%s 500 summary missing extracted reason: %q", label, it.Summary)
+		}
+		if strings.Contains(it.Summary, "nvapi-SECRETKEY999999999") || strings.Contains(it.Summary, "tok_secret_abc123") {
+			t.Fatalf("%s 500 summary leaked secret: %q", label, it.Summary)
+		}
+		if !strings.Contains(it.Summary, "[REDACTED]") {
+			t.Fatalf("%s 500 summary expected [REDACTED] marker: %q", label, it.Summary)
+		}
+	}
+
+	// Case 2: HTTP 422 with only parsed["error"] field (no "message").
+	mem422, db422 := dispatchAndWait(t, "trigger 422", http.StatusUnprocessableEntity, map[string]any{
+		"error": "model_not_available",
+	})
+	for label, it := range map[string]StashedIntent{"memory": mem422, "sqlite": db422} {
+		if it.State != "failed" || it.Summary != "Dispatch failed (422): model_not_available" {
+			t.Fatalf("%s 422 unexpected state=%q summary=%q", label, it.State, it.Summary)
+		}
+	}
+
+	// Case 3: HTTP 401 auth challenge must persist question/auth_action/redacted summary to SQLite!
+	mem401, db401 := dispatchAndWait(t, "trigger 401", http.StatusUnauthorized, map[string]any{
+		"provider": "nvidia_nim",
+		"message":  "Invalid key sk-ant-secretvalue1234567890",
+	})
+	for label, it := range map[string]StashedIntent{"memory": mem401, "sqlite": db401} {
+		if it.State != "question" || it.AuthAction != "api_key" || it.AuthProvider != "nvidia_nim" {
+			t.Fatalf("%s 401 unexpected item: %+v", label, it)
+		}
+		if !strings.HasPrefix(it.Summary, "Auth required") {
+			t.Fatalf("%s 401 summary = %q, want Auth required prefix", label, it.Summary)
+		}
+		if strings.Contains(it.Summary, "sk-ant-secretvalue1234567890") {
+			t.Fatalf("%s 401 summary leaked secret: %q", label, it.Summary)
+		}
+	}
+
+	// Case 4: HTTP 403 governance denial without login_url/provider persists blocked/denied + redacts secrets.
+	mem403, db403 := dispatchAndWait(t, "trigger 403", http.StatusForbidden, map[string]any{
+		"error":   "policy_denied",
+		"message": "Denied request api_key=nvapi-FORBIDDENKEY12345",
+	})
+	for label, it := range map[string]StashedIntent{"memory": mem403, "sqlite": db403} {
+		if it.State != "blocked" {
+			t.Fatalf("%s 403 state = %q, want blocked", label, it.State)
+		}
+		if strings.Contains(it.Summary, "nvapi-FORBIDDENKEY12345") {
+			t.Fatalf("%s 403 summary leaked secret: %q", label, it.Summary)
+		}
 	}
 }

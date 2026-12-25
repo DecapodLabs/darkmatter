@@ -42,6 +42,7 @@ type ComponentSpec struct {
 	License         string `json:"license"`
 	Protocol        string `json:"protocol,omitempty"`
 	EmbeddedDecapod string `json:"embedded_decapod,omitempty"`
+	EmbeddedMemoria string `json:"embedded_memoria,omitempty"`
 }
 
 type Manifest struct {
@@ -88,6 +89,7 @@ type ComponentStatus struct {
 	License         string `json:"license,omitempty"`
 	Protocol        string `json:"protocol,omitempty"`
 	EmbeddedDecapod string `json:"embedded_decapod,omitempty"`
+	EmbeddedMemoria string `json:"embedded_memoria,omitempty"`
 	Path            string `json:"path,omitempty"`
 	Error           string `json:"error,omitempty"`
 }
@@ -428,6 +430,7 @@ func (m *Manager) Status() BundleStatus {
 			License:         spec.License,
 			Protocol:        spec.Protocol,
 			EmbeddedDecapod: spec.EmbeddedDecapod,
+			EmbeddedMemoria: spec.EmbeddedMemoria,
 		}
 		if err != nil {
 			allVerified = false
@@ -439,6 +442,7 @@ func (m *Manager) Status() BundleStatus {
 					cs.License = ms.License
 					cs.Protocol = ms.Protocol
 					cs.EmbeddedDecapod = ms.EmbeddedDecapod
+					cs.EmbeddedMemoria = ms.EmbeddedMemoria
 				}
 			}
 			cs.Available = false

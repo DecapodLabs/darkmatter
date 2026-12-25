@@ -33,18 +33,29 @@ PINCHER_COMMIT="${PINCHER_COMMIT:-f3ca0e3479a1492189364f5e26f2d8d30a8e23b0}"
 PINCHER_EMBEDDED_DECAPOD_VERSION="${PINCHER_EMBEDDED_DECAPOD_VERSION:-0.185.0}"
 AMNION_VERSION="${AMNION_VERSION:-0.4.1}"
 AMNION_COMMIT="${AMNION_COMMIT:-31fe12adf4152125f826808122aa54b341bc3aa4}"
-DECAPOD_VERSION="${DECAPOD_VERSION:-0.196.1}"
-DECAPOD_COMMIT="${DECAPOD_COMMIT:-dc146e6e68cff77e53594638b972f7365a6f1b33}"
+DECAPOD_VERSION="${DECAPOD_VERSION:-0.201.2}"
+DECAPOD_COMMIT="${DECAPOD_COMMIT:-f08c404346e0c3ca112fd5fff91ae60675886337}"
+MEMORIA_VERSION_FROM_ENV="${MEMORIA_VERSION:-}"
+DECAPOD_EMBEDDED_MEMORIA_VERSION_FROM_ENV="${DECAPOD_EMBEDDED_MEMORIA_VERSION:-}"
+MEMORIA_VERSION="${MEMORIA_VERSION:-0.2.0}"
+DECAPOD_EMBEDDED_MEMORIA_VERSION="${DECAPOD_EMBEDDED_MEMORIA_VERSION:-}"
 PINCHER_PROTOCOL="${PINCHER_PROTOCOL:-pincher.host.v1}"
+
+MEMORIA_FLAG_SET=0
+DECAPOD_EMBEDDED_MEMORIA_FLAG_SET=0
 
 BUILD_SIBLINGS=0
 KEEP_PAYLOAD=0
 CHECK_FRESHNESS_ONLY=0
+ALLOW_EMBEDDED_DECAPOD_SKEW="${ALLOW_EMBEDDED_DECAPOD_SKEW:-0}"
+CHECK_UPSTREAM_LATEST="${CHECK_UPSTREAM_LATEST:-0}"
+UPSTREAM_API_BASE="${GITHUB_API_BASE:-}"
 VERIFY_ARCHIVE_PATH=""
 VERIFY_MANIFEST_PATH=""
 EXPECTED_PINCHER_VERSION="${EXPECTED_PINCHER_VERSION:-}"
 EXPECTED_AMNION_VERSION="${EXPECTED_AMNION_VERSION:-}"
 EXPECTED_DECAPOD_VERSION="${EXPECTED_DECAPOD_VERSION:-}"
+EXPECTED_MEMORIA_VERSION="${EXPECTED_MEMORIA_VERSION:-}"
 
 usage() {
   cat <<EOF
@@ -63,13 +74,22 @@ Usage: $0 [options]
   --amnion-commit <sha>      Pinned amnion git commit
   --decapod-version <ver>    Pinned decapod version (default: ${DECAPOD_VERSION})
   --decapod-commit <sha>     Pinned decapod git commit
+  --memoria-version <ver>    Pinned memoria version shipped via Decapod (default: ${MEMORIA_VERSION})
+  --decapod-embedded-memoria-version <ver>
+                             Memoria version embedded in Decapod release (default: ${MEMORIA_VERSION})
   --check-freshness          Verify pinned runtime versions and 40-char SHAs, then exit
+  --allow-embedded-decapod-skew
+                             Opt-in local debug override allowing pincher embedded_decapod != decapod
+  --check-upstream-latest    Verify all pinned versions are not older than latest GitHub Releases
+  --upstream-api-base <url>  Optional GitHub Releases API base URL for --check-upstream-latest
   --expected-pincher-version <ver>
                              Expected pincher release version for freshness check
   --expected-amnion-version <ver>
                              Expected amnion (amnion-ai) release version for freshness check
   --expected-decapod-version <ver>
                              Expected decapod release version for freshness check
+  --expected-memoria-version <ver>
+                             Expected memoria release version for freshness check
   --build-siblings           Build pincher, amnion, and decapod from sibling ../ repos
   --macos-app <path>         Path to prebuilt Darkmatter.app bundle for darwin packaging
   --skip-macos-app-build     Skip building Darkmatter.app on darwin (requires --macos-app or non-darwin target)
@@ -97,10 +117,16 @@ while [[ $# -gt 0 ]]; do
     --amnion-commit) AMNION_COMMIT="$2"; shift 2 ;;
     --decapod-version) DECAPOD_VERSION="$2"; shift 2 ;;
     --decapod-commit) DECAPOD_COMMIT="$2"; shift 2 ;;
+    --memoria-version) MEMORIA_VERSION="$2"; MEMORIA_FLAG_SET=1; shift 2 ;;
+    --decapod-embedded-memoria-version) DECAPOD_EMBEDDED_MEMORIA_VERSION="$2"; DECAPOD_EMBEDDED_MEMORIA_FLAG_SET=1; shift 2 ;;
     --check-freshness) CHECK_FRESHNESS_ONLY=1; shift ;;
+    --allow-embedded-decapod-skew) ALLOW_EMBEDDED_DECAPOD_SKEW=1; shift ;;
+    --check-upstream-latest) CHECK_UPSTREAM_LATEST=1; shift ;;
+    --upstream-api-base) UPSTREAM_API_BASE="$2"; shift 2 ;;
     --expected-pincher-version) EXPECTED_PINCHER_VERSION="$2"; shift 2 ;;
     --expected-amnion-version) EXPECTED_AMNION_VERSION="$2"; shift 2 ;;
     --expected-decapod-version) EXPECTED_DECAPOD_VERSION="$2"; shift 2 ;;
+    --expected-memoria-version) EXPECTED_MEMORIA_VERSION="$2"; shift 2 ;;
     --build-siblings) BUILD_SIBLINGS=1; shift ;;
     --macos-app) MACOS_APP_PATH="$2"; shift 2 ;;
     --skip-macos-app-build) SKIP_MACOS_APP_BUILD=1; shift ;;
@@ -113,6 +139,15 @@ while [[ $# -gt 0 ]]; do
   esac
 done
 
+if [[ "${DECAPOD_EMBEDDED_MEMORIA_FLAG_SET}" -eq 1 && "${MEMORIA_FLAG_SET}" -eq 0 && -z "${MEMORIA_VERSION_FROM_ENV}" ]]; then
+  MEMORIA_VERSION="${DECAPOD_EMBEDDED_MEMORIA_VERSION}"
+elif [[ -n "${DECAPOD_EMBEDDED_MEMORIA_VERSION_FROM_ENV}" && "${MEMORIA_FLAG_SET}" -eq 0 && -z "${MEMORIA_VERSION_FROM_ENV}" ]]; then
+  MEMORIA_VERSION="${DECAPOD_EMBEDDED_MEMORIA_VERSION}"
+fi
+if [[ -z "${DECAPOD_EMBEDDED_MEMORIA_VERSION}" ]]; then
+  DECAPOD_EMBEDDED_MEMORIA_VERSION="${MEMORIA_VERSION}"
+fi
+
 run_freshness_check() {
   local args=(
     --pincher-version "${PINCHER_VERSION}"
@@ -122,6 +157,8 @@ run_freshness_check() {
     --amnion-commit "${AMNION_COMMIT}"
     --decapod-version "${DECAPOD_VERSION}"
     --decapod-commit "${DECAPOD_COMMIT}"
+    --memoria-version "${MEMORIA_VERSION}"
+    --decapod-embedded-memoria-version "${DECAPOD_EMBEDDED_MEMORIA_VERSION}"
   )
   if [[ -n "${EXPECTED_PINCHER_VERSION}" ]]; then
     args+=(--expected-pincher-version "${EXPECTED_PINCHER_VERSION}")
@@ -131,6 +168,18 @@ run_freshness_check() {
   fi
   if [[ -n "${EXPECTED_DECAPOD_VERSION}" ]]; then
     args+=(--expected-decapod-version "${EXPECTED_DECAPOD_VERSION}")
+  fi
+  if [[ -n "${EXPECTED_MEMORIA_VERSION}" ]]; then
+    args+=(--expected-memoria-version "${EXPECTED_MEMORIA_VERSION}")
+  fi
+  if [[ "${ALLOW_EMBEDDED_DECAPOD_SKEW}" -eq 1 ]]; then
+    args+=(--allow-embedded-decapod-skew)
+  fi
+  if [[ "${CHECK_UPSTREAM_LATEST}" -eq 1 ]]; then
+    args+=(--check-upstream-latest)
+  fi
+  if [[ -n "${UPSTREAM_API_BASE}" ]]; then
+    args+=(--upstream-api-base "${UPSTREAM_API_BASE}")
   fi
   bash "${ROOT_DIR}/scripts/check-runtime-freshness.sh" "${args[@]}"
 }
@@ -262,6 +311,15 @@ if [[ -n "${PINCHER_EMBEDDED_DECAPOD_VERSION}" ]]; then
   PINCHER_KERNEL_FIELD="$(printf ',\n      "embedded_decapod": "%s"' "${PINCHER_EMBEDDED_DECAPOD_VERSION}")"
 fi
 
+DECAPOD_MEMORIA_FIELD=""
+if [[ -n "${DECAPOD_EMBEDDED_MEMORIA_VERSION}" ]]; then
+  if [[ ! "${DECAPOD_EMBEDDED_MEMORIA_VERSION}" =~ ^[0-9]+\.[0-9]+\.[0-9]+([-+][0-9A-Za-z.+-]+)?$ ]]; then
+    echo "error: invalid Decapod embedded Memoria version" >&2
+    exit 2
+  fi
+  DECAPOD_MEMORIA_FIELD="$(printf ',\n      "embedded_memoria": "%s"' "${DECAPOD_EMBEDDED_MEMORIA_VERSION}")"
+fi
+
 if [[ "${BUILD_SIBLINGS}" -eq 1 ]]; then
   PARENT_DIR="$(cd "${ROOT_DIR}/.." && pwd)"
   for repo in decapod pincher amnion; do
@@ -343,7 +401,7 @@ cat > "${PAYLOAD_DIR}/manifest.json" <<EOF
       "version": "${DECAPOD_VERSION}",
       "commit": "${DECAPOD_COMMIT}",
       "sha256": "${DECAPOD_SHA}",
-      "license": "MIT"
+      "license": "MIT"${DECAPOD_MEMORIA_FIELD}
     }
   }
 }
@@ -478,7 +536,7 @@ fi
 printf '%s  %s\n' "${ARCHIVE_SHA}" "${ARCHIVE_NAME}" >> "${SUMS_FILE}"
 
 RELEASE_MANIFEST="${OUT_DIR}/release-manifest.json"
-python3 - "${RELEASE_MANIFEST}" "${VERSION}" "${TARGET_OS}" "${TARGET_ARCH}" "${BUILT_AT}" "${ARCHIVE_NAME}" "${ARCHIVE_SHA}" "${ARCHIVE_PATH}" "${INCLUDE_MACOS_APP}" "${PINCHER_VERSION}" "${PINCHER_COMMIT}" "${PINCHER_SHA}" "${PINCHER_PROTOCOL}" "${PINCHER_EMBEDDED_DECAPOD_VERSION}" "${AMNION_VERSION}" "${AMNION_COMMIT}" "${AMNION_SHA}" "${DECAPOD_VERSION}" "${DECAPOD_COMMIT}" "${DECAPOD_SHA}" <<'PY'
+python3 - "${RELEASE_MANIFEST}" "${VERSION}" "${TARGET_OS}" "${TARGET_ARCH}" "${BUILT_AT}" "${ARCHIVE_NAME}" "${ARCHIVE_SHA}" "${ARCHIVE_PATH}" "${INCLUDE_MACOS_APP}" "${PINCHER_VERSION}" "${PINCHER_COMMIT}" "${PINCHER_SHA}" "${PINCHER_PROTOCOL}" "${PINCHER_EMBEDDED_DECAPOD_VERSION}" "${AMNION_VERSION}" "${AMNION_COMMIT}" "${AMNION_SHA}" "${DECAPOD_VERSION}" "${DECAPOD_COMMIT}" "${DECAPOD_SHA}" "${DECAPOD_EMBEDDED_MEMORIA_VERSION}" <<'PY'
 import hashlib
 import json
 import sys
@@ -490,8 +548,8 @@ from pathlib import Path
     archive_name, archive_sha, archive_path, include_app,
     pincher_ver, pincher_commit, pincher_sha, pincher_proto, pincher_decapod,
     amnion_ver, amnion_commit, amnion_sha,
-    decapod_ver, decapod_commit, decapod_sha,
-) = sys.argv[1:21]
+    decapod_ver, decapod_commit, decapod_sha, decapod_memoria,
+) = sys.argv[1:22]
 
 with tarfile.open(archive_path, "r:gz") as tf:
     members = sorted(m.name for m in tf.getmembers())
@@ -549,6 +607,7 @@ doc = {
             "version": decapod_ver,
             "commit": decapod_commit,
             "sha256": decapod_sha,
+            "embedded_memoria": decapod_memoria,
         },
     },
 }

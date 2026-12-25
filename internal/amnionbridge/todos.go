@@ -50,10 +50,10 @@ var (
 		"all":         true,
 	}
 
-	cliSecretKVRe     = regexp.MustCompile(`(?i)\b(?:access_token|refresh_token|id_token|api_key|apikey|token|secret|password|authorization)\s*[:=]\s*["']?[^\s"',;}{]+["']?`)
-	cliBearerRe       = regexp.MustCompile(`(?i)\bbearer\s+[^\s"',;}{]+`)
-	cliJWTRe          = regexp.MustCompile(`\beyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\b`)
-	cliPrefixedKeyRe  = regexp.MustCompile(`\b(?:sk-|ghp_|gho_|ghu_|ghs_|github_pat_|sb_secret_|sbp_|dcp_)[A-Za-z0-9._-]{8,}\b`)
+	cliSecretKVRe    = regexp.MustCompile(`(?i)\b(?:access_token|refresh_token|id_token|api_key|apikey|x-api-key|x-amnion-token|token|secret|password|authorization)\s*[:=]\s*["']?[^\s"',;}{]+["']?`)
+	cliBearerRe      = regexp.MustCompile(`(?i)\bbearer\s+[^\s"',;}{]+`)
+	cliJWTRe         = regexp.MustCompile(`\beyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\b`)
+	cliPrefixedKeyRe = regexp.MustCompile(`\b(?:nvapi-|sk-|ghp_|gho_|ghu_|ghs_|github_pat_|sb_secret_|sbp_|dcp_|AIza)[A-Za-z0-9._-]{8,}\b`)
 )
 
 type BackendMetadata struct {
