@@ -99,6 +99,17 @@
         "web/morphogenesis/workspace_craftsman_ux.test.mjs",
         "web/morphogenesis/workstation_perf.test.mjs"
       ]
+    },
+    {
+      "id": "cp-reconcile-spec-reviews-160",
+      "summary": "Bind post-merge living spec reviews against origin/main (a92bc95, #160) for Celestial Atelier UI (#159)",
+      "input_digest": "sha256:dd4c261b9d1ea8b673489d801b74a8e68c7a484447dc3c9476e41b28263d5048",
+      "proof_refs": [
+        "web/darkmatter-ui.test.mjs",
+        "web/morphogenesis/shared_release_conformance.test.mjs",
+        "web/morphogenesis/workspace_craftsman_ux.test.mjs",
+        "web/morphogenesis/workstation_perf.test.mjs"
+      ]
     }
   ],
   "intents": {
@@ -142,33 +153,33 @@
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/ARCHITECTURE.md",
-          "reason": "Reconciled origin/main (a92bc95, #160) with Celestial Atelier UI (#159), preserving 100% of #160 resource/visibility/PGID architecture alongside #159 shared material tokens, Amnion companion, mobile HUD layering, and CLI formatting.",
+          "reason": "Bound post-merge ARCHITECTURE.md review to exact reconciled diff against origin/main (a92bc95, #160), preserving both #160 and #159 architecture.",
           "reviewed_code_fingerprint": "1b1c7cffb965e4292bb04dd59bac1ae1d388ec8d55d6a938220c524a4d81575e",
-          "reviewed_diff_fingerprint": "f762d8dcd573d3139ee35e3e609fdef2a055d56621d29530125f47b748783f1f",
+          "reviewed_diff_fingerprint": "8f5560bf13d26ef4fd4cd5080d61275bae3b849924ddba6c99d295bf0e008b23",
           "spec_material_hash": "a6ee9b158d0589716156967738679dc83c157d9a2a7e33aef8032cb475de0799"
         },
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/INTERFACES.md",
-          "reason": "Reconciled origin/main (a92bc95, #160) with Celestial Atelier UI (#159), preserving 100% of #160 resource telemetry/reclaim/visibility contracts alongside #159 WCAG AA tokens, Amnion/mobile DOM hooks, and CLI startup contract.",
+          "reason": "Bound post-merge INTERFACES.md review to exact reconciled diff against origin/main (a92bc95, #160), preserving both #160 and #159 interface contracts.",
           "reviewed_code_fingerprint": "1b1c7cffb965e4292bb04dd59bac1ae1d388ec8d55d6a938220c524a4d81575e",
-          "reviewed_diff_fingerprint": "f762d8dcd573d3139ee35e3e609fdef2a055d56621d29530125f47b748783f1f",
+          "reviewed_diff_fingerprint": "8f5560bf13d26ef4fd4cd5080d61275bae3b849924ddba6c99d295bf0e008b23",
           "spec_material_hash": "bdae76640552310322edf55447ec6a6c6baa05d71ce8a1540e2ea1c7d85ff100"
         },
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/OPERATIONS.md",
-          "reason": "Preserved #160 operational resource telemetry and PGID teardown prose from origin/main (a92bc95) and refreshed codebase attestation; #159 preserves CLI stdout/stderr operational contracts.",
+          "reason": "Bound post-merge OPERATIONS.md review to exact reconciled diff against origin/main (a92bc95, #160), preserving #160 operational telemetry and #159 CLI contracts.",
           "reviewed_code_fingerprint": "1b1c7cffb965e4292bb04dd59bac1ae1d388ec8d55d6a938220c524a4d81575e",
-          "reviewed_diff_fingerprint": "f762d8dcd573d3139ee35e3e609fdef2a055d56621d29530125f47b748783f1f",
+          "reviewed_diff_fingerprint": "8f5560bf13d26ef4fd4cd5080d61275bae3b849924ddba6c99d295bf0e008b23",
           "spec_material_hash": "5ea4fd9b8ac9859436811c4f897ac0cb40d86a57b036a1ab0f9843556dd191ea"
         },
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/SECURITY.md",
-          "reason": "Preserved #160 PGID confinement and non-secret telemetry security prose from origin/main (a92bc95), refreshed codebase attestation, and confirmed 17/17 SHARED_FRONTEND_ALLOWLIST pass auditSharedFrontendFile with zero localStorage.",
+          "reason": "Bound post-merge SECURITY.md review to exact reconciled diff against origin/main (a92bc95, #160), preserving #160 PGID confinement and 17/17 shared-frontend conformance.",
           "reviewed_code_fingerprint": "1b1c7cffb965e4292bb04dd59bac1ae1d388ec8d55d6a938220c524a4d81575e",
-          "reviewed_diff_fingerprint": "f762d8dcd573d3139ee35e3e609fdef2a055d56621d29530125f47b748783f1f",
+          "reviewed_diff_fingerprint": "8f5560bf13d26ef4fd4cd5080d61275bae3b849924ddba6c99d295bf0e008b23",
           "spec_material_hash": "70dc4662845aac9f3a76450748fd834be735952a168670a98bd9cc05c9e3d909"
         }
       ],
@@ -180,7 +191,7 @@
       ],
       "unknowns": [],
       "unresolved_contradictions": [],
-      "updated_at": "1798234335Z"
+      "updated_at": "1798234423Z"
     },
     "trajectory": {
       "active_boundaries": [
