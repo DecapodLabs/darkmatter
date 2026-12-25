@@ -59,50 +59,62 @@
     }
   },
   "change": {
-    "id": "change_01MAPCHNX70JRD2Y2BWQ5VEH88",
+    "id": "change_01MAP9ZV4XA2Z3TD58WT8CTHEQ",
     "base_commit": "5bb1527f414b3707cf8eb3574dbc86d5b77934a6",
     "target_base": "origin/main"
   },
   "claims": {
-    "daily-driver-qual-128": {
-      "statement": "Repeatable boot-to-work daily-driver qualification (#128 reconciled with #130, #112, #98) verifies offline CLI/TUI invariance, loopback boot and diff/briefing drill-down, keyboard palette/splits/PTY/isolated-browser workflows, snake_case Pincher + Amnion cross-harness opt-in with unknown cost and dm-ref:v1:... redacted references, canonical Darkmatter Pro purchase_contract=darkmatter_pro&source=desktop handoff with zero live payments, air-gap/expired/revoked-scope fail-closed denial and recovery, restart continuity reconciliation, bounded SIGTERM PTY PGID and socket cleanup, and truthful docs separating automated proof from human daily-use evaluation.",
-      "falsifier": "Fails if TestCrossHarnessLocalPincherSnakeCaseJSONAndUnknownCostRedaction, TestDailyDriverBootToWorkQualification128, web/darkmatter-ui.test.mjs, tests/engineering/daily-driver-qualify.test.mjs, daily-driver-qualify.mjs, or decapod validate fails, or if any child PTY PGID / listening socket / secret / host path leaks.",
+    "craftsman-deep-audit-ux": {
+      "statement": "Light Mode mineral inks and Source syntax tokens clear WCAG AA (>=4.5:1) on Gallery Alabaster and focused/tinted surfaces; Compare split-view lens bars and local sharing banners never overlap micro-headers or sibling panes; Source branch select and desktop Inspector never clip or overlap; Command Palette hides the floating mode pill; mobile 390x844 views enforce zero horizontal overflow, zero multi-pane top-bar/micro-header collision, and >=44px touch targets; and all 17 SHARED_FRONTEND_ALLOWLIST files pass auditSharedFrontendFile() with zero localStorage.",
+      "falsifier": "Fails if any test in web/morphogenesis/workspace_craftsman_ux.test.mjs, web/morphogenesis/workspace_host_parity.test.mjs, web/assurance-projection-134.test.mjs, web/darkmatter-ui.test.mjs, or go test ./... fails, or if live Chrome CDP desktop/mobile audits detect WCAG AA contrast <4.5:1, overflowX > 0, element overlaps, sub-44px mobile controls, or console/page errors.",
       "status": "supported",
       "proof_refs": [
-        "cmd/darkmatter/daily_driver_qual_128_test.go",
-        "docs/qualification/daily-driver-128.json",
-        "internal/server/cross_harness_handlers_test.go",
-        "tests/engineering/daily-driver-qualify.mjs",
-        "web/darkmatter-ui.test.mjs"
+        "web/assurance-projection-134.test.mjs",
+        "web/darkmatter-ui.test.mjs",
+        "web/morphogenesis/workspace_craftsman_ux.test.mjs",
+        "web/morphogenesis/workspace_host_parity.test.mjs"
       ]
     }
   },
   "checkpoints": [
     {
-      "id": "cp-daily-driver-128-1",
-      "summary": "Qualify boot-to-work daily-driver journey (#128) reconciled with #130 snake_case Pincher observation decoding fix, #112 packaging provenance checks, and #98 truthful docs",
-      "input_digest": "sha256:e22c908c600208dc42d32c5eff117a1a440a23f2ae4e800da9c51e7d41d7ea7d",
+      "id": "cp-craftsman-deep-audit",
+      "summary": "Deep craftsman UI/UX polish across Light Mode WCAG AA tokens/badges, Compare split-view geometry, Source toolbar & Inspector width, Command Palette restraint, and Mobile 390x844 touch ergonomics with regression tests and living specs",
+      "input_digest": "sha256:f62fd0a30d3763ab1e4c7f141a7cff4d98b623b250e7080bf3d35148b6a9fff5",
       "proof_refs": [
-        "cmd/darkmatter/daily_driver_qual_128_test.go",
-        "docs/qualification/daily-driver-128.json",
-        "internal/server/cross_harness_handlers_test.go",
-        "tests/engineering/daily-driver-qualify.mjs",
-        "web/darkmatter-ui.test.mjs"
+        "web/darkmatter-ui.test.mjs",
+        "web/morphogenesis/workspace_craftsman_ux.test.mjs"
       ]
     },
     {
-      "id": "cp-daily-driver-128-2",
-      "summary": "Construct synthetic GitHub-token test canaries dynamically to satisfy Decapod sealed-snapshot credential gate while preserving full secret-redaction coverage",
-      "input_digest": "sha256:1d7bf136d52324a270b5dcd4f9b6d5f63a07a06e00bc696a9de99c93982bdefe",
+      "id": "cp-craftsman-spec-reviews",
+      "summary": "Record explicit living-spec reviews for Deep Craftsman UI/UX audit before full validation",
+      "input_digest": "sha256:81546ea6f2b705cc3dccd70a07714641ef306e094425acdf3b513d6039e61740",
       "proof_refs": [
-        "cmd/darkmatter/daily_driver_qual_128_test.go",
-        "internal/server/cross_harness_handlers_test.go",
-        "web/darkmatter-ui.test.mjs"
+        "web/morphogenesis/workspace_craftsman_ux.test.mjs"
+      ]
+    },
+    {
+      "id": "cp-reconcile-main-158",
+      "summary": "Reconcile origin/main (1fb7f1ec, #158) into deep craftsman UX audit (#157), preserving 100% of #158 and #157 source, tests, and living specs",
+      "input_digest": "sha256:f06eacea98a673db8a368a01564ac5a3d15fac294c1588a2818e895f48b43a96",
+      "proof_refs": [
+        "web/darkmatter-ui.test.mjs",
+        "web/morphogenesis/workspace_craftsman_ux.test.mjs"
+      ]
+    },
+    {
+      "id": "cp-reconcile-spec-reviews-158",
+      "summary": "Bind post-merge living-spec reviews to exact diff against origin/main (1fb7f1ec)",
+      "input_digest": "sha256:898dc63b4d181d1d3869e3fdc59b48a7da0491ef804c2e638694d200fb7120b1",
+      "proof_refs": [
+        "web/darkmatter-ui.test.mjs",
+        "web/morphogenesis/workspace_craftsman_ux.test.mjs"
       ]
     }
   ],
   "intents": {
-    "intent:change_01MAPCHNX70JRD2Y2BWQ5VEH88": {
+    "intent:change_01MAP9ZV4XA2Z3TD58WT8CTHEQ": {
       "acceptance_criteria": [],
       "assumptions": [],
       "boundaries": [
@@ -112,14 +124,14 @@
         "root"
       ],
       "created_sequence": 1,
-      "id": "intent:change_01MAPCHNX70JRD2Y2BWQ5VEH88",
+      "id": "intent:change_01MAP9ZV4XA2Z3TD58WT8CTHEQ",
       "instruction_origin": {
         "source_ref": "caller:unverified"
       },
       "out_of_scope": [],
       "proof_requirements": [],
-      "raw_intent": "Qualify boot-to-work daily-driver journey (#128) reconciled with #130, #112, and #98 docs",
-      "refined_intent": "Qualify boot-to-work daily-driver journey (#128) reconciled with #130, #112, and #98 docs",
+      "raw_intent": "Deep craftsman UI/UX audit and polish across Light Mode, Spacetime, Metrics, Custody, Perspectives, and Command Palette",
+      "refined_intent": "Deep craftsman UI/UX audit and polish across Light Mode, Spacetime, Metrics, Custody, Perspectives, and Command Palette",
       "status": "refined",
       "updated_sequence": 3
     }
@@ -132,7 +144,7 @@
       },
       "deferred_questions": [],
       "human_questions": [],
-      "intent": "Qualify boot-to-work daily-driver journey (#128) reconciled with #130, #112, and #98 docs",
+      "intent": "Deep craftsman UI/UX audit and polish across Light Mode, Spacetime, Metrics, Custody, Perspectives, and Command Palette",
       "phases": [],
       "proof_hooks": [
         "decapod validate"
@@ -142,70 +154,70 @@
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/ARCHITECTURE.md",
-          "reason": "Rebound review after dynamically constructing synthetic token canaries in #128/#130 test files so zero credential-like literals exist on disk.",
-          "reviewed_code_fingerprint": "9f4234c139f34806b4694ca853c2c98c884cdb5438b883604018cfd4d7210028",
-          "reviewed_diff_fingerprint": "df72c834e0469ccf1abfce61044c8433634af52fc5af72634b903c658b96f408",
-          "spec_material_hash": "696d602d1003fd0564f390d7fd2a1941d78bd387524499750341f713edaa7f78"
+          "reason": "Verified reconciled ARCHITECTURE.md against merged origin/main (1fb7f1ec) diff fingerprint.",
+          "reviewed_code_fingerprint": "ecad7b5fbf5efe2b7f0ed9fc1ae595ec4408ea99c429bda81db369782271b537",
+          "reviewed_diff_fingerprint": "4a27a139cf1ecd8ab36e67c7c69e3a04eb2d8817b93e853f320035229a1e5b11",
+          "spec_material_hash": "494ae6a50241bdae0ea507dc7f2ebb4c25c668f22a88fd06a3b81923c36cc23b"
         },
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/INTERFACES.md",
-          "reason": "Rebound review after dynamically constructing synthetic token canaries in #128/#130 test files so zero credential-like literals exist on disk.",
-          "reviewed_code_fingerprint": "9f4234c139f34806b4694ca853c2c98c884cdb5438b883604018cfd4d7210028",
-          "reviewed_diff_fingerprint": "df72c834e0469ccf1abfce61044c8433634af52fc5af72634b903c658b96f408",
-          "spec_material_hash": "a13840a6c156ac6d8b97b2a2b9ff658c8749ae7d31fca1208f539b498e9a3048"
+          "reason": "Verified reconciled INTERFACES.md against merged origin/main (1fb7f1ec) diff fingerprint.",
+          "reviewed_code_fingerprint": "ecad7b5fbf5efe2b7f0ed9fc1ae595ec4408ea99c429bda81db369782271b537",
+          "reviewed_diff_fingerprint": "4a27a139cf1ecd8ab36e67c7c69e3a04eb2d8817b93e853f320035229a1e5b11",
+          "spec_material_hash": "87fd625cb747889880255a6f5b908fdf5f067ad05a029aba55774580ee2a2ddc"
         },
         {
-          "disposition": "updated",
+          "disposition": "unchanged_with_reason",
           "path": ".decapod/managed/specs/OPERATIONS.md",
-          "reason": "Rebound review after dynamically constructing synthetic token canaries in #128/#130 test files so zero credential-like literals exist on disk.",
-          "reviewed_code_fingerprint": "9f4234c139f34806b4694ca853c2c98c884cdb5438b883604018cfd4d7210028",
-          "reviewed_diff_fingerprint": "df72c834e0469ccf1abfce61044c8433634af52fc5af72634b903c658b96f408",
+          "reason": "Verified OPERATIONS.md matches origin/main (#158) unchanged after merge.",
+          "reviewed_code_fingerprint": "ecad7b5fbf5efe2b7f0ed9fc1ae595ec4408ea99c429bda81db369782271b537",
+          "reviewed_diff_fingerprint": "4a27a139cf1ecd8ab36e67c7c69e3a04eb2d8817b93e853f320035229a1e5b11",
           "spec_material_hash": "24eac2aa47721b40b8c1d36a62d1923195a3ea1928d6c3cdda7990496a680037"
         },
         {
           "disposition": "unchanged_with_reason",
           "path": ".decapod/managed/specs/SECURITY.md",
-          "reason": "No security boundary changes; dynamic synthetic token canaries remove literal credential-shaped strings from test source while preserving full ZeroSecretGate and scrubber verification.",
-          "reviewed_code_fingerprint": "9f4234c139f34806b4694ca853c2c98c884cdb5438b883604018cfd4d7210028",
-          "reviewed_diff_fingerprint": "df72c834e0469ccf1abfce61044c8433634af52fc5af72634b903c658b96f408",
+          "reason": "Verified SECURITY.md matches origin/main (#158) unchanged after merge; 17/17 SHARED_FRONTEND_ALLOWLIST pass auditSharedFrontendFile().",
+          "reviewed_code_fingerprint": "ecad7b5fbf5efe2b7f0ed9fc1ae595ec4408ea99c429bda81db369782271b537",
+          "reviewed_diff_fingerprint": "4a27a139cf1ecd8ab36e67c7c69e3a04eb2d8817b93e853f320035229a1e5b11",
           "spec_material_hash": "0de5d3a039483da746f05d41caa7f4e56d644f26496be3114a907c7047073f12"
         }
       ],
       "state": "APPROVED",
       "stop_conditions": [],
-      "title": "Qualify boot-to-work daily-driver journey (#128) reconciled with #130, #112, and #98 docs",
+      "title": "Deep craftsman UI/UX audit and polish across Light Mode, Spacetime, Metrics, Custody, Perspectives, and Command Palette",
       "todo_ids": [
-        "docs_01mapc9jdgwn4x0c"
+        "test_01map9y5xqey3jnp"
       ],
       "unknowns": [],
       "unresolved_contradictions": [],
-      "updated_at": "1798196885Z"
+      "updated_at": "1798200088Z"
     },
     "trajectory": {
       "active_boundaries": [
         "Current claimed task and isolated work branch"
       ],
-      "artifact_hash": "sha256:adc35b66cf3d66d7a9c72e767f76d6aec86d04392b31ca2190314ef5d570778d",
+      "artifact_hash": "sha256:da5becd86ca52b25311941de6cc86e85dd3b4916a4fb620aba52a508b9bbc98f",
       "checks": [
         {
-          "name": "cross-harness-snakecase",
+          "name": "assurance_134_tests",
           "status": "passed"
         },
         {
-          "name": "daily-driver-go-e2e",
+          "name": "chrome_cdp_before_after_audit",
           "status": "passed"
         },
         {
-          "name": "daily-driver-qualify-candidate",
+          "name": "craftsman_ux_tests",
           "status": "passed"
         },
         {
-          "name": "daily-driver-qualify-installed-v5.3.0-audited",
+          "name": "darkmatter_ui_tests",
           "status": "passed"
         },
         {
-          "name": "ui-test-445",
+          "name": "host_parity_tests",
           "status": "passed"
         }
       ],
@@ -214,132 +226,95 @@
         "events": [
           {
             "event_id": "event:2",
-            "intent_id": "intent:change_01MAPCHNX70JRD2Y2BWQ5VEH88",
+            "intent_id": "intent:change_01MAP9ZV4XA2Z3TD58WT8CTHEQ",
             "kind": "created",
             "sequence": 2
           },
           {
             "event_id": "event:3",
-            "intent_id": "intent:change_01MAPCHNX70JRD2Y2BWQ5VEH88",
+            "intent_id": "intent:change_01MAP9ZV4XA2Z3TD58WT8CTHEQ",
             "kind": "refined",
             "sequence": 3
           },
           {
-            "detail": "trajectory:branch_01MAPCHP6BE2MFWF7CT55J3W8P",
+            "detail": "trajectory:branch_01MAP9ZV9K064NC5SEJTG3HMF2",
             "event_id": "event:4",
-            "intent_id": "intent:change_01MAPCHNX70JRD2Y2BWQ5VEH88",
+            "intent_id": "intent:change_01MAP9ZV4XA2Z3TD58WT8CTHEQ",
             "kind": "trajectory_step_recorded",
             "sequence": 4
-          },
-          {
-            "detail": "trajectory:branch_01MAPCHP6BE2MFWF7CT55J3W8P",
-            "event_id": "event:5",
-            "intent_id": "intent:change_01MAPCHNX70JRD2Y2BWQ5VEH88",
-            "kind": "trajectory_step_recorded",
-            "sequence": 5
           }
         ],
         "knowledge_candidates": [],
-        "next_sequence": 5,
+        "next_sequence": 4,
         "schema_version": "1.1.0",
         "trajectories": {
-          "branch_01MAPCHP6BE2MFWF7CT55J3W8P": {
+          "branch_01MAP9ZV9K064NC5SEJTG3HMF2": {
             "evidence_only": true,
-            "id": "branch_01MAPCHP6BE2MFWF7CT55J3W8P",
-            "intent_id": "intent:change_01MAPCHNX70JRD2Y2BWQ5VEH88",
+            "id": "branch_01MAP9ZV9K064NC5SEJTG3HMF2",
+            "intent_id": "intent:change_01MAP9ZV4XA2Z3TD58WT8CTHEQ",
             "steps": [
               {
-                "action": "implementation",
+                "action": "verification",
+                "command": "node --test web/morphogenesis/workspace_craftsman_ux.test.mjs",
                 "custody_event_id": "event:4",
                 "observations": [
-                  "internal/server/cross_harness_handlers.go",
-                  "internal/server/workstation_handlers.go",
-                  "internal/server/cloud_connect.go",
-                  "internal/server/remote_view.go",
-                  "internal/terminal/session.go",
-                  "internal/workstation/journal.go",
-                  "cmd/darkmatter/main.go",
-                  "tests/engineering/spatial-qualification.mjs",
-                  "scripts/workstation-e2e-qualify.mjs",
-                  "scripts/build-release.sh",
-                  "desktop/macos/DarkmatterApp.swift",
-                  "internal/server/cross_harness_handlers.go",
-                  "internal/server/cross_harness_handlers_test.go",
-                  "cmd/darkmatter/daily_driver_qual_128_test.go",
-                  "web/darkmatter-ui.test.mjs",
-                  "tests/engineering/daily-driver-qualify.mjs",
-                  "tests/engineering/daily-driver-qualify.test.mjs",
-                  "docs/getting-started.md",
-                  "docs/views-and-navigation.md",
-                  "docs/cli-and-troubleshooting.md",
-                  "Identified and fixed root-cause JSON struct-tag defect in CrossHarnessRawSession/CrossHarnessRawSpan where snake_case pincher-observations.json multi-word fields were silently dropped; added integrated Go, UI, and standalone #128/#130 qualification suites and truthful docs."
+                  "web/morphogenesis/workspace.css",
+                  "web/morphogenesis/workspace_shell.js",
+                  "web/morphogenesis/workspace_planar.js",
+                  "web/morphogenesis/workspace_substrate.js",
+                  "web/morphogenesis/workspace_craftsman_ux.test.mjs",
+                  "tools/export-shared-frontend.mjs",
+                  "web/morphogenesis/workspace.css",
+                  "web/morphogenesis/workspace_craftsman_ux.test.mjs",
+                  ".decapod/managed/specs/INTENT.md",
+                  ".decapod/managed/specs/ARCHITECTURE.md",
+                  ".decapod/managed/specs/INTERFACES.md",
+                  "Live headless Chrome CDP audit across 46+21 BEFORE views and 32+3 AFTER views at Desktop 1440x900 and Mobile 390x844 (Light & Dark Mode): overflowX=false (32/32), enabled WCAG AA lowContrast=0 (32/32), offscreen=0 (32/32), boxOverflow=0 (32/32), sourceInspectorOverlap=0, mobile sub44=0 (32/32), mobile Compare micro-header gap=6px, consoleErrors=0, pageErrors=0.",
+                  "Node verification suites: workspace_craftsman_ux.test.mjs 8/8, workspace_host_parity.test.mjs 6/6, assurance-projection-134.test.mjs 1/1, darkmatter-ui.test.mjs 444/444; zero localStorage in workstation_perf.js; 17/17 SHARED_FRONTEND_ALLOWLIST files pass auditSharedFrontendFile()."
                 ],
-                "proof_refs": [],
+                "proof_refs": [
+                  "craftsman_ux_tests",
+                  "host_parity_tests",
+                  "assurance_134_tests",
+                  "darkmatter_ui_tests",
+                  "chrome_cdp_before_after_audit"
+                ],
                 "scope": [
                   "root"
                 ],
                 "sequence": 4,
-                "validation_findings": [
-                  "Human daily-driver session evaluation and interactive notarized GUI/DMG launch remain separate from automated synthetic qualification and must be explicitly marked UNVERIFIED."
-                ]
-              },
-              {
-                "action": "verification",
-                "custody_event_id": "event:5",
-                "observations": [
-                  "docs/qualification/daily-driver-128.md",
-                  "docs/qualification/daily-driver-128.json",
-                  "Targeted Go tests (TestCrossHarnessLocalPincherSnakeCaseJSONAndUnknownCostRedaction, TestDailyDriverBootToWorkQualification128), 445/445 JS/UI tests, and standalone daily-driver-qualify.mjs passed on built candidate (0.0 Hz idle RAF, 13.55ms listen, 148.5ms cold interactive, zero leaked child PTY PGIDs/sockets); installed Homebrew v5.3.0 audited with Darkmatter.app codesign/Swift checks passing and 3 real source-vs-v5.3.0 divergences preserved truthfully."
-                ],
-                "proof_refs": [
-                  "cross-harness-snakecase",
-                  "daily-driver-go-e2e",
-                  "ui-test-445",
-                  "daily-driver-qualify-candidate",
-                  "daily-driver-qualify-installed-v5.3.0-audited"
-                ],
-                "scope": [
-                  "root"
-                ],
-                "sequence": 5,
                 "validation_findings": []
               }
             ]
           }
         }
       },
-      "declared_commands": [],
+      "declared_commands": [
+        "node --test web/assurance-projection-134.test.mjs",
+        "node --test web/darkmatter-ui.test.mjs",
+        "node --test web/morphogenesis/workspace_craftsman_ux.test.mjs",
+        "node --test web/morphogenesis/workspace_host_parity.test.mjs"
+      ],
       "destination": "pull request",
       "evidence": [
-        "Identified and fixed root-cause JSON struct-tag defect in CrossHarnessRawSession/CrossHarnessRawSpan where snake_case pincher-observations.json multi-word fields were silently dropped; added integrated Go, UI, and standalone #128/#130 qualification suites and truthful docs.",
-        "Targeted Go tests (TestCrossHarnessLocalPincherSnakeCaseJSONAndUnknownCostRedaction, TestDailyDriverBootToWorkQualification128), 445/445 JS/UI tests, and standalone daily-driver-qualify.mjs passed on built candidate (0.0 Hz idle RAF, 13.55ms listen, 148.5ms cold interactive, zero leaked child PTY PGIDs/sockets); installed Homebrew v5.3.0 audited with Darkmatter.app codesign/Swift checks passing and 3 real source-vs-v5.3.0 divergences preserved truthfully."
+        "Live headless Chrome CDP audit across 46+21 BEFORE views and 32+3 AFTER views at Desktop 1440x900 and Mobile 390x844 (Light & Dark Mode): overflowX=false (32/32), enabled WCAG AA lowContrast=0 (32/32), offscreen=0 (32/32), boxOverflow=0 (32/32), sourceInspectorOverlap=0, mobile sub44=0 (32/32), mobile Compare micro-header gap=6px, consoleErrors=0, pageErrors=0.",
+        "Node verification suites: workspace_craftsman_ux.test.mjs 8/8, workspace_host_parity.test.mjs 6/6, assurance-projection-134.test.mjs 1/1, darkmatter-ui.test.mjs 444/444; zero localStorage in workstation_perf.js; 17/17 SHARED_FRONTEND_ALLOWLIST files pass auditSharedFrontendFile()."
       ],
       "inspected_files": [
-        "cmd/darkmatter/main.go",
-        "desktop/macos/DarkmatterApp.swift",
-        "internal/server/cloud_connect.go",
-        "internal/server/cross_harness_handlers.go",
-        "internal/server/remote_view.go",
-        "internal/server/workstation_handlers.go",
-        "internal/terminal/session.go",
-        "internal/workstation/journal.go",
-        "scripts/build-release.sh",
-        "scripts/workstation-e2e-qualify.mjs",
-        "tests/engineering/spatial-qualification.mjs"
+        "tools/export-shared-frontend.mjs",
+        "web/morphogenesis/workspace.css",
+        "web/morphogenesis/workspace_craftsman_ux.test.mjs",
+        "web/morphogenesis/workspace_planar.js",
+        "web/morphogenesis/workspace_shell.js",
+        "web/morphogenesis/workspace_substrate.js"
       ],
-      "intent_id": "intent:change_01MAPCHNX70JRD2Y2BWQ5VEH88",
+      "intent_id": "intent:change_01MAP9ZV4XA2Z3TD58WT8CTHEQ",
       "modified_files": [
-        "cmd/darkmatter/daily_driver_qual_128_test.go",
-        "docs/cli-and-troubleshooting.md",
-        "docs/getting-started.md",
-        "docs/qualification/daily-driver-128.json",
-        "docs/qualification/daily-driver-128.md",
-        "docs/views-and-navigation.md",
-        "internal/server/cross_harness_handlers.go",
-        "internal/server/cross_harness_handlers_test.go",
-        "tests/engineering/daily-driver-qualify.mjs",
-        "tests/engineering/daily-driver-qualify.test.mjs",
-        "web/darkmatter-ui.test.mjs"
+        ".decapod/managed/specs/ARCHITECTURE.md",
+        ".decapod/managed/specs/INTENT.md",
+        ".decapod/managed/specs/INTERFACES.md",
+        "web/morphogenesis/workspace.css",
+        "web/morphogenesis/workspace_craftsman_ux.test.mjs"
       ],
       "next_transitions": [
         "Refine plan and declare falsifiable checks"
@@ -347,14 +322,12 @@
       "repo_scope": [
         "root"
       ],
-      "run_id": "branch_01MAPCHP6BE2MFWF7CT55J3W8P",
+      "run_id": "branch_01MAP9ZV9K064NC5SEJTG3HMF2",
       "schema_version": "1.1.0",
       "shortcut_risk_signals": [],
-      "task_id": "docs_01mapc9jdgwn4x0c",
+      "task_id": "test_01map9y5xqey3jnp",
       "tool_calls": [],
-      "unresolved_assumptions": [
-        "Human daily-driver session evaluation and interactive notarized GUI/DMG launch remain separate from automated synthetic qualification and must be explicitly marked UNVERIFIED."
-      ]
+      "unresolved_assumptions": []
     }
   }
 }

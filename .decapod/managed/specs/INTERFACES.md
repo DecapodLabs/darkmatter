@@ -326,7 +326,7 @@ Inspection frames in `web/morphogenesis/workspace_substrate.js` belong to a repo
 
 ## Codebase Attestation
 
-- Repository signal fingerprint: `9f4234c139f34806b4694ca853c2c98c884cdb5438b883604018cfd4d7210028`
+- Repository signal fingerprint: `ecad7b5fbf5efe2b7f0ed9fc1ae595ec4408ea99c429bda81db369782271b537`
 - Significant implementation surfaces: `.github/` (3 files), `README.md/` (1 files), `cmd/` (6 files), `desktop/` (1 files), `go.mod/` (1 files), `go.sum/` (1 files), `internal/` (309 files), `scripts/` (3 files), `tests/` (2 files), `web/` (94 files)
 - Refreshed from the current codebase by `decapod rpc --op specs.refresh`
 <!-- decapod:codebase-attestation:end -->
@@ -400,3 +400,14 @@ The desktop Settings panel groups local folder and appearance actions, session f
   - When `!identity.signedIn && identity.triggerLabel`, `#btn-host-menu` receives `.has-trigger-label` and renders `<span class="dm-host-trigger-label">` beside `#dm-user-avatar` (visible on `> 680px`, `display: none` with `44×44px` button geometry on `<= 680px`). When signed in or omitted, `#btn-host-menu` renders pure avatar/icon identically to local Desktop.
   - `#popover-host-menu` shows whenever `visibleHostMenuActions().length > 0` (including `sign_in`), renders `identity.subtitle` in `.dm-account-pop-sub`, applies `.is-primary` for `tone === 'primary'`, retains `connect_repositories`, renders `switch_org:*` actions under `[data-host-orgs-section="true"]` (`"Organizations"`), and renders `[data-settings-action="open-workspace"]` only on `surface === 'local_desktop'` or when an explicit `open_settings` host action is supplied.
 - **Artifact Hygiene & Proof:** `web/morphogenesis/workstation_perf.js` contains zero occurrences of `localStorage`; all 17 files in `SHARED_FRONTEND_ALLOWLIST` pass `auditSharedFrontendFile()`; behavioral, negative-control, CSS cascade, purchase-flow ordering (`[data-pro-action="sign-in"]` / `[data-cloud-action="login"]` at top, `Buy Darkmatter Pro →` `[data-pro-action="checkout"]` / `[data-cloud-action="signup"]` at bottom), and export-audit coverage lives in `web/morphogenesis/workspace_host_parity.test.mjs` (auto-registered in `web/darkmatter-ui.test.mjs`).
+
+## Deep Craftsman UI/UX Contrast, Split-View, Source & Mobile CSS Contracts (`web/morphogenesis/workspace.css`)
+
+- **Light Mode WCAG AA Contrast Contracts:**
+  - `.workspace-app[data-theme="light"]` syntax variables (`--tok-kw: #6d28d9`, `--tok-str: #0f6a46`, `--tok-com: #4b586e`, `--tok-typ: #075985`, `--tok-fn: #1e40af`, `--tok-num: #854705`, `--text-faint: #4c5a70`) maintain `>= 4.5:1` contrast on both `#f8f6f0` and `--code-focus`, with `--tok-str !== --tok-typ`.
+  - Light Mode tinted status chips and command sigils (`.mesh-lens-stat.{accent,warn,danger,ok}`, `.mesh-lens-btn.is-active`, `.le-row-badge.is-*`, `.gov-pill.is-*`, `.gov-subline.warn`, `.day0-illumination-panel .day0-stat.is-warn`, `.local-sharing-banner-btn`, `.source-mode-pill`, `.wave4b-airgap-badge`, `.dl-copybar-sigil--command`) resolve to mineral inks (`#075985`, `#7c3f04`, `#065f46`, `#9f1239`, `#a82714`) clearing `>= 4.5:1` on frosted light surfaces.
+- **Desktop & Mobile Layout Contracts:**
+  - `.workspace-app .mesh-lens-bar` bounds to `max-width: calc(100% - 24px)` (pane-relative, not `100vw`).
+  - `.source-git-select` clamps to `max-width: min(260px, 100%)` on desktop and `100%` on mobile; `.stage-grid.inspector-open:not(.is-split) .planar-source` reserves `width: calc(100% - 404px)` on `>= 1080px`.
+  - Split panes reserve `padding-top: 106px` (`>= 681px`) / `118px` (`<= 680px`) while `.local-team-sharing-banner:not(.hidden)` is visible; mobile hides `#btn-add-pane`, clamps `.pill-top-left` to `calc(100% - 216px)` in split mode, scrolls `.pane-micro-header > .pane-micro-group:first-child` cleanly without overlapping `Expand`/`×`, suppresses `.dm-ws-mode-pill` behind Command Palette, fades `.view-guide-dock` behind open mobile drawers/popovers, clears `.popover-role` above the bottom dock (`calc(100vh - 142px)`), and maintains `>= 44px` touch targets across interactive mobile controls.
+- **Regression & Live CDP Verification:** `web/morphogenesis/workspace_craftsman_ux.test.mjs` (8/8 passing, auto-registered in `web/darkmatter-ui.test.mjs` 444/444 passing) verifies programmatic Light Mode WCAG AA ratios, split-view/Source/Command-Palette/mobile CSS contracts, `workstation_perf.js` zero-`localStorage` hygiene, and fail-closed `auditSharedFrontendFile()` across all 17 files in `SHARED_FRONTEND_ALLOWLIST`, backed by 32-view live headless Chrome CDP before/after audits (`overflowX === false`, `0` enabled contrast violations, `0` offscreen/overflowing boxes, `0` sub-44px mobile touch targets, `0` console/page errors).
