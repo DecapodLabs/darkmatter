@@ -259,17 +259,25 @@ func TestBoundedCacheAndEventBus126(t *testing.T) {
 		t.Fatalf("expected bounded memory with evictions, got %+v", stats)
 	}
 
-	// Event bus bounds slow subscribers without blocking
+	// Event bus bounds slow subscribers without blocking and reports truthful stats (#124/#126)
 	bus := NewEphemeralEventBus(2)
 	id, ch := bus.Subscribe()
 	defer bus.Unsubscribe(id)
 	for i := 0; i < 10; i++ {
 		bus.Publish("snapshot", "repo-1", "tick")
 	}
-	if bus.DroppedCount() == 0 {
-		t.Fatal("expected bounded drop accounting on saturated slow subscriber")
+	busStats := bus.Stats()
+	if busStats.Dropped == 0 || busStats.Subscribers != 1 || busStats.BufferCapacity != 2 ||
+		busStats.MaxSubscriberQueueDepth > 2 || busStats.Published != 10 {
+		t.Fatalf("unexpected bounded event bus stats: %+v", busStats)
 	}
 	<-ch
+
+	// Explicit cache reclaim returns exact freed entry/byte counts
+	freedEntries, freedBytes := c.Reclaim()
+	if freedEntries == 0 || freedBytes == 0 || c.Stats().Entries != 0 || c.Stats().BytesUsed != 0 {
+		t.Fatalf("expected full cache reclaim, got entries=%d bytes=%d stats=%+v", freedEntries, freedBytes, c.Stats())
+	}
 }
 
 func TestRuntimeAdapterInventoryAndFailClosedAdmission127(t *testing.T) {

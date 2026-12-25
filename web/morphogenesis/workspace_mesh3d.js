@@ -2978,6 +2978,12 @@ export function mountMesh3DView(containerEl, store, paneId, options = {}) {
   let startTs = performance.now();
   let lastActivityMs = startTs;
   let rafId = 0;
+  let explicitlySuspended = false;
+  let renderedFrameCount = 0;
+
+  function isRenderBlocked() {
+    return destroyed || explicitlySuspended || (typeof document !== 'undefined' && document.hidden === true);
+  }
 
   function isSceneSettled(timeSec) {
     if (dragMode !== null || inspectionDrag !== null) return false;
@@ -2996,26 +3002,43 @@ export function mountMesh3DView(containerEl, store, paneId, options = {}) {
     return (performance.now() - lastActivityMs) >= 650;
   }
 
+  function cancelPendingFrame() {
+    if (rafId && typeof window !== 'undefined' && typeof window.cancelAnimationFrame === 'function') {
+      window.cancelAnimationFrame(rafId);
+      rafId = 0;
+    }
+  }
+
   function wakeRender() {
     if (destroyed) return;
     lastActivityMs = performance.now();
-    if (typeof document !== 'undefined' && document.hidden) return;
+    if (isRenderBlocked()) return;
     if (!rafId && glContextOk && typeof window !== 'undefined' && typeof window.requestAnimationFrame === 'function') {
       lastRafTs = 0;
       rafId = window.requestAnimationFrame(renderFrame);
     }
   }
 
+  function setSuspended(next) {
+    const flag = Boolean(next);
+    if (explicitlySuspended === flag) return;
+    explicitlySuspended = flag;
+    if (flag) {
+      cancelPendingFrame();
+    } else if (!destroyed) {
+      wakeRender();
+    }
+  }
+
   function onVisibilityChange() {
     if (destroyed) return;
     if (typeof document !== 'undefined' && document.hidden) {
-      if (rafId && typeof window !== 'undefined' && typeof window.cancelAnimationFrame === 'function') {
-        window.cancelAnimationFrame(rafId);
-        rafId = 0;
-      }
+      cancelPendingFrame();
       return;
     }
-    wakeRender();
+    if (!explicitlySuspended) {
+      wakeRender();
+    }
   }
   if (typeof document !== 'undefined' && typeof document.addEventListener === 'function') {
     document.addEventListener('visibilitychange', onVisibilityChange);
@@ -8423,8 +8446,8 @@ export function mountMesh3DView(containerEl, store, paneId, options = {}) {
 
   function renderFrame(ts) {
     rafId = 0;
-    if (destroyed) return;
-    if (typeof document !== 'undefined' && document.hidden) return;
+    if (isRenderBlocked()) return;
+    renderedFrameCount += 1;
     const dtRaw = lastRafTs > 0 ? (ts - lastRafTs) * 0.001 : 0.016;
     const dt = clamp(dtRaw, 0.001, 0.05);
     lastRafTs = ts;
@@ -9020,7 +9043,7 @@ export function mountMesh3DView(containerEl, store, paneId, options = {}) {
     if (glContextOk) {
       resize();
       rebuildScene();
-      if (!rafId && !destroyed) {
+      if (!rafId && !isRenderBlocked()) {
         rafId = window.requestAnimationFrame(renderFrame);
       }
       if (onRenderStateChange) {
@@ -9216,7 +9239,9 @@ export function mountMesh3DView(containerEl, store, paneId, options = {}) {
     updateCameraMatrices(0.016);
     renderWebGL(0);
     renderHud();
-    rafId = window.requestAnimationFrame(renderFrame);
+    if (!isRenderBlocked()) {
+      rafId = window.requestAnimationFrame(renderFrame);
+    }
   }
 
 
@@ -9409,10 +9434,25 @@ export function mountMesh3DView(containerEl, store, paneId, options = {}) {
     if (hudCanvas.parentNode === containerEl) containerEl.removeChild(hudCanvas);
   }
 
+  function getResourceState() {
+    const docHidden = Boolean(typeof document !== 'undefined' && document.hidden === true);
+    return {
+      paneId,
+      running: rafId !== 0,
+      suspended: Boolean(explicitlySuspended || docHidden),
+      explicitlySuspended,
+      documentHidden: docHidden,
+      frameCount: renderedFrameCount,
+      glContextOk: Boolean(glContextOk && gl && !gl.isContextLost()),
+    };
+  }
+
   return {
     update,
     updateHover,
     resize,
+    setSuspended,
+    getResourceState,
     snapCamera,
     resetCamera,
     setCameraAngles,

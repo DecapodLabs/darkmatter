@@ -13236,3 +13236,244 @@ test('Darkmatter #128/#130: Boot-to-work daily-driver UI qualification (palette/
     handle.unmount();
   }
 });
+
+test('#124 demand-driven lifecycle: visibility suspension (0 hidden ticks), state-preserving reattach, active terminal preservation, and bounded derived caches', async () => {
+  const { createVisibilityRenderScheduler } = await import('./morphogenesis/workstation_perf.js');
+  const { createComposableWorkspaceController } = await import('./morphogenesis/workstation_shell.js');
+  const { createTerminalSurfaceController } = await import('./morphogenesis/terminal_surface.js');
+  const { createIsolatedBrowserController } = await import('./morphogenesis/browser_surface.js');
+
+  // 1. Classic darkmatter-ui.js: polling & SSE subscription suspend cleanly on document.hidden and reattach preserving core state
+  const doc = createFakeDocument();
+  const docListeners = new Map();
+  doc.hidden = false;
+  doc.addEventListener = (type, fn) => {
+    if (!docListeners.has(type)) docListeners.set(type, new Set());
+    docListeners.get(type).add(fn);
+  };
+  doc.removeEventListener = (type, fn) => {
+    docListeners.get(type)?.delete(fn);
+  };
+  doc.dispatchVisibility = (hidden) => {
+    doc.hidden = Boolean(hidden);
+    for (const fn of [...(docListeners.get('visibilitychange') || [])]) fn({});
+  };
+
+  const root = doc.createElement('div');
+  let fetchCount = 0;
+  let subOpenCount = 0;
+  let subCloseCount = 0;
+  let subActive = false;
+
+  const handle = mountDarkmatter(root, {
+    initialLens: 'manifold',
+    selectedRepoId: 'repo-alpha',
+    pollIntervalMs: 25,
+    fetchSnapshot: async () => {
+      fetchCount += 1;
+      return sampleSnapshot({ source: { repository: 'example/repo-alpha', watermark: `seq:${fetchCount}` } });
+    },
+    subscribeSnapshot: () => {
+      subOpenCount += 1;
+      subActive = true;
+      return () => {
+        subCloseCount += 1;
+        subActive = false;
+      };
+    },
+  });
+
+  try {
+    await handle.refresh({ force: true });
+    handle.setManifoldRev('deadbeef1234');
+    handle.setLens('proofs');
+    assert.equal(handle.getResourceState().visibilitySuspended, false);
+    assert.equal(handle.getResourceState().pollingActive, true);
+    assert.equal(handle.getResourceState().subscriptionActive, true);
+    assert.equal(subOpenCount, 1);
+
+    // Hide document -> polling timer & SSE subscription suspend immediately
+    doc.dispatchVisibility(true);
+    assert.equal(handle.getResourceState().visibilitySuspended, true);
+    assert.equal(handle.getResourceState().pollingActive, false);
+    assert.equal(handle.getResourceState().subscriptionActive, false);
+    assert.equal(subActive, false);
+    assert.equal(subCloseCount, 1);
+
+    const ticksAtHide = handle.getResourceState().pollTickCount;
+    const fetchesAtHide = fetchCount;
+    await new Promise((r) => setTimeout(r, 90));
+    assert.equal(handle.getResourceState().pollTickCount, ticksAtHide, '0 poll ticks allowed while document is hidden');
+    assert.equal(fetchCount, fetchesAtHide, '0 background snapshot fetches allowed while document is hidden');
+
+    // Core workspace state must remain intact while hidden
+    assert.equal(handle.getState().lens, 'proofs');
+    assert.equal(handle.getState().selectedRepoId, 'repo-alpha');
+    assert.equal(handle.getState().manifoldRev, 'deadbeef1234');
+
+    // Visible again -> reattaches subscription & polling without remounting or losing state
+    doc.dispatchVisibility(false);
+    assert.equal(handle.getResourceState().visibilitySuspended, false);
+    assert.equal(handle.getResourceState().pollingActive, true);
+    assert.equal(handle.getResourceState().subscriptionActive, true);
+    assert.equal(subOpenCount, 2);
+    assert.equal(subActive, true);
+    assert.equal(handle.getState().lens, 'proofs');
+    assert.equal(handle.getState().selectedRepoId, 'repo-alpha');
+    assert.equal(handle.getState().manifoldRev, 'deadbeef1234');
+  } finally {
+    handle.unmount();
+  }
+  assert.equal(docListeners.get('visibilitychange')?.size || 0, 0, '0 leaked visibilitychange listeners after unmount');
+  assert.equal(subActive, false, 'subscription closed cleanly on unmount');
+
+  // 2. Visibility-aware local_http_adapter subscribeEvents suspends EventSource when hidden & cleans up listener
+  const esStreams = [];
+  class FakeES {
+    constructor(url) {
+      this.url = url;
+      this.closed = false;
+      this.handlers = new Map();
+      esStreams.push(this);
+    }
+    addEventListener(type, fn) { this.handlers.set(type, fn); }
+    close() { this.closed = true; }
+  }
+  const httpAdapter = createLocalHttpAdapter({ baseUrl: '' });
+  const unsubEvents = httpAdapter.subscribeEvents({
+    repoId: 'repo-alpha',
+    doc,
+    EventSourceImpl: FakeES,
+    onEvent: () => {},
+  });
+  assert.equal(esStreams.length, 1);
+  assert.equal(esStreams[0].closed, false);
+  doc.dispatchVisibility(true);
+  assert.equal(esStreams[0].closed, true, 'SSE EventSource must close when hidden');
+  doc.dispatchVisibility(false);
+  assert.equal(esStreams.length, 2);
+  assert.equal(esStreams[1].closed, false, 'SSE EventSource must reattach cleanly when visible');
+  unsubEvents();
+  assert.equal(esStreams[1].closed, true);
+  assert.equal(docListeners.get('visibilitychange')?.size || 0, 0);
+
+  // 3. Render loop, composable shell, active terminal preservation, isolated browser suspension, and bounded derived caches
+  let fakeNow = 0;
+  let queuedRaf = null;
+  let rafIdSeq = 1;
+  let renderTicks = 0;
+  const sched = createVisibilityRenderScheduler({
+    doc,
+    now: () => fakeNow,
+    idleSettleMs: 120,
+    requestFrame: (cb) => { queuedRaf = cb; return rafIdSeq++; },
+    cancelFrame: () => { queuedRaf = null; },
+    onTick: () => { renderTicks += 1; return false; },
+  });
+  sched.wake();
+  assert.equal(sched.isRunning(), true);
+  fakeNow = 16;
+  queuedRaf(fakeNow);
+  assert.equal(renderTicks, 1);
+
+  const termCalls = [];
+  const fakeFetch = async (url, init = {}) => {
+    termCalls.push({ url, method: init.method || 'GET' });
+    if (url.endsWith('/api/v1/workstation/session')) {
+      return { ok: true, status: 200, json: async () => ({ token: 'tok-124', capabilities: { terminal_enabled: true } }) };
+    }
+    if (url.includes('/api/v1/terminal/sessions') && (init.method || 'GET') === 'GET') {
+      return { ok: true, status: 200, json: async () => ({ sessions: [] }) };
+    }
+    if (url.endsWith('/api/v1/terminal/sessions') && init.method === 'POST') {
+      return {
+        ok: true,
+        status: 201,
+        json: async () => ({
+          session: { session_id: 'pty_active_124', repo_id: 'repo-alpha', state: 'running', grants_governed_proof: false },
+          ws_ticket: 'tkt_124',
+        }),
+      };
+    }
+    if (init.method === 'DELETE') {
+      return { ok: true, status: 200, json: async () => ({ ok: true }) };
+    }
+    return { ok: false, status: 404, json: async () => ({}) };
+  };
+  class FakeWS {
+    constructor(url) { this.url = url; this.readyState = 1; }
+    send() {}
+    close() { this.readyState = 3; }
+  }
+  class FakeTerm {
+    constructor() { this.cols = 100; this.rows = 24; this.parser = { registerOscHandler() {} }; }
+    loadAddon() {}
+    open() {}
+    onData() {}
+    write() {}
+    writeln() {}
+    focus() {}
+    dispose() {}
+  }
+  const term = createTerminalSurfaceController({
+    baseUrl: 'http://127.0.0.1:3000',
+    fetchImpl: fakeFetch,
+    WebSocketImpl: FakeWS,
+    loadXterm: async () => ({ Terminal: FakeTerm, FitAddon: class { fit() {} } }),
+  });
+  await term.mountInto({ firstChild: null, removeChild() {} }, { repoId: 'repo-alpha' });
+  assert.equal(term.getState().session.state, 'running');
+
+  const nativeBrowserMsgs = [];
+  const browser = createIsolatedBrowserController({
+    nativeBridge: { postMessage: (m) => nativeBrowserMsgs.push(m) },
+    darkmatterLoopbackPort: 3000,
+  });
+  browser.openTab('https://decapodlabs.ai/docs/darkmatter/');
+  browser.setVisible(true);
+
+  const suspendedPanes = [];
+  const wsShell = createComposableWorkspaceController({
+    initialScope: { localUserKey: 'eng', canonicalRepoId: 'repo-alpha', isNativeHost: true },
+    onSurfaceSuspend: (pane, opts) => suspendedPanes.push({ paneId: pane.paneId, kind: pane.surfaceKind, preserveLiveProcess: opts.preserveLiveProcess }),
+  });
+  wsShell.splitActiveTab('terminal', 'split-horizontal');
+  wsShell.toggleFocusMode(true);
+  wsShell.openTab({ title: 'Secondary', surfaceKind: 'source', repoKey: 'repo-beta' });
+  assert.equal(suspendedPanes.some((p) => p.kind === 'terminal' && p.preserveLiveProcess === true), true, 'terminal pane suspension must mark preserveLiveProcess=true');
+
+  // Hide document -> 0 render ticks, browser hides, active terminal is NEVER silently terminated!
+  doc.dispatchVisibility(true);
+  assert.equal(sched.isRunning(), false, 'render scheduler must suspend on document.hidden');
+  assert.equal(queuedRaf, null, '0 pending RAF frames while hidden');
+  browser.setVisible(false);
+  term.detachUI();
+  assert.equal(termCalls.some((c) => c.method === 'DELETE'), false, 'hiding/detaching UI must NEVER terminate live user PTY');
+  assert.equal(term.getState().session.state, 'running');
+
+  // Bounded derived caches under burst multi-repo load
+  const store = new WorkspaceStore({});
+  store.repoKey = 'repo-alpha';
+  store.model = { headShort: '12345678', headSha: 'a'.repeat(40), repository: 'repo-alpha' };
+  for (let i = 0; i < 90; i += 1) {
+    store._putBoundedCache(store.sourceCache, 'sourceCache', `k:src:${i}`, { lines: [i] });
+    store._putBoundedCache(store.epochCache, 'epochCache', `repo-${i % 8}:ep_${i}`, { id: i });
+    store._putBoundedCache(store._layoutCache, 'layoutCache', `repo-${i % 8}:h:s_${i}`, { x: i });
+    wsShell.switchRepository(`repo-${i}`);
+  }
+  const cacheStats = store.getDerivedCacheStats();
+  assert.ok(cacheStats.sourceCache.entries <= cacheStats.sourceCache.max);
+  assert.ok(cacheStats.epochCache.entries <= cacheStats.epochCache.max);
+  assert.ok(cacheStats.layoutCache.entries <= cacheStats.layoutCache.max);
+  assert.ok(wsShell.getState().repoContextCacheSize <= wsShell.getState().repoContextCacheMax);
+
+  // Visible again -> render resumes cleanly; explicit teardown cleans everything up
+  doc.dispatchVisibility(false);
+  assert.equal(sched.isRunning(), true);
+  await term.terminateSession();
+  assert.equal(termCalls.some((c) => c.method === 'DELETE'), true);
+  term.destroy();
+  browser.clearIsolatedData('test_done');
+  sched.destroy();
+  assert.equal(docListeners.get('visibilitychange')?.size || 0, 0);
+});

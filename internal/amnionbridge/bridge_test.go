@@ -349,6 +349,14 @@ func TestHelperPincherServe(t *testing.T) {
 		fmt.Fprintf(os.Stderr, "listen failed: %v\n", err)
 		os.Exit(1)
 	}
+	if fifo := os.Getenv("PINCHER_HELPER_SPAWN_FIFO"); fifo != "" {
+		desc := exec.Command("/bin/sh", "-c", "read _hold < \"$1\"", "sh", fifo)
+		if startErr := desc.Start(); startErr == nil && desc.Process != nil {
+			if pidFile := os.Getenv("PINCHER_HELPER_CHILD_PID_FILE"); pidFile != "" {
+				_ = os.WriteFile(pidFile, []byte(fmt.Sprintf("%d\n", desc.Process.Pid)), 0o600)
+			}
+		}
+	}
 	srv := &http.Server{Handler: mux}
 
 	sigCh := make(chan os.Signal, 1)
@@ -1744,5 +1752,87 @@ func TestAmnionDecapodTodosSecurityBackendSelectionInjectionAndNoPincher(t *test
 	}
 	if !sawResumeFlag {
 		t.Fatalf("--operation-id=op_resume_777 was not passed on cloud resume; log=%s", string(rawLog))
+	}
+}
+
+func TestBridgeProcessGroupReapingAndProcessStatus124(t *testing.T) {
+	repoDir := t.TempDir()
+	fifoPath := filepath.Join(t.TempDir(), "pincher-descendant.fifo")
+	if err := syscall.Mkfifo(fifoPath, 0o600); err != nil {
+		t.Fatalf("Mkfifo: %v", err)
+	}
+	pidFile := filepath.Join(t.TempDir(), "child.pid")
+
+	bridge, err := New(Options{
+		BundleManager:     newTestDevManager(t),
+		RepoResolver:      &staticRepoResolver{repos: map[string]string{"alpha": repoDir}},
+		DarkmatterVersion: "5.4.0",
+		CommandBuilder: func(_ string, args []string) *exec.Cmd {
+			cmdArgs := append([]string{"-test.run=^TestHelperPincherServe$", "--"}, args...)
+			cmd := exec.Command(os.Args[0], cmdArgs...)
+			cmd.Env = append(os.Environ(),
+				"PINCHER_HELPER_PROCESS=1",
+				"PINCHER_HELPER_SPAWN_FIFO="+fifoPath,
+				"PINCHER_HELPER_CHILD_PID_FILE="+pidFile,
+			)
+			return cmd
+		},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer bridge.Close()
+
+	// Dormant before any Pincher request: ProcessStatus must report not running and never auto-start Pincher.
+	dormant := bridge.ProcessStatus()
+	if dormant.Running || dormant.PID != 0 || !dormant.SingleSharedSupervisor {
+		t.Fatalf("expected dormant ProcessStatus before start, got %+v", dormant)
+	}
+
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	child, err := bridge.ensurePincherRunning(ctx)
+	if err != nil {
+		t.Fatalf("ensurePincherRunning: %v", err)
+	}
+	if child.pgid <= 0 {
+		t.Fatalf("expected isolated child pgid > 0, got %+v", child)
+	}
+
+	// Wait briefly for descendant PID file
+	var descPID int
+	deadline := time.Now().Add(2 * time.Second)
+	for time.Now().Before(deadline) {
+		if raw, rErr := os.ReadFile(pidFile); rErr == nil {
+			if _, sErr := fmt.Sscanf(strings.TrimSpace(string(raw)), "%d", &descPID); sErr == nil && descPID > 0 {
+				break
+			}
+		}
+		time.Sleep(20 * time.Millisecond)
+	}
+	if descPID <= 0 {
+		t.Fatal("expected fake Pincher to spawn blocking descendant child process")
+	}
+
+	active := bridge.ProcessStatus()
+	if !active.Running || active.PID <= 0 || active.PGID != child.pgid || active.ProcessCount < 2 {
+		t.Fatalf("expected active ProcessStatus with parent+descendant (>=2 procs), got %+v", active)
+	}
+
+	// Close() must reap the ENTIRE process group (-pgid) leaving ZERO orphan descendant processes!
+	if err := bridge.Close(); err != nil {
+		t.Fatalf("bridge.Close(): %v", err)
+	}
+	time.Sleep(100 * time.Millisecond)
+	if err := syscall.Kill(-child.pgid, 0); err == nil {
+		t.Fatalf("Pincher process group %d still alive after Close()", child.pgid)
+	}
+	if err := syscall.Kill(descPID, 0); err == nil {
+		t.Fatalf("Pincher descendant PID %d leaked as orphan after Close()", descPID)
+	}
+
+	after := bridge.ProcessStatus()
+	if after.Running || after.PID != 0 || after.ProcessCount != 0 {
+		t.Fatalf("expected stopped ProcessStatus after Close(), got %+v", after)
 	}
 }

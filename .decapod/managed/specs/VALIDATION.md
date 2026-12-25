@@ -1,5 +1,17 @@
 # Validation
 
+## Demand-Driven Lifecycle, Visibility Suspension & Bounded Process Tree Qualification (#124)
+
+- **Go supervisor, PGID reaping, WS goroutine leak, event-driven SSE & resource telemetry proofs (`go test -p=1 -count=1 ./...`):**
+  - `internal/amnionbridge/bridge_test.go` (`TestBridgeProcessGroupReapingAndProcessStatus124`): verifies dormant `ProcessStatus()` without auto-starting Pincher, active process-group count (`>= 2` with a blocking descendant child), and full `-pgid` reaping on `Bridge.Close()` (`syscall.Kill(-pgid, 0) == ESRCH` and `syscall.Kill(descPID, 0) == ESRCH`, `0` orphans).
+  - `internal/terminal/terminal_test.go` (`TestTerminalBoundedExitedRetentionAndActivePreservingReclaim124`): verifies burst open/close retention stays strictly `<= MaxExitedSessions`, `ReclaimExited(0)` frees exited scrollback without disrupting a live interactive PTY, and `ResourceSnapshot(true)` reports truthful counts.
+  - `internal/workstation/workstation_test.go` (`TestBoundedCacheAndEventBus126`): verifies `EphemeralEventBus.Stats()` bounded queue depth/drop accounting and `BoundedCache.Reclaim()` exact entry/byte reclamation.
+  - `internal/server/workstation_resources_124_test.go` (`TestWorkstationResourcesTelemetryReclaimWSGoroutineLeakAndEventDrivenSSE124`): verifies `0` WebSocket writer goroutine leaks across 8 rapid UI detach/reattach cycles against a silent running PTY, rapid event-driven SSE wakeup on `BumpWatermark` under a 30-second fallback interval with `sse_active_streams` returning cleanly to `0` on disconnect, truthful `GET /api/v1/workstation/resources` telemetry (`open_fds`, `scene_cache`, `supervisor`, `subscriptions`), non-destructive `POST /api/v1/workstation/resources` reclaim preserving the live PTY (`active_work_preserved: true`), and full `-pgid` cleanup on explicit `DELETE`.
+- **Node UI visibility suspension, state-preserving reattach, active terminal preservation & bounded derived cache proofs (`web/darkmatter-ui.test.mjs`, `web/morphogenesis/workstation_perf.test.mjs`, `web/morphogenesis/shared_release_conformance.test.mjs`, `desktop/macos/test-security.sh`):**
+  - Verifies `mountDarkmatter` visibility hide -> `0` poll ticks & closed SSE subscription -> visibility show -> clean state-preserving reattach (`lens`, `selectedRepoId`, `manifoldRev` preserved) and `0` leaked listeners/timers on `unmount()`.
+  - Verifies `local_http_adapter.subscribeEvents` closes/reattaches `EventSource` on `visibilitychange` with `0` leaked listeners on unsubscribe.
+  - Verifies `createVisibilityRenderScheduler`, `createComposableWorkspaceController`, `createTerminalSurfaceController`, `createIsolatedBrowserController`, and `WorkspaceStore` keep active user terminals alive across hide/detach, keep all 7 derived caches + `repoContextCache` strictly within ceilings under burst multi-repo load, pass all 17-file `SHARED_FRONTEND_ALLOWLIST` fail-closed audits, and pass native Swift security/update checks. Full physical-hardware GPU/wakeup profiling under 16 concurrent live agent sessions and multi-hour Clack/Amnion background wake profiling remain separately scoped outside hermetic unit/integration tests.
+
 ## Boot-to-Work Daily-Driver Qualification (#128, #130, #112, #98)
 
 - **Snake-case Pincher observation regression (`internal/server/cross_harness_handlers_test.go`):** `TestCrossHarnessLocalPincherSnakeCaseJSONAndUnknownCostRedaction` verifies `opt_in=false` exclusion, `opt_in=true` canonical snake_case JSON decoding (`session_id`, `task_id`, `observed_revision`, `cost_basis`, causal `parent_span_id` depth, leaf-only duration rollup), `unknown` cost remaining `nil`/`"unknown"`, `dm-ref:v1:...` redacted stable references, `secrets_redacted >= 4`, and zero leakage of `raw_conversation`, `hidden_reasoning`, `raw_prompt`, or `ghp_` tokens.
@@ -84,7 +96,7 @@ Keep the approved plan, claims and spec reviews in the current governance record
 
 ## Codebase Attestation
 
-- Repository signal fingerprint: `ecad7b5fbf5efe2b7f0ed9fc1ae595ec4408ea99c429bda81db369782271b537`
-- Significant implementation surfaces: `.github/` (3 files), `README.md/` (1 files), `cmd/` (6 files), `desktop/` (1 files), `go.mod/` (1 files), `go.sum/` (1 files), `internal/` (309 files), `scripts/` (3 files), `tests/` (2 files), `web/` (94 files)
+- Repository signal fingerprint: `b5c4737016767afe4a3a06902bd5bb47235f6398cec7b77125aa5c07cf948a42`
+- Significant implementation surfaces: `.github/` (3 files), `README.md/` (1 files), `cmd/` (6 files), `desktop/` (1 files), `go.mod/` (1 files), `go.sum/` (1 files), `internal/` (310 files), `scripts/` (3 files), `tests/` (2 files), `web/` (94 files)
 - Refreshed from the current codebase by `decapod rpc --op specs.refresh`
 <!-- decapod:codebase-attestation:end -->
