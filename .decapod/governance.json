@@ -82,6 +82,14 @@
       "proof_refs": [
         "scripts/test_cascade_upgrade_deps.py"
       ]
+    },
+    {
+      "id": "chk-cascade-phase2-ops-sec-specs",
+      "summary": "Materially update OPERATIONS.md and SECURITY.md living specs for new GitHub Actions cascade workflows and refresh spec manifest",
+      "input_digest": "sha256:d2570379e484dcde92ca664354f26c96e819a19b25459b139687c54fa04b01c0",
+      "proof_refs": [
+        "scripts/test_cascade_upgrade_deps.py"
+      ]
     }
   ],
   "intents": {
@@ -144,20 +152,20 @@
           "spec_material_hash": "7bff1799d8590cd8588a8890becc2e312c38082e629c964885ed5ac87e737d94"
         },
         {
-          "disposition": "unchanged_with_reason",
+          "disposition": "updated",
           "path": ".decapod/managed/specs/OPERATIONS.md",
-          "reason": "Local Darkmatter runtime operations and packaging invocations remain unchanged; release cutting is intentionally deferred from Phase 2.",
+          "reason": "Documented cascade-upgrade.yml and emit-release-cascade.yml CI operations, exit-code handling, and proof contract reconciliation.",
           "reviewed_code_fingerprint": "cf84e4750d17c786477119b0afdc356f54ca512a4f291cacef6a7db95e646cee",
           "reviewed_diff_fingerprint": "cc05b40692f8357bdb4ed94d2e5d49471e0d373f658be17c4944667c0637776d",
-          "spec_material_hash": "6f89d684a8d3b192c65c7376a33952dc5dd98ccbfd697699187007c2483e0203"
+          "spec_material_hash": "18b7a775ca9a5b50ca01ae746f730cd71b93bb89a4bd426d54ac76ff49142f18"
         },
         {
-          "disposition": "unchanged_with_reason",
+          "disposition": "updated",
           "path": ".decapod/managed/specs/SECURITY.md",
-          "reason": "Darkmatter local/remote runtime security boundaries are unchanged; cascade workflows enforce zero-trust upstream verification and env-isolated workflow inputs.",
+          "reason": "Documented zero-trust dispatch verification, fail-closed diamond/downgrade gates, least-privilege App token scoping, env-only input isolation, and public-repo hygiene.",
           "reviewed_code_fingerprint": "cf84e4750d17c786477119b0afdc356f54ca512a4f291cacef6a7db95e646cee",
           "reviewed_diff_fingerprint": "cc05b40692f8357bdb4ed94d2e5d49471e0d373f658be17c4944667c0637776d",
-          "spec_material_hash": "63a18b668321eb3c0c06650b8f789ccb243ba4854201116d8bc2521b84badffe"
+          "spec_material_hash": "0de5d3a039483da746f05d41caa7f4e56d644f26496be3114a907c7047073f12"
         }
       ],
       "state": "APPROVED",
@@ -168,13 +176,13 @@
       ],
       "unknowns": [],
       "unresolved_contradictions": [],
-      "updated_at": "1798184894Z"
+      "updated_at": "1798185037Z"
     },
     "trajectory": {
       "active_boundaries": [
         "Current claimed task and isolated work branch"
       ],
-      "artifact_hash": "sha256:97692dc1d89b1afaf0c27ea77b29d18b22da54d3e5d506e5560ec9b44ed318b6",
+      "artifact_hash": "sha256:784dcb7d64f5869cb1ea360aa76c5505dc0e0fc84eacf8062f5da84a15d34b64",
       "checks": [
         {
           "name": "cascade-unittest",
@@ -217,10 +225,17 @@
             "intent_id": "intent:change_01MAP25THHP3ZXC3JEFVN1KPBF",
             "kind": "trajectory_step_recorded",
             "sequence": 5
+          },
+          {
+            "detail": "trajectory:branch_01MAP25TQ52B0PW0TJW76TW9NY",
+            "event_id": "event:6",
+            "intent_id": "intent:change_01MAP25THHP3ZXC3JEFVN1KPBF",
+            "kind": "trajectory_step_recorded",
+            "sequence": 6
           }
         ],
         "knowledge_candidates": [],
-        "next_sequence": 5,
+        "next_sequence": 6,
         "schema_version": "1.1.0",
         "trajectories": {
           "branch_01MAP25TQ52B0PW0TJW76TW9NY": {
@@ -284,6 +299,25 @@
                 ],
                 "sequence": 5,
                 "validation_findings": []
+              },
+              {
+                "action": "verification",
+                "custody_event_id": "event:6",
+                "observations": [
+                  ".decapod/managed/specs/OPERATIONS.md",
+                  ".decapod/managed/specs/SECURITY.md"
+                ],
+                "proof_refs": [],
+                "scope": [
+                  ".decapod/config.toml",
+                  ".decapod/managed/specs",
+                  ".github/workflows/cascade-upgrade.yml",
+                  ".github/workflows/emit-release-cascade.yml",
+                  "scripts/cascade-upgrade-deps.py",
+                  "scripts/test_cascade_upgrade_deps.py"
+                ],
+                "sequence": 6,
+                "validation_findings": []
               }
             ]
           }
@@ -315,12 +349,15 @@
         ".decapod/managed/specs/ARCHITECTURE.md",
         ".decapod/managed/specs/INTENT.md",
         ".decapod/managed/specs/INTERFACES.md",
+        ".decapod/managed/specs/OPERATIONS.md",
+        ".decapod/managed/specs/SECURITY.md",
         ".github/workflows/cascade-upgrade.yml",
         ".github/workflows/emit-release-cascade.yml",
         "scripts/cascade-upgrade-deps.py",
         "scripts/test_cascade_upgrade_deps.py"
       ],
       "next_transitions": [
+        "Checkpoint OPERATIONS.md and SECURITY.md updates and rerun decapod validate",
         "Implement scripts/cascade-upgrade-deps.py, workflows, unit tests, living specs, and run verification + decapod validate",
         "Refine plan and declare falsifiable checks",
         "Stage authored changes, checkpoint, commit, and run decapod validate"
