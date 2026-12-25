@@ -204,7 +204,7 @@ Transitions `web/darkmatter-ui.test.mjs` to admit the unified `Enable Darkmatter
 
 ## Codebase Contract Snapshot
 
-- Tracked significant codebase files: 413 across `.github/` (3), `README.md/` (1), `cmd/` (5), `desktop/` (1), `go.mod/` (1), `go.sum/` (1), `internal/` (304), `scripts/` (3), `tests/` (2), `web/` (92)
+- Tracked significant codebase files: 414 across `.github/` (3), `README.md/` (1), `cmd/` (5), `desktop/` (1), `go.mod/` (1), `go.sum/` (1), `internal/` (304), `scripts/` (3), `tests/` (2), `web/` (93)
 - Core modules: 0 | Workflows: 3 | Integration targets: 0
 <!-- decapod:codebase-contract:end -->
 
@@ -212,8 +212,8 @@ Transitions `web/darkmatter-ui.test.mjs` to admit the unified `Enable Darkmatter
 
 ## Codebase Attestation
 
-- Repository signal fingerprint: `cf84e4750d17c786477119b0afdc356f54ca512a4f291cacef6a7db95e646cee`
-- Significant implementation surfaces: `.github/` (3 files), `README.md/` (1 files), `cmd/` (5 files), `desktop/` (1 files), `go.mod/` (1 files), `go.sum/` (1 files), `internal/` (304 files), `scripts/` (3 files), `tests/` (2 files), `web/` (92 files)
+- Repository signal fingerprint: `2ad68f619ece4a601a9f48599c0726a9106e045b78fc5678ae0ed9135299728b`
+- Significant implementation surfaces: `.github/` (3 files), `README.md/` (1 files), `cmd/` (5 files), `desktop/` (1 files), `go.mod/` (1 files), `go.sum/` (1 files), `internal/` (304 files), `scripts/` (3 files), `tests/` (2 files), `web/` (93 files)
 - Refreshed from the current codebase by `decapod rpc --op specs.refresh`
 <!-- decapod:codebase-attestation:end -->
 
@@ -279,3 +279,11 @@ Transitions `web/darkmatter-ui.test.mjs` to admit the unified `Enable Darkmatter
   - Mobile Amnion modal truncates long harness/model route badges with ellipsis while keeping expand/minimize/close controls anchored inside the modal frame so close (`×`) is never pushed off-screen.
   - Top-right icon tooltips (`Compare`, `Saved views`, `Outline`) remain unclipped (`overflow: visible`), Settings aligns voice controls and left-aligns keyboard shortcuts for clean scanning, Darkmatter Pro actions pair into balanced twin rows, and Amnion separates `Copy Permalink` into the Saved Perspectives header instead of mixing it into role presets.
 - **Honest language & fallback posture:** Markdown and JSON files in Source reader highlight headings, code spans, and JSON keys cleanly without misclassifying English prose words (`from`, `for`, `default`, `return`) as JavaScript keywords; Architecture Outline suppresses false red zero-issue audit banners on empty Estate state; Team Sharing modal closes reliably on document-level `Escape`; and browsers without WebGL2 render an accessible clickable 2D Estate workspace directory instead of a blank screen.
+
+## Shared-Source Host Parity Hooks for Local and Hosted Webapp Parity
+
+- **Single shared workspace source with zero wrapper chrome:** Hosted web deployments can embed `web/morphogenesis/*` verbatim without duplicating top headers, layering floating preview chrome, monkey-patching the DOM, or injecting CSS overrides. Additive host hooks let hosted shells surface native workspace collection switching and account/sign-in actions directly inside Darkmatter's own floating chrome while keeping local Desktop's default behavior (`Local User` / `Local` / `Local workspace · No account required`, zero extra estate tabs, direct local Settings modal) completely unchanged.
+- **Native `#popover-estate` collection switching & repository onboarding:** Hosts can pass optional `estateSwitchers` and `onAddRepositories` through `mountSuperstructure` / `mountWorkspace` so collection tabs (`role="tablist"`, `aria-label="Workspace collections"`) sit cleanly above `All Workspaces (Constellation)` and `+ Add repo` works identically across controller and shell entrypoints.
+- **Native `.pill-top-right` host menu & responsive sign-in affordance:** Hosted surfaces can supply `hostIdentity` (including optional signed-out `triggerLabel` and custom `subtitle`) and full `hostMenuActions` (including `sign_in` with `tone: 'primary'`, `connect_repositories`, `switch_org:*` under an `"Organizations"` section, and explicit `open_settings`) inside `#btn-host-menu` and `#popover-host-menu`. On desktop (`> 680px`), a signed-out `triggerLabel` renders as a restrained inline pill beside the avatar icon; on mobile (`<= 680px`), it collapses cleanly to the exact `44×44px` icon button with zero top-bar collision.
+- **Verbatim downstream artifact hygiene:** `web/morphogenesis/workstation_perf.js` avoids the literal `localStorage` token in its JSDoc comment (`zero persistent browser storage`) so strict downstream browser-storage security checks pass verbatim without patching.
+- **Unified purchase flow box layout:** Both local Darkmatter purchase flow surfaces (`web/morphogenesis/workspace_shell.js` Settings -> Darkmatter Pro & Billing and `web/darkmatter-ui.js` `.dm-pro-modal`) place **GitHub Sign-In** at the top of the flow box (above status/stages/planner) and the primary **`Buy Darkmatter Pro →`** CTA at the bottom.

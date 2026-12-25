@@ -3772,6 +3772,18 @@
 .workspace-app .host-menu-item.is-primary {
   border-color: var(--accent-border);
   background: var(--accent-soft);
+  color: var(--text);
+}
+
+.workspace-app .host-menu-item.is-primary:hover:not(:disabled) {
+  border-color: var(--accent);
+  background: var(--brand-blue-soft);
+}
+
+.workspace-app[data-theme="light"] .host-menu-item.is-primary {
+  border-color: var(--accent-border);
+  background: var(--accent-soft);
+  color: var(--text);
 }
 
 .workspace-app .host-menu-item.is-active {
@@ -7810,6 +7822,31 @@
   overflow: visible;
 }
 
+.pill-top-right .util-btn.user-avatar-btn.has-trigger-label {
+  width: auto;
+  padding: 0 10px 0 3px;
+  gap: 6px;
+}
+
+.dm-host-trigger-label {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text);
+  white-space: nowrap;
+  line-height: 1;
+  letter-spacing: -0.01em;
+}
+
+.pill-top-right .user-avatar-btn.has-trigger-label:hover .dm-host-trigger-label,
+.pill-top-right .user-avatar-btn.has-trigger-label.is-open .dm-host-trigger-label {
+  color: var(--accent-text);
+}
+
+.workspace-app[data-theme="light"] .pill-top-right .user-avatar-btn.has-trigger-label:hover .dm-host-trigger-label,
+.workspace-app[data-theme="light"] .pill-top-right .user-avatar-btn.has-trigger-label.is-open .dm-host-trigger-label {
+  color: var(--accent);
+}
+
 .dm-user-avatar {
   display: inline-flex;
   align-items: center;
@@ -7892,6 +7929,110 @@
 .dm-account-pop-sub {
   font-size: 11.5px;
   color: var(--text-muted);
+  line-height: 1.35;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* Native Estate Collection Switcher Slot */
+.dm-estate-switcher-section {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.dm-estate-switcher-seg {
+  display: grid;
+  grid-template-columns: repeat(var(--dm-switcher-cols, 2), minmax(0, 1fr));
+  gap: 3px;
+  padding: 3px;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  background: var(--surface-elevated);
+  box-shadow: var(--recess-shadow);
+}
+
+.dm-estate-switcher-btn {
+  appearance: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  min-width: 0;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--text-muted);
+  border-radius: 7px;
+  padding: 6px 8px;
+  font-family: var(--font-sans);
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1.2;
+  cursor: pointer;
+  transition: background-color 120ms ease, color 120ms ease, border-color 120ms ease;
+}
+
+.dm-estate-switcher-btn:hover {
+  color: var(--text);
+}
+
+.dm-estate-switcher-btn:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 1px;
+}
+
+.dm-estate-switcher-btn.is-active {
+  background: var(--surface-solid);
+  border-color: var(--border-strong);
+  color: var(--text);
+  font-weight: 600;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.16);
+}
+
+.workspace-app[data-theme="light"] .dm-estate-switcher-btn.is-active {
+  box-shadow: 0 1px 3px rgba(18, 26, 40, 0.08);
+}
+
+.dm-estate-switcher-label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.dm-estate-switcher-count {
+  flex-shrink: 0;
+  font-size: 10.5px;
+  padding: 1px 5px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--control-bg);
+  color: var(--text-muted);
+}
+
+.dm-estate-switcher-btn.is-active .dm-estate-switcher-count {
+  border-color: var(--accent-border);
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+@media (max-width: 680px) {
+  .workspace-app .pill-top-right .util-btn.user-avatar-btn.has-trigger-label {
+    width: 44px;
+    height: 44px;
+    min-width: 44px;
+    min-height: 44px;
+    padding: 0;
+    gap: 0;
+  }
+
+  .workspace-app .dm-host-trigger-label {
+    display: none;
+  }
+
+  .workspace-app .dm-estate-switcher-btn {
+    min-height: 44px;
+    padding: 8px 10px;
+  }
 }
 
 /* Appearance Segmented Control (Light / Dark / System) */
@@ -9621,6 +9762,7 @@
 .workspace-app .glass-select,
 .workspace-app .amnion-input-row,
 .workspace-app .dm-appearance-seg,
+.workspace-app .dm-estate-switcher-seg,
 .workspace-app .dm-ch-filter-input,
 .workspace-app .gov-fr-cell {
   box-shadow: var(--recess-shadow);

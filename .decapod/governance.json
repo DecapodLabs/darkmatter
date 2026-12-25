@@ -1,7 +1,7 @@
 {
   "schema_version": "1.0.0",
   "baseline": {
-    "accepted_commit": "9f8189d11cf1d9da4a6429a5808d0180cffaaf45",
+    "accepted_commit": "4dd7de438d86f75ad77ff6b15c70fb261f9cfcbe",
     "unresolved": {
       "claim:claim-47-replay": {
         "falsifier": "Fails if any unit/DOM/keyboard test in web/morphogenesis/workspace_trajectory_replay_47.test.mjs, web/morphogenesis/shared_release_conformance.test.mjs, or web/darkmatter-ui.test.mjs fails.",
@@ -59,63 +59,69 @@
     }
   },
   "change": {
-    "id": "change_01MAP25THHP3ZXC3JEFVN1KPBF",
-    "base_commit": "9f8189d11cf1d9da4a6429a5808d0180cffaaf45",
+    "id": "change_01MAP47FP4RNNE5H02ZM8V9A1W",
+    "base_commit": "4dd7de438d86f75ad77ff6b15c70fb261f9cfcbe",
     "target_base": "origin/main"
   },
   "claims": {
-    "cascade-phase2-tier3-receiver": {
-      "statement": "scripts/cascade-upgrade-deps.py independently verifies latest stable GitHub Releases, annotated-tag 40-char commit SHAs, crates.io parity, and Pincher Cargo.toml embedded decapod_kernel parity (diamond invariant -> exit 2 waiting_on_diamond with zero edits), refuses downgrades, stays idempotent when converged, deterministically updates scripts/build-release.sh (and optional bounded spec pins) verified by scripts/check-runtime-freshness.sh, and wires .github/workflows/cascade-upgrade.yml and .github/workflows/emit-release-cascade.yml with zero private repository references.",
-      "falsifier": "Fails if any unittest in scripts/test_cascade_upgrade_deps.py fails, if scripts/check-runtime-freshness.sh fails on updated pins, if live --dry-run violates fail-closed diamond gating, or if decapod validate fails.",
+    "host-parity-hooks": {
+      "statement": "Shared-source web/morphogenesis exposes additive estateSwitchers, hostIdentity (including triggerLabel and subtitle), onAddRepositories forwarding, visible hosted sign_in/org/connect_repositories/primary host menu parity, restrained dark+light+mobile CSS, zero localStorage occurrences in workstation_perf.js, and unified top GitHub Sign-In / bottom Buy Darkmatter Pro purchase flow boxes across workspace_shell.js and darkmatter-ui.js without regressing local Desktop defaults or any existing UI/Go test.",
+      "falsifier": "Fails if any unit test in web/morphogenesis/workspace_host_parity.test.mjs, web/darkmatter-ui.test.mjs, web/assurance-projection-134.test.mjs, go test ./..., shared frontend export audit, or decapod validate fails, or if localStorage appears in web/morphogenesis/workstation_perf.js.",
       "status": "supported",
       "proof_refs": [
-        "scripts/check-runtime-freshness.sh",
-        "scripts/test_cascade_upgrade_deps.py"
+        "web/darkmatter-ui.test.mjs",
+        "web/morphogenesis/workspace_host_parity.test.mjs"
       ]
     }
   },
   "checkpoints": [
     {
-      "id": "chk-cascade-phase2-impl",
-      "summary": "Implement Phase 2 Tier 3 dependency cascade receiver, auto-upgrader, release emitter, unit tests, living specs, and proof contract reconciliation",
-      "input_digest": "sha256:c125a03b672de509e4fadf147b3e84b22544e33b8b135809340532a169d43ef1",
+      "id": "cp-host-parity-hooks",
+      "summary": "Add minimal shared-source host parity hooks (estateSwitchers, hostIdentity, onAddRepositories forwarding, host menu parity, responsive CSS, workstation_perf storage hygiene), comprehensive tests, and living spec updates.",
+      "input_digest": "sha256:d70979847dc7979f30f3d17d51d5c3241b1893fa825519a7e4ba4439e269b9c2",
       "proof_refs": [
-        "scripts/test_cascade_upgrade_deps.py"
+        "web/darkmatter-ui.test.mjs",
+        "web/morphogenesis/workspace_host_parity.test.mjs"
       ]
     },
     {
-      "id": "chk-cascade-phase2-ops-sec-specs",
-      "summary": "Materially update OPERATIONS.md and SECURITY.md living specs for new GitHub Actions cascade workflows and refresh spec manifest",
-      "input_digest": "sha256:d2570379e484dcde92ca664354f26c96e819a19b25459b139687c54fa04b01c0",
+      "id": "cp-host-parity-hooks-final",
+      "summary": "Add minimal shared-source host parity hooks (superstructure_controller forwarding, workspace_shell estateSwitchers + hostIdentity/triggerLabel + host menu parity, workspace.css responsive dark/light styles, workstation_perf.js storage hygiene), comprehensive tests, and bound living spec reviews.",
+      "input_digest": "sha256:a77ce8f07c8a618b37223c7842f40dc393c83a355ec1845811dda279ed3ac60a",
       "proof_refs": [
-        "scripts/test_cascade_upgrade_deps.py"
+        "web/darkmatter-ui.test.mjs",
+        "web/morphogenesis/workspace_host_parity.test.mjs"
+      ]
+    },
+    {
+      "id": "cp-host-parity-and-purchase-flow",
+      "summary": "Add minimal shared-source host parity hooks, align purchase flow boxes (GitHub Sign-In at top, Buy Darkmatter Pro at bottom), add comprehensive tests, and bind living spec reviews.",
+      "input_digest": "sha256:8ce891d2c398858378378c82b45ac40bc591d8377cf36babda012108c6fb7224",
+      "proof_refs": [
+        "web/darkmatter-ui.test.mjs",
+        "web/morphogenesis/workspace_host_parity.test.mjs"
       ]
     }
   ],
   "intents": {
-    "intent:change_01MAP25THHP3ZXC3JEFVN1KPBF": {
+    "intent:change_01MAP47FP4RNNE5H02ZM8V9A1W": {
       "acceptance_criteria": [],
       "assumptions": [],
       "boundaries": [
         "Current claimed task and isolated work branch"
       ],
       "constraints": [
-        ".decapod/config.toml",
-        ".decapod/managed/specs",
-        ".github/workflows/cascade-upgrade.yml",
-        ".github/workflows/emit-release-cascade.yml",
-        "scripts/cascade-upgrade-deps.py",
-        "scripts/test_cascade_upgrade_deps.py"
+        "frontend"
       ],
       "created_sequence": 1,
-      "id": "intent:change_01MAP25THHP3ZXC3JEFVN1KPBF",
+      "id": "intent:change_01MAP47FP4RNNE5H02ZM8V9A1W",
       "instruction_origin": {
         "source_ref": "caller:unverified"
       },
       "out_of_scope": [],
       "proof_requirements": [],
-      "raw_intent": "Implement Phase 2 Tier 3 dependency cascade receiver, emitter, and auto-upgrader\n\nAdd scripts/cascade-upgrade-deps.py, scripts/test_cascade_upgrade_deps.py, .github/workflows/cascade-upgrade.yml, .github/workflows/emit-release-cascade.yml, and update living specs + proof contract for DecapodLabs dependency cascade Phase 2.",
-      "refined_intent": "Implement Phase 2 Tier 3 dependency cascade receiver, emitter, and auto-upgrader\n\nAdd scripts/cascade-upgrade-deps.py, scripts/test_cascade_upgrade_deps.py, .github/workflows/cascade-upgrade.yml, .github/workflows/emit-release-cascade.yml, and update living specs + proof contract for DecapodLabs dependency cascade Phase 2.",
+      "raw_intent": "Add minimal shared-source host parity hooks for local == webapp Darkmatter parity",
+      "refined_intent": "Add minimal shared-source host parity hooks for local == webapp Darkmatter parity",
       "status": "refined",
       "updated_sequence": 3
     }
@@ -128,9 +134,12 @@
       },
       "deferred_questions": [],
       "human_questions": [],
-      "intent": "Implement Phase 2 Tier 3 dependency cascade receiver, emitter, and auto-upgrader\n\nAdd scripts/cascade-upgrade-deps.py, scripts/test_cascade_upgrade_deps.py, .github/workflows/cascade-upgrade.yml, .github/workflows/emit-release-cascade.yml, and update living specs + proof contract for DecapodLabs dependency cascade Phase 2.",
+      "intent": "Implement 4 additive shared-source host parity hooks in web/morphogenesis (superstructure_controller forwarding of onAddRepositories/estateSwitchers/hostIdentity, workspace_shell estate switcher slot + host menu & identity/triggerLabel parity, workspace.css restrained desktop/mobile/light/dark styles, workstation_perf.js storage wording cleanup) with comprehensive tests and zero local Desktop regression.",
       "phases": [],
       "proof_hooks": [
+        "node --test web/morphogenesis/workspace_host_parity.test.mjs",
+        "node --test web/morphogenesis/*.test.mjs web/*.test.mjs",
+        "go test ./...",
         "decapod validate"
       ],
       "schema_version": "1.1.0",
@@ -138,98 +147,110 @@
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/ARCHITECTURE.md",
-          "reason": "Documented scripts/cascade-upgrade-deps.py resolver/gate architecture, GitHub Actions cascade workflows, and ci_only proof contract reconciliation.",
-          "reviewed_code_fingerprint": "cf84e4750d17c786477119b0afdc356f54ca512a4f291cacef6a7db95e646cee",
-          "reviewed_diff_fingerprint": "cc05b40692f8357bdb4ed94d2e5d49471e0d373f658be17c4944667c0637776d",
-          "spec_material_hash": "96a3573152bc87af5a50311c66be4ed2932776746af9a1ea6463e96ebf3a63d4"
+          "reason": "Documented shared-source host parity hooks (superstructure_controller forwarding, workspace_shell estateSwitchers/hostIdentity/hostMenu parity, workspace.css responsive cascade, workstation_perf.js storage hygiene) and unified purchase flow ordering across workspace_shell.js and darkmatter-ui.js.",
+          "reviewed_code_fingerprint": "2ad68f619ece4a601a9f48599c0726a9106e045b78fc5678ae0ed9135299728b",
+          "reviewed_diff_fingerprint": "5de0b6e7f6745c8b25e614d37efe2a00e0f47e314bf5199624413056fd84651e",
+          "spec_material_hash": "387108e7757f77435b9091fca288219bcc40200e19efba03b1d70bde4043316e"
         },
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/INTERFACES.md",
-          "reason": "Documented cascade-upgrade-deps.py CLI/JSON/exit-code contract, bounded runtime-pins block, workflow contracts, and unit test verification.",
-          "reviewed_code_fingerprint": "cf84e4750d17c786477119b0afdc356f54ca512a4f291cacef6a7db95e646cee",
-          "reviewed_diff_fingerprint": "cc05b40692f8357bdb4ed94d2e5d49471e0d373f658be17c4944667c0637776d",
-          "spec_material_hash": "7bff1799d8590cd8588a8890becc2e312c38082e629c964885ed5ac87e737d94"
+          "reason": "Documented controller/workspace handle options/methods, #popover-estate tablist DOM contract, #btn-host-menu/#popover-host-menu identity/action contracts, unified top-sign-in / bottom-Buy Darkmatter Pro flow contracts, and workspace_host_parity.test.mjs coverage.",
+          "reviewed_code_fingerprint": "2ad68f619ece4a601a9f48599c0726a9106e045b78fc5678ae0ed9135299728b",
+          "reviewed_diff_fingerprint": "5de0b6e7f6745c8b25e614d37efe2a00e0f47e314bf5199624413056fd84651e",
+          "spec_material_hash": "38f2231f83bc658b0a9430a38a1294407993c7786f3ad9590acc4be2b0050007"
         },
         {
-          "disposition": "updated",
+          "disposition": "unchanged_with_reason",
           "path": ".decapod/managed/specs/OPERATIONS.md",
-          "reason": "Documented cascade-upgrade.yml and emit-release-cascade.yml CI operations, exit-code handling, and proof contract reconciliation.",
-          "reviewed_code_fingerprint": "cf84e4750d17c786477119b0afdc356f54ca512a4f291cacef6a7db95e646cee",
-          "reviewed_diff_fingerprint": "cc05b40692f8357bdb4ed94d2e5d49471e0d373f658be17c4944667c0637776d",
+          "reason": "Reviewed OPERATIONS.md: shared-source host parity hooks and purchase flow box layout alignment are purely frontend UI/controller changes with no build, packaging, CI workflow, or operational changes.",
+          "reviewed_code_fingerprint": "2ad68f619ece4a601a9f48599c0726a9106e045b78fc5678ae0ed9135299728b",
+          "reviewed_diff_fingerprint": "5de0b6e7f6745c8b25e614d37efe2a00e0f47e314bf5199624413056fd84651e",
           "spec_material_hash": "18b7a775ca9a5b50ca01ae746f730cd71b93bb89a4bd426d54ac76ff49142f18"
         },
         {
-          "disposition": "updated",
+          "disposition": "unchanged_with_reason",
           "path": ".decapod/managed/specs/SECURITY.md",
-          "reason": "Documented zero-trust dispatch verification, fail-closed diamond/downgrade gates, least-privilege App token scoping, env-only input isolation, and public-repo hygiene.",
-          "reviewed_code_fingerprint": "cf84e4750d17c786477119b0afdc356f54ca512a4f291cacef6a7db95e646cee",
-          "reviewed_diff_fingerprint": "cc05b40692f8357bdb4ed94d2e5d49471e0d373f658be17c4944667c0637776d",
+          "reason": "Reviewed SECURITY.md against shared-source host parity hooks and purchase flow layout alignment: avatarUrl remains filtered by isSafeAvatarUrl(), tierTone is allowlist-sanitized, hostIdentity is gated to surface !== 'local_desktop', all DOM nodes use textContent/createElement with zero innerHTML, workstation_perf.js removes the literal localStorage comment token, purchase URLs/handlers are unchanged, and all 17 SHARED_FRONTEND_ALLOWLIST files pass auditSharedFrontendFile().",
+          "reviewed_code_fingerprint": "2ad68f619ece4a601a9f48599c0726a9106e045b78fc5678ae0ed9135299728b",
+          "reviewed_diff_fingerprint": "5de0b6e7f6745c8b25e614d37efe2a00e0f47e314bf5199624413056fd84651e",
           "spec_material_hash": "0de5d3a039483da746f05d41caa7f4e56d644f26496be3114a907c7047073f12"
         }
       ],
       "state": "APPROVED",
       "stop_conditions": [],
-      "title": "Implement Phase 2 Tier 3 dependency cascade receiver, emitter, and auto-upgrader",
+      "title": "Add minimal shared-source host parity hooks for local == webapp Darkmatter parity",
       "todo_ids": [
-        "feat_01map24mcczezmge"
+        "feat_01map45b37mpcvpr"
       ],
       "unknowns": [],
       "unresolved_contradictions": [],
-      "updated_at": "1798185037Z"
+      "updated_at": "1798187877Z"
     },
     "trajectory": {
       "active_boundaries": [
         "Current claimed task and isolated work branch"
       ],
-      "artifact_hash": "sha256:784dcb7d64f5869cb1ea360aa76c5505dc0e0fc84eacf8062f5da84a15d34b64",
+      "artifact_hash": "sha256:2649350c53f85965cae056d077930534b374b36c7b5d8dda19b7ddb86c410007",
       "checks": [
         {
-          "name": "cascade-unittest",
+          "name": "go-internal-manifold",
           "status": "passed"
         },
         {
-          "name": "live-dry-run-diamond-gate",
+          "name": "host-parity-and-purchase-flow-tests",
           "status": "passed"
         },
         {
-          "name": "workflow-yaml-parse",
+          "name": "host-parity-unit-tests",
+          "status": "passed"
+        },
+        {
+          "name": "web-assurance-projection-134",
+          "status": "passed"
+        },
+        {
+          "name": "web-darkmatter-ui-suite",
+          "status": "passed"
+        },
+        {
+          "name": "workstation-perf-zero-localstorage",
           "status": "passed"
         }
       ],
-      "current_phase": "verification",
+      "current_phase": "verify",
       "custody": {
         "events": [
           {
             "event_id": "event:2",
-            "intent_id": "intent:change_01MAP25THHP3ZXC3JEFVN1KPBF",
+            "intent_id": "intent:change_01MAP47FP4RNNE5H02ZM8V9A1W",
             "kind": "created",
             "sequence": 2
           },
           {
             "event_id": "event:3",
-            "intent_id": "intent:change_01MAP25THHP3ZXC3JEFVN1KPBF",
+            "intent_id": "intent:change_01MAP47FP4RNNE5H02ZM8V9A1W",
             "kind": "refined",
             "sequence": 3
           },
           {
-            "detail": "trajectory:branch_01MAP25TQ52B0PW0TJW76TW9NY",
+            "detail": "trajectory:branch_01MAP47FXQRZQZFJ91SY2SN8J9",
             "event_id": "event:4",
-            "intent_id": "intent:change_01MAP25THHP3ZXC3JEFVN1KPBF",
+            "intent_id": "intent:change_01MAP47FP4RNNE5H02ZM8V9A1W",
             "kind": "trajectory_step_recorded",
             "sequence": 4
           },
           {
-            "detail": "trajectory:branch_01MAP25TQ52B0PW0TJW76TW9NY",
+            "detail": "trajectory:branch_01MAP47FXQRZQZFJ91SY2SN8J9",
             "event_id": "event:5",
-            "intent_id": "intent:change_01MAP25THHP3ZXC3JEFVN1KPBF",
+            "intent_id": "intent:change_01MAP47FP4RNNE5H02ZM8V9A1W",
             "kind": "trajectory_step_recorded",
             "sequence": 5
           },
           {
-            "detail": "trajectory:branch_01MAP25TQ52B0PW0TJW76TW9NY",
+            "detail": "trajectory:branch_01MAP47FXQRZQZFJ91SY2SN8J9",
             "event_id": "event:6",
-            "intent_id": "intent:change_01MAP25THHP3ZXC3JEFVN1KPBF",
+            "intent_id": "intent:change_01MAP47FP4RNNE5H02ZM8V9A1W",
             "kind": "trajectory_step_recorded",
             "sequence": 6
           }
@@ -238,83 +259,95 @@
         "next_sequence": 6,
         "schema_version": "1.1.0",
         "trajectories": {
-          "branch_01MAP25TQ52B0PW0TJW76TW9NY": {
+          "branch_01MAP47FXQRZQZFJ91SY2SN8J9": {
             "evidence_only": true,
-            "id": "branch_01MAP25TQ52B0PW0TJW76TW9NY",
-            "intent_id": "intent:change_01MAP25THHP3ZXC3JEFVN1KPBF",
+            "id": "branch_01MAP47FXQRZQZFJ91SY2SN8J9",
+            "intent_id": "intent:change_01MAP47FP4RNNE5H02ZM8V9A1W",
             "steps": [
               {
-                "action": "implementation",
+                "action": "plan",
                 "custody_event_id": "event:4",
                 "observations": [
-                  "scripts/build-release.sh",
-                  "scripts/check-runtime-freshness.sh",
-                  ".github/workflows/decapod-validate.yml",
-                  "internal/bundle/release_parity_test.go",
-                  ".decapod/config.toml",
-                  ".decapod/managed/specs/INTENT.md",
-                  ".decapod/managed/specs/ARCHITECTURE.md",
-                  ".decapod/managed/specs/INTERFACES.md"
+                  "web/morphogenesis/superstructure_controller.js",
+                  "web/morphogenesis/workspace_shell.js",
+                  "web/morphogenesis/workspace.css",
+                  "web/morphogenesis/workstation_perf.js",
+                  "web/morphogenesis/workspace_185.test.mjs",
+                  "web/morphogenesis/workspace_webgl_fallback.test.mjs",
+                  "web/morphogenesis/workspace_craftsman_ux.test.mjs",
+                  "tools/export-shared-frontend.mjs"
                 ],
                 "proof_refs": [],
                 "scope": [
-                  ".decapod/config.toml",
-                  ".decapod/managed/specs",
-                  ".github/workflows/cascade-upgrade.yml",
-                  ".github/workflows/emit-release-cascade.yml",
-                  "scripts/cascade-upgrade-deps.py",
-                  "scripts/test_cascade_upgrade_deps.py"
+                  "frontend"
                 ],
                 "sequence": 4,
                 "validation_findings": []
               },
               {
-                "action": "verification",
-                "command": "python3 -m unittest -v scripts/test_cascade_upgrade_deps.py",
+                "action": "verify",
+                "command": "node --test web/morphogenesis/workspace_host_parity.test.mjs",
                 "custody_event_id": "event:5",
                 "observations": [
-                  "scripts/cascade-upgrade-deps.py",
-                  "scripts/test_cascade_upgrade_deps.py",
-                  ".github/workflows/cascade-upgrade.yml",
-                  ".github/workflows/emit-release-cascade.yml",
-                  ".decapod/config.toml",
+                  "web/morphogenesis/superstructure_controller.js",
+                  "web/morphogenesis/workspace_shell.js",
+                  "web/morphogenesis/workspace.css",
+                  "web/morphogenesis/workstation_perf.js",
+                  "web/morphogenesis/workspace_185.test.mjs",
+                  "web/morphogenesis/workspace_host_parity.test.mjs",
                   ".decapod/managed/specs/INTENT.md",
                   ".decapod/managed/specs/ARCHITECTURE.md",
                   ".decapod/managed/specs/INTERFACES.md",
-                  "11/11 tests in scripts/test_cascade_upgrade_deps.py passed including bash scripts/check-runtime-freshness.sh --check-upstream-latest",
-                  "Live dry-run verified decapod v0.203.0, pincher v0.5.0 (embedded 0.185.0), amnion v0.5.0, memoria v0.3.0 and failed closed with exit 2 waiting_on_diamond"
+                  "web/morphogenesis/workspace_host_parity.test.mjs: 5/5 passed (including 17-file shared frontend audit)",
+                  "web/darkmatter-ui.test.mjs: 437/437 passed (0 failed, covers all 53 web/morphogenesis/*.test.mjs suites)",
+                  "web/assurance-projection-134.test.mjs: 1/1 passed",
+                  "web/morphogenesis/workstation_perf.js: 0 occurrences of localStorage"
                 ],
                 "proof_refs": [
-                  "cascade-unittest",
-                  "workflow-yaml-parse",
-                  "live-dry-run-diamond-gate"
+                  "host-parity-unit-tests",
+                  "web-darkmatter-ui-suite",
+                  "web-assurance-projection-134",
+                  "workstation-perf-zero-localstorage"
                 ],
                 "scope": [
-                  ".decapod/config.toml",
-                  ".decapod/managed/specs",
-                  ".github/workflows/cascade-upgrade.yml",
-                  ".github/workflows/emit-release-cascade.yml",
-                  "scripts/cascade-upgrade-deps.py",
-                  "scripts/test_cascade_upgrade_deps.py"
+                  "frontend",
+                  "web/morphogenesis"
                 ],
                 "sequence": 5,
                 "validation_findings": []
               },
               {
-                "action": "verification",
+                "action": "verify",
+                "command": "node --test web/morphogenesis/workspace_host_parity.test.mjs",
                 "custody_event_id": "event:6",
                 "observations": [
-                  ".decapod/managed/specs/OPERATIONS.md",
-                  ".decapod/managed/specs/SECURITY.md"
+                  "web/morphogenesis/superstructure_controller.js",
+                  "web/morphogenesis/workspace_shell.js",
+                  "web/morphogenesis/workspace.css",
+                  "web/morphogenesis/workstation_perf.js",
+                  "web/morphogenesis/workspace_185.test.mjs",
+                  "web/morphogenesis/workspace_host_parity.test.mjs",
+                  "web/darkmatter-ui.js",
+                  "web/darkmatter-ui.test.mjs",
+                  ".decapod/managed/specs/INTENT.md",
+                  ".decapod/managed/specs/ARCHITECTURE.md",
+                  ".decapod/managed/specs/INTERFACES.md",
+                  "web/morphogenesis/workspace_host_parity.test.mjs: 6/6 passed (including 17-file shared frontend audit and purchase flow ordering)",
+                  "web/darkmatter-ui.test.mjs: 438/438 passed (0 failed, covers all 53 web/morphogenesis/*.test.mjs suites)",
+                  "web/assurance-projection-134.test.mjs: 1/1 passed",
+                  "go test -count=1 ./internal/manifold: ok",
+                  "web/morphogenesis/workstation_perf.js: 0 occurrences of localStorage"
                 ],
-                "proof_refs": [],
+                "proof_refs": [
+                  "host-parity-and-purchase-flow-tests",
+                  "web-darkmatter-ui-suite",
+                  "web-assurance-projection-134",
+                  "workstation-perf-zero-localstorage",
+                  "go-internal-manifold"
+                ],
                 "scope": [
-                  ".decapod/config.toml",
-                  ".decapod/managed/specs",
-                  ".github/workflows/cascade-upgrade.yml",
-                  ".github/workflows/emit-release-cascade.yml",
-                  "scripts/cascade-upgrade-deps.py",
-                  "scripts/test_cascade_upgrade_deps.py"
+                  "frontend",
+                  "web/morphogenesis"
                 ],
                 "sequence": 6,
                 "validation_findings": []
@@ -324,56 +357,59 @@
         }
       },
       "declared_commands": [
-        "python3 -m unittest -v scripts/test_cascade_upgrade_deps.py",
-        "python3 scripts/cascade-upgrade-deps.py --dry-run --json",
-        "ruby -ryaml -e 'YAML.load_file(...)'"
+        "go test -count=1 ./internal/manifold",
+        "node --test web/assurance-projection-134.test.mjs",
+        "node --test web/darkmatter-ui.test.mjs",
+        "node --test web/morphogenesis/workspace_host_parity.test.mjs"
       ],
       "destination": "pull request",
       "evidence": [
-        "11/11 tests in scripts/test_cascade_upgrade_deps.py passed including bash scripts/check-runtime-freshness.sh --check-upstream-latest",
-        "Live dry-run verified decapod v0.203.0, pincher v0.5.0 (embedded 0.185.0), amnion v0.5.0, memoria v0.3.0 and failed closed with exit 2 waiting_on_diamond"
+        "go test -count=1 ./internal/manifold: ok",
+        "web/assurance-projection-134.test.mjs: 1/1 passed",
+        "web/darkmatter-ui.test.mjs: 437/437 passed (0 failed, covers all 53 web/morphogenesis/*.test.mjs suites)",
+        "web/darkmatter-ui.test.mjs: 438/438 passed (0 failed, covers all 53 web/morphogenesis/*.test.mjs suites)",
+        "web/morphogenesis/workspace_host_parity.test.mjs: 5/5 passed (including 17-file shared frontend audit)",
+        "web/morphogenesis/workspace_host_parity.test.mjs: 6/6 passed (including 17-file shared frontend audit and purchase flow ordering)",
+        "web/morphogenesis/workstation_perf.js: 0 occurrences of localStorage"
       ],
       "inspected_files": [
-        ".decapod/config.toml",
-        ".decapod/managed/specs/ARCHITECTURE.md",
-        ".decapod/managed/specs/INTENT.md",
-        ".decapod/managed/specs/INTERFACES.md",
-        ".github/workflows/decapod-validate.yml",
-        "internal/bundle/release_parity_test.go",
-        "scripts/build-release.sh",
-        "scripts/check-runtime-freshness.sh"
+        "tools/export-shared-frontend.mjs",
+        "web/morphogenesis/superstructure_controller.js",
+        "web/morphogenesis/workspace.css",
+        "web/morphogenesis/workspace_185.test.mjs",
+        "web/morphogenesis/workspace_craftsman_ux.test.mjs",
+        "web/morphogenesis/workspace_shell.js",
+        "web/morphogenesis/workspace_webgl_fallback.test.mjs",
+        "web/morphogenesis/workstation_perf.js"
       ],
-      "intent_id": "intent:change_01MAP25THHP3ZXC3JEFVN1KPBF",
+      "intent_id": "intent:change_01MAP47FP4RNNE5H02ZM8V9A1W",
       "modified_files": [
-        ".decapod/config.toml",
         ".decapod/managed/specs/ARCHITECTURE.md",
         ".decapod/managed/specs/INTENT.md",
         ".decapod/managed/specs/INTERFACES.md",
-        ".decapod/managed/specs/OPERATIONS.md",
-        ".decapod/managed/specs/SECURITY.md",
-        ".github/workflows/cascade-upgrade.yml",
-        ".github/workflows/emit-release-cascade.yml",
-        "scripts/cascade-upgrade-deps.py",
-        "scripts/test_cascade_upgrade_deps.py"
+        "web/darkmatter-ui.js",
+        "web/darkmatter-ui.test.mjs",
+        "web/morphogenesis/superstructure_controller.js",
+        "web/morphogenesis/workspace.css",
+        "web/morphogenesis/workspace_185.test.mjs",
+        "web/morphogenesis/workspace_host_parity.test.mjs",
+        "web/morphogenesis/workspace_shell.js",
+        "web/morphogenesis/workstation_perf.js"
       ],
       "next_transitions": [
-        "Checkpoint OPERATIONS.md and SECURITY.md updates and rerun decapod validate",
-        "Implement scripts/cascade-upgrade-deps.py, workflows, unit tests, living specs, and run verification + decapod validate",
-        "Refine plan and declare falsifiable checks",
-        "Stage authored changes, checkpoint, commit, and run decapod validate"
+        "Checkpoint single clean commit and run decapod validate --format json",
+        "Checkpoint, commit candidate, and run decapod validate --format json",
+        "Implement the 4 shared-source host parity hooks and comprehensive tests",
+        "Refine plan and declare falsifiable checks"
       ],
       "repo_scope": [
-        ".decapod/config.toml",
-        ".decapod/managed/specs",
-        ".github/workflows/cascade-upgrade.yml",
-        ".github/workflows/emit-release-cascade.yml",
-        "scripts/cascade-upgrade-deps.py",
-        "scripts/test_cascade_upgrade_deps.py"
+        "frontend",
+        "web/morphogenesis"
       ],
-      "run_id": "branch_01MAP25TQ52B0PW0TJW76TW9NY",
+      "run_id": "branch_01MAP47FXQRZQZFJ91SY2SN8J9",
       "schema_version": "1.1.0",
       "shortcut_risk_signals": [],
-      "task_id": "feat_01map24mcczezmge",
+      "task_id": "feat_01map45b37mpcvpr",
       "tool_calls": [],
       "unresolved_assumptions": []
     }

@@ -1878,6 +1878,8 @@ export function mountWorkspace({
   initialView = '',
   theme = 'dark',
   hostMenuActions = null,
+  estateSwitchers = null,
+  hostIdentity = null,
   onLocalTeamSharing = null,
   onAddRepositories = null,
   onReorderRepositories = null,
@@ -2999,6 +3001,54 @@ export function mountWorkspace({
     return Array.isArray(src) ? src.filter((a) => a && typeof a === 'object' && typeof a.label === 'string' && a.label.trim()) : [];
   }
 
+  function normalizeEstateSwitchers(rawSwitchers, { fallbackToAdapter = false } = {}) {
+    const src = Array.isArray(rawSwitchers)
+      ? rawSwitchers
+      : (fallbackToAdapter && adapter && typeof adapter.getEstateSwitchers === 'function'
+          ? adapter.getEstateSwitchers()
+          : []);
+    if (!Array.isArray(src)) return [];
+    return src
+      .filter((item) => item && typeof item === 'object' && typeof item.label === 'string' && item.label.trim())
+      .map((item, idx) => ({
+        id: String(item.id || `collection_${idx}`),
+        label: item.label.trim(),
+        count: item.count !== undefined && item.count !== null && item.count !== '' ? item.count : null,
+        active: Boolean(item.active),
+        detail: typeof item.detail === 'string' ? item.detail.trim() : '',
+        onSelect: typeof item.onSelect === 'function' ? item.onSelect : null,
+      }));
+  }
+
+  function normalizeHostIdentity(raw) {
+    if (!raw || typeof raw !== 'object') return null;
+    return {
+      displayName: typeof raw.displayName === 'string' ? raw.displayName.trim() : '',
+      handle: typeof raw.handle === 'string' ? raw.handle.trim() : '',
+      subtitle: typeof raw.subtitle === 'string' ? raw.subtitle.trim() : '',
+      avatarUrl: typeof raw.avatarUrl === 'string' ? raw.avatarUrl.trim() : '',
+      tierLabel: typeof raw.tierLabel === 'string' ? raw.tierLabel.trim() : '',
+      tierTone: typeof raw.tierTone === 'string' ? raw.tierTone.trim() : '',
+      signedIn: typeof raw.signedIn === 'boolean' ? raw.signedIn : null,
+      triggerLabel: typeof raw.triggerLabel === 'string' ? raw.triggerLabel.trim() : '',
+    };
+  }
+
+  let currentOnAddRepositories = typeof onAddRepositories === 'function' ? onAddRepositories : null;
+  let currentEstateSwitchers = normalizeEstateSwitchers(estateSwitchers, { fallbackToAdapter: estateSwitchers == null });
+  let explicitHostIdentity = hostIdentity !== undefined && hostIdentity !== null
+    ? normalizeHostIdentity(hostIdentity)
+    : null;
+  let hasExplicitHostIdentity = hostIdentity !== undefined && hostIdentity !== null;
+
+  function getEffectiveHostIdentity() {
+    if (hasExplicitHostIdentity) return explicitHostIdentity;
+    if (adapter && typeof adapter.getHostIdentity === 'function') {
+      return normalizeHostIdentity(adapter.getHostIdentity());
+    }
+    return null;
+  }
+
   // Speech belongs to one open palette. Discard callbacks from older turns.
   let listening = null;
   let speaking = null;
@@ -3175,9 +3225,7 @@ export function mountWorkspace({
   let currentHostMenuActions = normalizeHostActions(hostMenuActions);
 
   function visibleHostMenuActions() {
-    const hostActions = currentHostMenuActions.some((a) => a.id !== 'sign_in')
-      ? currentHostMenuActions
-      : [];
+    const hostActions = currentHostMenuActions;
     if (surface !== 'local_desktop') return hostActions;
     const defaults = [
       ...(typeof win.webkit?.messageHandlers?.chooseProjectFolder?.postMessage === 'function' ? [{
@@ -3235,15 +3283,26 @@ export function mountWorkspace({
   function resolveUserIdentity() {
     const caps = adapter?.getCapabilities?.() || {};
     const accessSt = sharedAccessCoordinator.getState();
-    const rawAccount = String(proState.account || accessSt.account || caps.account || caps.userHandle || caps.username || '').trim();
-    const handle = rawAccount ? (rawAccount.startsWith('@') ? rawAccount : `@${rawAccount}`) : '';
-    const displayName = proState.accountName || (rawAccount ? rawAccount.replace(/^@/, '') : 'Local User');
-    const rawAvatar = proState.avatarUrl || caps.avatarUrl || caps.userAvatarUrl || '';
+    const hostId = surface !== 'local_desktop' ? getEffectiveHostIdentity() : null;
+    const baseAccount = String(proState.account || accessSt.account || caps.account || caps.userHandle || caps.username || '').trim();
+    const rawAccount = hostId?.handle ? hostId.handle.replace(/^@/, '') : (hostId?.signedIn === false ? '' : baseAccount);
+    const handle = hostId?.handle
+      ? (hostId.handle.startsWith('@') ? hostId.handle : `@${hostId.handle}`)
+      : (rawAccount ? (rawAccount.startsWith('@') ? rawAccount : `@${rawAccount}`) : '');
+    const displayName = (hostId && (hostId.displayName || (hostId.handle ? hostId.handle.replace(/^@/, '') : '')))
+      || proState.accountName
+      || (rawAccount ? rawAccount.replace(/^@/, '') : 'Local User');
+    const rawAvatar = (hostId && hostId.avatarUrl) || proState.avatarUrl || caps.avatarUrl || caps.userAvatarUrl || '';
     const avatarUrl = isSafeAvatarUrl(rawAvatar) ? rawAvatar : '';
-    const initials = rawAccount
-      ? displayName.replace(/[^a-zA-Z0-9]/g, '').slice(0, 2).toUpperCase() || 'U'
+    const signedIn = hostId && typeof hostId.signedIn === 'boolean'
+      ? hostId.signedIn
+      : Boolean(proState.authenticated || rawAccount || currentHostMenuActions.some((a) => a.id === 'sign_out'));
+    const identitySeed = hostId
+      ? (signedIn ? (hostId.handle ? hostId.handle.replace(/^@/, '') : hostId.displayName) : '')
+      : rawAccount;
+    const initials = identitySeed
+      ? (displayName.replace(/[^a-zA-Z0-9]/g, '').slice(0, 2).toUpperCase() || 'U')
       : '';
-    const signedIn = Boolean(proState.authenticated || rawAccount || currentHostMenuActions.some((a) => a.id === 'sign_out'));
     let tierLabel = 'Local';
     let tierTone = 'is-local';
     if (accessSt.roleVerified && accessSt.role === 'observer') {
@@ -3262,7 +3321,16 @@ export function mountWorkspace({
       tierLabel = 'GitHub';
       tierTone = 'is-ready';
     }
-    return { rawAccount, handle, displayName, avatarUrl, initials, signedIn, tierLabel, tierTone };
+    if (hostId?.tierLabel) {
+      tierLabel = hostId.tierLabel;
+    }
+    if (hostId?.tierTone) {
+      const cleanTone = hostId.tierTone.replace(/[^a-zA-Z0-9_-]/g, '');
+      if (cleanTone) tierTone = cleanTone.startsWith('is-') ? cleanTone : `is-${cleanTone}`;
+    }
+    const subtitle = hostId?.subtitle || '';
+    const triggerLabel = hostId?.triggerLabel || '';
+    return { rawAccount, handle, displayName, subtitle, avatarUrl, initials, signedIn, tierLabel, tierTone, triggerLabel };
   }
 
   function createUserIconSvg(size = 15) {
@@ -3314,8 +3382,27 @@ export function mountWorkspace({
     if (!btnHostMenu || !dmUserAvatar) return;
     const identity = resolveUserIdentity();
     populateAvatarContainer(dmUserAvatar, identity, 15);
-    btnHostMenu.setAttribute('aria-label', identity.handle ? `Account and Settings (${identity.handle})` : 'Account and Settings');
-    btnHostMenu.setAttribute('data-tip', identity.handle ? `${identity.handle} · Account & Settings` : 'Account & Settings');
+    const showTriggerLabel = Boolean(!identity.signedIn && identity.triggerLabel);
+    btnHostMenu.classList.toggle('has-trigger-label', showTriggerLabel);
+    let triggerLabelEl = btnHostMenu.querySelector('.dm-host-trigger-label');
+    if (showTriggerLabel) {
+      if (!triggerLabelEl) {
+        triggerLabelEl = el('span', 'dm-host-trigger-label', identity.triggerLabel);
+        btnHostMenu.appendChild(triggerLabelEl);
+      } else {
+        triggerLabelEl.textContent = identity.triggerLabel;
+      }
+    } else if (triggerLabelEl) {
+      triggerLabelEl.remove();
+    }
+    const ariaLabel = showTriggerLabel
+      ? `${identity.triggerLabel} · Account and Settings`
+      : (identity.handle ? `Account and Settings (${identity.handle})` : 'Account and Settings');
+    const tipLabel = showTriggerLabel
+      ? `${identity.triggerLabel} · Account & Settings`
+      : (identity.handle ? `${identity.handle} · Account & Settings` : 'Account & Settings');
+    btnHostMenu.setAttribute('aria-label', ariaLabel);
+    btnHostMenu.setAttribute('data-tip', tipLabel);
     btnHostMenu.setAttribute('data-avatar-state', identity.signedIn ? 'signed_in' : 'local');
   }
 
@@ -6714,8 +6801,8 @@ export function mountWorkspace({
       syncOverlayVisibility();
     });
     const headActions = el('div', 'vl-head-actions');
-    const addRepoHandler = typeof onAddRepositories === 'function'
-      ? onAddRepositories
+    const addRepoHandler = typeof currentOnAddRepositories === 'function'
+      ? currentOnAddRepositories
       : (typeof hostMenuActions?.onAddRepositories === 'function' ? hostMenuActions.onAddRepositories : null);
     if (addRepoHandler) {
       const addBtn = el('button', 'le-filter-btn', '+ Add repo');
@@ -6741,6 +6828,54 @@ export function mountWorkspace({
     headActions.appendChild(close);
     head.appendChild(headActions);
     popoverEstate.appendChild(head);
+
+    if (currentEstateSwitchers.length > 0) {
+      const switchSec = el('div', 'pop-section dm-estate-switcher-section');
+      const seg = el('div', 'dm-estate-switcher-seg');
+      seg.setAttribute('role', 'tablist');
+      seg.setAttribute('aria-label', 'Workspace collections');
+      seg.style.setProperty('--dm-switcher-cols', String(Math.max(1, currentEstateSwitchers.length)));
+      const hasActive = currentEstateSwitchers.some((s) => s.active);
+      const tabButtons = [];
+      currentEstateSwitchers.forEach((item, idx) => {
+        const isSelected = Boolean(item.active);
+        const btn = el('button', `dm-estate-switcher-btn${isSelected ? ' is-active' : ''}`);
+        btn.type = 'button';
+        btn.setAttribute('role', 'tab');
+        btn.setAttribute('aria-selected', String(isSelected));
+        btn.setAttribute('tabindex', isSelected || (!hasActive && idx === 0) ? '0' : '-1');
+        btn.setAttribute('data-estate-switcher', item.id);
+        if (item.detail) btn.title = item.detail;
+        btn.appendChild(el('span', 'dm-estate-switcher-label', item.label));
+        if (item.count !== null) {
+          btn.appendChild(el('span', 'dm-estate-switcher-count mono', String(item.count)));
+        }
+        btn.addEventListener('click', () => {
+          if (typeof item.onSelect === 'function') {
+            item.onSelect(item);
+          }
+          if (uiState.estateOpen) {
+            renderEstatePopover();
+          }
+        });
+        btn.addEventListener('keydown', (ev) => {
+          if (!ev || tabButtons.length < 2) return;
+          let nextIdx = -1;
+          if (ev.key === 'ArrowRight' || ev.key === 'ArrowDown') nextIdx = (idx + 1) % tabButtons.length;
+          else if (ev.key === 'ArrowLeft' || ev.key === 'ArrowUp') nextIdx = (idx - 1 + tabButtons.length) % tabButtons.length;
+          else if (ev.key === 'Home') nextIdx = 0;
+          else if (ev.key === 'End') nextIdx = tabButtons.length - 1;
+          if (nextIdx >= 0) {
+            ev.preventDefault?.();
+            tabButtons[nextIdx]?.focus?.();
+          }
+        });
+        tabButtons.push(btn);
+        seg.appendChild(btn);
+      });
+      switchSec.appendChild(seg);
+      popoverEstate.appendChild(switchSec);
+    }
 
     const rawRepos = store.getConstellationRepos().length > 0
       ? store.getConstellationRepos()
@@ -6977,7 +7112,6 @@ export function mountWorkspace({
         && a !== labelsAction
         && a.id !== 'local_theme'
         && a.id !== 'local_shortcuts'
-        && a.id !== 'connect_repositories'
         && (a.id !== 'local-team-sharing' || localSharingEligible)
         && !orgActions.includes(a)
     );
@@ -6995,7 +7129,8 @@ export function mountWorkspace({
     tierPill.setAttribute('data-account-tier-pill', identity.tierLabel.toLowerCase().replace(/\s+/g, '_'));
     nameRow.appendChild(tierPill);
     idCol.appendChild(nameRow);
-    idCol.appendChild(el('div', 'dm-account-pop-sub', identity.signedIn ? 'Signed in with GitHub' : 'Local workspace · No account required'));
+    const subText = identity.subtitle || (identity.signedIn ? 'Signed in with GitHub' : 'Local workspace · No account required');
+    idCol.appendChild(el('div', 'dm-account-pop-sub', subText));
     head.appendChild(idCol);
 
     const close = el('button', 'pop-close', '\u00d7');
@@ -7011,9 +7146,14 @@ export function mountWorkspace({
     popoverHostMenu.appendChild(appearanceSec);
 
     const makeActionBtn = (act, extraCls = '') => {
-      const btn = el('button', `host-menu-item${extraCls ? ' ' + extraCls : ''}${act.tone === 'danger' ? ' is-danger' : ''}`);
+      const toneCls = act.tone === 'danger'
+        ? ' is-danger'
+        : (act.tone === 'primary' ? ' is-primary' : '');
+      const activeCls = act.active && !extraCls.includes('is-active') ? ' is-active' : '';
+      const btn = el('button', `host-menu-item${extraCls ? ' ' + extraCls : ''}${toneCls}${activeCls}`);
       btn.type = 'button';
       if (act.id) btn.setAttribute('data-host-action', String(act.id));
+      if (act.active) btn.setAttribute('aria-current', 'true');
       btn.disabled = Boolean(act.disabled);
       btn.appendChild(el('span', 'host-menu-label', act.label));
       if (act.detail) {
@@ -7030,20 +7170,28 @@ export function mountWorkspace({
     const navSec = el('div', 'pop-section');
     const navList = el('div', 'host-menu-list');
 
-    const settingsBtn = el('button', 'host-menu-item is-primary');
-    settingsBtn.type = 'button';
-    settingsBtn.setAttribute('data-settings-action', 'open-workspace');
-    settingsBtn.appendChild(el('span', 'host-menu-label', 'Settings'));
-    settingsBtn.appendChild(el('span', 'host-menu-detail', 'Account, appearance, workspace, Darkmatter Pro & billing'));
-    settingsBtn.addEventListener('click', () => {
-      openHostMenu(false);
+    if (surface === 'local_desktop' || hostOpenSettingsAction) {
+      const settingsCls = surface === 'local_desktop'
+        ? 'host-menu-item is-primary'
+        : `host-menu-item${hostOpenSettingsAction.tone === 'primary' || (!hostOpenSettingsAction.tone && !extraManageActions.some((a) => a.tone === 'primary')) ? ' is-primary' : ''}`;
+      const settingsBtn = el('button', settingsCls);
+      settingsBtn.type = 'button';
+      settingsBtn.setAttribute('data-settings-action', 'open-workspace');
       if (hostOpenSettingsAction && surface !== 'local_desktop') {
-        hostOpenSettingsAction.onSelect();
-        return;
+        settingsBtn.setAttribute('data-host-action', 'open_settings');
       }
-      openSettingsModal(true, 'account');
-    });
-    navList.appendChild(settingsBtn);
+      settingsBtn.appendChild(el('span', 'host-menu-label', (hostOpenSettingsAction && surface !== 'local_desktop' ? hostOpenSettingsAction.label : '') || 'Settings'));
+      settingsBtn.appendChild(el('span', 'host-menu-detail', (hostOpenSettingsAction && surface !== 'local_desktop' ? hostOpenSettingsAction.detail : '') || 'Account, appearance, workspace, Darkmatter Pro & billing'));
+      settingsBtn.addEventListener('click', () => {
+        openHostMenu(false);
+        if (hostOpenSettingsAction && surface !== 'local_desktop') {
+          hostOpenSettingsAction.onSelect();
+          return;
+        }
+        openSettingsModal(true, 'account');
+      });
+      navList.appendChild(settingsBtn);
+    }
 
     if (scanRootAction) {
       navList.appendChild(makeActionBtn(scanRootAction));
@@ -7070,6 +7218,18 @@ export function mountWorkspace({
     navList.appendChild(kbBtn);
     navSec.appendChild(navList);
     popoverHostMenu.appendChild(navSec);
+
+    if (orgActions.length > 0) {
+      const orgSec = el('div', 'pop-section dm-host-orgs-section');
+      orgSec.setAttribute('data-host-orgs-section', 'true');
+      orgSec.appendChild(el('div', 'pop-label', 'Organizations'));
+      const orgList = el('div', 'host-menu-list');
+      for (const act of orgActions) {
+        orgList.appendChild(makeActionBtn(act, (act.active || act.disabled) ? 'is-active' : ''));
+      }
+      orgSec.appendChild(orgList);
+      popoverHostMenu.appendChild(orgSec);
+    }
 
     if (signOutAction) {
       const acctSec = el('div', 'pop-section');
@@ -7552,6 +7712,36 @@ export function mountWorkspace({
         team.appendChild(el('strong', '', 'Shared governed repository knowledge for your team and agents'));
         team.appendChild(el('p', '', 'Personal local repositories stay free with no repository limit. Darkmatter Pro adds shared governed repository knowledge and authorized organizational visibility per repository: Contributor $50/mo ($552/yr) and Observer / Operator $20/mo ($220.80/yr), per person per repository (first shared repository requires at least one Contributor seat).'));
 
+        const authLine = el(
+          'div',
+          'host-menu-detail dm-pro-auth-line',
+          proState.airGapBlocked
+            ? 'Air-Gap mode active: external Darkmatter Pro network actions are disabled.'
+            : (proState.checked
+              ? (proState.authenticated
+                ? `Signed in${proState.account ? ` as ${proState.account}` : ''} · ${proState.enrolledRepos.length} enrolled repositor${proState.enrolledRepos.length === 1 ? 'y' : 'ies'}.`
+                : 'Not signed in · Local-only mode.')
+              : 'Local-only mode · No network calls until you click Refresh Status or Sign in.')
+        );
+        authLine.setAttribute('data-pro-auth-status', proState.authenticated ? 'authenticated' : 'signed_out');
+        team.appendChild(authLine);
+
+        const authBtns = el('div', 'dm-pro-btn-row');
+        const signInBtn = el('button', 'host-menu-item', proState.authenticated ? 'Reconnect GitHub' : 'Sign in with GitHub');
+        signInBtn.type = 'button';
+        signInBtn.setAttribute('data-pro-action', 'sign-in');
+        signInBtn.disabled = proState.airGapBlocked || proState.loading;
+        signInBtn.addEventListener('click', () => startProSignIn());
+        authBtns.appendChild(signInBtn);
+
+        const refreshBtn = el('button', 'host-menu-item', proState.loading ? 'Refreshing\u2026' : 'Refresh Status');
+        refreshBtn.type = 'button';
+        refreshBtn.setAttribute('data-pro-action', 'refresh-status');
+        refreshBtn.disabled = proState.airGapBlocked || proState.loading;
+        refreshBtn.addEventListener('click', () => refreshProStatus());
+        authBtns.appendChild(refreshBtn);
+        team.appendChild(authBtns);
+
         const stageWrap = el('div', 'dm-pro-activation-list');
         stageWrap.setAttribute('data-pro-activation-stages', 'true');
         stageWrap.appendChild(el('div', 'dm-pro-activation-title', `Activation progression (${activation.completedCount}/${activation.totalStages})`));
@@ -7585,36 +7775,6 @@ export function mountWorkspace({
           }
           team.appendChild(pendingBox);
         }
-
-        const authLine = el(
-          'div',
-          'host-menu-detail dm-pro-auth-line',
-          proState.airGapBlocked
-            ? 'Air-Gap mode active: external Darkmatter Pro network actions are disabled.'
-            : (proState.checked
-              ? (proState.authenticated
-                ? `Signed in${proState.account ? ` as ${proState.account}` : ''} · ${proState.enrolledRepos.length} enrolled repositor${proState.enrolledRepos.length === 1 ? 'y' : 'ies'}.`
-                : 'Not signed in · Local-only mode.')
-              : 'Local-only mode · No network calls until you click Refresh Status or Sign in.')
-        );
-        authLine.setAttribute('data-pro-auth-status', proState.authenticated ? 'authenticated' : 'signed_out');
-        team.appendChild(authLine);
-
-        const authBtns = el('div', 'dm-pro-btn-row');
-        const signInBtn = el('button', 'host-menu-item', proState.authenticated ? 'Reconnect GitHub' : 'Sign in with GitHub');
-        signInBtn.type = 'button';
-        signInBtn.setAttribute('data-pro-action', 'sign-in');
-        signInBtn.disabled = proState.airGapBlocked || proState.loading;
-        signInBtn.addEventListener('click', () => startProSignIn());
-        authBtns.appendChild(signInBtn);
-
-        const refreshBtn = el('button', 'host-menu-item', proState.loading ? 'Refreshing\u2026' : 'Refresh Status');
-        refreshBtn.type = 'button';
-        refreshBtn.setAttribute('data-pro-action', 'refresh-status');
-        refreshBtn.disabled = proState.airGapBlocked || proState.loading;
-        refreshBtn.addEventListener('click', () => refreshProStatus());
-        authBtns.appendChild(refreshBtn);
-        team.appendChild(authBtns);
 
         if (proState.repoBackendIsCloud) {
           const activeBanner = el('div', 'dm-pro-active-banner', `Confirmed Darkmatter Pro shared repository state active${targetRepo ? ` for ${targetRepo}` : ''}.`);
@@ -7758,7 +7918,7 @@ export function mountWorkspace({
           const ctaBtns = el('div', 'dm-pro-btn-row');
           let checkoutBtn = null;
           if (!activation.blockDuplicatePurchase) {
-            checkoutBtn = el('button', 'host-menu-item is-primary', 'Review Price & Purchase Pro \u2197');
+            checkoutBtn = el('button', 'host-menu-item is-primary', 'Buy Darkmatter Pro \u2192');
             checkoutBtn.type = 'button';
             checkoutBtn.setAttribute('data-pro-action', 'checkout');
             checkoutBtn.addEventListener('click', () => openProCheckout());
@@ -16617,6 +16777,27 @@ export function mountWorkspace({
     setHostMenuActions: (nextActions) => {
       currentHostMenuActions = normalizeHostActions(nextActions);
       syncHostMenuTrigger();
+    },
+    setEstateSwitchers: (nextSwitchers) => {
+      currentEstateSwitchers = normalizeEstateSwitchers(nextSwitchers, { fallbackToAdapter: nextSwitchers === undefined });
+      if (uiState.estateOpen) renderEstatePopover();
+    },
+    setHostIdentity: (nextIdentity) => {
+      if (nextIdentity === undefined) {
+        hasExplicitHostIdentity = false;
+        explicitHostIdentity = null;
+      } else if (nextIdentity === null) {
+        hasExplicitHostIdentity = true;
+        explicitHostIdentity = null;
+      } else {
+        hasExplicitHostIdentity = true;
+        explicitHostIdentity = normalizeHostIdentity(nextIdentity);
+      }
+      syncHostMenuTrigger();
+    },
+    setOnAddRepositories: (handler) => {
+      currentOnAddRepositories = typeof handler === 'function' ? handler : null;
+      if (uiState.estateOpen) renderEstatePopover();
     },
     setTheme: (nextTheme) => store.setTheme(nextTheme),
     setThemePreference: (pref) => applyThemePreference(pref),

@@ -915,7 +915,7 @@ test('workspace_shell exposes a single direct Settings button without redundant 
   assert.match(shellSrc, /actions\.find\(\(a\) => a\.id === 'open_settings'\)/, 'Settings button directly opens Settings without an intermediate submenu');
   assert.doesNotMatch(shellSrc, /estate-footer-actions/, 'Darkmatter estate chooser omits duplicate Settings and add org/repo buttons');
   assert.match(shellSrc, /setHostMenuActions:/, 'workspace handle supports live hostMenuActions updates');
-  assert.match(shellSrc, /a\.id !== 'sign_in'/, 'signed-out sign_in-only actions stay hidden to keep preview uncluttered');
+  assert.match(shellSrc, /function visibleHostMenuActions\(\)\s*\{\s*const hostActions = currentHostMenuActions;/, 'hosted surfaces expose supplied hostMenuActions (including sign_in) natively inside #btn-host-menu');
   assert.match(shellSrc, /typeof onSelectRepo === 'function'/, 'repo switcher forwards active repository selection to host');
   assert.match(ctrlSrc, /hostMenuActions: getActiveHostMenuActions\(\)/, 'superstructure controller forwards hostMenuActions to mountWorkspace');
   assert.match(ctrlSrc, /workspaceHandle\.setHostMenuActions/, 'superstructure controller syncs hostMenuActions updates into workspace handle');
@@ -1091,7 +1091,7 @@ test('Pass 3b craft: zero WebGL2 black flash on resize/inspector, icon-only top-
 
   assert.match(shellSrc, /id: 'btn-host-menu',\s*className: 'util-btn util-icon-btn user-avatar-btn hidden'[\s\S]*id: 'dm-user-avatar'/, 'Top-right rightmost button renders circular user avatar instead of cog icon');
   assert.doesNotMatch(shellSrc, /id: 'btn-theme'/, 'Top-right bar omits standalone moon/sun theme toggle');
-  assert.match(shellSrc, /a\.id !== 'connect_repositories'/, 'host menu omits Connect repositories so repository connection lives inside Settings');
+  assert.match(shellSrc, /data-host-orgs-section/, 'host menu renders hosted Organizations section when switch_org actions are supplied');
 
   assert.match(shellSrc, /if \(d\.closest\?\.\('\[hidden\]'\) \|\| d\.classList\?\.contains\('hidden'\)\) continue;/, 'hasOpenHostModal ignores hidden ancestor and class-hidden dialogs');
   assert.match(shellSrc, /if \(e\.key === 'o' \|\| e\.key === 'O'\)/, 'O shortcut toggles Architecture Outline');

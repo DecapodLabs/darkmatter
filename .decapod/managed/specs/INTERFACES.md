@@ -305,8 +305,8 @@ Inspection frames in `web/morphogenesis/workspace_substrate.js` belong to a repo
 
 ## Codebase Attestation
 
-- Repository signal fingerprint: `cf84e4750d17c786477119b0afdc356f54ca512a4f291cacef6a7db95e646cee`
-- Significant implementation surfaces: `.github/` (3 files), `README.md/` (1 files), `cmd/` (5 files), `desktop/` (1 files), `go.mod/` (1 files), `go.sum/` (1 files), `internal/` (304 files), `scripts/` (3 files), `tests/` (2 files), `web/` (92 files)
+- Repository signal fingerprint: `2ad68f619ece4a601a9f48599c0726a9106e045b78fc5678ae0ed9135299728b`
+- Significant implementation surfaces: `.github/` (3 files), `README.md/` (1 files), `cmd/` (5 files), `desktop/` (1 files), `go.mod/` (1 files), `go.sum/` (1 files), `internal/` (304 files), `scripts/` (3 files), `tests/` (2 files), `web/` (93 files)
 - Refreshed from the current codebase by `decapod rpc --op specs.refresh`
 <!-- decapod:codebase-attestation:end -->
 
@@ -366,3 +366,16 @@ The desktop Settings panel groups local folder and appearance actions, session f
 - **Accessible 2D Estate fallback DOM (`web/morphogenesis/workspace_shell.js`):** Renders `[data-fallback-estate="true"]` containing clickable `.dm-fallback-repo-card[data-fallback-repo-key]` items inside `.dm-render-fallback-stage` whenever WebGL2 is unavailable on Galaxy scale, automatically hiding once a repository model loads into 2D Matrix/Field/Spacetime.
 - **Modal, Settings & Amnion DOM hooks:** `createLocalTeamSharing` closes on document-level `Escape` and cleans up its listener in `destroy()`; `#dm-settings-voice-mode` uses `.dm-choice` + `.dm-setting-select`; Darkmatter Pro CTAs share `.dm-pro-btn-row`; Amnion renders `[data-cmdk-action="copy_permalink"]` inside `.amnion-persp-head` while preserving `[data-cmdk-perspectives="true"]`.
 - **Regression & live CDP proof:** `web/morphogenesis/workspace_craftsman_ux.test.mjs` (auto-registered in `web/darkmatter-ui.test.mjs`, 6 focused behavioral and negative-control tests) plus live headless Chrome CDP audits across `1440×900` desktop, `390×844` mobile (`overflowX === 0`, zero top-bar overlap, `>= 44px` primary touch targets, `jsErrors === []`, `httpErrors === []`), and `--disable-gpu` WebGL2 fallback mode.
+
+## Shared-Source Host Parity Contracts (`superstructure_controller.js`, `workspace_shell.js`, `workspace.css`)
+
+- **Controller & Workspace Handle Options/Methods:**
+  - `mountSuperstructure({ rootEl, adapter, initialOptions: { onAddRepositories?, estateSwitchers?, hostIdentity? } })` forwards all three hooks to `mountWorkspace()` and falls back to `adapter?.getEstateSwitchers?.()` and `adapter?.getHostIdentity?.()`.
+  - `superstructure_controller` exposes `setEstateSwitchers(next)` and `setHostIdentity(next)` on the returned controller handle and propagates updates from `setOptions()` and `updateAdapterData()` into `workspaceHandle.setEstateSwitchers()`, `workspaceHandle.setHostIdentity()`, and `workspaceHandle.setOnAddRepositories()`.
+- **Estate Switcher DOM Contract (`#popover-estate`):**
+  - `estateSwitchers`: `Array<{ id, label, count?, active?, detail?, onSelect }>` renders `.dm-estate-switcher-section > .dm-estate-switcher-seg[role="tablist"][aria-label="Workspace collections"]` directly above `All Workspaces (Constellation)` with `.dm-estate-switcher-btn[role="tab"][aria-selected][data-estate-switcher]`. When `null` or `[]`, zero extra nodes are rendered.
+- **Host Identity & Menu DOM Contract (`#btn-host-menu`, `#popover-host-menu`):**
+  - `hostIdentity` (`surface !== 'local_desktop'` only): `{ displayName?, handle?, subtitle?, avatarUrl?, tierLabel?, tierTone?, signedIn?, triggerLabel? }`.
+  - When `!identity.signedIn && identity.triggerLabel`, `#btn-host-menu` receives `.has-trigger-label` and renders `<span class="dm-host-trigger-label">` beside `#dm-user-avatar` (visible on `> 680px`, `display: none` with `44×44px` button geometry on `<= 680px`). When signed in or omitted, `#btn-host-menu` renders pure avatar/icon identically to local Desktop.
+  - `#popover-host-menu` shows whenever `visibleHostMenuActions().length > 0` (including `sign_in`), renders `identity.subtitle` in `.dm-account-pop-sub`, applies `.is-primary` for `tone === 'primary'`, retains `connect_repositories`, renders `switch_org:*` actions under `[data-host-orgs-section="true"]` (`"Organizations"`), and renders `[data-settings-action="open-workspace"]` only on `surface === 'local_desktop'` or when an explicit `open_settings` host action is supplied.
+- **Artifact Hygiene & Proof:** `web/morphogenesis/workstation_perf.js` contains zero occurrences of `localStorage`; all 17 files in `SHARED_FRONTEND_ALLOWLIST` pass `auditSharedFrontendFile()`; behavioral, negative-control, CSS cascade, purchase-flow ordering (`[data-pro-action="sign-in"]` / `[data-cloud-action="login"]` at top, `Buy Darkmatter Pro →` `[data-pro-action="checkout"]` / `[data-cloud-action="signup"]` at bottom), and export-audit coverage lives in `web/morphogenesis/workspace_host_parity.test.mjs` (auto-registered in `web/darkmatter-ui.test.mjs`).

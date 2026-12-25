@@ -39,7 +39,7 @@ function pushBounded(list, value, maxLen) {
 
 /**
  * Local opt-in performance & resource instrumentation (#118 / #124).
- * Zero network upload, zero localStorage, zero source/log/identifier capture.
+ * Zero network upload, zero persistent browser storage, zero source/log/identifier capture.
  */
 export function createWorkstationPerfMonitor({
   now = () => (typeof performance !== 'undefined' ? performance.now() : Date.now()),
