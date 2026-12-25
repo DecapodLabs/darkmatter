@@ -91,7 +91,9 @@
 ## Return-to-Work Briefing, Automation Proxy & Runtime Execution Layer Contracts (#139, #127)
 
 - **Return-to-Work Briefing HTTP, CLI & TUI Interfaces (`internal/scene/briefing.go`, `internal/server/scene_handlers.go`, `cmd/darkmatter/query.go`, `internal/tui/projection.go`):**
-  - `GET/HEAD /api/scene/v1/return-to-work-briefing` (behind `ZeroSecretGate` and `RemoteViewAuthorizer`) accepts `repo`, `since_seq`, `since_revision`, `baseline_ref`, and `window_id`, returning `darkmatter.return_to_work_briefing.v1` with `read_only: true`, `grants_authority: false`, `derived_from_conversation_summary: false`, `execution_state` (`running | idle | unknown`), `cursor`, `window_state`, `deduplication`, `summary`, `resources`, and separated buckets (`waiting_for_authority`, `typed_external_prerequisites`, `changed_material_scope`, `unresolved_obligations`, `attempted_failed_checks`, `stale_proof`, `agent_reported_done`, `independently_qualified`, `published`, `active_work`, `missing_coverage`).
+  - `GET/HEAD /api/scene/v1/return-to-work-briefing` (behind `ZeroSecretGate` and `RemoteViewAuthorizer`) accepts `repo`, `since_seq`, `since_revision`, `baseline_ref`, and `window_id`, returning `darkmatter.return_to_work_briefing.v1` with `read_only: true`, `grants_authority: false`, `derived_from_conversation_summary: false`, `execution_state` (`running | idle | unknown`), `cursor`, `window_state`, `deduplication`, `summary` (including `experiential_knowledge_accepted_count`, `experiential_knowledge_provisional_count`, and `governing_surface_proposals_count`), `resources`, and separated buckets (`waiting_for_authority`, `typed_external_prerequisites`, `changed_material_scope`, `unresolved_obligations`, `attempted_failed_checks`, `stale_proof`, `agent_reported_done`, `independently_qualified`, `published`, `active_work`, `experiential_knowledge`, `governing_surface_proposals`, `missing_coverage`).
+  - `GET/HEAD /api/scene/v1`, `/api/scene/v1/reentry-delta`, `/api/scene/v1/supervisory`, and `/api/scene/v1/intervention-preview` execute behind `ZeroSecretGate.ServeGated` (`internal/server/server.go`, `internal/server/zero_secret_gate.go`), inspecting both plain JSON and `Content-Encoding: gzip` wire payloads fail-closed and emitting `X-Darkmatter-Secret-Gate: enforced` (or `500 secret_guard_blocked` on leak).
+  - `AdapterV2.readKnowledge` (`internal/scene/adapter.go`) reads optional `knowledge_promotions` metadata to classify knowledge entities truthfully into `promoted` (only when `approved_by != actor`), `provisional` (default and whenever `approved_by == actor` with `self_approval_demoted`), or `superseded`, preserving `AuthorityAdvisoryKnowledge`.
   - `darkmatter query --view briefing [--since-seq N] [--since-revision REV] [--baseline-ref REF] [--window-id ID]` embeds `briefing` in `darkmatter.local_query.v1` strictly read-only.
   - `darkmatter tui` adds view `7` (`--view briefing` / `ViewBriefing`) projecting `scene.BuildReturnToWorkBriefing`.
   - `WorkspaceJournalSnapshot` (`internal/workstation/journal.go`) adds optional `pinned_briefing_cursor` (`since_seq`, `since_revision`, `baseline_ref`, `window_id`, `pinned_at`, `grants_authority: false`).
@@ -341,7 +343,7 @@ Inspection frames in `web/morphogenesis/workspace_substrate.js` belong to a repo
 
 ## Codebase Attestation
 
-- Repository signal fingerprint: `b5c4737016767afe4a3a06902bd5bb47235f6398cec7b77125aa5c07cf948a42`
+- Repository signal fingerprint: `d24b0cd29ccaf51b82c6d5092c283253d1ff48e0de352babceb305a334d60a85`
 - Significant implementation surfaces: `.github/` (3 files), `README.md/` (1 files), `cmd/` (6 files), `desktop/` (1 files), `go.mod/` (1 files), `go.sum/` (1 files), `internal/` (310 files), `scripts/` (3 files), `tests/` (2 files), `web/` (94 files)
 - Refreshed from the current codebase by `decapod rpc --op specs.refresh`
 <!-- decapod:codebase-attestation:end -->

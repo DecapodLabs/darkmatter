@@ -1677,7 +1677,9 @@ func NewHandler(opts Options) http.Handler {
 			return
 
 		case "/api/scene/v1":
-			serveSceneV1(w, r, activeProvider, manifoldEngine, sceneCache)
+			secretGate.ServeGated(w, r, func(gw http.ResponseWriter, gr *http.Request) {
+				serveSceneV1(gw, gr, activeProvider, manifoldEngine, sceneCache)
+			})
 			return
 
 		case "/api/scene/v1/constellation":
@@ -1709,7 +1711,9 @@ func NewHandler(opts Options) http.Handler {
 			return
 
 		case "/api/scene/v1/reentry-delta", "/api/scene/v1/supervisory":
-			serveSceneReentryDelta(w, r, activeProvider, manifoldEngine, opts.DecapodBinary, sceneCache)
+			secretGate.ServeGated(w, r, func(gw http.ResponseWriter, gr *http.Request) {
+				serveSceneReentryDelta(gw, gr, activeProvider, manifoldEngine, opts.DecapodBinary, sceneCache)
+			})
 			return
 
 		case "/api/scene/v1/return-to-work-briefing":
@@ -1719,7 +1723,9 @@ func NewHandler(opts Options) http.Handler {
 			return
 
 		case "/api/scene/v1/intervention-preview":
-			serveSceneInterventionPreview(w, r, activeProvider, manifoldEngine, opts.DecapodBinary, sceneCache)
+			secretGate.ServeGated(w, r, func(gw http.ResponseWriter, gr *http.Request) {
+				serveSceneInterventionPreview(gw, gr, activeProvider, manifoldEngine, opts.DecapodBinary, sceneCache)
+			})
 			return
 
 		case "/api/codebase/v1/history":

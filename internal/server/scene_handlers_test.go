@@ -1,6 +1,8 @@
 package server
 
 import (
+	"bytes"
+	"compress/gzip"
 	"database/sql"
 	"encoding/json"
 	"net/http"
@@ -668,5 +670,99 @@ func TestSceneReturnToWorkBriefingEndpointRemoteScopeAndZeroSecretGate139(t *tes
 	hRemote.ServeHTTP(revRec, revReq)
 	if revRec.Code != http.StatusUnauthorized {
 		t.Fatalf("revoked token expected 401, got %d", revRec.Code)
+	}
+}
+
+func TestSceneEndpointsZeroSecretGateAndGzipEnforcement139(t *testing.T) {
+	// 1. All scene endpoints enforce X-Darkmatter-Secret-Gate: enforced
+	hFix := NewHandler(Options{Provider: &FixtureProvider{}})
+	for _, path := range []string{
+		"/api/scene/v1",
+		"/api/scene/v1/reentry-delta",
+		"/api/scene/v1/supervisory",
+		"/api/scene/v1/return-to-work-briefing",
+		"/api/scene/v1/intervention-preview",
+	} {
+		if !isZeroSecretGatedPath(path) {
+			t.Fatalf("expected isZeroSecretGatedPath(%q) == true", path)
+		}
+		rec := httptest.NewRecorder()
+		req := httptest.NewRequest(http.MethodGet, path, nil)
+		req.Host = "127.0.0.1:3000"
+		hFix.ServeHTTP(rec, req)
+		if rec.Code != http.StatusOK {
+			t.Fatalf("GET %s expected 200, got %d: %s", path, rec.Code, rec.Body.String())
+		}
+		if rec.Header().Get("X-Darkmatter-Secret-Gate") != "enforced" {
+			t.Fatalf("GET %s missing X-Darkmatter-Secret-Gate=enforced, got %q", path, rec.Header().Get("X-Darkmatter-Secret-Gate"))
+		}
+	}
+
+	// 2. ZeroSecretGate MUST block secret canaries even when response is Content-Encoding: gzip!
+	canary := strings.Join([]string{"DARKMATTER", "SECRET", "CANARY", "GZIP", "987654321"}, "_")
+	gate := NewZeroSecretGate([]string{canary})
+	rec := httptest.NewRecorder()
+	req := httptest.NewRequest(http.MethodGet, "/api/scene/v1", nil)
+	req.Header.Set("Accept-Encoding", "gzip")
+	gate.ServeGated(rec, req, func(w http.ResponseWriter, _ *http.Request) {
+		var buf bytes.Buffer
+		gz := gzip.NewWriter(&buf)
+		_, _ = gz.Write([]byte(`{"scene":"ok","note":"` + canary + `"}`))
+		_ = gz.Close()
+		w.Header().Set("Content-Type", "application/json; charset=utf-8")
+		w.Header().Set("Content-Encoding", "gzip")
+		w.WriteHeader(http.StatusOK)
+		_, _ = w.Write(buf.Bytes())
+	})
+	if rec.Code != http.StatusInternalServerError || rec.Header().Get("X-Darkmatter-Secret-Gate") != "blocked" {
+		t.Fatalf("gzipped secret canary MUST fail closed 500 blocked, got %d hdr=%q body=%s",
+			rec.Code, rec.Header().Get("X-Darkmatter-Secret-Gate"), rec.Body.String())
+	}
+	if strings.Contains(rec.Body.String(), canary) {
+		t.Fatal("blocked ZeroSecretGate response echoed gzipped canary")
+	}
+
+	// 3. Clean gzipped scene response passes with gzip preserved and enforced header
+	cleanRec := httptest.NewRecorder()
+	cleanReq := httptest.NewRequest(http.MethodGet, "/api/scene/v1", nil)
+	cleanReq.Header.Set("Accept-Encoding", "gzip")
+	gate.ServeGated(cleanRec, cleanReq, func(w http.ResponseWriter, _ *http.Request) {
+		var buf bytes.Buffer
+		gz := gzip.NewWriter(&buf)
+		_, _ = gz.Write([]byte(`{"scene":"clean"}`))
+		_ = gz.Close()
+		w.Header().Set("Content-Type", "application/json; charset=utf-8")
+		w.Header().Set("Content-Encoding", "gzip")
+		w.WriteHeader(http.StatusOK)
+		_, _ = w.Write(buf.Bytes())
+	})
+	if cleanRec.Code != http.StatusOK || cleanRec.Header().Get("X-Darkmatter-Secret-Gate") != "enforced" || cleanRec.Header().Get("Content-Encoding") != "gzip" {
+		t.Fatalf("clean gzipped response expected 200+enforced+gzip, got %d hdr=%v", cleanRec.Code, cleanRec.Header())
+	}
+
+	// 4. Live SQLite scene repo containing a secret canary in knowledge content is blocked on /api/scene/v1
+	rootS, dbS := createTestSceneRepo(t, "repo-secret-scene")
+	defer dbS.Close()
+	if _, err := dbS.Exec(`CREATE TABLE IF NOT EXISTS knowledge (id TEXT PRIMARY KEY, title TEXT, content TEXT, provenance TEXT, status TEXT, created_at TEXT)`); err != nil {
+		t.Fatalf("create knowledge table: %v", err)
+	}
+	if _, err := dbS.Exec(`INSERT INTO knowledge (id, title, content, provenance, status, created_at) VALUES ('K-leak', 'Leaky note', ?, 'test', 'active', '2026-12-25T00:00:00Z')`, "token="+canary); err != nil {
+		t.Fatalf("insert canary knowledge: %v", err)
+	}
+	hLive := NewHandler(Options{
+		Provider:           &SQLiteProvider{RepoRoot: rootS, Reader: sqliteadapter.New(rootS)},
+		SecretGateCanaries: []string{canary},
+	})
+	liveRec := httptest.NewRecorder()
+	liveReq := httptest.NewRequest(http.MethodGet, "/api/scene/v1", nil)
+	liveReq.Host = "127.0.0.1:3000"
+	liveReq.Header.Set("Accept-Encoding", "gzip")
+	hLive.ServeHTTP(liveRec, liveReq)
+	if liveRec.Code != http.StatusInternalServerError || liveRec.Header().Get("X-Darkmatter-Secret-Gate") != "blocked" {
+		t.Fatalf("live /api/scene/v1 containing canary MUST fail closed 500 blocked, got %d hdr=%q body=%s",
+			liveRec.Code, liveRec.Header().Get("X-Darkmatter-Secret-Gate"), liveRec.Body.String())
+	}
+	if strings.Contains(liveRec.Body.String(), canary) {
+		t.Fatal("live /api/scene/v1 blocked response echoed secret canary")
 	}
 }
