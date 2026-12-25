@@ -198,7 +198,7 @@ Transitions `web/darkmatter-ui.test.mjs` to admit the unified `Enable Darkmatter
 
 ## Codebase Contract Snapshot
 
-- Tracked significant codebase files: 408 across `.github/` (1), `README.md/` (1), `cmd/` (5), `desktop/` (1), `go.mod/` (1), `go.sum/` (1), `internal/` (304), `scripts/` (1), `tests/` (2), `web/` (91)
+- Tracked significant codebase files: 409 across `.github/` (1), `README.md/` (1), `cmd/` (5), `desktop/` (1), `go.mod/` (1), `go.sum/` (1), `internal/` (304), `scripts/` (1), `tests/` (2), `web/` (92)
 - Core modules: 0 | Workflows: 1 | Integration targets: 0
 <!-- decapod:codebase-contract:end -->
 
@@ -206,8 +206,8 @@ Transitions `web/darkmatter-ui.test.mjs` to admit the unified `Enable Darkmatter
 
 ## Codebase Attestation
 
-- Repository signal fingerprint: `66521e8d0ac3de137fd07fb24c277ec90132a8d0a4f83b3274354b0cd974c6a8`
-- Significant implementation surfaces: `.github/` (1 files), `README.md/` (1 files), `cmd/` (5 files), `desktop/` (1 files), `go.mod/` (1 files), `go.sum/` (1 files), `internal/` (304 files), `scripts/` (1 files), `tests/` (2 files), `web/` (91 files)
+- Repository signal fingerprint: `feb849a912d9e8d7b483d1b1222f52c63a258b7673e509c46c9f8b2a2c100f3f`
+- Significant implementation surfaces: `.github/` (1 files), `README.md/` (1 files), `cmd/` (5 files), `desktop/` (1 files), `go.mod/` (1 files), `go.sum/` (1 files), `internal/` (304 files), `scripts/` (1 files), `tests/` (2 files), `web/` (92 files)
 - Refreshed from the current codebase by `decapod rpc --op specs.refresh`
 <!-- decapod:codebase-attestation:end -->
 
@@ -258,3 +258,18 @@ Transitions `web/darkmatter-ui.test.mjs` to admit the unified `Enable Darkmatter
 - **Pinned qualified release coordinates for all bundled runtimes:** Darkmatter release packaging (`scripts/build-release.sh`) pins `DecapodLabs/pincher` `v0.4.0` (`5849a33acef4c0bf02dc1f10c3292879abc6395e`, protocol `pincher.host.v1`, embedded Decapod kernel `0.185.0`), `DecapodLabs/amnion` `v0.4.0` (crate `amnion-ai`, binary `amnion`, `bf675d07d78d34e8ad1c79ef4891d43dd785775d`), and `DecapodLabs/decapod` `v0.196.1` (`dc146e6e68cff77e53594638b972f7365a6f1b33`) so packaged releases carry verifiable, exact-commit component provenance rather than `"unknown"` or unverified branch tips.
 - **Fail-closed dependency freshness gate:** `scripts/check-runtime-freshness.sh` (and `scripts/build-release.sh --check-freshness`) rejects any missing, stale, or mismatched semver pin or non-40-char commit SHA with an explicit `blocked` JSON report and non-zero exit status (`2`).
 - **Packaged end-to-end verification:** Packaged releases are verified in an isolated cache directory against the exact published upstream binaries, proving fresh extraction, SHA-256 integrity, live Pincher health (`pincher.host.v1`, embedded Decapod `0.185.0`), `202 Accepted` Amnion orchestration dispatch, and fail-closed rejection on invalid payloads.
+
+## Pre-v5.4.0 Craftsman Spatial UI/UX Refinement Across Desktop and Mobile
+
+- **Collision-free spatial chrome and restrained layout hierarchy:** Live headless-Chrome CDP audits at Desktop (`1440x900`) and Mobile (`390x844`) revealed floating-banner collisions with the Source toolbar, WebGL2 fallback banner, Inspector dismiss button, and popovers, plus a specificity override that displaced right-docked `.glass-drawer` surfaces out of floating alignment. Darkmatter now coordinates overlay visibility state (`data-active-repr`, `data-scale-mode`, `data-inspector-open`, `data-tree-open`, `data-popover-open`) so every drawer, popover, toolbar, and disclosure banner maintains clean optical separation without blocking interactive controls.
+- **Unclipped discoverability and keyboard closure:** Top-right icon buttons expose full hover tooltips without overflow clipping; `#dm-local-team-sharing` closes reliably on document-level `Escape` even when focus leaves the dialog; Architecture Outline suppresses false red zero-issue audit warnings on empty Estate views; Source reader distinguishes Markdown and JSON from programming languages so English prose is never miscolored as JavaScript keywords; and WebGL2-unavailable sessions render an accessible 2D Estate workspace directory instead of a blank stage.
+- **Thumb-friendly mobile ergonomics (`390x844`):** Mobile top-bar clusters reserve explicit non-overlapping widths, keep primary interactive controls at `>= 44px` touch targets, auto-scroll active bottom-dock and Settings tabs into view with soft edge fades, keep Amnion header controls (`×`, `–`, `⤡`) clamped inside the modal across long route labels, and align Settings navigation/voice/shortcuts/Darkmatter Pro controls cleanly.
+
+## Craftsman Spatial UI/UX Refinement Across Desktop, Mobile & WebGL2 Fallback (Pre-v5.4.0)
+
+- **Zero-collision chrome across every view and drawer:** Local workspace notices (`.local-team-sharing-banner`) stay calm and never block interactive toolbars or drawers — docking cleanly above the bottom dock in `Source` and WebGL2 fallback views and yielding automatically whenever Inspector, Architecture Outline, or workspace popovers are open. Every floating drawer (`.glass-drawer`) remains properly right-docked above the bottom telemetry HUD instead of slipping into document flow.
+- **Fluid desktop & mobile ergonomics (`1440×900` and `390×844`):**
+  - Mobile top bar maintains an explicit optical air gap between repository breadcrumbs and utility controls (zero overlap, `overflowX === 0`), preserves `>= 44px` thumb-friendly touch targets across all primary navigation/action controls, and auto-scrolls active dock and Settings tabs into view with symmetric soft scroll-fade edges.
+  - Mobile Amnion modal truncates long harness/model route badges with ellipsis while keeping expand/minimize/close controls anchored inside the modal frame so close (`×`) is never pushed off-screen.
+  - Top-right icon tooltips (`Compare`, `Saved views`, `Outline`) remain unclipped (`overflow: visible`), Settings aligns voice controls and left-aligns keyboard shortcuts for clean scanning, Darkmatter Pro actions pair into balanced twin rows, and Amnion separates `Copy Permalink` into the Saved Perspectives header instead of mixing it into role presets.
+- **Honest language & fallback posture:** Markdown and JSON files in Source reader highlight headings, code spans, and JSON keys cleanly without misclassifying English prose words (`from`, `for`, `default`, `return`) as JavaScript keywords; Architecture Outline suppresses false red zero-issue audit banners on empty Estate state; Team Sharing modal closes reliably on document-level `Escape`; and browsers without WebGL2 render an accessible clickable 2D Estate workspace directory instead of a blank screen.

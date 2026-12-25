@@ -3424,6 +3424,20 @@ export function mountWorkspace({
       popoverLensExplorer.classList.toggle('hidden', !uiState.lensExplorerOpen);
 
     }
+    appRoot.dataset.treeOpen = uiState.treeOpen ? 'true' : 'false';
+    appRoot.dataset.popoverOpen = (
+      uiState.estateOpen ||
+      uiState.sliceOpen ||
+      uiState.isolateOpen ||
+      uiState.investigationsOpen ||
+      uiState.hostMenuOpen ||
+      uiState.roleMenuOpen ||
+      uiState.viewGuideOpen ||
+      uiState.viewLayersOpen ||
+      uiState.cockpitsMenuOpen ||
+      uiState.cameraPresetsOpen ||
+      uiState.lensExplorerOpen
+    ) ? 'true' : 'false';
 
     btnEstate.classList.toggle('is-open', uiState.estateOpen);
     btnEstate.setAttribute('aria-expanded', String(uiState.estateOpen));
@@ -4913,6 +4927,73 @@ export function mountWorkspace({
       viewportEl.appendChild(fallbackWrap);
 
       fallbackCtrl = mountPlanarView(fallbackHost, store, pane.paneId, fallbackMode);
+
+      const estateFallbackEl = el('div', 'dm-fallback-estate hidden');
+      estateFallbackEl.setAttribute('data-fallback-estate', 'true');
+      fallbackHost.appendChild(estateFallbackEl);
+
+      const syncEstateFallback = () => {
+        const showEstate = store.scaleMode === 'galaxy' || !store.model;
+        estateFallbackEl.classList.toggle('hidden', !showEstate);
+        if (!showEstate) {
+          estateFallbackEl.replaceChildren();
+          return;
+        }
+        estateFallbackEl.replaceChildren();
+        const header = el('div', 'dm-fallback-estate-head');
+        header.appendChild(el('h3', 'dm-fallback-estate-title', 'Workspaces (Accessible 2D View)'));
+        header.appendChild(el('p', 'dm-fallback-estate-sub', 'Select a repository to inspect its dependency matrix, metric field, or commit spacetime without WebGL2.'));
+        estateFallbackEl.appendChild(header);
+        const constellationRepos = typeof store.getConstellationRepos === 'function' ? store.getConstellationRepos() : [];
+        const rawRepos = constellationRepos.length > 0 ? constellationRepos : (Array.isArray(store.estate) ? store.estate : []);
+        const repos = rawRepos.filter((r) => r && !uiState.hiddenRepoKeys.has(r.repo_key));
+        if (repos.length === 0) {
+          estateFallbackEl.appendChild(el('p', 'dm-fallback-estate-empty', 'No repositories discovered in this session yet.'));
+          return;
+        }
+        const grid = el('div', 'dm-fallback-estate-grid');
+        for (const r of repos.slice(0, 48)) {
+          const card = el('button', 'dm-fallback-repo-card');
+          card.type = 'button';
+          card.dataset.fallbackRepoKey = r.repo_key || '';
+          const top = el('div', 'dm-fallback-repo-top');
+          top.appendChild(el('span', 'dm-fallback-repo-name', r.repository || r.repo_key || 'Repository'));
+          top.appendChild(el('span', 'dm-fallback-repo-badge mono', 'Open 2D'));
+          card.appendChild(top);
+          const metaParts = [];
+          if (r.organization_name) metaParts.push(r.organization_name);
+          if (r.tasks_open != null) metaParts.push(`${r.tasks_open} open`);
+          if (r.tasks_done != null) metaParts.push(`${r.tasks_done} done`);
+          if (metaParts.length > 0) {
+            card.appendChild(el('div', 'dm-fallback-repo-meta mono', metaParts.join(' · ')));
+          }
+          card.addEventListener('click', () => {
+            activateRepositorySelection(r.repo_key, r).catch((err) => {
+              uiState.loadError = err?.message || 'Unable to load repository.';
+              renderLoadErrorOverlay();
+              renderTelemetryPulse();
+            });
+          });
+          grid.appendChild(card);
+        }
+        estateFallbackEl.appendChild(grid);
+      };
+      syncEstateFallback();
+      const unsubEstateFallback = typeof store.subscribe === 'function'
+        ? store.subscribe(() => { if (!destroyed) syncEstateFallback(); })
+        : null;
+      const origUpdate = fallbackCtrl?.update;
+      const origDestroy = fallbackCtrl?.destroy;
+      if (fallbackCtrl) {
+        fallbackCtrl.update = () => {
+          syncEstateFallback();
+          origUpdate?.();
+        };
+        fallbackCtrl.destroy = () => {
+          unsubEstateFallback?.();
+          origDestroy?.();
+        };
+      }
     }
 
     function onRenderStateChange(state) {
@@ -6532,6 +6613,9 @@ export function mountWorkspace({
     if (rightSep?.classList.contains('pill-sep')) rightSep.classList.toggle('hidden', isGalaxy);
 
 
+    appRoot.dataset.scaleMode = isGalaxy ? 'galaxy' : 'repo';
+    appRoot.dataset.activeRepr = isGalaxy ? 'galaxy' : (activePane?.representation || 'mesh');
+
     reprSegment.replaceChildren();
     let activeReprBtn = null;
     for (let idx = 0; idx < REPRESENTATIONS.length; idx++) {
@@ -6553,6 +6637,9 @@ export function mountWorkspace({
       if (isActiveRepr) activeReprBtn = btn;
     }
     glidingPills.sync(reprSegment, activeReprBtn, { scopeKey: 'repr-segment', doc });
+    if (activeReprBtn && typeof activeReprBtn.scrollIntoView === 'function') {
+      activeReprBtn.scrollIntoView({ inline: 'nearest', block: 'nearest' });
+    }
 
 
     contextBannerWrap.replaceChildren();
@@ -7129,7 +7216,12 @@ export function mountWorkspace({
     appendBuild(nav);
     settingsModal.appendChild(nav);
     if (typeof win?.requestAnimationFrame === 'function') {
-      win.requestAnimationFrame(() => glidingPills.sync(navList, activeSettingsTabBtn, { scopeKey: 'settings-nav', doc }));
+      win.requestAnimationFrame(() => {
+        glidingPills.sync(navList, activeSettingsTabBtn, { scopeKey: 'settings-nav', doc });
+        if (activeSettingsTabBtn && typeof activeSettingsTabBtn.scrollIntoView === 'function') {
+          activeSettingsTabBtn.scrollIntoView({ inline: 'center', block: 'nearest' });
+        }
+      });
     } else {
       glidingPills.sync(navList, activeSettingsTabBtn, { scopeKey: 'settings-nav', doc, immediate: true });
     }
@@ -7351,10 +7443,10 @@ export function mountWorkspace({
       };
       addChoice('Flight speed', [['Precise', 0.5], ['Standard', 1], ['Fast', 1.75]], flightSpeed, (value) => { flightSpeed = value; });
       addChoice('Amnion reading speed', [['0.8×', 0.8], ['1×', 1], ['1.25×', 1.25], ['1.5×', 1.5]], speechRate, (value) => { speechRate = value; });
-      const voiceRow = el('label', 'dm-settings-choice');
-      voiceRow.appendChild(el('span', 'dm-settings-choice-label', 'Voice key (V) mode'));
-      const voiceSelect = el('select', 'dm-setting-input');
+      const voiceRow = el('label', 'dm-choice', 'Voice key (V) mode');
+      const voiceSelect = el('select', 'dm-setting-select');
       voiceSelect.id = 'dm-settings-voice-mode';
+      voiceSelect.setAttribute('aria-label', 'Voice key (V) mode');
       for (const [optLabel, optVal] of [['Tap latch', 'latch'], ['Hold push-to-talk', 'hold']]) {
         const opt = doc.createElement('option');
         opt.value = optVal;
@@ -7663,26 +7755,28 @@ export function mountWorkspace({
           linksRow.appendChild(procurementLink);
           planner.appendChild(linksRow);
 
+          const ctaBtns = el('div', 'dm-pro-btn-row');
           let checkoutBtn = null;
           if (!activation.blockDuplicatePurchase) {
             checkoutBtn = el('button', 'host-menu-item is-primary', 'Review Price & Purchase Pro \u2197');
             checkoutBtn.type = 'button';
             checkoutBtn.setAttribute('data-pro-action', 'checkout');
             checkoutBtn.addEventListener('click', () => openProCheckout());
-            planner.appendChild(checkoutBtn);
+            ctaBtns.appendChild(checkoutBtn);
           }
 
           const enableBtn = el('button', 'host-menu-item', proState.activating ? 'Enabling Darkmatter Pro\u2026' : 'Enable Darkmatter Pro for this repo');
           enableBtn.type = 'button';
           enableBtn.setAttribute('data-pro-action', 'init-backend');
           enableBtn.addEventListener('click', () => activateProBackend());
-          planner.appendChild(enableBtn);
+          ctaBtns.appendChild(enableBtn);
 
           const billingBtn = el('button', 'host-menu-item', 'Manage Billing & Usage \u2197');
           billingBtn.type = 'button';
           billingBtn.setAttribute('data-pro-action', 'billing-portal');
           billingBtn.addEventListener('click', () => openProBillingPortal());
-          planner.appendChild(billingBtn);
+          ctaBtns.appendChild(billingBtn);
+          planner.appendChild(ctaBtns);
 
           const runtimeErrRef = { node: null };
           const syncProPlannerLiveUI = () => {
@@ -8154,7 +8248,8 @@ export function mountWorkspace({
 
     const audit = store.registry.runConformanceAudit();
     const pill = drawerTree.querySelector('.audit-pill');
-    const showAudit = Boolean(exposeDiagnostics || !audit.passed);
+    const hasRealAuditIssues = audit.unaddressable_primitives > 0 || audit.unsupported_attributions > 0 || audit.schema_violations > 0;
+    const showAudit = Boolean(exposeDiagnostics || (audit.total_primitives > 0 && !audit.passed) || hasRealAuditIssues);
     pill.className = `audit-pill ${audit.passed ? 'pass' : 'fail'} mono${showAudit ? '' : ' hidden'}`;
     if (showAudit) {
       pill.replaceChildren(
@@ -8339,6 +8434,7 @@ export function mountWorkspace({
     const open = Boolean(rec && store.model);
     const wasOpen = stageGrid.classList.contains('inspector-open');
     stageGrid.classList.toggle('inspector-open', open);
+    appRoot.dataset.inspectorOpen = open ? 'true' : 'false';
     if (wasOpen !== open) {
       requestAnimationFrame(() => {
         for (const entry of mountedPanes.values()) entry?.controller?.resize?.();
@@ -14431,7 +14527,21 @@ export function mountWorkspace({
 
     const perspSec = el('div', 'cmdk-perspectives-shelf');
     perspSec.setAttribute('data-cmdk-perspectives', 'true');
-    perspSec.appendChild(el('div', 'pop-label', 'Saved Perspectives & Role Presets'));
+    const perspHead = el('div', 'amnion-persp-head');
+    perspHead.appendChild(el('div', 'pop-label', 'Saved Perspectives & Role Presets'));
+    if (canCreatePerspectivePermalink()) {
+      const copyLinkBtn = el('button', 'amnion-chip amnion-permalink-btn', 'Copy Permalink');
+      copyLinkBtn.type = 'button';
+      copyLinkBtn.dataset.cmdkAction = 'copy_permalink';
+      copyLinkBtn.addEventListener('click', async () => {
+        const link = getCurrentPerspectivePermalink();
+        if (!link) return;
+        await copyTextWithFallback(link.canonical_hash, { doc, win });
+        copyLinkBtn.textContent = 'Permalink Copied';
+      });
+      perspHead.appendChild(copyLinkBtn);
+    }
+    perspSec.appendChild(perspHead);
     const perspRow = el('div', 'amnion-suggestions');
     for (const sp of SAVED_PERSPECTIVE_PRESETS) {
       const chip = el('button', 'amnion-chip', sp.label);
@@ -14451,18 +14561,6 @@ export function mountWorkspace({
         openAmnion(false);
       });
       perspRow.appendChild(chip);
-    }
-    if (canCreatePerspectivePermalink()) {
-      const copyLinkBtn = el('button', 'amnion-chip', 'Copy Permalink');
-      copyLinkBtn.type = 'button';
-      copyLinkBtn.dataset.cmdkAction = 'copy_permalink';
-      copyLinkBtn.addEventListener('click', async () => {
-        const link = getCurrentPerspectivePermalink();
-        if (!link) return;
-        await copyTextWithFallback(link.canonical_hash, { doc, win });
-        copyLinkBtn.textContent = 'Permalink Copied';
-      });
-      perspRow.appendChild(copyLinkBtn);
     }
     perspSec.appendChild(perspRow);
     amnionHorizon.appendChild(perspSec);

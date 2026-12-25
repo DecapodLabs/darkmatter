@@ -1,7 +1,7 @@
 {
   "schema_version": "1.0.0",
   "baseline": {
-    "accepted_commit": "c298a0f9c0391d7e99d47c9431d8d8ed707b68cf",
+    "accepted_commit": "a9c7abbeff619912500cd1867fc7ec9cebd42143",
     "unresolved": {
       "claim:claim-47-replay": {
         "falsifier": "Fails if any unit/DOM/keyboard test in web/morphogenesis/workspace_trajectory_replay_47.test.mjs, web/morphogenesis/shared_release_conformance.test.mjs, or web/darkmatter-ui.test.mjs fails.",
@@ -59,67 +59,43 @@
     }
   },
   "change": {
-    "id": "change_01MAN0SG6T36AHEB54B7KM1QWK",
-    "base_commit": "c298a0f9c0391d7e99d47c9431d8d8ed707b68cf",
+    "id": "change_01MANXNZ006Y63B1JGKP4FE9HQ",
+    "base_commit": "a9c7abbeff619912500cd1867fc7ec9cebd42143",
     "target_base": "origin/main"
   },
   "claims": {
-    "claim-dm-ux-129-precision": {
-      "statement": "Darkmatter #129 precision UX uplift removes native macOS traffic-light overlap, full-screen blur loading veil, Day-0 obstruction on non-Mesh views, raw checkout hashes in executive/Amnion views, late async constellation hijacking, and tablet/mobile control collisions while preserving all existing tests and governance contracts.",
-      "falsifier": "Any overlap or offscreen control in desktop 1440x900, native desktop inset, tablet 768x1024, mobile 390x844, or 320x568 Chrome CDP replay, any raw checkout-* hash in Executive/Day-0/Amnion UI, or any failure in node --test web/darkmatter-ui.test.mjs or go test ./...",
+    "claim_craftsman_desktop_mobile_zero_collision": {
+      "statement": "Darkmatter renders zero-collision floating drawers, unclipped top-right tooltips, uncluttered Source/WebGL2-fallback toolbars, document-level Escape modal dismiss, non-overlapping mobile top bar with >=44px primary touch targets, clamped mobile Amnion header controls, accurate Markdown/JSON Source syntax highlighting, and clickable 2D Estate fallback workspace cards across desktop (1440x900) and mobile (390x844).",
+      "falsifier": "Any top-bar overlap, horizontal overflow (>0px), primary mobile touch target <44px, off-screen modal close button, Escape-trapped Team Sharing dialog, red zero-issue Estate outline audit pill, Markdown .tok-kw misclassification, or failing test in web/morphogenesis/workspace_craftsman_ux.test.mjs or web/darkmatter-ui.test.mjs.",
       "status": "supported",
       "proof_refs": [
-        "desktop/macos/test-security.sh",
-        "web/morphogenesis/workspace_precision_ux_129.test.mjs"
+        "web/darkmatter-ui.test.mjs",
+        "web/morphogenesis/workspace_craftsman_ux.test.mjs"
+      ]
+    },
+    "claim_craftsman_ux_desktop_mobile": {
+      "statement": "Across live headless Chrome CDP audits (1440x900 desktop, 390x844 mobile, and --disable-gpu WebGL2 fallback), Darkmatter renders with zero JS errors, zero HTTP 404s, zero horizontal overflow (overflowX === 0), zero mobile top-bar pill overlap, >=44px primary mobile touch targets, unobstructed Source/Inspector/Fallback chrome, document-level Escape dismissal on Team Sharing modal, accurate Markdown/JSON syntax highlighting, accessible 2D Estate fallback workspace cards, and properly right-docked floating drawers.",
+      "falsifier": "Any JS exception, 404 asset, overflowX > 0, topBarOverlap === true, primary mobile target < 44px, Escape failing to close #dm-local-team-sharing, .tok-kw emitted on Markdown prose, blank Estate WebGL2 fallback, or failure in web/morphogenesis/workspace_craftsman_ux.test.mjs or decapod validate.",
+      "status": "supported",
+      "proof_refs": [
+        "web/darkmatter-ui.test.mjs",
+        "web/morphogenesis/workspace_craftsman_ux.test.mjs"
       ]
     }
   },
   "checkpoints": [
     {
-      "id": "chk-dm-ux-129-reconciled",
-      "summary": "Reconciled #129 precision UX uplift with origin/main (0e0bc30): native desktop clearance, non-blocking loading pill, Day-0 restraint, executive/CTO/CISO constellation humanization and race guard, Amnion 2-row composer, radial 3D galaxy labels, tablet/mobile zero-overlap responsive geometry, regression tests, and living specs.",
-      "input_digest": "sha256:3594815fea2b2144cfead3ba506e546c0b07edea77a9dbbbf7c796b147963e48",
-      "proof_refs": [
-        "web/morphogenesis/workspace_precision_ux_129.test.mjs"
-      ]
-    },
-    {
-      "id": "chk-dm-ux-129-main-e428cfe",
-      "summary": "Synced #129 precision UX uplift with origin/main (e428cfe, PR #148 README update).",
-      "input_digest": "sha256:538d8dbcda38b74ba7241de51dceab01cdeac4f8c566ba6a0d285035a019684d",
-      "proof_refs": [
-        "web/morphogenesis/workspace_precision_ux_129.test.mjs"
-      ]
-    },
-    {
-      "id": "chk-dm-ux-129-final",
-      "summary": "Precision cross-surface UX and executive/engineer clarity (#129): native macOS traffic-light clearance, non-blocking loading pill, surface-aware Day-0 restraint, executive/CTO/CISO constellation humanization and race guard, Amnion 2-row composer, radial 3D galaxy label de-confliction, tablet/mobile zero-overlap geometry, regression tests, and living specs on origin/main (e428cfe).",
-      "input_digest": "sha256:e36643694319a5dfb966e955f6c42dec0957166c0aae071b24a064e6dfdbb410",
-      "proof_refs": [
-        "web/morphogenesis/workspace_precision_ux_129.test.mjs"
-      ]
-    },
-    {
-      "id": "chk-dm-ux-129-rebased-fe71810",
-      "summary": "Rebased #129 precision cross-surface UX onto origin/main fe71810 (#149 + #26) with zero source conflicts, refreshed living specs, and green UI tests.",
-      "input_digest": "sha256:4b5afe32e32ed41d4d0168b7ac8117ad4bd0c647019d1eac0e49b475d368746d",
+      "id": "chk_craftsman_ui_ux_v540",
+      "summary": "Craftsman spatial UI/UX refinement across desktop (1440x900), mobile (390x844), and WebGL2 fallback with regression tests and updated living specs",
+      "input_digest": "sha256:e3e0c17aeca93c7f75fb77a31ace6e6e64eb67002ec6b7ff0d1a6042e3847626",
       "proof_refs": [
         "web/darkmatter-ui.test.mjs",
-        "web/morphogenesis/workspace_precision_ux_129.test.mjs"
-      ]
-    },
-    {
-      "id": "chk-dm-ux-129-merge-af0db9c",
-      "summary": "Reconciled Darkmatter #129 PR onto origin/main af0db9c (#151, #152), refreshed specs, verified 430/430 UI tests.",
-      "input_digest": "sha256:c57b92331d03703ea70f9fbc16c08a2078d76365a614ef3d69ff50535ca63210",
-      "proof_refs": [
-        "web/darkmatter-ui.test.mjs",
-        "web/morphogenesis/workspace_precision_ux_129.test.mjs"
+        "web/morphogenesis/workspace_craftsman_ux.test.mjs"
       ]
     }
   ],
   "intents": {
-    "intent:change_01MAN0SG6T36AHEB54B7KM1QWK": {
+    "intent:change_01MANXNZ006Y63B1JGKP4FE9HQ": {
       "acceptance_criteria": [],
       "assumptions": [],
       "boundaries": [
@@ -129,367 +105,259 @@
         "root"
       ],
       "created_sequence": 1,
-      "id": "intent:change_01MAN0SG6T36AHEB54B7KM1QWK",
+      "id": "intent:change_01MANXNZ006Y63B1JGKP4FE9HQ",
       "instruction_origin": {
         "source_ref": "caller:unverified"
       },
       "out_of_scope": [],
       "proof_requirements": [],
-      "raw_intent": "Precision UX & attention uplift across native desktop, desktop browser, and mobile browser for engineer and executive workflows (#129)",
-      "refined_intent": "Precision UX & attention uplift across native desktop, desktop browser, and mobile browser for engineer and executive workflows (#129)",
+      "raw_intent": "Craftsman UI/UX audit and refinement across desktop and mobile before v5.4.0",
+      "refined_intent": "Craftsman UI/UX audit and refinement across desktop and mobile before v5.4.0",
       "status": "refined",
       "updated_sequence": 3
     }
   },
   "sections": {
     "plan": {
-      "accepted_user_outcome": "Make Darkmatter feel like the natural environment for engineering alongside intelligence for engineers and executives (CTO, product, CISO) across native desktop, desktop browser, and mobile browser. Eliminate observed visual noise, layout collisions, z-index inversions, blocking loading veil, uninvited Day-0 card obstructing Source/Custody, Amnion composer truncation/overflow, raw hash/snake_case leaks in executive views, and native desktop traffic-light collision. Qualify via real interactive multi-viewport browser testing and full decapod validate.",
       "constraints": {
-        "file_touch_budget": 16,
-        "forbidden_paths": [
-          ".decapod/config.toml"
-        ]
+        "file_touch_budget": null,
+        "forbidden_paths": []
       },
       "deferred_questions": [],
-      "delivery_endpoint": {
-        "accepted_main_merge": false,
-        "candidate_attempted_elevation": false,
-        "endpoint": "pull_request",
-        "explicit_narrowing": null,
-        "policy_revision": "sha256:585d56548cb1c858ad0200f9285b62373a7c90934d36a11a9c73f2a218718f70",
-        "rationale": "Accepted policy requires PR workflow without autonomous merge delegation; advance through validated PR without extra prompts.",
-        "remaining_steps": [
-          "verify_behavior_and_docs",
-          "decapod_validate",
-          "commit_and_push_branch",
-          "open_or_reuse_pr",
-          "await_human_pr_merge_authority"
-        ],
-        "requires_ci_checks": true,
-        "requires_pr_workflow": true,
-        "requires_review": true,
-        "standing_delegation_source": "accepted_repo_pr_workflow"
-      },
-      "delivery_phase": "planned",
-      "derived_duties": [
-        {
-          "acceptance_condition": "Recorded problem statement, bounded improvements, and observable UX criteria.",
-          "applicability_rationale": "Short UX outcome implies investigating user friction and defining observable acceptance.",
-          "assertion_count": 24,
-          "check_executed": true,
-          "check_passed": true,
-          "collected_test_count": 411,
-          "disposition": "satisfied",
-          "duty_id": "duty:product:ux_problem_acceptance",
-          "evidence_kind": "interactive_observation",
-          "evidence_ref": "web/morphogenesis/workspace_precision_ux_129.test.mjs#chrome-cdp-5-viewports-passed",
-          "function": "product_research",
-          "negative_control_verified": true,
-          "observed_execution": true,
-          "origin": "inferred_professional_means",
-          "originating_outcome": "Make Darkmatter feel like the natural environment for engineering alongside intelligence for engineers and executives (CTO, product, CISO) across native desktop, desktop browser, and mobile browser. Eliminate observed visual noise, layout collisions, z-index inversions, blocking loading veil, uninvited Day-0 card obstructing Source/Custody, Amnion composer truncation/overflow, raw hash/snake_case leaks in executive views, and native desktop traffic-light collision. Qualify via real interactive multi-viewport browser testing and full decapod validate. | Precision UX and attention uplift across native desktop, desktop browser, and mobile browser (#129)",
-          "owner": "antigravity-dm-ux-129",
-          "policy_revision": "sha256:585d56548cb1c858ad0200f9285b62373a7c90934d36a11a9c73f2a218718f70",
-          "represented_in_plan": true,
-          "requested_behavior_covered": true,
-          "required": true,
-          "source_revision": "c298a0f9c0391d7e99d47c9431d8d8ed707b68cf"
-        },
-        {
-          "acceptance_condition": "Navigation is spatially coherent, controls are discoverable, and instruction context stays visible while composing.",
-          "applicability_rationale": "Interactive UX work requires coherent navigation, feature discoverability, accessibility, and preserved work context.",
-          "assertion_count": 24,
-          "check_executed": true,
-          "check_passed": true,
-          "collected_test_count": 411,
-          "disposition": "satisfied",
-          "duty_id": "duty:ux:spatial_discoverability_context",
-          "evidence_kind": "interactive_observation",
-          "evidence_ref": "web/morphogenesis/workspace_precision_ux_129.test.mjs#chrome-cdp-5-viewports-passed",
-          "function": "design_ux",
-          "negative_control_verified": true,
-          "observed_execution": true,
-          "origin": "inferred_professional_means",
-          "originating_outcome": "Make Darkmatter feel like the natural environment for engineering alongside intelligence for engineers and executives (CTO, product, CISO) across native desktop, desktop browser, and mobile browser. Eliminate observed visual noise, layout collisions, z-index inversions, blocking loading veil, uninvited Day-0 card obstructing Source/Custody, Amnion composer truncation/overflow, raw hash/snake_case leaks in executive views, and native desktop traffic-light collision. Qualify via real interactive multi-viewport browser testing and full decapod validate. | Precision UX and attention uplift across native desktop, desktop browser, and mobile browser (#129)",
-          "owner": "antigravity-dm-ux-129",
-          "policy_revision": "sha256:585d56548cb1c858ad0200f9285b62373a7c90934d36a11a9c73f2a218718f70",
-          "represented_in_plan": true,
-          "requested_behavior_covered": true,
-          "required": true,
-          "source_revision": "c298a0f9c0391d7e99d47c9431d8d8ed707b68cf"
-        },
-        {
-          "acceptance_condition": "Implementation preserves existing functionality and handles terminal/viewport boundaries.",
-          "applicability_rationale": "UX improvements must fit existing architecture and handle edge/error states cleanly.",
-          "assertion_count": 24,
-          "check_executed": true,
-          "check_passed": true,
-          "collected_test_count": 411,
-          "disposition": "satisfied",
-          "duty_id": "duty:eng:ux_implementation_and_error_paths",
-          "evidence_kind": "behavior_regression_test",
-          "evidence_ref": "web/morphogenesis/workspace_precision_ux_129.test.mjs#chrome-cdp-5-viewports-passed",
-          "function": "engineering_qa",
-          "negative_control_verified": true,
-          "observed_execution": true,
-          "origin": "inferred_professional_means",
-          "originating_outcome": "Make Darkmatter feel like the natural environment for engineering alongside intelligence for engineers and executives (CTO, product, CISO) across native desktop, desktop browser, and mobile browser. Eliminate observed visual noise, layout collisions, z-index inversions, blocking loading veil, uninvited Day-0 card obstructing Source/Custody, Amnion composer truncation/overflow, raw hash/snake_case leaks in executive views, and native desktop traffic-light collision. Qualify via real interactive multi-viewport browser testing and full decapod validate. | Precision UX and attention uplift across native desktop, desktop browser, and mobile browser (#129)",
-          "owner": "antigravity-dm-ux-129",
-          "policy_revision": "sha256:585d56548cb1c858ad0200f9285b62373a7c90934d36a11a9c73f2a218718f70",
-          "represented_in_plan": true,
-          "requested_behavior_covered": true,
-          "required": true,
-          "source_revision": "c298a0f9c0391d7e99d47c9431d8d8ed707b68cf"
-        },
-        {
-          "acceptance_condition": "Behavior-specific regression checks fail on broken baseline / negative control and pass on candidate.",
-          "applicability_rationale": "Pre-existing green tests do not prove UX behavior; add checks that fail on the defect and pass after fix.",
-          "assertion_count": 24,
-          "check_executed": true,
-          "check_passed": true,
-          "collected_test_count": 411,
-          "disposition": "satisfied",
-          "duty_id": "duty:qa:behavior_negative_control_tests",
-          "evidence_kind": "failing_baseline_control",
-          "evidence_ref": "web/morphogenesis/workspace_precision_ux_129.test.mjs#chrome-cdp-5-viewports-passed",
-          "function": "engineering_qa",
-          "negative_control_verified": true,
-          "observed_execution": true,
-          "origin": "inferred_professional_means",
-          "originating_outcome": "Make Darkmatter feel like the natural environment for engineering alongside intelligence for engineers and executives (CTO, product, CISO) across native desktop, desktop browser, and mobile browser. Eliminate observed visual noise, layout collisions, z-index inversions, blocking loading veil, uninvited Day-0 card obstructing Source/Custody, Amnion composer truncation/overflow, raw hash/snake_case leaks in executive views, and native desktop traffic-light collision. Qualify via real interactive multi-viewport browser testing and full decapod validate. | Precision UX and attention uplift across native desktop, desktop browser, and mobile browser (#129)",
-          "owner": "antigravity-dm-ux-129",
-          "policy_revision": "sha256:585d56548cb1c858ad0200f9285b62373a7c90934d36a11a9c73f2a218718f70",
-          "represented_in_plan": true,
-          "requested_behavior_covered": true,
-          "required": true,
-          "source_revision": "c298a0f9c0391d7e99d47c9431d8d8ed707b68cf"
-        },
-        {
-          "acceptance_condition": "Affected docs match implemented controls and keybindings.",
-          "applicability_rationale": "Updated shortcuts, controls, or workflows require accurate user/operator documentation.",
-          "assertion_count": 24,
-          "check_executed": true,
-          "check_passed": true,
-          "collected_test_count": 411,
-          "disposition": "satisfied",
-          "duty_id": "duty:docs:affected_ux_guidance",
-          "evidence_kind": "docs_alignment_check",
-          "evidence_ref": "web/morphogenesis/workspace_precision_ux_129.test.mjs#chrome-cdp-5-viewports-passed",
-          "function": "docs_support",
-          "negative_control_verified": true,
-          "observed_execution": true,
-          "origin": "inferred_professional_means",
-          "originating_outcome": "Make Darkmatter feel like the natural environment for engineering alongside intelligence for engineers and executives (CTO, product, CISO) across native desktop, desktop browser, and mobile browser. Eliminate observed visual noise, layout collisions, z-index inversions, blocking loading veil, uninvited Day-0 card obstructing Source/Custody, Amnion composer truncation/overflow, raw hash/snake_case leaks in executive views, and native desktop traffic-light collision. Qualify via real interactive multi-viewport browser testing and full decapod validate. | Precision UX and attention uplift across native desktop, desktop browser, and mobile browser (#129)",
-          "owner": "antigravity-dm-ux-129",
-          "policy_revision": "sha256:585d56548cb1c858ad0200f9285b62373a7c90934d36a11a9c73f2a218718f70",
-          "represented_in_plan": true,
-          "requested_behavior_covered": true,
-          "required": true,
-          "source_revision": "c298a0f9c0391d7e99d47c9431d8d8ed707b68cf"
-        },
-        {
-          "acceptance_condition": "No session leakage, crash, or lost input buffer across resize/abort.",
-          "applicability_rationale": "Interactive surface changes must preserve terminal/session safety and state persistence.",
-          "assertion_count": 24,
-          "check_executed": true,
-          "check_passed": true,
-          "collected_test_count": 411,
-          "disposition": "satisfied",
-          "duty_id": "duty:ops:ux_runtime_reliability",
-          "evidence_kind": "behavior_regression_test",
-          "evidence_ref": "web/morphogenesis/workspace_precision_ux_129.test.mjs#chrome-cdp-5-viewports-passed",
-          "function": "security_privacy_data_ops",
-          "negative_control_verified": true,
-          "observed_execution": true,
-          "origin": "inferred_professional_means",
-          "originating_outcome": "Make Darkmatter feel like the natural environment for engineering alongside intelligence for engineers and executives (CTO, product, CISO) across native desktop, desktop browser, and mobile browser. Eliminate observed visual noise, layout collisions, z-index inversions, blocking loading veil, uninvited Day-0 card obstructing Source/Custody, Amnion composer truncation/overflow, raw hash/snake_case leaks in executive views, and native desktop traffic-light collision. Qualify via real interactive multi-viewport browser testing and full decapod validate. | Precision UX and attention uplift across native desktop, desktop browser, and mobile browser (#129)",
-          "owner": "antigravity-dm-ux-129",
-          "policy_revision": "sha256:585d56548cb1c858ad0200f9285b62373a7c90934d36a11a9c73f2a218718f70",
-          "represented_in_plan": true,
-          "requested_behavior_covered": true,
-          "required": true,
-          "source_revision": "c298a0f9c0391d7e99d47c9431d8d8ed707b68cf"
-        },
-        {
-          "acceptance_condition": "Reach the resolved delivery endpoint under standing authority and read back remote/target state.",
-          "applicability_rationale": "Accepted policy requires PR workflow without autonomous merge delegation; advance through validated PR without extra prompts.",
-          "check_executed": false,
-          "check_passed": false,
-          "disposition": "planned",
-          "duty_id": "duty:delivery:authorized_endpoint_readback",
-          "evidence_kind": "delivery_readback",
-          "function": "security_privacy_data_ops",
-          "negative_control_verified": false,
-          "observed_execution": false,
-          "origin": "accepted_baseline_rule",
-          "originating_outcome": "Make Darkmatter feel like the natural environment for engineering alongside intelligence for engineers and executives (CTO, product, CISO) across native desktop, desktop browser, and mobile browser. Eliminate observed visual noise, layout collisions, z-index inversions, blocking loading veil, uninvited Day-0 card obstructing Source/Custody, Amnion composer truncation/overflow, raw hash/snake_case leaks in executive views, and native desktop traffic-light collision. Qualify via real interactive multi-viewport browser testing and full decapod validate. | Precision UX and attention uplift across native desktop, desktop browser, and mobile browser (#129)",
-          "owner": "antigravity-dm-ux-129",
-          "policy_revision": "sha256:585d56548cb1c858ad0200f9285b62373a7c90934d36a11a9c73f2a218718f70",
-          "represented_in_plan": true,
-          "requested_behavior_covered": false,
-          "required": true,
-          "source_revision": "c298a0f9c0391d7e99d47c9431d8d8ed707b68cf"
-        }
-      ],
       "human_questions": [],
-      "intent": "Make Darkmatter feel like the natural environment for engineering alongside intelligence for engineers and executives (CTO, product, CISO) across native desktop, desktop browser, and mobile browser. Eliminate observed visual noise, layout collisions, z-index inversions, blocking loading veil, uninvited Day-0 card obstructing Source/Custody, Amnion composer truncation/overflow, raw hash/snake_case leaks in executive views, and native desktop traffic-light collision. Qualify via real interactive multi-viewport browser testing and full decapod validate.",
-      "original_request": "Make Darkmatter feel like the natural environment for engineering alongside intelligence for engineers and executives (CTO, product, CISO) across native desktop, desktop browser, and mobile browser. Eliminate observed visual noise, layout collisions, z-index inversions, blocking loading veil, uninvited Day-0 card obstructing Source/Custody, Amnion composer truncation/overflow, raw hash/snake_case leaks in executive views, and native desktop traffic-light collision. Qualify via real interactive multi-viewport browser testing and full decapod validate.",
+      "intent": "Live interactive headless-Chrome CDP audit and surgical UI/UX craftsman polish pass on Darkmatter across desktop (1440x900) and mobile (390x844): eliminate floating banner/popover/drawer spatial collisions, fix Escape dismiss on team-sharing modal, fix mobile Amnion header clipping off-screen close button, fix mobile top bar breadcrumb/utility overlap and tap targets (>=44px), auto-scroll mobile dock and Settings tabs with clean edge fades, fix top-right icon tooltip overflow clipping, fix false red zero-issue Audit pill in Architecture Outline on Estate view, fix Markdown/JSON syntax highlighting in Source reader, add 2D Estate fallback workspace cards when WebGL2 is unavailable, align Settings voice/shortcuts/Pro action layout, and qualify via live before/after Chrome CDP screenshots, regression tests, living specs, and decapod validate.",
       "phases": [],
       "proof_hooks": [
-        "node --test web/morphogenesis/*.test.mjs web/darkmatter-ui.test.mjs",
-        "Real interactive Headless Chrome qualification across desktop 1440x900, native desktop inset, tablet 768x1024, mobile 390x844 and 320x568 covering Landing, Repo Mesh, Matrix, Spacetime, Metrics, Custody, Source, Executive/CTO, Security/CISO, and Amnion",
-        "decapod validate --format json"
+        "decapod validate",
+        "node --test web/morphogenesis/workspace_craftsman_ux.test.mjs",
+        "live Chrome CDP interactive audit (1440x900 + 390x844)"
       ],
       "schema_version": "1.1.0",
       "spec_reviews": [
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/ARCHITECTURE.md",
-          "reason": "Reconciled #129 precision cross-surface UX architecture alongside merged #151/#152.",
-          "reviewed_code_fingerprint": "66521e8d0ac3de137fd07fb24c277ec90132a8d0a4f83b3274354b0cd974c6a8",
-          "reviewed_diff_fingerprint": "3657bd21c5a5ccab01114b75aa03627e4d895f5962ece8b95bd76fc9311ce52d",
-          "spec_material_hash": "6255b865ffa11825657653fae9949db6c28ad1e16c7a58095f0a22f60cf73001"
+          "reason": "Documented renderer Escape lifecycle, Source Markdown/JSON tokenizer, shell state attributes, 2D Estate fallback, and CSS drawer/mobile/banner layout architecture.",
+          "reviewed_code_fingerprint": "feb849a912d9e8d7b483d1b1222f52c63a258b7673e509c46c9f8b2a2c100f3f",
+          "reviewed_diff_fingerprint": "5dea864cf4b14022da1acbeaaa44e4d0e33d69e36ea29ab763659b0736b2c88c",
+          "spec_material_hash": "09276b95bb3f9e7c833df46d8868406f1d9c45c8032f1d070fc80dd5f480ec0f"
         },
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/INTERFACES.md",
-          "reason": "Reconciled #129 DOM/CSS contracts alongside merged #151/#152.",
-          "reviewed_code_fingerprint": "66521e8d0ac3de137fd07fb24c277ec90132a8d0a4f83b3274354b0cd974c6a8",
-          "reviewed_diff_fingerprint": "3657bd21c5a5ccab01114b75aa03627e4d895f5962ece8b95bd76fc9311ce52d",
-          "spec_material_hash": "ab55787a40a512cdc524567a1873374eb6af7793b7886db79a3ffc0a2fb95b70"
+          "reason": "Documented #workspace-app state attributes, [data-fallback-estate] DOM contract, Settings/Amnion DOM hooks, and workspace_craftsman_ux.test.mjs regression proof.",
+          "reviewed_code_fingerprint": "feb849a912d9e8d7b483d1b1222f52c63a258b7673e509c46c9f8b2a2c100f3f",
+          "reviewed_diff_fingerprint": "5dea864cf4b14022da1acbeaaa44e4d0e33d69e36ea29ab763659b0736b2c88c",
+          "spec_material_hash": "3cf455db10d32b6f204621389d11d48e6ea34dc68c76a7290884077e812ca3f5"
         },
         {
           "disposition": "unchanged_with_reason",
           "path": ".decapod/managed/specs/OPERATIONS.md",
-          "reason": "No build/release/ops contract altered by #129 merge.",
-          "reviewed_code_fingerprint": "66521e8d0ac3de137fd07fb24c277ec90132a8d0a4f83b3274354b0cd974c6a8",
-          "reviewed_diff_fingerprint": "3657bd21c5a5ccab01114b75aa03627e4d895f5962ece8b95bd76fc9311ce52d",
+          "reason": "UI/UX stylesheet and browser-shell refinement introduces no changes to runtime operations, deployment, or binary packaging.",
+          "reviewed_code_fingerprint": "feb849a912d9e8d7b483d1b1222f52c63a258b7673e509c46c9f8b2a2c100f3f",
+          "reviewed_diff_fingerprint": "5dea864cf4b14022da1acbeaaa44e4d0e33d69e36ea29ab763659b0736b2c88c",
           "spec_material_hash": "6f89d684a8d3b192c65c7376a33952dc5dd98ccbfd697699187007c2483e0203"
         },
         {
           "disposition": "unchanged_with_reason",
           "path": ".decapod/managed/specs/SECURITY.md",
-          "reason": "No security boundary or auth policy altered by #129 merge.",
-          "reviewed_code_fingerprint": "66521e8d0ac3de137fd07fb24c277ec90132a8d0a4f83b3274354b0cd974c6a8",
-          "reviewed_diff_fingerprint": "3657bd21c5a5ccab01114b75aa03627e4d895f5962ece8b95bd76fc9311ce52d",
+          "reason": "Strictly local read-only UI refinement; zero network egress, auth, or boundary permission changes.",
+          "reviewed_code_fingerprint": "feb849a912d9e8d7b483d1b1222f52c63a258b7673e509c46c9f8b2a2c100f3f",
+          "reviewed_diff_fingerprint": "5dea864cf4b14022da1acbeaaa44e4d0e33d69e36ea29ab763659b0736b2c88c",
           "spec_material_hash": "63a18b668321eb3c0c06650b8f789ccb243ba4854201116d8bc2521b84badffe"
         }
       ],
       "state": "APPROVED",
       "stop_conditions": [],
-      "title": "Precision UX and attention uplift across native desktop, desktop browser, and mobile browser (#129)",
+      "title": "Craftsman spatial UI/UX refinement across desktop and mobile before v5.4.0",
       "todo_ids": [
-        "cicd_01man0760x0rdzhb"
+        "fend_01manxjvgw53vpaa"
       ],
       "unknowns": [],
       "unresolved_contradictions": [],
-      "updated_at": "1798161739Z"
+      "updated_at": "1798182398Z"
     },
     "trajectory": {
       "active_boundaries": [
         "Current claimed task and isolated work branch"
       ],
-      "artifact_hash": "sha256:f8eaca22ffb8eea063117d4c1656f540a661683476f15050a4e13e5a9cecc5c9",
+      "artifact_hash": "sha256:5628bd0dfa497b2a6d0cf2d57e60424e17554b2e0ae8f319687a2f1ba7212699",
       "checks": [
         {
-          "name": "chrome_cdp_real_interaction_5_viewports",
+          "name": "darkmatter_ui_tests",
           "status": "passed"
         },
         {
-          "name": "macos_desktop_security",
+          "name": "live_cdp_desktop_1440x900",
           "status": "passed"
         },
         {
-          "name": "morphogenesis_precision_129",
+          "name": "live_cdp_desktop_mobile_fallback",
+          "status": "passed"
+        },
+        {
+          "name": "live_cdp_mobile_390x844",
+          "status": "passed"
+        },
+        {
+          "name": "live_cdp_webgl2_fallback",
+          "status": "passed"
+        },
+        {
+          "name": "ui_test_suite",
+          "status": "passed"
+        },
+        {
+          "name": "workspace_craftsman_ux",
+          "status": "passed"
+        },
+        {
+          "name": "workspace_craftsman_ux_tests",
           "status": "passed"
         }
       ],
-      "current_phase": "validation",
+      "current_phase": "verified",
       "custody": {
         "events": [
           {
             "event_id": "event:2",
-            "intent_id": "intent:change_01MAN0SG6T36AHEB54B7KM1QWK",
+            "intent_id": "intent:change_01MANXNZ006Y63B1JGKP4FE9HQ",
             "kind": "created",
             "sequence": 2
           },
           {
             "event_id": "event:3",
-            "intent_id": "intent:change_01MAN0SG6T36AHEB54B7KM1QWK",
+            "intent_id": "intent:change_01MANXNZ006Y63B1JGKP4FE9HQ",
             "kind": "refined",
             "sequence": 3
           },
           {
-            "detail": "trajectory:branch_01MAN0SGHC7RYDFMNWTAEB9620",
+            "detail": "trajectory:branch_01MANXNZ87QM5V3ERVEZ8XM806",
             "event_id": "event:4",
-            "intent_id": "intent:change_01MAN0SG6T36AHEB54B7KM1QWK",
+            "intent_id": "intent:change_01MANXNZ006Y63B1JGKP4FE9HQ",
             "kind": "trajectory_step_recorded",
             "sequence": 4
+          },
+          {
+            "detail": "trajectory:branch_01MANXNZ87QM5V3ERVEZ8XM806",
+            "event_id": "event:5",
+            "intent_id": "intent:change_01MANXNZ006Y63B1JGKP4FE9HQ",
+            "kind": "trajectory_step_recorded",
+            "sequence": 5
           }
         ],
         "knowledge_candidates": [],
-        "next_sequence": 4,
+        "next_sequence": 5,
         "schema_version": "1.1.0",
         "trajectories": {
-          "branch_01MAN0SGHC7RYDFMNWTAEB9620": {
+          "branch_01MANXNZ87QM5V3ERVEZ8XM806": {
             "evidence_only": true,
-            "id": "branch_01MAN0SGHC7RYDFMNWTAEB9620",
-            "intent_id": "intent:change_01MAN0SG6T36AHEB54B7KM1QWK",
+            "id": "branch_01MANXNZ87QM5V3ERVEZ8XM806",
+            "intent_id": "intent:change_01MANXNZ006Y63B1JGKP4FE9HQ",
             "steps": [
               {
-                "action": "validation",
+                "action": "verification",
+                "command": "node --test web/morphogenesis/workspace_craftsman_ux.test.mjs",
                 "custody_event_id": "event:4",
                 "observations": [
-                  "web/morphogenesis/workspace.css",
+                  "web/morphogenesis/renderer.js",
+                  "web/morphogenesis/workspace_planar.js",
                   "web/morphogenesis/workspace_shell.js",
-                  "web/morphogenesis/workspace_mesh3d.js",
-                  "web/morphogenesis/workspace_substrate.js",
                   "web/morphogenesis/workspace.css",
-                  "web/morphogenesis/workspace_shell.js",
-                  "web/morphogenesis/workspace_mesh3d.js",
                   "web/morphogenesis/workspace_substrate.js",
+                  "web/morphogenesis/local_team_sharing.test.mjs",
                   "web/morphogenesis/workspace_precision_ux_129.test.mjs",
+                  "web/morphogenesis/workspace_pro_funnel.test.mjs",
+                  "web/morphogenesis/workspace_webgl_fallback.test.mjs",
+                  "web/morphogenesis/renderer.js",
+                  "web/morphogenesis/workspace_planar.js",
+                  "web/morphogenesis/workspace_shell.js",
+                  "web/morphogenesis/workspace.css",
+                  "web/morphogenesis/workspace_craftsman_ux.test.mjs",
                   ".decapod/managed/specs/INTENT.md",
                   ".decapod/managed/specs/ARCHITECTURE.md",
                   ".decapod/managed/specs/INTERFACES.md",
-                  "Merged origin/main (0e0bc30); 45/45 targeted morphogenesis tests passed; Chrome CDP real-interaction qualification across 1440x900, native desktop inset (82px), 768x1024 (7->0 overlaps), 390x844 (0 overlaps/offscreen), and 320x568 (0 overflow/overlaps) passed with 0 console/network errors; desktop/macos/test-security.sh passed."
+                  "6/6 craftsman UX regression tests and 432/432 darkmatter-ui tests pass; live Chrome CDP before/after interactive inspection confirmed overflowX=0, jsErrors=[], httpErrors=[], zero mobile top-bar overlap (topBarGap=+3px), zero primary tap targets <44px, document-level Escape closes #dm-local-team-sharing, Amnion mobile close button inside modal/viewport, floating .glass-drawer right-docked above bottom HUD, Markdown source tok-kw=0, and clickable 2D Estate fallback opening 41x41 Matrix."
                 ],
                 "proof_refs": [
-                  "morphogenesis_precision_129",
-                  "chrome_cdp_real_interaction_5_viewports",
-                  "macos_desktop_security"
+                  "workspace_craftsman_ux",
+                  "ui_test_suite",
+                  "live_cdp_desktop_mobile_fallback"
                 ],
                 "scope": [
                   "root"
                 ],
                 "sequence": 4,
                 "validation_findings": []
+              },
+              {
+                "action": "verified",
+                "command": "node --test web/morphogenesis/workspace_craftsman_ux.test.mjs",
+                "custody_event_id": "event:5",
+                "observations": [
+                  "web/morphogenesis/renderer.js",
+                  "web/morphogenesis/workspace_planar.js",
+                  "web/morphogenesis/workspace_shell.js",
+                  "web/morphogenesis/workspace.css",
+                  "web/morphogenesis/workspace_substrate.js",
+                  "web/morphogenesis/renderer.js",
+                  "web/morphogenesis/workspace_planar.js",
+                  "web/morphogenesis/workspace_shell.js",
+                  "web/morphogenesis/workspace.css",
+                  "web/morphogenesis/workspace_craftsman_ux.test.mjs",
+                  ".decapod/managed/specs/INTENT.md",
+                  ".decapod/managed/specs/ARCHITECTURE.md",
+                  ".decapod/managed/specs/INTERFACES.md",
+                  "Live Chrome CDP after-audit verified jsErrors=[], httpErrors=[], overflowX=0, mobile topBarOverlap=false, under44=[], shareModalEscape=true, desktopTopRightClipped=false, desktop/mobile Source mdTokKwCount=0 with unobstructed toolbars, Amnion mobile close buttons inside viewport, and WebGL2 fallback 2D Estate card -> 41x41 Matrix transition; 6/6 new craftsman UX tests and 432/432 full UI suite passed."
+                ],
+                "proof_refs": [
+                  "workspace_craftsman_ux_tests",
+                  "darkmatter_ui_tests",
+                  "live_cdp_desktop_1440x900",
+                  "live_cdp_mobile_390x844",
+                  "live_cdp_webgl2_fallback"
+                ],
+                "scope": [
+                  "root"
+                ],
+                "sequence": 5,
+                "validation_findings": []
               }
             ]
           }
         }
       },
-      "declared_commands": [],
+      "declared_commands": [
+        "live headless Chrome CDP interactive audit (1440x900 desktop, 390x844 mobile, --disable-gpu WebGL2 fallback)",
+        "node --test web/darkmatter-ui.test.mjs",
+        "node --test web/morphogenesis/workspace_craftsman_ux.test.mjs"
+      ],
       "destination": "pull request",
       "evidence": [
-        "Merged origin/main (0e0bc30); 45/45 targeted morphogenesis tests passed; Chrome CDP real-interaction qualification across 1440x900, native desktop inset (82px), 768x1024 (7->0 overlaps), 390x844 (0 overlaps/offscreen), and 320x568 (0 overflow/overlaps) passed with 0 console/network errors; desktop/macos/test-security.sh passed."
+        "6/6 craftsman UX regression tests and 432/432 darkmatter-ui tests pass; live Chrome CDP before/after interactive inspection confirmed overflowX=0, jsErrors=[], httpErrors=[], zero mobile top-bar overlap (topBarGap=+3px), zero primary tap targets <44px, document-level Escape closes #dm-local-team-sharing, Amnion mobile close button inside modal/viewport, floating .glass-drawer right-docked above bottom HUD, Markdown source tok-kw=0, and clickable 2D Estate fallback opening 41x41 Matrix.",
+        "Live Chrome CDP after-audit verified jsErrors=[], httpErrors=[], overflowX=0, mobile topBarOverlap=false, under44=[], shareModalEscape=true, desktopTopRightClipped=false, desktop/mobile Source mdTokKwCount=0 with unobstructed toolbars, Amnion mobile close buttons inside viewport, and WebGL2 fallback 2D Estate card -> 41x41 Matrix transition; 6/6 new craftsman UX tests and 432/432 full UI suite passed."
       ],
       "inspected_files": [
+        "web/morphogenesis/local_team_sharing.test.mjs",
+        "web/morphogenesis/renderer.js",
         "web/morphogenesis/workspace.css",
-        "web/morphogenesis/workspace_mesh3d.js",
+        "web/morphogenesis/workspace_planar.js",
+        "web/morphogenesis/workspace_precision_ux_129.test.mjs",
+        "web/morphogenesis/workspace_pro_funnel.test.mjs",
         "web/morphogenesis/workspace_shell.js",
-        "web/morphogenesis/workspace_substrate.js"
+        "web/morphogenesis/workspace_substrate.js",
+        "web/morphogenesis/workspace_webgl_fallback.test.mjs"
       ],
-      "intent_id": "intent:change_01MAN0SG6T36AHEB54B7KM1QWK",
+      "intent_id": "intent:change_01MANXNZ006Y63B1JGKP4FE9HQ",
       "modified_files": [
         ".decapod/managed/specs/ARCHITECTURE.md",
         ".decapod/managed/specs/INTENT.md",
         ".decapod/managed/specs/INTERFACES.md",
+        "web/morphogenesis/renderer.js",
         "web/morphogenesis/workspace.css",
-        "web/morphogenesis/workspace_mesh3d.js",
-        "web/morphogenesis/workspace_precision_ux_129.test.mjs",
-        "web/morphogenesis/workspace_shell.js",
-        "web/morphogenesis/workspace_substrate.js"
+        "web/morphogenesis/workspace_craftsman_ux.test.mjs",
+        "web/morphogenesis/workspace_planar.js",
+        "web/morphogenesis/workspace_shell.js"
       ],
       "next_transitions": [
         "Refine plan and declare falsifiable checks"
@@ -497,10 +365,10 @@
       "repo_scope": [
         "root"
       ],
-      "run_id": "branch_01MAN0SGHC7RYDFMNWTAEB9620",
+      "run_id": "branch_01MANXNZ87QM5V3ERVEZ8XM806",
       "schema_version": "1.1.0",
       "shortcut_risk_signals": [],
-      "task_id": "cicd_01man0760x0rdzhb",
+      "task_id": "fend_01manxjvgw53vpaa",
       "tool_calls": [],
       "unresolved_assumptions": []
     }
