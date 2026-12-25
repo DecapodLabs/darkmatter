@@ -1,0 +1,295 @@
+name: Cascade dependency upgrade
+
+on:
+  repository_dispatch:
+    types: [upstream-release-published]
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: 'Verify upstream releases and diamond invariant without applying edits or opening a PR'
+        required: false
+        default: false
+        type: boolean
+      target_version:
+        description: 'Optional explicit Darkmatter X.Y.Z target version (defaults to patch bump)'
+        required: false
+        default: ''
+        type: string
+
+permissions:
+  contents: write
+  pull-requests: write
+
+concurrency:
+  group: cascade-upgrade-deps
+  cancel-in-progress: false
+
+jobs:
+  cascade-upgrade:
+    if: github.repository == 'DecapodLabs/darkmatter'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Detect cascade GitHub App credentials
+        id: creds
+        env:
+          HAS_CASCADE_APP_ID: ${{ secrets.CASCADE_APP_ID != '' }}
+          HAS_CASCADE_APP_KEY: ${{ secrets.CASCADE_APP_PRIVATE_KEY != '' }}
+          HAS_GH_APP_ID: ${{ secrets.GH_APP_ID != '' }}
+          HAS_GH_APP_KEY: ${{ secrets.GH_APP_PRIVATE_KEY != '' }}
+        run: |
+          if [ "$HAS_CASCADE_APP_ID" = "true" ] && [ "$HAS_CASCADE_APP_KEY" = "true" ]; then
+            echo "source=cascade_app" >> "$GITHUB_OUTPUT"
+          elif [ "$HAS_GH_APP_ID" = "true" ] && [ "$HAS_GH_APP_KEY" = "true" ]; then
+            echo "source=gh_app" >> "$GITHUB_OUTPUT"
+          else
+            echo "source=github_token" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Mint GitHub App token (CASCADE_APP)
+        id: cascade_app_token
+        if: ${{ steps.creds.outputs.source == 'cascade_app' }}
+        uses: actions/create-github-app-token@v1
+        with:
+          app-id: ${{ secrets.CASCADE_APP_ID }}
+          private-key: ${{ secrets.CASCADE_APP_PRIVATE_KEY }}
+          owner: DecapodLabs
+          repositories: darkmatter
+
+      - name: Mint GitHub App token (GH_APP fallback)
+        id: gh_app_token
+        if: ${{ steps.creds.outputs.source == 'gh_app' }}
+        uses: actions/create-github-app-token@v1
+        with:
+          app-id: ${{ secrets.GH_APP_ID }}
+          private-key: ${{ secrets.GH_APP_PRIVATE_KEY }}
+          owner: DecapodLabs
+          repositories: darkmatter
+
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+          token: ${{ steps.cascade_app_token.outputs.token || steps.gh_app_token.outputs.token || github.token }}
+
+      - name: Setup Go
+        uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: true
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Independently verify upstream releases & update runtime pins
+        id: upgrade
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          INPUT_DRY_RUN: ${{ inputs.dry_run }}
+          INPUT_TARGET_VERSION: ${{ inputs.target_version }}
+          GITHUB_TOKEN: ${{ steps.cascade_app_token.outputs.token || steps.gh_app_token.outputs.token || github.token }}
+        run: |
+          set -euo pipefail
+          result_file="${RUNNER_TEMP}/cascade-upgrade-result.json"
+          args=(scripts/cascade-upgrade-deps.py --json --summary-file "$GITHUB_STEP_SUMMARY")
+          if [ "$EVENT_NAME" = "workflow_dispatch" ] && [ "$INPUT_DRY_RUN" = "true" ]; then
+            args+=(--dry-run)
+          else
+            args+=(--apply --update-specs)
+          fi
+          if [ -n "$INPUT_TARGET_VERSION" ]; then
+            args+=(--target-version "$INPUT_TARGET_VERSION")
+          fi
+
+          set +e
+          python3 "${args[@]}" > "$result_file"
+          rc=$?
+          set -e
+
+          cat "$result_file"
+
+          if [ "$rc" -eq 2 ]; then
+            echo "::notice::Waiting on Pincher/Decapod diamond invariant (exit 2); no changes applied."
+            echo "status=waiting_on_diamond" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          if [ "$rc" -eq 3 ]; then
+            echo "::notice::Waiting on upstream release/crates.io publication completeness (exit 3); no changes applied."
+            echo "status=waiting_on_upstream" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          if [ "$rc" -ne 0 ]; then
+            echo "::error::cascade-upgrade-deps.py failed with exit code ${rc}"
+            exit "$rc"
+          fi
+
+          python3 - "$result_file" "$GITHUB_OUTPUT" <<'PY'
+          import json
+          import sys
+          from pathlib import Path
+
+          result = json.loads(Path(sys.argv[1]).read_text(encoding="utf-8"))
+          out = Path(sys.argv[2])
+          with out.open("a", encoding="utf-8") as f:
+              f.write(f"status={result.get('status', 'unknown')}\n")
+              f.write(f"previous_version={result.get('previous_version', '')}\n")
+              f.write(f"next_version={result.get('next_version', '')}\n")
+          PY
+
+      - name: Verify runtime freshness against upstream latest
+        if: ${{ steps.upgrade.outputs.status == 'updated' }}
+        env:
+          GITHUB_TOKEN: ${{ steps.cascade_app_token.outputs.token || steps.gh_app_token.outputs.token || github.token }}
+        run: |
+          set -euo pipefail
+          bash scripts/check-runtime-freshness.sh --check-upstream-latest
+
+      - name: Run cascade unit tests
+        if: ${{ steps.upgrade.outputs.status == 'updated' }}
+        run: |
+          set -euo pipefail
+          python3 -m unittest discover -s scripts -p 'test_*.py' -v
+
+      - name: Run Go test suite
+        if: ${{ steps.upgrade.outputs.status == 'updated' }}
+        run: |
+          set -euo pipefail
+          go test -p=1 -count=1 ./...
+
+      - name: Run Node UI test suite
+        if: ${{ steps.upgrade.outputs.status == 'updated' }}
+        run: |
+          set -euo pipefail
+          node --test web/darkmatter-ui.test.mjs
+
+      - name: Open or update idempotent cascade upgrade PR
+        if: ${{ steps.upgrade.outputs.status == 'updated' }}
+        env:
+          GH_TOKEN: ${{ steps.cascade_app_token.outputs.token || steps.gh_app_token.outputs.token || github.token }}
+          CRED_SOURCE: ${{ steps.creds.outputs.source }}
+          NEXT_VERSION: ${{ steps.upgrade.outputs.next_version }}
+          PREVIOUS_VERSION: ${{ steps.upgrade.outputs.previous_version }}
+          RESULT_FILE: ${{ runner.temp }}/cascade-upgrade-result.json
+        run: |
+          set -euo pipefail
+          branch="cascade/deps-upgrade"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+          existing_pr="$(gh pr list \
+            --repo DecapodLabs/darkmatter \
+            --head "$branch" \
+            --base main \
+            --state open \
+            --json number \
+            --jq '.[0].number // empty')"
+
+          staged_files=(scripts/build-release.sh)
+          if ! git diff --quiet -- .decapod/managed/specs/INTERFACES.md; then
+            staged_files+=(.decapod/managed/specs/INTERFACES.md)
+          fi
+
+          if [ -n "$existing_pr" ] && git ls-remote --exit-code --heads origin "$branch" >/dev/null 2>&1; then
+            tmp_backup="$(mktemp -d)"
+            trap 'rm -rf "$tmp_backup"' EXIT
+            for f in "${staged_files[@]}"; do
+              mkdir -p "${tmp_backup}/$(dirname "$f")"
+              cp "$f" "${tmp_backup}/$f"
+            done
+            git checkout -- "${staged_files[@]}"
+            git fetch origin "$branch"
+            git checkout -B "$branch" "origin/${branch}"
+            if ! git merge-base --is-ancestor origin/main HEAD; then
+              git merge --no-edit -X theirs origin/main
+            fi
+            for f in "${staged_files[@]}"; do
+              cp "${tmp_backup}/$f" "$f"
+            done
+          else
+            git checkout -B "$branch" origin/main
+          fi
+
+          git add -- "${staged_files[@]}"
+          if git diff --cached --quiet; then
+            echo "Branch ${branch} already carries the exact target runtime pins; no commit needed."
+          else
+            git commit -m "chore(deps): cascade runtime pins for v${NEXT_VERSION}"
+            if [ -z "$existing_pr" ] && git ls-remote --exit-code --heads origin "$branch" >/dev/null 2>&1; then
+              git push origin --delete "$branch" || true
+            fi
+            git push -u origin "$branch"
+          fi
+
+          pr_title="chore(deps): cascade upstream runtime pins for v${NEXT_VERSION}"
+          pr_body="${RUNNER_TEMP}/cascade-pr-body.md"
+          python3 - "$RESULT_FILE" "$pr_body" <<'PY'
+          import json
+          import sys
+          from pathlib import Path
+
+          doc = json.loads(Path(sys.argv[1]).read_text(encoding="utf-8"))
+          prev_ver = doc["previous_version"]
+          next_ver = doc["next_version"]
+          prev_pins = doc["previous_pins"]
+          next_pins = doc["next_pins"]
+          changes = doc.get("changes") or {}
+          diamond = doc.get("diamond_invariant") or {}
+
+          lines = [
+              "## Automated Dependency Cascade Upgrade",
+              "",
+              f"Updates Darkmatter's bundled runtime pins from `{prev_ver}` to `{next_ver}` after independent verification of upstream GitHub Releases, annotated-tag commit SHAs, `crates.io` publication parity, and the Pincher/Decapod diamond invariant.",
+              "",
+              f"- **Diamond Invariant:** {diamond.get('reason', 'verified')}",
+              "- **Verification Gates Passed:**",
+              "  - `bash scripts/check-runtime-freshness.sh --check-upstream-latest`",
+              "  - `python3 -m unittest discover -s scripts -p 'test_*.py' -v`",
+              "  - `go test -p=1 -count=1 ./...`",
+              "  - `node --test web/darkmatter-ui.test.mjs`",
+              "",
+              "| Pin | Previous | Updated |",
+              "| --- | --- | --- |",
+          ]
+          for key in (
+              "PINCHER_VERSION",
+              "PINCHER_COMMIT",
+              "PINCHER_EMBEDDED_DECAPOD_VERSION",
+              "AMNION_VERSION",
+              "AMNION_COMMIT",
+              "DECAPOD_VERSION",
+              "DECAPOD_COMMIT",
+              "MEMORIA_VERSION",
+          ):
+              marker = " *(updated)*" if key in changes else ""
+              lines.append(f"| `{key}` | `{prev_pins.get(key, '')}` | `{next_pins.get(key, '')}`{marker} |")
+          lines.append("")
+          Path(sys.argv[2]).write_text("\n".join(lines), encoding="utf-8")
+          PY
+
+          if [ -n "$existing_pr" ]; then
+            gh pr edit "$existing_pr" \
+              --repo DecapodLabs/darkmatter \
+              --title "$pr_title" \
+              --body-file "$pr_body"
+            pr_number="$existing_pr"
+          else
+            pr_url="$(gh pr create \
+              --repo DecapodLabs/darkmatter \
+              --base main \
+              --head "$branch" \
+              --title "$pr_title" \
+              --body-file "$pr_body")"
+            pr_number="$(gh pr view "$pr_url" --repo DecapodLabs/darkmatter --json number --jq '.number')"
+          fi
+
+          echo "Opened/updated PR #${pr_number} using credential source: ${CRED_SOURCE}"
+          if gh pr merge "$pr_number" --repo DecapodLabs/darkmatter --auto --squash; then
+            echo "Auto-merge enabled for PR #${pr_number}." >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "::notice::Auto-merge could not be enabled for PR #${pr_number}; PR remains ready for review/merge."
+            echo "Auto-merge was not enabled automatically for PR #${pr_number} (check repo auto-merge setting or App permissions)." >> "$GITHUB_STEP_SUMMARY"
+          fi

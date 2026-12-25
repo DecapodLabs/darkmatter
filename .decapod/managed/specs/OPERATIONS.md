@@ -59,15 +59,15 @@ When a comparison looks stale, check the selected repository, commit and tree be
 
 ## Codebase Contract Snapshot
 
-- Operational/deployment/workflow surfaces (1): `.github/workflows/decapod-validate.yml`
+- Operational/deployment/workflow surfaces (3): `.github/workflows/cascade-upgrade.yml`, `.github/workflows/decapod-validate.yml`, `.github/workflows/emit-release-cascade.yml`
 <!-- decapod:codebase-contract:end -->
 
 <!-- decapod:codebase-attestation:start -->
 
 ## Codebase Attestation
 
-- Repository signal fingerprint: `feb849a912d9e8d7b483d1b1222f52c63a258b7673e509c46c9f8b2a2c100f3f`
-- Significant implementation surfaces: `.github/` (1 files), `README.md/` (1 files), `cmd/` (5 files), `desktop/` (1 files), `go.mod/` (1 files), `go.sum/` (1 files), `internal/` (304 files), `scripts/` (1 files), `tests/` (2 files), `web/` (92 files)
+- Repository signal fingerprint: `cf84e4750d17c786477119b0afdc356f54ca512a4f291cacef6a7db95e646cee`
+- Significant implementation surfaces: `.github/` (3 files), `README.md/` (1 files), `cmd/` (5 files), `desktop/` (1 files), `go.mod/` (1 files), `go.sum/` (1 files), `internal/` (304 files), `scripts/` (3 files), `tests/` (2 files), `web/` (92 files)
 - Refreshed from the current codebase by `decapod rpc --op specs.refresh`
 <!-- decapod:codebase-attestation:end -->
 

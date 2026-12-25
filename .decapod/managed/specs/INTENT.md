@@ -1,5 +1,11 @@
 # Intent
 
+## Autonomous Dependency Tree Cascade Receiver, Diamond Gate & Release Emitter (Phase 2)
+
+- **Zero-trust Tier 3 dependency cascade receiver (`scripts/cascade-upgrade-deps.py`, `.github/workflows/cascade-upgrade.yml`):** Receives `repository_dispatch` (`upstream-release-published`) notifications from `DecapodLabs/homebrew-tap` (or manual `workflow_dispatch` invocations) without trusting the dispatch payload. Independently queries public GitHub Releases (`DecapodLabs/{decapod,pincher,amnion,memoria}`), dereferences annotated tags to exact 40-character commit SHAs, verifies `crates.io` publication parity (`decapod`, `pincher`, `amnion-ai`, `memoria-core`, `memoria-ai`) and required release asset completeness, and inspects `DecapodLabs/pincher`'s `Cargo.toml` at its latest stable release tag for `decapod_kernel`.
+- **Fail-closed diamond invariant & monotonicity:** Blocks with structured JSON (`status: "waiting_on_diamond"`, exit code `2`) and zero file edits whenever `pincher`'s embedded `decapod_kernel != latest_decapod` (unless `--allow-embedded-decapod-skew` is explicitly requested in manual override mode), waits cleanly on incomplete upstream publication (`waiting_on_upstream`, exit `3`), refuses any version downgrade (`downgrade_refused`, exit `4`), and exits `0` (`status: "converged"`, zero edits) when all runtime pins already match verified upstream releases. When all upstream gates pass, deterministically bumps `scripts/build-release.sh` default pins and `DARKMATTER_VERSION` (patch bump or explicit `--target-version`), updates bounded runtime pin coordinates in `.decapod/managed/specs/INTERFACES.md`, verifies `scripts/check-runtime-freshness.sh --check-upstream-latest`, runs cascade unit tests, Go tests, and Node UI tests, and opens or updates a single idempotent PR on `cascade/deps-upgrade` with auto-merge enabled when repository settings permit.
+- **Tier 3 -> Tier 4 release cascade emission (`.github/workflows/emit-release-cascade.yml`):** Emits `repository_dispatch` (`upstream-release-published`) to `DecapodLabs/homebrew-tap` whenever a `DecapodLabs/darkmatter` release is published (or triggered manually via `workflow_dispatch`) using scoped GitHub App credentials (`CASCADE_APP_ID`/`CASCADE_APP_PRIVATE_KEY` or `GH_APP_ID`/`GH_APP_PRIVATE_KEY`), logging a clean diagnostic summary without failing CI when cross-repo App credentials are unconfigured.
+
 ## Precision Cross-Surface UX & Executive/Engineer Workstation Clarity (#129)
 
 - **Natural, calm, distraction-free engineering and executive cockpit across native macOS desktop, desktop browser, tablet, and mobile (`web/morphogenesis/workspace_shell.js`, `web/morphogenesis/workspace.css`, `web/morphogenesis/workspace_mesh3d.js`, `web/morphogenesis/workspace_substrate.js`, `web/morphogenesis/workspace_precision_ux_129.test.mjs`):** Eliminates visual noise, spatial collisions, loading veils, and raw internal identifiers without adding new feature bloat so engineers and executives (CTO, Product, CISO, SRE) operate on the exact same live spatial evidence with restraint, fluidity, and clarity.
@@ -198,16 +204,16 @@ Transitions `web/darkmatter-ui.test.mjs` to admit the unified `Enable Darkmatter
 
 ## Codebase Contract Snapshot
 
-- Tracked significant codebase files: 409 across `.github/` (1), `README.md/` (1), `cmd/` (5), `desktop/` (1), `go.mod/` (1), `go.sum/` (1), `internal/` (304), `scripts/` (1), `tests/` (2), `web/` (92)
-- Core modules: 0 | Workflows: 1 | Integration targets: 0
+- Tracked significant codebase files: 413 across `.github/` (3), `README.md/` (1), `cmd/` (5), `desktop/` (1), `go.mod/` (1), `go.sum/` (1), `internal/` (304), `scripts/` (3), `tests/` (2), `web/` (92)
+- Core modules: 0 | Workflows: 3 | Integration targets: 0
 <!-- decapod:codebase-contract:end -->
 
 <!-- decapod:codebase-attestation:start -->
 
 ## Codebase Attestation
 
-- Repository signal fingerprint: `feb849a912d9e8d7b483d1b1222f52c63a258b7673e509c46c9f8b2a2c100f3f`
-- Significant implementation surfaces: `.github/` (1 files), `README.md/` (1 files), `cmd/` (5 files), `desktop/` (1 files), `go.mod/` (1 files), `go.sum/` (1 files), `internal/` (304 files), `scripts/` (1 files), `tests/` (2 files), `web/` (92 files)
+- Repository signal fingerprint: `cf84e4750d17c786477119b0afdc356f54ca512a4f291cacef6a7db95e646cee`
+- Significant implementation surfaces: `.github/` (3 files), `README.md/` (1 files), `cmd/` (5 files), `desktop/` (1 files), `go.mod/` (1 files), `go.sum/` (1 files), `internal/` (304 files), `scripts/` (3 files), `tests/` (2 files), `web/` (92 files)
 - Refreshed from the current codebase by `decapod rpc --op specs.refresh`
 <!-- decapod:codebase-attestation:end -->
 
