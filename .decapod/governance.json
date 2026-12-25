@@ -82,6 +82,15 @@
         "scripts/test_cascade_upgrade_deps.py",
         "scripts/test_release_workflow.py"
       ]
+    },
+    {
+      "id": "cp-release-loop-2",
+      "summary": "Reconcile reviewed_sources_digest and reviewed_commands_digest in .decapod/config.toml and bind canonical spec reviews",
+      "input_digest": "sha256:6360862728fa2f6daa19a1a87af3590cf9e920c477a34b4f4f2c3fe3de814c6b",
+      "proof_refs": [
+        "scripts/test_cascade_upgrade_deps.py",
+        "scripts/test_release_workflow.py"
+      ]
     }
   ],
   "intents": {
@@ -131,7 +140,7 @@
           "path": ".decapod/managed/specs/ARCHITECTURE.md",
           "reason": "Documented single-source-of-truth build-release.sh pin extraction, dual release-please/cascade compatibility, two-stage release.yml draft-upload-mirror-publish architecture, scheduled cascade-upgrade.yml, and fail-closed immutable-diff release_only classifier in decapod-validate.yml.",
           "reviewed_code_fingerprint": "a4a0147b2f40d938edee44097c440b0ba3010927633320f2c8a78c0e8d96b730",
-          "reviewed_diff_fingerprint": "a6b2fd88b882db4d5052d2af00562c1c5a28b88630acc90124b3a7ec04a6871a",
+          "reviewed_diff_fingerprint": "d051db268a246d126817f5e774e6e2853c555d73ba9f3a7dd019f93da009a502",
           "spec_material_hash": "5a1fcb260560ebf53d1743a5b6268f83b0acf5276469a65c780aa35560dff2a3"
         },
         {
@@ -139,15 +148,15 @@
           "path": ".decapod/managed/specs/INTERFACES.md",
           "reason": "Documented release-please-config.json, .release-please-manifest.json (5.3.0), x-release-please-version pin line contract, release.yml/cascade-upgrade.yml/decapod-validate.yml interfaces, test_release_workflow.py suite, and aligned DARKMATTER_VERSION pin block to 5.3.0.",
           "reviewed_code_fingerprint": "a4a0147b2f40d938edee44097c440b0ba3010927633320f2c8a78c0e8d96b730",
-          "reviewed_diff_fingerprint": "a6b2fd88b882db4d5052d2af00562c1c5a28b88630acc90124b3a7ec04a6871a",
+          "reviewed_diff_fingerprint": "d051db268a246d126817f5e774e6e2853c555d73ba9f3a7dd019f93da009a502",
           "spec_material_hash": "c4808c8e4206b468a2ff59bb4271a9fb34e9feb42079d944fd20021c315b6c22"
         },
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/OPERATIONS.md",
-          "reason": "Documented automated release lifecycle, manual workflow_dispatch/tag recovery, 2-hour scheduled cascade healing, verified release-only PR CI flow, and ci_only proof coverage in .decapod/config.toml.",
+          "reason": "Documented automated release lifecycle, manual workflow_dispatch/tag recovery, 2-hour scheduled cascade healing, verified release-only PR CI flow, and reconciled ci_only proof coverage and digests in .decapod/config.toml.",
           "reviewed_code_fingerprint": "a4a0147b2f40d938edee44097c440b0ba3010927633320f2c8a78c0e8d96b730",
-          "reviewed_diff_fingerprint": "a6b2fd88b882db4d5052d2af00562c1c5a28b88630acc90124b3a7ec04a6871a",
+          "reviewed_diff_fingerprint": "d051db268a246d126817f5e774e6e2853c555d73ba9f3a7dd019f93da009a502",
           "spec_material_hash": "eff6177b2ec9757a182188f6967f25421590af3eba79616f4fa20138dfaf3a87"
         },
         {
@@ -155,7 +164,7 @@
           "path": ".decapod/managed/specs/SECURITY.md",
           "reason": "Documented upstream SHA-256 verification, least-privilege release/mirror token isolation, draft-then-publish race prevention, workflow injection defense, and fail-closed immutable-diff release-only PR classification.",
           "reviewed_code_fingerprint": "a4a0147b2f40d938edee44097c440b0ba3010927633320f2c8a78c0e8d96b730",
-          "reviewed_diff_fingerprint": "a6b2fd88b882db4d5052d2af00562c1c5a28b88630acc90124b3a7ec04a6871a",
+          "reviewed_diff_fingerprint": "d051db268a246d126817f5e774e6e2853c555d73ba9f3a7dd019f93da009a502",
           "spec_material_hash": "980b667f4a2601578e46307486b3a4609b552e8e54fa66b717536568947f3ccc"
         }
       ],
@@ -167,7 +176,7 @@
       ],
       "unknowns": [],
       "unresolved_contradictions": [],
-      "updated_at": "1798227761Z"
+      "updated_at": "1798228630Z"
     },
     "trajectory": {
       "active_boundaries": [
