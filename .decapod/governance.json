@@ -78,6 +78,11 @@
       "id": "celestial-atelier-ui",
       "summary": "Elevate Darkmatter and embedded Amnion into Celestial Atelier aesthetic with Warm Architectural Obsidian Dark and Museum Alabaster Light parity, crystalline spotlight Amnion composer, mobile HUD clearance, and CLI polish",
       "input_digest": "sha256:c2890a2031bfaa32915e430c485b503252a5def7632b69b4795bd9f85749d1d7"
+    },
+    {
+      "id": "celestial-atelier-plan-approved",
+      "summary": "Approved governed plan for Celestial Atelier elevation, dual-theme Amnion companion, mobile HUD fixes, and CLI startup polish",
+      "input_digest": "sha256:77514185938f92785bc44129659d56386edd52dc9e382c00054dc945f5bbbb52"
     }
   ],
   "intents": {
@@ -105,18 +110,27 @@
   },
   "sections": {
     "plan": {
-      "constraints": {},
+      "constraints": {
+        "file_touch_budget": null,
+        "forbidden_paths": []
+      },
+      "deferred_questions": [],
+      "human_questions": [],
       "intent": "Elevate Darkmatter & Embedded Amnion into Celestial Atelier aesthetic with full Dark/Light parity, mobile HUD collision fixes, and CLI polish",
+      "phases": [],
       "proof_hooks": [
         "decapod validate"
       ],
       "schema_version": "1.1.0",
-      "state": "DRAFT",
+      "state": "APPROVED",
+      "stop_conditions": [],
       "title": "Elevate Darkmatter & Embedded Amnion into Celestial Atelier aesthetic with full Dark/Light parity, mobile HUD collision fixes, and CLI polish",
       "todo_ids": [
         "bugs_01maqbd0ma7s1s1n"
       ],
-      "updated_at": "1798227638Z"
+      "unknowns": [],
+      "unresolved_contradictions": [],
+      "updated_at": "1798229963Z"
     },
     "trajectory": {
       "active_boundaries": [
