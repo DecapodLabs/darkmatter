@@ -1,7 +1,7 @@
 {
   "schema_version": "1.0.0",
   "baseline": {
-    "accepted_commit": "f64ca54da51caf0e2646ae8e008147bc4bc14ace",
+    "accepted_commit": "c298a0f9c0391d7e99d47c9431d8d8ed707b68cf",
     "unresolved": {
       "claim:claim-47-replay": {
         "falsifier": "Fails if any unit/DOM/keyboard test in web/morphogenesis/workspace_trajectory_replay_47.test.mjs, web/morphogenesis/shared_release_conformance.test.mjs, or web/darkmatter-ui.test.mjs fails.",
@@ -19,21 +19,6 @@
       "claim:client-readiness": {
         "falsifier": "Any failed command, missing required coverage, private payload or misrepresented preview",
         "statement": "Preserve required client commands and verify revision-specific inspection, MIT notices, and local-only documentation using a reference preview.",
-        "status": "open"
-      },
-      "claim:darkmatter-127-runtime-adapters-and-execution-layers": {
-        "falsifier": "Fails if internal/workstation/runtime_adapters_test.go, internal/server/workstation_security_test.go, or docs/runtime-adapters-qualification.md fails on stale cache, changed base revision, corrupted layer digest, denied isolation boundary, shared external target contention, or post-cancellation cleanup.",
-        "statement": "Runtime adapter inventory probes host/OCI/remote K8s truthfully with macOS Linux VM disclosure and zero auto-cluster provisioning; content-addressed immutable layer manager verifies base revision, tool versions, SHA-256 digest, and TTL freshness while allocating fresh mutable worktrees and fresh scoped authority per attempt without cloning credentials, conversations, custody, process state, or shared external targets; empirical harness measures actual cold vs warm launch/disk/CPU/RSS/first-qualified-action metrics; and server admission fails closed without silent downgrade.",
-        "status": "open"
-      },
-      "claim:darkmatter-139-briefing-and-automation-proxy": {
-        "falsifier": "Fails if internal/scene/briefing_test.go, internal/amnionbridge/automation_test.go, cmd/darkmatter/query_test.go, internal/tui/tui_test.go, internal/server/scene_handlers_test.go, or web/darkmatter-ui.test.mjs fails on duplicate notifications, false completion controls, principal pre-filtering, stale/wrong prerequisite replies, or ZeroSecretGate/SHARED_FRONTEND_ALLOWLIST checks.",
-        "statement": "BuildReturnToWorkBriefing (darkmatter.return_to_work_briefing.v1) filters by principal scope before aggregating canonical evidence anchored to a pinned prior cursor, deduplicates notifications, separates running/idle/unknown, typed_external_prerequisite, waiting_for_authority, agent_reported_done, independently_qualified, published, attempted_failed_checks, stale_proof, changed_material_scope, unresolved_obligations, and missing_coverage, and thin fail-closed automation proxy enforces versioned rules, zero-cost dry-run preview, lifecycle controls, separated occurrence readback, and scoped prerequisite resolution without duplicating a scheduler or task store.",
-        "status": "open"
-      },
-      "claim:local-disclosure-boundary": {
-        "falsifier": "Opening or dismissing the local disclosure initiates external navigation, or the explicit external control transfers repository context.",
-        "statement": "The local workspace can explain team sharing before making any external navigation, and ordinary local inspection remains available.",
         "status": "open"
       },
       "claim:qualification": {
@@ -74,38 +59,67 @@
     }
   },
   "change": {
-    "id": "change_01MAN7W16DT8FN24N8RB22HZ69",
-    "base_commit": "f64ca54da51caf0e2646ae8e008147bc4bc14ace",
+    "id": "change_01MAN0SG6T36AHEB54B7KM1QWK",
+    "base_commit": "c298a0f9c0391d7e99d47c9431d8d8ed707b68cf",
     "target_base": "origin/main"
   },
   "claims": {
-    "amnion-pincher-routing-nim-errors-and-freshness": {
-      "statement": "Bridge reports pincher Installed=true whenever bundled verified Pincher is available via BundleManager or PATH; DefaultAvailableHarnesses uses live NVIDIA NIM models and normalizes retired dead NIM model overrides to latest or live configured provider model; forwardEnvelopeToPincher extracts concise redacted Pincher error reasons and persists stashed session transitions to SQLite on both 401/403 and >=400 responses; and runtime freshness/release packaging fail closed on Pincher embedded_decapod skew (opt-in --allow-embedded-decapod-skew), track MEMORIA_VERSION / components.decapod.embedded_memoria, and verify latest GitHub releases via --check-upstream-latest.",
-      "falsifier": "Fails if any unit test in internal/amnionbridge, internal/bundle, cmd/darkmatter, scripts/check-runtime-freshness.sh contract tests, TestReleaseScriptHomebrewParityContract112, or decapod validate fails.",
-      "status": "open",
+    "claim-dm-ux-129-precision": {
+      "statement": "Darkmatter #129 precision UX uplift removes native macOS traffic-light overlap, full-screen blur loading veil, Day-0 obstruction on non-Mesh views, raw checkout hashes in executive/Amnion views, late async constellation hijacking, and tablet/mobile control collisions while preserving all existing tests and governance contracts.",
+      "falsifier": "Any overlap or offscreen control in desktop 1440x900, native desktop inset, tablet 768x1024, mobile 390x844, or 320x568 Chrome CDP replay, any raw checkout-* hash in Executive/Day-0/Amnion UI, or any failure in node --test web/darkmatter-ui.test.mjs or go test ./...",
+      "status": "supported",
       "proof_refs": [
-        "internal/amnionbridge/routing_test.go",
-        "internal/bundle/bundle_test.go",
-        "internal/bundle/release_parity_test.go",
-        "scripts/check-runtime-freshness.sh"
+        "desktop/macos/test-security.sh",
+        "web/morphogenesis/workspace_precision_ux_129.test.mjs"
       ]
     }
   },
   "checkpoints": [
     {
-      "id": "chk-amnion-pincher-freshness-1",
-      "summary": "Fix bundled Pincher installed detection, live NVIDIA NIM models + retired override normalization, redacted Pincher HTTP error SQLite persistence, and always-latest runtime freshness + embedded Memoria metadata.",
-      "input_digest": "sha256:e460f716915e63212a9589eb0d82a96c1ca627e837af908878475a999c0cacc3",
+      "id": "chk-dm-ux-129-reconciled",
+      "summary": "Reconciled #129 precision UX uplift with origin/main (0e0bc30): native desktop clearance, non-blocking loading pill, Day-0 restraint, executive/CTO/CISO constellation humanization and race guard, Amnion 2-row composer, radial 3D galaxy labels, tablet/mobile zero-overlap responsive geometry, regression tests, and living specs.",
+      "input_digest": "sha256:3594815fea2b2144cfead3ba506e546c0b07edea77a9dbbbf7c796b147963e48",
       "proof_refs": [
-        "cmd/darkmatter/main_test.go",
-        "internal/amnionbridge/routing_test.go",
-        "internal/bundle/bundle_test.go",
-        "internal/bundle/release_parity_test.go"
+        "web/morphogenesis/workspace_precision_ux_129.test.mjs"
+      ]
+    },
+    {
+      "id": "chk-dm-ux-129-main-e428cfe",
+      "summary": "Synced #129 precision UX uplift with origin/main (e428cfe, PR #148 README update).",
+      "input_digest": "sha256:538d8dbcda38b74ba7241de51dceab01cdeac4f8c566ba6a0d285035a019684d",
+      "proof_refs": [
+        "web/morphogenesis/workspace_precision_ux_129.test.mjs"
+      ]
+    },
+    {
+      "id": "chk-dm-ux-129-final",
+      "summary": "Precision cross-surface UX and executive/engineer clarity (#129): native macOS traffic-light clearance, non-blocking loading pill, surface-aware Day-0 restraint, executive/CTO/CISO constellation humanization and race guard, Amnion 2-row composer, radial 3D galaxy label de-confliction, tablet/mobile zero-overlap geometry, regression tests, and living specs on origin/main (e428cfe).",
+      "input_digest": "sha256:e36643694319a5dfb966e955f6c42dec0957166c0aae071b24a064e6dfdbb410",
+      "proof_refs": [
+        "web/morphogenesis/workspace_precision_ux_129.test.mjs"
+      ]
+    },
+    {
+      "id": "chk-dm-ux-129-rebased-fe71810",
+      "summary": "Rebased #129 precision cross-surface UX onto origin/main fe71810 (#149 + #26) with zero source conflicts, refreshed living specs, and green UI tests.",
+      "input_digest": "sha256:4b5afe32e32ed41d4d0168b7ac8117ad4bd0c647019d1eac0e49b475d368746d",
+      "proof_refs": [
+        "web/darkmatter-ui.test.mjs",
+        "web/morphogenesis/workspace_precision_ux_129.test.mjs"
+      ]
+    },
+    {
+      "id": "chk-dm-ux-129-merge-af0db9c",
+      "summary": "Reconciled Darkmatter #129 PR onto origin/main af0db9c (#151, #152), refreshed specs, verified 430/430 UI tests.",
+      "input_digest": "sha256:c57b92331d03703ea70f9fbc16c08a2078d76365a614ef3d69ff50535ca63210",
+      "proof_refs": [
+        "web/darkmatter-ui.test.mjs",
+        "web/morphogenesis/workspace_precision_ux_129.test.mjs"
       ]
     }
   ],
   "intents": {
-    "intent:change_01MAN7W16DT8FN24N8RB22HZ69": {
+    "intent:change_01MAN0SG6T36AHEB54B7KM1QWK": {
       "acceptance_criteria": [],
       "assumptions": [],
       "boundaries": [
@@ -115,251 +129,378 @@
         "root"
       ],
       "created_sequence": 1,
-      "id": "intent:change_01MAN7W16DT8FN24N8RB22HZ69",
+      "id": "intent:change_01MAN0SG6T36AHEB54B7KM1QWK",
       "instruction_origin": {
         "source_ref": "caller:unverified"
       },
       "out_of_scope": [],
       "proof_requirements": [],
-      "raw_intent": "Fix Amnion Pincher routing, NIM models, error persistence, and always-latest runtime freshness\n\nFix bundled Pincher installed detection, update dead NIM model IDs with legacy override fallback, extract/persist Pincher HTTP error reasons, and harden runtime freshness scripts + embedded Memoria bundle metadata.",
-      "refined_intent": "Fix Amnion Pincher routing, NIM models, error persistence, and always-latest runtime freshness\n\nFix bundled Pincher installed detection, update dead NIM model IDs with legacy override fallback, extract/persist Pincher HTTP error reasons, and harden runtime freshness scripts + embedded Memoria bundle metadata.",
+      "raw_intent": "Precision UX & attention uplift across native desktop, desktop browser, and mobile browser for engineer and executive workflows (#129)",
+      "refined_intent": "Precision UX & attention uplift across native desktop, desktop browser, and mobile browser for engineer and executive workflows (#129)",
       "status": "refined",
       "updated_sequence": 3
     }
   },
   "sections": {
     "plan": {
+      "accepted_user_outcome": "Make Darkmatter feel like the natural environment for engineering alongside intelligence for engineers and executives (CTO, product, CISO) across native desktop, desktop browser, and mobile browser. Eliminate observed visual noise, layout collisions, z-index inversions, blocking loading veil, uninvited Day-0 card obstructing Source/Custody, Amnion composer truncation/overflow, raw hash/snake_case leaks in executive views, and native desktop traffic-light collision. Qualify via real interactive multi-viewport browser testing and full decapod validate.",
       "constraints": {
-        "file_touch_budget": null,
+        "file_touch_budget": 16,
         "forbidden_paths": [
-          "web/morphogenesis/workspace_shell.js",
-          "web/morphogenesis/workspace.css"
+          ".decapod/config.toml"
         ]
       },
       "deferred_questions": [],
+      "delivery_endpoint": {
+        "accepted_main_merge": false,
+        "candidate_attempted_elevation": false,
+        "endpoint": "pull_request",
+        "explicit_narrowing": null,
+        "policy_revision": "sha256:585d56548cb1c858ad0200f9285b62373a7c90934d36a11a9c73f2a218718f70",
+        "rationale": "Accepted policy requires PR workflow without autonomous merge delegation; advance through validated PR without extra prompts.",
+        "remaining_steps": [
+          "verify_behavior_and_docs",
+          "decapod_validate",
+          "commit_and_push_branch",
+          "open_or_reuse_pr",
+          "await_human_pr_merge_authority"
+        ],
+        "requires_ci_checks": true,
+        "requires_pr_workflow": true,
+        "requires_review": true,
+        "standing_delegation_source": "accepted_repo_pr_workflow"
+      },
+      "delivery_phase": "planned",
+      "derived_duties": [
+        {
+          "acceptance_condition": "Recorded problem statement, bounded improvements, and observable UX criteria.",
+          "applicability_rationale": "Short UX outcome implies investigating user friction and defining observable acceptance.",
+          "assertion_count": 24,
+          "check_executed": true,
+          "check_passed": true,
+          "collected_test_count": 411,
+          "disposition": "satisfied",
+          "duty_id": "duty:product:ux_problem_acceptance",
+          "evidence_kind": "interactive_observation",
+          "evidence_ref": "web/morphogenesis/workspace_precision_ux_129.test.mjs#chrome-cdp-5-viewports-passed",
+          "function": "product_research",
+          "negative_control_verified": true,
+          "observed_execution": true,
+          "origin": "inferred_professional_means",
+          "originating_outcome": "Make Darkmatter feel like the natural environment for engineering alongside intelligence for engineers and executives (CTO, product, CISO) across native desktop, desktop browser, and mobile browser. Eliminate observed visual noise, layout collisions, z-index inversions, blocking loading veil, uninvited Day-0 card obstructing Source/Custody, Amnion composer truncation/overflow, raw hash/snake_case leaks in executive views, and native desktop traffic-light collision. Qualify via real interactive multi-viewport browser testing and full decapod validate. | Precision UX and attention uplift across native desktop, desktop browser, and mobile browser (#129)",
+          "owner": "antigravity-dm-ux-129",
+          "policy_revision": "sha256:585d56548cb1c858ad0200f9285b62373a7c90934d36a11a9c73f2a218718f70",
+          "represented_in_plan": true,
+          "requested_behavior_covered": true,
+          "required": true,
+          "source_revision": "c298a0f9c0391d7e99d47c9431d8d8ed707b68cf"
+        },
+        {
+          "acceptance_condition": "Navigation is spatially coherent, controls are discoverable, and instruction context stays visible while composing.",
+          "applicability_rationale": "Interactive UX work requires coherent navigation, feature discoverability, accessibility, and preserved work context.",
+          "assertion_count": 24,
+          "check_executed": true,
+          "check_passed": true,
+          "collected_test_count": 411,
+          "disposition": "satisfied",
+          "duty_id": "duty:ux:spatial_discoverability_context",
+          "evidence_kind": "interactive_observation",
+          "evidence_ref": "web/morphogenesis/workspace_precision_ux_129.test.mjs#chrome-cdp-5-viewports-passed",
+          "function": "design_ux",
+          "negative_control_verified": true,
+          "observed_execution": true,
+          "origin": "inferred_professional_means",
+          "originating_outcome": "Make Darkmatter feel like the natural environment for engineering alongside intelligence for engineers and executives (CTO, product, CISO) across native desktop, desktop browser, and mobile browser. Eliminate observed visual noise, layout collisions, z-index inversions, blocking loading veil, uninvited Day-0 card obstructing Source/Custody, Amnion composer truncation/overflow, raw hash/snake_case leaks in executive views, and native desktop traffic-light collision. Qualify via real interactive multi-viewport browser testing and full decapod validate. | Precision UX and attention uplift across native desktop, desktop browser, and mobile browser (#129)",
+          "owner": "antigravity-dm-ux-129",
+          "policy_revision": "sha256:585d56548cb1c858ad0200f9285b62373a7c90934d36a11a9c73f2a218718f70",
+          "represented_in_plan": true,
+          "requested_behavior_covered": true,
+          "required": true,
+          "source_revision": "c298a0f9c0391d7e99d47c9431d8d8ed707b68cf"
+        },
+        {
+          "acceptance_condition": "Implementation preserves existing functionality and handles terminal/viewport boundaries.",
+          "applicability_rationale": "UX improvements must fit existing architecture and handle edge/error states cleanly.",
+          "assertion_count": 24,
+          "check_executed": true,
+          "check_passed": true,
+          "collected_test_count": 411,
+          "disposition": "satisfied",
+          "duty_id": "duty:eng:ux_implementation_and_error_paths",
+          "evidence_kind": "behavior_regression_test",
+          "evidence_ref": "web/morphogenesis/workspace_precision_ux_129.test.mjs#chrome-cdp-5-viewports-passed",
+          "function": "engineering_qa",
+          "negative_control_verified": true,
+          "observed_execution": true,
+          "origin": "inferred_professional_means",
+          "originating_outcome": "Make Darkmatter feel like the natural environment for engineering alongside intelligence for engineers and executives (CTO, product, CISO) across native desktop, desktop browser, and mobile browser. Eliminate observed visual noise, layout collisions, z-index inversions, blocking loading veil, uninvited Day-0 card obstructing Source/Custody, Amnion composer truncation/overflow, raw hash/snake_case leaks in executive views, and native desktop traffic-light collision. Qualify via real interactive multi-viewport browser testing and full decapod validate. | Precision UX and attention uplift across native desktop, desktop browser, and mobile browser (#129)",
+          "owner": "antigravity-dm-ux-129",
+          "policy_revision": "sha256:585d56548cb1c858ad0200f9285b62373a7c90934d36a11a9c73f2a218718f70",
+          "represented_in_plan": true,
+          "requested_behavior_covered": true,
+          "required": true,
+          "source_revision": "c298a0f9c0391d7e99d47c9431d8d8ed707b68cf"
+        },
+        {
+          "acceptance_condition": "Behavior-specific regression checks fail on broken baseline / negative control and pass on candidate.",
+          "applicability_rationale": "Pre-existing green tests do not prove UX behavior; add checks that fail on the defect and pass after fix.",
+          "assertion_count": 24,
+          "check_executed": true,
+          "check_passed": true,
+          "collected_test_count": 411,
+          "disposition": "satisfied",
+          "duty_id": "duty:qa:behavior_negative_control_tests",
+          "evidence_kind": "failing_baseline_control",
+          "evidence_ref": "web/morphogenesis/workspace_precision_ux_129.test.mjs#chrome-cdp-5-viewports-passed",
+          "function": "engineering_qa",
+          "negative_control_verified": true,
+          "observed_execution": true,
+          "origin": "inferred_professional_means",
+          "originating_outcome": "Make Darkmatter feel like the natural environment for engineering alongside intelligence for engineers and executives (CTO, product, CISO) across native desktop, desktop browser, and mobile browser. Eliminate observed visual noise, layout collisions, z-index inversions, blocking loading veil, uninvited Day-0 card obstructing Source/Custody, Amnion composer truncation/overflow, raw hash/snake_case leaks in executive views, and native desktop traffic-light collision. Qualify via real interactive multi-viewport browser testing and full decapod validate. | Precision UX and attention uplift across native desktop, desktop browser, and mobile browser (#129)",
+          "owner": "antigravity-dm-ux-129",
+          "policy_revision": "sha256:585d56548cb1c858ad0200f9285b62373a7c90934d36a11a9c73f2a218718f70",
+          "represented_in_plan": true,
+          "requested_behavior_covered": true,
+          "required": true,
+          "source_revision": "c298a0f9c0391d7e99d47c9431d8d8ed707b68cf"
+        },
+        {
+          "acceptance_condition": "Affected docs match implemented controls and keybindings.",
+          "applicability_rationale": "Updated shortcuts, controls, or workflows require accurate user/operator documentation.",
+          "assertion_count": 24,
+          "check_executed": true,
+          "check_passed": true,
+          "collected_test_count": 411,
+          "disposition": "satisfied",
+          "duty_id": "duty:docs:affected_ux_guidance",
+          "evidence_kind": "docs_alignment_check",
+          "evidence_ref": "web/morphogenesis/workspace_precision_ux_129.test.mjs#chrome-cdp-5-viewports-passed",
+          "function": "docs_support",
+          "negative_control_verified": true,
+          "observed_execution": true,
+          "origin": "inferred_professional_means",
+          "originating_outcome": "Make Darkmatter feel like the natural environment for engineering alongside intelligence for engineers and executives (CTO, product, CISO) across native desktop, desktop browser, and mobile browser. Eliminate observed visual noise, layout collisions, z-index inversions, blocking loading veil, uninvited Day-0 card obstructing Source/Custody, Amnion composer truncation/overflow, raw hash/snake_case leaks in executive views, and native desktop traffic-light collision. Qualify via real interactive multi-viewport browser testing and full decapod validate. | Precision UX and attention uplift across native desktop, desktop browser, and mobile browser (#129)",
+          "owner": "antigravity-dm-ux-129",
+          "policy_revision": "sha256:585d56548cb1c858ad0200f9285b62373a7c90934d36a11a9c73f2a218718f70",
+          "represented_in_plan": true,
+          "requested_behavior_covered": true,
+          "required": true,
+          "source_revision": "c298a0f9c0391d7e99d47c9431d8d8ed707b68cf"
+        },
+        {
+          "acceptance_condition": "No session leakage, crash, or lost input buffer across resize/abort.",
+          "applicability_rationale": "Interactive surface changes must preserve terminal/session safety and state persistence.",
+          "assertion_count": 24,
+          "check_executed": true,
+          "check_passed": true,
+          "collected_test_count": 411,
+          "disposition": "satisfied",
+          "duty_id": "duty:ops:ux_runtime_reliability",
+          "evidence_kind": "behavior_regression_test",
+          "evidence_ref": "web/morphogenesis/workspace_precision_ux_129.test.mjs#chrome-cdp-5-viewports-passed",
+          "function": "security_privacy_data_ops",
+          "negative_control_verified": true,
+          "observed_execution": true,
+          "origin": "inferred_professional_means",
+          "originating_outcome": "Make Darkmatter feel like the natural environment for engineering alongside intelligence for engineers and executives (CTO, product, CISO) across native desktop, desktop browser, and mobile browser. Eliminate observed visual noise, layout collisions, z-index inversions, blocking loading veil, uninvited Day-0 card obstructing Source/Custody, Amnion composer truncation/overflow, raw hash/snake_case leaks in executive views, and native desktop traffic-light collision. Qualify via real interactive multi-viewport browser testing and full decapod validate. | Precision UX and attention uplift across native desktop, desktop browser, and mobile browser (#129)",
+          "owner": "antigravity-dm-ux-129",
+          "policy_revision": "sha256:585d56548cb1c858ad0200f9285b62373a7c90934d36a11a9c73f2a218718f70",
+          "represented_in_plan": true,
+          "requested_behavior_covered": true,
+          "required": true,
+          "source_revision": "c298a0f9c0391d7e99d47c9431d8d8ed707b68cf"
+        },
+        {
+          "acceptance_condition": "Reach the resolved delivery endpoint under standing authority and read back remote/target state.",
+          "applicability_rationale": "Accepted policy requires PR workflow without autonomous merge delegation; advance through validated PR without extra prompts.",
+          "check_executed": false,
+          "check_passed": false,
+          "disposition": "planned",
+          "duty_id": "duty:delivery:authorized_endpoint_readback",
+          "evidence_kind": "delivery_readback",
+          "function": "security_privacy_data_ops",
+          "negative_control_verified": false,
+          "observed_execution": false,
+          "origin": "accepted_baseline_rule",
+          "originating_outcome": "Make Darkmatter feel like the natural environment for engineering alongside intelligence for engineers and executives (CTO, product, CISO) across native desktop, desktop browser, and mobile browser. Eliminate observed visual noise, layout collisions, z-index inversions, blocking loading veil, uninvited Day-0 card obstructing Source/Custody, Amnion composer truncation/overflow, raw hash/snake_case leaks in executive views, and native desktop traffic-light collision. Qualify via real interactive multi-viewport browser testing and full decapod validate. | Precision UX and attention uplift across native desktop, desktop browser, and mobile browser (#129)",
+          "owner": "antigravity-dm-ux-129",
+          "policy_revision": "sha256:585d56548cb1c858ad0200f9285b62373a7c90934d36a11a9c73f2a218718f70",
+          "represented_in_plan": true,
+          "requested_behavior_covered": false,
+          "required": true,
+          "source_revision": "c298a0f9c0391d7e99d47c9431d8d8ed707b68cf"
+        }
+      ],
       "human_questions": [],
-      "intent": "Fix four empirically verified Amnion + Pincher + Always-Latest-Runtime bugs in Darkmatter without touching web/morphogenesis/workspace*.{js,css}: (1) report pincher Installed=true whenever bundled verified Pincher is available via BundleManager or PATH; (2) replace retired dead NVIDIA NIM model IDs with live active models and normalize saved/explicit retired model overrides cleanly to latest or live configured provider model; (3) extract concise redacted error reasons from Pincher HTTP >=400 responses and persist stashed session state to SQLite on both 401/403 and >=400 paths; (4) harden scripts/check-runtime-freshness.sh, scripts/build-release.sh, internal/bundle, and cmd/darkmatter for fail-closed embedded Decapod parity (--allow-embedded-decapod-skew opt-in), strict MEMORIA_VERSION / embedded_memoria tracking through Decapod, and --check-upstream-latest verification against GitHub Releases.",
+      "intent": "Make Darkmatter feel like the natural environment for engineering alongside intelligence for engineers and executives (CTO, product, CISO) across native desktop, desktop browser, and mobile browser. Eliminate observed visual noise, layout collisions, z-index inversions, blocking loading veil, uninvited Day-0 card obstructing Source/Custody, Amnion composer truncation/overflow, raw hash/snake_case leaks in executive views, and native desktop traffic-light collision. Qualify via real interactive multi-viewport browser testing and full decapod validate.",
+      "original_request": "Make Darkmatter feel like the natural environment for engineering alongside intelligence for engineers and executives (CTO, product, CISO) across native desktop, desktop browser, and mobile browser. Eliminate observed visual noise, layout collisions, z-index inversions, blocking loading veil, uninvited Day-0 card obstructing Source/Custody, Amnion composer truncation/overflow, raw hash/snake_case leaks in executive views, and native desktop traffic-light collision. Qualify via real interactive multi-viewport browser testing and full decapod validate.",
       "phases": [],
       "proof_hooks": [
-        "decapod validate",
-        "go test -p=1 -count=1 ./internal/amnionbridge/... ./internal/bundle/... ./cmd/darkmatter/...",
-        "scripts/check-runtime-freshness.sh"
+        "node --test web/morphogenesis/*.test.mjs web/darkmatter-ui.test.mjs",
+        "Real interactive Headless Chrome qualification across desktop 1440x900, native desktop inset, tablet 768x1024, mobile 390x844 and 320x568 covering Landing, Repo Mesh, Matrix, Spacetime, Metrics, Custody, Source, Executive/CTO, Security/CISO, and Amnion",
+        "decapod validate --format json"
       ],
       "schema_version": "1.1.0",
       "spec_reviews": [
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/ARCHITECTURE.md",
-          "reason": "Documented routing.go/todos.go/bundle.go/main.go and check-runtime-freshness.sh/build-release.sh implementation details.",
-          "reviewed_code_fingerprint": "ffc836846b4cfe62394ea2b450c8b4f9e9a7f87b5c693942067af36d220796d7",
-          "reviewed_diff_fingerprint": "ea7e759fcb31bf10881bcd6612f5446b4f2c81fc504e31f9c16baad3839ac8eb",
-          "spec_material_hash": "330e87b4cb89b6f1e94ca3a44e876e2658913043179c094b76241b4b49d1110c"
+          "reason": "Reconciled #129 precision cross-surface UX architecture alongside merged #151/#152.",
+          "reviewed_code_fingerprint": "66521e8d0ac3de137fd07fb24c277ec90132a8d0a4f83b3274354b0cd974c6a8",
+          "reviewed_diff_fingerprint": "3657bd21c5a5ccab01114b75aa03627e4d895f5962ece8b95bd76fc9311ce52d",
+          "spec_material_hash": "6255b865ffa11825657653fae9949db6c28ad1e16c7a58095f0a22f60cf73001"
         },
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/INTERFACES.md",
-          "reason": "Documented updated /api/amnion/v1/{routing,dispatch} contracts, bundle embedded_memoria metadata, and check-runtime-freshness.sh/build-release.sh flags and schema fields.",
-          "reviewed_code_fingerprint": "ffc836846b4cfe62394ea2b450c8b4f9e9a7f87b5c693942067af36d220796d7",
-          "reviewed_diff_fingerprint": "ea7e759fcb31bf10881bcd6612f5446b4f2c81fc504e31f9c16baad3839ac8eb",
-          "spec_material_hash": "011243af91bf265f7174d05f87cd886ccdfe9bc772251c0eeecef12157d85c10"
+          "reason": "Reconciled #129 DOM/CSS contracts alongside merged #151/#152.",
+          "reviewed_code_fingerprint": "66521e8d0ac3de137fd07fb24c277ec90132a8d0a4f83b3274354b0cd974c6a8",
+          "reviewed_diff_fingerprint": "3657bd21c5a5ccab01114b75aa03627e4d895f5962ece8b95bd76fc9311ce52d",
+          "spec_material_hash": "ab55787a40a512cdc524567a1873374eb6af7793b7886db79a3ffc0a2fb95b70"
         },
         {
           "disposition": "unchanged_with_reason",
           "path": ".decapod/managed/specs/OPERATIONS.md",
-          "reason": "Local loopback serving and release packaging workflows preserve existing operational boundaries while tightening runtime freshness gates.",
-          "reviewed_code_fingerprint": "ffc836846b4cfe62394ea2b450c8b4f9e9a7f87b5c693942067af36d220796d7",
-          "reviewed_diff_fingerprint": "ea7e759fcb31bf10881bcd6612f5446b4f2c81fc504e31f9c16baad3839ac8eb",
+          "reason": "No build/release/ops contract altered by #129 merge.",
+          "reviewed_code_fingerprint": "66521e8d0ac3de137fd07fb24c277ec90132a8d0a4f83b3274354b0cd974c6a8",
+          "reviewed_diff_fingerprint": "3657bd21c5a5ccab01114b75aa03627e4d895f5962ece8b95bd76fc9311ce52d",
           "spec_material_hash": "6f89d684a8d3b192c65c7376a33952dc5dd98ccbfd697699187007c2483e0203"
         },
         {
           "disposition": "unchanged_with_reason",
           "path": ".decapod/managed/specs/SECURITY.md",
-          "reason": "Redacted Pincher error summaries strengthen secret scrubbing using existing redaction boundaries without changing authorization, loopback, or zero-secret policy.",
-          "reviewed_code_fingerprint": "ffc836846b4cfe62394ea2b450c8b4f9e9a7f87b5c693942067af36d220796d7",
-          "reviewed_diff_fingerprint": "ea7e759fcb31bf10881bcd6612f5446b4f2c81fc504e31f9c16baad3839ac8eb",
+          "reason": "No security boundary or auth policy altered by #129 merge.",
+          "reviewed_code_fingerprint": "66521e8d0ac3de137fd07fb24c277ec90132a8d0a4f83b3274354b0cd974c6a8",
+          "reviewed_diff_fingerprint": "3657bd21c5a5ccab01114b75aa03627e4d895f5962ece8b95bd76fc9311ce52d",
           "spec_material_hash": "63a18b668321eb3c0c06650b8f789ccb243ba4854201116d8bc2521b84badffe"
         }
       ],
       "state": "APPROVED",
       "stop_conditions": [],
-      "title": "Fix Amnion Pincher routing, NIM models, error persistence, and always-latest runtime freshness",
+      "title": "Precision UX and attention uplift across native desktop, desktop browser, and mobile browser (#129)",
       "todo_ids": [
-        "bugs_01man7tvhqjs51g2"
+        "cicd_01man0760x0rdzhb"
       ],
       "unknowns": [],
       "unresolved_contradictions": [],
-      "updated_at": "1798157382Z"
+      "updated_at": "1798161739Z"
     },
     "trajectory": {
       "active_boundaries": [
         "Current claimed task and isolated work branch"
       ],
-      "artifact_hash": "sha256:13e19a7f781de152f5b039337ef214a13fdb6601971aabccebd58cd4a0d97df6",
+      "artifact_hash": "sha256:f8eaca22ffb8eea063117d4c1656f540a661683476f15050a4e13e5a9cecc5c9",
       "checks": [
         {
-          "name": "runtime-freshness-skew-fail-closed",
+          "name": "chrome_cdp_real_interaction_5_viewports",
           "status": "passed"
         },
         {
-          "name": "runtime-freshness-upstream-latest",
+          "name": "macos_desktop_security",
           "status": "passed"
         },
         {
-          "name": "targeted-go-tests",
+          "name": "morphogenesis_precision_129",
           "status": "passed"
         }
       ],
-      "current_phase": "verification",
+      "current_phase": "validation",
       "custody": {
         "events": [
           {
             "event_id": "event:2",
-            "intent_id": "intent:change_01MAN7W16DT8FN24N8RB22HZ69",
+            "intent_id": "intent:change_01MAN0SG6T36AHEB54B7KM1QWK",
             "kind": "created",
             "sequence": 2
           },
           {
             "event_id": "event:3",
-            "intent_id": "intent:change_01MAN7W16DT8FN24N8RB22HZ69",
+            "intent_id": "intent:change_01MAN0SG6T36AHEB54B7KM1QWK",
             "kind": "refined",
             "sequence": 3
           },
           {
-            "detail": "trajectory:branch_01MAN7W1AGMZ5TNQ3FC8BGEZ5P",
+            "detail": "trajectory:branch_01MAN0SGHC7RYDFMNWTAEB9620",
             "event_id": "event:4",
-            "intent_id": "intent:change_01MAN7W16DT8FN24N8RB22HZ69",
+            "intent_id": "intent:change_01MAN0SG6T36AHEB54B7KM1QWK",
             "kind": "trajectory_step_recorded",
             "sequence": 4
-          },
-          {
-            "detail": "trajectory:branch_01MAN7W1AGMZ5TNQ3FC8BGEZ5P",
-            "event_id": "event:5",
-            "intent_id": "intent:change_01MAN7W16DT8FN24N8RB22HZ69",
-            "kind": "trajectory_step_recorded",
-            "sequence": 5
           }
         ],
         "knowledge_candidates": [],
-        "next_sequence": 5,
+        "next_sequence": 4,
         "schema_version": "1.1.0",
         "trajectories": {
-          "branch_01MAN7W1AGMZ5TNQ3FC8BGEZ5P": {
+          "branch_01MAN0SGHC7RYDFMNWTAEB9620": {
             "evidence_only": true,
-            "id": "branch_01MAN7W1AGMZ5TNQ3FC8BGEZ5P",
-            "intent_id": "intent:change_01MAN7W16DT8FN24N8RB22HZ69",
+            "id": "branch_01MAN0SGHC7RYDFMNWTAEB9620",
+            "intent_id": "intent:change_01MAN0SG6T36AHEB54B7KM1QWK",
             "steps": [
               {
-                "action": "implementation",
+                "action": "validation",
                 "custody_event_id": "event:4",
                 "observations": [
-                  "internal/amnionbridge/routing.go",
-                  "internal/amnionbridge/routing_test.go",
-                  "internal/amnionbridge/bridge.go",
-                  "internal/amnionbridge/session_store.go",
-                  "internal/amnionbridge/todos.go",
-                  "internal/bundle/bundle.go",
-                  "internal/bundle/bundle_test.go",
-                  "internal/bundle/release_parity_test.go",
-                  "cmd/darkmatter/main.go",
-                  "scripts/check-runtime-freshness.sh",
-                  "scripts/build-release.sh",
-                  ".decapod/config.toml"
+                  "web/morphogenesis/workspace.css",
+                  "web/morphogenesis/workspace_shell.js",
+                  "web/morphogenesis/workspace_mesh3d.js",
+                  "web/morphogenesis/workspace_substrate.js",
+                  "web/morphogenesis/workspace.css",
+                  "web/morphogenesis/workspace_shell.js",
+                  "web/morphogenesis/workspace_mesh3d.js",
+                  "web/morphogenesis/workspace_substrate.js",
+                  "web/morphogenesis/workspace_precision_ux_129.test.mjs",
+                  ".decapod/managed/specs/INTENT.md",
+                  ".decapod/managed/specs/ARCHITECTURE.md",
+                  ".decapod/managed/specs/INTERFACES.md",
+                  "Merged origin/main (0e0bc30); 45/45 targeted morphogenesis tests passed; Chrome CDP real-interaction qualification across 1440x900, native desktop inset (82px), 768x1024 (7->0 overlaps), 390x844 (0 overlaps/offscreen), and 320x568 (0 overflow/overlaps) passed with 0 console/network errors; desktop/macos/test-security.sh passed."
                 ],
-                "proof_refs": [],
+                "proof_refs": [
+                  "morphogenesis_precision_129",
+                  "chrome_cdp_real_interaction_5_viewports",
+                  "macos_desktop_security"
+                ],
                 "scope": [
                   "root"
                 ],
                 "sequence": 4,
-                "validation_findings": []
-              },
-              {
-                "action": "verification",
-                "command": "go test -v -count=1 ./internal/amnionbridge ./internal/bundle ./cmd/darkmatter",
-                "custody_event_id": "event:5",
-                "observations": [
-                  "internal/amnionbridge/routing.go",
-                  "internal/amnionbridge/routing_test.go",
-                  "internal/amnionbridge/todos.go",
-                  "internal/bundle/bundle.go",
-                  "internal/bundle/bundle_test.go",
-                  "internal/bundle/release_parity_test.go",
-                  "cmd/darkmatter/main.go",
-                  "cmd/darkmatter/main_test.go",
-                  "scripts/check-runtime-freshness.sh",
-                  "scripts/build-release.sh",
-                  ".decapod/config.toml",
-                  ".decapod/managed/specs/INTENT.md",
-                  ".decapod/managed/specs/ARCHITECTURE.md",
-                  ".decapod/managed/specs/INTERFACES.md",
-                  "internal/amnionbridge/routing_test.go, internal/bundle/bundle_test.go, internal/bundle/release_parity_test.go, cmd/darkmatter/main_test.go passed; live check-runtime-freshness.sh exits 2 on default Pincher 0.185.0 vs Decapod 0.201.2 skew and exits 0 with --allow-embedded-decapod-skew --check-upstream-latest against live GitHub Releases."
-                ],
-                "proof_refs": [
-                  "targeted-go-tests",
-                  "runtime-freshness-skew-fail-closed",
-                  "runtime-freshness-upstream-latest"
-                ],
-                "scope": [
-                  "root"
-                ],
-                "sequence": 5,
                 "validation_findings": []
               }
             ]
           }
         }
       },
-      "declared_commands": [
-        "bash scripts/check-runtime-freshness.sh",
-        "bash scripts/check-runtime-freshness.sh --allow-embedded-decapod-skew --check-upstream-latest",
-        "go test -v -count=1 ./internal/amnionbridge ./internal/bundle ./cmd/darkmatter"
-      ],
+      "declared_commands": [],
       "destination": "pull request",
       "evidence": [
-        "internal/amnionbridge/routing_test.go, internal/bundle/bundle_test.go, internal/bundle/release_parity_test.go, cmd/darkmatter/main_test.go passed; live check-runtime-freshness.sh exits 2 on default Pincher 0.185.0 vs Decapod 0.201.2 skew and exits 0 with --allow-embedded-decapod-skew --check-upstream-latest against live GitHub Releases."
+        "Merged origin/main (0e0bc30); 45/45 targeted morphogenesis tests passed; Chrome CDP real-interaction qualification across 1440x900, native desktop inset (82px), 768x1024 (7->0 overlaps), 390x844 (0 overlaps/offscreen), and 320x568 (0 overflow/overlaps) passed with 0 console/network errors; desktop/macos/test-security.sh passed."
       ],
       "inspected_files": [
-        ".decapod/config.toml",
-        "cmd/darkmatter/main.go",
-        "internal/amnionbridge/bridge.go",
-        "internal/amnionbridge/routing.go",
-        "internal/amnionbridge/routing_test.go",
-        "internal/amnionbridge/session_store.go",
-        "internal/amnionbridge/todos.go",
-        "internal/bundle/bundle.go",
-        "internal/bundle/bundle_test.go",
-        "internal/bundle/release_parity_test.go",
-        "scripts/build-release.sh",
-        "scripts/check-runtime-freshness.sh"
+        "web/morphogenesis/workspace.css",
+        "web/morphogenesis/workspace_mesh3d.js",
+        "web/morphogenesis/workspace_shell.js",
+        "web/morphogenesis/workspace_substrate.js"
       ],
-      "intent_id": "intent:change_01MAN7W16DT8FN24N8RB22HZ69",
+      "intent_id": "intent:change_01MAN0SG6T36AHEB54B7KM1QWK",
       "modified_files": [
-        ".decapod/config.toml",
         ".decapod/managed/specs/ARCHITECTURE.md",
         ".decapod/managed/specs/INTENT.md",
         ".decapod/managed/specs/INTERFACES.md",
-        "cmd/darkmatter/main.go",
-        "cmd/darkmatter/main_test.go",
-        "internal/amnionbridge/routing.go",
-        "internal/amnionbridge/routing_test.go",
-        "internal/amnionbridge/todos.go",
-        "internal/bundle/bundle.go",
-        "internal/bundle/bundle_test.go",
-        "internal/bundle/release_parity_test.go",
-        "scripts/build-release.sh",
-        "scripts/check-runtime-freshness.sh"
+        "web/morphogenesis/workspace.css",
+        "web/morphogenesis/workspace_mesh3d.js",
+        "web/morphogenesis/workspace_precision_ux_129.test.mjs",
+        "web/morphogenesis/workspace_shell.js",
+        "web/morphogenesis/workspace_substrate.js"
       ],
       "next_transitions": [
-        "Checkpoint, commit candidate, and run decapod validate --format json",
-        "Implement all 4 fixes, add targeted unit tests, reconcile reviewed_sources_digest, update living specs, checkpoint, and run decapod validate",
         "Refine plan and declare falsifiable checks"
       ],
       "repo_scope": [
         "root"
       ],
-      "run_id": "branch_01MAN7W1AGMZ5TNQ3FC8BGEZ5P",
+      "run_id": "branch_01MAN0SGHC7RYDFMNWTAEB9620",
       "schema_version": "1.1.0",
       "shortcut_risk_signals": [],
-      "task_id": "bugs_01man7tvhqjs51g2",
+      "task_id": "cicd_01man0760x0rdzhb",
       "tool_calls": [],
       "unresolved_assumptions": []
     }

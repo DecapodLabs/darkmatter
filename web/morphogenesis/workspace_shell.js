@@ -1924,6 +1924,10 @@ export function mountWorkspace({
   });
 
   appRoot.dataset.theme = store.theme;
+  const isNativeDesktopHost = Boolean(win?.webkit?.messageHandlers || typeof win?.darkmatterDesktopBuild === 'string');
+  if (isNativeDesktopHost) {
+    appRoot.dataset.nativeDesktop = 'true';
+  }
 
   const btnBrand = $id('btn-brand');
   const capabilityBanner = $id('capability-banner');
@@ -2984,6 +2988,7 @@ export function mountWorkspace({
     algebraOp: 'intersect',
     algebraB: '',
   };
+  let companyConstellationGen = 0;
 
   const mountedPanes = new Map();
 
@@ -3358,7 +3363,10 @@ export function mountWorkspace({
     if (except !== 'diligence') uiState.diligenceOpen = false;
     if (except !== 'formal') uiState.formalOpen = false;
     if (except !== 'controlPlane') uiState.controlPlaneOpen = false;
-    if (except !== 'companyMatrix') uiState.companyMatrixOpen = false;
+    if (except !== 'companyMatrix') {
+      uiState.companyMatrixOpen = false;
+      companyConstellationGen += 1;
+    }
     if (except !== 'cockpitsMenu') uiState.cockpitsMenuOpen = false;
     if (except !== 'amnion') {
       stopVoice();
@@ -3453,6 +3461,18 @@ export function mountWorkspace({
     if (btnCameraPresets) {
       btnCameraPresets.classList.toggle('is-open', uiState.cameraPresetsOpen);
       btnCameraPresets.setAttribute('aria-expanded', String(uiState.cameraPresetsOpen));
+    }
+
+    const hasBlockingOverlay = Boolean(
+      uiState.amnionOpen ||
+      uiState.spotlightOpen ||
+      uiState.shortcutsOpen ||
+      uiState.settingsOpen ||
+      (uiState.companyMatrixOpen && store.scaleMode === 'galaxy'),
+    );
+    appRoot.classList.toggle('has-blocking-overlay', hasBlockingOverlay);
+    if (typeof renderDay0IlluminationPanel === 'function') {
+      renderDay0IlluminationPanel();
     }
   }
 
@@ -6491,6 +6511,7 @@ export function mountWorkspace({
     if (rolePerspectiveLabel) {
       const activeRole = store.getActiveRolePerspective?.();
       rolePerspectiveLabel.textContent = activeRole?.label || 'Engineer';
+      rolePerspectiveLabel.dataset.shortLabel = activeRole?.shortLabel || 'Eng';
     }
     if (btnRolePerspective) {
       btnRolePerspective.classList.toggle('hidden', !showRoleBtn);
@@ -9819,9 +9840,14 @@ export function mountWorkspace({
   async function applyRolePerspectiveUI(roleId) {
     const spec = store.applyRolePerspective(roleId);
     if (!spec) return null;
+    const myGen = ++companyConstellationGen;
+    const startRepoId = store.activeRepoId || '';
     if (spec.default_scale === 'galaxy') {
       if (hasFleetConstellationBacking() && !store.fleetConstellation) {
         await store.loadFleetConstellation();
+      }
+      if (myGen !== companyConstellationGen || (store.scaleMode === 'repo' && (store.activeRepoId || '') !== startRepoId)) {
+        return spec;
       }
       store.setScaleMode('galaxy');
       uiState.companyMatrixOpen = Boolean(hasFleetConstellationBacking() && store.fleetConstellation);
@@ -10319,6 +10345,31 @@ export function mountWorkspace({
 
 
 
+  function formatConvergenceLabel(raw) {
+    const key = String(raw || '').trim();
+    switch (key) {
+      case 'aligned': return 'Aligned';
+      case 'aligned_head': return 'Aligned';
+      case 'drifted_behind': return 'Drift behind HEAD';
+      case 'stale_behind_head': return 'Stale behind HEAD';
+      case 'verified_current': return 'Verified';
+      case 'incompatible': return 'Incompatible';
+      case 'unverified': return 'Unverified';
+      case 'unobserved': return 'Unobserved';
+      case 'observe_only': return 'Observe only';
+      default: return key ? key.replace(/_/g, ' ') : 'Unobserved';
+    }
+  }
+
+  function formatCleanRepoName(raw, fallback = '') {
+    const candidate = String(raw || '').trim();
+    const fb = String(fallback || '').trim();
+    if (candidate && !/^checkout-[0-9a-f]{16,}$/i.test(candidate)) return candidate;
+    if (fb && !/^checkout-[0-9a-f]{16,}$/i.test(fb)) return fb;
+    if (/^checkout-[0-9a-f]{16,}$/i.test(candidate)) return `checkout-${candidate.slice(9, 17)}`;
+    return candidate || fb || 'repository';
+  }
+
   function renderCompanyConstellationPanel() {
     if (!companyConstellationPanel) return;
     const visible = Boolean(uiState.companyMatrixOpen && store.scaleMode === 'galaxy');
@@ -10333,12 +10384,35 @@ export function mountWorkspace({
     companyConstellationPanel.setAttribute('data-grants-readiness', 'false');
 
     const fleet = store.fleetConstellation;
-    const head = el('div', 'pop-header');
+    const repoLabelById = new Map();
+    const registerRepoLabel = (id, label) => {
+      const k = String(id || '').trim();
+      const v = String(label || '').trim();
+      if (k && v && !/^checkout-[0-9a-f]{16,}$/i.test(v)) repoLabelById.set(k, v);
+    };
+    for (const r of fleet?.release_train_matrix?.rows || []) {
+      registerRepoLabel(r.repo_id, r.name || r.repository);
+    }
+    for (const r of store.getConstellationRepos?.() || []) {
+      const lbl = r.repository || r.github_slug || r.label || r.name;
+      registerRepoLabel(r.repo_key, lbl);
+      registerRepoLabel(r.repo_id, lbl);
+      registerRepoLabel(r.id, lbl);
+    }
+    for (const r of store.estate || []) {
+      const lbl = r.repository || r.github_slug || r.label || r.name;
+      registerRepoLabel(r.repo_key, lbl);
+      registerRepoLabel(r.repo_id, lbl);
+      registerRepoLabel(r.id, lbl);
+    }
+    const resolveRepoName = (repoId) => repoLabelById.get(String(repoId || '').trim()) || formatCleanRepoName(repoId);
+
+    const head = el('div', 'pop-header company-panel-head');
     const titleWrap = el('div', 'ext-head-title');
     titleWrap.appendChild(el('span', 'pop-title', 'Company Tech-Stack & Repo-Group Constellation'));
-    titleWrap.appendChild(el('span', 'gov-pill is-warn mono', 'atomic_global_snapshot: false'));
+    titleWrap.appendChild(el('span', 'gov-pill is-muted', 'Independent repo watermarks'));
     if (fleet?.single_repo_scoped) {
-      const sc = el('span', 'gov-pill is-warn mono', 'Single-Repo Scoped');
+      const sc = el('span', 'gov-pill is-warn', 'Single-Repo Scoped');
       sc.setAttribute('data-single-repo-scoped', 'true');
       titleWrap.appendChild(sc);
     }
@@ -10362,7 +10436,6 @@ export function mountWorkspace({
       return;
     }
 
-    companyConstellationPanel.appendChild(el('div', 'sdlc-authority-note', fleet.non_atomic_disclosure || 'Each repository is independently anchored (atomic_global_snapshot=false).'));
     if (fleet.scope_disclosure) {
       companyConstellationPanel.appendChild(el('div', 'ext-remote-guard', fleet.scope_disclosure));
     }
@@ -10375,7 +10448,8 @@ export function mountWorkspace({
       const grpWrap = el('div', 'day0-chip-row');
       for (const g of fleet.groups) {
         const active = !store.activeFleetGroup || store.activeFleetGroup === g.id;
-        const gBtn = el('button', `mesh-lens-btn${active ? ' is-active' : ''}`, `${g.name} (${g.repo_ids.length}r · ${g.ceiling_state})`);
+        const repoUnit = g.repo_ids.length === 1 ? 'repo' : 'repos';
+        const gBtn = el('button', `mesh-lens-btn${active ? ' is-active' : ''}`, `${g.name} · ${g.repo_ids.length} ${repoUnit} · ${formatConvergenceLabel(g.ceiling_state)}`);
         gBtn.type = 'button';
         gBtn.dataset.constellationGroup = g.id;
         gBtn.addEventListener('click', async () => {
@@ -10391,7 +10465,11 @@ export function mountWorkspace({
     const ovRow = el('div', 'day0-chip-row');
     for (const ov of fleet.fleet_overlays || []) {
       const active = store.activeFleetOverlay === ov.overlay_id;
-      const oBtn = el('button', `mesh-lens-btn sdlc-chip${active ? ' is-active' : ''}`, `${ov.label} (${ov.observed_count} obs / ${ov.unobserved_count} unobs)`);
+      const cleanOvLabel = String(ov.label || '').replace(/\s*\(null_never_zero\)/gi, '');
+      const countText = ov.unobserved_count > 0
+        ? `${ov.observed_count} observed · ${ov.unobserved_count} unobserved`
+        : `${ov.observed_count} observed`;
+      const oBtn = el('button', `mesh-lens-btn sdlc-chip${active ? ' is-active' : ''}`, `${cleanOvLabel} (${countText})`);
       oBtn.type = 'button';
       oBtn.dataset.fleetOverlay = ov.overlay_id;
       oBtn.addEventListener('click', () => {
@@ -10410,18 +10488,21 @@ export function mountWorkspace({
       matSec.setAttribute('data-release-train-matrix', 'true');
       const matHead = el('div', 'gov-item-top');
       matHead.appendChild(el('span', 'pop-label', `Release-Train Convergence Matrix (${matrix.rows.length} repos)`));
-      matHead.appendChild(el('span', `gov-pill ${convergenceTone(matrix.overall_ceiling_state)} mono`, `Ceiling: ${matrix.overall_ceiling_state}`));
+      const overallPill = el('span', `gov-pill ${convergenceTone(matrix.overall_ceiling_state)}`, `Status: ${formatConvergenceLabel(matrix.overall_ceiling_state)}`);
+      overallPill.dataset.overallCeiling = matrix.overall_ceiling_state;
+      matHead.appendChild(overallPill);
       matSec.appendChild(matHead);
 
+      const tblWrap = el('div', 'rt-matrix-scroll');
       const tbl = el('table', 'rt-matrix-table');
       const thead = el('thead');
       const hr = el('tr');
-      hr.appendChild(el('th', '', 'Repository (Anchor)'));
-      hr.appendChild(el('th', '', 'Row Ceiling'));
+      hr.appendChild(el('th', '', 'Repository'));
+      hr.appendChild(el('th', '', 'Posture'));
       for (const col of matrix.columns || []) {
         const th = el('th', '');
         th.appendChild(el('div', '', col.label));
-        th.appendChild(el('div', 'rt-col-ceil mono', col.ceiling_state));
+        th.appendChild(el('div', 'rt-col-ceil', formatConvergenceLabel(col.ceiling_state)));
         hr.appendChild(th);
       }
       thead.appendChild(hr);
@@ -10432,7 +10513,7 @@ export function mountWorkspace({
         const tr = el('tr');
         tr.dataset.matrixRepo = row.repo_id;
         const repoTd = el('td', 'rt-repo-cell');
-        const drillBtn = el('button', 'rt-repo-btn', row.name || row.repo_id);
+        const drillBtn = el('button', 'rt-repo-btn', row.name || resolveRepoName(row.repo_id));
         drillBtn.type = 'button';
         drillBtn.addEventListener('click', () => {
           uiState.companyMatrixOpen = false;
@@ -10440,11 +10521,11 @@ export function mountWorkspace({
         });
         repoTd.appendChild(drillBtn);
         const anc = row.anchor || {};
-        repoTd.appendChild(el('div', 'gov-subline mono', `${anc.branch || 'main'} · ${String(anc.commit_sha || '').slice(0, 8)} ${anc.hash_alg || ''} ${anc.tag ? `· ${anc.tag}` : ''}`.trim()));
+        repoTd.appendChild(el('div', 'gov-subline mono', `${anc.branch || 'main'} · ${String(anc.commit_sha || '').slice(0, 8)}${anc.tag ? ` · ${anc.tag}` : ''}`.trim()));
         tr.appendChild(repoTd);
 
         const ceilTd = el('td');
-        const ceilPill = el('span', `gov-pill ${convergenceTone(row.row_ceiling_state)} mono`, row.row_ceiling_state);
+        const ceilPill = el('span', `gov-pill ${convergenceTone(row.row_ceiling_state)}`, formatConvergenceLabel(row.row_ceiling_state));
         ceilPill.dataset.rowCeiling = row.row_ceiling_state;
         ceilTd.appendChild(ceilPill);
         tr.appendChild(ceilTd);
@@ -10452,18 +10533,22 @@ export function mountWorkspace({
         for (const cell of row.cells || []) {
           const td = el('td', `rt-cell is-${cell.convergence_state}`);
           td.dataset.cellState = cell.convergence_state;
-          td.appendChild(el('div', 'rt-cell-val mono', cell.unobserved ? 'unobserved' : (cell.version_or_tag || cell.convergence_state)));
+          const valText = cell.unobserved
+            ? 'Unobserved'
+            : (cell.version_or_tag || formatConvergenceLabel(cell.convergence_state));
+          td.appendChild(el('div', 'rt-cell-val', valText));
           if (cell.provenance_file) {
             td.appendChild(el('div', 'rt-cell-prov mono', `${cell.provenance_file}:${cell.provenance_line || 1}`));
           } else if (cell.detail) {
-            td.appendChild(el('div', 'rt-cell-prov', cell.detail));
+            td.appendChild(el('div', 'rt-cell-prov', formatConvergenceLabel(cell.detail)));
           }
           tr.appendChild(td);
         }
         tbody.appendChild(tr);
       }
       tbl.appendChild(tbody);
-      matSec.appendChild(tbl);
+      tblWrap.appendChild(tbl);
+      matSec.appendChild(tblWrap);
       body.appendChild(matSec);
     }
 
@@ -10477,11 +10562,15 @@ export function mountWorkspace({
       for (const rib of fleet.ribbons) {
         const card = el('div', 'gov-item-card');
         card.dataset.ribbonState = rib.convergence_state;
+        card.dataset.fromRepoId = rib.from_repo_id || '';
+        card.dataset.toRepoId = rib.to_repo_id || '';
         const top = el('div', 'gov-item-top');
-        top.appendChild(el('span', 'gov-item-title mono', `${rib.from_repo_id} -> ${rib.to_repo_id} · ${rib.contract_name}`));
-        top.appendChild(el('span', `gov-pill ${convergenceTone(rib.convergence_state)} mono`, rib.convergence_state));
+        const fromLabel = resolveRepoName(rib.from_repo_id);
+        const toLabel = resolveRepoName(rib.to_repo_id);
+        top.appendChild(el('span', 'gov-item-title', `${fromLabel} \u2192 ${toLabel} · ${rib.contract_name}`));
+        top.appendChild(el('span', `gov-pill ${convergenceTone(rib.convergence_state)}`, formatConvergenceLabel(rib.convergence_state)));
         card.appendChild(top);
-        card.appendChild(el('div', 'gov-subline', rib.drift_summary || `${rib.kind} (${rib.provenance_source})`));
+        card.appendChild(el('div', 'gov-subline', rib.drift_summary || `${String(rib.kind || '').replace(/_/g, ' ')} (${String(rib.provenance_source || '').replace(/_/g, ' ')})`));
         if (rib.boundary_component) {
           const portalBtn = el('button', 'ghost-btn', `Inspect Boundary Portal (${rib.boundary_component})`);
           portalBtn.type = 'button';
@@ -10501,12 +10590,13 @@ export function mountWorkspace({
     const activeOvSeries = (fleet.fleet_overlays || []).find((o) => o.overlay_id === store.activeFleetOverlay) || (fleet.fleet_overlays || [])[0];
     if (activeOvSeries) {
       const ovSec = el('section', 'ext-section');
-      ovSec.appendChild(el('div', 'pop-label', `Active Overlay: ${activeOvSeries.label} (null_never_zero)`));
+      const cleanSeriesLabel = String(activeOvSeries.label || '').replace(/\s*\(null_never_zero\)/gi, '');
+      ovSec.appendChild(el('div', 'pop-label', `Active Overlay: ${cleanSeriesLabel}`));
       for (const v of activeOvSeries.values || []) {
         const row = el('div', 'gov-card-row');
-        row.appendChild(el('span', 'gov-card-key mono', v.repo_id));
+        row.appendChild(el('span', 'gov-card-key', resolveRepoName(v.repo_id)));
         const stCls = v.status === 'observed' ? 'is-ok' : (v.status === 'unobserved' ? 'is-muted' : 'is-warn');
-        row.appendChild(el('span', `gov-pill ${stCls} mono`, v.value === null || v.value === undefined ? 'null (unobserved)' : v.label));
+        row.appendChild(el('span', `gov-pill ${stCls}`, v.value === null || v.value === undefined ? 'null (unobserved)' : v.label));
         ovSec.appendChild(row);
       }
       body.appendChild(ovSec);
@@ -10518,12 +10608,20 @@ export function mountWorkspace({
       afSec.appendChild(el('div', 'pop-label', `Agent Fleet Overlay (${fleet.summary?.active_agents_total || 0} active agents)`));
       for (const a of fleet.agent_fleet_overlay) {
         const row = el('div', 'gov-card-row');
-        row.appendChild(el('span', 'gov-card-key mono', `${a.repo_id} (${String(a.anchor?.commit_sha || '').slice(0, 8)})`));
+        row.appendChild(el('span', 'gov-card-key', `${resolveRepoName(a.repo_id)} (${String(a.anchor?.commit_sha || '').slice(0, 8)})`));
         row.appendChild(el('span', 'gov-pill is-accent mono', `${a.active_agent_count} agents · ${a.active_lease_count} leases · ${a.open_tasks_count} open`));
         afSec.appendChild(row);
       }
       body.appendChild(afSec);
     }
+
+    const provenanceNote = el(
+      'div',
+      'company-provenance-foot mono',
+      `Provenance: each repository is independently anchored (atomic_global_snapshot: false · advisory read-only · unobserved values are never coerced to zero).`,
+    );
+    provenanceNote.title = fleet.non_atomic_disclosure || 'Each repository is independently anchored (atomic_global_snapshot: false).';
+    body.appendChild(provenanceNote);
 
     companyConstellationPanel.appendChild(body);
   }
@@ -10537,10 +10635,15 @@ export function mountWorkspace({
 
   async function openCompanyMatrix(open) {
     const next = Boolean(open);
+    const myGen = ++companyConstellationGen;
+    const startRepoId = store.activeRepoId || '';
     uiState.companyMatrixOpen = next;
     if (next) {
       if (!store.fleetConstellation) {
         await store.loadFleetConstellation();
+      }
+      if (myGen !== companyConstellationGen || (store.scaleMode === 'repo' && (store.activeRepoId || '') !== startRepoId)) {
+        return;
       }
       if (store.scaleMode !== 'galaxy') {
         store.setScaleMode('galaxy');
@@ -10553,8 +10656,13 @@ export function mountWorkspace({
   }
 
   async function enterCompanyConstellation(opts = {}) {
+    const myGen = ++companyConstellationGen;
+    const startRepoId = store.activeRepoId || '';
     if (hasFleetConstellationBacking()) {
       await store.loadFleetConstellation({ group: opts.group || '', repos: opts.repos || [] });
+    }
+    if (myGen !== companyConstellationGen || (store.scaleMode === 'repo' && (store.activeRepoId || '') !== startRepoId)) {
+      return store.fleetConstellation;
     }
     store.setScaleMode('galaxy');
     uiState.companyMatrixOpen = Boolean(opts.openMatrix !== false && hasFleetConstellationBacking() && store.fleetConstellation);
@@ -13132,11 +13240,22 @@ export function mountWorkspace({
     if (!day0Panel) return;
     const model = store.model;
     const disc = model?.discovery || null;
+    const activeRepr = store.getActivePane?.()?.representation || 'mesh';
+    const obstructedBySurface = (activeRepr !== 'mesh' && !uiState.illuminationManualOpen) || Boolean(
+      uiState.amnionOpen ||
+      uiState.companyMatrixOpen ||
+      uiState.treeOpen ||
+      uiState.extensionsOpen ||
+      uiState.roleMenuOpen,
+    );
+    const narrowViewportAutoHide = Number(win?.innerWidth || 1440) <= 900 && !uiState.illuminationManualOpen;
     const visible = Boolean(
       disc &&
       (!disc._synthesized || uiState.illuminationManualOpen) &&
       !store.illuminationDismissed &&
-      store.scaleMode !== 'galaxy',
+      store.scaleMode !== 'galaxy' &&
+      !obstructedBySurface &&
+      !narrowViewportAutoHide,
     );
     day0Panel.classList.toggle('hidden', !visible);
     if (!visible) {
@@ -13166,11 +13285,13 @@ export function mountWorkspace({
     head.appendChild(dismissBtn);
     day0Panel.appendChild(head);
 
+    const cleanRepoName = formatCleanRepoName(disc.repository, model.repository);
     const sub = el(
       'div',
       'day0-sub mono',
-      `${disc.repository || model.repository} · ${String(disc.anchor?.commit_sha || model.headShort).slice(0, 8)} · ${disc.total_committed_files || 0} files`,
+      `${cleanRepoName} · ${String(disc.anchor?.commit_sha || model.headShort).slice(0, 8)} · ${disc.total_committed_files || 0} files`,
     );
+    sub.title = String(disc.repository || model.repository || '');
     day0Panel.appendChild(sub);
 
 
@@ -13317,9 +13438,10 @@ export function mountWorkspace({
   function buildSpatialPromptContext() {
     const repoKey = currentRoutingRepoKey();
     const org = String(uiState.galaxyOrgFilter || store.activeRepo?.org || store.activeRepo?.owner || '').trim();
-    const repoName = String(
-      store.activeRepo?.full_name || store.activeRepo?.name || repoKey
+    const rawRepoName = String(
+      store.model?.repository || store.activeRepo?.full_name || store.activeRepo?.name || repoKey || '',
     ).trim();
+    const repoName = rawRepoName ? formatCleanRepoName(rawRepoName) : '';
     const pane = typeof store.getActivePane === 'function' ? store.getActivePane() : null;
     const isHistorical = Boolean(pane?.epochId);
     const revision = String(pane?.epochId || store.model?.headSha || store.activeRepo?.head_sha || '').trim();
@@ -14057,7 +14179,7 @@ export function mountWorkspace({
     } else {
       const spatial = buildSpatialPromptContext();
       const scopeLabel = spatial.label ? `Thread 0 · ${spatial.label}` : 'Thread 0';
-      const t0 = el('span', 'dm-thread-badge', scopeLabel);
+      const t0 = el('span', 'dm-thread-badge is-default', scopeLabel);
       t0.id = 'dm-amnion-thread-pill';
       t0.title = 'Thread 0 master orchestrator (has visibility across all threaded agent streams + current canvas selection)';
       titleWrap.appendChild(t0);
@@ -14175,14 +14297,20 @@ export function mountWorkspace({
     }
 
     const form = el('form', 'amnion-input-row');
-    form.appendChild(el('span', 'amnion-orb'));
+    const fieldLine = el('div', 'amnion-composer-field');
+    fieldLine.appendChild(el('span', 'amnion-orb'));
     const input = el('input', 'amnion-input');
     input.type = 'text';
     input.value = currentVal;
     input.placeholder = uiState.amnionCompact
-      ? 'Drop an intent or click V to speak (⤢ to expand)...'
-      : 'Drop an intent or say "with antigravity" (V to speak, ⌘V Live Call)...';
+      ? 'Drop an intent or press V to speak...'
+      : 'Ask about architecture, proof, risk, or intent...';
     input.setAttribute('aria-label', 'Ask Amnion');
+    fieldLine.appendChild(input);
+    form.appendChild(fieldLine);
+
+    const actionBar = el('div', 'amnion-composer-bar');
+    const leftGroup = el('div', 'amnion-composer-left');
     const inlineMicBtn = el('button', 'ghost-btn dm-amnion-inline-mic', 'V');
     inlineMicBtn.id = 'dm-amnion-inline-mic';
     inlineMicBtn.type = 'button';
@@ -14191,11 +14319,16 @@ export function mountWorkspace({
     inlineMicBtn.addEventListener('click', () => {
       if (btnAmnionMic) btnAmnionMic.click();
     });
+    leftGroup.appendChild(inlineMicBtn);
+    if (!uiState.amnionCompact) {
+      leftGroup.appendChild(voiceControls(input, uiState.lastAmnionReply || store.amnionHistory[0]));
+    }
+    actionBar.appendChild(leftGroup);
+
+    const rightGroup = el('div', 'amnion-composer-right');
     const submit = el('button', 'primary-btn', uiState.amnionBusy ? 'Running\u2026' : 'Run');
     submit.type = 'submit';
     submit.disabled = uiState.amnionBusy;
-    form.appendChild(input);
-    form.appendChild(inlineMicBtn);
     if (!uiState.amnionCompact) {
       const inqBtn = el('button', 'ghost-btn', 'Inquisition');
       inqBtn.type = 'button';
@@ -14206,7 +14339,7 @@ export function mountWorkspace({
         uiState.lastInquisition = parseInquisitionQuery(val, store);
         renderAmnionHorizon(val);
       });
-      form.appendChild(inqBtn);
+      rightGroup.appendChild(inqBtn);
     }
     if (!uiState.amnionCompact && store.canAuthorDecapodTodos?.()) {
       const todoBtn = el('button', 'ghost-btn amnion-todo-btn', uiState.amnionBusy ? 'Creating\u2026' : 'Create Todo');
@@ -14223,9 +14356,11 @@ export function mountWorkspace({
           if (nextInput) nextInput.value = '';
         }
       });
-      form.appendChild(todoBtn);
+      rightGroup.appendChild(todoBtn);
     }
-    form.appendChild(submit);
+    rightGroup.appendChild(submit);
+    actionBar.appendChild(rightGroup);
+    form.appendChild(actionBar);
     form.addEventListener('submit', async (e) => {
       e.preventDefault();
       if (listening) return;
@@ -14245,7 +14380,6 @@ export function mountWorkspace({
       requestAnimationFrame(() => input.focus());
       return;
     }
-    amnionHorizon.appendChild(voiceControls(input, uiState.lastAmnionReply || store.amnionHistory[0]));
 
 
     const searchSec = el('div', 'cmdk-universal-results');
@@ -14319,7 +14453,7 @@ export function mountWorkspace({
       perspRow.appendChild(chip);
     }
     if (canCreatePerspectivePermalink()) {
-      const copyLinkBtn = el('button', 'amnion-chip mono', 'Copy Permalink');
+      const copyLinkBtn = el('button', 'amnion-chip', 'Copy Permalink');
       copyLinkBtn.type = 'button';
       copyLinkBtn.dataset.cmdkAction = 'copy_permalink';
       copyLinkBtn.addEventListener('click', async () => {

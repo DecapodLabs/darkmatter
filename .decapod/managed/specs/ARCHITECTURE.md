@@ -1,5 +1,20 @@
 # Architecture
 
+## Precision Cross-Surface Interaction & Attention Architecture (#129)
+
+- **Host geometry, overlay layering & concurrency guards (`web/morphogenesis/workspace_shell.js`, `web/morphogenesis/workspace.css`):**
+  - `mountWorkspace` sets `appRoot.dataset.nativeDesktop = 'true'` whenever `win?.darkmatterDesktopBuild` or native macOS WKWebView handlers are present, activating `.workspace-app[data-native-desktop="true"] .pill-top-left { left: 82px; }` so macOS window traffic lights never collide with workspace controls.
+  - `syncOverlayVisibility()` computes a unified `hasBlockingOverlay` boolean across Amnion, Spotlight, Shortcuts, Settings, Company Matrix, and open inspector/cockpit drawers, toggling `appRoot.classList.toggle('has-blocking-overlay', ...)` (fading `.view-guide-dock` cleanly behind overlays while keeping `.company-constellation-panel` at `z-index: 48`) and refreshing `renderDay0IlluminationPanel()`.
+  - `openCompanyMatrix` and `enterCompanyConstellation` guard asynchronous `store.loadFleetConstellation()` awaits with a monotonic `companyConstellationGen` counter (invalidated on `closeAllPopovers`, dismissal, and repository navigation) plus active-repo verification so slow cold scans never yank an engineer back to `All Workspaces` or reopen a dismissed sheet over `Source`/`Custody`.
+  - `renderDay0IlluminationPanel()` auto-hides `#day0-illumination-panel` whenever `activeRepr !== 'mesh' && !uiState.illuminationManualOpen`, a blocking surface is active, or viewport width `<= 900px` (unless manually opened via `[data-workspace-action="open_illumination"]`).
+- **Executive/engineer name resolution, role taxonomy & Amnion composer (`web/morphogenesis/workspace_substrate.js`, `web/morphogenesis/workspace_shell.js`):**
+  - `ROLE_PERSPECTIVES` adds compact `shortLabel` values (`Eng`, `SRE`, `CISO`, `Prod`, `CTO`) mirrored onto `#role-perspective-label[data-short-label]` so narrow mobile viewports retain one-tap role switching without truncating the estate picker.
+  - `formatConvergenceLabel()` and `formatCleanRepoName()` map internal convergence codes and 64-character `checkout-...` IDs onto human-readable status labels and repository names across `renderCompanyConstellationPanel()` (Release-Train Matrix wrapped in `.rt-matrix-scroll`, Cross-Repo Dependency Ribbons, Active Overlay, Agent Fleet Overlay), `renderDay0IlluminationPanel()`, and `buildSpatialPromptContext()` (keeping `repoName = ''` and `granularity = 'estate'` when no single repo is selected).
+  - Amnion's `<form class="amnion-input-row">` nests `.amnion-composer-field` above `.amnion-composer-bar` (preserving `.dm-voice`, `#dm-amnion-inline-mic`, and all existing ARIA/test selectors), applies calm `.is-default` styling to `Thread 0`, and prevents route-pill wrapping via `.dm-amnion-route-pill { white-space: nowrap; flex-shrink: 0; }`.
+- **3D galaxy radial label placement & responsive breakpoint cascade (`web/morphogenesis/workspace_mesh3d.js`, `web/morphogenesis/workspace.css`):**
+  - `renderGalaxyHud` projects cluster centroids, prioritizes radial outward offset directions away from luminous star centers across a 10-slot placement ring with `9px` inter-label padding and responsive bottom dock clearance.
+  - `@media (max-width: 1040px)`, `@media (max-width: 680px)`, and `@media (max-width: 360px)` are ordered strictly below base `.view-guide-dock` / `.camera-preset-slots` rules to prevent cascade override, elevating `.view-guide-dock` (`bottom: 116px` tablet / `112px` mobile), hiding `#btn-isolate` on `<= 680px`, pinning `#btn-amnion` inside `.pill-bottom-center`, and keeping `.rt-matrix-table` at `min-width: 560px` inside `.rt-matrix-scroll` while preserving `@media (max-width: 520px)` discovery-pill suppression.
+
 ## Amnion Pincher Routing, Retired NIM Model Normalization, Error Persistence & Always-Latest Runtime Gates
 
 - **Verified bundled Pincher detection & NIM normalization (`internal/amnionbridge/routing.go`):** Adds `Bridge.isBundledPincherVerified()`, `Bridge.availableHarnesses()`, `Bridge.liveConfiguredPincherModel()`, `Bridge.normalizeRoutingSlotModel()`, and `isRetiredDeadNIMModel()`. `resolveRoutingSnapshot` populates `AvailableHarnesses` via `b.availableHarnesses()` (marking `pincher` `Installed: true` when `b.opts.BundleManager.VerifyAndResolve("pincher")` succeeds or `exec.LookPath("pincher")` finds a binary) and normalizes retired NIM IDs (`nvidia/nemotron-ultra-253b`, `deepseek-ai/deepseek-r1`, `qwen/qwen3-coder-480b`, `meta/llama-3.3-70b-instruct`, `qwen/qwen2.5-coder-32b-instruct`) across repo defaults, saved `routing-overrides.json`, `handlePutRouting`, and explicit `handleDispatch` overrides to a live non-retired configured Pincher provider model (via a bounded 500ms read when a child runtime is already running) or `"latest"`.
@@ -238,8 +253,8 @@ A single `sharedAccessCoordinator` instance feeds the persistent Observer banner
 
 ## Codebase Attestation
 
-- Repository signal fingerprint: `ffc836846b4cfe62394ea2b450c8b4f9e9a7f87b5c693942067af36d220796d7`
-- Significant implementation surfaces: `.github/` (1 files), `README.md/` (1 files), `cmd/` (5 files), `desktop/` (1 files), `go.mod/` (1 files), `go.sum/` (1 files), `internal/` (304 files), `scripts/` (1 files), `tests/` (2 files), `web/` (90 files)
+- Repository signal fingerprint: `66521e8d0ac3de137fd07fb24c277ec90132a8d0a4f83b3274354b0cd974c6a8`
+- Significant implementation surfaces: `.github/` (1 files), `README.md/` (1 files), `cmd/` (5 files), `desktop/` (1 files), `go.mod/` (1 files), `go.sum/` (1 files), `internal/` (304 files), `scripts/` (1 files), `tests/` (2 files), `web/` (91 files)
 - Refreshed from the current codebase by `decapod rpc --op specs.refresh`
 <!-- decapod:codebase-attestation:end -->
 
