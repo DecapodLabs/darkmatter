@@ -5371,6 +5371,24 @@ export class WorkspaceStore {
     this.registry = new SemanticRegistry();
     this._layoutCache = new Map();
     this._tarjanCache = new Map();
+    this._cacheLimits = Object.freeze({
+      epochCache: 24,
+      sourceCache: 64,
+      symbolCache: 64,
+      diffCache: 8,
+      trackedContextCache: 16,
+      layoutCache: 32,
+      tarjanCache: 32,
+    });
+    this._cacheEvictions = {
+      epochCache: 0,
+      sourceCache: 0,
+      symbolCache: 0,
+      diffCache: 0,
+      trackedContextCache: 0,
+      layoutCache: 0,
+      tarjanCache: 0,
+    };
     this.viewUpdates = new Map();
     this.viewFilters = Object.fromEntries(
       Object.entries(DEFAULT_VIEW_FILTERS).map(([k, defaults]) => [k, { ...defaults }]),
@@ -6869,7 +6887,7 @@ export class WorkspaceStore {
       edgeByKey: new Map(edges.map((edge) => [edge.key, edge])),
       order,
     };
-    this._tarjanCache.set(key, projection);
+    this._putBoundedCache(this._tarjanCache, 'tarjanCache', key, projection);
     return projection;
   }
 
@@ -6960,10 +6978,96 @@ export class WorkspaceStore {
     };
   }
 
+  _getBoundedCache(cacheMap, key) {
+    if (!cacheMap || !cacheMap.has(key)) return undefined;
+    const val = cacheMap.get(key);
+    cacheMap.delete(key);
+    cacheMap.set(key, val);
+    return val;
+  }
+
+  _putBoundedCache(cacheMap, name, key, value) {
+    if (!cacheMap) return;
+    const maxEntries = this._cacheLimits?.[name] || 32;
+    if (cacheMap.has(key)) {
+      cacheMap.delete(key);
+    } else {
+      while (cacheMap.size >= maxEntries) {
+        const oldestKey = cacheMap.keys().next().value;
+        if (oldestKey === undefined) break;
+        cacheMap.delete(oldestKey);
+        if (this._cacheEvictions && name in this._cacheEvictions) {
+          this._cacheEvictions[name] += 1;
+        }
+      }
+    }
+    cacheMap.set(key, value);
+  }
+
+  getDerivedCacheStats() {
+    return {
+      epochCache: { entries: this.epochCache.size, max: this._cacheLimits.epochCache, evictions: this._cacheEvictions.epochCache },
+      sourceCache: { entries: this.sourceCache.size, max: this._cacheLimits.sourceCache, evictions: this._cacheEvictions.sourceCache },
+      symbolCache: { entries: this.symbolCache.size, max: this._cacheLimits.symbolCache, evictions: this._cacheEvictions.symbolCache },
+      diffCache: { entries: this.diffCache.size, max: this._cacheLimits.diffCache, evictions: this._cacheEvictions.diffCache },
+      trackedContextCache: { entries: this.trackedContextCache.size, max: this._cacheLimits.trackedContextCache, evictions: this._cacheEvictions.trackedContextCache },
+      layoutCache: { entries: this._layoutCache.size, max: this._cacheLimits.layoutCache, evictions: this._cacheEvictions.layoutCache },
+      tarjanCache: { entries: this._tarjanCache.size, max: this._cacheLimits.tarjanCache, evictions: this._cacheEvictions.tarjanCache },
+      totalEntries:
+        this.epochCache.size +
+        this.sourceCache.size +
+        this.symbolCache.size +
+        this.diffCache.size +
+        this.trackedContextCache.size +
+        this._layoutCache.size +
+        this._tarjanCache.size,
+      totalEvictions: Object.values(this._cacheEvictions).reduce((acc, n) => acc + n, 0),
+    };
+  }
+
+  reclaimDerivedCaches({ preserveActive = true } = {}) {
+    const before = this.getDerivedCacheStats().totalEntries;
+    const activeEpochKeys = new Set();
+    if (preserveActive && this.repoKey) {
+      for (const pane of this.panes || []) {
+        if (pane?.epochId) activeEpochKeys.add(`${this.repoKey}:${pane.epochId}`);
+      }
+    }
+    for (const key of [...this.epochCache.keys()]) {
+      if (!activeEpochKeys.has(key)) this.epochCache.delete(key);
+    }
+    this.sourceCache.clear();
+    this.symbolCache.clear();
+    this.diffCache.clear();
+    this.trackedContextCache.clear();
+    if (!preserveActive) {
+      this._layoutCache.clear();
+      this._tarjanCache.clear();
+    } else {
+      const activePrefix = this.repoKey && this.model?.headShort ? `${this.repoKey}:${this.model.headShort}:` : '';
+      for (const key of [...this._layoutCache.keys()]) {
+        if (!activePrefix || !String(key).startsWith(activePrefix)) this._layoutCache.delete(key);
+      }
+      for (const key of [...this._tarjanCache.keys()]) {
+        if (!activePrefix || !String(key).startsWith(activePrefix)) this._tarjanCache.delete(key);
+      }
+    }
+    const after = this.getDerivedCacheStats().totalEntries;
+    return {
+      beforeEntries: before,
+      afterEntries: after,
+      reclaimedEntries: Math.max(0, before - after),
+      preserveActive: Boolean(preserveActive),
+    };
+  }
+
   getHistoricalLayout(snapshot, slice) {
     const key = JSON.stringify([this.repoKey,snapshot.headSha,slice.id,slice.componentIds]);
-    if (!this._layoutCache.has(key)) this._layoutCache.set(key,computeSliceLayout(snapshot,slice.componentIds));
-    return this._layoutCache.get(key);
+    const hit = this._getBoundedCache(this._layoutCache, key);
+    if (hit !== undefined) return hit;
+    const computed = computeSliceLayout(snapshot,slice.componentIds);
+    this._putBoundedCache(this._layoutCache, 'layoutCache', key, computed);
+    return computed;
   }
 
   getSliceLayout(sliceId) {
@@ -6971,7 +7075,8 @@ export class WorkspaceStore {
     const slice = this.getSlice(sliceId);
     if (!slice) return null;
     const cacheKey = `${this.repoKey}:${this.model.headShort}:${slice.id}`;
-    if (this._layoutCache.has(cacheKey)) return this._layoutCache.get(cacheKey);
+    const hit = this._getBoundedCache(this._layoutCache, cacheKey);
+    if (hit !== undefined) return hit;
     const cutKeys = slice.cutEdges
       .map((ce) => ce.edgeKey || makeEdgeKey(ce.from,ce.to,'import'))
       .filter(Boolean);
@@ -6979,7 +7084,7 @@ export class WorkspaceStore {
       alignToParent: true,
       cutEdgeKeys: cutKeys,
     });
-    this._layoutCache.set(cacheKey, layout);
+    this._putBoundedCache(this._layoutCache, 'layoutCache', cacheKey, layout);
     return layout;
   }
 
@@ -6988,9 +7093,10 @@ export class WorkspaceStore {
     const slice = this.getSlice(sliceId);
     if (!slice) return null;
     const cacheKey = `${this.repoKey}:${this.model.headShort}:${slice.id}`;
-    if (this._tarjanCache.has(cacheKey)) return this._tarjanCache.get(cacheKey);
+    const hit = this._getBoundedCache(this._tarjanCache, cacheKey);
+    if (hit !== undefined) return hit;
     const order = computeTarjanOrder(this.model, slice.componentIds, [...slice.edgeKeys]);
-    this._tarjanCache.set(cacheKey, order);
+    this._putBoundedCache(this._tarjanCache, 'tarjanCache', cacheKey, order);
     return order;
   }
 
@@ -8786,7 +8892,7 @@ export class WorkspaceStore {
     if (!latest || load !== this._loadSequence || model !== this.model || repoKey !== this.repoKey ||
         pane !== this.getPane(pane.paneId) || pane.epochId !== epochId) return null;
 
-    if (detail) this.epochCache.set(cacheKey, detail);
+    if (detail) this._putBoundedCache(this.epochCache, 'epochCache', cacheKey, detail);
     this._emit(detail ? 'epoch_loaded' : 'epoch_unavailable', { paneId: pane.paneId, epochId, detail });
     return detail;
   }
@@ -9406,7 +9512,7 @@ export class WorkspaceStore {
       };
     }
     const key = `${repoId}:${sequence}:${targetRev}:${cleanParent}`;
-    if (this.trackedContextCache.has(key)) return this.trackedContextCache.get(key);
+    if (this.trackedContextCache.has(key)) return this._getBoundedCache(this.trackedContextCache, key);
     try {
       const data = await fn({ repoId, rev: targetRev, parentSha: cleanParent, signal });
       if (signal?.aborted || sequence !== this._loadSequence || this.repoKey !== repoId) {
@@ -9418,10 +9524,7 @@ export class WorkspaceStore {
         untracked_db_excluded: data.untracked_db_excluded !== false,
         authoritative_for_authorization: false,
       });
-      if (this.trackedContextCache.size >= 16) {
-        this.trackedContextCache.delete(this.trackedContextCache.keys().next().value);
-      }
-      this.trackedContextCache.set(key, normalized);
+      this._putBoundedCache(this.trackedContextCache, 'trackedContextCache', key, normalized);
       return normalized;
     } catch (err) {
       return { error: err?.message || 'Unable to load tracked context.' };
@@ -9698,7 +9801,9 @@ export class WorkspaceStore {
     const bypassCache = Boolean(options?.bypassCache);
     const key = `${this._accountScope || ''}:${repoId}:${cleanRev || 'HEAD'}:${cleanPath}:${focusLine}`;
     if (!this.canReadSource()) return this._capabilityError('source');
-    if (!bypassCache && !this._hasBrowserSource() && this.sourceCache.has(key)) return this.sourceCache.get(key);
+    if (!bypassCache && !this._hasBrowserSource() && this.sourceCache.has(key)) {
+      return this._getBoundedCache(this.sourceCache, key);
+    }
     const token = this.captureSourceScopeToken({ repoId, rev: cleanRev });
     const fn = this._adapterMethod('fetchFileSource');
     if (!this.canReadSource() || !fn) return this._capabilityError('source');
@@ -9730,7 +9835,9 @@ export class WorkspaceStore {
     if (outcome.superseded) return { error: 'Source superseded.', superseded: true };
     if (!outcome.ok) return this._formatSourceReadFailure(outcome.diagnostic, 'Source unavailable at this revision.');
     const data = outcome.data;
-    if (data && !data.error && !this._hasBrowserSource()) this.sourceCache.set(key, data);
+    if (data && !data.error && !this._hasBrowserSource()) {
+      this._putBoundedCache(this.sourceCache, 'sourceCache', key, data);
+    }
     return data || { error: 'Source unavailable at this revision.' };
   }
 
@@ -9846,8 +9953,7 @@ export class WorkspaceStore {
     }
 
     if (!this._hasBrowserSource() && data.diff.length <= 524288) {
-      if (this.diffCache.size >= 8) this.diffCache.delete(this.diffCache.keys().next().value);
-      this.diffCache.set(key, Object.freeze({...data}));
+      this._putBoundedCache(this.diffCache, 'diffCache', key, Object.freeze({...data}));
     }
     return data;
   }
@@ -9856,13 +9962,17 @@ export class WorkspaceStore {
     if (!rev || rev === 'HEAD') rev = this.pinnedRevision || rev;
     const key = `${this.repoKey}:${rev || 'HEAD'}:${filePath}`;
     if (!this.canReadSource()) return this._capabilityError('symbols');
-    if (!this._hasBrowserSource() && this.symbolCache.has(key)) return this.symbolCache.get(key);
+    if (!this._hasBrowserSource() && this.symbolCache.has(key)) {
+      return this._getBoundedCache(this.symbolCache, key);
+    }
     const generation = this._loadSequence;
     const fn = this._adapterMethod('fetchFileSymbols');
     if (!this.canReadSource() || !fn) return this._capabilityError('symbols');
     const data = await fn({ repoId: this.repoKey, path: String(filePath || ''), rev: rev ? String(rev) : '' });
     if (generation !== this._loadSequence || !this.canReadSource()) return {error:'Symbols superseded.'};
-    if (data && !data.error && !this._hasBrowserSource()) this.symbolCache.set(key, data);
+    if (data && !data.error && !this._hasBrowserSource()) {
+      this._putBoundedCache(this.symbolCache, 'symbolCache', key, data);
+    }
     return data || { error: 'Symbols unavailable at this revision.' };
   }
 

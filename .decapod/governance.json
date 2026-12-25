@@ -88,6 +88,17 @@
       "id": "celestial-atelier-specs-reviewed",
       "summary": "Bound living spec reviews for ARCHITECTURE.md, INTERFACES.md, SECURITY.md, and OPERATIONS.md against candidate code",
       "input_digest": "sha256:156ae65044bc52f8fd6bbe1744ab9423633fa8e916563f094b37692537ab82c2"
+    },
+    {
+      "id": "cp-reconcile-main-160",
+      "summary": "Reconcile origin/main (a92bc95, #160) into Celestial Atelier UI (#159), preserving 100% of #160 visibility-suspension/PGID-reaping/resource-telemetry and #159 Celestial Atelier UI/UX, living specs, and 17/17 shared-frontend conformance.",
+      "input_digest": "sha256:7f7479ba9b157a5f167cce0f30a2da8d61ecd31b6d93c448f269cf9257faf9f4",
+      "proof_refs": [
+        "web/darkmatter-ui.test.mjs",
+        "web/morphogenesis/shared_release_conformance.test.mjs",
+        "web/morphogenesis/workspace_craftsman_ux.test.mjs",
+        "web/morphogenesis/workstation_perf.test.mjs"
+      ]
     }
   ],
   "intents": {
@@ -131,34 +142,34 @@
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/ARCHITECTURE.md",
-          "reason": "Updated ARCHITECTURE.md with Celestial Atelier dual-theme token and 3D atmosphere architecture, hoisted safe-DOM SVG icon construction, CSS Grid route controls, CTA specificity, <=768px/mobile HUD layering, and CLI startup formatting.",
-          "reviewed_code_fingerprint": "ebc556f06aed9dfe34d2db7b433dae30c45d82ad94050e27ae8d9b35d1bf781c",
-          "reviewed_diff_fingerprint": "38a3bce77181169be60ba657dc98250bc046cbca3c3c1fa8b8e00ecafafc26ba",
-          "spec_material_hash": "c9b7dbf2c9372156bf86a458ba18c349c52ff7ff1bc6c03d2109d935451f14a5"
+          "reason": "Reconciled origin/main (a92bc95, #160) with Celestial Atelier UI (#159), preserving 100% of #160 resource/visibility/PGID architecture alongside #159 shared material tokens, Amnion companion, mobile HUD layering, and CLI formatting.",
+          "reviewed_code_fingerprint": "1b1c7cffb965e4292bb04dd59bac1ae1d388ec8d55d6a938220c524a4d81575e",
+          "reviewed_diff_fingerprint": "f762d8dcd573d3139ee35e3e609fdef2a055d56621d29530125f47b748783f1f",
+          "spec_material_hash": "a6ee9b158d0589716156967738679dc83c157d9a2a7e33aef8032cb475de0799"
         },
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/INTERFACES.md",
-          "reason": "Updated INTERFACES.md with Celestial Atelier CSS token/WCAG AA contrast contracts, preserved DOM/shortcut/host-parity hooks, new Amnion companion and mobile mic classes, and deterministic CLI startup contract.",
-          "reviewed_code_fingerprint": "ebc556f06aed9dfe34d2db7b433dae30c45d82ad94050e27ae8d9b35d1bf781c",
-          "reviewed_diff_fingerprint": "38a3bce77181169be60ba657dc98250bc046cbca3c3c1fa8b8e00ecafafc26ba",
-          "spec_material_hash": "a514a19f7132d504d7b30407cb987d27b8abc4548a99a166ccacfefc90237a0c"
+          "reason": "Reconciled origin/main (a92bc95, #160) with Celestial Atelier UI (#159), preserving 100% of #160 resource telemetry/reclaim/visibility contracts alongside #159 WCAG AA tokens, Amnion/mobile DOM hooks, and CLI startup contract.",
+          "reviewed_code_fingerprint": "1b1c7cffb965e4292bb04dd59bac1ae1d388ec8d55d6a938220c524a4d81575e",
+          "reviewed_diff_fingerprint": "f762d8dcd573d3139ee35e3e609fdef2a055d56621d29530125f47b748783f1f",
+          "spec_material_hash": "bdae76640552310322edf55447ec6a6c6baa05d71ce8a1540e2ea1c7d85ff100"
         },
         {
-          "disposition": "unchanged_with_reason",
+          "disposition": "updated",
           "path": ".decapod/managed/specs/OPERATIONS.md",
-          "reason": "Verified CLI startup line prefixes and non-TTY stdout parsing remain unchanged; no operational deployment or runtime packaging changes.",
-          "reviewed_code_fingerprint": "ebc556f06aed9dfe34d2db7b433dae30c45d82ad94050e27ae8d9b35d1bf781c",
-          "reviewed_diff_fingerprint": "38a3bce77181169be60ba657dc98250bc046cbca3c3c1fa8b8e00ecafafc26ba",
-          "spec_material_hash": "24eac2aa47721b40b8c1d36a62d1923195a3ea1928d6c3cdda7990496a680037"
+          "reason": "Preserved #160 operational resource telemetry and PGID teardown prose from origin/main (a92bc95) and refreshed codebase attestation; #159 preserves CLI stdout/stderr operational contracts.",
+          "reviewed_code_fingerprint": "1b1c7cffb965e4292bb04dd59bac1ae1d388ec8d55d6a938220c524a4d81575e",
+          "reviewed_diff_fingerprint": "f762d8dcd573d3139ee35e3e609fdef2a055d56621d29530125f47b748783f1f",
+          "spec_material_hash": "5ea4fd9b8ac9859436811c4f897ac0cb40d86a57b036a1ab0f9843556dd191ea"
         },
         {
-          "disposition": "unchanged_with_reason",
+          "disposition": "updated",
           "path": ".decapod/managed/specs/SECURITY.md",
-          "reason": "Verified all 17 shared-frontend files pass auditSharedFrontendFile with zero localStorage, zero external URLs, zero unsafe DOM sinks, and zero auth/security boundary changes.",
-          "reviewed_code_fingerprint": "ebc556f06aed9dfe34d2db7b433dae30c45d82ad94050e27ae8d9b35d1bf781c",
-          "reviewed_diff_fingerprint": "38a3bce77181169be60ba657dc98250bc046cbca3c3c1fa8b8e00ecafafc26ba",
-          "spec_material_hash": "0de5d3a039483da746f05d41caa7f4e56d644f26496be3114a907c7047073f12"
+          "reason": "Preserved #160 PGID confinement and non-secret telemetry security prose from origin/main (a92bc95), refreshed codebase attestation, and confirmed 17/17 SHARED_FRONTEND_ALLOWLIST pass auditSharedFrontendFile with zero localStorage.",
+          "reviewed_code_fingerprint": "1b1c7cffb965e4292bb04dd59bac1ae1d388ec8d55d6a938220c524a4d81575e",
+          "reviewed_diff_fingerprint": "f762d8dcd573d3139ee35e3e609fdef2a055d56621d29530125f47b748783f1f",
+          "spec_material_hash": "70dc4662845aac9f3a76450748fd834be735952a168670a98bd9cc05c9e3d909"
         }
       ],
       "state": "APPROVED",
@@ -169,7 +180,7 @@
       ],
       "unknowns": [],
       "unresolved_contradictions": [],
-      "updated_at": "1798230107Z"
+      "updated_at": "1798234335Z"
     },
     "trajectory": {
       "active_boundaries": [

@@ -5442,6 +5442,10 @@ export function mountDarkmatter(container, options = {}) {
     requestEpoch: 0,
     abortCtrl: null,
     pollTimer: null,
+    visibilitySuspended: Boolean(doc && doc.hidden === true),
+    pollTickCount: 0,
+    visibilitySuspendCount: 0,
+    visibilityResumeCount: 0,
   };
 
   clearNode(container);
@@ -21014,10 +21018,52 @@ export function mountDarkmatter(container, options = {}) {
     refreshLiveEvolutionCapsules();
   }
 
-  if (pollMs > 0) {
-    state.pollTimer = setInterval(() => {
-      if (!state.unmounted) refresh();
-    }, pollMs);
+  function stopPollTimer() {
+    if (state.pollTimer) {
+      clearInterval(state.pollTimer);
+      state.pollTimer = null;
+    }
+  }
+
+  function startPollTimer() {
+    stopPollTimer();
+    if (pollMs > 0 && !state.unmounted && !state.visibilitySuspended) {
+      state.pollTimer = setInterval(() => {
+        if (state.unmounted || state.visibilitySuspended || (doc && doc.hidden === true)) return;
+        state.pollTickCount += 1;
+        refresh();
+      }, pollMs);
+    }
+  }
+
+  function onDocumentVisibilityChange() {
+    if (state.unmounted) return;
+    const isHidden = Boolean(doc && doc.hidden === true);
+    if (isHidden) {
+      if (!state.visibilitySuspended) {
+        state.visibilitySuspended = true;
+        state.visibilitySuspendCount += 1;
+        stopPollTimer();
+        unsubscribeSnapshot();
+      }
+      return;
+    }
+    if (state.visibilitySuspended) {
+      state.visibilitySuspended = false;
+      state.visibilityResumeCount += 1;
+      subscribeToSnapshot();
+      startPollTimer();
+      refresh({ invalidated: true });
+    }
+  }
+
+  if (doc && typeof doc.addEventListener === 'function') {
+    doc.addEventListener('visibilitychange', onDocumentVisibilityChange);
+  }
+  if (!state.visibilitySuspended) {
+    startPollTimer();
+  } else {
+    unsubscribeSnapshot();
   }
 
   return {
@@ -21134,6 +21180,18 @@ export function mountDarkmatter(container, options = {}) {
         evolutionMapFocusId: state.evolutionMapFocusId,
         evolutionMapRelationKind: state.evolutionMapRelationKind,
         liveCapsulesBaselineRef: state.liveCapsulesBaselineRef,
+        visibilitySuspended: state.visibilitySuspended,
+      };
+    },
+    getResourceState() {
+      return {
+        visibilitySuspended: state.visibilitySuspended,
+        pollingActive: Boolean(state.pollTimer),
+        subscriptionActive: Boolean(snapshotSubscription),
+        pollIntervalMs: pollMs,
+        pollTickCount: state.pollTickCount,
+        visibilitySuspendCount: state.visibilitySuspendCount,
+        visibilityResumeCount: state.visibilityResumeCount,
       };
     },
     clearProtectedState({ reason = 'sign_out' } = {}) {
@@ -21197,9 +21255,9 @@ export function mountDarkmatter(container, options = {}) {
         try { amnionCtrl.unmount(); } catch (_) {   }
         amnionCtrl = null;
       }
-      if (state.pollTimer) {
-        clearInterval(state.pollTimer);
-        state.pollTimer = null;
+      stopPollTimer();
+      if (doc && typeof doc.removeEventListener === 'function') {
+        doc.removeEventListener('visibilitychange', onDocumentVisibilityChange);
       }
       if (win && typeof win.removeEventListener === 'function') {
         win.removeEventListener('keydown', onKeyDown);

@@ -11,6 +11,21 @@
 - **CLI Startup Output Contract (`cmd/darkmatter/main.go`, `cmd/darkmatter/main_test.go`):**
   - Prints `Darkmatter <Version> · Decapod Labs` followed by `Mode:`, `Observe:`, `Amnion:`, and `URL:` (or `Desktop:`) lines, adding `Press Ctrl+C to stop.` strictly when `isInteractiveTerminal(stdout)` is true so non-TTY test harnesses and automation parse stdout deterministically.
 
+## Demand-Driven Resource Telemetry, Reclaim & Visibility Suspension Contracts (#124)
+
+- **Workstation Resource Telemetry & Reclaim HTTP Contract (`internal/server/workstation_handlers.go`):**
+  - `GET /api/v1/workstation/resources` (loopback + `X-Darkmatter-Workstation-Token`) returns `darkmatter.workstation_resources.v1` preserving `pid`, `goroutines`, `heap_alloc_bytes`, `heap_inuse_bytes`, `active_terminal_sessions`, `cache`, and `reclaimed`, enriched with truthful measured fields: `open_fds` (`*int` from `/dev/fd` or `/proc/self/fd`, `null` when unavailable), `caches` (`hot_cache`, `scene_cache`, `gov_trajectory_cache`), `supervisor` (`single_shared_supervisor: true`, `active_child_processes`, `terminal: ManagerResourceSnapshot`, `amnion_pincher: ProcessStatus`), `subscriptions` (`sse_active_streams`, `sse_max_streams`, `snapshot_inflight`, `snapshot_max_concurrent`, `pending_ws_tickets`, `event_bus: EventBusStats`), and `active_work_preserved: true`.
+  - `POST /api/v1/workstation/resources` explicitly reclaims derived caches (`hotCache`, `sceneCache`, `govTrajCache`, manifold codebase/inspect caches), prunes exited terminal sessions (`ReclaimExited(0)`), purges expired WS tickets, runs `runtime.GC()`, returns `reclaim_report` with exact freed counts/bytes, and strictly preserves all running terminal sessions (`active_work_preserved: true`).
+- **Go Supervisor & Cache Contracts (`internal/amnionbridge/bridge.go`, `internal/terminal/session.go`, `internal/workstation/cache.go`, `internal/server/server.go`):**
+  - `amnionbridge.Bridge.ProcessStatus() ProcessStatus` reports non-intrusive Pincher child PID/PGID/process-count/RSS without waking a dormant process.
+  - `terminal.ManagerOptions.MaxExitedSessions`, `Manager.ReclaimExited(keep int)`, and `Manager.ResourceSnapshot(includeProcessTree bool)` bound and report terminal process-group and scrollback state.
+  - `workstation.BoundedCache.Reclaim() (int, int64)` and `workstation.EphemeralEventBus.Stats() EventBusStats` expose exact cache reclaim and queue-depth/drop counters.
+  - `server.WatermarkNotifier` (`WatermarkChanged() <-chan struct{}`) enables immediate event-driven wakeups for active `/api/v1/events` SSE streams.
+- **Frontend Visibility & Derived Cache Contracts (`web/darkmatter-ui.js`, `web/morphogenesis/{local_http_adapter,workspace_substrate,workspace_mesh3d,workspace_shell,workstation_shell}.js`):**
+  - `mountDarkmatter` returns `getResourceState()` (`visibilitySuspended`, `pollingActive`, `subscriptionActive`, `pollIntervalMs`, `pollTickCount`, `visibilitySuspendCount`, `visibilityResumeCount`).
+  - `local_http_adapter.subscribeEvents` accepts optional `{ onVisibilityChange, doc, EventSourceImpl }` and closes/reattaches `EventSource` cleanly across `visibilitychange`.
+  - `WorkspaceStore` exposes `getDerivedCacheStats()` and `reclaimDerivedCaches({ preserveActive })`; `createMesh3DPane` exposes `setSuspended(next)` and `getResourceState()`; `mountWorkspace` exposes `getResourceState()` and `reclaimDerivedCaches(opts)`; `workstation_shell.getState()` exposes `repoContextCacheSize`, `repoContextCacheMax`, `mountedSurfaceCount`, and `suspendedSurfaceCount`.
+
 ## Boot-to-Work Daily-Driver Qualification & Snake-Case Observation Contracts (#128, #130)
 
 - **Pincher observation JSON decoding (`internal/server/cross_harness_handlers.go`):** `CrossHarnessRawSession` and `CrossHarnessRawSpan` expose canonical `json:"snake_case,omitempty"` field tags and `UnmarshalJSON` methods accepting both canonical `snake_case` and legacy `PascalCase` JSON keys in `.decapod/data/pincher-observations.json`, ensuring `session_id`, `task_id`, `observed_revision`, `cost_basis`, `raw_conversation`, `hidden_reasoning`, `span_id`, `parent_span_id`, `duration_ms`, `input_tokens`, `cost_usd`, `proof_ref`, and `raw_prompt` are decoded and scrubbed deterministically.
@@ -329,7 +344,7 @@ Inspection frames in `web/morphogenesis/workspace_substrate.js` belong to a repo
 
 ## Codebase Contract Snapshot
 
-- CLI/RPC/protocol surfaces (68): `internal/server/activity_handlers.go`, `internal/server/activity_handlers_test.go`, `internal/server/adapter_evidence_handlers.go`, `internal/server/adapter_evidence_handlers_test.go`, `internal/server/capsules_handler_test.go`, `internal/server/cloud_account_handlers.go`, `internal/server/cloud_account_handlers_test.go`, `internal/server/cloud_connect.go`, `internal/server/cloud_connect_test.go`, `internal/server/cockpit_handlers.go`, `internal/server/cockpit_handlers_test.go`, `internal/server/codebase_handlers.go`, `internal/server/codebase_handlers_test.go`, `internal/server/connectors_delivery_handlers.go`, `internal/server/connectors_delivery_handlers_test.go`, `internal/server/controlplane_handlers.go`, (+52 more)
+- CLI/RPC/protocol surfaces (69): `internal/server/activity_handlers.go`, `internal/server/activity_handlers_test.go`, `internal/server/adapter_evidence_handlers.go`, `internal/server/adapter_evidence_handlers_test.go`, `internal/server/capsules_handler_test.go`, `internal/server/cloud_account_handlers.go`, `internal/server/cloud_account_handlers_test.go`, `internal/server/cloud_connect.go`, `internal/server/cloud_connect_test.go`, `internal/server/cockpit_handlers.go`, `internal/server/cockpit_handlers_test.go`, `internal/server/codebase_handlers.go`, `internal/server/codebase_handlers_test.go`, `internal/server/connectors_delivery_handlers.go`, `internal/server/connectors_delivery_handlers_test.go`, `internal/server/controlplane_handlers.go`, (+53 more)
 - Manifest authority path: `.decapod/managed/.manifest.json`
 <!-- decapod:codebase-contract:end -->
 
@@ -337,8 +352,8 @@ Inspection frames in `web/morphogenesis/workspace_substrate.js` belong to a repo
 
 ## Codebase Attestation
 
-- Repository signal fingerprint: `ebc556f06aed9dfe34d2db7b433dae30c45d82ad94050e27ae8d9b35d1bf781c`
-- Significant implementation surfaces: `.github/` (3 files), `README.md/` (1 files), `cmd/` (6 files), `desktop/` (1 files), `go.mod/` (1 files), `go.sum/` (1 files), `internal/` (309 files), `scripts/` (3 files), `tests/` (2 files), `web/` (94 files)
+- Repository signal fingerprint: `1b1c7cffb965e4292bb04dd59bac1ae1d388ec8d55d6a938220c524a4d81575e`
+- Significant implementation surfaces: `.github/` (3 files), `README.md/` (1 files), `cmd/` (6 files), `desktop/` (1 files), `go.mod/` (1 files), `go.sum/` (1 files), `internal/` (310 files), `scripts/` (3 files), `tests/` (2 files), `web/` (94 files)
 - Refreshed from the current codebase by `decapod rpc --op specs.refresh`
 <!-- decapod:codebase-attestation:end -->
 
