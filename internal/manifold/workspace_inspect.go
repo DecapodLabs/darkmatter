@@ -848,7 +848,13 @@ var (
 	wsIndexCache  = map[string]*wsIndexState{}
 	wsDetailCache = map[string]WorkspaceEpochDetailResponse{}
 	wsTreeCache   = map[string]*wsTreeSnap{}
+	wsIndexSF     SingleflightGroup[*wsIndexState]
 )
+
+type diskWorkspaceIndex struct {
+	Resp  WorkspaceEpochIndexResponse `json:"resp"`
+	Comps []CodebaseComponentNode     `json:"comps"`
+}
 
 func ResetWorkspaceInspectCaches() {
 	wsCacheMu.Lock()
@@ -884,6 +890,64 @@ func loadWorkspaceIndex(ctx context.Context, opts WorkspaceEpochOptions) (*wsInd
 	}
 	wsCacheMu.Unlock()
 
+	anchorKey := strings.ToLower(sp.Anchor.AnchorSHA)
+	diskKey := fmt.Sprintf("schema=%s|ext=%s|head=%s|anchor=%s",
+		WorkspaceEpochsSchemaVersion, CodebaseExtractorVersion, headSHA, anchorKey)
+
+	st, sfErr, _ := wsIndexSF.Do(key, func() (*wsIndexState, error) {
+		wsCacheMu.Lock()
+		if hit, ok := wsIndexCache[key]; ok {
+			wsCacheMu.Unlock()
+			return hit, nil
+		}
+		wsCacheMu.Unlock()
+
+		var disk diskWorkspaceIndex
+		if GetDiskCacheJSON(sp.RepoRoot, "workspace_epochs", diskKey, &disk) &&
+			disk.Resp.SchemaVersion == WorkspaceEpochsSchemaVersion &&
+			disk.Resp.HeadSHA == headSHA {
+			loaded := &wsIndexState{
+				resp:       disk.Resp,
+				rawEpochs:  disk.Resp.Epochs,
+				comps:      disk.Comps,
+				anchorSHA:  anchorKey,
+				headSHA:    headSHA,
+				absRoot:    sp.RepoRoot,
+				matcherRef: newWorkspaceMatcher(disk.Comps),
+			}
+			wsCacheMu.Lock()
+			if len(wsIndexCache) >= workspaceIndexCacheMax {
+				wsIndexCache = map[string]*wsIndexState{}
+			}
+			wsIndexCache[key] = loaded
+			wsCacheMu.Unlock()
+			return loaded, nil
+		}
+
+		built, bErr := buildWorkspaceIndexUncached(ctx, opts, sp, t0)
+		if bErr != nil {
+			return nil, bErr
+		}
+		wsCacheMu.Lock()
+		if len(wsIndexCache) >= workspaceIndexCacheMax {
+			wsIndexCache = map[string]*wsIndexState{}
+		}
+		wsIndexCache[key] = built
+		wsCacheMu.Unlock()
+		_ = PutDiskCacheJSON(sp.RepoRoot, "workspace_epochs", diskKey, diskWorkspaceIndex{
+			Resp:  built.resp,
+			Comps: built.comps,
+		})
+		return built, nil
+	})
+	if sfErr != nil {
+		return nil, sfErr
+	}
+	return st, nil
+}
+
+func buildWorkspaceIndexUncached(ctx context.Context, opts WorkspaceEpochOptions, sp *commitSpineCache, t0 time.Time) (*wsIndexState, error) {
+	headSHA := sp.PinnedHeadSHA
 	gr := newGitRunner(opts.RepoRoot)
 	var comps []CodebaseComponentNode
 	if mesh, mErr := BuildCodebaseMesh(ctx, CodebaseMeshOptions{RepoRoot: opts.RepoRoot, Rev: "HEAD", PinnedHeadSHA: headSHA}); mErr == nil {
@@ -1038,13 +1102,6 @@ func loadWorkspaceIndex(ctx context.Context, opts WorkspaceEpochOptions) (*wsInd
 		ComputeMs: float64(time.Since(t0).Microseconds()) / 1000.0,
 	}
 	st := &wsIndexState{resp: resp, rawEpochs: epochs, comps: comps, anchorSHA: anchorSHA, headSHA: headSHA, absRoot: sp.RepoRoot, matcherRef: matcher}
-
-	wsCacheMu.Lock()
-	if len(wsIndexCache) >= workspaceIndexCacheMax {
-		wsIndexCache = map[string]*wsIndexState{}
-	}
-	wsIndexCache[key] = st
-	wsCacheMu.Unlock()
 	return st, nil
 }
 

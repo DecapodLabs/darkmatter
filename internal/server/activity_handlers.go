@@ -246,7 +246,7 @@ func serveActivityV1(w http.ResponseWriter, r *http.Request, provider SnapshotPr
 		w.WriteHeader(http.StatusOK)
 		return
 	}
-	writeJSON(w, http.StatusOK, resp)
+	writeJSONForRequest(w, r, http.StatusOK, resp)
 }
 
 func currentActivityResumeCursor(ctx context.Context, provider SnapshotProvider, repoID string) string {

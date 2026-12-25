@@ -1,7 +1,7 @@
 {
   "schema_version": "1.0.0",
   "baseline": {
-    "accepted_commit": "4dd7de438d86f75ad77ff6b15c70fb261f9cfcbe",
+    "accepted_commit": "723f1815cb6cf6df855ce1f9ad92951bc17aed53",
     "unresolved": {
       "claim:claim-47-replay": {
         "falsifier": "Fails if any unit/DOM/keyboard test in web/morphogenesis/workspace_trajectory_replay_47.test.mjs, web/morphogenesis/shared_release_conformance.test.mjs, or web/darkmatter-ui.test.mjs fails.",
@@ -59,69 +59,72 @@
     }
   },
   "change": {
-    "id": "change_01MAP47FP4RNNE5H02ZM8V9A1W",
-    "base_commit": "4dd7de438d86f75ad77ff6b15c70fb261f9cfcbe",
+    "id": "change_cicd_01map480769p8cah",
+    "base_commit": "723f1815cb6cf6df855ce1f9ad92951bc17aed53",
     "target_base": "origin/main"
   },
   "claims": {
-    "host-parity-hooks": {
-      "statement": "Shared-source web/morphogenesis exposes additive estateSwitchers, hostIdentity (including triggerLabel and subtitle), onAddRepositories forwarding, visible hosted sign_in/org/connect_repositories/primary host menu parity, restrained dark+light+mobile CSS, zero localStorage occurrences in workstation_perf.js, and unified top GitHub Sign-In / bottom Buy Darkmatter Pro purchase flow boxes across workspace_shell.js and darkmatter-ui.js without regressing local Desktop defaults or any existing UI/Go test.",
-      "falsifier": "Fails if any unit test in web/morphogenesis/workspace_host_parity.test.mjs, web/darkmatter-ui.test.mjs, web/assurance-projection-134.test.mjs, go test ./..., shared frontend export audit, or decapod validate fails, or if localStorage appears in web/morphogenesis/workstation_perf.js.",
+    "claim-disk-cache-readonly": {
+      "statement": "Content-addressed disk projection caching persists immutable projections under gitignored .decapod/data/darkmatter-cache (with OS user cache fallback) across restarts, invalidates on SHA/DB changes, and guarantees zero repo writes under --read-only, -export-projection, and un-gitignored observation modes",
+      "falsifier": "Any write under --read-only/-export-projection, dirty git status, stale projection after HEAD advance, or missed disk hit after RAM reset",
       "status": "supported",
       "proof_refs": [
-        "web/darkmatter-ui.test.mjs",
-        "web/morphogenesis/workspace_host_parity.test.mjs"
+        "cmd/darkmatter/main_test.go",
+        "internal/manifold/disk_cache_test.go",
+        "internal/server/projection_cache_test.go"
+      ]
+    },
+    "claim-progressive-load-propodus": {
+      "statement": "Two-phase progressive loadRepo unlocks interactive 3D architecture immediately after Phase 1 while hydrating Phase 2 asynchronously with generation/AbortSignal cancellation and zero Propodus-forbidden tokens",
+      "falsifier": "loadRepo blocks on slow Phase 2 promises, rapid repo switching leaks stale Phase 2 state, or workspace_substrate.js/workspace_mesh3d.js contains browser local-storage references or U+2014 em-dashes",
+      "status": "supported",
+      "proof_refs": [
+        "web/morphogenesis/progressive_load.test.mjs",
+        "web/morphogenesis/shared_release_conformance.test.mjs"
+      ]
+    },
+    "claim-singleflight-scene-gzip": {
+      "statement": "Stdlib singleflight coalescing, CoverageTruncated scene caching, oversized payload bounding, and gzip compression eliminate concurrent SQLite/Git stampedes and cut /api/scene/v1 wire size and warm latency by over 30x",
+      "falsifier": "Concurrent requests stampede fn >1x, CoverageTruncated misses cache, or /api/scene/v1 returns uncompressed or unbounded blobs",
+      "status": "supported",
+      "proof_refs": [
+        "internal/manifold/disk_cache_test.go",
+        "internal/server/projection_cache_test.go"
       ]
     }
   },
   "checkpoints": [
     {
-      "id": "cp-host-parity-hooks",
-      "summary": "Add minimal shared-source host parity hooks (estateSwitchers, hostIdentity, onAddRepositories forwarding, host menu parity, responsive CSS, workstation_perf storage hygiene), comprehensive tests, and living spec updates.",
-      "input_digest": "sha256:d70979847dc7979f30f3d17d51d5c3241b1893fa825519a7e4ba4439e269b9c2",
+      "id": "cp-repo-load-perf-final",
+      "summary": "Persistent gitignore-safe content-addressed disk cache, singleflight coalescing, CoverageTruncated/gzipped bounded scene wire cache, two-phase progressive repo loading, concurrency-1 pre-warmer, full unit/CLI/UI tests, and refreshed living specs rebased cleanly on origin/main",
+      "input_digest": "sha256:e6bd58437a9263ff78f3e9cf050894cdbeee62bf16dd32562263a7e33fc05efc",
       "proof_refs": [
-        "web/darkmatter-ui.test.mjs",
-        "web/morphogenesis/workspace_host_parity.test.mjs"
-      ]
-    },
-    {
-      "id": "cp-host-parity-hooks-final",
-      "summary": "Add minimal shared-source host parity hooks (superstructure_controller forwarding, workspace_shell estateSwitchers + hostIdentity/triggerLabel + host menu parity, workspace.css responsive dark/light styles, workstation_perf.js storage hygiene), comprehensive tests, and bound living spec reviews.",
-      "input_digest": "sha256:a77ce8f07c8a618b37223c7842f40dc393c83a355ec1845811dda279ed3ac60a",
-      "proof_refs": [
-        "web/darkmatter-ui.test.mjs",
-        "web/morphogenesis/workspace_host_parity.test.mjs"
-      ]
-    },
-    {
-      "id": "cp-host-parity-and-purchase-flow",
-      "summary": "Add minimal shared-source host parity hooks, align purchase flow boxes (GitHub Sign-In at top, Buy Darkmatter Pro at bottom), add comprehensive tests, and bind living spec reviews.",
-      "input_digest": "sha256:8ce891d2c398858378378c82b45ac40bc591d8377cf36babda012108c6fb7224",
-      "proof_refs": [
-        "web/darkmatter-ui.test.mjs",
-        "web/morphogenesis/workspace_host_parity.test.mjs"
+        "cmd/darkmatter/main_test.go",
+        "internal/manifold/disk_cache_test.go",
+        "internal/server/projection_cache_test.go",
+        "web/morphogenesis/progressive_load.test.mjs"
       ]
     }
   ],
   "intents": {
-    "intent:change_01MAP47FP4RNNE5H02ZM8V9A1W": {
+    "intent:run_cicd_01map480769p8cah": {
       "acceptance_criteria": [],
       "assumptions": [],
       "boundaries": [
-        "Current claimed task and isolated work branch"
+        "Isolated Decapod worktree branched from origin/main; zero mutations to root checkout, decapod.db, governance.json, or read-only/export-projection targets; zero Propodus-forbidden tokens; zero external Go dependencies"
       ],
       "constraints": [
-        "frontend"
+        "cmd/darkmatter,internal/manifold,internal/scene,internal/server,web/morphogenesis,.decapod/managed/specs"
       ],
       "created_sequence": 1,
-      "id": "intent:change_01MAP47FP4RNNE5H02ZM8V9A1W",
+      "id": "intent:run_cicd_01map480769p8cah",
       "instruction_origin": {
         "source_ref": "caller:unverified"
       },
       "out_of_scope": [],
       "proof_requirements": [],
-      "raw_intent": "Add minimal shared-source host parity hooks for local == webapp Darkmatter parity",
-      "refined_intent": "Add minimal shared-source host parity hooks for local == webapp Darkmatter parity",
+      "raw_intent": "Eliminate 1-2 minute local repository click freeze via persistent disk projection caching, singleflight coalescing, bounded gzipped scene responses, two-phase progressive repo loading, and background pre-warming",
+      "refined_intent": "Implement content-addressed gzip disk cache under gitignored .decapod/data/darkmatter-cache with OS user cache fallback and zero-write read-only guarantees, stdlib singleflight, CoverageTruncated wire caching with gzip and inline bounds, two-phase progressive WorkspaceStore loading, and concurrency-1 startup pre-warmer",
       "status": "refined",
       "updated_sequence": 3
     }
@@ -134,282 +137,204 @@
       },
       "deferred_questions": [],
       "human_questions": [],
-      "intent": "Implement 4 additive shared-source host parity hooks in web/morphogenesis (superstructure_controller forwarding of onAddRepositories/estateSwitchers/hostIdentity, workspace_shell estate switcher slot + host menu & identity/triggerLabel parity, workspace.css restrained desktop/mobile/light/dark styles, workstation_perf.js storage wording cleanup) with comprehensive tests and zero local Desktop regression.",
+      "intent": "Eliminate the 1-2 minute local repository click freeze via content-addressed persistent disk caching, singleflight coalescing, bounded gzipped scene responses, two-phase progressive frontend loading, and a bounded background pre-warmer",
       "phases": [],
       "proof_hooks": [
-        "node --test web/morphogenesis/workspace_host_parity.test.mjs",
-        "node --test web/morphogenesis/*.test.mjs web/*.test.mjs",
-        "go test ./...",
-        "decapod validate"
+        "CGO_ENABLED=0 GOPROXY=off go test ./internal/manifold ./internal/server ./cmd/darkmatter",
+        "node --test web/darkmatter-ui.test.mjs web/morphogenesis/progressive_load.test.mjs web/morphogenesis/shared_release_conformance.test.mjs",
+        "decapod validate --format json"
       ],
       "schema_version": "1.1.0",
       "spec_reviews": [
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/ARCHITECTURE.md",
-          "reason": "Documented shared-source host parity hooks (superstructure_controller forwarding, workspace_shell estateSwitchers/hostIdentity/hostMenu parity, workspace.css responsive cascade, workstation_perf.js storage hygiene) and unified purchase flow ordering across workspace_shell.js and darkmatter-ui.js.",
-          "reviewed_code_fingerprint": "2ad68f619ece4a601a9f48599c0726a9106e045b78fc5678ae0ed9135299728b",
-          "reviewed_diff_fingerprint": "5de0b6e7f6745c8b25e614d37efe2a00e0f47e314bf5199624413056fd84651e",
-          "spec_material_hash": "387108e7757f77435b9091fca288219bcc40200e19efba03b1d70bde4043316e"
+          "reason": "Documented content-addressed disk projection cache with gitignore guard, singleflight coalescing, CoverageTruncated/gzip scene wire cache, two-phase progressive loading, and background pre-warmer",
+          "reviewed_code_fingerprint": "c6027416738703bee81e4eacef82160510304e53713c6a8361ba131a0b81e18f",
+          "reviewed_diff_fingerprint": "6a333e002d3d2150ce62a3e90bca382e30e6efd0833e550fb86c62de3c8c35a8",
+          "spec_material_hash": "1d07704c0e2ed4f0c6ff6596a1099e7c0c7629268916da8b5d945a5efa5e74c2"
         },
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/INTERFACES.md",
-          "reason": "Documented controller/workspace handle options/methods, #popover-estate tablist DOM contract, #btn-host-menu/#popover-host-menu identity/action contracts, unified top-sign-in / bottom-Buy Darkmatter Pro flow contracts, and workspace_host_parity.test.mjs coverage.",
-          "reviewed_code_fingerprint": "2ad68f619ece4a601a9f48599c0726a9106e045b78fc5678ae0ed9135299728b",
-          "reviewed_diff_fingerprint": "5de0b6e7f6745c8b25e614d37efe2a00e0f47e314bf5199624413056fd84651e",
-          "spec_material_hash": "38f2231f83bc658b0a9430a38a1294407993c7786f3ad9590acc4be2b0050007"
+          "reason": "Documented internal/manifold disk cache & singleflight contracts, gzipped/bounded HTTP scene responses, progressive WorkspaceStore loadRepo/repo_hydrated contract, and pre-warmer options",
+          "reviewed_code_fingerprint": "c6027416738703bee81e4eacef82160510304e53713c6a8361ba131a0b81e18f",
+          "reviewed_diff_fingerprint": "6a333e002d3d2150ce62a3e90bca382e30e6efd0833e550fb86c62de3c8c35a8",
+          "spec_material_hash": "1e31c89d39583a7eed2ed22fe655368a848b1fc136b180b7009d1f43a3e14b6f"
         },
         {
-          "disposition": "unchanged_with_reason",
+          "disposition": "updated",
           "path": ".decapod/managed/specs/OPERATIONS.md",
-          "reason": "Reviewed OPERATIONS.md: shared-source host parity hooks and purchase flow box layout alignment are purely frontend UI/controller changes with no build, packaging, CI workflow, or operational changes.",
-          "reviewed_code_fingerprint": "2ad68f619ece4a601a9f48599c0726a9106e045b78fc5678ae0ed9135299728b",
-          "reviewed_diff_fingerprint": "5de0b6e7f6745c8b25e614d37efe2a00e0f47e314bf5199624413056fd84651e",
-          "spec_material_hash": "18b7a775ca9a5b50ca01ae746f730cd71b93bb89a4bd426d54ac76ff49142f18"
+          "reason": "Documented persistent cache storage lifecycle, gitignore fallback, read-only/export-projection zero-write invariants, and concurrency-1 pre-warmer operation",
+          "reviewed_code_fingerprint": "c6027416738703bee81e4eacef82160510304e53713c6a8361ba131a0b81e18f",
+          "reviewed_diff_fingerprint": "6a333e002d3d2150ce62a3e90bca382e30e6efd0833e550fb86c62de3c8c35a8",
+          "spec_material_hash": "395b6b6c8f399fa636588efae5bc4cf8f4b11ac4802efc9ff0f54affaa8d07eb"
         },
         {
           "disposition": "unchanged_with_reason",
           "path": ".decapod/managed/specs/SECURITY.md",
-          "reason": "Reviewed SECURITY.md against shared-source host parity hooks and purchase flow layout alignment: avatarUrl remains filtered by isSafeAvatarUrl(), tierTone is allowlist-sanitized, hostIdentity is gated to surface !== 'local_desktop', all DOM nodes use textContent/createElement with zero innerHTML, workstation_perf.js removes the literal localStorage comment token, purchase URLs/handlers are unchanged, and all 17 SHARED_FRONTEND_ALLOWLIST files pass auditSharedFrontendFile().",
-          "reviewed_code_fingerprint": "2ad68f619ece4a601a9f48599c0726a9106e045b78fc5678ae0ed9135299728b",
-          "reviewed_diff_fingerprint": "5de0b6e7f6745c8b25e614d37efe2a00e0f47e314bf5199624413056fd84651e",
+          "reason": "Security boundaries preserved unchanged: zero writes under read-only/export-projection, gitignore guard prevents repo pollution, confined non-symlink paths, and zero browser local-storage references",
+          "reviewed_code_fingerprint": "c6027416738703bee81e4eacef82160510304e53713c6a8361ba131a0b81e18f",
+          "reviewed_diff_fingerprint": "6a333e002d3d2150ce62a3e90bca382e30e6efd0833e550fb86c62de3c8c35a8",
           "spec_material_hash": "0de5d3a039483da746f05d41caa7f4e56d644f26496be3114a907c7047073f12"
         }
       ],
       "state": "APPROVED",
       "stop_conditions": [],
-      "title": "Add minimal shared-source host parity hooks for local == webapp Darkmatter parity",
+      "title": "Eliminate local repo click freeze with persistent disk cache, singleflight coalescing, scene payload bounds, progressive loading, and background pre-warmer",
       "todo_ids": [
-        "feat_01map45b37mpcvpr"
+        "cicd_01map480769p8cah"
       ],
       "unknowns": [],
       "unresolved_contradictions": [],
-      "updated_at": "1798187877Z"
+      "updated_at": "1798189479Z"
     },
     "trajectory": {
       "active_boundaries": [
-        "Current claimed task and isolated work branch"
+        "Isolated Decapod worktree branched from origin/main; zero mutations to root checkout, decapod.db, governance.json, or read-only/export-projection targets; zero Propodus-forbidden tokens; zero external Go dependencies"
       ],
-      "artifact_hash": "sha256:2649350c53f85965cae056d077930534b374b36c7b5d8dda19b7ddb86c410007",
+      "artifact_hash": "sha256:74aa317956c45b97338a57227accada23e13b28b2679120a4df32e5c71363e5b",
       "checks": [
         {
-          "name": "go-internal-manifold",
+          "name": "cli-zero-write-invariance-tests",
           "status": "passed"
         },
         {
-          "name": "host-parity-and-purchase-flow-tests",
+          "name": "manifold-disk-cache-tests",
           "status": "passed"
         },
         {
-          "name": "host-parity-unit-tests",
+          "name": "server-projection-cache-tests",
           "status": "passed"
         },
         {
-          "name": "web-assurance-projection-134",
-          "status": "passed"
-        },
-        {
-          "name": "web-darkmatter-ui-suite",
-          "status": "passed"
-        },
-        {
-          "name": "workstation-perf-zero-localstorage",
+          "name": "ui-progressive-and-conformance-tests",
           "status": "passed"
         }
       ],
-      "current_phase": "verify",
       "custody": {
         "events": [
           {
             "event_id": "event:2",
-            "intent_id": "intent:change_01MAP47FP4RNNE5H02ZM8V9A1W",
+            "intent_id": "intent:run_cicd_01map480769p8cah",
             "kind": "created",
             "sequence": 2
           },
           {
             "event_id": "event:3",
-            "intent_id": "intent:change_01MAP47FP4RNNE5H02ZM8V9A1W",
+            "intent_id": "intent:run_cicd_01map480769p8cah",
             "kind": "refined",
             "sequence": 3
           },
           {
-            "detail": "trajectory:branch_01MAP47FXQRZQZFJ91SY2SN8J9",
+            "detail": "trajectory:run_cicd_01map480769p8cah",
             "event_id": "event:4",
-            "intent_id": "intent:change_01MAP47FP4RNNE5H02ZM8V9A1W",
+            "intent_id": "intent:run_cicd_01map480769p8cah",
             "kind": "trajectory_step_recorded",
             "sequence": 4
-          },
-          {
-            "detail": "trajectory:branch_01MAP47FXQRZQZFJ91SY2SN8J9",
-            "event_id": "event:5",
-            "intent_id": "intent:change_01MAP47FP4RNNE5H02ZM8V9A1W",
-            "kind": "trajectory_step_recorded",
-            "sequence": 5
-          },
-          {
-            "detail": "trajectory:branch_01MAP47FXQRZQZFJ91SY2SN8J9",
-            "event_id": "event:6",
-            "intent_id": "intent:change_01MAP47FP4RNNE5H02ZM8V9A1W",
-            "kind": "trajectory_step_recorded",
-            "sequence": 6
           }
         ],
         "knowledge_candidates": [],
-        "next_sequence": 6,
+        "next_sequence": 4,
         "schema_version": "1.1.0",
         "trajectories": {
-          "branch_01MAP47FXQRZQZFJ91SY2SN8J9": {
+          "run_cicd_01map480769p8cah": {
             "evidence_only": true,
-            "id": "branch_01MAP47FXQRZQZFJ91SY2SN8J9",
-            "intent_id": "intent:change_01MAP47FP4RNNE5H02ZM8V9A1W",
+            "id": "run_cicd_01map480769p8cah",
+            "intent_id": "intent:run_cicd_01map480769p8cah",
             "steps": [
               {
-                "action": "plan",
+                "action": "trajectory.record",
                 "custody_event_id": "event:4",
                 "observations": [
-                  "web/morphogenesis/superstructure_controller.js",
-                  "web/morphogenesis/workspace_shell.js",
-                  "web/morphogenesis/workspace.css",
-                  "web/morphogenesis/workstation_perf.js",
-                  "web/morphogenesis/workspace_185.test.mjs",
-                  "web/morphogenesis/workspace_webgl_fallback.test.mjs",
-                  "web/morphogenesis/workspace_craftsman_ux.test.mjs",
-                  "tools/export-shared-frontend.mjs"
+                  "cmd/darkmatter/main.go",
+                  "cmd/darkmatter/main_test.go",
+                  "internal/manifold/disk_cache.go",
+                  "internal/manifold/disk_cache_test.go",
+                  "internal/manifold/singleflight.go",
+                  "internal/manifold/engine.go",
+                  "internal/manifold/git.go",
+                  "internal/manifold/history_anchor.go",
+                  "internal/manifold/metrics.go",
+                  "internal/manifold/workspace_inspect.go",
+                  "internal/scene/adapter.go",
+                  "internal/server/activity_handlers.go",
+                  "internal/server/codebase_handlers.go",
+                  "internal/server/explorer_handlers.go",
+                  "internal/server/hardening.go",
+                  "internal/server/prewarmer.go",
+                  "internal/server/projection_cache_test.go",
+                  "internal/server/scene_handlers.go",
+                  "internal/server/sdlc_handlers.go",
+                  "internal/server/server.go",
+                  "internal/server/spatial_query_handlers.go",
+                  "internal/server/workspace_handlers.go",
+                  "web/morphogenesis/workspace_substrate.js",
+                  "web/morphogenesis/workspace_mesh3d.js",
+                  "web/morphogenesis/progressive_load.test.mjs",
+                  ".decapod/managed/specs/ARCHITECTURE.md",
+                  ".decapod/managed/specs/INTERFACES.md",
+                  ".decapod/managed/specs/OPERATIONS.md",
+                  ".decapod/managed/specs/VALIDATION.md"
                 ],
-                "proof_refs": [],
+                "proof_refs": [
+                  "manifold-disk-cache-tests",
+                  "server-projection-cache-tests",
+                  "cli-zero-write-invariance-tests",
+                  "ui-progressive-and-conformance-tests"
+                ],
                 "scope": [
-                  "frontend"
+                  "cmd/darkmatter,internal/manifold,internal/scene,internal/server,web/morphogenesis,.decapod/managed/specs"
                 ],
                 "sequence": 4,
-                "validation_findings": []
-              },
-              {
-                "action": "verify",
-                "command": "node --test web/morphogenesis/workspace_host_parity.test.mjs",
-                "custody_event_id": "event:5",
-                "observations": [
-                  "web/morphogenesis/superstructure_controller.js",
-                  "web/morphogenesis/workspace_shell.js",
-                  "web/morphogenesis/workspace.css",
-                  "web/morphogenesis/workstation_perf.js",
-                  "web/morphogenesis/workspace_185.test.mjs",
-                  "web/morphogenesis/workspace_host_parity.test.mjs",
-                  ".decapod/managed/specs/INTENT.md",
-                  ".decapod/managed/specs/ARCHITECTURE.md",
-                  ".decapod/managed/specs/INTERFACES.md",
-                  "web/morphogenesis/workspace_host_parity.test.mjs: 5/5 passed (including 17-file shared frontend audit)",
-                  "web/darkmatter-ui.test.mjs: 437/437 passed (0 failed, covers all 53 web/morphogenesis/*.test.mjs suites)",
-                  "web/assurance-projection-134.test.mjs: 1/1 passed",
-                  "web/morphogenesis/workstation_perf.js: 0 occurrences of localStorage"
-                ],
-                "proof_refs": [
-                  "host-parity-unit-tests",
-                  "web-darkmatter-ui-suite",
-                  "web-assurance-projection-134",
-                  "workstation-perf-zero-localstorage"
-                ],
-                "scope": [
-                  "frontend",
-                  "web/morphogenesis"
-                ],
-                "sequence": 5,
-                "validation_findings": []
-              },
-              {
-                "action": "verify",
-                "command": "node --test web/morphogenesis/workspace_host_parity.test.mjs",
-                "custody_event_id": "event:6",
-                "observations": [
-                  "web/morphogenesis/superstructure_controller.js",
-                  "web/morphogenesis/workspace_shell.js",
-                  "web/morphogenesis/workspace.css",
-                  "web/morphogenesis/workstation_perf.js",
-                  "web/morphogenesis/workspace_185.test.mjs",
-                  "web/morphogenesis/workspace_host_parity.test.mjs",
-                  "web/darkmatter-ui.js",
-                  "web/darkmatter-ui.test.mjs",
-                  ".decapod/managed/specs/INTENT.md",
-                  ".decapod/managed/specs/ARCHITECTURE.md",
-                  ".decapod/managed/specs/INTERFACES.md",
-                  "web/morphogenesis/workspace_host_parity.test.mjs: 6/6 passed (including 17-file shared frontend audit and purchase flow ordering)",
-                  "web/darkmatter-ui.test.mjs: 438/438 passed (0 failed, covers all 53 web/morphogenesis/*.test.mjs suites)",
-                  "web/assurance-projection-134.test.mjs: 1/1 passed",
-                  "go test -count=1 ./internal/manifold: ok",
-                  "web/morphogenesis/workstation_perf.js: 0 occurrences of localStorage"
-                ],
-                "proof_refs": [
-                  "host-parity-and-purchase-flow-tests",
-                  "web-darkmatter-ui-suite",
-                  "web-assurance-projection-134",
-                  "workstation-perf-zero-localstorage",
-                  "go-internal-manifold"
-                ],
-                "scope": [
-                  "frontend",
-                  "web/morphogenesis"
-                ],
-                "sequence": 6,
                 "validation_findings": []
               }
             ]
           }
         }
       },
-      "declared_commands": [
-        "go test -count=1 ./internal/manifold",
-        "node --test web/assurance-projection-134.test.mjs",
-        "node --test web/darkmatter-ui.test.mjs",
-        "node --test web/morphogenesis/workspace_host_parity.test.mjs"
-      ],
-      "destination": "pull request",
-      "evidence": [
-        "go test -count=1 ./internal/manifold: ok",
-        "web/assurance-projection-134.test.mjs: 1/1 passed",
-        "web/darkmatter-ui.test.mjs: 437/437 passed (0 failed, covers all 53 web/morphogenesis/*.test.mjs suites)",
-        "web/darkmatter-ui.test.mjs: 438/438 passed (0 failed, covers all 53 web/morphogenesis/*.test.mjs suites)",
-        "web/morphogenesis/workspace_host_parity.test.mjs: 5/5 passed (including 17-file shared frontend audit)",
-        "web/morphogenesis/workspace_host_parity.test.mjs: 6/6 passed (including 17-file shared frontend audit and purchase flow ordering)",
-        "web/morphogenesis/workstation_perf.js: 0 occurrences of localStorage"
-      ],
-      "inspected_files": [
-        "tools/export-shared-frontend.mjs",
-        "web/morphogenesis/superstructure_controller.js",
-        "web/morphogenesis/workspace.css",
-        "web/morphogenesis/workspace_185.test.mjs",
-        "web/morphogenesis/workspace_craftsman_ux.test.mjs",
-        "web/morphogenesis/workspace_shell.js",
-        "web/morphogenesis/workspace_webgl_fallback.test.mjs",
-        "web/morphogenesis/workstation_perf.js"
-      ],
-      "intent_id": "intent:change_01MAP47FP4RNNE5H02ZM8V9A1W",
+      "declared_commands": [],
+      "evidence": [],
+      "inspected_files": [],
+      "intent_id": "intent:run_cicd_01map480769p8cah",
       "modified_files": [
         ".decapod/managed/specs/ARCHITECTURE.md",
-        ".decapod/managed/specs/INTENT.md",
         ".decapod/managed/specs/INTERFACES.md",
-        "web/darkmatter-ui.js",
-        "web/darkmatter-ui.test.mjs",
-        "web/morphogenesis/superstructure_controller.js",
-        "web/morphogenesis/workspace.css",
-        "web/morphogenesis/workspace_185.test.mjs",
-        "web/morphogenesis/workspace_host_parity.test.mjs",
-        "web/morphogenesis/workspace_shell.js",
-        "web/morphogenesis/workstation_perf.js"
-      ],
-      "next_transitions": [
-        "Checkpoint single clean commit and run decapod validate --format json",
-        "Checkpoint, commit candidate, and run decapod validate --format json",
-        "Implement the 4 shared-source host parity hooks and comprehensive tests",
-        "Refine plan and declare falsifiable checks"
+        ".decapod/managed/specs/OPERATIONS.md",
+        ".decapod/managed/specs/VALIDATION.md",
+        "cmd/darkmatter/main.go",
+        "cmd/darkmatter/main_test.go",
+        "internal/manifold/disk_cache.go",
+        "internal/manifold/disk_cache_test.go",
+        "internal/manifold/engine.go",
+        "internal/manifold/git.go",
+        "internal/manifold/history_anchor.go",
+        "internal/manifold/metrics.go",
+        "internal/manifold/singleflight.go",
+        "internal/manifold/workspace_inspect.go",
+        "internal/scene/adapter.go",
+        "internal/server/activity_handlers.go",
+        "internal/server/codebase_handlers.go",
+        "internal/server/explorer_handlers.go",
+        "internal/server/hardening.go",
+        "internal/server/prewarmer.go",
+        "internal/server/projection_cache_test.go",
+        "internal/server/scene_handlers.go",
+        "internal/server/sdlc_handlers.go",
+        "internal/server/server.go",
+        "internal/server/spatial_query_handlers.go",
+        "internal/server/workspace_handlers.go",
+        "web/morphogenesis/progressive_load.test.mjs",
+        "web/morphogenesis/workspace_mesh3d.js",
+        "web/morphogenesis/workspace_substrate.js"
       ],
       "repo_scope": [
-        "frontend",
-        "web/morphogenesis"
+        "cmd/darkmatter,internal/manifold,internal/scene,internal/server,web/morphogenesis,.decapod/managed/specs"
       ],
-      "run_id": "branch_01MAP47FXQRZQZFJ91SY2SN8J9",
+      "run_id": "run_cicd_01map480769p8cah",
       "schema_version": "1.1.0",
       "shortcut_risk_signals": [],
-      "task_id": "feat_01map45b37mpcvpr",
+      "task_id": "cicd_01map480769p8cah",
       "tool_calls": [],
       "unresolved_assumptions": []
     }

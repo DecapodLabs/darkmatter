@@ -101,7 +101,7 @@ func serveSDLCObservation(w http.ResponseWriter, r *http.Request, provider Snaps
 		writeSourceReadError(w, r, http.StatusInternalServerError, "sdlc_observation_error", "Unable to collect SDLC observation.", "actions_runs", repoID, "", extID, false)
 		return
 	}
-	writeJSON(w, http.StatusOK, agg)
+	writeJSONForRequest(w, r, http.StatusOK, agg)
 }
 
 func serveSDLCComponent(w http.ResponseWriter, r *http.Request, provider SnapshotProvider, host *sdlc.Host) {

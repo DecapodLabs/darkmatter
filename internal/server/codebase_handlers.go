@@ -82,7 +82,7 @@ func serveCodebaseHistory(w http.ResponseWriter, r *http.Request, provider Snaps
 		writeJSONError(w, http.StatusInternalServerError, "codebase_history_error", "Unable to read accepted Git history for the selected repository.")
 		return
 	}
-	writeJSON(w, http.StatusOK, resp)
+	writeJSONForRequest(w, r, http.StatusOK, resp)
 }
 
 func serveCodebaseMesh(w http.ResponseWriter, r *http.Request, provider SnapshotProvider) {
@@ -122,7 +122,7 @@ func serveCodebaseMesh(w http.ResponseWriter, r *http.Request, provider Snapshot
 		writeJSONError(w, http.StatusInternalServerError, "codebase_mesh_error", "Unable to reconstruct codebase mesh for the requested revision.")
 		return
 	}
-	writeJSON(w, http.StatusOK, resp)
+	writeJSONForRequest(w, r, http.StatusOK, resp)
 }
 
 func serveCodebaseComponentHistory(w http.ResponseWriter, r *http.Request, provider SnapshotProvider) {
@@ -207,7 +207,7 @@ func serveCodebaseOverlay(w http.ResponseWriter, r *http.Request, provider Snaps
 		writeJSONError(w, http.StatusInternalServerError, "codebase_overlay_error", "Unable to read revision-bound governance overlay.")
 		return
 	}
-	writeJSON(w, http.StatusOK, resp)
+	writeJSONForRequest(w, r, http.StatusOK, resp)
 }
 
 func serveCodebaseComponentDetail(w http.ResponseWriter, r *http.Request, provider SnapshotProvider) {

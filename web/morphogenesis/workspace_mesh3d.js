@@ -9178,6 +9178,7 @@ export function mountMesh3DView(containerEl, store, paneId, options = {}) {
     }
     if (
       t === 'repo_loaded' ||
+      t === 'repo_hydrated' ||
       t === 'scale_mode_changed' ||
       t === 'constellation_updated' ||
       t === 'constellation_filter_changed' ||
@@ -9198,6 +9199,7 @@ export function mountMesh3DView(containerEl, store, paneId, options = {}) {
       t === 'sdlc_refreshed'
     ) {
       if ((t === 'constellation_updated' || t === 'constellation_filter_changed') && store.scaleMode !== 'galaxy') return;
+      if (t === 'repo_hydrated' && store.scaleMode !== 'repo') return;
       if (t === 'view_filters_changed') {
         const activeViewKey = store.scaleMode === 'galaxy' ? 'galaxy' : (store.getPane(paneId)?.representation || 'mesh');
         if (meta?.viewKey && meta.viewKey !== activeViewKey) return;

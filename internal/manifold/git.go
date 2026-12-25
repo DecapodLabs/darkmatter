@@ -4,10 +4,13 @@ import (
 	"bufio"
 	"bytes"
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
+	"os"
 	"os/exec"
 	"path/filepath"
 	"regexp"
@@ -15,6 +18,7 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/DecapodLabs/darkmatter/internal/localgit"
@@ -113,7 +117,92 @@ func (g *gitRunner) runWithInput(ctx context.Context, input string, args ...stri
 	return stdout.Bytes(), nil
 }
 
+type cachedDefaultBranch struct {
+	displayName string
+	gitRef      string
+	headSHA     string
+}
+
+var (
+	defaultBranchCacheMu sync.RWMutex
+	defaultBranchCache   = map[string]cachedDefaultBranch{}
+	defaultBranchSF      SingleflightGroup[cachedDefaultBranch]
+)
+
+func resetDefaultBranchCache() {
+	defaultBranchCacheMu.Lock()
+	defaultBranchCache = map[string]cachedDefaultBranch{}
+	defaultBranchCacheMu.Unlock()
+}
+
+func (g *gitRunner) defaultBranchRefFingerprint() (string, bool) {
+	if g == nil || g.scopeErr != nil || g.paths.CommonDir == "" || g.paths.GitDir == "" {
+		return "", false
+	}
+	h := sha256.New()
+	_, _ = h.Write([]byte(g.paths.GitDir + "\x00" + g.paths.CommonDir + "\x00"))
+	readSmall := func(path string) {
+		raw, err := os.ReadFile(path)
+		if err != nil {
+			_, _ = h.Write([]byte("missing\x00"))
+			return
+		}
+		if len(raw) > 512 {
+			raw = raw[:512]
+		}
+		_, _ = h.Write(raw)
+		_, _ = h.Write([]byte{0})
+	}
+	readSmall(filepath.Join(g.paths.GitDir, "HEAD"))
+	for _, rel := range []string{
+		"refs/remotes/origin/HEAD",
+		"refs/remotes/origin/main",
+		"refs/remotes/origin/master",
+		"refs/heads/main",
+		"refs/heads/master",
+	} {
+		readSmall(filepath.Join(g.paths.CommonDir, rel))
+	}
+	if info, err := os.Stat(filepath.Join(g.paths.CommonDir, "packed-refs")); err == nil && info.Mode().IsRegular() {
+		_, _ = fmt.Fprintf(h, "packed:%d:%d\x00", info.Size(), info.ModTime().UnixNano())
+	} else {
+		_, _ = h.Write([]byte("packed:missing\x00"))
+	}
+	return hex.EncodeToString(h.Sum(nil)[:20]), true
+}
+
 func (g *gitRunner) detectDefaultBranch(ctx context.Context) (displayName string, gitRef string, headSHA string, err error) {
+	if fp, ok := g.defaultBranchRefFingerprint(); ok {
+		defaultBranchCacheMu.RLock()
+		if hit, found := defaultBranchCache[fp]; found {
+			defaultBranchCacheMu.RUnlock()
+			return hit.displayName, hit.gitRef, hit.headSHA, nil
+		}
+		defaultBranchCacheMu.RUnlock()
+
+		res, sfErr, _ := defaultBranchSF.Do(fp, func() (cachedDefaultBranch, error) {
+			d, r, s, e := g.detectDefaultBranchUncached(ctx)
+			if e != nil {
+				return cachedDefaultBranch{}, e
+			}
+			val := cachedDefaultBranch{displayName: d, gitRef: r, headSHA: s}
+			defaultBranchCacheMu.Lock()
+			if len(defaultBranchCache) >= 64 {
+				defaultBranchCache = map[string]cachedDefaultBranch{}
+			}
+			defaultBranchCache[fp] = val
+			defaultBranchCacheMu.Unlock()
+			return val, nil
+		})
+		if sfErr != nil {
+			return "", "", "", sfErr
+		}
+		return res.displayName, res.gitRef, res.headSHA, nil
+	}
+	return g.detectDefaultBranchUncached(ctx)
+}
+
+func (g *gitRunner) detectDefaultBranchUncached(ctx context.Context) (displayName string, gitRef string, headSHA string, err error) {
 
 	if out, e := g.run(ctx, "symbolic-ref", "--short", "refs/remotes/origin/HEAD"); e == nil {
 		ref := strings.TrimSpace(string(out))

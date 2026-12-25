@@ -424,6 +424,8 @@ var (
 
 const maxMetricsCacheEntries = 48
 
+var metricsSF SingleflightGroup[QuantitativeMetricsResponse]
+
 func resetMetricsCache() {
 	metricsCacheMu.Lock()
 	metricsCacheMap = map[string]QuantitativeMetricsResponse{}
@@ -455,6 +457,9 @@ func BuildCodebaseMetrics(ctx context.Context, opts CodebaseMetricsOptions) (Qua
 	}
 	headKey := fmt.Sprintf("head=%s|is_head=%t", resolvedPinnedHead, mesh.Revision.IsHead)
 	cacheKey := mesh.RepoScope + "|" + mesh.Revision.SHA + "|" + mesh.Revision.TreeSHA + "|" + compareKey + "|" + headKey
+	diskKey := fmt.Sprintf("schema=%s|ext=%s|scope=%s|rev=%s|tree=%s|cmp=%s|%s",
+		QuantitativeMetricsSchemaVersion, CodebaseExtractorVersion, mesh.RepoScope, mesh.Revision.SHA, mesh.Revision.TreeSHA, compareKey, headKey)
+
 	metricsCacheMu.RLock()
 	if cached, ok := metricsCacheMap[cacheKey]; ok {
 		metricsCacheMu.RUnlock()
@@ -463,35 +468,68 @@ func BuildCodebaseMetrics(ctx context.Context, opts CodebaseMetricsOptions) (Qua
 	}
 	metricsCacheMu.RUnlock()
 
-	var compareMesh *CodebaseMeshResponse
-	if strings.TrimSpace(opts.CompareRev) != "" {
-		cm, cerr := BuildCodebaseMesh(ctx, CodebaseMeshOptions{
-			RepoRoot:      opts.RepoRoot,
-			Rev:           opts.CompareRev,
-			PinnedHeadSHA: opts.PinnedHeadSHA,
-		})
-		if cerr == nil {
-			compareMesh = &cm
+	resp, sfErr, _ := metricsSF.Do(cacheKey, func() (QuantitativeMetricsResponse, error) {
+		metricsCacheMu.RLock()
+		if cached, ok := metricsCacheMap[cacheKey]; ok {
+			metricsCacheMu.RUnlock()
+			return cached, nil
 		}
-	}
+		metricsCacheMu.RUnlock()
 
-	var overlay *CodebaseOverlayResponse
-	if ov, oerr := BuildCodebaseGovernanceOverlay(ctx, opts.RepoRoot, mesh.Revision.SHA, opts.PinnedHeadSHA); oerr == nil {
-		overlay = &ov
-	}
-
-	resp := ComputeQuantitativeMetrics(mesh, compareMesh, overlay)
-	metricsCacheMu.Lock()
-	if _, exists := metricsCacheMap[cacheKey]; !exists {
-		metricsCacheOrd = append(metricsCacheOrd, cacheKey)
-		if len(metricsCacheOrd) > maxMetricsCacheEntries {
-			evict := metricsCacheOrd[0]
-			metricsCacheOrd = metricsCacheOrd[1:]
-			delete(metricsCacheMap, evict)
+		var diskResp QuantitativeMetricsResponse
+		if GetDiskCacheJSON(opts.RepoRoot, "codebase_metrics", diskKey, &diskResp) &&
+			diskResp.SchemaVersion == QuantitativeMetricsSchemaVersion &&
+			diskResp.Revision.SHA == mesh.Revision.SHA &&
+			diskResp.Revision.TreeSHA == mesh.Revision.TreeSHA {
+			metricsCacheMu.Lock()
+			if _, exists := metricsCacheMap[cacheKey]; !exists {
+				metricsCacheOrd = append(metricsCacheOrd, cacheKey)
+				if len(metricsCacheOrd) > maxMetricsCacheEntries {
+					evict := metricsCacheOrd[0]
+					metricsCacheOrd = metricsCacheOrd[1:]
+					delete(metricsCacheMap, evict)
+				}
+			}
+			metricsCacheMap[cacheKey] = diskResp
+			metricsCacheMu.Unlock()
+			return diskResp, nil
 		}
+
+		var compareMesh *CodebaseMeshResponse
+		if strings.TrimSpace(opts.CompareRev) != "" {
+			cm, cerr := BuildCodebaseMesh(ctx, CodebaseMeshOptions{
+				RepoRoot:      opts.RepoRoot,
+				Rev:           opts.CompareRev,
+				PinnedHeadSHA: opts.PinnedHeadSHA,
+			})
+			if cerr == nil {
+				compareMesh = &cm
+			}
+		}
+
+		var overlay *CodebaseOverlayResponse
+		if ov, oerr := BuildCodebaseGovernanceOverlay(ctx, opts.RepoRoot, mesh.Revision.SHA, opts.PinnedHeadSHA); oerr == nil {
+			overlay = &ov
+		}
+
+		computed := ComputeQuantitativeMetrics(mesh, compareMesh, overlay)
+		metricsCacheMu.Lock()
+		if _, exists := metricsCacheMap[cacheKey]; !exists {
+			metricsCacheOrd = append(metricsCacheOrd, cacheKey)
+			if len(metricsCacheOrd) > maxMetricsCacheEntries {
+				evict := metricsCacheOrd[0]
+				metricsCacheOrd = metricsCacheOrd[1:]
+				delete(metricsCacheMap, evict)
+			}
+		}
+		metricsCacheMap[cacheKey] = computed
+		metricsCacheMu.Unlock()
+		_ = PutDiskCacheJSON(opts.RepoRoot, "codebase_metrics", diskKey, computed)
+		return computed, nil
+	})
+	if sfErr != nil {
+		return QuantitativeMetricsResponse{}, sfErr
 	}
-	metricsCacheMap[cacheKey] = resp
-	metricsCacheMu.Unlock()
 
 	resp.ComputeMs = math.Round(float64(time.Since(t0).Microseconds())/10.0) / 100.0
 	return resp, nil

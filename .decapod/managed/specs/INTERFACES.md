@@ -1,5 +1,17 @@
 # Interfaces
 
+## Persistent Projection Cache, Singleflight, Gzip Wire & Progressive Load Contracts
+
+- **Manifold disk cache & singleflight API (`internal/manifold/disk_cache.go`, `internal/manifold/singleflight.go`):**
+  - `DiskCacheSchemaVersion = "darkmatter.projection_cache.v1"`, `SetDiskCacheEnabled(bool)`, `DiskCacheEnabled() bool`, `ResolveDiskCacheDir(repoRoot string) (dir, location string, ok bool)` (`"repo_decapod_data"` under `<repo>/.decapod/data/darkmatter-cache/` when `.decapod/data/` already exists and is writable, else `"user_cache"` under `<os.UserCacheDir()>/darkmatter/projections/<hash>/`), `GetDiskCacheJSON`, `GetDiskCacheRawJSON`, `PutDiskCacheJSON`, `PutDiskCacheRawJSON`, and `SingleflightGroup[T].Do(key, fn)`.
+- **HTTP server options, gzip negotiation & pre-warmer (`internal/server/server.go`, `internal/server/hardening.go`, `internal/server/scene_handlers.go`, `internal/server/prewarmer.go`):**
+  - `server.Options.EnableDiskCache` controls persistent `scene` and `scene_wire` caching alongside `manifold.SetDiskCacheEnabled(...)` (always `false` under `--read-only`, `--fixture`, `--snapshot`, `-export-projection`, and `--remote-view-config`).
+  - Large JSON GET endpoints (`/api/scene/v1`, `/api/scene/v1/activity`, `/api/scene/v1/explorer`, `/api/codebase/v1/{history,mesh,overlay,metrics,epochs,epoch}`, `/api/sdlc/v1/observation`) negotiate `Content-Encoding: gzip` with `Vary: Accept-Encoding` when the request supplies `Accept-Encoding: gzip` and payload size is at least `2048` bytes; uncompressed requests remain byte-compatible.
+  - `/api/scene/v1` preserves full schema parity (`darkmatter.scene.v1`) while bounding oversized inline collections (`> 64` capsules/captions/constellation bindings/cockpit lists, `> 128` evolution-map nodes/edges, `> 200` default events when `?event_limit=` is omitted) and compacting `> 1024`-byte `EventRecord.Payload` blobs (`_payload_truncated: true`, `_original_bytes`); dedicated endpoints (`/api/scene/v1/cockpit`, `/api/scene/v1/evolution-map`, `/api/scene/v1/constellation`, `/api/scene/v1/explorer`) continue serving full untrimmed projections.
+  - `server.StartProjectionPrewarmer(ctx, resolver, PrewarmerOptions)` provides a cancelable concurrency-1 background pre-warmer returning an idempotent stop-and-wait handle.
+- **Frontend progressive load & hydration contract (`web/morphogenesis/workspace_substrate.js`, `web/morphogenesis/workspace_mesh3d.js`):**
+  - `WorkspaceStore` exposes `_assembleCoreCorpus`, `_startSecondaryHydration`, `_applySecondaryHydration`, `_secondaryHydrationPromise`, and emits `'repo_loaded'` immediately after Phase 1 followed by `'repo_hydrated'` (`{ repoKey, headShort, group: 'governance' | 'sdlc' }`) as Phase 2 groups resolve, keeping `_assembleCorpus(key, anchor)` backwards-compatible for direct callers and monkey-patched tests.
+
 ## Dependency Cascade Receiver, Upgrader & Release Emitter Contracts (Phase 2)
 
 - **CLI & JSON schema (`scripts/cascade-upgrade-deps.py`, `darkmatter.cascade_upgrade.v1`):**
@@ -297,7 +309,7 @@ Inspection frames in `web/morphogenesis/workspace_substrate.js` belong to a repo
 
 ## Codebase Contract Snapshot
 
-- CLI/RPC/protocol surfaces (66): `internal/server/activity_handlers.go`, `internal/server/activity_handlers_test.go`, `internal/server/adapter_evidence_handlers.go`, `internal/server/adapter_evidence_handlers_test.go`, `internal/server/capsules_handler_test.go`, `internal/server/cloud_account_handlers.go`, `internal/server/cloud_account_handlers_test.go`, `internal/server/cloud_connect.go`, `internal/server/cloud_connect_test.go`, `internal/server/cockpit_handlers.go`, `internal/server/cockpit_handlers_test.go`, `internal/server/codebase_handlers.go`, `internal/server/codebase_handlers_test.go`, `internal/server/connectors_delivery_handlers.go`, `internal/server/connectors_delivery_handlers_test.go`, `internal/server/controlplane_handlers.go`, (+50 more)
+- CLI/RPC/protocol surfaces (68): `internal/server/activity_handlers.go`, `internal/server/activity_handlers_test.go`, `internal/server/adapter_evidence_handlers.go`, `internal/server/adapter_evidence_handlers_test.go`, `internal/server/capsules_handler_test.go`, `internal/server/cloud_account_handlers.go`, `internal/server/cloud_account_handlers_test.go`, `internal/server/cloud_connect.go`, `internal/server/cloud_connect_test.go`, `internal/server/cockpit_handlers.go`, `internal/server/cockpit_handlers_test.go`, `internal/server/codebase_handlers.go`, `internal/server/codebase_handlers_test.go`, `internal/server/connectors_delivery_handlers.go`, `internal/server/connectors_delivery_handlers_test.go`, `internal/server/controlplane_handlers.go`, (+52 more)
 - Manifest authority path: `.decapod/managed/.manifest.json`
 <!-- decapod:codebase-contract:end -->
 
@@ -305,8 +317,8 @@ Inspection frames in `web/morphogenesis/workspace_substrate.js` belong to a repo
 
 ## Codebase Attestation
 
-- Repository signal fingerprint: `2ad68f619ece4a601a9f48599c0726a9106e045b78fc5678ae0ed9135299728b`
-- Significant implementation surfaces: `.github/` (3 files), `README.md/` (1 files), `cmd/` (5 files), `desktop/` (1 files), `go.mod/` (1 files), `go.sum/` (1 files), `internal/` (304 files), `scripts/` (3 files), `tests/` (2 files), `web/` (93 files)
+- Repository signal fingerprint: `c6027416738703bee81e4eacef82160510304e53713c6a8361ba131a0b81e18f`
+- Significant implementation surfaces: `.github/` (3 files), `README.md/` (1 files), `cmd/` (5 files), `desktop/` (1 files), `go.mod/` (1 files), `go.sum/` (1 files), `internal/` (309 files), `scripts/` (3 files), `tests/` (2 files), `web/` (94 files)
 - Refreshed from the current codebase by `decapod rpc --op specs.refresh`
 <!-- decapod:codebase-attestation:end -->
 

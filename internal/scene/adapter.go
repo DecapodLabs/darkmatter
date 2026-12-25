@@ -1127,6 +1127,7 @@ func (a *AdapterV2) readEventsPerStream(
 			prevSeq = seq
 
 			payload := parseJSONObject(rawPayload)
+			storedPayload := compactEventPayload(payload, len(rawPayload))
 			key := RecordKey{Kind: "event", RepoScope: repoScope, ID: evID}
 			rec := EventRecord{
 				Key:              key,
@@ -1142,7 +1143,7 @@ func (a *AdapterV2) readEventsPerStream(
 				Actor:            actor,
 				Authority:        AuthorityImmutableHistory,
 				ClockSkewWarning: clockSkew,
-				Payload:          payload,
+				Payload:          storedPayload,
 			}
 			scene.Events = append(scene.Events, rec)
 			returned++
@@ -3552,6 +3553,94 @@ func parseJSONObject(raw string) map[string]any {
 		return map[string]any{"raw": trimmed}
 	}
 	return out
+}
+
+const (
+	maxInlineEventPayloadBytes   = 1024
+	maxCompactEventScalarLen     = 160
+	maxCompactEventSummaryFields = 14
+)
+
+var eventPayloadSummaryKeys = []string{
+	"id",
+	"task_id",
+	"todo_id",
+	"status",
+	"verdict",
+	"result",
+	"candidate_sha",
+	"commit_sha",
+	"tree_sha",
+	"base_sha",
+	"receipt_id",
+	"branch",
+	"agent_id",
+	"approval_id",
+	"decision_id",
+	"worktree_id",
+	"kind",
+	"scope",
+	"summary",
+	"title",
+	"reason",
+	"error",
+	"code",
+	"gate",
+	"surface",
+}
+
+func compactEventPayload(payload map[string]any, rawLen int) map[string]any {
+	if len(payload) == 0 || rawLen <= maxInlineEventPayloadBytes {
+		return payload
+	}
+	compact := make(map[string]any, 16)
+	added := 0
+	putScalar := func(k string, v any) bool {
+		if added >= maxCompactEventSummaryFields {
+			return false
+		}
+		switch val := v.(type) {
+		case string:
+			s := strings.TrimSpace(val)
+			if s == "" {
+				return false
+			}
+			if len(s) > maxCompactEventScalarLen {
+				s = s[:maxCompactEventScalarLen] + "..."
+			}
+			compact[k] = s
+			added++
+			return true
+		case bool, float64, int, int64, uint64:
+			compact[k] = val
+			added++
+			return true
+		default:
+			return false
+		}
+	}
+	for _, k := range eventPayloadSummaryKeys {
+		if v, ok := payload[k]; ok {
+			putScalar(k, v)
+		}
+	}
+	if added < maxCompactEventSummaryFields {
+		keys := make([]string, 0, len(payload))
+		for k := range payload {
+			if _, exists := compact[k]; !exists {
+				keys = append(keys, k)
+			}
+		}
+		sort.Strings(keys)
+		for _, k := range keys {
+			if !putScalar(k, payload[k]) && added >= maxCompactEventSummaryFields {
+				break
+			}
+		}
+	}
+	compact["_payload_truncated"] = true
+	compact["_original_bytes"] = rawLen
+	return compact
 }
 
 func firstStr(m map[string]any, keys ...string) string {

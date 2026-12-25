@@ -749,6 +749,156 @@ func TestCLIObservationZeroWriteInvarianceAndUnavailableInteractionDegradation(t
 	}
 }
 
+func TestCLIDiskCacheRespectsGitignoreAndReadOnlyZeroWrites(t *testing.T) {
+	const childRepoEnv = "DARKMATTER_TEST_CACHE_REPO_CHILD"
+	const childROEnv = "DARKMATTER_TEST_CACHE_REPO_RO"
+	if target := os.Getenv(childRepoEnv); target != "" {
+		args := []string{"--repo", target, "--no-open", "--addr", "127.0.0.1:0"}
+		if os.Getenv(childROEnv) == "1" {
+			args = append(args, "--read-only")
+		}
+		os.Exit(run(args))
+	}
+
+	makeGitignoredDecapodRepo := func(t *testing.T) string {
+		t.Helper()
+		dir := makeTempDecapodGitRepo(t)
+		if err := os.WriteFile(filepath.Join(dir, ".gitignore"), []byte(".decapod/data/*\n"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		for _, args := range [][]string{
+			{"add", ".gitignore"},
+			{"commit", "-m", "chore: ignore decapod data"},
+		} {
+			cmd := exec.Command("git", append([]string{"-C", dir}, args...)...)
+			cmd.Env = append(os.Environ(),
+				"GIT_AUTHOR_NAME=Release Qualification",
+				"GIT_AUTHOR_EMAIL=qual@example.invalid",
+				"GIT_COMMITTER_NAME=Release Qualification",
+				"GIT_COMMITTER_EMAIL=qual@example.invalid",
+				"GIT_AUTHOR_DATE=2026-12-05T12:00:00Z",
+				"GIT_COMMITTER_DATE=2026-12-05T12:00:00Z",
+			)
+			if out, err := cmd.CombinedOutput(); err != nil {
+				t.Fatalf("git %v: %v\n%s", args, err, string(out))
+			}
+		}
+		return dir
+	}
+
+	runServerAndFetch := func(t *testing.T, repoDir string, readOnly bool) {
+		t.Helper()
+		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+		defer cancel()
+		child := exec.CommandContext(ctx, os.Args[0], "-test.run=^TestCLIDiskCacheRespectsGitignoreAndReadOnlyZeroWrites$")
+		roVal := "0"
+		if readOnly {
+			roVal = "1"
+		}
+		child.Env = append(os.Environ(),
+			childRepoEnv+"="+repoDir,
+			childROEnv+"="+roVal,
+			"DARKMATTER_DEV_COMPONENTS_DIR=",
+		)
+		stdout, err := child.StdoutPipe()
+		if err != nil {
+			t.Fatal(err)
+		}
+		var stderr bytes.Buffer
+		child.Stderr = &stderr
+		if err := child.Start(); err != nil {
+			t.Fatal(err)
+		}
+		defer func() {
+			if child.ProcessState == nil {
+				_ = child.Process.Kill()
+				_ = child.Wait()
+			}
+		}()
+		var url string
+		scanner := bufio.NewScanner(stdout)
+		for scanner.Scan() {
+			line := strings.TrimSpace(scanner.Text())
+			if address, found := strings.CutPrefix(line, "URL:"); found {
+				url = strings.TrimSpace(address)
+				break
+			}
+		}
+		if url == "" {
+			t.Fatalf("server failed to announce URL (stderr=%q)", stderr.String())
+		}
+		for _, ep := range []string{"/api/codebase/v1/history", "/api/codebase/v1/mesh", "/api/scene/v1"} {
+			res, err := http.Get(url + ep)
+			if err != nil {
+				t.Fatalf("GET %s: %v", ep, err)
+			}
+			_, _ = io.ReadAll(res.Body)
+			res.Body.Close()
+			if res.StatusCode != http.StatusOK {
+				t.Fatalf("GET %s status=%d", ep, res.StatusCode)
+			}
+		}
+		if err := child.Process.Signal(syscall.SIGTERM); err != nil {
+			t.Fatalf("SIGTERM: %v", err)
+		}
+		if err := child.Wait(); err != nil {
+			t.Fatalf("clean shutdown failed: %v (stderr=%q)", err, stderr.String())
+		}
+	}
+
+	t.Run("read_only_mode_zero_repo_writes", func(t *testing.T) {
+		repoDir := makeGitignoredDecapodRepo(t)
+		before := snapshotDirSHA256(t, repoDir)
+		runServerAndFetch(t, repoDir, true)
+		after := snapshotDirSHA256(t, repoDir)
+		if len(before) != len(after) {
+			t.Fatalf("--read-only changed repo file count: before=%d after=%d", len(before), len(after))
+		}
+		for k, v := range before {
+			if after[k] != v {
+				t.Fatalf("--read-only mutated %q", k)
+			}
+		}
+		if _, err := os.Stat(filepath.Join(repoDir, ".decapod", "data", "darkmatter-cache")); !os.IsNotExist(err) {
+			t.Fatalf("--read-only must never create .decapod/data/darkmatter-cache")
+		}
+	})
+
+	t.Run("interactive_mode_caches_only_in_gitignored_darkmatter_cache", func(t *testing.T) {
+		repoDir := makeGitignoredDecapodRepo(t)
+		before := snapshotDirSHA256(t, repoDir)
+		runServerAndFetch(t, repoDir, false)
+		after := snapshotDirSHA256(t, repoDir)
+
+		cachePrefix := filepath.ToSlash(filepath.Join(".decapod", "data", "darkmatter-cache"))
+		cacheFiles := 0
+		for k, v := range after {
+			if strings.HasPrefix(filepath.ToSlash(k), cachePrefix) {
+				cacheFiles++
+				continue
+			}
+			if before[k] != v {
+				t.Fatalf("interactive mode unexpectedly created or mutated %q outside darkmatter-cache", k)
+			}
+		}
+		for k, v := range before {
+			if after[k] != v {
+				t.Fatalf("interactive mode mutated existing file %q", k)
+			}
+		}
+		if cacheFiles == 0 {
+			t.Fatalf("expected interactive mode to populate %s", cachePrefix)
+		}
+		stOut, err := exec.Command("git", "-C", repoDir, "status", "--porcelain").CombinedOutput()
+		if err != nil {
+			t.Fatalf("git status: %v", err)
+		}
+		if strings.TrimSpace(string(stOut)) != "" {
+			t.Fatalf("expected clean git status after caching, got:\n%s", string(stOut))
+		}
+	})
+}
+
 func TestCLIComponentsJSONProvenancePlatformTruthAndLicensingAudit(t *testing.T) {
 	t.Setenv("DARKMATTER_DEV_COMPONENTS_DIR", "")
 	var out, errBuf bytes.Buffer
