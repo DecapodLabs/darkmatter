@@ -66,16 +66,27 @@ Darkmatter extends the spatial observatory into a daily-driver engineering works
 | Vim-style target navigation & tab cycling | `j` / `k`, `gg` / `G`, `gt` / `gT` |
 | Split active workspace horizontally / toggle focus mode | `Cmd + \` / `z` |
 | Open new workspace tab | `Cmd + Shift + T` |
+| Filter cross-harness sessions & spans (`Work -> Execution`) | `/` |
+| Copy redacted cross-harness session reference (`dm-ref:v1:...`) | `c` |
+| Return from cross-harness execution to prior task/evidence selection | `Esc` |
 
 - **Strict input arbitration:** Backtick and single-key navigation commands only fire in app navigation (`NORMAL`) context. They never steal literal characters from your shell, text inputs, IME composition, or isolated browser pages.
 - **Real repo-scoped PTY:** Backtick launches a persistent shell bound to the active repository's canonical root (`--read-only`, `--fixture`, `--snapshot`, and remote views fail closed). Ordinary local shells are explicitly labeled `Local Human Shell · No Governed Proof` and never mint Decapod verification proof.
+- **Opt-in Cross-Harness Execution (`Work -> Execution`):** Reconciles supported local host observations (`Pincher` opt-in read-only files + `Amnion` read-only SQLite projections + Decapod verification boundaries) with zero always-on collector. Unknown duration, token, and cost metrics always display as `unknown` (never `$0` or `0`), raw conversations and hidden reasoning are omitted, and observed activity never counts as verified completion.
 - **Native isolated browser:** In the packaged macOS `Darkmatter.app`, external web pages run in separate `WKWebView` instances with non-persistent storage, zero Darkmatter IPC handlers, strict denial of Darkmatter's loopback origin and `file:`/`javascript:`/metadata URLs, and automatic system-browser handoff for OAuth and checkout pages.
-- **Truthful continuity after restart or OS reboot:** Local native workspaces restore tabs, splits, selected repository, and sanitized browser tabs under exact local user + account + canonical repository identity. After an OS reboot (`kern.boottime` change), previously running terminals reconcile explicitly as `killed_after_reboot` rather than falsely claiming to be running or silently re-executing commands.
+- **Truthful continuity after restart or OS reboot:** Local native workspaces restore tabs, splits, selected repository, and sanitized browser tabs under exact local user + account + canonical repository identity. After a process restart, previously running terminals reconcile as `interrupted`; after an OS reboot (`kern.boottime` change), they reconcile explicitly as `killed_after_reboot` rather than falsely claiming to be running or silently re-executing commands.
 - **0 Hz idle rendering:** When the window is hidden or the 3D scene settles, Darkmatter drops its WebGL2 frame loop to `0 Hz` and resumes instantaneously on pointer, wheel, keyboard, or state activity.
+
+### Known Real Limits
+
+- **Apple silicon packaged focus:** Prebuilt bundled binaries (`Pincher`, `Amnion`, `Decapod`, and `Darkmatter.app`) are verified for `darwin/arm64` (macOS 14+). Intel macOS and Linux require building locally from source with pinned components.
+- **No implicit container downgrade on macOS:** Requesting `oci_confined` workloads on macOS requires an active Linux VM runtime (`Podman`, `Docker Desktop`, `Colima`, `OrbStack`, or `Lima`); if stopped, Darkmatter fails closed instead of silently falling back to `host_process`.
+- **Non-persistent isolated browser storage:** Isolated browser tabs intentionally use ephemeral storage and strip URL query tokens on journal save; sign-in and checkout flows hand off to your system browser.
+- **Automated proof vs. human daily-use evaluation:** Automated qualification suites verify technical contracts on synthetic data only and never constitute human daily-use sign-off or founder adoption.
 
 ---
 
-## Reproducible Spatial Qualification & Lantern Audio UI Replay
+## Reproducible Spatial & Boot-to-Work Daily-Driver Qualification
 
 Verify the exact candidate frontend assets, portable spatial test suite (`web/morphogenesis/*.test.mjs`), visible-control Lantern Audio investigation replay (keyboard and touch), and native workstation candidate journey against synthetic data without modifying any real repository:
 
@@ -90,7 +101,15 @@ node tests/engineering/spatial-qualification.mjs --mode quick --seed 2 --input-m
 node tests/engineering/spatial-qualification.mjs --mode quick --fault decoy
 node tests/engineering/spatial-qualification.mjs --mode quick --fault stale
 node tests/engineering/spatial-qualification.mjs --mode quick --fault changed-line
+
+# Repeatable boot-to-work daily-driver qualification (offline CLI/TUI, boot timing, palette/PTY/browser,
+# opt-in cross-harness unknown/redacted ref, Pro handoff URL without live payments, offline/air-gap/revoked
+# recovery, restart continuity, and bounded process-tree/socket cleanup):
+node tests/engineering/daily-driver-qualify.mjs --mode quick
+
+# Run the exact same qualification against the installed Homebrew native package:
+node tests/engineering/daily-driver-qualify.mjs --bin /opt/homebrew/bin/darkmatter --target installed_homebrew
 ```
 
-- Every qualification report records `candidate_revision`, `asset_manifest_sha256`, per-file SHA-256 hashes (`renderer_files`), `seed`, `run_class` (`quick` kept separate from `scale` and `device`), `synthetic_only: true`, focus/active-pane/viewport snapshots, and outcomes.
+- Every qualification report records `candidate_revision`, `asset_manifest_sha256`, component provenance digests, `run_class` (`quick` kept separate from `scale` and `device`), `synthetic_only: true`, process-tree/socket cleanup verification, and an explicit `human_daily_use_evaluation` block (`automated_proof_only: true`, `founder_adoption_claimed: false`) keeping automated proof strictly separate from human daily-use observation.
 - Mismatched renderer assets, empty or omitted spatial test modules, and reused reports from a different revision fail closed.

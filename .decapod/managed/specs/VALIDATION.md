@@ -1,5 +1,11 @@
 # Validation
 
+## Boot-to-Work Daily-Driver Qualification (#128, #130, #112, #98)
+
+- **Snake-case Pincher observation regression (`internal/server/cross_harness_handlers_test.go`):** `TestCrossHarnessLocalPincherSnakeCaseJSONAndUnknownCostRedaction` verifies `opt_in=false` exclusion, `opt_in=true` canonical snake_case JSON decoding (`session_id`, `task_id`, `observed_revision`, `cost_basis`, causal `parent_span_id` depth, leaf-only duration rollup), `unknown` cost remaining `nil`/`"unknown"`, `dm-ref:v1:...` redacted stable references, `secrets_redacted >= 4`, and zero leakage of `raw_conversation`, `hidden_reasoning`, `raw_prompt`, or `ghp_` tokens.
+- **Canonical Go end-to-end daily-driver suite (`cmd/darkmatter/daily_driver_qual_128_test.go`):** `TestDailyDriverBootToWorkQualification128` runs in `go test -p=1 -count=1 ./...` and verifies offline zero-GUI CLI/TUI invariance, loopback boot & diff/briefing drill-down, two-harness Amnion+Pincher `#130` inspection, Darkmatter Pro checkout URL contract (`purchase_contract=darkmatter_pro&source=desktop`, zero live payments), `--air-gap` fail-closed `403`, active PTY `SIGTERM` PGID reaping (`ESRCH`) and TCP socket closure, post-restart stale-token `401` and `interrupted` journal reconciliation, and `--remote-view-config` missing/expired/revoked `401` + out-of-scope/workstation `403` + valid-token `200` recovery with zero raw token audit leaks.
+- **Canonical UI & standalone qualification suite (`web/darkmatter-ui.test.mjs`, `tests/engineering/daily-driver-qualify.test.mjs`, `tests/engineering/daily-driver-qualify.mjs`):** Verifies modal palette (`:`), split layout (`Cmd+\`), focus mode (`z`), strict terminal backtick arbitration, Cross-Harness opt-in/unknown/redacted-ref UI, Darkmatter Pro handoff links, process-tree/socket helpers, public-report redaction guards, and standalone runs against both the exact installed Apple silicon Homebrew package (`/opt/homebrew/bin/darkmatter`) and the exact compiled source candidate (`docs/qualification/daily-driver-128.{md,json}`). Human daily-use evaluation and interactive notarized GUI click-through remain explicitly marked `UNVERIFIED` separately from automated proof.
+
 ## Persistent Projection Cache, Singleflight, Scene Payload & Progressive Load Qualification
 
 - **Manifold disk cache & singleflight unit suite (`internal/manifold/disk_cache_test.go`):**
@@ -78,7 +84,7 @@ Keep the approved plan, claims and spec reviews in the current governance record
 
 ## Codebase Attestation
 
-- Repository signal fingerprint: `c6027416738703bee81e4eacef82160510304e53713c6a8361ba131a0b81e18f`
-- Significant implementation surfaces: `.github/` (3 files), `README.md/` (1 files), `cmd/` (5 files), `desktop/` (1 files), `go.mod/` (1 files), `go.sum/` (1 files), `internal/` (309 files), `scripts/` (3 files), `tests/` (2 files), `web/` (94 files)
+- Repository signal fingerprint: `9f4234c139f34806b4694ca853c2c98c884cdb5438b883604018cfd4d7210028`
+- Significant implementation surfaces: `.github/` (3 files), `README.md/` (1 files), `cmd/` (6 files), `desktop/` (1 files), `go.mod/` (1 files), `go.sum/` (1 files), `internal/` (309 files), `scripts/` (3 files), `tests/` (2 files), `web/` (94 files)
 - Refreshed from the current codebase by `decapod rpc --op specs.refresh`
 <!-- decapod:codebase-attestation:end -->
