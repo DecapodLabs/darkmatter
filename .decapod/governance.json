@@ -1,7 +1,7 @@
 {
   "schema_version": "1.0.0",
   "baseline": {
-    "accepted_commit": "5bb1527f414b3707cf8eb3574dbc86d5b77934a6",
+    "accepted_commit": "3f5ca79e47cd1a109c414820b23ce977387f0c3d",
     "unresolved": {
       "claim:claim-47-replay": {
         "falsifier": "Fails if any unit/DOM/keyboard test in web/morphogenesis/workspace_trajectory_replay_47.test.mjs, web/morphogenesis/shared_release_conformance.test.mjs, or web/darkmatter-ui.test.mjs fails.",
@@ -59,273 +59,242 @@
     }
   },
   "change": {
-    "id": "change_01MAP9ZV4XA2Z3TD58WT8CTHEQ",
-    "base_commit": "5bb1527f414b3707cf8eb3574dbc86d5b77934a6",
+    "id": "change_01MAQBGE7Y2FWWEE7M3RKAM3SF",
+    "base_commit": "3f5ca79e47cd1a109c414820b23ce977387f0c3d",
     "target_base": "origin/main"
   },
   "claims": {
-    "craftsman-deep-audit-ux": {
-      "statement": "Light Mode mineral inks and Source syntax tokens clear WCAG AA (>=4.5:1) on Gallery Alabaster and focused/tinted surfaces; Compare split-view lens bars and local sharing banners never overlap micro-headers or sibling panes; Source branch select and desktop Inspector never clip or overlap; Command Palette hides the floating mode pill; mobile 390x844 views enforce zero horizontal overflow, zero multi-pane top-bar/micro-header collision, and >=44px touch targets; and all 17 SHARED_FRONTEND_ALLOWLIST files pass auditSharedFrontendFile() with zero localStorage.",
-      "falsifier": "Fails if any test in web/morphogenesis/workspace_craftsman_ux.test.mjs, web/morphogenesis/workspace_host_parity.test.mjs, web/assurance-projection-134.test.mjs, web/darkmatter-ui.test.mjs, or go test ./... fails, or if live Chrome CDP desktop/mobile audits detect WCAG AA contrast <4.5:1, overflowX > 0, element overlaps, sub-44px mobile controls, or console/page errors.",
-      "status": "supported",
+    "celestial-atelier-ui": {
+      "statement": "Darkmatter and embedded Amnion render in Warm Architectural Obsidian Dark and Museum Alabaster Light modes with full WCAG AA >= 4.5:1 contrast, serene Amnion header/route-grid/crystalline composer parity, zero mobile <=768px/390px HUD collisions and sub44=0, refined Local Sharing/2D Grid/Account Popover/CLI output, and 17/17 shared-frontend audit conformance with zero localStorage.",
+      "falsifier": "Fails if any auditSharedFrontendFile check fails, localStorage appears in web/morphogenesis, any WCAG AA contrast ratio < 4.5:1, any Go or Node UI test fails, or live Chrome CDP detects HUD collisions or mobile sub44 > 0.",
+      "status": "open",
       "proof_refs": [
-        "web/assurance-projection-134.test.mjs",
-        "web/darkmatter-ui.test.mjs",
-        "web/morphogenesis/workspace_craftsman_ux.test.mjs",
-        "web/morphogenesis/workspace_host_parity.test.mjs"
+        "web/morphogenesis/shared_release_conformance.test.mjs,web/morphogenesis/workspace_craftsman_ux.test.mjs,web/darkmatter-ui.test.mjs,cmd/darkmatter/main_test.go"
       ]
     }
   },
   "checkpoints": [
     {
-      "id": "cp-craftsman-deep-audit",
-      "summary": "Deep craftsman UI/UX polish across Light Mode WCAG AA tokens/badges, Compare split-view geometry, Source toolbar & Inspector width, Command Palette restraint, and Mobile 390x844 touch ergonomics with regression tests and living specs",
-      "input_digest": "sha256:f62fd0a30d3763ab1e4c7f141a7cff4d98b623b250e7080bf3d35148b6a9fff5",
-      "proof_refs": [
-        "web/darkmatter-ui.test.mjs",
-        "web/morphogenesis/workspace_craftsman_ux.test.mjs"
-      ]
-    },
-    {
-      "id": "cp-craftsman-spec-reviews",
-      "summary": "Record explicit living-spec reviews for Deep Craftsman UI/UX audit before full validation",
-      "input_digest": "sha256:81546ea6f2b705cc3dccd70a07714641ef306e094425acdf3b513d6039e61740",
-      "proof_refs": [
-        "web/morphogenesis/workspace_craftsman_ux.test.mjs"
-      ]
-    },
-    {
-      "id": "cp-reconcile-main-158",
-      "summary": "Reconcile origin/main (1fb7f1ec, #158) into deep craftsman UX audit (#157), preserving 100% of #158 and #157 source, tests, and living specs",
-      "input_digest": "sha256:f06eacea98a673db8a368a01564ac5a3d15fac294c1588a2818e895f48b43a96",
-      "proof_refs": [
-        "web/darkmatter-ui.test.mjs",
-        "web/morphogenesis/workspace_craftsman_ux.test.mjs"
-      ]
-    },
-    {
-      "id": "cp-reconcile-spec-reviews-158",
-      "summary": "Bind post-merge living-spec reviews to exact diff against origin/main (1fb7f1ec)",
-      "input_digest": "sha256:898dc63b4d181d1d3869e3fdc59b48a7da0491ef804c2e638694d200fb7120b1",
-      "proof_refs": [
-        "web/darkmatter-ui.test.mjs",
-        "web/morphogenesis/workspace_craftsman_ux.test.mjs"
-      ]
+      "id": "celestial-atelier-ui",
+      "summary": "Elevate Darkmatter and embedded Amnion into Celestial Atelier aesthetic with Warm Architectural Obsidian Dark and Museum Alabaster Light parity, crystalline spotlight Amnion composer, mobile HUD clearance, and CLI polish",
+      "input_digest": "sha256:c2890a2031bfaa32915e430c485b503252a5def7632b69b4795bd9f85749d1d7"
     }
   ],
   "intents": {
-    "intent:change_01MAP9ZV4XA2Z3TD58WT8CTHEQ": {
+    "intent:change_01MAQBGE7Y2FWWEE7M3RKAM3SF": {
       "acceptance_criteria": [],
       "assumptions": [],
       "boundaries": [
         "Current claimed task and isolated work branch"
       ],
       "constraints": [
-        "root"
+        "frontend"
       ],
       "created_sequence": 1,
-      "id": "intent:change_01MAP9ZV4XA2Z3TD58WT8CTHEQ",
+      "id": "intent:change_01MAQBGE7Y2FWWEE7M3RKAM3SF",
       "instruction_origin": {
         "source_ref": "caller:unverified"
       },
       "out_of_scope": [],
       "proof_requirements": [],
-      "raw_intent": "Deep craftsman UI/UX audit and polish across Light Mode, Spacetime, Metrics, Custody, Perspectives, and Command Palette",
-      "refined_intent": "Deep craftsman UI/UX audit and polish across Light Mode, Spacetime, Metrics, Custody, Perspectives, and Command Palette",
+      "raw_intent": "Elevate Darkmatter & Embedded Amnion into Celestial Atelier aesthetic with full Dark/Light parity, mobile HUD collision fixes, and CLI polish",
+      "refined_intent": "Elevate Darkmatter & Embedded Amnion into Celestial Atelier aesthetic with full Dark/Light parity, mobile HUD collision fixes, and CLI polish",
       "status": "refined",
       "updated_sequence": 3
     }
   },
   "sections": {
     "plan": {
-      "constraints": {
-        "file_touch_budget": null,
-        "forbidden_paths": []
-      },
-      "deferred_questions": [],
-      "human_questions": [],
-      "intent": "Deep craftsman UI/UX audit and polish across Light Mode, Spacetime, Metrics, Custody, Perspectives, and Command Palette",
-      "phases": [],
+      "constraints": {},
+      "intent": "Elevate Darkmatter & Embedded Amnion into Celestial Atelier aesthetic with full Dark/Light parity, mobile HUD collision fixes, and CLI polish",
       "proof_hooks": [
         "decapod validate"
       ],
       "schema_version": "1.1.0",
-      "spec_reviews": [
-        {
-          "disposition": "updated",
-          "path": ".decapod/managed/specs/ARCHITECTURE.md",
-          "reason": "Verified reconciled ARCHITECTURE.md against merged origin/main (1fb7f1ec) diff fingerprint.",
-          "reviewed_code_fingerprint": "ecad7b5fbf5efe2b7f0ed9fc1ae595ec4408ea99c429bda81db369782271b537",
-          "reviewed_diff_fingerprint": "4a27a139cf1ecd8ab36e67c7c69e3a04eb2d8817b93e853f320035229a1e5b11",
-          "spec_material_hash": "494ae6a50241bdae0ea507dc7f2ebb4c25c668f22a88fd06a3b81923c36cc23b"
-        },
-        {
-          "disposition": "updated",
-          "path": ".decapod/managed/specs/INTERFACES.md",
-          "reason": "Verified reconciled INTERFACES.md against merged origin/main (1fb7f1ec) diff fingerprint.",
-          "reviewed_code_fingerprint": "ecad7b5fbf5efe2b7f0ed9fc1ae595ec4408ea99c429bda81db369782271b537",
-          "reviewed_diff_fingerprint": "4a27a139cf1ecd8ab36e67c7c69e3a04eb2d8817b93e853f320035229a1e5b11",
-          "spec_material_hash": "87fd625cb747889880255a6f5b908fdf5f067ad05a029aba55774580ee2a2ddc"
-        },
-        {
-          "disposition": "unchanged_with_reason",
-          "path": ".decapod/managed/specs/OPERATIONS.md",
-          "reason": "Verified OPERATIONS.md matches origin/main (#158) unchanged after merge.",
-          "reviewed_code_fingerprint": "ecad7b5fbf5efe2b7f0ed9fc1ae595ec4408ea99c429bda81db369782271b537",
-          "reviewed_diff_fingerprint": "4a27a139cf1ecd8ab36e67c7c69e3a04eb2d8817b93e853f320035229a1e5b11",
-          "spec_material_hash": "24eac2aa47721b40b8c1d36a62d1923195a3ea1928d6c3cdda7990496a680037"
-        },
-        {
-          "disposition": "unchanged_with_reason",
-          "path": ".decapod/managed/specs/SECURITY.md",
-          "reason": "Verified SECURITY.md matches origin/main (#158) unchanged after merge; 17/17 SHARED_FRONTEND_ALLOWLIST pass auditSharedFrontendFile().",
-          "reviewed_code_fingerprint": "ecad7b5fbf5efe2b7f0ed9fc1ae595ec4408ea99c429bda81db369782271b537",
-          "reviewed_diff_fingerprint": "4a27a139cf1ecd8ab36e67c7c69e3a04eb2d8817b93e853f320035229a1e5b11",
-          "spec_material_hash": "0de5d3a039483da746f05d41caa7f4e56d644f26496be3114a907c7047073f12"
-        }
-      ],
-      "state": "APPROVED",
-      "stop_conditions": [],
-      "title": "Deep craftsman UI/UX audit and polish across Light Mode, Spacetime, Metrics, Custody, Perspectives, and Command Palette",
+      "state": "DRAFT",
+      "title": "Elevate Darkmatter & Embedded Amnion into Celestial Atelier aesthetic with full Dark/Light parity, mobile HUD collision fixes, and CLI polish",
       "todo_ids": [
-        "test_01map9y5xqey3jnp"
+        "bugs_01maqbd0ma7s1s1n"
       ],
-      "unknowns": [],
-      "unresolved_contradictions": [],
-      "updated_at": "1798200088Z"
+      "updated_at": "1798227638Z"
     },
     "trajectory": {
       "active_boundaries": [
         "Current claimed task and isolated work branch"
       ],
-      "artifact_hash": "sha256:da5becd86ca52b25311941de6cc86e85dd3b4916a4fb620aba52a508b9bbc98f",
+      "artifact_hash": "sha256:7a94b25c4c594c400ba0fa79f3ac65d39d7a36b5c43d6cc67ef233614e55db56",
       "checks": [
         {
-          "name": "assurance_134_tests",
+          "name": "chrome_cdp_visual_and_mobile_sub44",
           "status": "passed"
         },
         {
-          "name": "chrome_cdp_before_after_audit",
+          "name": "shared_release_conformance",
           "status": "passed"
         },
         {
-          "name": "craftsman_ux_tests",
-          "status": "passed"
-        },
-        {
-          "name": "darkmatter_ui_tests",
-          "status": "passed"
-        },
-        {
-          "name": "host_parity_tests",
+          "name": "workspace_craftsman_ux",
           "status": "passed"
         }
       ],
-      "current_phase": "verification",
+      "current_phase": "intent",
       "custody": {
         "events": [
           {
             "event_id": "event:2",
-            "intent_id": "intent:change_01MAP9ZV4XA2Z3TD58WT8CTHEQ",
+            "intent_id": "intent:change_01MAQBGE7Y2FWWEE7M3RKAM3SF",
             "kind": "created",
             "sequence": 2
           },
           {
             "event_id": "event:3",
-            "intent_id": "intent:change_01MAP9ZV4XA2Z3TD58WT8CTHEQ",
+            "intent_id": "intent:change_01MAQBGE7Y2FWWEE7M3RKAM3SF",
             "kind": "refined",
             "sequence": 3
           },
           {
-            "detail": "trajectory:branch_01MAP9ZV9K064NC5SEJTG3HMF2",
+            "detail": "trajectory:branch_01MAQBGENN3ET8QYPDP7GA0GC0",
             "event_id": "event:4",
-            "intent_id": "intent:change_01MAP9ZV4XA2Z3TD58WT8CTHEQ",
+            "intent_id": "intent:change_01MAQBGE7Y2FWWEE7M3RKAM3SF",
             "kind": "trajectory_step_recorded",
             "sequence": 4
+          },
+          {
+            "detail": "trajectory:branch_01MAQBGENN3ET8QYPDP7GA0GC0",
+            "event_id": "event:5",
+            "intent_id": "intent:change_01MAQBGE7Y2FWWEE7M3RKAM3SF",
+            "kind": "trajectory_step_recorded",
+            "sequence": 5
+          },
+          {
+            "detail": "trajectory:branch_01MAQBGENN3ET8QYPDP7GA0GC0",
+            "event_id": "event:6",
+            "intent_id": "intent:change_01MAQBGE7Y2FWWEE7M3RKAM3SF",
+            "kind": "trajectory_step_recorded",
+            "sequence": 6
           }
         ],
         "knowledge_candidates": [],
-        "next_sequence": 4,
+        "next_sequence": 6,
         "schema_version": "1.1.0",
         "trajectories": {
-          "branch_01MAP9ZV9K064NC5SEJTG3HMF2": {
+          "branch_01MAQBGENN3ET8QYPDP7GA0GC0": {
             "evidence_only": true,
-            "id": "branch_01MAP9ZV9K064NC5SEJTG3HMF2",
-            "intent_id": "intent:change_01MAP9ZV4XA2Z3TD58WT8CTHEQ",
+            "id": "branch_01MAQBGENN3ET8QYPDP7GA0GC0",
+            "intent_id": "intent:change_01MAQBGE7Y2FWWEE7M3RKAM3SF",
             "steps": [
               {
-                "action": "verification",
-                "command": "node --test web/morphogenesis/workspace_craftsman_ux.test.mjs",
+                "action": "trajectory.record",
                 "custody_event_id": "event:4",
                 "observations": [
                   "web/morphogenesis/workspace.css",
+                  "web/morphogenesis/superstructure.css",
                   "web/morphogenesis/workspace_shell.js",
-                  "web/morphogenesis/workspace_planar.js",
-                  "web/morphogenesis/workspace_substrate.js",
-                  "web/morphogenesis/workspace_craftsman_ux.test.mjs",
+                  "web/morphogenesis/workspace_mesh3d.js",
+                  "web/darkmatter-ui.css",
+                  "web/standalone.css",
+                  "web/darkmatter-ui.test.mjs",
                   "tools/export-shared-frontend.mjs",
-                  "web/morphogenesis/workspace.css",
-                  "web/morphogenesis/workspace_craftsman_ux.test.mjs",
-                  ".decapod/managed/specs/INTENT.md",
-                  ".decapod/managed/specs/ARCHITECTURE.md",
-                  ".decapod/managed/specs/INTERFACES.md",
-                  "Live headless Chrome CDP audit across 46+21 BEFORE views and 32+3 AFTER views at Desktop 1440x900 and Mobile 390x844 (Light & Dark Mode): overflowX=false (32/32), enabled WCAG AA lowContrast=0 (32/32), offscreen=0 (32/32), boxOverflow=0 (32/32), sourceInspectorOverlap=0, mobile sub44=0 (32/32), mobile Compare micro-header gap=6px, consoleErrors=0, pageErrors=0.",
-                  "Node verification suites: workspace_craftsman_ux.test.mjs 8/8, workspace_host_parity.test.mjs 6/6, assurance-projection-134.test.mjs 1/1, darkmatter-ui.test.mjs 444/444; zero localStorage in workstation_perf.js; 17/17 SHARED_FRONTEND_ALLOWLIST files pass auditSharedFrontendFile()."
+                  "cmd/darkmatter/main.go"
                 ],
-                "proof_refs": [
-                  "craftsman_ux_tests",
-                  "host_parity_tests",
-                  "assurance_134_tests",
-                  "darkmatter_ui_tests",
-                  "chrome_cdp_before_after_audit"
-                ],
+                "proof_refs": [],
                 "scope": [
-                  "root"
+                  "frontend"
                 ],
                 "sequence": 4,
+                "validation_findings": []
+              },
+              {
+                "action": "trajectory.record",
+                "custody_event_id": "event:5",
+                "observations": [
+                  "web/morphogenesis/workspace.css",
+                  "web/morphogenesis/superstructure.css",
+                  "web/morphogenesis/workspace_shell.js",
+                  "web/morphogenesis/workspace_mesh3d.js",
+                  "web/darkmatter-ui.css",
+                  "web/standalone.css",
+                  "cmd/darkmatter/main.go",
+                  "tools/export-shared-frontend.mjs"
+                ],
+                "proof_refs": [],
+                "scope": [
+                  "frontend"
+                ],
+                "sequence": 5,
+                "validation_findings": []
+              },
+              {
+                "action": "trajectory.record",
+                "custody_event_id": "event:6",
+                "observations": [
+                  "web/morphogenesis/workspace.css",
+                  "web/morphogenesis/superstructure.css",
+                  "web/morphogenesis/workspace_shell.js",
+                  "web/morphogenesis/workspace_mesh3d.js",
+                  "web/morphogenesis/workspace_craftsman_ux.test.mjs",
+                  "web/darkmatter-ui.css",
+                  "web/darkmatter-ui.test.mjs",
+                  "web/standalone.css",
+                  "cmd/darkmatter/main.go",
+                  ".decapod/managed/specs/INTENT.md",
+                  ".decapod/managed/specs/ARCHITECTURE.md",
+                  ".decapod/managed/specs/INTERFACES.md"
+                ],
+                "proof_refs": [
+                  "shared_release_conformance",
+                  "workspace_craftsman_ux",
+                  "chrome_cdp_visual_and_mobile_sub44"
+                ],
+                "scope": [
+                  "frontend"
+                ],
+                "sequence": 6,
                 "validation_findings": []
               }
             ]
           }
         }
       },
-      "declared_commands": [
-        "node --test web/assurance-projection-134.test.mjs",
-        "node --test web/darkmatter-ui.test.mjs",
-        "node --test web/morphogenesis/workspace_craftsman_ux.test.mjs",
-        "node --test web/morphogenesis/workspace_host_parity.test.mjs"
-      ],
+      "declared_commands": [],
       "destination": "pull request",
-      "evidence": [
-        "Live headless Chrome CDP audit across 46+21 BEFORE views and 32+3 AFTER views at Desktop 1440x900 and Mobile 390x844 (Light & Dark Mode): overflowX=false (32/32), enabled WCAG AA lowContrast=0 (32/32), offscreen=0 (32/32), boxOverflow=0 (32/32), sourceInspectorOverlap=0, mobile sub44=0 (32/32), mobile Compare micro-header gap=6px, consoleErrors=0, pageErrors=0.",
-        "Node verification suites: workspace_craftsman_ux.test.mjs 8/8, workspace_host_parity.test.mjs 6/6, assurance-projection-134.test.mjs 1/1, darkmatter-ui.test.mjs 444/444; zero localStorage in workstation_perf.js; 17/17 SHARED_FRONTEND_ALLOWLIST files pass auditSharedFrontendFile()."
-      ],
+      "evidence": [],
       "inspected_files": [
+        "cmd/darkmatter/main.go",
         "tools/export-shared-frontend.mjs",
+        "web/darkmatter-ui.css",
+        "web/darkmatter-ui.test.mjs",
+        "web/morphogenesis/superstructure.css",
         "web/morphogenesis/workspace.css",
-        "web/morphogenesis/workspace_craftsman_ux.test.mjs",
-        "web/morphogenesis/workspace_planar.js",
+        "web/morphogenesis/workspace_mesh3d.js",
         "web/morphogenesis/workspace_shell.js",
-        "web/morphogenesis/workspace_substrate.js"
+        "web/standalone.css"
       ],
-      "intent_id": "intent:change_01MAP9ZV4XA2Z3TD58WT8CTHEQ",
+      "intent_id": "intent:change_01MAQBGE7Y2FWWEE7M3RKAM3SF",
       "modified_files": [
         ".decapod/managed/specs/ARCHITECTURE.md",
         ".decapod/managed/specs/INTENT.md",
         ".decapod/managed/specs/INTERFACES.md",
+        "cmd/darkmatter/main.go",
+        "web/darkmatter-ui.css",
+        "web/darkmatter-ui.test.mjs",
+        "web/morphogenesis/superstructure.css",
         "web/morphogenesis/workspace.css",
-        "web/morphogenesis/workspace_craftsman_ux.test.mjs"
+        "web/morphogenesis/workspace_craftsman_ux.test.mjs",
+        "web/morphogenesis/workspace_mesh3d.js",
+        "web/morphogenesis/workspace_shell.js",
+        "web/standalone.css"
       ],
       "next_transitions": [
         "Refine plan and declare falsifiable checks"
       ],
       "repo_scope": [
-        "root"
+        "frontend"
       ],
-      "run_id": "branch_01MAP9ZV9K064NC5SEJTG3HMF2",
+      "run_id": "branch_01MAQBGENN3ET8QYPDP7GA0GC0",
       "schema_version": "1.1.0",
       "shortcut_risk_signals": [],
-      "task_id": "test_01map9y5xqey3jnp",
+      "task_id": "bugs_01maqbd0ma7s1s1n",
       "tool_calls": [],
       "unresolved_assumptions": []
     }

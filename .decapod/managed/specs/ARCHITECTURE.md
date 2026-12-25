@@ -1,5 +1,17 @@
 # Architecture
 
+## Celestial Atelier Shared Material Architecture, Amnion Companion & Responsive HUD
+
+- **Unified Dual-Theme Token & 3D Atmosphere System (`web/morphogenesis/workspace.css`, `web/morphogenesis/superstructure.css`, `web/morphogenesis/workspace_mesh3d.js`, `web/darkmatter-ui.css`, `web/standalone.css`):**
+  - Consolidates dark-mode tokens onto Warm Architectural Obsidian (`--bg: #06070a`, `--surface-1: #0a0c12`, `--surface: rgba(14, 16, 22, 0.84)`, `--text: #f4f1ea`, `--border-subtle: rgba(244, 241, 234, 0.095)`, `--specular-top: inset 0 1px 0 rgba(255, 252, 245, 0.11)`), Celestial Silver-Blue (`--brand-blue: #6ec1e8`, `--accent-soft: rgba(110, 193, 232, 0.14)`), and Decapod Vermilion (`--vermilion: #e04a2b`, `--vermilion-bright: #eb5b3a`, `--vermilion-ink: #ffcab8`), alongside high-contrast primary CTA tokens (`--cta-bg`, `--cta-bg-hover`, `--cta-ink`, `--cta-border`, `--cta-shadow`) and semantic status ink tokens (`--ok-ink`, `--warn-ink`, `--danger-ink`).
+  - Consolidates `[data-theme="light"]` onto Museum Alabaster / Porcelain Vellum (`--bg: #f8f6f0`, `--surface: rgba(253, 252, 249, 0.90)`, `--text: #12151c`, `--brand-blue: #156485`, `--emerald: #146c43`, `--shadow-glass: 0 8px 26px rgba(18, 20, 26, 0.07)`), and synchronizes WebGL2 `THEMES.dark` and `THEMES.light` in `web/morphogenesis/workspace_mesh3d.js` so 3D fog, sky gradients, and projected canvas HUD pills match DOM glass optics seamlessly.
+- **Amnion Horizon Component & Safe-DOM Icon Architecture (`web/morphogenesis/workspace_shell.js`, `web/morphogenesis/workspace.css`):**
+  - Hoists `WORKSPACE_SVG_NS` (`['http:', '', 'www.w3.org', '2000', 'svg'].join('/')`, satisfying `auditSharedFrontendFile` zero-URL audit), `WORKSPACE_MIC_ICON_SHAPES`, and `createWorkspaceIconSvg(doc, shapes, size)` to module scope in `workspace_shell.js` so both `buildWorkspaceSkeleton` (`#btn-amnion-mic`) and `renderAmnionHorizon` (`#dm-amnion-inline-mic`) construct CSP-safe vector icons with zero `innerHTML`.
+  - Renders `.amnion-head-orb`, friendly human scope projection in `#dm-amnion-thread-pill`, grouped `.amnion-head-controls`, structured `.dm-amnion-route-chain` (`Repo default` + `\u2192` chain), pure-CSS custom chevron `.dm-route-select` dropdowns inside a CSS Grid `.dm-amnion-route-controls` (`minmax(0, 1.35fr) minmax(0, 0.85fr) auto` desktop, `1fr` stacked + 2-column `.dm-amnion-route-actions` on mobile `<= 680px`), and `.workspace-app`-scoped CTA rules (`.workspace-app .dm-route-apply-btn`, `.amnion-composer-right .amnion-run-btn`) that defeat `.workspace-app button { color: inherit; }` specificity.
+- **Responsive Mobile/Tablet HUD Layering & CLI Startup Formatting (`web/morphogenesis/workspace.css`, `cmd/darkmatter/main.go`):**
+  - Adds `@media (max-width: 768px) { .workspace-app .view-guide-dock { bottom: 134px; } }` and refines `@media (max-width: 680px)` (`.view-guide-dock { bottom: 138px; }`, Source/Split `bottom: 146px`, visible `44x44` circular `#btn-amnion-mic` showing `.amnion-mic-icon`, `28px` right-edge fade masks on `.repr-segment` and `.mesh-lens-bar`, and `min-height: 44px` on `.primary-btn` / `.dm-amnion-route-pill` / `.dm-route-select`), eliminating bottom-right `[📷][⛘]` vs `Company Matrix` overlap and mobile sub-44px targets while preserving `@media (max-width: 1040px)` tablet dock separation.
+  - Refines `runWithIO` startup banner in `cmd/darkmatter/main.go` (`Darkmatter %s · Decapod Labs`, concise desktop notice, and TTY-only `Press Ctrl+C to stop.` hint) while keeping `Mode:`, `Observe:`, `Amnion:`, and `URL:` machine-parsed line contracts unchanged.
+
 ## Boot-to-Work Daily-Driver Qualification & Snake-Case Cross-Harness Decoding (#128, #130)
 
 - **Canonical snake_case + legacy PascalCase Pincher observation decoding (`internal/server/cross_harness_handlers.go`):** `CrossHarnessRawSession` and `CrossHarnessRawSpan` now declare canonical `json:"snake_case,omitempty"` tags and deterministic two-pass `UnmarshalJSON` decoders so `readPincherObservationsReadOnly` faithfully preserves multi-word snake_case keys (`session_id`, `adapter_id`, `repo_id`, `task_id`, `observed_revision`, `cost_basis`, `raw_conversation`, `hidden_reasoning`, `span_id`, `parent_span_id`, `duration_ms`, `input_tokens`, `cost_usd`, `proof_ref`, `raw_prompt`) emitted by Pincher host adapters while keeping legacy PascalCase payloads 100% backwards-compatible.
@@ -287,7 +299,7 @@ A single `sharedAccessCoordinator` instance feeds the persistent Observer banner
 
 ## Codebase Attestation
 
-- Repository signal fingerprint: `ecad7b5fbf5efe2b7f0ed9fc1ae595ec4408ea99c429bda81db369782271b537`
+- Repository signal fingerprint: `ebc556f06aed9dfe34d2db7b433dae30c45d82ad94050e27ae8d9b35d1bf781c`
 - Significant implementation surfaces: `.github/` (3 files), `README.md/` (1 files), `cmd/` (6 files), `desktop/` (1 files), `go.mod/` (1 files), `go.sum/` (1 files), `internal/` (309 files), `scripts/` (3 files), `tests/` (2 files), `web/` (94 files)
 - Refreshed from the current codebase by `decapod rpc --op specs.refresh`
 <!-- decapod:codebase-attestation:end -->

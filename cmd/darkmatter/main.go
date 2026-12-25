@@ -526,7 +526,7 @@ func runWithIO(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 	}()
 
 	loopbackURL := fmt.Sprintf("http://%s", ln.Addr().String())
-	fmt.Fprintf(stdout, "Darkmatter %s (DecapodLabs)\n", Version)
+	fmt.Fprintf(stdout, "Darkmatter %s · Decapod Labs\n", Version)
 	fmt.Fprintf(stdout, "  Mode:    %s\n", modeBanner)
 	fmt.Fprintf(stdout, "  Observe: %s\n", modeDesc)
 	for _, line := range startupDiscoveryLines {
@@ -541,9 +541,12 @@ func runWithIO(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 	}
 	if desktopCmd, pipeW := startDesktopPresentation(ctx, cancel, loopbackURL, *noOpen, *openBrowser, stdout, desktopResume(fs, *airGapMode)...); desktopCmd != nil {
 		desktopStdinWriter.Store(pipeW)
-		fmt.Fprintf(stdout, "  Desktop: native macOS window launched (closing window exits server)\n")
+		fmt.Fprintf(stdout, "  Desktop: native macOS window open (close window to stop)\n")
 	} else {
 		fmt.Fprintf(stdout, "  URL:     %s\n", loopbackURL)
+		if isInteractiveTerminal(stdout) {
+			fmt.Fprintf(stdout, "  Press Ctrl+C to stop.\n")
+		}
 	}
 
 	serveErr := srv.Serve(ln)

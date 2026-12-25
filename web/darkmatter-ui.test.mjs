@@ -12169,7 +12169,7 @@ test('Art direction convergence: obsidian architectural surfaces, 1px hairline b
   }
   for (const [name, src] of [['workspace.css', wsCss], ['darkmatter-ui.css', uiCss], ['superstructure.css', supCss]]) {
     assert.ok(src.includes('rgba(255, 255, 255, 0.08)'), `${name} must use hair-thin 1px structural border rgba(255, 255, 255, 0.08)`);
-    assert.ok(src.includes('#e0442b') && src.includes('#f05b37'), `${name} must define restrained Precision Vermilion datum tokens`);
+    assert.ok(src.includes('#e04a2b') && src.includes('#eb5b3a'), `${name} must define restrained Precision Vermilion datum tokens`);
     assert.ok(src.includes('"Geist"') && src.includes('"Geist Mono"'), `${name} must use Geist / Geist Mono editorial typography`);
   }
 
@@ -12592,21 +12592,21 @@ test('Hallmark x Impeccable x Taste-Skill design craft: optical typography, tabu
     assert.ok(!src.includes('\u2014'), `${name} must remain free of U+2014 em-dashes`);
   }
 
-  // 2. Electric Observatory Blue brand signature & cosmic obsidian / archival paper surface hierarchy
-  assert.ok(wsCss.includes('--bg: #070b13;') && wsCss.includes('#0d1526') && wsCss.includes('rgba(19, 30, 52,'), 'workspace.css must layer cosmic slate-blue obsidian surfaces');
-  assert.ok(wsCss.includes('--bg: #f8f6f0;') && wsCss.includes('#fcfbf7'), 'workspace.css must define warm archival light paper surfaces');
-  assert.ok(wsCss.includes('--brand-blue: #38bdf8;') && wsCss.includes('--brand-blue-hi: #60a5fa;'), 'workspace.css dark theme must define Electric Observatory Blue signature tokens');
-  assert.ok(wsCss.includes('--brand-blue: #0284c7;') && wsCss.includes('--accent-text: #0369a1;'), 'workspace.css light theme must define deep sapphire AA tokens');
-  assert.ok(wsCss.includes('.brand-glyph {') && wsCss.includes('transform: rotate(45deg);') && wsCss.includes('var(--brand-blue, #38bdf8)'), '.brand-glyph diamond must harmonize on Electric Observatory Blue');
-  assert.ok(wsCss.includes('--focus-ring: #38bdf8;') && wsCss.includes('--focus-ring: #0369a1;'), 'workspace.css must define dual-theme optical focus rings');
+  // 2. Celestial Atelier signature: Warm Architectural Obsidian dark & Museum Alabaster / Porcelain Vellum light
+  assert.ok(wsCss.includes('--bg: #06070a;') && wsCss.includes('#0a0c12') && wsCss.includes('rgba(14, 16, 22, 0.84)'), 'workspace.css must layer Warm Architectural Obsidian surfaces');
+  assert.ok(wsCss.includes('--bg: #f8f6f0;') && wsCss.includes('#fdfcf9'), 'workspace.css must define Museum Alabaster & Porcelain Vellum light surfaces');
+  assert.ok(wsCss.includes('--brand-blue: #6ec1e8;') && wsCss.includes('--brand-blue-hi: #8fd2f2;'), 'workspace.css dark theme must define Celestial Silver-Blue signature tokens');
+  assert.ok(wsCss.includes('--brand-blue: #156485;') && wsCss.includes('--accent-text: #156485;'), 'workspace.css light theme must define Mineral Cobalt AA tokens');
+  assert.ok(wsCss.includes('.brand-glyph {') && wsCss.includes('transform: rotate(45deg);') && wsCss.includes('var(--brand-blue, #6ec1e8)'), '.brand-glyph diamond must harmonize on Celestial Silver-Blue');
+  assert.ok(wsCss.includes('--focus-ring: #6ec1e8;') && wsCss.includes('--focus-ring: #156485;'), 'workspace.css must define dual-theme optical focus rings');
 
-  assert.ok(uiCss.includes('--dm-bg: #070b13;') && uiCss.includes('--dm-surface: #0d1526;') && uiCss.includes('--dm-surface-elevated: #131e34;'), 'darkmatter-ui.css must layer cosmic slate-blue obsidian surfaces');
-  assert.ok(uiCss.includes('--dm-bg: #f8f6f0;') && uiCss.includes('--dm-surface: #fcfbf7;'), 'darkmatter-ui.css must define warm archival light paper surfaces');
-  assert.ok(uiCss.includes('--dm-brand-blue: #38bdf8;') && uiCss.includes('--dm-brand-blue-hi: #60a5fa;'), 'darkmatter-ui.css dark theme must define Electric Observatory Blue tokens');
-  assert.ok(uiCss.includes('--dm-brand-blue: #0284c7;') && uiCss.includes('--dm-focus-ring: #0369a1;'), 'darkmatter-ui.css light theme must define deep sapphire AA tokens');
+  assert.ok(uiCss.includes('--dm-bg: #06070a;') && uiCss.includes('--dm-surface: #0a0c12;') && uiCss.includes('--dm-surface-elevated: #12151d;'), 'darkmatter-ui.css must layer Warm Architectural Obsidian surfaces');
+  assert.ok(uiCss.includes('--dm-bg: #f8f6f0;') && uiCss.includes('--dm-surface: #fdfcf9;'), 'darkmatter-ui.css must define Museum Alabaster & Porcelain Vellum light surfaces');
+  assert.ok(uiCss.includes('--dm-brand-blue: #6ec1e8;') && uiCss.includes('--dm-brand-blue-hi: #8cd1f0;'), 'darkmatter-ui.css dark theme must define Celestial Silver-Blue tokens');
+  assert.ok(uiCss.includes('--dm-brand-blue: #156485;') && uiCss.includes('--dm-focus-ring: #156485;'), 'darkmatter-ui.css light theme must define Mineral Cobalt AA tokens');
   assert.ok(uiCss.includes('.dm-root .dm-cockpit-panel-num {\n  display: none;'), 'darkmatter-ui.css must suppress decorative 01/02/03 cockpit numbering');
-  assert.ok(supCss.includes('--void: #070b13;') && supCss.includes('--brand-blue: #38bdf8;') && supCss.includes('font-synthesis: none;'), 'superstructure.css must stay harmonized with cosmic obsidian and Electric Observatory Blue');
-  assert.ok(stCss.includes('background: #070b13;') && stCss.includes('background: #f8f6f0;'), 'standalone.css must match cosmic obsidian dark and archival paper light roots');
+  assert.ok(supCss.includes('--void: #06070a;') && supCss.includes('--brand-blue: #6ec1e8;') && supCss.includes('font-synthesis: none;'), 'superstructure.css must stay harmonized with Warm Architectural Obsidian and Celestial Silver-Blue');
+  assert.ok(stCss.includes('background: #06070a;') && stCss.includes('background: #f8f6f0;'), 'standalone.css must match Warm Architectural Obsidian dark and Museum Alabaster light roots');
 
   // 3. Programmatic WCAG AA (>= 4.5:1) contrast check for dark & light ink and semantic status tokens
   function relLum(hex) {
@@ -12622,18 +12622,20 @@ test('Hallmark x Impeccable x Taste-Skill design craft: optical typography, tabu
     const l2 = relLum(b);
     return (Math.max(l1, l2) + 0.05) / (Math.min(l1, l2) + 0.05);
   }
-  for (const bg of ['#070b13', '#0d1526', '#131e34']) {
-    for (const fg of ['#f1f5fb', '#9fb0c9', '#8396b3', '#38bdf8', '#60a5fa', '#4ade80', '#f0b756', '#fb7185']) {
+  for (const bg of ['#06070a', '#0a0c12', '#12151d']) {
+    for (const fg of ['#f4f1ea', '#a6abb9', '#8b90a0', '#6ec1e8', '#8fd2f2', '#4ade80', '#eab559', '#f47284']) {
       assert.ok(contrastRatio(fg, bg) >= 4.5, `dark pair ${fg} on ${bg} must satisfy WCAG AA >= 4.5:1`);
     }
   }
-  assert.ok(contrastRatio('#06141a', '#38bdf8') >= 4.5, '--on-accent dark ink on #38bdf8 must satisfy WCAG AA');
-  for (const bg of ['#f8f6f0', '#fcfbf7']) {
-    for (const fg of ['#121a28', '#425066', '#55637a', '#0369a1', '#146c35', '#9a5608', '#be2438']) {
+  assert.ok(contrastRatio('#06141a', '#6ec1e8') >= 4.5, '--on-accent dark ink on #6ec1e8 must satisfy WCAG AA');
+  assert.ok(contrastRatio('#090b10', '#f4f1ea') >= 4.5, 'dark CTA ink #090b10 on warm ivory #f4f1ea must satisfy WCAG AAA');
+  for (const bg of ['#f8f6f0', '#fdfcf9']) {
+    for (const fg of ['#12151c', '#454c5c', '#555d6e', '#156485', '#146c43', '#8f4f06', '#b42336']) {
       assert.ok(contrastRatio(fg, bg) >= 4.5, `light pair ${fg} on ${bg} must satisfy WCAG AA >= 4.5:1`);
     }
   }
-  assert.ok(contrastRatio('#ffffff', '#0369a1') >= 4.5, '--on-accent white ink on #0369a1 must satisfy WCAG AA');
+  assert.ok(contrastRatio('#ffffff', '#156485') >= 4.5, '--on-accent white ink on #156485 must satisfy WCAG AA');
+  assert.ok(contrastRatio('#fdfcf9', '#12151c') >= 4.5, 'light CTA porcelain ink #fdfcf9 on obsidian #12151c must satisfy WCAG AAA');
 });
 
 test('Brand remediation invariants: Classic topbar renders Electric Blue diamond .brand-glyph (zero legacy DM monogram) and README preserves official tagline', async () => {

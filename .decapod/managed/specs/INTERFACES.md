@@ -1,5 +1,16 @@
 # Interfaces
 
+## Celestial Atelier UI Tokens, Amnion Companion DOM & Mobile/CLI Contracts
+
+- **Shared-Frontend Visual & Contrast Contracts (`web/morphogenesis/workspace.css`, `web/morphogenesis/superstructure.css`, `web/darkmatter-ui.css`, `web/standalone.css`, `web/darkmatter-ui.test.mjs`):**
+  - Preserves all 17 allowlisted shared-frontend files passing `auditSharedFrontendFile()` (`tools/export-shared-frontend.mjs`, `web/morphogenesis/shared_release_conformance.test.mjs`) with zero `localStorage`, zero `U+2014` em-dashes, zero external URLs, and zero unsafe DOM sinks.
+  - Exposes dual-theme token contract: Dark (`--bg: #06070a`, `--surface-1: #0a0c12`, `--surface: rgba(14, 16, 22, 0.84)`, `--text: #f4f1ea`, `--brand-blue: #6ec1e8`, `--vermilion: #e04a2b`, `--vermilion-bright: #eb5b3a`, `--cta-bg: #f4f1ea`, `--cta-ink: #090b10`) and Light (`--bg: #f8f6f0`, `--surface: rgba(253, 252, 249, 0.90)`, `--text: #12151c`, `--brand-blue: #156485`, `--emerald: #146c43`, `--cta-bg: #12151c`, `--cta-ink: #fdfcf9`), with programmatic WCAG AA (`>= 4.5:1`) verification across all dark and light foreground/background pairs in `web/darkmatter-ui.test.mjs`.
+- **Amnion Companion & Bottom Dock DOM Hooks (`web/morphogenesis/workspace_shell.js`, `web/morphogenesis/workspace.css`, `web/morphogenesis/workspace_craftsman_ux.test.mjs`):**
+  - Preserves all existing DOM IDs (`#btn-amnion`, `#btn-amnion-mic`, `#amnion-mic-label`, `#dm-amnion-thread-pill`, `#dm-amnion-route-btn`, `#dm-amnion-route-panel`, `#dm-route-harness-select`, `#dm-route-model-select`, `#dm-route-apply-btn`, `#dm-route-reset-btn`, `#dm-amnion-expand-btn`, `#dm-amnion-minimize-btn`, `#dm-amnion-inline-mic`, `#local-team-sharing-banner`, `#popover-host-menu`, `#view-guide-dock`), `aria-label` contracts, host-parity hooks (`#155`), and keyboard shortcuts (`C`, `V`, `Cmd+C`, `Cmd+V`, `Escape`, `1-5`, `?`).
+  - Adds `.amnion-head-orb`, `.amnion-head-controls`, `.amnion-head-icon-btn`, `.amnion-close-btn`, `.amnion-run-btn`, `.dm-route-apply-btn`, `.dm-route-reset-btn`, `.dm-amnion-route-actions`, `.dm-amnion-route-chain-label`, `.dm-amnion-route-chain-path`, `.dm-amnion-mic-text`, and `.amnion-mic-icon` (enabling `44x44` mobile Speak trigger beside `Ask Amnion` with zero sub-44px targets and zero camera-dock collisions across `390x844` and `768x1024`).
+- **CLI Startup Output Contract (`cmd/darkmatter/main.go`, `cmd/darkmatter/main_test.go`):**
+  - Prints `Darkmatter <Version> · Decapod Labs` followed by `Mode:`, `Observe:`, `Amnion:`, and `URL:` (or `Desktop:`) lines, adding `Press Ctrl+C to stop.` strictly when `isInteractiveTerminal(stdout)` is true so non-TTY test harnesses and automation parse stdout deterministically.
+
 ## Boot-to-Work Daily-Driver Qualification & Snake-Case Observation Contracts (#128, #130)
 
 - **Pincher observation JSON decoding (`internal/server/cross_harness_handlers.go`):** `CrossHarnessRawSession` and `CrossHarnessRawSpan` expose canonical `json:"snake_case,omitempty"` field tags and `UnmarshalJSON` methods accepting both canonical `snake_case` and legacy `PascalCase` JSON keys in `.decapod/data/pincher-observations.json`, ensuring `session_id`, `task_id`, `observed_revision`, `cost_basis`, `raw_conversation`, `hidden_reasoning`, `span_id`, `parent_span_id`, `duration_ms`, `input_tokens`, `cost_usd`, `proof_ref`, and `raw_prompt` are decoded and scrubbed deterministically.
@@ -326,7 +337,7 @@ Inspection frames in `web/morphogenesis/workspace_substrate.js` belong to a repo
 
 ## Codebase Attestation
 
-- Repository signal fingerprint: `ecad7b5fbf5efe2b7f0ed9fc1ae595ec4408ea99c429bda81db369782271b537`
+- Repository signal fingerprint: `ebc556f06aed9dfe34d2db7b433dae30c45d82ad94050e27ae8d9b35d1bf781c`
 - Significant implementation surfaces: `.github/` (3 files), `README.md/` (1 files), `cmd/` (6 files), `desktop/` (1 files), `go.mod/` (1 files), `go.sum/` (1 files), `internal/` (309 files), `scripts/` (3 files), `tests/` (2 files), `web/` (94 files)
 - Refreshed from the current codebase by `decapod rpc --op specs.refresh`
 <!-- decapod:codebase-attestation:end -->
