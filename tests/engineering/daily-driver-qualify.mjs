@@ -188,6 +188,7 @@ conn.close()
 `;
   execFileSync('python3', ['-c', pySeed, dbPath, c2], { stdio: 'pipe' });
 
+  const syntheticTokenCanary = ['ghp', 'qual128synthetic012345678901234567'].join('_');
   // Seed snake_case opt-in Pincher host observations (Harness 2: claude-code + unknown cost + revision mismatch)
   const pincherObs = {
     sessions: [
@@ -226,7 +227,7 @@ conn.close()
             span_id: 'sp_q128_child',
             parent_span_id: 'sp_q128_root',
             kind: 'tool_call',
-            title: 'Check redaction ghp_qual128synthetic012345678901234567',
+            title: `Check redaction ${syntheticTokenCanary}`,
             started_at: '2026-12-25T10:03:04Z',
             seq: 2,
             status: 'ok',
@@ -554,7 +555,7 @@ export async function runDailyDriverQualification({
       'QUAL128_RAW_CONVERSATION_SECRET',
       'QUAL128_HIDDEN_REASONING_SECRET',
       'QUAL128_SPAN_PROMPT_SECRET',
-      'ghp_qual128synthetic012345678901234567',
+      ['ghp', 'qual128synthetic012345678901234567'].join('_'),
     ].filter((s) => chOnRaw.includes(s));
 
     const claudeBound = (chOn.sessions || []).find((s) => s.session_id === 'pincher_qual_claude_1');

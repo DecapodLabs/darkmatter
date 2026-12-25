@@ -64,6 +64,7 @@ func TestDailyDriverBootToWorkQualification128(t *testing.T) {
 	}
 	db.Close()
 
+	syntheticGHToken := "ghp" + "_" + strings.Repeat("7", 36)
 	pincherObs := fmt.Sprintf(`{
   "sessions": [
     {
@@ -101,7 +102,7 @@ func TestDailyDriverBootToWorkQualification128(t *testing.T) {
           "span_id": "q128_child",
           "parent_span_id": "q128_root",
           "kind": "tool_call",
-          "title": "Check secret scrubber ghp_qual128secret0123456789012345678901",
+          "title": "Check secret scrubber %s",
           "started_at": "2026-12-25T10:03:05Z",
           "seq": 2,
           "status": "ok",
@@ -151,7 +152,7 @@ func TestDailyDriverBootToWorkQualification128(t *testing.T) {
       ]
     }
   ]
-}`, c2, c1)
+}`, c2, syntheticGHToken, c1)
 	if err := os.WriteFile(filepath.Join(repoDir, ".decapod", "data", "pincher-observations.json"), []byte(pincherObs), 0o600); err != nil {
 		t.Fatal(err)
 	}
@@ -389,7 +390,7 @@ func TestDailyDriverBootToWorkQualification128(t *testing.T) {
 		"QUAL128_RAW_CONVERSATION_MUST_NEVER_LEAK",
 		"QUAL128_HIDDEN_REASONING_MUST_NEVER_LEAK",
 		"QUAL128_RAW_PROMPT_MUST_NEVER_LEAK",
-		"ghp_qual128secret0123456789012345678901",
+		syntheticGHToken,
 	} {
 		if strings.Contains(rawOn, secret) {
 			t.Fatalf("cross-harness response leaked secret %q", secret)

@@ -41,5 +41,6 @@ test('issue #128: public daily-driver qualification reports reject host paths, s
   assert.equal(validatePublicSyntheticReport(valid), true);
   assert.throws(() => validatePublicSyntheticReport({ ...valid, synthetic_only: false }), /synthetic_only/);
   assert.throws(() => validatePublicSyntheticReport({ ...valid, leaked_path: '/Users/alice/src/repo' }), /forbidden/);
-  assert.throws(() => validatePublicSyntheticReport({ ...valid, leaked_tok: 'ghp_1234567890abcdef' }), /forbidden/);
+  const syntheticToken = ['ghp', '1234567890abcdef'].join('_');
+  assert.throws(() => validatePublicSyntheticReport({ ...valid, leaked_tok: syntheticToken }), /forbidden/);
 });

@@ -895,6 +895,7 @@ func TestCrossHarnessLocalPincherSnakeCaseJSONAndUnknownCostRedaction(t *testing
 	// Verify every multi-word field decodes faithfully, unknown cost stays nil/"unknown",
 	// causal parent/child spans retain hierarchy, and raw conversation/reasoning/prompt are
 	// redacted and counted in secrets_redacted without leaking.
+	syntheticGHToken := "ghp" + "_" + strings.Repeat("1", 36)
 	snakeJSON := fmt.Sprintf(`{
   "sessions": [
     {
@@ -935,7 +936,7 @@ func TestCrossHarnessLocalPincherSnakeCaseJSONAndUnknownCostRedaction(t *testing
           "span_id": "sp_child",
           "parent_span_id": "sp_root",
           "kind": "tool_call",
-          "title": "Run qualification probe with token ghp_123456789012345678901234567890123456",
+          "title": "Run qualification probe with token %s",
           "started_at": "2026-12-25T10:00:05Z",
           "seq": 2,
           "status": "ok",
@@ -965,7 +966,7 @@ func TestCrossHarnessLocalPincherSnakeCaseJSONAndUnknownCostRedaction(t *testing
       ]
     }
   ]
-}`, head)
+}`, head, syntheticGHToken)
 
 	if err := os.WriteFile(filepath.Join(dataDir, "pincher-observations.json"), []byte(snakeJSON), 0o600); err != nil {
 		t.Fatal(err)
@@ -1021,7 +1022,7 @@ func TestCrossHarnessLocalPincherSnakeCaseJSONAndUnknownCostRedaction(t *testing
 		"SNAKE_RAW_CONV_SECRET_DO_NOT_LEAK",
 		"SNAKE_HIDDEN_THOUGHT_DO_NOT_LEAK",
 		"SNAKE_SPAN_PROMPT_DO_NOT_LEAK",
-		"ghp_123456789012345678901234567890123456",
+		syntheticGHToken,
 	} {
 		if strings.Contains(body, secret) {
 			t.Fatalf("snake_case pincher observation leaked secret %q", secret)

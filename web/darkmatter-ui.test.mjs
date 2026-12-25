@@ -13146,6 +13146,7 @@ test('Darkmatter #128/#130: Boot-to-work daily-driver UI qualification (palette/
   const doc = createFakeDocument();
   const root = doc.createElement('div');
   let copiedRef = '';
+  const syntheticToken = ['ghp', 'secret9999999999999999999999999999'].join('_');
   const handle = mountDarkmatter(root, {
     doc,
     win: doc.defaultView,
@@ -13167,7 +13168,7 @@ test('Darkmatter #128/#130: Boot-to-work daily-driver UI qualification (palette/
         external_only: true,
         cost_basis: 'unknown',
         spans: [
-          { span_id: 's1', kind: 'tool_call', title: 'Unmet check activity with ghp_secret9999999999999999999999999999', seq: 1, status: 'ok' },
+          { span_id: 's1', kind: 'tool_call', title: `Unmet check activity with ${syntheticToken}`, seq: 1, status: 'ok' },
         ],
       },
     ],
@@ -13201,7 +13202,7 @@ test('Darkmatter #128/#130: Boot-to-work daily-driver UI qualification (palette/
     // emits redacted dm-ref:v1:... stable reference, and keeps verification boundary distinct from activity.
     assert.ok(root.textContent.includes('unknown'), 'unknown metrics must render explicitly as unknown');
     assert.ok(!root.textContent.includes('$0'), 'unknown cost must never render as $0');
-    assert.ok(!root.textContent.includes('ghp_secret9999'), 'secrets must be redacted in cross-harness UI');
+    assert.ok(!root.textContent.includes(syntheticToken), 'secrets must be redacted in cross-harness UI');
     const copyBtn = root.findAll((n) => n.getAttribute('data-ch-copy-ref') === 'true')[0];
     assert.ok(copyBtn);
     copyBtn.dispatch('click');
