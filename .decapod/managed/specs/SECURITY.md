@@ -1,5 +1,11 @@
 # Security
 
+## Automated Release Supply-Chain & Fail-Closed Release-Only PR Boundaries
+
+- **Upstream artifact SHA-256 verification & single-source pins (`.github/workflows/release.yml`, `scripts/build-release.sh`):** `release.yml` guards execution to `github.repository == 'DecapodLabs/darkmatter'`, reads pinned upstream runtime versions and 40-character commit SHAs exclusively from `scripts/build-release.sh` (zero duplicated pins in workflow YAML), verifies SHA-256 digests of every downloaded `pincher`, `amnion`, and `decapod` darwin/arm64 artifact before extraction or bundling, enforces `scripts/build-release.sh`'s diamond freshness check and Homebrew parity check (`--verify-archive`), and smoke-verifies `./darkmatter --version` and `./darkmatter components --json` (`bundled == true`, all three components `verified == true`) before uploading or publishing.
+- **Least-privilege release/mirror token isolation & atomic draft publication (`.github/workflows/release.yml`, `.github/workflows/emit-release-cascade.yml`):** Mints separate repository-scoped GitHub App tokens for `DecapodLabs/darkmatter` and (optionally, `continue-on-error: true`) `DecapodLabs/darkmatter-releases` so an unconfigured or narrower mirror credential never fails or corrupts the public release. Holds `release-please` releases in `draft: true` until verified assets are uploaded and optionally mirrored, preventing premature `release: [published]` cascade dispatches to `DecapodLabs/homebrew-tap`. Routes every `inputs.*`, `github.event.*`, `github.head_ref`, and `github.ref_name` expression strictly through `env:` bindings rather than inline shell interpolation.
+- **Fail-closed immutable-diff release-only PR classifier (`.github/workflows/decapod-validate.yml`, `scripts/test_release_workflow.py`):** Evaluates `git diff --raw --no-renames -z "${CHANGE_BASE}..${CHANGE_HEAD}"` and `--unified=0` on `scripts/build-release.sh` before admitting `release_only=true`. Rejects non-`pull_request` events, non-release branch/label refs, any file outside `{CHANGELOG.md, .release-please-manifest.json, scripts/build-release.sh}`, file deletions/mode changes, multi-line edits in `scripts/build-release.sh`, runtime pin edits, or shell injection appended to `DARKMATTER_VERSION` — keeping full PR governance and drift enforcement active against spoofed release branches.
+
 ## Dependency Cascade Workflow & Supply-Chain Integrity Boundaries (Phase 2)
 
 - **Zero-trust dispatch verification (`scripts/cascade-upgrade-deps.py`, `.github/workflows/cascade-upgrade.yml`):** Incoming `repository_dispatch` (`upstream-release-published`) `client_payload` values are never trusted to select versions or commits. `scripts/cascade-upgrade-deps.py` independently resolves latest stable non-draft, non-prerelease GitHub Releases for `DecapodLabs/{decapod,pincher,amnion,memoria}`, verifies required release assets, dereferences annotated tag refs to verified 40-character lowercase hex commit SHAs, confirms `crates.io` `max_stable_version` parity, and parses `decapod_kernel` directly from `DecapodLabs/pincher`'s `Cargo.toml` at its latest release tag.
@@ -89,8 +95,8 @@ Keep credentials, session files, local databases and private proofs outside Git.
 
 ## Codebase Attestation
 
-- Repository signal fingerprint: `ecad7b5fbf5efe2b7f0ed9fc1ae595ec4408ea99c429bda81db369782271b537`
-- Significant implementation surfaces: `.github/` (3 files), `README.md/` (1 files), `cmd/` (6 files), `desktop/` (1 files), `go.mod/` (1 files), `go.sum/` (1 files), `internal/` (309 files), `scripts/` (3 files), `tests/` (2 files), `web/` (94 files)
+- Repository signal fingerprint: `a4a0147b2f40d938edee44097c440b0ba3010927633320f2c8a78c0e8d96b730`
+- Significant implementation surfaces: `.github/` (4 files), `README.md/` (1 files), `cmd/` (6 files), `desktop/` (1 files), `go.mod/` (1 files), `go.sum/` (1 files), `internal/` (309 files), `scripts/` (4 files), `tests/` (2 files), `web/` (94 files)
 - Refreshed from the current codebase by `decapod rpc --op specs.refresh`
 <!-- decapod:codebase-attestation:end -->
 

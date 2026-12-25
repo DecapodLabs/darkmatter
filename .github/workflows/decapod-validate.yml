@@ -71,25 +71,144 @@ jobs:
             exit 1
           fi
           echo "Verified Decapod controller ${observed}"
+      - name: Classify verified release-only PR
+        id: release_pr
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          HEAD_REF: ${{ github.head_ref }}
+          HAS_RELEASE_LABEL: ${{ contains(github.event.pull_request.labels.*.name, 'release') }}
+          CHANGE_BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+          CHANGE_HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - "$GITHUB_OUTPUT" <<'PY'
+          import os
+          import re
+          import subprocess
+          import sys
+          from pathlib import Path
+
+          out_path = Path(sys.argv[1])
+          sha40_re = re.compile(r"^[0-9a-f]{40}$")
+          allowed_paths = {
+              "CHANGELOG.md",
+              ".release-please-manifest.json",
+              "scripts/build-release.sh",
+          }
+          version_line_re = re.compile(
+              r'^VERSION="\$\{DARKMATTER_VERSION:-(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)(?:-[0-9A-Za-z.-]+)?\}"(?:[ \t]+#[^\n]*)?$'
+          )
+
+          def emit(is_release_only: bool, reason: str) -> None:
+              val = "true" if is_release_only else "false"
+              with out_path.open("a", encoding="utf-8") as handle:
+                  handle.write(f"release_only={val}\n")
+              print(f"release_only={val} ({reason})")
+              sys.exit(0)
+
+          event_name = os.environ.get("EVENT_NAME", "")
+          head_ref = os.environ.get("HEAD_REF", "")
+          has_release_label = os.environ.get("HAS_RELEASE_LABEL", "") == "true"
+          change_base = os.environ.get("CHANGE_BASE", "").strip().lower()
+          change_head = os.environ.get("CHANGE_HEAD", "").strip().lower()
+
+          if event_name != "pull_request":
+              emit(False, f"event={event_name}")
+
+          is_release_ref = (
+              head_ref.startswith("release-please--")
+              or head_ref.startswith("release-plz-")
+              or has_release_label
+          )
+          if not is_release_ref:
+              emit(False, "branch/label not a release PR")
+
+          if not sha40_re.fullmatch(change_base) or not sha40_re.fullmatch(change_head):
+              emit(False, "invalid CHANGE_BASE/CHANGE_HEAD sha")
+
+          diff_range = f"{change_base}..{change_head}"
+          raw_proc = subprocess.run(
+              ["git", "diff", "--raw", "--no-renames", "-z", diff_range],
+              capture_output=True,
+              check=False,
+          )
+          if raw_proc.returncode != 0:
+              emit(False, "git diff --raw failed")
+
+          tokens = raw_proc.stdout.split(b"\x00")
+          if tokens and tokens[-1] == b"":
+              tokens.pop()
+          if not tokens or len(tokens) % 2 != 0:
+              emit(False, "empty or malformed git diff")
+
+          changed_paths = []
+          for idx in range(0, len(tokens), 2):
+              meta = tokens[idx].decode("utf-8", errors="strict")
+              path = tokens[idx + 1].decode("utf-8", errors="strict")
+              if path not in allowed_paths:
+                  emit(False, f"disallowed path: {path}")
+              parts = meta.lstrip(":").split()
+              if len(parts) != 5:
+                  emit(False, f"malformed raw metadata for {path}")
+              old_mode, new_mode, _old_sha, _new_sha, status = parts
+              if path == "scripts/build-release.sh":
+                  if status != "M" or old_mode != new_mode or new_mode not in {"100644", "100755"}:
+                      emit(False, f"disallowed status/mode change for {path}: {status} {old_mode}->{new_mode}")
+              else:
+                  if status not in {"A", "M"} or new_mode != "100644":
+                      emit(False, f"disallowed status/mode for {path}: {status} {new_mode}")
+              changed_paths.append(path)
+
+          if not changed_paths:
+              emit(False, "no changed files")
+
+          if "scripts/build-release.sh" in changed_paths:
+              patch_proc = subprocess.run(
+                  ["git", "diff", "--unified=0", "--no-color", diff_range, "--", "scripts/build-release.sh"],
+                  capture_output=True,
+                  text=True,
+                  check=False,
+              )
+              if patch_proc.returncode != 0:
+                  emit(False, "git diff patch failed for scripts/build-release.sh")
+              removed = []
+              added = []
+              for line in patch_proc.stdout.splitlines():
+                  if line.startswith(("old mode ", "new mode ", "Binary files ")):
+                      emit(False, "mode or binary change in scripts/build-release.sh")
+                  if line.startswith("---") or line.startswith("+++") or line.startswith("@@"):
+                      continue
+                  if line.startswith("-"):
+                      removed.append(line[1:])
+                  elif line.startswith("+"):
+                      added.append(line[1:])
+              if len(removed) != 1 or len(added) != 1:
+                  emit(False, f"scripts/build-release.sh must change only DARKMATTER_VERSION line (removed={len(removed)}, added={len(added)})")
+              if not version_line_re.fullmatch(removed[0]) or not version_line_re.fullmatch(added[0]):
+                  emit(False, "scripts/build-release.sh diff does not match DARKMATTER_VERSION line contract")
+
+          emit(True, f"verified release-only diff across {sorted(changed_paths)}")
+          PY
       - name: Decapod Validate
         env:
           # Bind validation to the immutable provider range. Never substitute
           # branch names, HEAD^, or a PR merge checkout for the event's head.
-          CHANGE_EVENT: ${{ github.event_name }}
+          CHANGE_EVENT: ${{ steps.release_pr.outputs.release_only == 'true' && 'push' || github.event_name }}
           CHANGE_BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
           CHANGE_HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
           DECAPOD_VALIDATE_REQUIRE_CHANGE_CONTEXT: 1
           DECAPOD_VALIDATE_SKIP_GIT_GATES: 1
-          # Post-merge: tree-local binary fingerprints lag the last published pin.
-          # PRs still enforce release-bound pins + drift.
-          DECAPOD_VALIDATE_SKIP_FINGERPRINT_GATES: ${{ github.event_name == 'push' && '1' || '' }}
+          # Post-merge and verified release-only PRs: tree-local binary fingerprints lag
+          # the last published pin. Normal PRs still enforce release-bound pins + drift.
+          DECAPOD_VALIDATE_SKIP_FINGERPRINT_GATES: ${{ (github.event_name == 'push' || steps.release_pr.outputs.release_only == 'true') && '1' || '' }}
         run: |
           if [ ! -d .decapod ]; then
             decapod init --proof
           fi
           decapod validate --refresh-specs
       - name: Ensure no spec or entrypoint drift
-        if: github.event_name == 'pull_request'
+        if: github.event_name == 'pull_request' && steps.release_pr.outputs.release_only != 'true'
         # validate rewrites generated_at every run; that is not semantic drift.
         # Normalize it to HEAD before the exit-code check so only real content,
         # entrypoint, Dockerfile, or manifest hash drift fails CI.

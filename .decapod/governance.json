@@ -1,7 +1,7 @@
 {
   "schema_version": "1.0.0",
   "baseline": {
-    "accepted_commit": "5bb1527f414b3707cf8eb3574dbc86d5b77934a6",
+    "accepted_commit": "3f5ca79e47cd1a109c414820b23ce977387f0c3d",
     "unresolved": {
       "claim:claim-47-replay": {
         "falsifier": "Fails if any unit/DOM/keyboard test in web/morphogenesis/workspace_trajectory_replay_47.test.mjs, web/morphogenesis/shared_release_conformance.test.mjs, or web/darkmatter-ui.test.mjs fails.",
@@ -59,62 +59,33 @@
     }
   },
   "change": {
-    "id": "change_01MAP9ZV4XA2Z3TD58WT8CTHEQ",
-    "base_commit": "5bb1527f414b3707cf8eb3574dbc86d5b77934a6",
+    "id": "change_01MAQAVTYYVR2HBX92S9XNNYNR",
+    "base_commit": "3f5ca79e47cd1a109c414820b23ce977387f0c3d",
     "target_base": "origin/main"
   },
   "claims": {
-    "craftsman-deep-audit-ux": {
-      "statement": "Light Mode mineral inks and Source syntax tokens clear WCAG AA (>=4.5:1) on Gallery Alabaster and focused/tinted surfaces; Compare split-view lens bars and local sharing banners never overlap micro-headers or sibling panes; Source branch select and desktop Inspector never clip or overlap; Command Palette hides the floating mode pill; mobile 390x844 views enforce zero horizontal overflow, zero multi-pane top-bar/micro-header collision, and >=44px touch targets; and all 17 SHARED_FRONTEND_ALLOWLIST files pass auditSharedFrontendFile() with zero localStorage.",
-      "falsifier": "Fails if any test in web/morphogenesis/workspace_craftsman_ux.test.mjs, web/morphogenesis/workspace_host_parity.test.mjs, web/assurance-projection-134.test.mjs, web/darkmatter-ui.test.mjs, or go test ./... fails, or if live Chrome CDP desktop/mobile audits detect WCAG AA contrast <4.5:1, overflowX > 0, element overlaps, sub-44px mobile controls, or console/page errors.",
-      "status": "supported",
+    "release-please-and-cascade-loop": {
+      "statement": "Darkmatter cuts automated release-please PRs and verified darwin/arm64 GitHub Releases via release-please-config.json, .release-please-manifest.json (5.3.0), and .github/workflows/release.yml (reading upstream pins solely from scripts/build-release.sh, verifying SHA-256 checksums, smoke-checking darkmatter --version and components --json, uploading to DecapodLabs/darkmatter and mirroring to DecapodLabs/darkmatter-releases when configured, then publishing so emit-release-cascade.yml notifies DecapodLabs/homebrew-tap cleanly), reconciles upstream dependencies periodically via cascade-upgrade.yml schedule, and classifies verified release-only PRs fail-closed in decapod-validate.yml without weakening normal PR governance.",
+      "falsifier": "Fails if any unit test in scripts/test_cascade_upgrade_deps.py or scripts/test_release_workflow.py, go test -p=1 -count=1 ./..., node --test web/darkmatter-ui.test.mjs, YAML lint, or decapod validate --format json fails.",
+      "status": "open",
       "proof_refs": [
-        "web/assurance-projection-134.test.mjs",
-        "web/darkmatter-ui.test.mjs",
-        "web/morphogenesis/workspace_craftsman_ux.test.mjs",
-        "web/morphogenesis/workspace_host_parity.test.mjs"
+        "scripts/test_release_workflow.py,scripts/test_cascade_upgrade_deps.py,internal/bundle/release_parity_test.go"
       ]
     }
   },
   "checkpoints": [
     {
-      "id": "cp-craftsman-deep-audit",
-      "summary": "Deep craftsman UI/UX polish across Light Mode WCAG AA tokens/badges, Compare split-view geometry, Source toolbar & Inspector width, Command Palette restraint, and Mobile 390x844 touch ergonomics with regression tests and living specs",
-      "input_digest": "sha256:f62fd0a30d3763ab1e4c7f141a7cff4d98b623b250e7080bf3d35148b6a9fff5",
+      "id": "cp-release-loop-1",
+      "summary": "Add release-please automation, release.yml darwin/arm64 packaging/publishing, scheduled cascade-upgrade reconciliation, verified release-only PR classifier in decapod-validate.yml, unit tests, and living specs",
+      "input_digest": "sha256:49289b7ae8bafcb3d3a6211075aee3e4282788ef4e9009e60f926432ac7681a0",
       "proof_refs": [
-        "web/darkmatter-ui.test.mjs",
-        "web/morphogenesis/workspace_craftsman_ux.test.mjs"
-      ]
-    },
-    {
-      "id": "cp-craftsman-spec-reviews",
-      "summary": "Record explicit living-spec reviews for Deep Craftsman UI/UX audit before full validation",
-      "input_digest": "sha256:81546ea6f2b705cc3dccd70a07714641ef306e094425acdf3b513d6039e61740",
-      "proof_refs": [
-        "web/morphogenesis/workspace_craftsman_ux.test.mjs"
-      ]
-    },
-    {
-      "id": "cp-reconcile-main-158",
-      "summary": "Reconcile origin/main (1fb7f1ec, #158) into deep craftsman UX audit (#157), preserving 100% of #158 and #157 source, tests, and living specs",
-      "input_digest": "sha256:f06eacea98a673db8a368a01564ac5a3d15fac294c1588a2818e895f48b43a96",
-      "proof_refs": [
-        "web/darkmatter-ui.test.mjs",
-        "web/morphogenesis/workspace_craftsman_ux.test.mjs"
-      ]
-    },
-    {
-      "id": "cp-reconcile-spec-reviews-158",
-      "summary": "Bind post-merge living-spec reviews to exact diff against origin/main (1fb7f1ec)",
-      "input_digest": "sha256:898dc63b4d181d1d3869e3fdc59b48a7da0491ef804c2e638694d200fb7120b1",
-      "proof_refs": [
-        "web/darkmatter-ui.test.mjs",
-        "web/morphogenesis/workspace_craftsman_ux.test.mjs"
+        "scripts/test_cascade_upgrade_deps.py",
+        "scripts/test_release_workflow.py"
       ]
     }
   ],
   "intents": {
-    "intent:change_01MAP9ZV4XA2Z3TD58WT8CTHEQ": {
+    "intent:change_01MAQAVTYYVR2HBX92S9XNNYNR": {
       "acceptance_criteria": [],
       "assumptions": [],
       "boundaries": [
@@ -124,14 +95,14 @@
         "root"
       ],
       "created_sequence": 1,
-      "id": "intent:change_01MAP9ZV4XA2Z3TD58WT8CTHEQ",
+      "id": "intent:change_01MAQAVTYYVR2HBX92S9XNNYNR",
       "instruction_origin": {
         "source_ref": "caller:unverified"
       },
       "out_of_scope": [],
       "proof_requirements": [],
-      "raw_intent": "Deep craftsman UI/UX audit and polish across Light Mode, Spacetime, Metrics, Custody, Perspectives, and Command Palette",
-      "refined_intent": "Deep craftsman UI/UX audit and polish across Light Mode, Spacetime, Metrics, Custody, Perspectives, and Command Palette",
+      "raw_intent": "Implement automated release cuts and complete release/cascade loop\n\nImplement automated release-please cuts, release.yml darwin arm64 packaging/publishing, scheduled cascade-upgrade reconciliation, and verified release-only PR classification in decapod-validate.yml",
+      "refined_intent": "Implement automated release cuts and complete release/cascade loop\n\nImplement automated release-please cuts, release.yml darwin arm64 packaging/publishing, scheduled cascade-upgrade reconciliation, and verified release-only PR classification in decapod-validate.yml",
       "status": "refined",
       "updated_sequence": 3
     }
@@ -144,177 +115,208 @@
       },
       "deferred_questions": [],
       "human_questions": [],
-      "intent": "Deep craftsman UI/UX audit and polish across Light Mode, Spacetime, Metrics, Custody, Perspectives, and Command Palette",
+      "intent": "Implement automated release cuts and complete release/cascade loop\n\nImplement automated release-please cuts, release.yml darwin arm64 packaging/publishing, scheduled cascade-upgrade reconciliation, and verified release-only PR classification in decapod-validate.yml",
       "phases": [],
       "proof_hooks": [
-        "decapod validate"
+        "python3 -m unittest discover -s scripts -p 'test_*.py' -v",
+        "go test -p=1 -count=1 ./...",
+        "node --test web/darkmatter-ui.test.mjs",
+        "ruby -ryaml -e 'Dir[\".github/workflows/*.yml\"].each { |f| YAML.load_file(f) }'",
+        "decapod validate --format json"
       ],
       "schema_version": "1.1.0",
       "spec_reviews": [
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/ARCHITECTURE.md",
-          "reason": "Verified reconciled ARCHITECTURE.md against merged origin/main (1fb7f1ec) diff fingerprint.",
-          "reviewed_code_fingerprint": "ecad7b5fbf5efe2b7f0ed9fc1ae595ec4408ea99c429bda81db369782271b537",
-          "reviewed_diff_fingerprint": "4a27a139cf1ecd8ab36e67c7c69e3a04eb2d8817b93e853f320035229a1e5b11",
-          "spec_material_hash": "494ae6a50241bdae0ea507dc7f2ebb4c25c668f22a88fd06a3b81923c36cc23b"
+          "reason": "Documented single-source-of-truth build-release.sh pin extraction, dual release-please/cascade compatibility, two-stage release.yml draft-upload-mirror-publish architecture, scheduled cascade-upgrade.yml, and fail-closed immutable-diff release_only classifier in decapod-validate.yml.",
+          "reviewed_code_fingerprint": "a4a0147b2f40d938edee44097c440b0ba3010927633320f2c8a78c0e8d96b730",
+          "reviewed_diff_fingerprint": "a6b2fd88b882db4d5052d2af00562c1c5a28b88630acc90124b3a7ec04a6871a",
+          "spec_material_hash": "5a1fcb260560ebf53d1743a5b6268f83b0acf5276469a65c780aa35560dff2a3"
         },
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/INTERFACES.md",
-          "reason": "Verified reconciled INTERFACES.md against merged origin/main (1fb7f1ec) diff fingerprint.",
-          "reviewed_code_fingerprint": "ecad7b5fbf5efe2b7f0ed9fc1ae595ec4408ea99c429bda81db369782271b537",
-          "reviewed_diff_fingerprint": "4a27a139cf1ecd8ab36e67c7c69e3a04eb2d8817b93e853f320035229a1e5b11",
-          "spec_material_hash": "87fd625cb747889880255a6f5b908fdf5f067ad05a029aba55774580ee2a2ddc"
+          "reason": "Documented release-please-config.json, .release-please-manifest.json (5.3.0), x-release-please-version pin line contract, release.yml/cascade-upgrade.yml/decapod-validate.yml interfaces, test_release_workflow.py suite, and aligned DARKMATTER_VERSION pin block to 5.3.0.",
+          "reviewed_code_fingerprint": "a4a0147b2f40d938edee44097c440b0ba3010927633320f2c8a78c0e8d96b730",
+          "reviewed_diff_fingerprint": "a6b2fd88b882db4d5052d2af00562c1c5a28b88630acc90124b3a7ec04a6871a",
+          "spec_material_hash": "c4808c8e4206b468a2ff59bb4271a9fb34e9feb42079d944fd20021c315b6c22"
         },
         {
-          "disposition": "unchanged_with_reason",
+          "disposition": "updated",
           "path": ".decapod/managed/specs/OPERATIONS.md",
-          "reason": "Verified OPERATIONS.md matches origin/main (#158) unchanged after merge.",
-          "reviewed_code_fingerprint": "ecad7b5fbf5efe2b7f0ed9fc1ae595ec4408ea99c429bda81db369782271b537",
-          "reviewed_diff_fingerprint": "4a27a139cf1ecd8ab36e67c7c69e3a04eb2d8817b93e853f320035229a1e5b11",
-          "spec_material_hash": "24eac2aa47721b40b8c1d36a62d1923195a3ea1928d6c3cdda7990496a680037"
+          "reason": "Documented automated release lifecycle, manual workflow_dispatch/tag recovery, 2-hour scheduled cascade healing, verified release-only PR CI flow, and ci_only proof coverage in .decapod/config.toml.",
+          "reviewed_code_fingerprint": "a4a0147b2f40d938edee44097c440b0ba3010927633320f2c8a78c0e8d96b730",
+          "reviewed_diff_fingerprint": "a6b2fd88b882db4d5052d2af00562c1c5a28b88630acc90124b3a7ec04a6871a",
+          "spec_material_hash": "eff6177b2ec9757a182188f6967f25421590af3eba79616f4fa20138dfaf3a87"
         },
         {
-          "disposition": "unchanged_with_reason",
+          "disposition": "updated",
           "path": ".decapod/managed/specs/SECURITY.md",
-          "reason": "Verified SECURITY.md matches origin/main (#158) unchanged after merge; 17/17 SHARED_FRONTEND_ALLOWLIST pass auditSharedFrontendFile().",
-          "reviewed_code_fingerprint": "ecad7b5fbf5efe2b7f0ed9fc1ae595ec4408ea99c429bda81db369782271b537",
-          "reviewed_diff_fingerprint": "4a27a139cf1ecd8ab36e67c7c69e3a04eb2d8817b93e853f320035229a1e5b11",
-          "spec_material_hash": "0de5d3a039483da746f05d41caa7f4e56d644f26496be3114a907c7047073f12"
+          "reason": "Documented upstream SHA-256 verification, least-privilege release/mirror token isolation, draft-then-publish race prevention, workflow injection defense, and fail-closed immutable-diff release-only PR classification.",
+          "reviewed_code_fingerprint": "a4a0147b2f40d938edee44097c440b0ba3010927633320f2c8a78c0e8d96b730",
+          "reviewed_diff_fingerprint": "a6b2fd88b882db4d5052d2af00562c1c5a28b88630acc90124b3a7ec04a6871a",
+          "spec_material_hash": "980b667f4a2601578e46307486b3a4609b552e8e54fa66b717536568947f3ccc"
         }
       ],
       "state": "APPROVED",
       "stop_conditions": [],
-      "title": "Deep craftsman UI/UX audit and polish across Light Mode, Spacetime, Metrics, Custody, Perspectives, and Command Palette",
+      "title": "Implement automated release cuts and complete release/cascade loop",
       "todo_ids": [
-        "test_01map9y5xqey3jnp"
+        "feat_01maqagj26ghgxqb"
       ],
       "unknowns": [],
       "unresolved_contradictions": [],
-      "updated_at": "1798200088Z"
+      "updated_at": "1798227761Z"
     },
     "trajectory": {
       "active_boundaries": [
         "Current claimed task and isolated work branch"
       ],
-      "artifact_hash": "sha256:da5becd86ca52b25311941de6cc86e85dd3b4916a4fb620aba52a508b9bbc98f",
+      "artifact_hash": "sha256:77cc3484dbc86f638d06450aeff07679c722fb1ac6ca91a9cd06987cd0a45618",
       "checks": [
         {
-          "name": "assurance_134_tests",
+          "name": "go-bundle-test",
           "status": "passed"
         },
         {
-          "name": "chrome_cdp_before_after_audit",
+          "name": "node-ui-test",
           "status": "passed"
         },
         {
-          "name": "craftsman_ux_tests",
+          "name": "python-unittest",
           "status": "passed"
         },
         {
-          "name": "darkmatter_ui_tests",
-          "status": "passed"
-        },
-        {
-          "name": "host_parity_tests",
+          "name": "yaml-lint",
           "status": "passed"
         }
       ],
-      "current_phase": "verification",
+      "current_phase": "intent",
       "custody": {
         "events": [
           {
             "event_id": "event:2",
-            "intent_id": "intent:change_01MAP9ZV4XA2Z3TD58WT8CTHEQ",
+            "intent_id": "intent:change_01MAQAVTYYVR2HBX92S9XNNYNR",
             "kind": "created",
             "sequence": 2
           },
           {
             "event_id": "event:3",
-            "intent_id": "intent:change_01MAP9ZV4XA2Z3TD58WT8CTHEQ",
+            "intent_id": "intent:change_01MAQAVTYYVR2HBX92S9XNNYNR",
             "kind": "refined",
             "sequence": 3
           },
           {
-            "detail": "trajectory:branch_01MAP9ZV9K064NC5SEJTG3HMF2",
+            "detail": "trajectory:branch_01MAQAVV33VB6M9RFVY80Y68WM",
             "event_id": "event:4",
-            "intent_id": "intent:change_01MAP9ZV4XA2Z3TD58WT8CTHEQ",
+            "intent_id": "intent:change_01MAQAVTYYVR2HBX92S9XNNYNR",
             "kind": "trajectory_step_recorded",
             "sequence": 4
+          },
+          {
+            "detail": "trajectory:branch_01MAQAVV33VB6M9RFVY80Y68WM",
+            "event_id": "event:5",
+            "intent_id": "intent:change_01MAQAVTYYVR2HBX92S9XNNYNR",
+            "kind": "trajectory_step_recorded",
+            "sequence": 5
           }
         ],
         "knowledge_candidates": [],
-        "next_sequence": 4,
+        "next_sequence": 5,
         "schema_version": "1.1.0",
         "trajectories": {
-          "branch_01MAP9ZV9K064NC5SEJTG3HMF2": {
+          "branch_01MAQAVV33VB6M9RFVY80Y68WM": {
             "evidence_only": true,
-            "id": "branch_01MAP9ZV9K064NC5SEJTG3HMF2",
-            "intent_id": "intent:change_01MAP9ZV4XA2Z3TD58WT8CTHEQ",
+            "id": "branch_01MAQAVV33VB6M9RFVY80Y68WM",
+            "intent_id": "intent:change_01MAQAVTYYVR2HBX92S9XNNYNR",
             "steps": [
               {
-                "action": "verification",
-                "command": "node --test web/morphogenesis/workspace_craftsman_ux.test.mjs",
+                "action": "trajectory.record",
                 "custody_event_id": "event:4",
                 "observations": [
-                  "web/morphogenesis/workspace.css",
-                  "web/morphogenesis/workspace_shell.js",
-                  "web/morphogenesis/workspace_planar.js",
-                  "web/morphogenesis/workspace_substrate.js",
-                  "web/morphogenesis/workspace_craftsman_ux.test.mjs",
-                  "tools/export-shared-frontend.mjs",
-                  "web/morphogenesis/workspace.css",
-                  "web/morphogenesis/workspace_craftsman_ux.test.mjs",
-                  ".decapod/managed/specs/INTENT.md",
-                  ".decapod/managed/specs/ARCHITECTURE.md",
-                  ".decapod/managed/specs/INTERFACES.md",
-                  "Live headless Chrome CDP audit across 46+21 BEFORE views and 32+3 AFTER views at Desktop 1440x900 and Mobile 390x844 (Light & Dark Mode): overflowX=false (32/32), enabled WCAG AA lowContrast=0 (32/32), offscreen=0 (32/32), boxOverflow=0 (32/32), sourceInspectorOverlap=0, mobile sub44=0 (32/32), mobile Compare micro-header gap=6px, consoleErrors=0, pageErrors=0.",
-                  "Node verification suites: workspace_craftsman_ux.test.mjs 8/8, workspace_host_parity.test.mjs 6/6, assurance-projection-134.test.mjs 1/1, darkmatter-ui.test.mjs 444/444; zero localStorage in workstation_perf.js; 17/17 SHARED_FRONTEND_ALLOWLIST files pass auditSharedFrontendFile()."
+                  ".decapod/config.toml",
+                  "scripts/build-release.sh",
+                  "scripts/cascade-upgrade-deps.py",
+                  "scripts/test_cascade_upgrade_deps.py",
+                  "scripts/check-runtime-freshness.sh",
+                  ".github/workflows/cascade-upgrade.yml",
+                  ".github/workflows/decapod-validate.yml",
+                  ".github/workflows/emit-release-cascade.yml",
+                  "internal/bundle/release_parity_test.go"
                 ],
-                "proof_refs": [
-                  "craftsman_ux_tests",
-                  "host_parity_tests",
-                  "assurance_134_tests",
-                  "darkmatter_ui_tests",
-                  "chrome_cdp_before_after_audit"
-                ],
+                "proof_refs": [],
                 "scope": [
                   "root"
                 ],
                 "sequence": 4,
+                "validation_findings": []
+              },
+              {
+                "action": "trajectory.record",
+                "custody_event_id": "event:5",
+                "observations": [
+                  ".release-please-manifest.json",
+                  "release-please-config.json",
+                  ".github/workflows/release.yml",
+                  ".github/workflows/cascade-upgrade.yml",
+                  ".github/workflows/decapod-validate.yml",
+                  "scripts/build-release.sh",
+                  "scripts/cascade-upgrade-deps.py",
+                  "scripts/test_release_workflow.py",
+                  ".decapod/config.toml",
+                  ".decapod/managed/specs/INTENT.md",
+                  ".decapod/managed/specs/ARCHITECTURE.md",
+                  ".decapod/managed/specs/INTERFACES.md",
+                  ".decapod/managed/specs/SECURITY.md",
+                  ".decapod/managed/specs/OPERATIONS.md"
+                ],
+                "proof_refs": [
+                  "yaml-lint",
+                  "python-unittest",
+                  "node-ui-test",
+                  "go-bundle-test"
+                ],
+                "scope": [
+                  "root"
+                ],
+                "sequence": 5,
                 "validation_findings": []
               }
             ]
           }
         }
       },
-      "declared_commands": [
-        "node --test web/assurance-projection-134.test.mjs",
-        "node --test web/darkmatter-ui.test.mjs",
-        "node --test web/morphogenesis/workspace_craftsman_ux.test.mjs",
-        "node --test web/morphogenesis/workspace_host_parity.test.mjs"
-      ],
+      "declared_commands": [],
       "destination": "pull request",
-      "evidence": [
-        "Live headless Chrome CDP audit across 46+21 BEFORE views and 32+3 AFTER views at Desktop 1440x900 and Mobile 390x844 (Light & Dark Mode): overflowX=false (32/32), enabled WCAG AA lowContrast=0 (32/32), offscreen=0 (32/32), boxOverflow=0 (32/32), sourceInspectorOverlap=0, mobile sub44=0 (32/32), mobile Compare micro-header gap=6px, consoleErrors=0, pageErrors=0.",
-        "Node verification suites: workspace_craftsman_ux.test.mjs 8/8, workspace_host_parity.test.mjs 6/6, assurance-projection-134.test.mjs 1/1, darkmatter-ui.test.mjs 444/444; zero localStorage in workstation_perf.js; 17/17 SHARED_FRONTEND_ALLOWLIST files pass auditSharedFrontendFile()."
-      ],
+      "evidence": [],
       "inspected_files": [
-        "tools/export-shared-frontend.mjs",
-        "web/morphogenesis/workspace.css",
-        "web/morphogenesis/workspace_craftsman_ux.test.mjs",
-        "web/morphogenesis/workspace_planar.js",
-        "web/morphogenesis/workspace_shell.js",
-        "web/morphogenesis/workspace_substrate.js"
+        ".decapod/config.toml",
+        ".github/workflows/cascade-upgrade.yml",
+        ".github/workflows/decapod-validate.yml",
+        ".github/workflows/emit-release-cascade.yml",
+        "internal/bundle/release_parity_test.go",
+        "scripts/build-release.sh",
+        "scripts/cascade-upgrade-deps.py",
+        "scripts/check-runtime-freshness.sh",
+        "scripts/test_cascade_upgrade_deps.py"
       ],
-      "intent_id": "intent:change_01MAP9ZV4XA2Z3TD58WT8CTHEQ",
+      "intent_id": "intent:change_01MAQAVTYYVR2HBX92S9XNNYNR",
       "modified_files": [
+        ".decapod/config.toml",
         ".decapod/managed/specs/ARCHITECTURE.md",
         ".decapod/managed/specs/INTENT.md",
         ".decapod/managed/specs/INTERFACES.md",
-        "web/morphogenesis/workspace.css",
-        "web/morphogenesis/workspace_craftsman_ux.test.mjs"
+        ".decapod/managed/specs/OPERATIONS.md",
+        ".decapod/managed/specs/SECURITY.md",
+        ".github/workflows/cascade-upgrade.yml",
+        ".github/workflows/decapod-validate.yml",
+        ".github/workflows/release.yml",
+        ".release-please-manifest.json",
+        "release-please-config.json",
+        "scripts/build-release.sh",
+        "scripts/cascade-upgrade-deps.py",
+        "scripts/test_release_workflow.py"
       ],
       "next_transitions": [
         "Refine plan and declare falsifiable checks"
@@ -322,10 +324,10 @@
       "repo_scope": [
         "root"
       ],
-      "run_id": "branch_01MAP9ZV9K064NC5SEJTG3HMF2",
+      "run_id": "branch_01MAQAVV33VB6M9RFVY80Y68WM",
       "schema_version": "1.1.0",
       "shortcut_risk_signals": [],
-      "task_id": "test_01map9y5xqey3jnp",
+      "task_id": "feat_01maqagj26ghgxqb",
       "tool_calls": [],
       "unresolved_assumptions": []
     }

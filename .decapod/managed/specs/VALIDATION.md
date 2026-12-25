@@ -76,7 +76,7 @@ Keep the approved plan, claims and spec reviews in the current governance record
 
 ## Codebase Contract Snapshot
 
-- CI workflows (3): `.github/workflows/cascade-upgrade.yml`, `.github/workflows/decapod-validate.yml`, `.github/workflows/emit-release-cascade.yml`
+- CI workflows (4): `.github/workflows/cascade-upgrade.yml`, `.github/workflows/decapod-validate.yml`, `.github/workflows/emit-release-cascade.yml`, `.github/workflows/release.yml`
 - Integration test targets (0): none detected
 <!-- decapod:codebase-contract:end -->
 
@@ -84,7 +84,7 @@ Keep the approved plan, claims and spec reviews in the current governance record
 
 ## Codebase Attestation
 
-- Repository signal fingerprint: `ecad7b5fbf5efe2b7f0ed9fc1ae595ec4408ea99c429bda81db369782271b537`
-- Significant implementation surfaces: `.github/` (3 files), `README.md/` (1 files), `cmd/` (6 files), `desktop/` (1 files), `go.mod/` (1 files), `go.sum/` (1 files), `internal/` (309 files), `scripts/` (3 files), `tests/` (2 files), `web/` (94 files)
+- Repository signal fingerprint: `a4a0147b2f40d938edee44097c440b0ba3010927633320f2c8a78c0e8d96b730`
+- Significant implementation surfaces: `.github/` (4 files), `README.md/` (1 files), `cmd/` (6 files), `desktop/` (1 files), `go.mod/` (1 files), `go.sum/` (1 files), `internal/` (309 files), `scripts/` (4 files), `tests/` (2 files), `web/` (94 files)
 - Refreshed from the current codebase by `decapod rpc --op specs.refresh`
 <!-- decapod:codebase-attestation:end -->

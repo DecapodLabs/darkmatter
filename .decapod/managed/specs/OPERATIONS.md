@@ -1,5 +1,11 @@
 # Operations
 
+## Automated Release Cuts, Scheduled Cascade Healing & Release-Only Validation
+
+- **Automated release lifecycle (`.github/workflows/release.yml`, `release-please-config.json`, `.release-please-manifest.json`):** Every merged `feat:`, `fix:` (including `fix(deps):` cascade upgrades), `perf:`, or breaking change on `main` runs `googleapis/release-please-action@v4` to maintain a single `chore(main): release X.Y.Z` PR updating `CHANGELOG.md`, `.release-please-manifest.json`, and `VERSION="${DARKMATTER_VERSION:-X.Y.Z}" # x-release-please-version` in `scripts/build-release.sh`. Merging the release PR creates a draft GitHub Release `vX.Y.Z`, builds and smoke-verifies the `darwin/arm64` tarball (`darkmatter_<ver>_darwin_arm64.tar.gz`), `SHA256SUMS`, and `release-manifest.json` on `macos-15` using exclusively the runtime pins in `scripts/build-release.sh` with SHA-256 verification of upstream `pincher`, `amnion`, and `decapod` downloads, uploads to `DecapodLabs/darkmatter` (`--clobber`), mirrors to `DecapodLabs/darkmatter-releases` when `DARKMATTER_RELEASES_TOKEN` or a scoped App token is configured (emitting a clear `skipped_unconfigured` notice otherwise without affecting the public release), and finally publishes the draft (`--draft=false`) so `.github/workflows/emit-release-cascade.yml` notifies `DecapodLabs/homebrew-tap` only once verified assets are live. Manual recovery builds can also be invoked via `workflow_dispatch` (`version` input) or `refs/tags/v*` tag pushes.
+- **Scheduled cascade reconciliation (`.github/workflows/cascade-upgrade.yml`):** Runs automatically every 2 hours (`cron: '31 */2 * * *'`) in addition to `repository_dispatch` (`upstream-release-published`) and `workflow_dispatch`, ensuring Darkmatter self-heals missed upstream dispatches while preserving the fail-closed Pincher/Decapod diamond invariant (`exit 2` -> `waiting_on_diamond`).
+- **Verified release-only PR validation (`.github/workflows/decapod-validate.yml`):** Automatically classifies genuine `release-please--` / `release-plz-` / `release`-labeled PRs from the immutable `CHANGE_BASE..CHANGE_HEAD` git diff, allowing only strict version/changelog release PRs to validate with `CHANGE_EVENT=push` + `DECAPOD_VALIDATE_SKIP_FINGERPRINT_GATES=1` and skip spec-drift failure while keeping full governance and drift enforcement active for all other PRs. `.decapod/config.toml` binds `.github/workflows/release.yml`, `cascade-upgrade.yml`, and `emit-release-cascade.yml` as reviewed `ci_only = true` sources alongside `.github/workflows/decapod-validate.yml`.
+
 ## Boot-to-Work Daily-Driver Qualification & Shutdown Hygiene (#128)
 
 - **Repeatable local & installed-package qualification:** Operators and release engineers qualify either the built source candidate or an exact installed Apple silicon Homebrew release via `node tests/engineering/daily-driver-qualify.mjs [--bin /opt/homebrew/bin/darkmatter]`. Runs execute exclusively against disposable synthetic Git+Decapod repositories and isolated `HOME`/`XDG_CONFIG_HOME` directories, never touching real repositories or triggering live Stripe payments, and verify bounded `SIGTERM` shutdown with zero surviving child PTY process groups (`PGID`) and zero orphan loopback listening sockets.
@@ -76,15 +82,15 @@ When a comparison looks stale, check the selected repository, commit and tree be
 
 ## Codebase Contract Snapshot
 
-- Operational/deployment/workflow surfaces (3): `.github/workflows/cascade-upgrade.yml`, `.github/workflows/decapod-validate.yml`, `.github/workflows/emit-release-cascade.yml`
+- Operational/deployment/workflow surfaces (4): `.github/workflows/cascade-upgrade.yml`, `.github/workflows/decapod-validate.yml`, `.github/workflows/emit-release-cascade.yml`, `.github/workflows/release.yml`
 <!-- decapod:codebase-contract:end -->
 
 <!-- decapod:codebase-attestation:start -->
 
 ## Codebase Attestation
 
-- Repository signal fingerprint: `ecad7b5fbf5efe2b7f0ed9fc1ae595ec4408ea99c429bda81db369782271b537`
-- Significant implementation surfaces: `.github/` (3 files), `README.md/` (1 files), `cmd/` (6 files), `desktop/` (1 files), `go.mod/` (1 files), `go.sum/` (1 files), `internal/` (309 files), `scripts/` (3 files), `tests/` (2 files), `web/` (94 files)
+- Repository signal fingerprint: `a4a0147b2f40d938edee44097c440b0ba3010927633320f2c8a78c0e8d96b730`
+- Significant implementation surfaces: `.github/` (4 files), `README.md/` (1 files), `cmd/` (6 files), `desktop/` (1 files), `go.mod/` (1 files), `go.sum/` (1 files), `internal/` (309 files), `scripts/` (4 files), `tests/` (2 files), `web/` (94 files)
 - Refreshed from the current codebase by `decapod rpc --op specs.refresh`
 <!-- decapod:codebase-attestation:end -->
 

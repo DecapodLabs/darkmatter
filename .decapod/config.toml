@@ -87,12 +87,17 @@ commands = ["build", "go-test", "ui-test"]
 [[proof.repository_contract.source_coverage]]
 source = ".github/workflows/cascade-upgrade.yml"
 ci_only = true
-reason = "GitHub Actions repository_dispatch/workflow_dispatch dependency cascade receiver requiring GitHub App credentials and PR APIs; script logic and workflow invariants are unit-tested locally via scripts/test_cascade_upgrade_deps.py"
+reason = "GitHub Actions repository_dispatch/schedule/workflow_dispatch dependency cascade receiver requiring GitHub App credentials and PR APIs; script logic and workflow invariants are unit-tested locally via scripts/test_cascade_upgrade_deps.py and scripts/test_release_workflow.py"
 
 [[proof.repository_contract.source_coverage]]
 source = ".github/workflows/emit-release-cascade.yml"
 ci_only = true
 reason = "GitHub Actions release-published cascade emitter requiring GitHub App cross-repo dispatch credentials targeting DecapodLabs/homebrew-tap"
+
+[[proof.repository_contract.source_coverage]]
+source = ".github/workflows/release.yml"
+ci_only = true
+reason = "GitHub Actions release-please PR/tag cutter and macos-15 darwin/arm64 binary packaging/publishing workflow requiring macOS runner, upstream GitHub Release downloads, and release/mirror tokens; manifest/config schema, script compatibility, and workflow invariants are unit-tested locally via scripts/test_release_workflow.py"
 
 [proof.repository_contract.executions.build]
 directory = "."

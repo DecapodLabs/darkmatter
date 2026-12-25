@@ -1,5 +1,11 @@
 # Intent
 
+## Automated Release Cuts, Scheduled Cascade Reconciliation & Verified Release-Only PR Validation
+
+- **Automated `release-please` release cuts & darwin/arm64 packaging (`release-please-config.json`, `.release-please-manifest.json`, `.github/workflows/release.yml`, `scripts/build-release.sh`):** Closes Darkmatter's Tier 3 release loop without manual version editing or duplicate version pins in YAML. Anchors `.release-please-manifest.json` at `5.3.0` (matching latest published `v5.3.0` on `DecapodLabs/darkmatter` and `DecapodLabs/darkmatter-releases`), configures `release-please-config.json` (`release-type: "simple"`, `changelog-path: "CHANGELOG.md"`, `include-v-in-tag: true`, `draft: true`, generic `extra-files` updater targeting `scripts/build-release.sh`), and aligns `scripts/build-release.sh` (`VERSION="${DARKMATTER_VERSION:-5.3.0}" # x-release-please-version`) so both `release-please` and `scripts/cascade-upgrade-deps.py` read and update the same version line safely.
+- **Asset-complete atomic publication & cascade chaining (`.github/workflows/release.yml`, `.github/workflows/emit-release-cascade.yml`):** On merged release PRs, `v*` tag pushes, or explicit `workflow_dispatch` builds, `release.yml` runs on `macos-15`, reads pinned upstream runtime versions and 40-character commit SHAs exclusively from `scripts/build-release.sh`, downloads and SHA-256 verifies `pincher`, `amnion`, and `decapod` darwin/arm64 artifacts, packages `darkmatter_<ver>_darwin_arm64.tar.gz`, `SHA256SUMS`, and `release-manifest.json`, smoke-verifies `./darkmatter --version`, `./darkmatter components --json`, and Homebrew parity (`--verify-archive`), uploads to the draft `DecapodLabs/darkmatter` GitHub Release, mirrors to `DecapodLabs/darkmatter-releases` when configured (logging a clear notice without corrupting the public release if unconfigured), and only then publishes the draft release (`--draft=false`) so `.github/workflows/emit-release-cascade.yml` notifies `DecapodLabs/homebrew-tap` after every verified asset is live.
+- **Self-healing scheduled cascade reconciliation & fail-closed release-only PR validation (`.github/workflows/cascade-upgrade.yml`, `.github/workflows/decapod-validate.yml`):** Adds `schedule` (`cron: '31 */2 * * *'`) and `fix(deps):` commit/PR titles to `cascade-upgrade.yml` so missed cross-repo dispatches heal automatically and merged pin upgrades trigger `release-please` patch PRs. Extends `decapod-validate.yml` with an immutable `CHANGE_BASE..CHANGE_HEAD` diff classifier that admits `release_only=true` strictly when a PR carries a `release-please--` / `release-plz-` branch prefix (or `release` label) and touches only `{CHANGELOG.md, .release-please-manifest.json, scripts/build-release.sh}` (with `scripts/build-release.sh` changing only the `DARKMATTER_VERSION` line), letting automated release PRs pass CI without weakening governance on normal PRs.
+
 ## Boot-to-Work Daily-Driver Qualification & Cross-Harness Observation Parity (#128, #130, #112, #98)
 
 - **Repeatable boot-to-work daily-driver qualification (`tests/engineering/daily-driver-qualify.mjs`, `tests/engineering/daily-driver-qualify.test.mjs`, `cmd/darkmatter/daily_driver_qual_128_test.go`, `web/darkmatter-ui.test.mjs`):** Qualifies the complete end-to-end daily-driver lifecycle on Apple silicon macOS and CI against both the exact installed native Homebrew package and freshly built source candidates without modifying real repositories or triggering live payments:
@@ -214,16 +220,16 @@ Transitions `web/darkmatter-ui.test.mjs` to admit the unified `Enable Darkmatter
 
 ## Codebase Contract Snapshot
 
-- Tracked significant codebase files: 421 across `.github/` (3), `README.md/` (1), `cmd/` (6), `desktop/` (1), `go.mod/` (1), `go.sum/` (1), `internal/` (309), `scripts/` (3), `tests/` (2), `web/` (94)
-- Core modules: 0 | Workflows: 3 | Integration targets: 0
+- Tracked significant codebase files: 423 across `.github/` (4), `README.md/` (1), `cmd/` (6), `desktop/` (1), `go.mod/` (1), `go.sum/` (1), `internal/` (309), `scripts/` (4), `tests/` (2), `web/` (94)
+- Core modules: 0 | Workflows: 4 | Integration targets: 0
 <!-- decapod:codebase-contract:end -->
 
 <!-- decapod:codebase-attestation:start -->
 
 ## Codebase Attestation
 
-- Repository signal fingerprint: `ecad7b5fbf5efe2b7f0ed9fc1ae595ec4408ea99c429bda81db369782271b537`
-- Significant implementation surfaces: `.github/` (3 files), `README.md/` (1 files), `cmd/` (6 files), `desktop/` (1 files), `go.mod/` (1 files), `go.sum/` (1 files), `internal/` (309 files), `scripts/` (3 files), `tests/` (2 files), `web/` (94 files)
+- Repository signal fingerprint: `a4a0147b2f40d938edee44097c440b0ba3010927633320f2c8a78c0e8d96b730`
+- Significant implementation surfaces: `.github/` (4 files), `README.md/` (1 files), `cmd/` (6 files), `desktop/` (1 files), `go.mod/` (1 files), `go.sum/` (1 files), `internal/` (309 files), `scripts/` (4 files), `tests/` (2 files), `web/` (94 files)
 - Refreshed from the current codebase by `decapod rpc --op specs.refresh`
 <!-- decapod:codebase-attestation:end -->
 

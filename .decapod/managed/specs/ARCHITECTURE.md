@@ -1,5 +1,20 @@
 # Architecture
 
+## Automated Release-Please Pipeline, Scheduled Cascade & Verified Release-Only PR Classifier
+
+- **Single-source-of-truth version & pin synchronization (`release-please-config.json`, `.release-please-manifest.json`, `scripts/build-release.sh`, `scripts/cascade-upgrade-deps.py`):**
+  - `.release-please-manifest.json` pins `{ ".": "5.3.0" }`, matching `VERSION="${DARKMATTER_VERSION:-5.3.0}" # x-release-please-version` in `scripts/build-release.sh`.
+  - `release-please-config.json` uses `"release-type": "simple"` (which creates `CHANGELOG.md` without creating `version.txt`), `"include-v-in-tag": true`, `"draft": true`, and `extra-files: [{ "type": "generic", "path": "scripts/build-release.sh" }]`.
+  - `_build_line_pattern` in `scripts/cascade-upgrade-deps.py` preserves optional trailing inline comments (`(?:[ \t]+#[^\n]*)?$`) so automated cascade pin updates keep `# x-release-please-version` intact and `release-please` bumps remain readable by `read_build_release_pins`.
+- **Two-stage release workflow with draft-then-publish race prevention (`.github/workflows/release.yml`):**
+  - `release-please` job (`ubuntu-latest`, concurrency `release-please-main`) runs on `push` to `main` (and `workflow_dispatch` with empty `version`), resolving credentials in priority order (`CASCADE_APP_*` -> `GH_APP_*` -> `github.token`) and invoking `googleapis/release-please-action@v4` to maintain `chore(main): release X.Y.Z` PRs and create draft release `vX.Y.Z` upon merge.
+  - `build-and-publish` job (`macos-15`, concurrency `release-build-<tag|version|ref>`) runs on `needs.release-please.outputs.release_created == 'true'`, `refs/tags/v*` tag pushes, or explicit `workflow_dispatch` `inputs.version`. On tag pushes, an idempotency probe skips duplicate rebuilds if `vX.Y.Z` is already published with all three required assets (`darkmatter_<ver>_darwin_arm64.tar.gz`, `SHA256SUMS`, `release-manifest.json`).
+  - Extracts all 8 runtime pins (`PINCHER_VERSION`, `PINCHER_COMMIT`, `PINCHER_EMBEDDED_DECAPOD_VERSION`, `AMNION_VERSION`, `AMNION_COMMIT`, `DECAPOD_VERSION`, `DECAPOD_COMMIT`, `MEMORIA_VERSION`) directly from `scripts/build-release.sh` with strict semver and 40-hex SHA checks, downloads and SHA-256 verifies darwin/arm64 upstream releases, runs `./scripts/build-release.sh --os darwin --arch arm64`, smoke-tests the extracted `darkmatter` binary (`--version`, `components --json` asserting `bundled == true` and all 3 verified component versions, plus `--verify-archive`), uploads assets to `DecapodLabs/darkmatter` (`--clobber`), mirrors to `DecapodLabs/darkmatter-releases` when `DARKMATTER_RELEASES_TOKEN` or a `darkmatter-releases`-scoped App token is present (`continue-on-error: true` on mirror token minting, clean `skipped_unconfigured` summary otherwise), and finally publishes the draft release (`gh release edit --draft=false --latest`) so `emit-release-cascade.yml` triggers strictly after verified assets are attached.
+- **Scheduled cascade healing & immutable-diff release-only gate (`.github/workflows/cascade-upgrade.yml`, `.github/workflows/decapod-validate.yml`, `.decapod/config.toml`):**
+  - `cascade-upgrade.yml` adds `schedule: [cron: '31 */2 * * *']` alongside `repository_dispatch` and `workflow_dispatch`, and emits `fix(deps):` commit and PR titles so merged dependency cascades trigger `release-please` patch releases automatically.
+  - `decapod-validate.yml` runs a Python 3 `Classify verified release-only PR` step over `git diff --raw --no-renames -z "${CHANGE_BASE}..${CHANGE_HEAD}"` and `--unified=0` on `scripts/build-release.sh`, setting `release_only=true` only for `pull_request` events with `release-please--` / `release-plz-` branch prefix (or `release` label) whose immutable diff strictly modifies allowlisted paths (`CHANGELOG.md`, `.release-please-manifest.json`, and exclusively the single `DARKMATTER_VERSION` line in `scripts/build-release.sh` with zero mode changes or deletions). Only verified `release_only=true` PRs pass `CHANGE_EVENT=push` and `DECAPOD_VALIDATE_SKIP_FINGERPRINT_GATES=1` and skip the post-validate spec-drift exit check.
+  - `.decapod/config.toml` registers `.github/workflows/release.yml` as reviewed `ci_only = true` alongside `cascade-upgrade.yml` and `emit-release-cascade.yml` with updated `reviewed_sources_digest` and `reviewed_commands_digest`.
+
 ## Boot-to-Work Daily-Driver Qualification & Snake-Case Cross-Harness Decoding (#128, #130)
 
 - **Canonical snake_case + legacy PascalCase Pincher observation decoding (`internal/server/cross_harness_handlers.go`):** `CrossHarnessRawSession` and `CrossHarnessRawSpan` now declare canonical `json:"snake_case,omitempty"` tags and deterministic two-pass `UnmarshalJSON` decoders so `readPincherObservationsReadOnly` faithfully preserves multi-word snake_case keys (`session_id`, `adapter_id`, `repo_id`, `task_id`, `observed_revision`, `cost_basis`, `raw_conversation`, `hidden_reasoning`, `span_id`, `parent_span_id`, `duration_ms`, `input_tokens`, `cost_usd`, `proof_ref`, `raw_prompt`) emitted by Pincher host adapters while keeping legacy PascalCase payloads 100% backwards-compatible.
@@ -287,8 +302,8 @@ A single `sharedAccessCoordinator` instance feeds the persistent Observer banner
 
 ## Codebase Attestation
 
-- Repository signal fingerprint: `ecad7b5fbf5efe2b7f0ed9fc1ae595ec4408ea99c429bda81db369782271b537`
-- Significant implementation surfaces: `.github/` (3 files), `README.md/` (1 files), `cmd/` (6 files), `desktop/` (1 files), `go.mod/` (1 files), `go.sum/` (1 files), `internal/` (309 files), `scripts/` (3 files), `tests/` (2 files), `web/` (94 files)
+- Repository signal fingerprint: `a4a0147b2f40d938edee44097c440b0ba3010927633320f2c8a78c0e8d96b730`
+- Significant implementation surfaces: `.github/` (4 files), `README.md/` (1 files), `cmd/` (6 files), `desktop/` (1 files), `go.mod/` (1 files), `go.sum/` (1 files), `internal/` (309 files), `scripts/` (4 files), `tests/` (2 files), `web/` (94 files)
 - Refreshed from the current codebase by `decapod rpc --op specs.refresh`
 <!-- decapod:codebase-attestation:end -->
 

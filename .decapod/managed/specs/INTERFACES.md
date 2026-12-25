@@ -1,5 +1,18 @@
 # Interfaces
 
+## Automated Release-Please, Release Build/Publish & Release-Only PR Contracts
+
+- **Release-please configuration (`release-please-config.json`, `.release-please-manifest.json`):**
+  - `.release-please-manifest.json`: `{ ".": "5.3.0" }`.
+  - `release-please-config.json`: `release-type: "simple"`, `changelog-path: "CHANGELOG.md"`, `include-v-in-tag: true`, `include-component-in-tag: false`, `draft: true`, conventional changelog sections (`feat`, `fix`, `perf`, `revert`, `deps`), and `packages["."].extra-files` containing `{ "type": "generic", "path": "scripts/build-release.sh" }`.
+- **Dual-compatible version pin (`scripts/build-release.sh`, `scripts/cascade-upgrade-deps.py`):**
+  - `scripts/build-release.sh` declares `VERSION="${DARKMATTER_VERSION:-5.3.0}" # x-release-please-version`, updated in-place by both `release-please` generic updater and `cascade-upgrade-deps.py` (`_build_line_pattern` preserves optional trailing `# ...` comments).
+- **Release & cascade workflow interfaces (`.github/workflows/release.yml`, `.github/workflows/cascade-upgrade.yml`, `.github/workflows/decapod-validate.yml`):**
+  - `.github/workflows/release.yml`: triggers on `push` (`branches: [main]`, `tags: ['v*']`) and `workflow_dispatch` (`inputs.version: string`). Exposes `release-please` outputs (`release_created`, `tag_name`, `version`) into `build-and-publish` (`macos-15`), emitting and uploading `darkmatter_<ver>_darwin_arm64.tar.gz`, `SHA256SUMS`, and `release-manifest.json` to `DecapodLabs/darkmatter`, optionally mirroring to `DecapodLabs/darkmatter-releases` via `DARKMATTER_RELEASES_TOKEN` or App token, and publishing draft releases (`--draft=false`) to chain into `.github/workflows/emit-release-cascade.yml`.
+  - `.github/workflows/cascade-upgrade.yml`: adds `schedule` (`cron: '31 */2 * * *'`) and uses `fix(deps): cascade ...` commit/PR titles to trigger `release-please` patch bumps on merge.
+  - `.github/workflows/decapod-validate.yml`: adds step `id: release_pr` emitting `release_only=true|false` from immutable `CHANGE_BASE..CHANGE_HEAD` git diff verification; sets `CHANGE_EVENT=push`, `DECAPOD_VALIDATE_SKIP_FINGERPRINT_GATES=1`, and skips spec-drift check exclusively when `steps.release_pr.outputs.release_only == 'true'`.
+- **Automated contract & negative-control suite (`scripts/test_release_workflow.py`):** Runnable via `python3 -m unittest discover -s scripts -p 'test_*.py' -v`, verifying manifest/config schema, dual `release-please` + `cascade-upgrade-deps.py` round-trip edits, zero hardcoded pins in `release.yml`, draft->upload->mirror->publish ordering, YAML validity & `run:` injection safety across all four workflows, and live temporary-Git-repo execution of `decapod-validate.yml`'s `release_only` classifier across positive release PRs and spoof/injection/extra-file/deletion negative controls.
+
 ## Boot-to-Work Daily-Driver Qualification & Snake-Case Observation Contracts (#128, #130)
 
 - **Pincher observation JSON decoding (`internal/server/cross_harness_handlers.go`):** `CrossHarnessRawSession` and `CrossHarnessRawSpan` expose canonical `json:"snake_case,omitempty"` field tags and `UnmarshalJSON` methods accepting both canonical `snake_case` and legacy `PascalCase` JSON keys in `.decapod/data/pincher-observations.json`, ensuring `session_id`, `task_id`, `observed_revision`, `cost_basis`, `raw_conversation`, `hidden_reasoning`, `span_id`, `parent_span_id`, `duration_ms`, `input_tokens`, `cost_usd`, `proof_ref`, and `raw_prompt` are decoded and scrubbed deterministically.
@@ -29,7 +42,7 @@
   - JSON fields: `schema_version`, `checked_at`, `build_script` (repo-relative when inside repo root), `status`, `applied`, `specs_updated`, `previous_version`, `next_version`, `previous_pins`, `next_pins`, `changes`, `diamond_invariant`, `upstream`, `blockers`.
 - **Current pinned bundled runtime defaults (managed by `scripts/build-release.sh` & `--update-specs`):**
 <!-- darkmatter-runtime-pins:start -->
-- **Default Darkmatter release version (`DARKMATTER_VERSION`):** `5.2.0`
+- **Default Darkmatter release version (`DARKMATTER_VERSION`):** `5.3.0`
 - **Decapod (`DECAPOD_VERSION` / `DECAPOD_COMMIT`):** `0.201.2` (`f08c404346e0c3ca112fd5fff91ae60675886337`)
 - **Pincher (`PINCHER_VERSION` / `PINCHER_COMMIT` / `PINCHER_EMBEDDED_DECAPOD_VERSION`):** `0.5.0` (`f3ca0e3479a1492189364f5e26f2d8d30a8e23b0`, embedded Decapod `0.185.0`)
 - **Amnion (`AMNION_VERSION` / `AMNION_COMMIT`):** `0.4.1` (`31fe12adf4152125f826808122aa54b341bc3aa4`)
@@ -326,8 +339,8 @@ Inspection frames in `web/morphogenesis/workspace_substrate.js` belong to a repo
 
 ## Codebase Attestation
 
-- Repository signal fingerprint: `ecad7b5fbf5efe2b7f0ed9fc1ae595ec4408ea99c429bda81db369782271b537`
-- Significant implementation surfaces: `.github/` (3 files), `README.md/` (1 files), `cmd/` (6 files), `desktop/` (1 files), `go.mod/` (1 files), `go.sum/` (1 files), `internal/` (309 files), `scripts/` (3 files), `tests/` (2 files), `web/` (94 files)
+- Repository signal fingerprint: `a4a0147b2f40d938edee44097c440b0ba3010927633320f2c8a78c0e8d96b730`
+- Significant implementation surfaces: `.github/` (4 files), `README.md/` (1 files), `cmd/` (6 files), `desktop/` (1 files), `go.mod/` (1 files), `go.sum/` (1 files), `internal/` (309 files), `scripts/` (4 files), `tests/` (2 files), `web/` (94 files)
 - Refreshed from the current codebase by `decapod rpc --op specs.refresh`
 <!-- decapod:codebase-attestation:end -->
 
