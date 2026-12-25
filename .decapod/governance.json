@@ -1,7 +1,7 @@
 {
   "schema_version": "1.0.0",
   "baseline": {
-    "accepted_commit": "fe718102d46b133e8e588b8010b60eb5cfb538fe",
+    "accepted_commit": "f64ca54da51caf0e2646ae8e008147bc4bc14ace",
     "unresolved": {
       "claim:claim-47-replay": {
         "falsifier": "Fails if any unit/DOM/keyboard test in web/morphogenesis/workspace_trajectory_replay_47.test.mjs, web/morphogenesis/shared_release_conformance.test.mjs, or web/darkmatter-ui.test.mjs fails.",
@@ -74,57 +74,38 @@
     }
   },
   "change": {
-    "id": "change_01MAN5R3K1S3586PC8T7F14116",
-    "base_commit": "fe718102d46b133e8e588b8010b60eb5cfb538fe",
+    "id": "change_01MAN7W16DT8FN24N8RB22HZ69",
+    "base_commit": "f64ca54da51caf0e2646ae8e008147bc4bc14ace",
     "target_base": "origin/main"
   },
   "claims": {
-    "pro-funnel-auth-unification": {
-      "statement": "Verified desktop GitHub cloudaccount sessions bridge authoritative account entitlement, organizations, reservations, enrolled repositories, billing portal URLs, and fail-closed init-backend activation across /api/v1/cloud/status, /api/v1/cloud/billing, and /api/v1/cloud/init-backend while preserving --air-gap and --read-only guarantees and rejecting unentitled accounts with 403 entitlement_unverified.",
-      "falsifier": "Fails if any Go test in internal/cloudaccount or internal/server fails on verified cloudaccount status/billing/init-backend flow, unentitled 403 fail-closed control, read-only 403 denial, or air-gap 403 denial.",
-      "status": "supported",
+    "amnion-pincher-routing-nim-errors-and-freshness": {
+      "statement": "Bridge reports pincher Installed=true whenever bundled verified Pincher is available via BundleManager or PATH; DefaultAvailableHarnesses uses live NVIDIA NIM models and normalizes retired dead NIM model overrides to latest or live configured provider model; forwardEnvelopeToPincher extracts concise redacted Pincher error reasons and persists stashed session transitions to SQLite on both 401/403 and >=400 responses; and runtime freshness/release packaging fail closed on Pincher embedded_decapod skew (opt-in --allow-embedded-decapod-skew), track MEMORIA_VERSION / components.decapod.embedded_memoria, and verify latest GitHub releases via --check-upstream-latest.",
+      "falsifier": "Fails if any unit test in internal/amnionbridge, internal/bundle, cmd/darkmatter, scripts/check-runtime-freshness.sh contract tests, TestReleaseScriptHomebrewParityContract112, or decapod validate fails.",
+      "status": "open",
       "proof_refs": [
-        "go test -p=1 -count=1 ./...",
-        "internal/cloudaccount/account_test.go::TestAccountEntitlementBillingPortalAndFallback",
-        "internal/server/cloud_connect_test.go::TestCloudAccountSessionBridgesStatusBillingAndInitBackend"
-      ]
-    },
-    "pro-funnel-jargon-and-docs": {
-      "statement": "Legacy /signup/ fallbacks and customer-facing operational jargon (DPoP device custody, AAL2 verification, Decapod Cloud) are replaced with canonical Darkmatter Pro checkout URLs and plain enterprise copy across server endpoints, UI, and documentation (docs/teams-and-darkmatter-pro.md, docs/first-investigation.md) without weakening strict URL allowlisting or XSS checks.",
-      "falsifier": "Fails if any Go/JS security test fails, if /signup/ fallbacks remain in cloud_connect.go, or if docs omit published pricing (/mo / /yr Contributor, /mo / .80/yr Observer, zsh Free Local, zsh per agent) or procurement/pricing links.",
-      "status": "supported",
-      "proof_refs": [
-        "docs/first-investigation.md",
-        "docs/teams-and-darkmatter-pro.md",
-        "internal/server/cloud_connect_test.go::TestCloudLoginAndBillingPreserveStrictURLAllowlisting",
-        "internal/server/security_hardening_test.go::TestSecuritySuite_MaliciousPromptHTMLInjectionAndCloudConnectorRedaction"
-      ]
-    },
-    "pro-funnel-purchase-first-settings": {
-      "statement": "Settings -> Darkmatter Pro & Billing allows purchase-first checkout without a repository slug (emitting intent=onboard&purchase_contract=darkmatter_pro&seats=<N>&observers=<M>&billing=<month|year>&source=desktop and optional &repo=<slug>), displays a live transparent USD estimate with 8% annual savings and pricing/procurement links, preserves input focus across keystrokes without rebuilding the settings modal, and suppresses promotional discovery pills and cards when promotionalSuppressed or priorPurchaser is active.",
-      "falsifier": "Fails if any JS test in web/darkmatter-ui.test.mjs or web/morphogenesis/*.test.mjs fails on purchase-first checkout URL, invalid slug/seat rejection, live USD estimate math, keystroke focus preservation, promotional suppression, or shared-frontend confidentiality audit.",
-      "status": "supported",
-      "proof_refs": [
-        "node --test web/darkmatter-ui.test.mjs",
-        "node --test web/morphogenesis/*.test.mjs",
-        "web/morphogenesis/workspace_pro_funnel.test.mjs"
+        "internal/amnionbridge/routing_test.go",
+        "internal/bundle/bundle_test.go",
+        "internal/bundle/release_parity_test.go",
+        "scripts/check-runtime-freshness.sh"
       ]
     }
   },
   "checkpoints": [
     {
-      "id": "pro-funnel-desktop-implementation",
-      "summary": "Unify desktop GitHub cloudaccount entitlement/billing/init-backend, add purchase-first focus-preserving live USD Settings Pro planner with promo suppression, scrub /signup/ fallbacks and jargon, refresh docs and living specs.",
-      "input_digest": "sha256:240836c0784769433841c0711d54b29502ccd1d5ffdcab2033a32eef8ad86f19"
-    },
-    {
-      "id": "pro-funnel-spec-reviews",
-      "summary": "Bind current-content living spec reviews for publication readiness.",
-      "input_digest": "sha256:4630a5593cd51729eb03ecbefb017b189a7ff29db39130f4472b3bce4b444864"
+      "id": "chk-amnion-pincher-freshness-1",
+      "summary": "Fix bundled Pincher installed detection, live NVIDIA NIM models + retired override normalization, redacted Pincher HTTP error SQLite persistence, and always-latest runtime freshness + embedded Memoria metadata.",
+      "input_digest": "sha256:e460f716915e63212a9589eb0d82a96c1ca627e837af908878475a999c0cacc3",
+      "proof_refs": [
+        "cmd/darkmatter/main_test.go",
+        "internal/amnionbridge/routing_test.go",
+        "internal/bundle/bundle_test.go",
+        "internal/bundle/release_parity_test.go"
+      ]
     }
   ],
   "intents": {
-    "intent:change_01MAN5R3K1S3586PC8T7F14116": {
+    "intent:change_01MAN7W16DT8FN24N8RB22HZ69": {
       "acceptance_criteria": [],
       "assumptions": [],
       "boundaries": [
@@ -134,14 +115,14 @@
         "root"
       ],
       "created_sequence": 1,
-      "id": "intent:change_01MAN5R3K1S3586PC8T7F14116",
+      "id": "intent:change_01MAN7W16DT8FN24N8RB22HZ69",
       "instruction_origin": {
         "source_ref": "caller:unverified"
       },
       "out_of_scope": [],
       "proof_requirements": [],
-      "raw_intent": "Optimize Darkmatter Pro commercial funnel in desktop client for purchase-first checkout, auth unification, and zero-jargon UX",
-      "refined_intent": "Optimize Darkmatter Pro commercial funnel in desktop client for purchase-first checkout, auth unification, and zero-jargon UX",
+      "raw_intent": "Fix Amnion Pincher routing, NIM models, error persistence, and always-latest runtime freshness\n\nFix bundled Pincher installed detection, update dead NIM model IDs with legacy override fallback, extract/persist Pincher HTTP error reasons, and harden runtime freshness scripts + embedded Memoria bundle metadata.",
+      "refined_intent": "Fix Amnion Pincher routing, NIM models, error persistence, and always-latest runtime freshness\n\nFix bundled Pincher installed detection, update dead NIM model IDs with legacy override fallback, extract/persist Pincher HTTP error reasons, and harden runtime freshness scripts + embedded Memoria bundle metadata.",
       "status": "refined",
       "updated_sequence": 3
     }
@@ -150,105 +131,110 @@
     "plan": {
       "constraints": {
         "file_touch_budget": null,
-        "forbidden_paths": []
+        "forbidden_paths": [
+          "web/morphogenesis/workspace_shell.js",
+          "web/morphogenesis/workspace.css"
+        ]
       },
       "deferred_questions": [],
       "human_questions": [],
-      "intent": "Optimize Darkmatter Pro commercial funnel in desktop client for purchase-first checkout, auth unification, and zero-jargon UX",
+      "intent": "Fix four empirically verified Amnion + Pincher + Always-Latest-Runtime bugs in Darkmatter without touching web/morphogenesis/workspace*.{js,css}: (1) report pincher Installed=true whenever bundled verified Pincher is available via BundleManager or PATH; (2) replace retired dead NVIDIA NIM model IDs with live active models and normalize saved/explicit retired model overrides cleanly to latest or live configured provider model; (3) extract concise redacted error reasons from Pincher HTTP >=400 responses and persist stashed session state to SQLite on both 401/403 and >=400 paths; (4) harden scripts/check-runtime-freshness.sh, scripts/build-release.sh, internal/bundle, and cmd/darkmatter for fail-closed embedded Decapod parity (--allow-embedded-decapod-skew opt-in), strict MEMORIA_VERSION / embedded_memoria tracking through Decapod, and --check-upstream-latest verification against GitHub Releases.",
       "phases": [],
       "proof_hooks": [
-        "decapod validate"
+        "decapod validate",
+        "go test -p=1 -count=1 ./internal/amnionbridge/... ./internal/bundle/... ./cmd/darkmatter/...",
+        "scripts/check-runtime-freshness.sh"
       ],
       "schema_version": "1.1.0",
       "spec_reviews": [
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/ARCHITECTURE.md",
-          "reason": "Documented cloudaccount entitlement/billing bridge in internal/cloudaccount and internal/server/cloud_connect.go plus in-place syncProPlannerLiveUI in web/morphogenesis/workspace_shell.js.",
-          "reviewed_code_fingerprint": "66b88fa59094e7e1b866003c6eddc2d65d3748570fedca63deae3ce9acd84340",
-          "reviewed_diff_fingerprint": "67b22f177ed10314da5d8d7f0a4a8b23b56ccf1a0c7afc25fc8d9e1415f7c564",
-          "spec_material_hash": "3ef71ee99847d2d723e61a40e84084be8b0b92c5a808515aa3d8ac8d88ae19b0"
+          "reason": "Documented routing.go/todos.go/bundle.go/main.go and check-runtime-freshness.sh/build-release.sh implementation details.",
+          "reviewed_code_fingerprint": "ffc836846b4cfe62394ea2b450c8b4f9e9a7f87b5c693942067af36d220796d7",
+          "reviewed_diff_fingerprint": "ea7e759fcb31bf10881bcd6612f5446b4f2c81fc504e31f9c16baad3839ac8eb",
+          "spec_material_hash": "330e87b4cb89b6f1e94ca3a44e876e2658913043179c094b76241b4b49d1110c"
         },
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/INTERFACES.md",
-          "reason": "Documented purchase_contract=darkmatter_pro URL contract, calculateDarkmatterProEstimate, shouldShowLocalProDiscovery promo suppression flags, and bridged /api/v1/cloud/* HTTP/Go interfaces.",
-          "reviewed_code_fingerprint": "66b88fa59094e7e1b866003c6eddc2d65d3748570fedca63deae3ce9acd84340",
-          "reviewed_diff_fingerprint": "67b22f177ed10314da5d8d7f0a4a8b23b56ccf1a0c7afc25fc8d9e1415f7c564",
-          "spec_material_hash": "f186a0ba29365542944a269ec10a794480416ea6caccf163d572058705d66d65"
+          "reason": "Documented updated /api/amnion/v1/{routing,dispatch} contracts, bundle embedded_memoria metadata, and check-runtime-freshness.sh/build-release.sh flags and schema fields.",
+          "reviewed_code_fingerprint": "ffc836846b4cfe62394ea2b450c8b4f9e9a7f87b5c693942067af36d220796d7",
+          "reviewed_diff_fingerprint": "ea7e759fcb31bf10881bcd6612f5446b4f2c81fc504e31f9c16baad3839ac8eb",
+          "spec_material_hash": "011243af91bf265f7174d05f87cd886ccdfe9bc772251c0eeecef12157d85c10"
         },
         {
           "disposition": "unchanged_with_reason",
           "path": ".decapod/managed/specs/OPERATIONS.md",
-          "reason": "No runtime operations, deployment, or release packaging changes outside desktop Pro funnel and auth unification.",
-          "reviewed_code_fingerprint": "66b88fa59094e7e1b866003c6eddc2d65d3748570fedca63deae3ce9acd84340",
-          "reviewed_diff_fingerprint": "67b22f177ed10314da5d8d7f0a4a8b23b56ccf1a0c7afc25fc8d9e1415f7c564",
+          "reason": "Local loopback serving and release packaging workflows preserve existing operational boundaries while tightening runtime freshness gates.",
+          "reviewed_code_fingerprint": "ffc836846b4cfe62394ea2b450c8b4f9e9a7f87b5c693942067af36d220796d7",
+          "reviewed_diff_fingerprint": "ea7e759fcb31bf10881bcd6612f5446b4f2c81fc504e31f9c16baad3839ac8eb",
           "spec_material_hash": "6f89d684a8d3b192c65c7376a33952dc5dd98ccbfd697699187007c2483e0203"
         },
         {
-          "disposition": "updated",
+          "disposition": "unchanged_with_reason",
           "path": ".decapod/managed/specs/SECURITY.md",
-          "reason": "Documented fail-closed entitlement verification, --read-only init-backend denial, --air-gap zero-egress guarantee, pinned API failover origin validation, and strict portal URL allowlisting.",
-          "reviewed_code_fingerprint": "66b88fa59094e7e1b866003c6eddc2d65d3748570fedca63deae3ce9acd84340",
-          "reviewed_diff_fingerprint": "67b22f177ed10314da5d8d7f0a4a8b23b56ccf1a0c7afc25fc8d9e1415f7c564",
+          "reason": "Redacted Pincher error summaries strengthen secret scrubbing using existing redaction boundaries without changing authorization, loopback, or zero-secret policy.",
+          "reviewed_code_fingerprint": "ffc836846b4cfe62394ea2b450c8b4f9e9a7f87b5c693942067af36d220796d7",
+          "reviewed_diff_fingerprint": "ea7e759fcb31bf10881bcd6612f5446b4f2c81fc504e31f9c16baad3839ac8eb",
           "spec_material_hash": "63a18b668321eb3c0c06650b8f789ccb243ba4854201116d8bc2521b84badffe"
         }
       ],
       "state": "APPROVED",
       "stop_conditions": [],
-      "title": "Optimize Darkmatter Pro commercial funnel in desktop client for purchase-first checkout, auth unification, and zero-jargon UX",
+      "title": "Fix Amnion Pincher routing, NIM models, error persistence, and always-latest runtime freshness",
       "todo_ids": [
-        "cicd_01man5q16jwsx27w"
+        "bugs_01man7tvhqjs51g2"
       ],
       "unknowns": [],
       "unresolved_contradictions": [],
-      "updated_at": "1798155872Z"
+      "updated_at": "1798157382Z"
     },
     "trajectory": {
       "active_boundaries": [
         "Current claimed task and isolated work branch"
       ],
-      "artifact_hash": "sha256:2758a5aa4a7b27853785c85850fdae68c09c51bb10211616b72ab57a07560b34",
+      "artifact_hash": "sha256:13e19a7f781de152f5b039337ef214a13fdb6601971aabccebd58cd4a0d97df6",
       "checks": [
         {
-          "name": "darkmatter-ui-test",
+          "name": "runtime-freshness-skew-fail-closed",
           "status": "passed"
         },
         {
-          "name": "go-test",
+          "name": "runtime-freshness-upstream-latest",
           "status": "passed"
         },
         {
-          "name": "morphogenesis-ui-test",
+          "name": "targeted-go-tests",
           "status": "passed"
         }
       ],
-      "current_phase": "intent",
+      "current_phase": "verification",
       "custody": {
         "events": [
           {
             "event_id": "event:2",
-            "intent_id": "intent:change_01MAN5R3K1S3586PC8T7F14116",
+            "intent_id": "intent:change_01MAN7W16DT8FN24N8RB22HZ69",
             "kind": "created",
             "sequence": 2
           },
           {
             "event_id": "event:3",
-            "intent_id": "intent:change_01MAN5R3K1S3586PC8T7F14116",
+            "intent_id": "intent:change_01MAN7W16DT8FN24N8RB22HZ69",
             "kind": "refined",
             "sequence": 3
           },
           {
-            "detail": "trajectory:branch_01MAN5R3QJJ4V46YTJT1WWQS85",
+            "detail": "trajectory:branch_01MAN7W1AGMZ5TNQ3FC8BGEZ5P",
             "event_id": "event:4",
-            "intent_id": "intent:change_01MAN5R3K1S3586PC8T7F14116",
+            "intent_id": "intent:change_01MAN7W16DT8FN24N8RB22HZ69",
             "kind": "trajectory_step_recorded",
             "sequence": 4
           },
           {
-            "detail": "trajectory:branch_01MAN5R3QJJ4V46YTJT1WWQS85",
+            "detail": "trajectory:branch_01MAN7W1AGMZ5TNQ3FC8BGEZ5P",
             "event_id": "event:5",
-            "intent_id": "intent:change_01MAN5R3K1S3586PC8T7F14116",
+            "intent_id": "intent:change_01MAN7W16DT8FN24N8RB22HZ69",
             "kind": "trajectory_step_recorded",
             "sequence": 5
           }
@@ -257,25 +243,27 @@
         "next_sequence": 5,
         "schema_version": "1.1.0",
         "trajectories": {
-          "branch_01MAN5R3QJJ4V46YTJT1WWQS85": {
+          "branch_01MAN7W1AGMZ5TNQ3FC8BGEZ5P": {
             "evidence_only": true,
-            "id": "branch_01MAN5R3QJJ4V46YTJT1WWQS85",
-            "intent_id": "intent:change_01MAN5R3K1S3586PC8T7F14116",
+            "id": "branch_01MAN7W1AGMZ5TNQ3FC8BGEZ5P",
+            "intent_id": "intent:change_01MAN7W16DT8FN24N8RB22HZ69",
             "steps": [
               {
-                "action": "trajectory.record",
+                "action": "implementation",
                 "custody_event_id": "event:4",
                 "observations": [
-                  "internal/server/cloud_connect.go",
-                  "internal/server/cloud_account_handlers.go",
-                  "internal/cloudaccount/account.go",
-                  "internal/server/server.go",
+                  "internal/amnionbridge/routing.go",
+                  "internal/amnionbridge/routing_test.go",
+                  "internal/amnionbridge/bridge.go",
+                  "internal/amnionbridge/session_store.go",
+                  "internal/amnionbridge/todos.go",
+                  "internal/bundle/bundle.go",
+                  "internal/bundle/bundle_test.go",
+                  "internal/bundle/release_parity_test.go",
                   "cmd/darkmatter/main.go",
-                  "web/morphogenesis/workspace_shell.js",
-                  "web/darkmatter-ui.js",
-                  "web/darkmatter-ui.test.mjs",
-                  "docs/teams-and-darkmatter-pro.md",
-                  "docs/first-investigation.md"
+                  "scripts/check-runtime-freshness.sh",
+                  "scripts/build-release.sh",
+                  ".decapod/config.toml"
                 ],
                 "proof_refs": [],
                 "scope": [
@@ -285,38 +273,30 @@
                 "validation_findings": []
               },
               {
-                "action": "trajectory.record",
+                "action": "verification",
+                "command": "go test -v -count=1 ./internal/amnionbridge ./internal/bundle ./cmd/darkmatter",
                 "custody_event_id": "event:5",
                 "observations": [
+                  "internal/amnionbridge/routing.go",
+                  "internal/amnionbridge/routing_test.go",
+                  "internal/amnionbridge/todos.go",
+                  "internal/bundle/bundle.go",
+                  "internal/bundle/bundle_test.go",
+                  "internal/bundle/release_parity_test.go",
                   "cmd/darkmatter/main.go",
-                  "internal/cloudaccount/account.go",
-                  "internal/cloudaccount/account_test.go",
-                  "internal/server/cloud_connect.go",
-                  "internal/server/cloud_connect_test.go",
-                  "internal/server/cloud_account_handlers.go",
-                  "internal/server/codebase_handlers_test.go",
-                  "internal/server/security_hardening_test.go",
-                  "internal/server/server.go",
-                  "web/morphogenesis/workspace_shell.js",
-                  "web/morphogenesis/workspace.css",
-                  "web/morphogenesis/workspace_pro_funnel.test.mjs",
-                  "web/darkmatter-ui.js",
-                  "web/darkmatter-ui.test.mjs",
-                  "docs/teams-and-darkmatter-pro.md",
-                  "docs/first-investigation.md",
-                  "docs/architecture.md",
+                  "cmd/darkmatter/main_test.go",
+                  "scripts/check-runtime-freshness.sh",
+                  "scripts/build-release.sh",
+                  ".decapod/config.toml",
                   ".decapod/managed/specs/INTENT.md",
                   ".decapod/managed/specs/ARCHITECTURE.md",
                   ".decapod/managed/specs/INTERFACES.md",
-                  ".decapod/managed/specs/SECURITY.md",
-                  "go test -p=1 -count=1 ./...: 29/29 packages passed (exit 0)",
-                  "node --test web/morphogenesis/*.test.mjs: 306/306 passed (exit 0)",
-                  "node --test web/darkmatter-ui.test.mjs: 423/423 passed (exit 0)"
+                  "internal/amnionbridge/routing_test.go, internal/bundle/bundle_test.go, internal/bundle/release_parity_test.go, cmd/darkmatter/main_test.go passed; live check-runtime-freshness.sh exits 2 on default Pincher 0.185.0 vs Decapod 0.201.2 skew and exits 0 with --allow-embedded-decapod-skew --check-upstream-latest against live GitHub Releases."
                 ],
                 "proof_refs": [
-                  "go-test",
-                  "morphogenesis-ui-test",
-                  "darkmatter-ui-test"
+                  "targeted-go-tests",
+                  "runtime-freshness-skew-fail-closed",
+                  "runtime-freshness-upstream-latest"
                 ],
                 "scope": [
                   "root"
@@ -328,59 +308,58 @@
           }
         }
       },
-      "declared_commands": [],
+      "declared_commands": [
+        "bash scripts/check-runtime-freshness.sh",
+        "bash scripts/check-runtime-freshness.sh --allow-embedded-decapod-skew --check-upstream-latest",
+        "go test -v -count=1 ./internal/amnionbridge ./internal/bundle ./cmd/darkmatter"
+      ],
       "destination": "pull request",
       "evidence": [
-        "go test -p=1 -count=1 ./...: 29/29 packages passed (exit 0)",
-        "node --test web/darkmatter-ui.test.mjs: 423/423 passed (exit 0)",
-        "node --test web/morphogenesis/*.test.mjs: 306/306 passed (exit 0)"
+        "internal/amnionbridge/routing_test.go, internal/bundle/bundle_test.go, internal/bundle/release_parity_test.go, cmd/darkmatter/main_test.go passed; live check-runtime-freshness.sh exits 2 on default Pincher 0.185.0 vs Decapod 0.201.2 skew and exits 0 with --allow-embedded-decapod-skew --check-upstream-latest against live GitHub Releases."
       ],
       "inspected_files": [
+        ".decapod/config.toml",
         "cmd/darkmatter/main.go",
-        "docs/first-investigation.md",
-        "docs/teams-and-darkmatter-pro.md",
-        "internal/cloudaccount/account.go",
-        "internal/server/cloud_account_handlers.go",
-        "internal/server/cloud_connect.go",
-        "internal/server/server.go",
-        "web/darkmatter-ui.js",
-        "web/darkmatter-ui.test.mjs",
-        "web/morphogenesis/workspace_shell.js"
+        "internal/amnionbridge/bridge.go",
+        "internal/amnionbridge/routing.go",
+        "internal/amnionbridge/routing_test.go",
+        "internal/amnionbridge/session_store.go",
+        "internal/amnionbridge/todos.go",
+        "internal/bundle/bundle.go",
+        "internal/bundle/bundle_test.go",
+        "internal/bundle/release_parity_test.go",
+        "scripts/build-release.sh",
+        "scripts/check-runtime-freshness.sh"
       ],
-      "intent_id": "intent:change_01MAN5R3K1S3586PC8T7F14116",
+      "intent_id": "intent:change_01MAN7W16DT8FN24N8RB22HZ69",
       "modified_files": [
+        ".decapod/config.toml",
         ".decapod/managed/specs/ARCHITECTURE.md",
         ".decapod/managed/specs/INTENT.md",
         ".decapod/managed/specs/INTERFACES.md",
-        ".decapod/managed/specs/SECURITY.md",
         "cmd/darkmatter/main.go",
-        "docs/architecture.md",
-        "docs/first-investigation.md",
-        "docs/teams-and-darkmatter-pro.md",
-        "internal/cloudaccount/account.go",
-        "internal/cloudaccount/account_test.go",
-        "internal/server/cloud_account_handlers.go",
-        "internal/server/cloud_connect.go",
-        "internal/server/cloud_connect_test.go",
-        "internal/server/codebase_handlers_test.go",
-        "internal/server/security_hardening_test.go",
-        "internal/server/server.go",
-        "web/darkmatter-ui.js",
-        "web/darkmatter-ui.test.mjs",
-        "web/morphogenesis/workspace.css",
-        "web/morphogenesis/workspace_pro_funnel.test.mjs",
-        "web/morphogenesis/workspace_shell.js"
+        "cmd/darkmatter/main_test.go",
+        "internal/amnionbridge/routing.go",
+        "internal/amnionbridge/routing_test.go",
+        "internal/amnionbridge/todos.go",
+        "internal/bundle/bundle.go",
+        "internal/bundle/bundle_test.go",
+        "internal/bundle/release_parity_test.go",
+        "scripts/build-release.sh",
+        "scripts/check-runtime-freshness.sh"
       ],
       "next_transitions": [
+        "Checkpoint, commit candidate, and run decapod validate --format json",
+        "Implement all 4 fixes, add targeted unit tests, reconcile reviewed_sources_digest, update living specs, checkpoint, and run decapod validate",
         "Refine plan and declare falsifiable checks"
       ],
       "repo_scope": [
         "root"
       ],
-      "run_id": "branch_01MAN5R3QJJ4V46YTJT1WWQS85",
+      "run_id": "branch_01MAN7W1AGMZ5TNQ3FC8BGEZ5P",
       "schema_version": "1.1.0",
       "shortcut_risk_signals": [],
-      "task_id": "cicd_01man5q16jwsx27w",
+      "task_id": "bugs_01man7tvhqjs51g2",
       "tool_calls": [],
       "unresolved_assumptions": []
     }

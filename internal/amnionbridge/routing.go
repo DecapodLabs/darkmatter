@@ -11,9 +11,11 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"sync"
 	"time"
+	"unicode/utf8"
 )
 
 // AgentRouteSlot describes a harness + model pair in a routing tier.
@@ -142,8 +144,26 @@ const (
 	orchestrationEnvelopeSchema = "darkmatter.orchestration_envelope.v1"
 	maxStashedIntents           = 32
 	maxRecentLedgerItems        = 15
+	maxPincherErrorSummaryRunes = 240
 	primaryOrchestratorGuide    = "You are the primary orchestrator under Decapod governance. Rely on inference (never brittle keyword rules) to interpret user_prompt, scope_granularity (estate | org | repo | component | line | multi), authorized_inventory, spatial_context, pinned_context, and thread_index (Thread 0 orchestrates across the estate and all active_threads). When selected_repo is false (All Workspaces), resolve candidate repositories strictly from authorized_inventory without inventing an arbitrary default repo; clarify only material ambiguity; fail closed on unauthorized scope. Distinguish read-only inquiry, new governed Decapod todo(s), steering existing todo(s), and coordinating multiple concurrent workstreams. Spatial focus is never authorization; recheck canonical Decapod admission before effects. Invoke official sanctioned harnesses using their latest models within Terms of Service. Respond concisely following the submitted -> ack -> (question|blocked) -> result-with-proof lifecycle."
 )
+
+var (
+	retiredDeadNIMModels = map[string]bool{
+		"nvidia/nemotron-ultra-253b":      true,
+		"deepseek-ai/deepseek-r1":         true,
+		"qwen/qwen3-coder-480b":           true,
+		"meta/llama-3.3-70b-instruct":     true,
+		"qwen/qwen2.5-coder-32b-instruct": true,
+	}
+
+	pemPrivateKeyBlockRe = regexp.MustCompile(`(?is)-----BEGIN [A-Z0-9 ]*PRIVATE KEY-----.*?-----END [A-Z0-9 ]*PRIVATE KEY-----`)
+	pemPrivateKeyLineRe  = regexp.MustCompile(`(?i)-----BEGIN [A-Z0-9 ]*PRIVATE KEY-----`)
+)
+
+func isRetiredDeadNIMModel(model string) bool {
+	return retiredDeadNIMModels[strings.ToLower(strings.TrimSpace(model))]
+}
 
 func DefaultAgentRoutingConfig() AgentRoutingConfig {
 	return AgentRoutingConfig{
@@ -167,8 +187,79 @@ func DefaultAvailableHarnesses() []HarnessOption {
 		{ID: "antigravity", Label: "Antigravity", Models: []string{"latest"}, CLIBinary: "agy", Installed: isCLIInstalled("agy"), ToSCompliant: true},
 		{ID: "claude", Label: "Claude Code", Models: []string{"latest"}, CLIBinary: "claude", Installed: isCLIInstalled("claude"), ToSCompliant: true},
 		{ID: "codex", Label: "Codex", Models: []string{"latest"}, CLIBinary: "codex", Installed: isCLIInstalled("codex"), ToSCompliant: true},
-		{ID: "pincher", Label: "Pincher Direct (NVIDIA NIM & OSS)", Models: []string{"latest", "nvidia/nemotron-ultra-253b", "deepseek-ai/deepseek-r1", "qwen/qwen3-coder-480b"}, CLIBinary: "pincher", Installed: isCLIInstalled("pincher"), ToSCompliant: true},
+		{ID: "pincher", Label: "Pincher Direct (NVIDIA NIM & OSS)", Models: []string{"latest", "nvidia/nemotron-3-ultra-550b-a55b", "mistralai/mistral-large-4-1t-a52b", "qwen/qwen4-35b-a3b"}, CLIBinary: "pincher", Installed: isCLIInstalled("pincher"), ToSCompliant: true},
 	}
+}
+
+func (b *Bridge) isBundledPincherVerified() bool {
+	if b == nil || b.opts.BundleManager == nil {
+		return false
+	}
+	_, _, err := b.opts.BundleManager.VerifyAndResolve("pincher")
+	return err == nil
+}
+
+func (b *Bridge) availableHarnesses() []HarnessOption {
+	harnesses := DefaultAvailableHarnesses()
+	if b.isBundledPincherVerified() {
+		for i := range harnesses {
+			if harnesses[i].ID == "pincher" {
+				harnesses[i].Installed = true
+			}
+		}
+	}
+	return harnesses
+}
+
+func (b *Bridge) liveConfiguredPincherModel() string {
+	if b == nil {
+		return ""
+	}
+	b.mu.Lock()
+	child := b.child
+	if child != nil {
+		select {
+		case <-child.done:
+			child = nil
+		default:
+		}
+	}
+	b.mu.Unlock()
+	if child == nil {
+		return ""
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 500*time.Millisecond)
+	defer cancel()
+	raw, err := b.fetchRedactedProvider(ctx, child)
+	if err != nil {
+		return ""
+	}
+	fields, ok := raw.(map[string]any)
+	if !ok {
+		return ""
+	}
+	if configured, _ := fields["configured"].(bool); !configured {
+		return ""
+	}
+	model, _ := fields["model"].(string)
+	model = strings.TrimSpace(model)
+	if model == "" || isRetiredDeadNIMModel(model) {
+		return ""
+	}
+	return model
+}
+
+func (b *Bridge) normalizeRoutingSlotModel(harness, model string) string {
+	trimmed := strings.TrimSpace(model)
+	if !isRetiredDeadNIMModel(trimmed) {
+		return trimmed
+	}
+	if strings.EqualFold(strings.TrimSpace(harness), "pincher") || strings.TrimSpace(harness) == "" {
+		if live := b.liveConfiguredPincherModel(); live != "" {
+			return live
+		}
+	}
+	return "latest"
 }
 
 // ParseRepoAgentRouting reads optional [agent.routing] tables from <repoRoot>/.decapod/config.toml
@@ -291,8 +382,8 @@ func (s *stashedStore) update(id string, fn func(*StashedIntent)) {
 	defer s.mu.Unlock()
 	for i := range s.items {
 		if s.items[i].ID == id {
-			fn(&s.items[i])
 			s.items[i].UpdatedAt = time.Now().UTC().Format(time.RFC3339)
+			fn(&s.items[i])
 			return
 		}
 	}
@@ -374,6 +465,10 @@ func (b *Bridge) writeRoutingOverrides(overrides map[string]LocalRouteOverride) 
 
 func (b *Bridge) resolveRoutingSnapshot(repoID, repoRoot string) RoutingSnapshot {
 	repoCfg := ParseRepoAgentRouting(repoRoot)
+	repoCfg.Primary.Model = b.normalizeRoutingSlotModel(repoCfg.Primary.Harness, repoCfg.Primary.Model)
+	repoCfg.Secondary.Model = b.normalizeRoutingSlotModel(repoCfg.Secondary.Harness, repoCfg.Secondary.Model)
+	repoCfg.Tertiary.Model = b.normalizeRoutingSlotModel(repoCfg.Tertiary.Harness, repoCfg.Tertiary.Model)
+
 	b.routingMu.Lock()
 	overrides := b.readRoutingOverrides()
 	b.routingMu.Unlock()
@@ -383,8 +478,10 @@ func (b *Bridge) resolveRoutingSnapshot(repoID, repoRoot string) RoutingSnapshot
 	source := "repo_config"
 	if ov, ok := overrides[repoID]; ok && strings.TrimSpace(ov.Harness) != "" {
 		copyOv := ov
+		copyOv.Harness = strings.TrimSpace(copyOv.Harness)
+		copyOv.Model = b.normalizeRoutingSlotModel(copyOv.Harness, copyOv.Model)
 		local = &copyOv
-		effective = AgentRouteSlot{Harness: strings.TrimSpace(ov.Harness), Model: strings.TrimSpace(ov.Model)}
+		effective = AgentRouteSlot{Harness: copyOv.Harness, Model: copyOv.Model}
 		source = "local_override"
 	} else if repoRoot == "" {
 		source = "default"
@@ -397,7 +494,7 @@ func (b *Bridge) resolveRoutingSnapshot(repoID, repoRoot string) RoutingSnapshot
 		LocalOverride:      local,
 		Effective:          effective,
 		EffectiveSource:    source,
-		AvailableHarnesses: DefaultAvailableHarnesses(),
+		AvailableHarnesses: b.availableHarnesses(),
 	}
 }
 
@@ -428,7 +525,7 @@ func (b *Bridge) handlePutRouting(w http.ResponseWriter, r *http.Request) {
 	harness, _ := body["harness"].(string)
 	model, _ := body["model"].(string)
 	harness = strings.TrimSpace(strings.ToLower(harness))
-	model = strings.TrimSpace(model)
+	model = b.normalizeRoutingSlotModel(harness, model)
 
 	b.routingMu.Lock()
 	overrides := b.readRoutingOverrides()
@@ -609,7 +706,7 @@ func (b *Bridge) handleDispatch(w http.ResponseWriter, r *http.Request) {
 	if explicitHarness, _ := body["harness"].(string); strings.TrimSpace(explicitHarness) != "" {
 		effective.Harness = strings.TrimSpace(strings.ToLower(explicitHarness))
 		if explicitModel, _ := body["model"].(string); strings.TrimSpace(explicitModel) != "" {
-			effective.Model = strings.TrimSpace(explicitModel)
+			effective.Model = b.normalizeRoutingSlotModel(effective.Harness, explicitModel)
 		}
 		routeSource = "explicit_request"
 	}
@@ -716,6 +813,64 @@ func (b *Bridge) handleDispatch(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
+func redactPincherErrorText(raw string) string {
+	s := strings.TrimSpace(raw)
+	if s == "" {
+		return ""
+	}
+	s = pemPrivateKeyBlockRe.ReplaceAllString(s, "[REDACTED]")
+	s = pemPrivateKeyLineRe.ReplaceAllString(s, "[REDACTED]")
+	s = scrubCLIErrorText(s)
+	s = strings.Join(strings.Fields(s), " ")
+	if utf8.RuneCountInString(s) > maxPincherErrorSummaryRunes {
+		runes := []rune(s)
+		s = strings.TrimSpace(string(runes[:maxPincherErrorSummaryRunes])) + "..."
+	}
+	return s
+}
+
+func extractPincherErrorReason(parsed map[string]any, rawBody []byte) string {
+	var errCode, errMsg string
+	if parsed != nil {
+		if m, ok := parsed["message"].(string); ok {
+			errMsg = strings.TrimSpace(m)
+		}
+		if errMsg == "" {
+			for _, key := range []string{"detail", "reason", "error_message"} {
+				if v, ok := parsed[key].(string); ok && strings.TrimSpace(v) != "" {
+					errMsg = strings.TrimSpace(v)
+					break
+				}
+			}
+		}
+		switch rawErr := parsed["error"].(type) {
+		case string:
+			errCode = strings.TrimSpace(rawErr)
+		case map[string]any:
+			if m, ok := rawErr["message"].(string); ok && strings.TrimSpace(m) != "" && errMsg == "" {
+				errMsg = strings.TrimSpace(m)
+			}
+			if c, ok := rawErr["code"].(string); ok && strings.TrimSpace(c) != "" {
+				errCode = strings.TrimSpace(c)
+			}
+		}
+	}
+	if errMsg != "" {
+		return redactPincherErrorText(errMsg)
+	}
+	if errCode != "" {
+		return redactPincherErrorText(errCode)
+	}
+	plain := strings.TrimSpace(string(rawBody))
+	if plain != "" {
+		low := strings.ToLower(plain)
+		if !strings.HasPrefix(low, "<!doctype") && !strings.HasPrefix(low, "<html") {
+			return redactPincherErrorText(plain)
+		}
+	}
+	return ""
+}
+
 func (b *Bridge) forwardEnvelopeToPincher(intentID, canonRoot string, env OrchestrationEnvelope) {
 	ctx, cancel := context.WithTimeout(context.Background(), b.opts.RequestTimeout)
 	defer cancel()
@@ -740,6 +895,12 @@ func (b *Bridge) forwardEnvelopeToPincher(intentID, canonRoot string, env Orches
 	raw, _ := json.Marshal(payload)
 	req, err := http.NewRequestWithContext(ctx, http.MethodPost, child.baseURL+"/v1/intents", bytes.NewReader(raw))
 	if err != nil {
+		b.stashed.update(intentID, func(it *StashedIntent) {
+			it.State = "failed"
+			it.OutcomeKind = "disconnected"
+			it.Summary = "Dispatch failed: invalid orchestrator request"
+			b.upsertAmnionSession(canonRoot, *it)
+		})
 		return
 	}
 	req.Header.Set("Authorization", "Bearer "+child.bearerToken)
@@ -831,19 +992,30 @@ func (b *Bridge) forwardEnvelopeToPincher(intentID, canonRoot string, env Orches
 			return
 		}
 	}
+	if resp.StatusCode >= 200 && resp.StatusCode < 300 {
+		b.stashed.update(intentID, func(it *StashedIntent) {
+			it.State = "ack"
+			it.Summary = fmt.Sprintf("Acknowledged by orchestrator (%s)", it.EffectiveRoute.Harness)
+			b.upsertAmnionSession(canonRoot, *it)
+		})
+		return
+	}
 	if resp.StatusCode == http.StatusUnauthorized || resp.StatusCode == http.StatusForbidden {
 		authURL, _ := parsed["login_url"].(string)
 		providerName, _ := parsed["provider"].(string)
 		errCode, _ := parsed["error"].(string)
 		errMsg, _ := parsed["message"].(string)
+		redactedReason := extractPincherErrorReason(parsed, respBytes)
 		if resp.StatusCode == http.StatusForbidden && strings.TrimSpace(authURL) == "" && strings.TrimSpace(providerName) == "" {
 			b.stashed.update(intentID, func(it *StashedIntent) {
 				it.State = "blocked"
 				it.OutcomeKind = "denied"
-				if strings.TrimSpace(errMsg) != "" {
-					it.Summary = strings.TrimSpace(errMsg)
-				} else if strings.TrimSpace(errCode) != "" {
-					it.Summary = fmt.Sprintf("Denied (%s)", strings.TrimSpace(errCode))
+				if cleanMsg := redactPincherErrorText(errMsg); cleanMsg != "" {
+					it.Summary = cleanMsg
+				} else if cleanCode := redactPincherErrorText(errCode); cleanCode != "" {
+					it.Summary = fmt.Sprintf("Denied (%s)", cleanCode)
+				} else if redactedReason != "" {
+					it.Summary = redactedReason
 				} else {
 					it.Summary = "Access denied by governance policy"
 				}
@@ -869,14 +1041,25 @@ func (b *Bridge) forwardEnvelopeToPincher(intentID, canonRoot string, env Orches
 			} else {
 				it.Question = fmt.Sprintf("Enter your %s API key to continue this task.", providerName)
 			}
-			it.Summary = "Auth required"
+			if redactedReason != "" {
+				it.Summary = fmt.Sprintf("Auth required: %s", redactedReason)
+			} else {
+				it.Summary = "Auth required"
+			}
+			b.upsertAmnionSession(canonRoot, *it)
 		})
 		return
 	}
 	if resp.StatusCode >= 400 {
+		reason := extractPincherErrorReason(parsed, respBytes)
 		b.stashed.update(intentID, func(it *StashedIntent) {
 			it.State = "failed"
-			it.Summary = fmt.Sprintf("Dispatch failed (%d)", resp.StatusCode)
+			if reason != "" {
+				it.Summary = fmt.Sprintf("Dispatch failed (%d): %s", resp.StatusCode, reason)
+			} else {
+				it.Summary = fmt.Sprintf("Dispatch failed (%d)", resp.StatusCode)
+			}
+			b.upsertAmnionSession(canonRoot, *it)
 		})
 	}
 }

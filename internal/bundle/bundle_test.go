@@ -340,3 +340,72 @@ func TestComponentNamesReturnsDefensiveCopy(t *testing.T) {
 		t.Fatalf("ComponentNames returned mutable internal slice: %v", second)
 	}
 }
+
+func TestBundledAndDevEmbeddedMemoriaMetadata(t *testing.T) {
+	cacheRoot := t.TempDir()
+	opts, _ := makeSampleBundledOptions(t, cacheRoot)
+	decSpec := opts.Manifest.Components["decapod"]
+	decSpec.Version = "0.201.2"
+	decSpec.EmbeddedMemoria = "0.2.0"
+	opts.Manifest.Components["decapod"] = decSpec
+
+	mgr, err := NewManager(opts)
+	if err != nil {
+		t.Fatalf("NewManager with embedded_memoria: %v", err)
+	}
+	_, resolvedSpec, err := mgr.VerifyAndResolve("decapod")
+	if err != nil {
+		t.Fatalf("VerifyAndResolve(decapod): %v", err)
+	}
+	if resolvedSpec.EmbeddedMemoria != "0.2.0" {
+		t.Fatalf("VerifyAndResolve embedded_memoria = %q, want 0.2.0", resolvedSpec.EmbeddedMemoria)
+	}
+
+	st := mgr.Status()
+	decStatus := st.Components["decapod"]
+	if decStatus.EmbeddedMemoria != "0.2.0" {
+		t.Fatalf("Status().Components[decapod].EmbeddedMemoria = %q, want 0.2.0", decStatus.EmbeddedMemoria)
+	}
+	rawJSON, err := json.Marshal(st)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(rawJSON), `"embedded_memoria":"0.2.0"`) {
+		t.Fatalf("expected embedded_memoria in marshaled BundleStatus JSON, got: %s", string(rawJSON))
+	}
+
+	// Dev mode manifest.json also propagates embedded_memoria cleanly.
+	devDir := t.TempDir()
+	decBytes := []byte("#!/bin/sh\necho dev-decapod\n")
+	if err := os.WriteFile(filepath.Join(devDir, binaryFilename("decapod")), decBytes, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	devManifest := Manifest{
+		SchemaVersion:     ManifestSchemaVersion,
+		DarkmatterVersion: "5.2.0-dev",
+		Components: map[string]ComponentSpec{
+			"decapod": {
+				Version:         "0.201.2",
+				Commit:          "f08c404346e0c3ca112fd5fff91ae60675886337",
+				SHA256:          sha256Hex(decBytes),
+				License:         "MIT",
+				EmbeddedMemoria: "0.2.0",
+			},
+		},
+	}
+	devManifestRaw, _ := json.Marshal(devManifest)
+	if err := os.WriteFile(filepath.Join(devDir, "manifest.json"), devManifestRaw, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	devMgr, err := NewManager(Options{Bundled: false, DevDir: devDir})
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, devSpec, err := devMgr.VerifyAndResolve("decapod")
+	if err != nil {
+		t.Fatalf("dev VerifyAndResolve(decapod): %v", err)
+	}
+	if devSpec.EmbeddedMemoria != "0.2.0" {
+		t.Fatalf("dev embedded_memoria = %q, want 0.2.0", devSpec.EmbeddedMemoria)
+	}
+}

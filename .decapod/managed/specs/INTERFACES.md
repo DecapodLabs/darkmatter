@@ -1,5 +1,18 @@
 # Interfaces
 
+## Amnion Pincher Routing, NIM Fallback, Error Persistence & Always-Latest Freshness Contracts
+
+- **Routing & Dispatch (`internal/amnionbridge/routing.go`):**
+  - `GET/PUT /api/amnion/v1/routing` and `POST /api/amnion/v1/dispatch` (`available_harnesses`) report `pincher.installed: true` whenever `BundleManager.VerifyAndResolve("pincher")` succeeds or `pincher` is on `PATH`, and `pincher.models` defaults to `["latest", "nvidia/nemotron-3-ultra-550b-a55b", "mistralai/mistral-large-4-1t-a52b", "qwen/qwen4-35b-a3b"]`.
+  - Retired NVIDIA NIM model IDs (`nvidia/nemotron-ultra-253b`, `deepseek-ai/deepseek-r1`, `qwen/qwen3-coder-480b`, `meta/llama-3.3-70b-instruct`, `qwen/qwen2.5-coder-32b-instruct`) in saved local overrides, `.decapod/config.toml`, `PUT /api/amnion/v1/routing`, or explicit dispatch bodies normalize cleanly to a running Pincher's configured live model or `"latest"`.
+  - `forwardEnvelopeToPincher` persists updated `StashedIntent` rows to SQLite (`amnion_sessions`) on `401`, `403`, and `>= 400` responses, formatting redacted concise reasons as `Dispatch failed (<status>): <reason>` or `Auth required: <reason>` without leaking `nvapi-`, `sk-`, `Bearer`, JWT, or key-value secrets.
+- **Bundle Metadata & CLI (`internal/bundle/bundle.go`, `cmd/darkmatter/main.go`):**
+  - `bundle.ComponentSpec` and `bundle.ComponentStatus` expose optional `embedded_memoria` (`omitempty`), surfaced under `components.decapod.embedded_memoria` in `manifest.json` (`darkmatter.bundle.v1`), `release-manifest.json` (`darkmatter.release.v1`), `darkmatter components --json`, and `embedded_memoria=<ver>` in `darkmatter components` text output.
+- **Runtime Freshness & Release Scripts (`scripts/check-runtime-freshness.sh`, `scripts/build-release.sh`):**
+  - Adds `--memoria-version`, `--decapod-embedded-memoria-version`, `--expected-memoria-version`, `--allow-embedded-decapod-skew` (opt-in debug override; default fail-closed when `PINCHER_EMBEDDED_DECAPOD_VERSION != DECAPOD_VERSION`), `--check-upstream-latest`, and `--upstream-api-base`.
+  - Emits `darkmatter.runtime_freshness.v1` with `embedded_decapod_skew_allowed`, `upstream_latest_checked`, `components.pincher.embedded_decapod_matches_decapod`, `components.decapod.embedded_memoria`, and `components.memoria` (`crate: "memoria-core"`, `binary: null`, `shipped_via: "decapod"`, `repo: "DecapodLabs/memoria"`), exiting `0` on `ok` and `2` on `blocked`.
+- **Automated Verification:** `internal/amnionbridge/routing_test.go` (`TestBundledVerifiedPincherReportsInstalledEvenWithoutPATH`, `TestLiveNIMModelsAndRetiredOverrideNormalization`, `TestForwardEnvelopeToPincherPersistsErrorsAndRedactsSecrets`), `internal/bundle/bundle_test.go` (`TestBundledAndDevEmbeddedMemoriaMetadata`), `internal/bundle/release_parity_test.go` (`TestReleaseScriptHomebrewParityContract112`, `TestRuntimeFreshnessContractAndUpstreamLatestGate`), and `cmd/darkmatter/main_test.go` (`TestCLIComponentsJSONProvenancePlatformTruthAndLicensingAudit`).
+
 ## Darkmatter Pro Purchase Contract (`purchase_contract=darkmatter_pro`), Auth Unification & Live Planner
 
 - **Canonical purchase-first checkout, pricing & discovery exports (`web/morphogenesis/workspace_shell.js`):** Exports `DARKMATTER_PRO_PURCHASE_CONTRACT_VERSION` (`"darkmatter_pro"`), `DARKMATTER_PRO_PRICING`, `DARKMATTER_PRO_ESTIMATE_DISCLOSURE`, `DARKMATTER_PRO_ACTIVATION_STAGES` (7 ordered stages from `purchase` through `first_shared_evidence_verified`), `DARKMATTER_PRO_INTENT_STORAGE_KEY`, `DARKMATTER_PRO_NO_DUPLICATE_CHARGE_NOTICE`, `validateDarkmatterProSeatPlan`, `calculateDarkmatterProEstimate`, `buildDarkmatterProCheckoutUrl`, `shouldShowLocalProDiscovery` (enforcing `promotionalSuppressed` and `priorPurchaser`), `evaluateDarkmatterProActivation`, `persistDarkmatterProPurchaseIntent`, `restoreDarkmatterProPurchaseIntent` (compatible with both `"darkmatter_pro"` and legacy `"v1"` persisted payloads), `clearDarkmatterProPurchaseIntent`, and `reconcileDarkmatterProStatus`. `buildDarkmatterProCheckoutUrl` allows empty `repository` for purchase-first checkout (`intent=onboard&purchase_contract=darkmatter_pro&seats=<N>&observers=<M>&billing=<month|year>&source=desktop`, adding `&repos=<R>` when `repos > 1` and `&repo=<slug>` when a validated repository slug is supplied).
@@ -260,7 +273,7 @@ Inspection frames in `web/morphogenesis/workspace_substrate.js` belong to a repo
 
 ## Codebase Attestation
 
-- Repository signal fingerprint: `66b88fa59094e7e1b866003c6eddc2d65d3748570fedca63deae3ce9acd84340`
+- Repository signal fingerprint: `ffc836846b4cfe62394ea2b450c8b4f9e9a7f87b5c693942067af36d220796d7`
 - Significant implementation surfaces: `.github/` (1 files), `README.md/` (1 files), `cmd/` (5 files), `desktop/` (1 files), `go.mod/` (1 files), `go.sum/` (1 files), `internal/` (304 files), `scripts/` (1 files), `tests/` (2 files), `web/` (90 files)
 - Refreshed from the current codebase by `decapod rpc --op specs.refresh`
 <!-- decapod:codebase-attestation:end -->
