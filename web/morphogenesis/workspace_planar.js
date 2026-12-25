@@ -3275,6 +3275,9 @@ function createSourceView(containerEl, store, paneId) {
     py: new Set(['def', 'class', 'import', 'from', 'as', 'return', 'if', 'elif', 'else', 'for', 'in', 'while', 'try', 'except', 'finally', 'raise', 'with', 'yield', 'async', 'await', 'pass', 'break', 'continue', 'lambda', 'and', 'or', 'not', 'is', 'None', 'True', 'False', 'self']),
     sql: new Set(['SELECT', 'FROM', 'WHERE', 'INSERT', 'INTO', 'VALUES', 'UPDATE', 'SET', 'DELETE', 'CREATE', 'TABLE', 'ALTER', 'DROP', 'INDEX', 'VIEW', 'FUNCTION', 'RETURNS', 'BEGIN', 'END', 'AS', 'JOIN', 'LEFT', 'RIGHT', 'INNER', 'ON', 'AND', 'OR', 'NOT', 'NULL', 'PRIMARY', 'KEY', 'REFERENCES', 'DEFAULT', 'CHECK', 'POLICY', 'SECURITY', 'DEFINER', 'GRANT', 'REVOKE', 'select', 'from', 'where', 'create', 'table', 'function', 'returns', 'begin', 'end', 'as', 'and', 'or', 'not', 'null']),
     css: new Set(['@media', '@keyframes', '@supports', '@import', 'from', 'to', 'important', 'var', 'calc', 'clamp', 'min', 'max', 'color-mix']),
+    json: new Set(['true', 'false', 'null']),
+    md: new Set(),
+    generic: new Set(),
   };
 
   function appendHighlightedCodeLine(parent, lineText, lang) {
@@ -3283,7 +3286,29 @@ function createSourceView(containerEl, store, paneId) {
       parent.textContent = ' ';
       return;
     }
-    const kwSet = LANG_KEYWORDS[lang] || LANG_KEYWORDS.js;
+    if (lang === 'md') {
+      if (/^\s*#{1,6}\s+/.test(text)) {
+        parent.appendChild(el('span', 'tok-fn', text));
+        return;
+      }
+      if (/^\s*```/.test(text)) {
+        parent.appendChild(el('span', 'tok-com', text));
+        return;
+      }
+      const mdRe = /(`[^`]+`)|(\*\*[^*]+\*\*)|(\[[^\]]+\]\([^)]+\))/g;
+      let last = 0;
+      let mm;
+      while ((mm = mdRe.exec(text)) !== null) {
+        if (mm.index > last) parent.appendChild(document.createTextNode(text.slice(last, mm.index)));
+        if (mm[1]) parent.appendChild(el('span', 'tok-str', mm[1]));
+        else if (mm[2]) parent.appendChild(el('span', 'tok-typ', mm[2]));
+        else if (mm[3]) parent.appendChild(el('span', 'tok-fn', mm[3]));
+        last = mm.index + mm[0].length;
+      }
+      if (last < text.length) parent.appendChild(document.createTextNode(text.slice(last)));
+      return;
+    }
+    const kwSet = LANG_KEYWORDS[lang] || LANG_KEYWORDS.generic;
     const isHashComment = lang === 'py';
     const isSqlComment = lang === 'sql';
     const tokenRe = isHashComment
@@ -3302,16 +3327,21 @@ function createSourceView(containerEl, store, paneId) {
       if (com) {
         parent.appendChild(el('span', 'tok-com', full));
       } else if (str) {
-        parent.appendChild(el('span', 'tok-str', full));
+        const afterStr = text.slice(m.index + full.length);
+        if (lang === 'json' && /^\s*:/.test(afterStr)) {
+          parent.appendChild(el('span', 'tok-fn', full));
+        } else {
+          parent.appendChild(el('span', 'tok-str', full));
+        }
       } else if (num) {
         parent.appendChild(el('span', 'tok-num', full));
       } else if (ident) {
         const nextCh = text[m.index + full.length] || '';
         if (kwSet.has(ident)) {
           parent.appendChild(el('span', 'tok-kw', full));
-        } else if (lang !== 'md' && nextCh === '(') {
+        } else if (lang !== 'json' && lang !== 'generic' && nextCh === '(') {
           parent.appendChild(el('span', 'tok-fn', full));
-        } else if (lang !== 'md' && /^[A-Z][A-Za-z0-9_]*$/.test(ident) && ident.length > 1) {
+        } else if (lang !== 'json' && lang !== 'generic' && /^[A-Z][A-Za-z0-9_]*$/.test(ident) && ident.length > 1) {
           parent.appendChild(el('span', 'tok-typ', full));
         } else {
           parent.appendChild(document.createTextNode(full));

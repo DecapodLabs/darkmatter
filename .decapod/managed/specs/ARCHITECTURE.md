@@ -253,8 +253,8 @@ A single `sharedAccessCoordinator` instance feeds the persistent Observer banner
 
 ## Codebase Attestation
 
-- Repository signal fingerprint: `66521e8d0ac3de137fd07fb24c277ec90132a8d0a4f83b3274354b0cd974c6a8`
-- Significant implementation surfaces: `.github/` (1 files), `README.md/` (1 files), `cmd/` (5 files), `desktop/` (1 files), `go.mod/` (1 files), `go.sum/` (1 files), `internal/` (304 files), `scripts/` (1 files), `tests/` (2 files), `web/` (91 files)
+- Repository signal fingerprint: `feb849a912d9e8d7b483d1b1222f52c63a258b7673e509c46c9f8b2a2c100f3f`
+- Significant implementation surfaces: `.github/` (1 files), `README.md/` (1 files), `cmd/` (5 files), `desktop/` (1 files), `go.mod/` (1 files), `go.sum/` (1 files), `internal/` (304 files), `scripts/` (1 files), `tests/` (2 files), `web/` (92 files)
 - Refreshed from the current codebase by `decapod rpc --op specs.refresh`
 <!-- decapod:codebase-attestation:end -->
 
@@ -313,3 +313,18 @@ The shell delegates target cycling to the active mesh controller. It ranks proje
 - **`scripts/build-release.sh`:** Pins default bundled component coordinates to `PINCHER_VERSION=0.4.0` (`5849a33acef4c0bf02dc1f10c3292879abc6395e`, `PINCHER_EMBEDDED_DECAPOD_VERSION=0.185.0`), `AMNION_VERSION=0.4.0` (`bf675d07d78d34e8ad1c79ef4891d43dd785775d`, crate `amnion-ai`), and `DECAPOD_VERSION=0.196.1` (`dc146e6e68cff77e53594638b972f7365a6f1b33`), invokes `scripts/check-runtime-freshness.sh` before packaging (and via `--check-freshness`), and records full 40-character commit SHAs in `--build-siblings` mode.
 - **`scripts/check-runtime-freshness.sh`:** Reads default pins from `scripts/build-release.sh` (or explicit CLI/environment overrides), validates semver release versions and 40-character lowercase hex commit SHAs for `pincher`, `amnion` (`amnion-ai`), and `decapod`, optionally enforces exact expected release versions (`--expected-*-version`), and fails closed (`status: "blocked"`, exit `2`) on any missing, stale, or unverified pin.
 - **`internal/bundle/bundle_test.go`:** Aligns bundled manifest fixtures with `pincher` `0.4.0` (`5849a33acef4c0bf02dc1f10c3292879abc6395e`, `pincher.host.v1`, embedded Decapod `0.185.0`), `amnion` `0.4.0` (`bf675d07d78d34e8ad1c79ef4891d43dd785775d`), and `decapod` `0.196.1` (`dc146e6e68cff77e53594638b972f7365a6f1b33`) while preserving atomic extraction, tamper recovery, and fail-closed platform/checksum invariants.
+
+## Craftsman Spatial UI/UX & Mobile Ergonomics Architecture (Pre-v5.4.0)
+
+- **Modal keyboard lifecycle (`web/morphogenesis/renderer.js`):** `createLocalTeamSharing` registers a document-level `keydown` Escape handler (`onDocKeydown`) paired with cleanup in `destroy()`, ensuring `#dm-local-team-sharing` closes cleanly and restores opener focus even when focus leaves the dialog subtree.
+- **Source tokenizer separation (`web/morphogenesis/workspace_planar.js`):** `appendHighlightedCodeLine` adds dedicated Markdown (`md`: headings `.tok-fn`, fenced code `.tok-com`, inline code `.tok-str`, bold/links) and JSON (`json`: property keys `.tok-fn`, literals `.tok-kw`) handling and falls back to an empty `generic` keyword set rather than `LANG_KEYWORDS.js`.
+- **Workspace shell state synchronization & 2D Estate fallback (`web/morphogenesis/workspace_shell.js`):**
+  - Projects `data-scale-mode`, `data-active-repr`, `data-inspector-open`, `data-tree-open`, and `data-popover-open` onto `#workspace-app` so chrome collision rules remain declarative in CSS.
+  - Auto-scrolls active `.repr-btn` and `.dm-settings-tab` elements into view on tab transitions.
+  - Mounts a reactive `.dm-fallback-estate` (`[data-fallback-estate="true"]`) directory inside `.dm-render-fallback-stage` fed by `store.getConstellationRepos()` / `store.estate` and subscribed to store updates whenever `scaleMode === 'galaxy'` or `!store.model` in WebGL2 fallback mode.
+  - Suppresses the red `.audit-pill` in `#drawer-tree` when `total_primitives === 0` and all audit issue counters are zero.
+  - Unifies `#dm-settings-voice-mode` under `.dm-choice` / `.dm-setting-select`, wraps Darkmatter Pro CTA controls in `.dm-pro-btn-row`, and places `[data-cmdk-action="copy_permalink"]` in `.amnion-persp-head`.
+- **Precision spatial stylesheet (`web/morphogenesis/workspace.css`):**
+  - Removes the specificity bug `.workspace-app .glass-drawer { position: relative; }` that pulled all right-docked drawers out of absolute floating layout, and bounds `.glass-drawer` to `bottom: 112px`.
+  - Sets `overflow: visible` on `.pill-top-right .util-btn.util-icon-btn` so `[data-tip]::after` tooltips render unclipped.
+  - Docks `.local-team-sharing-banner` at `bottom: 70px` in `Source` and WebGL2 fallback modes, yields it when drawers/popovers open, widens `#popover-host-menu` to `336px`, left-aligns `.dm-settings-kb-desc`, theme-harmonizes `.dm-amnion-route-panel`, clamps `.amnion-head-actions` / `.dm-amnion-route-pill` on `<= 680px`, and establishes non-overlapping mobile top-bar width budgets (`calc(100% - 172px)` / `calc(100% - 126px)`) with `>= 44px` primary touch targets and symmetric scroll-fade masks.

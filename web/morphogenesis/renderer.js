@@ -121,6 +121,15 @@ export function createLocalTeamSharing(doc, hostAdapter) {
     hostContainer.appendChild(dialog);
   }
 
+  const onDocKeydown = event => {
+    if (event.key === 'Escape' && dialog.open) {
+      event.preventDefault?.();
+      event.stopPropagation?.();
+      dialog.close();
+    }
+  };
+  doc.addEventListener?.('keydown', onDocKeydown);
+
   dialog.addEventListener('keydown', event => {
     event.stopPropagation?.();
     if (event.key === 'Escape' && dialog.open) {
@@ -181,6 +190,7 @@ export function createLocalTeamSharing(doc, hostAdapter) {
     },
     destroy() {
       resetOnlineAction();
+      doc.removeEventListener?.('keydown', onDocKeydown);
       dialog.remove();
     },
   };

@@ -286,8 +286,8 @@ Inspection frames in `web/morphogenesis/workspace_substrate.js` belong to a repo
 
 ## Codebase Attestation
 
-- Repository signal fingerprint: `66521e8d0ac3de137fd07fb24c277ec90132a8d0a4f83b3274354b0cd974c6a8`
-- Significant implementation surfaces: `.github/` (1 files), `README.md/` (1 files), `cmd/` (5 files), `desktop/` (1 files), `go.mod/` (1 files), `go.sum/` (1 files), `internal/` (304 files), `scripts/` (1 files), `tests/` (2 files), `web/` (91 files)
+- Repository signal fingerprint: `feb849a912d9e8d7b483d1b1222f52c63a258b7673e509c46c9f8b2a2c100f3f`
+- Significant implementation surfaces: `.github/` (1 files), `README.md/` (1 files), `cmd/` (5 files), `desktop/` (1 files), `go.mod/` (1 files), `go.sum/` (1 files), `internal/` (304 files), `scripts/` (1 files), `tests/` (2 files), `web/` (92 files)
 - Refreshed from the current codebase by `decapod rpc --op specs.refresh`
 <!-- decapod:codebase-attestation:end -->
 
@@ -340,3 +340,10 @@ The desktop Settings panel groups local folder and appearance actions, session f
 - **`scripts/build-release.sh` defaults:** Emits `darkmatter.bundle.v1` manifest entries with `components.pincher` (`version: "0.4.0"`, `commit: "5849a33acef4c0bf02dc1f10c3292879abc6395e"`, `protocol: "pincher.host.v1"`, `embedded_decapod: "0.185.0"`), `components.amnion` (`version: "0.4.0"`, `commit: "bf675d07d78d34e8ad1c79ef4891d43dd785775d"`), and `components.decapod` (`version: "0.196.1"`, `commit: "dc146e6e68cff77e53594638b972f7365a6f1b33"`).
 - **`scripts/check-runtime-freshness.sh` (`darkmatter.runtime_freshness.v1`):** Exposes `--check-freshness` (also callable via `scripts/build-release.sh --check-freshness`) and `--expected-{pincher,amnion,decapod}-version`. Returns JSON `{ schema_version, status: "ok"|"blocked", blocked: bool, components: { pincher, amnion (crate: "amnion-ai", binary: "amnion"), decapod }, blockers: [...] }` with exit code `0` on `ok` and `2` on `blocked`.
 - **Bridge health & packaged dispatch contracts:** `GET /api/amnion/v1/status` reports `pincher.healthy: true`, `pincher_protocol: "pincher.host.v1"`, `embedded_decapod_version: "0.185.0"`, and verified `darkmatter.bundle.v1` component digests; `POST /api/amnion/v1/dispatch` returns `202 Accepted` with `darkmatter.orchestration_envelope.v1` and immediate `ack` on valid requests and fails closed (`400 empty_prompt`, `401 unauthorized`, `403 repo_forbidden`) on invalid inputs.
+
+## Craftsman Spatial UI/UX DOM, CSS & Fallback Contracts (Pre-v5.4.0)
+
+- **Root state attributes (`#workspace-app` in `web/morphogenesis/workspace_shell.js`):** Exposes `data-scale-mode="galaxy|repo"`, `data-active-repr="galaxy|mesh|matrix|spacetime|field|governance|source"`, `data-inspector-open="true|false"`, `data-tree-open="true|false"`, and `data-popover-open="true|false"` for deterministic zero-collision layout coordination without mutating underlying observation data.
+- **Accessible 2D Estate fallback DOM (`web/morphogenesis/workspace_shell.js`):** Renders `[data-fallback-estate="true"]` containing clickable `.dm-fallback-repo-card[data-fallback-repo-key]` items inside `.dm-render-fallback-stage` whenever WebGL2 is unavailable on Galaxy scale, automatically hiding once a repository model loads into 2D Matrix/Field/Spacetime.
+- **Modal, Settings & Amnion DOM hooks:** `createLocalTeamSharing` closes on document-level `Escape` and cleans up its listener in `destroy()`; `#dm-settings-voice-mode` uses `.dm-choice` + `.dm-setting-select`; Darkmatter Pro CTAs share `.dm-pro-btn-row`; Amnion renders `[data-cmdk-action="copy_permalink"]` inside `.amnion-persp-head` while preserving `[data-cmdk-perspectives="true"]`.
+- **Regression & live CDP proof:** `web/morphogenesis/workspace_craftsman_ux.test.mjs` (auto-registered in `web/darkmatter-ui.test.mjs`, 6 focused behavioral and negative-control tests) plus live headless Chrome CDP audits across `1440×900` desktop, `390×844` mobile (`overflowX === 0`, zero top-bar overlap, `>= 44px` primary touch targets, `jsErrors === []`, `httpErrors === []`), and `--disable-gpu` WebGL2 fallback mode.
