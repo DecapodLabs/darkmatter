@@ -221,6 +221,49 @@ func (c *sceneObservationCache) diskEnabled() bool {
 	return c != nil && c.diskCache && manifold.DiskCacheEnabled()
 }
 
+type SceneCacheStats struct {
+	Entries     int   `json:"entries"`
+	MaxEntries  int   `json:"max_entries"`
+	WireEntries int   `json:"wire_entries"`
+	WireBytes   int64 `json:"wire_bytes"`
+}
+
+func (c *sceneObservationCache) Stats() SceneCacheStats {
+	if c == nil {
+		return SceneCacheStats{}
+	}
+	c.mu.RLock()
+	defer c.mu.RUnlock()
+	var wireBytes int64
+	for _, w := range c.wireCache {
+		wireBytes += int64(len(w.rawJSON) + len(w.gzJSON))
+	}
+	return SceneCacheStats{
+		Entries:     len(c.entries),
+		MaxEntries:  c.maxSize,
+		WireEntries: len(c.wireCache),
+		WireBytes:   wireBytes,
+	}
+}
+
+func (c *sceneObservationCache) Flush() (entries int, wireEntries int, wireBytes int64) {
+	if c == nil {
+		return 0, 0, 0
+	}
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	entries = len(c.entries)
+	wireEntries = len(c.wireCache)
+	for _, w := range c.wireCache {
+		wireBytes += int64(len(w.rawJSON) + len(w.gzJSON))
+	}
+	c.order = nil
+	c.entries = make(map[string]scene.Scene, c.maxSize)
+	c.wireOrder = nil
+	c.wireCache = make(map[string]sceneWireBytes, c.maxSize)
+	return entries, wireEntries, wireBytes
+}
+
 func isCacheableScene(sc scene.Scene) bool {
 	if sc.SchemaVersion != scene.SceneSchemaVersion {
 		return false
@@ -338,6 +381,35 @@ func (c *govTrajectoryObservationCache) put(key string, resp scene.GovernanceTra
 		c.order = append(c.order, key)
 	}
 	c.entries[key] = resp
+}
+
+type GovTrajectoryCacheStats struct {
+	Entries    int `json:"entries"`
+	MaxEntries int `json:"max_entries"`
+}
+
+func (c *govTrajectoryObservationCache) Stats() GovTrajectoryCacheStats {
+	if c == nil {
+		return GovTrajectoryCacheStats{}
+	}
+	c.mu.RLock()
+	defer c.mu.RUnlock()
+	return GovTrajectoryCacheStats{
+		Entries:    len(c.entries),
+		MaxEntries: c.maxSize,
+	}
+}
+
+func (c *govTrajectoryObservationCache) Flush() int {
+	if c == nil {
+		return 0
+	}
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	n := len(c.entries)
+	c.order = nil
+	c.entries = make(map[string]scene.GovernanceTrajectoryResponse, c.maxSize)
+	return n
 }
 
 func buildSceneCacheKey(repoID, repoRoot, watermark, tenant string, limit, eventLimit, offset int, includeSource bool) string {

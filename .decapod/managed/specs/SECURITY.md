@@ -1,5 +1,11 @@
 # Security
 
+## Bounded Process-Tree Isolation, Zero-Leak Teardown & Non-Destructive Resource Reclaim (#124)
+
+- **Dedicated process-group confinement across supervised children (`internal/amnionbridge/bridge.go`, `internal/terminal/session.go`):** Both local PTY shells (`Setsid: true, Setctty: true`) and the shared local Pincher child (`Setpgid: true`) run in isolated POSIX process groups so teardown (`stopChild`, `Session.Terminate`, `Bridge.Close`, `Manager.Close`) deterministically reaps the entire process group (`-pgid`) and leaves zero lingering descendant processes or open sockets.
+- **Loopback-authenticated resource telemetry & reclaim (`internal/server/workstation_handlers.go`):** `GET/POST /api/v1/workstation/resources` remains gated behind `enforceLocalAuth(w, r, true)` (loopback origin check + per-process cryptographic `X-Darkmatter-Workstation-Token`, blocked in remote view), exposes only numeric runtime resource counters (zero source code, credentials, transcripts, or repository file paths), and never grants governance authority or weakens Decapod isolation boundaries.
+- **Shared-frontend & native browser isolation preserved (`web/morphogenesis/workspace_{substrate,mesh3d,shell}.js`, `desktop/macos/DarkmatterApp.swift`):** Visibility suspension and bounded LRU cache eviction preserve all 17 `SHARED_FRONTEND_ALLOWLIST` fail-closed audit invariants (zero `innerHTML`, zero `localStorage`, zero external URLs, zero `/api/` paths, zero confidential tokens) and suspend native `IsolatedBrowserManager` tabs on `applicationDidHide` without bridging external page content into Darkmatter IPC.
+
 ## Dependency Cascade Workflow & Supply-Chain Integrity Boundaries (Phase 2)
 
 - **Zero-trust dispatch verification (`scripts/cascade-upgrade-deps.py`, `.github/workflows/cascade-upgrade.yml`):** Incoming `repository_dispatch` (`upstream-release-published`) `client_payload` values are never trusted to select versions or commits. `scripts/cascade-upgrade-deps.py` independently resolves latest stable non-draft, non-prerelease GitHub Releases for `DecapodLabs/{decapod,pincher,amnion,memoria}`, verifies required release assets, dereferences annotated tag refs to verified 40-character lowercase hex commit SHAs, confirms `crates.io` `max_stable_version` parity, and parses `decapod_kernel` directly from `DecapodLabs/pincher`'s `Cargo.toml` at its latest release tag.
@@ -89,8 +95,8 @@ Keep credentials, session files, local databases and private proofs outside Git.
 
 ## Codebase Attestation
 
-- Repository signal fingerprint: `ecad7b5fbf5efe2b7f0ed9fc1ae595ec4408ea99c429bda81db369782271b537`
-- Significant implementation surfaces: `.github/` (3 files), `README.md/` (1 files), `cmd/` (6 files), `desktop/` (1 files), `go.mod/` (1 files), `go.sum/` (1 files), `internal/` (309 files), `scripts/` (3 files), `tests/` (2 files), `web/` (94 files)
+- Repository signal fingerprint: `b5c4737016767afe4a3a06902bd5bb47235f6398cec7b77125aa5c07cf948a42`
+- Significant implementation surfaces: `.github/` (3 files), `README.md/` (1 files), `cmd/` (6 files), `desktop/` (1 files), `go.mod/` (1 files), `go.sum/` (1 files), `internal/` (310 files), `scripts/` (3 files), `tests/` (2 files), `web/` (94 files)
 - Refreshed from the current codebase by `decapod rpc --op specs.refresh`
 <!-- decapod:codebase-attestation:end -->
 

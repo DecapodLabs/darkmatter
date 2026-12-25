@@ -369,6 +369,7 @@ final class IsolatedBrowserManager: NSObject, WKNavigationDelegate, WKUIDelegate
     private var activeTabId: String?
     private var lastFrame: NSRect = .zero
     private var isVisible = false
+    private var suspendedByHost = false
     private var isolatedStore = WKWebsiteDataStore.nonPersistent()
 
     init(window: NSWindow, darkmatterPortProvider: @escaping () -> Int?) {
@@ -481,10 +482,15 @@ final class IsolatedBrowserManager: NSObject, WKNavigationDelegate, WKUIDelegate
 
     func layoutTabs() {
         for (id, view) in tabs {
-            let show = isVisible && id == activeTabId && lastFrame.width > 10 && lastFrame.height > 10
+            let show = isVisible && !suspendedByHost && id == activeTabId && lastFrame.width > 10 && lastFrame.height > 10
             view.frame = lastFrame
             view.isHidden = !show
         }
+    }
+
+    func setHostSuspended(_ suspended: Bool) {
+        suspendedByHost = suspended
+        layoutTabs()
     }
 
     func clearAll() {
@@ -564,6 +570,16 @@ final class DarkmatterAppDelegate: NSObject, NSApplicationDelegate, WKNavigation
 
     func applicationWillResignActive(_ notification: Notification) {
         dictation.cancelRecording()
+    }
+
+    func applicationDidHide(_ notification: Notification) {
+        // Suspend isolated browser view rendering while app is hidden without killing
+        // the shared local server or any active user terminal sessions (#124).
+        isolatedBrowser?.setHostSuspended(true)
+    }
+
+    func applicationWillUnhide(_ notification: Notification) {
+        isolatedBrowser?.setHostSuspended(false)
     }
 
     private var window: WorkspaceWindow!

@@ -12,9 +12,12 @@ import (
 	"runtime"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
+	"github.com/DecapodLabs/darkmatter/internal/amnionbridge"
 	"github.com/DecapodLabs/darkmatter/internal/loopback"
+	"github.com/DecapodLabs/darkmatter/internal/manifold"
 	"github.com/DecapodLabs/darkmatter/internal/terminal"
 	"github.com/DecapodLabs/darkmatter/internal/workstation"
 )
@@ -29,6 +32,19 @@ type wsTicketEntry struct {
 	expiresAt time.Time
 }
 
+type amnionProcessStatusProvider interface {
+	ProcessStatus() amnionbridge.ProcessStatus
+}
+
+type serverResourceRefs struct {
+	sceneCache    *sceneObservationCache
+	govTrajCache  *govTrajectoryObservationCache
+	activeSSE     *atomic.Int64
+	maxSSE        int
+	snapshotSlots chan struct{}
+	maxSnaps      int
+}
+
 type workstationRuntime struct {
 	sessionToken string
 	terminalMgr  *terminal.Manager
@@ -36,7 +52,10 @@ type workstationRuntime struct {
 	workloads    *workstation.WorkloadReconciler
 	layerMgr     *workstation.ExecutionLayerManager
 	hotCache     *workstation.BoundedCache
+	eventBus     *workstation.EphemeralEventBus
 	frictionLog  *workstation.FrictionLog
+	amnionProc   amnionProcessStatusProvider
+	resources    serverResourceRefs
 	readOnly     bool
 	airGapMode   bool
 	remoteView   bool
@@ -45,7 +64,7 @@ type workstationRuntime struct {
 	tickets  map[string]wsTicketEntry
 }
 
-func newWorkstationRuntime(opts Options) *workstationRuntime {
+func newWorkstationRuntime(opts Options, refs serverResourceRefs) *workstationRuntime {
 	var raw [32]byte
 	_, _ = rand.Read(raw[:])
 	jStore := opts.WorkstationJournal
@@ -62,6 +81,7 @@ func newWorkstationRuntime(opts Options) *workstationRuntime {
 	if fLog == nil {
 		fLog = workstation.NewFrictionLog("")
 	}
+	amnionProc, _ := opts.AmnionHandler.(amnionProcessStatusProvider)
 	return &workstationRuntime{
 		sessionToken: hex.EncodeToString(raw[:]),
 		terminalMgr:  opts.TerminalManager,
@@ -69,7 +89,10 @@ func newWorkstationRuntime(opts Options) *workstationRuntime {
 		workloads:    wl,
 		layerMgr:     lm,
 		hotCache:     workstation.NewBoundedCache(128, 8*1024*1024, 30*time.Second),
+		eventBus:     workstation.NewEphemeralEventBus(64),
 		frictionLog:  fLog,
+		amnionProc:   amnionProc,
+		resources:    refs,
 		readOnly:     opts.TerminalManager == nil || !opts.TerminalManager.Enabled(),
 		airGapMode:   opts.AirGapMode,
 		remoteView:   opts.RemoteView != nil && opts.RemoteView.Enabled(),
@@ -219,6 +242,7 @@ func (rt *workstationRuntime) handleTerminalRoute(w http.ResponseWriter, r *http
 				return
 			}
 			info := sess.Info(true)
+			rt.eventBus.Publish("terminal_created", info.RepoID, info.SessionID)
 			ticket := rt.mintWSTicket(info.SessionID)
 			writeJSON(w, http.StatusCreated, map[string]any{
 				"session":   info,
@@ -258,6 +282,7 @@ func (rt *workstationRuntime) handleTerminalRoute(w http.ResponseWriter, r *http
 				writeJSONError(w, http.StatusInternalServerError, "terminate_failed", err.Error())
 				return
 			}
+			rt.eventBus.Publish("terminal_terminated", "", sid)
 			writeJSON(w, http.StatusOK, map[string]any{"ok": true, "session_id": sid, "state": terminal.StateTerminated})
 		default:
 			w.Header().Set("Allow", "GET, DELETE")
@@ -357,11 +382,14 @@ func (rt *workstationRuntime) handleTerminalWS(w http.ResponseWriter, r *http.Re
 		}
 	}
 
+	connDone := make(chan struct{})
 	done := make(chan struct{})
 	go func() {
 		defer close(done)
 		for {
 			select {
+			case <-connDone:
+				return
 			case chunk := <-sub.C():
 				if err := ws.WriteBinary(chunk); err != nil {
 					return
@@ -375,6 +403,13 @@ func (rt *workstationRuntime) handleTerminalWS(w http.ResponseWriter, r *http.Re
 				return
 			}
 		}
+	}()
+	// Ensure the writer goroutine exits deterministically on UI detach/disconnect
+	// without killing or disrupting the persistent backend PTY session (#124).
+	defer func() {
+		close(connDone)
+		_ = ws.Close()
+		<-done
 	}()
 
 	for {
@@ -556,13 +591,62 @@ func (rt *workstationRuntime) handleWorkloads(w http.ResponseWriter, r *http.Req
 	writeJSONError(w, http.StatusNotFound, "not_found", "Unknown workload endpoint.")
 }
 
+func (rt *workstationRuntime) pruneExpiredWSTickets() int {
+	now := time.Now().UTC()
+	rt.ticketMu.Lock()
+	defer rt.ticketMu.Unlock()
+	removed := 0
+	for k, v := range rt.tickets {
+		if now.After(v.expiresAt) {
+			delete(rt.tickets, k)
+			removed++
+		}
+	}
+	return removed
+}
+
+func countSelfOpenFDs() *int {
+	for _, dir := range []string{"/dev/fd", "/proc/self/fd"} {
+		entries, err := os.ReadDir(dir)
+		if err == nil {
+			// Subtract 1 for the directory handle opened by os.ReadDir itself.
+			n := len(entries)
+			if n > 0 {
+				n--
+			}
+			return &n
+		}
+	}
+	return nil
+}
+
 func (rt *workstationRuntime) handleResources(w http.ResponseWriter, r *http.Request) {
 	if !rt.enforceLocalAuth(w, r, true) {
 		return
 	}
+	var reclaimReport map[string]any
 	if r.Method == http.MethodPost {
-		rt.hotCache.Flush()
+		hotEntries, hotBytes := rt.hotCache.Reclaim()
+		sceneEntries, sceneWireEntries, sceneWireBytes := rt.resources.sceneCache.Flush()
+		govTrajEntries := rt.resources.govTrajCache.Flush()
+		manifold.ResetCodebaseCaches()
+		manifold.ResetWorkspaceInspectCaches()
+		exitedRemoved, exitedBytes := rt.terminalMgr.ReclaimExited(0)
+		expiredTickets := rt.pruneExpiredWSTickets()
+		rt.eventBus.Publish("resources_reclaimed", "", "explicit_reclaim")
 		runtime.GC()
+		reclaimReport = map[string]any{
+			"hot_cache_entries_freed":       hotEntries,
+			"hot_cache_bytes_freed":         hotBytes,
+			"scene_cache_entries_freed":     sceneEntries,
+			"scene_wire_entries_freed":      sceneWireEntries,
+			"scene_wire_bytes_freed":        sceneWireBytes,
+			"gov_trajectory_entries_freed":  govTrajEntries,
+			"exited_terminal_sessions_freed": exitedRemoved,
+			"exited_scrollback_bytes_freed": exitedBytes,
+			"expired_ws_tickets_freed":      expiredTickets,
+			"active_work_preserved":         true,
+		}
 	} else if r.Method != http.MethodGet {
 		w.Header().Set("Allow", "GET, POST")
 		writeJSONError(w, http.StatusMethodNotAllowed, "method_not_allowed", "Use GET or POST.")
@@ -570,20 +654,65 @@ func (rt *workstationRuntime) handleResources(w http.ResponseWriter, r *http.Req
 	}
 	var m runtime.MemStats
 	runtime.ReadMemStats(&m)
-	activeTerms := 0
-	if rt.terminalMgr != nil {
-		activeTerms = rt.terminalMgr.ActiveCount()
+	termSnap := rt.terminalMgr.ResourceSnapshot(true)
+	var pincherStatus amnionbridge.ProcessStatus
+	if rt.amnionProc != nil {
+		pincherStatus = rt.amnionProc.ProcessStatus()
+	} else {
+		pincherStatus = amnionbridge.ProcessStatus{SingleSharedSupervisor: true}
 	}
-	writeJSON(w, http.StatusOK, map[string]any{
-		"schema_version":          "darkmatter.workstation_resources.v1",
-		"pid":                     os.Getpid(),
-		"goroutines":              runtime.NumGoroutine(),
-		"heap_alloc_bytes":        m.HeapAlloc,
-		"heap_inuse_bytes":        m.HeapInuse,
-		"active_terminal_sessions": activeTerms,
-		"cache":                   rt.hotCache.Stats(),
-		"reclaimed":               r.Method == http.MethodPost,
-	})
+	var sseActive int64
+	if rt.resources.activeSSE != nil {
+		sseActive = rt.resources.activeSSE.Load()
+	}
+	snapInflight := 0
+	if rt.resources.snapshotSlots != nil {
+		snapInflight = len(rt.resources.snapshotSlots)
+	}
+	rt.ticketMu.Lock()
+	pendingTickets := len(rt.tickets)
+	rt.ticketMu.Unlock()
+
+	activeChildProcs := termSnap.ActiveProcessCount
+	if pincherStatus.Running {
+		activeChildProcs += pincherStatus.ProcessCount
+	}
+
+	payload := map[string]any{
+		"schema_version":           "darkmatter.workstation_resources.v1",
+		"pid":                      os.Getpid(),
+		"goroutines":               runtime.NumGoroutine(),
+		"open_fds":                 countSelfOpenFDs(),
+		"heap_alloc_bytes":         m.HeapAlloc,
+		"heap_inuse_bytes":         m.HeapInuse,
+		"active_terminal_sessions": termSnap.ActiveSessions,
+		"cache":                    rt.hotCache.Stats(),
+		"caches": map[string]any{
+			"hot_cache":            rt.hotCache.Stats(),
+			"scene_cache":          rt.resources.sceneCache.Stats(),
+			"gov_trajectory_cache": rt.resources.govTrajCache.Stats(),
+		},
+		"supervisor": map[string]any{
+			"single_shared_supervisor": true,
+			"active_child_processes":   activeChildProcs,
+			"terminal":                 termSnap,
+			"amnion_pincher":           pincherStatus,
+		},
+		"subscriptions": map[string]any{
+			"sse_active_streams":      sseActive,
+			"sse_max_streams":         rt.resources.maxSSE,
+			"snapshot_inflight":       snapInflight,
+			"snapshot_max_concurrent": rt.resources.maxSnaps,
+			"pending_ws_tickets":      pendingTickets,
+			"event_bus":               rt.eventBus.Stats(),
+		},
+		"active_work_preserved": true,
+		"reclaimed":             r.Method == http.MethodPost,
+	}
+	if reclaimReport != nil {
+		payload["reclaim_report"] = reclaimReport
+	}
+	writeJSON(w, http.StatusOK, payload)
 }
 
 func (rt *workstationRuntime) handleRuntimeAdapters(w http.ResponseWriter, r *http.Request) {

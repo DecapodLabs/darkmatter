@@ -1,5 +1,11 @@
 # Operations
 
+## Demand-Driven Resource Governance, Visibility Suspension & Reclaim Operations (#124)
+
+- **Inspecting live workstation resource posture:** Operators and automated checks inspect truthful measured runtime state via `GET /api/v1/workstation/resources` (with loopback `X-Darkmatter-Workstation-Token`), exposing process PID, goroutine count, OS open file descriptors, Go heap allocation, single-supervisor child process tree counts (active PTY sessions + shared Pincher child), active SSE stream count, in-flight snapshot count, bounded event-bus queue depth/drops, and server derived cache footprints without starting dormant subsystems or fabricating metrics.
+- **Explicit non-destructive pressure reclaim:** Invoking `POST /api/v1/workstation/resources` flushes derived server caches (`hotCache`, `sceneCache`, `govTrajCache`, manifold caches), prunes exited terminal scrollback buffers, expires stale WebSocket tickets, and runs Go GC while keeping all running user terminal sessions alive and interactive (`active_work_preserved: true`). Frontend visibility suspension (`document.hidden === true`) automatically suspends SSE streams, polling timers, spacetime playback, 3D WebGL2 loops, and native isolated browser rendering and trims non-active frontend derived caches without terminating backend PTY processes.
+- **Process-tree teardown hygiene:** Both terminal PTYs (`Setsid: true`) and the shared local Pincher bridge (`Setpgid: true`) isolate child processes in dedicated POSIX process groups and reap `-pgid` (`SIGTERM -> SIGKILL`) on explicit session termination or server shutdown (`Bridge.Close()`, `Manager.Close()`), preventing orphan descendants or leaked WebSocket writer goroutines.
+
 ## Boot-to-Work Daily-Driver Qualification & Shutdown Hygiene (#128)
 
 - **Repeatable local & installed-package qualification:** Operators and release engineers qualify either the built source candidate or an exact installed Apple silicon Homebrew release via `node tests/engineering/daily-driver-qualify.mjs [--bin /opt/homebrew/bin/darkmatter]`. Runs execute exclusively against disposable synthetic Git+Decapod repositories and isolated `HOME`/`XDG_CONFIG_HOME` directories, never touching real repositories or triggering live Stripe payments, and verify bounded `SIGTERM` shutdown with zero surviving child PTY process groups (`PGID`) and zero orphan loopback listening sockets.
@@ -83,8 +89,8 @@ When a comparison looks stale, check the selected repository, commit and tree be
 
 ## Codebase Attestation
 
-- Repository signal fingerprint: `ecad7b5fbf5efe2b7f0ed9fc1ae595ec4408ea99c429bda81db369782271b537`
-- Significant implementation surfaces: `.github/` (3 files), `README.md/` (1 files), `cmd/` (6 files), `desktop/` (1 files), `go.mod/` (1 files), `go.sum/` (1 files), `internal/` (309 files), `scripts/` (3 files), `tests/` (2 files), `web/` (94 files)
+- Repository signal fingerprint: `b5c4737016767afe4a3a06902bd5bb47235f6398cec7b77125aa5c07cf948a42`
+- Significant implementation surfaces: `.github/` (3 files), `README.md/` (1 files), `cmd/` (6 files), `desktop/` (1 files), `go.mod/` (1 files), `go.sum/` (1 files), `internal/` (310 files), `scripts/` (3 files), `tests/` (2 files), `web/` (94 files)
 - Refreshed from the current codebase by `decapod rpc --op specs.refresh`
 <!-- decapod:codebase-attestation:end -->
 

@@ -8,7 +8,8 @@ import (
 )
 
 const (
-	CacheSchemaVersion = "darkmatter.bounded_cache.v1"
+	CacheSchemaVersion    = "darkmatter.bounded_cache.v1"
+	EventBusSchemaVersion = "darkmatter.ephemeral_event_bus.v1"
 )
 
 // CacheStats reports bounded in-process cache behavior (#126).
@@ -166,13 +167,21 @@ func (c *BoundedCache) InvalidateRepo(repoID string) int {
 }
 
 func (c *BoundedCache) Flush() {
+	_, _ = c.Reclaim()
+}
+
+// Reclaim flushes all derived cache entries and returns the exact count and
+// byte footprint reclaimed (#124).
+func (c *BoundedCache) Reclaim() (entries int, bytesFreed int64) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	n := len(c.items)
+	entries = len(c.items)
+	bytesFreed = c.bytesUsed
 	c.order.Init()
 	c.items = make(map[string]*list.Element, c.maxEntries)
 	c.bytesUsed = 0
-	c.invalidations.Add(uint64(n))
+	c.invalidations.Add(uint64(entries))
+	return entries, bytesFreed
 }
 
 func (c *BoundedCache) Stats() CacheStats {
@@ -277,4 +286,44 @@ func (b *EphemeralEventBus) Publish(topic, repoID, payload string) uint64 {
 
 func (b *EphemeralEventBus) DroppedCount() uint64 {
 	return b.dropped.Load()
+}
+
+// EventBusStats reports truthful measured queue depth and drop telemetry (#124/#126).
+type EventBusStats struct {
+	SchemaVersion           string `json:"schema_version"`
+	Subscribers             int    `json:"subscribers"`
+	BufferCapacity          int    `json:"buffer_capacity"`
+	TotalQueued             int    `json:"total_queued"`
+	MaxSubscriberQueueDepth int    `json:"max_subscriber_queue_depth"`
+	Published               uint64 `json:"published"`
+	Dropped                 uint64 `json:"dropped"`
+}
+
+func (b *EphemeralEventBus) Stats() EventBusStats {
+	if b == nil {
+		return EventBusStats{SchemaVersion: EventBusSchemaVersion}
+	}
+	b.mu.Lock()
+	subs := len(b.subs)
+	capPerSub := b.bufSize
+	totalQueued := 0
+	maxDepth := 0
+	for _, ch := range b.subs {
+		depth := len(ch)
+		totalQueued += depth
+		if depth > maxDepth {
+			maxDepth = depth
+		}
+	}
+	pub := b.seq
+	b.mu.Unlock()
+	return EventBusStats{
+		SchemaVersion:           EventBusSchemaVersion,
+		Subscribers:             subs,
+		BufferCapacity:          capPerSub,
+		TotalQueued:             totalQueued,
+		MaxSubscriberQueueDepth: maxDepth,
+		Published:               pub,
+		Dropped:                 b.dropped.Load(),
+	}
 }

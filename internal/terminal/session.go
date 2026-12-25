@@ -1,6 +1,7 @@
 package terminal
 
 import (
+	"context"
 	"crypto/rand"
 	"encoding/hex"
 	"errors"
@@ -9,6 +10,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"sort"
 	"strconv"
 	"strings"
 	"sync"
@@ -32,6 +34,7 @@ const (
 	StateUnknown           = "unknown"
 
 	defaultMaxSessions       = 16
+	defaultMaxExitedSessions = 16
 	defaultScrollbackBytes   = 256 * 1024
 	defaultSubscriberBufSize = 64
 	minCols, maxCols         = 20, 500
@@ -163,6 +166,7 @@ type Session struct {
 	pgid              int
 	createdAt         time.Time
 	lastActivityAt    time.Time
+	endedAt           time.Time
 
 	cmd           *exec.Cmd
 	ptmx          *os.File
@@ -173,6 +177,7 @@ type Session struct {
 	droppedChunks uint64
 	closedCh      chan struct{}
 	closeOnce     sync.Once
+	onEnded       func()
 }
 
 func (s *Session) Info(includeProcessTree bool) SessionInfo {
@@ -380,37 +385,74 @@ func (s *Session) readLoop() {
 		s.exitReason = reason
 	}
 	s.exitCode = &code
-	s.lastActivityAt = time.Now().UTC()
+	now := time.Now().UTC()
+	s.lastActivityAt = now
+	if s.endedAt.IsZero() {
+		s.endedAt = now
+	}
+	onEnded := s.onEnded
 	s.mu.Unlock()
 
 	s.closeOnce.Do(func() {
 		close(s.closedCh)
 	})
+	if onEnded != nil {
+		onEnded()
+	}
+}
+
+func (s *Session) releaseInactiveScrollback() int64 {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.state == StateRunning || s.scrollback == nil {
+		return 0
+	}
+	freed := int64(len(s.scrollback.data))
+	s.scrollback.data = nil
+	return freed
+}
+
+type ManagerResourceSnapshot struct {
+	ActiveSessions         int    `json:"active_sessions"`
+	MaxSessions            int    `json:"max_sessions"`
+	ExitedRetainedSessions int    `json:"exited_retained_sessions"`
+	MaxExitedSessions      int    `json:"max_exited_sessions"`
+	TotalSubscribers       int    `json:"total_subscribers"`
+	TotalScrollbackBytes   int64  `json:"total_scrollback_bytes"`
+	TotalDroppedChunks     uint64 `json:"total_dropped_chunks"`
+	ActiveProcessCount     int    `json:"active_process_count"`
+	ActiveTotalRSSKB       int64  `json:"active_total_rss_kb"`
 }
 
 type ManagerOptions struct {
-	Enabled        bool
-	RepoResolver   RepoResolver
-	MaxSessions    int
-	ScrollbackSize int
-	DefaultShell   string
+	Enabled           bool
+	RepoResolver      RepoResolver
+	MaxSessions       int
+	MaxExitedSessions int
+	ScrollbackSize    int
+	DefaultShell      string
 }
 
 type Manager struct {
-	mu             sync.RWMutex
-	enabled        bool
-	resolver       RepoResolver
-	maxSessions    int
-	scrollbackSize int
-	defaultShell   string
-	sessions       map[string]*Session
-	closed         bool
+	mu                sync.RWMutex
+	enabled           bool
+	resolver          RepoResolver
+	maxSessions       int
+	maxExitedSessions int
+	scrollbackSize    int
+	defaultShell      string
+	sessions          map[string]*Session
+	closed            bool
 }
 
 func NewManager(opts ManagerOptions) *Manager {
 	maxS := opts.MaxSessions
 	if maxS <= 0 {
 		maxS = defaultMaxSessions
+	}
+	maxExited := opts.MaxExitedSessions
+	if maxExited <= 0 {
+		maxExited = defaultMaxExitedSessions
 	}
 	scroll := opts.ScrollbackSize
 	if scroll <= 0 {
@@ -421,12 +463,13 @@ func NewManager(opts ManagerOptions) *Manager {
 		shell = resolveSafeDefaultShell()
 	}
 	return &Manager{
-		enabled:        opts.Enabled,
-		resolver:       opts.RepoResolver,
-		maxSessions:    maxS,
-		scrollbackSize: scroll,
-		defaultShell:   shell,
-		sessions:       make(map[string]*Session),
+		enabled:           opts.Enabled,
+		resolver:          opts.RepoResolver,
+		maxSessions:       maxS,
+		maxExitedSessions: maxExited,
+		scrollbackSize:    scroll,
+		defaultShell:      shell,
+		sessions:          make(map[string]*Session),
 	}
 }
 
@@ -565,10 +608,14 @@ func (m *Manager) Create(req CreateRequest) (*Session, error) {
 		scrollback:        newRingBuffer(m.scrollbackSize),
 		subscribers:       make(map[uint64]*Subscriber),
 		closedCh:          make(chan struct{}),
+		onEnded: func() {
+			m.pruneExited(m.maxExitedSessions)
+		},
 	}
 
 	m.mu.Lock()
 	m.sessions[sid] = sess
+	m.pruneExitedLocked(m.maxExitedSessions)
 	m.mu.Unlock()
 
 	go sess.readLoop()
@@ -629,6 +676,111 @@ func (m *Manager) ActiveCount() int {
 		}
 	}
 	return n
+}
+
+func (m *Manager) pruneExited(keep int) (int, int64) {
+	if m == nil {
+		return 0, 0
+	}
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	return m.pruneExitedLocked(keep)
+}
+
+func (m *Manager) pruneExitedLocked(keep int) (int, int64) {
+	if keep < 0 {
+		keep = 0
+	}
+	type exitedItem struct {
+		id      string
+		sess    *Session
+		endedAt time.Time
+	}
+	var exited []exitedItem
+	for id, s := range m.sessions {
+		s.mu.Lock()
+		running := s.state == StateRunning
+		ts := s.endedAt
+		if ts.IsZero() {
+			ts = s.lastActivityAt
+		}
+		s.mu.Unlock()
+		if !running {
+			exited = append(exited, exitedItem{id: id, sess: s, endedAt: ts})
+		}
+	}
+	if len(exited) <= keep {
+		return 0, 0
+	}
+	sort.Slice(exited, func(i, j int) bool {
+		if exited[i].endedAt.Equal(exited[j].endedAt) {
+			return exited[i].id < exited[j].id
+		}
+		return exited[i].endedAt.Before(exited[j].endedAt)
+	})
+	toRemove := len(exited) - keep
+	var freed int64
+	for i := 0; i < toRemove; i++ {
+		freed += exited[i].sess.releaseInactiveScrollback()
+		delete(m.sessions, exited[i].id)
+	}
+	return toRemove, freed
+}
+
+// ReclaimExited prunes exited/terminated sessions down to keep and releases
+// their scrollback buffers while strictly preserving all running user sessions (#124).
+func (m *Manager) ReclaimExited(keep int) (removed int, bytesFreed int64) {
+	if m == nil {
+		return 0, 0
+	}
+	m.mu.Lock()
+	removed, bytesFreed = m.pruneExitedLocked(keep)
+	remaining := make([]*Session, 0, len(m.sessions))
+	for _, s := range m.sessions {
+		remaining = append(remaining, s)
+	}
+	m.mu.Unlock()
+	for _, s := range remaining {
+		bytesFreed += s.releaseInactiveScrollback()
+	}
+	return removed, bytesFreed
+}
+
+// ResourceSnapshot returns truthful measured session, scrollback, subscriber,
+// and active process-group counts across the single shared terminal supervisor (#124).
+func (m *Manager) ResourceSnapshot(includeProcessTree bool) ManagerResourceSnapshot {
+	if m == nil {
+		return ManagerResourceSnapshot{}
+	}
+	m.mu.RLock()
+	items := make([]*Session, 0, len(m.sessions))
+	for _, s := range m.sessions {
+		items = append(items, s)
+	}
+	snap := ManagerResourceSnapshot{
+		MaxSessions:       m.maxSessions,
+		MaxExitedSessions: m.maxExitedSessions,
+	}
+	m.mu.RUnlock()
+
+	for _, s := range items {
+		info := s.Info(includeProcessTree)
+		snap.TotalSubscribers += info.Subscribers
+		snap.TotalScrollbackBytes += int64(info.ScrollbackBytes)
+		snap.TotalDroppedChunks += info.DroppedChunks
+		if info.State == StateRunning {
+			snap.ActiveSessions++
+			if info.ProcessTree != nil {
+				snap.ActiveProcessCount += info.ProcessTree.ProcessCount
+				snap.ActiveTotalRSSKB += info.ProcessTree.TotalRSSKB
+			} else {
+				snap.ActiveProcessCount++
+			}
+		} else {
+			snap.ExitedRetainedSessions++
+		}
+	}
+	return snap
 }
 
 func (m *Manager) Close() error {
@@ -763,7 +915,9 @@ func newSessionID() string {
 }
 
 func sampleProcessGroup(rootPID, pgid int) ProcessTreeSample {
-	out, err := exec.Command("/bin/ps", "-axo", "pid=,pgid=,rss=").Output()
+	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+	defer cancel()
+	out, err := exec.CommandContext(ctx, "/bin/ps", "-axo", "pid=,pgid=,rss=").Output()
 	if err != nil {
 		return ProcessTreeSample{RootPID: rootPID, PGID: pgid}
 	}

@@ -5156,6 +5156,19 @@ export function mountWorkspace({
       focusComponent: (record) => meshCtrl?.focusComponent?.(record),
       hasComponentFocus: () => Boolean(meshCtrl?.hasComponentFocus?.()),
       returnFromComponentFocus: () => meshCtrl?.returnFromComponentFocus?.(),
+      setSuspended: (next) => meshCtrl?.setSuspended?.(next),
+      getResourceState: () => {
+        if (meshCtrl?.getResourceState) return meshCtrl.getResourceState();
+        return {
+          paneId,
+          running: false,
+          suspended: Boolean(doc && doc.hidden === true),
+          explicitlySuspended: false,
+          documentHidden: Boolean(doc && doc.hidden === true),
+          frameCount: 0,
+          glContextOk: false,
+        };
+      },
       getMetrics: () => {
         if (fallbackCtrl) {
           return {
@@ -5190,6 +5203,11 @@ export function mountWorkspace({
 
   let spacetimePlayTimer = null;
   let spacetimePlayingPaneId = null;
+  let spacetimeStepFn = null;
+  let spacetimeSuspendedByVisibility = false;
+  let workspaceVisibilitySuspended = Boolean(doc && doc.hidden === true);
+  let visibilitySuspendCount = 0;
+  let visibilityResumeCount = 0;
 
   function stopSpacetimePlayback() {
     if (spacetimePlayTimer !== null) {
@@ -5197,6 +5215,30 @@ export function mountWorkspace({
       spacetimePlayTimer = null;
     }
     spacetimePlayingPaneId = null;
+    spacetimeStepFn = null;
+    spacetimeSuspendedByVisibility = false;
+  }
+
+  function suspendSpacetimePlaybackForVisibility() {
+    if (spacetimePlayTimer !== null) {
+      clearInterval(spacetimePlayTimer);
+      spacetimePlayTimer = null;
+      spacetimeSuspendedByVisibility = true;
+    }
+  }
+
+  function resumeSpacetimePlaybackAfterVisibility() {
+    if (!spacetimeSuspendedByVisibility || !spacetimePlayingPaneId || typeof spacetimeStepFn !== 'function') {
+      spacetimeSuspendedByVisibility = false;
+      return;
+    }
+    spacetimeSuspendedByVisibility = false;
+    const pNow = store.getPane(spacetimePlayingPaneId);
+    if (!pNow || pNow.representation !== 'spacetime') {
+      stopSpacetimePlayback();
+      return;
+    }
+    spacetimePlayTimer = setInterval(spacetimeStepFn, 1350);
   }
 
 
@@ -6202,6 +6244,7 @@ export function mountWorkspace({
           spacetimePlayingPaneId = pane.paneId;
           let curIdx = pane.epochId ? epochs.findIndex((e) => e.epoch_id === pane.epochId) : -1;
           const stepNext = () => {
+            if (workspaceVisibilitySuspended || (doc && doc.hidden === true)) return;
             const pNow = store.getPane(pane.paneId);
             if (!pNow || pNow.representation !== 'spacetime') {
               stopSpacetimePlayback();
@@ -6216,8 +6259,13 @@ export function mountWorkspace({
             const targetEp = epochs[curIdx];
             store.setPaneEpoch(pane.paneId, curIdx === epochs.length - 1 ? null : targetEp.epoch_id);
           };
+          spacetimeStepFn = stepNext;
           stepNext();
-          spacetimePlayTimer = setInterval(stepNext, 1350);
+          if (workspaceVisibilitySuspended || (doc && doc.hidden === true)) {
+            spacetimeSuspendedByVisibility = true;
+          } else {
+            spacetimePlayTimer = setInterval(stepNext, 1350);
+          }
           renderPaneLensBar(lensBarEl, store.getPane(pane.paneId) || pane, controller);
         });
         lensBarEl.appendChild(playBtn);
@@ -16244,6 +16292,49 @@ export function mountWorkspace({
       isTemporaryView: Boolean(adapter?.transientRepository),
       isHostedGuest: Boolean(adapter?.capabilities?.hosted && !adapter?.capabilities?.authenticated),
     },
+    onSurfaceSuspend: (pane) => {
+      if (pane?.surfaceKind === 'terminal') return;
+      mountedPanes.get(pane?.paneId)?.controller?.setSuspended?.(true);
+    },
+    onSurfaceMount: (pane, opts) => {
+      if (opts?.resumed) {
+        mountedPanes.get(pane?.paneId)?.controller?.setSuspended?.(false);
+      }
+    },
+  });
+
+  function applyWorkspaceVisibilitySuspension(hidden) {
+    const nextHidden = Boolean(hidden);
+    if (workspaceVisibilitySuspended === nextHidden) return;
+    workspaceVisibilitySuspended = nextHidden;
+    if (nextHidden) {
+      visibilitySuspendCount += 1;
+      stopFlight();
+      suspendSpacetimePlaybackForVisibility();
+      for (const entry of mountedPanes.values()) {
+        entry.controller?.setSuspended?.(true);
+      }
+      if (wsBrowserOpen) {
+        isolatedBrowser.setVisible(false);
+      }
+      // Trim non-active derived caches while preserving active workspace state
+      // and NEVER terminating live user terminal sessions (#124).
+      store.reclaimDerivedCaches({ preserveActive: true });
+      return;
+    }
+    visibilityResumeCount += 1;
+    for (const entry of mountedPanes.values()) {
+      entry.controller?.setSuspended?.(false);
+      entry.controller?.update?.();
+    }
+    if (wsBrowserOpen) {
+      isolatedBrowser.setVisible(true);
+    }
+    resumeSpacetimePlaybackAfterVisibility();
+  }
+
+  listen(doc, 'visibilitychange', () => {
+    applyWorkspaceVisibilitySuspension(Boolean((doc && doc.hidden === true) || appRoot.hidden === true));
   });
 
   function renderWorkstationTabstrip() {
@@ -16719,6 +16810,31 @@ export function mountWorkspace({
     getWorkstationPerf: () => workstationPerf,
     getTerminalSurface: () => terminalSurface,
     getIsolatedBrowser: () => isolatedBrowser,
+    getResourceState: () => {
+      const panes = [];
+      for (const [paneId, entry] of mountedPanes.entries()) {
+        const res = entry.controller?.getResourceState?.() || {
+          paneId,
+          running: false,
+          suspended: workspaceVisibilitySuspended,
+        };
+        panes.push(res);
+      }
+      return {
+        visibilitySuspended: workspaceVisibilitySuspended,
+        visibilitySuspendCount,
+        visibilityResumeCount,
+        spacetimePlaybackActive: spacetimePlayTimer !== null,
+        spacetimePlaybackSuspended: spacetimeSuspendedByVisibility,
+        panes,
+        derivedCaches: store.getDerivedCacheStats(),
+        terminal: terminalSurface.getState(),
+        browser: isolatedBrowser.getState(),
+        workstationShell: workstationShell.getState(),
+        perf: workstationPerf.snapshot(),
+      };
+    },
+    reclaimDerivedCaches: (opts) => store.reclaimDerivedCaches(opts),
     openCommandPalette,
     openTargetHints,
     closeTargetHints,
@@ -16925,10 +17041,9 @@ export function mountWorkspace({
     get ready() { return api.ready; },
     booted,
     setVisible(visible) {
-      appRoot.hidden = !visible;
-      if (visible) {
-        for (const entry of mountedPanes.values()) entry.controller?.update?.();
-      }
+      const show = Boolean(visible);
+      appRoot.hidden = !show;
+      applyWorkspaceVisibilitySuspension(Boolean(!show || (doc && doc.hidden === true)));
     },
     destroy() {
       stopVoice();

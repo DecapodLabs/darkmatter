@@ -1,5 +1,12 @@
 # Intent
 
+## Demand-Driven Lifecycle, Visibility-Aware Rendering & Bounded Process Tree (#124)
+
+- **Reconciled residual lifecycle and resource ceilings across local server, terminal/Pincher supervisors, and embedded UI:** Reconciles `DecapodLabs/darkmatter#124` against existing `0.0 Hz` idle WebGL2 settling, `creack/pty` PGID reaping, bounded server caches, and `BoundedCache`/`EphemeralEventBus` on `main`, closing concrete residual lifecycle gaps without adding any second scheduler or mandatory daemon:
+  - **Visibility-aware suspension with state-preserving reattach:** Hidden or backgrounded UI workspaces suspend SSE `EventSource` streams (`web/morphogenesis/local_http_adapter.js`, `web/standalone.js`), polling intervals (`web/darkmatter-ui.js`), spacetime timeline playback timers (`web/morphogenesis/workspace_shell.js`), 3D WebGL2 render loops (`web/morphogenesis/workspace_mesh3d.js`), and native isolated browser views (`desktop/macos/DarkmatterApp.swift`) to `0` ticks while hidden, trim non-active derived caches, and reattach cleanly on visibility restoration without remounting or losing active workspace state (`lens`, `repoKey`, `manifoldRev`, panes, selection, camera).
+  - **Active user work preservation vs explicit PGID reaping:** Hiding, switching tabs, detaching UI sockets, or running explicit cache reclaim NEVER silently kills running user PTY sessions or authorized work. Explicit termination and server shutdown reap entire POSIX process groups (`Setpgid: true` / `-pgid` `SIGTERM -> SIGKILL`) across both terminal PTYs (`internal/terminal/session.go`) and the shared local Pincher child (`internal/amnionbridge/bridge.go`) with zero orphan children and zero WebSocket writer goroutine leaks (`internal/server/workstation_handlers.go`).
+  - **Strictly bounded derived caches & truthful resource telemetry:** Bounds retained exited terminal sessions/scrollback (`internal/terminal/session.go`), all 7 frontend `WorkspaceStore` derived caches (`web/morphogenesis/workspace_substrate.js`), and `workstation_shell.js` repository context cache under burst/multi-repo load, wakes connected SSE streams via event-driven watermark notifications (`WatermarkNotifier` in `internal/server/server.go`), and exposes measured process, open-FD, subscription, queue-depth, and cache telemetry plus active-work-preserving reclaim on `GET/POST /api/v1/workstation/resources`.
+
 ## Boot-to-Work Daily-Driver Qualification & Cross-Harness Observation Parity (#128, #130, #112, #98)
 
 - **Repeatable boot-to-work daily-driver qualification (`tests/engineering/daily-driver-qualify.mjs`, `tests/engineering/daily-driver-qualify.test.mjs`, `cmd/darkmatter/daily_driver_qual_128_test.go`, `web/darkmatter-ui.test.mjs`):** Qualifies the complete end-to-end daily-driver lifecycle on Apple silicon macOS and CI against both the exact installed native Homebrew package and freshly built source candidates without modifying real repositories or triggering live payments:
@@ -214,7 +221,7 @@ Transitions `web/darkmatter-ui.test.mjs` to admit the unified `Enable Darkmatter
 
 ## Codebase Contract Snapshot
 
-- Tracked significant codebase files: 421 across `.github/` (3), `README.md/` (1), `cmd/` (6), `desktop/` (1), `go.mod/` (1), `go.sum/` (1), `internal/` (309), `scripts/` (3), `tests/` (2), `web/` (94)
+- Tracked significant codebase files: 422 across `.github/` (3), `README.md/` (1), `cmd/` (6), `desktop/` (1), `go.mod/` (1), `go.sum/` (1), `internal/` (310), `scripts/` (3), `tests/` (2), `web/` (94)
 - Core modules: 0 | Workflows: 3 | Integration targets: 0
 <!-- decapod:codebase-contract:end -->
 
@@ -222,8 +229,8 @@ Transitions `web/darkmatter-ui.test.mjs` to admit the unified `Enable Darkmatter
 
 ## Codebase Attestation
 
-- Repository signal fingerprint: `ecad7b5fbf5efe2b7f0ed9fc1ae595ec4408ea99c429bda81db369782271b537`
-- Significant implementation surfaces: `.github/` (3 files), `README.md/` (1 files), `cmd/` (6 files), `desktop/` (1 files), `go.mod/` (1 files), `go.sum/` (1 files), `internal/` (309 files), `scripts/` (3 files), `tests/` (2 files), `web/` (94 files)
+- Repository signal fingerprint: `b5c4737016767afe4a3a06902bd5bb47235f6398cec7b77125aa5c07cf948a42`
+- Significant implementation surfaces: `.github/` (3 files), `README.md/` (1 files), `cmd/` (6 files), `desktop/` (1 files), `go.mod/` (1 files), `go.sum/` (1 files), `internal/` (310 files), `scripts/` (3 files), `tests/` (2 files), `web/` (94 files)
 - Refreshed from the current codebase by `decapod rpc --op specs.refresh`
 <!-- decapod:codebase-attestation:end -->
 
