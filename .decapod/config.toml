@@ -75,14 +75,24 @@ provider = "decapod"
 
 [proof.required_profile]
 id = "repo.pr-readiness.v1"
-reviewed_sources_digest = "sha256:9cb2575402ff328bb6da1c151ecb54b9f8ad1120d25b65566a53fcb5549531a5"
+reviewed_sources_digest = "sha256:ed77a6c15a1804369f1435cfa60a4ae7eec86579fcdc82a47f41b0a2790f2221"
 
 [proof.repository_contract]
-reviewed_commands_digest = "sha256:a333c88e9e7853da3b16394eaa28dbb4de3f505d76c12f0932c4a45de069cf53"
+reviewed_commands_digest = "sha256:1afa5d9d30e8e476c89a339183a365d008d3cff98fd834874e84b38d7e063dbe"
 
 [[proof.repository_contract.source_coverage]]
 source = ".github/workflows/decapod-validate.yml"
 commands = ["build", "go-test", "ui-test"]
+
+[[proof.repository_contract.source_coverage]]
+source = ".github/workflows/cascade-upgrade.yml"
+ci_only = true
+reason = "GitHub Actions repository_dispatch/workflow_dispatch dependency cascade receiver requiring GitHub App credentials and PR APIs; script logic and workflow invariants are unit-tested locally via scripts/test_cascade_upgrade_deps.py"
+
+[[proof.repository_contract.source_coverage]]
+source = ".github/workflows/emit-release-cascade.yml"
+ci_only = true
+reason = "GitHub Actions release-published cascade emitter requiring GitHub App cross-repo dispatch credentials targeting DecapodLabs/homebrew-tap"
 
 [proof.repository_contract.executions.build]
 directory = "."

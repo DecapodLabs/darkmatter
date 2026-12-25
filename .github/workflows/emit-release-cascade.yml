@@ -1,0 +1,135 @@
+name: Emit release cascade
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Optional Darkmatter release tag (e.g. v5.3.0) for dispatch audit metadata'
+        required: false
+        default: ''
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: emit-release-cascade
+  cancel-in-progress: false
+
+jobs:
+  emit-cascade:
+    if: github.repository == 'DecapodLabs/darkmatter'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Detect cross-repo cascade App credentials
+        id: creds
+        env:
+          HAS_CASCADE_APP_ID: ${{ secrets.CASCADE_APP_ID != '' }}
+          HAS_CASCADE_APP_KEY: ${{ secrets.CASCADE_APP_PRIVATE_KEY != '' }}
+          HAS_GH_APP_ID: ${{ secrets.GH_APP_ID != '' }}
+          HAS_GH_APP_KEY: ${{ secrets.GH_APP_PRIVATE_KEY != '' }}
+        run: |
+          if [ "$HAS_CASCADE_APP_ID" = "true" ] && [ "$HAS_CASCADE_APP_KEY" = "true" ]; then
+            echo "source=cascade_app" >> "$GITHUB_OUTPUT"
+          elif [ "$HAS_GH_APP_ID" = "true" ] && [ "$HAS_GH_APP_KEY" = "true" ]; then
+            echo "source=gh_app" >> "$GITHUB_OUTPUT"
+          else
+            echo "source=none" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Mint GitHub App token for DecapodLabs/homebrew-tap (CASCADE_APP)
+        id: cascade_app_token
+        if: ${{ steps.creds.outputs.source == 'cascade_app' }}
+        uses: actions/create-github-app-token@v1
+        with:
+          app-id: ${{ secrets.CASCADE_APP_ID }}
+          private-key: ${{ secrets.CASCADE_APP_PRIVATE_KEY }}
+          owner: DecapodLabs
+          repositories: homebrew-tap
+
+      - name: Mint GitHub App token for DecapodLabs/homebrew-tap (GH_APP fallback)
+        id: gh_app_token
+        if: ${{ steps.creds.outputs.source == 'gh_app' }}
+        uses: actions/create-github-app-token@v1
+        with:
+          app-id: ${{ secrets.GH_APP_ID }}
+          private-key: ${{ secrets.GH_APP_PRIVATE_KEY }}
+          owner: DecapodLabs
+          repositories: homebrew-tap
+
+      - name: Emit upstream-release-published to DecapodLabs/homebrew-tap
+        env:
+          CRED_SOURCE: ${{ steps.creds.outputs.source }}
+          DISPATCH_TOKEN: ${{ steps.cascade_app_token.outputs.token || steps.gh_app_token.outputs.token }}
+          EVENT_NAME: ${{ github.event_name }}
+          RELEASE_TAG: ${{ github.event.release.tag_name || inputs.tag }}
+          RELEASE_URL: ${{ github.event.release.html_url }}
+          RUN_ID: ${{ github.run_id }}
+        run: |
+          set -euo pipefail
+          if [ -z "${DISPATCH_TOKEN:-}" ]; then
+            echo "::notice::Cross-repo cascade App credentials (CASCADE_APP_ID/CASCADE_APP_PRIVATE_KEY or GH_APP_ID/GH_APP_PRIVATE_KEY) are not configured; skipping repository_dispatch to DecapodLabs/homebrew-tap."
+            {
+              echo "## Emit Release Cascade"
+              echo ""
+              echo "- **Status:** \`skipped_unconfigured\`"
+              echo "- **Target:** \`DecapodLabs/homebrew-tap\` (\`upstream-release-published\`)"
+              echo "- **Diagnostic:** Neither \`CASCADE_APP_ID\`/\`CASCADE_APP_PRIVATE_KEY\` nor \`GH_APP_ID\`/\`GH_APP_PRIVATE_KEY\` is configured in this repository; \`DecapodLabs/homebrew-tap\` will pick up published releases via its scheduled reconciliation workflow."
+            } >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+
+          python3 - <<'PY'
+          import json
+          import os
+          import sys
+          import urllib.error
+          import urllib.request
+
+          token = os.environ["DISPATCH_TOKEN"]
+          target_repo = "DecapodLabs/homebrew-tap"
+          event_type = "upstream-release-published"
+          payload = {
+              "event_type": event_type,
+              "client_payload": {
+                  "package": "darkmatter",
+                  "source_repo": "DecapodLabs/darkmatter",
+                  "tag": os.environ.get("RELEASE_TAG", ""),
+                  "release_url": os.environ.get("RELEASE_URL", ""),
+                  "triggered_by": os.environ.get("EVENT_NAME", ""),
+                  "run_id": os.environ.get("RUN_ID", ""),
+              },
+          }
+          body = json.dumps(payload).encode("utf-8")
+          req = urllib.request.Request(
+              f"https://api.github.com/repos/{target_repo}/dispatches",
+              data=body,
+              headers={
+                  "Accept": "application/vnd.github+json",
+                  "Authorization": f"Bearer {token}",
+                  "Content-Type": "application/json",
+                  "X-GitHub-Api-Version": "2022-11-28",
+                  "User-Agent": "DecapodLabs-Darkmatter-Cascade/1.0",
+              },
+              method="POST",
+          )
+          summary_path = os.environ.get("GITHUB_STEP_SUMMARY")
+          try:
+              with urllib.request.urlopen(req, timeout=20) as resp:
+                  status = resp.status
+          except urllib.error.HTTPError as exc:
+              detail = exc.read().decode("utf-8", errors="replace").strip()
+              print(f"::error::Failed to emit {event_type} to {target_repo} (HTTP {exc.code}): {detail}", file=sys.stderr)
+              sys.exit(1)
+
+          print(f"Dispatched {event_type} to {target_repo} (HTTP {status}) using {os.environ.get('CRED_SOURCE')}")
+          if summary_path:
+              with open(summary_path, "a", encoding="utf-8") as handle:
+                  handle.write("## Emit Release Cascade\n\n")
+                  handle.write(f"- **Status:** `dispatched` (HTTP {status})\n")
+                  handle.write(f"- **Target:** `{target_repo}` (`{event_type}`)\n")
+                  handle.write(f"- **Credential Source:** `{os.environ.get('CRED_SOURCE')}`\n")
+                  handle.write(f"- **Tag:** `{os.environ.get('RELEASE_TAG', '')}`\n")
+          PY

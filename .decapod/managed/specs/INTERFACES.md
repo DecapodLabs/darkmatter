@@ -1,5 +1,24 @@
 # Interfaces
 
+## Dependency Cascade Receiver, Upgrader & Release Emitter Contracts (Phase 2)
+
+- **CLI & JSON schema (`scripts/cascade-upgrade-deps.py`, `darkmatter.cascade_upgrade.v1`):**
+  - Flags: `--dry-run` (default) | `--apply`, `--json`, `--target-version <X.Y.Z>`, `--allow-embedded-decapod-skew`, `--update-specs`, `--specs-file <path>`, `--build-script <path>`, `--fixtures-json <path>`, `--github-api-base <url>`, `--crates-api-base <url>`, `--summary-file <path>`.
+  - Exit codes: `0` (`converged`, `dry_run_update`, or `updated`), `2` (`waiting_on_diamond` when `pincher` embedded `decapod_kernel != latest_decapod` without skew override — zero edits), `3` (`waiting_on_upstream` when release assets, tag commit SHA, crates.io, or `Cargo.toml` are incomplete — zero edits), `4` (`downgrade_refused` when any upstream version or `--target-version` is lower than current `scripts/build-release.sh` defaults — zero edits), `1` (`error`).
+  - JSON fields: `schema_version`, `checked_at`, `build_script` (repo-relative when inside repo root), `status`, `applied`, `specs_updated`, `previous_version`, `next_version`, `previous_pins`, `next_pins`, `changes`, `diamond_invariant`, `upstream`, `blockers`.
+- **Current pinned bundled runtime defaults (managed by `scripts/build-release.sh` & `--update-specs`):**
+<!-- darkmatter-runtime-pins:start -->
+- **Default Darkmatter release version (`DARKMATTER_VERSION`):** `5.2.0`
+- **Decapod (`DECAPOD_VERSION` / `DECAPOD_COMMIT`):** `0.201.2` (`f08c404346e0c3ca112fd5fff91ae60675886337`)
+- **Pincher (`PINCHER_VERSION` / `PINCHER_COMMIT` / `PINCHER_EMBEDDED_DECAPOD_VERSION`):** `0.5.0` (`f3ca0e3479a1492189364f5e26f2d8d30a8e23b0`, embedded Decapod `0.185.0`)
+- **Amnion (`AMNION_VERSION` / `AMNION_COMMIT`):** `0.4.1` (`31fe12adf4152125f826808122aa54b341bc3aa4`)
+- **Memoria (`MEMORIA_VERSION`, shipped via Decapod):** `0.2.0`
+<!-- darkmatter-runtime-pins:end -->
+- **Workflow contracts:**
+  - `.github/workflows/cascade-upgrade.yml`: `repository_dispatch` (`upstream-release-published`) + `workflow_dispatch` (`dry_run`, `target_version`), concurrency `cascade-upgrade-deps` (`cancel-in-progress: false`), clean exit-2 step summary handling, `scripts/check-runtime-freshness.sh --check-upstream-latest` + Python/Go/Node test gates, idempotent `cascade/deps-upgrade` PR creation/update, and `gh pr merge --auto --squash`.
+  - `.github/workflows/emit-release-cascade.yml`: `release` (`published`) + `workflow_dispatch` (`tag`), emits `repository_dispatch` (`upstream-release-published`) to `DecapodLabs/homebrew-tap` via `CASCADE_APP_*` / `GH_APP_*`, or logs `skipped_unconfigured` cleanly when unconfigured.
+- **Automated unit & contract verification (`scripts/test_cascade_upgrade_deps.py`):** Runnable via `python3 -m unittest scripts/test_cascade_upgrade_deps.py -v`, verifying converged idempotent no-op, diamond barrier exit-2 rejection + explicit override, diamond-satisfied deterministic pin update + live `bash scripts/check-runtime-freshness.sh --check-upstream-latest` verification, downgrade refusal, incomplete upstream blocking, Cargo.toml parser forms, bounded spec updates, workflow YAML & injection-safety invariants, and zero private repository/host-path hygiene.
+
 ## Precision Cross-Surface UX & Responsive Workspace Contracts (#129)
 
 - **Native desktop, overlay & role-perspective DOM hooks (`web/morphogenesis/workspace_shell.js`, `web/morphogenesis/workspace_substrate.js`, `web/morphogenesis/workspace.css`):**
@@ -286,8 +305,8 @@ Inspection frames in `web/morphogenesis/workspace_substrate.js` belong to a repo
 
 ## Codebase Attestation
 
-- Repository signal fingerprint: `feb849a912d9e8d7b483d1b1222f52c63a258b7673e509c46c9f8b2a2c100f3f`
-- Significant implementation surfaces: `.github/` (1 files), `README.md/` (1 files), `cmd/` (5 files), `desktop/` (1 files), `go.mod/` (1 files), `go.sum/` (1 files), `internal/` (304 files), `scripts/` (1 files), `tests/` (2 files), `web/` (92 files)
+- Repository signal fingerprint: `cf84e4750d17c786477119b0afdc356f54ca512a4f291cacef6a7db95e646cee`
+- Significant implementation surfaces: `.github/` (3 files), `README.md/` (1 files), `cmd/` (5 files), `desktop/` (1 files), `go.mod/` (1 files), `go.sum/` (1 files), `internal/` (304 files), `scripts/` (3 files), `tests/` (2 files), `web/` (92 files)
 - Refreshed from the current codebase by `decapod rpc --op specs.refresh`
 <!-- decapod:codebase-attestation:end -->
 

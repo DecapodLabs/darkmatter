@@ -1,5 +1,11 @@
 # Operations
 
+## Autonomous Dependency Cascade Receiver & Release Emitter Operations (Phase 2)
+
+- **Tier 3 cascade receiver (`.github/workflows/cascade-upgrade.yml`, `scripts/cascade-upgrade-deps.py`):** Triggered automatically by `repository_dispatch` (`upstream-release-published`) from `DecapodLabs/homebrew-tap` or manually via `workflow_dispatch` (`dry_run`, `target_version`) under concurrency group `cascade-upgrade-deps` (`cancel-in-progress: false`). Operators run `python3 scripts/cascade-upgrade-deps.py --dry-run --json` locally at any time to inspect live upstream convergence across `DecapodLabs/{decapod,pincher,amnion,memoria}`, annotated-tag commit SHAs, `crates.io` status, and Pincher's embedded `decapod_kernel`. Exit code `2` (`waiting_on_diamond`) and exit code `3` (`waiting_on_upstream`) surface clear GitHub Step Summaries without triggering false-red CI alarms; exit code `4` (`downgrade_refused`) fails loudly without editing files. When all four upstream releases converge and satisfy the diamond invariant, the workflow applies deterministic updates to `scripts/build-release.sh` and bounded runtime pins in `.decapod/managed/specs/INTERFACES.md`, verifies `bash scripts/check-runtime-freshness.sh --check-upstream-latest`, `python3 -m unittest discover -s scripts -p 'test_*.py' -v`, `go test -p=1 -count=1 ./...`, and `node --test web/darkmatter-ui.test.mjs`, and opens or updates a single idempotent PR on `cascade/deps-upgrade` with auto-merge requested when repository settings permit.
+- **Tier 3 -> Tier 4 release cascade emission (`.github/workflows/emit-release-cascade.yml`):** On `release: types: [published]` (or manual `workflow_dispatch`), dispatches `upstream-release-published` to `DecapodLabs/homebrew-tap` when `CASCADE_APP_ID`/`CASCADE_APP_PRIVATE_KEY` or `GH_APP_ID`/`GH_APP_PRIVATE_KEY` is configured; when unconfigured, records a clean `skipped_unconfigured` summary and relies on `DecapodLabs/homebrew-tap`'s scheduled reconciliation poller.
+- **Contract reconciliation (`.decapod/config.toml`):** Both workflows are declared `ci_only = true` in `proof.repository_contract.source_coverage` with reconciled `reviewed_sources_digest` and `reviewed_commands_digest`, preserving `build`, `go-test`, and `ui-test` local proofs unchanged.
+
 ## Unattended Return-to-Work Inspection & Execution Layer Operations (#139, #127)
 
 - **Headless and terminal briefing inspection:** Operators returning after an unattended window inspect canonical evidence without launching a browser via `darkmatter query --repo <path> --view briefing --since-revision <sha> --window-id <id>` or `darkmatter tui --repo <path> --view briefing`, or interactively via the collapsed-by-default Briefing drawer. Pinned cursors saved in the local continuity journal (`PinnedBriefingCursor`) anchor observation deltas across restarts without duplicating event ledgers or granting authority.
@@ -59,15 +65,15 @@ When a comparison looks stale, check the selected repository, commit and tree be
 
 ## Codebase Contract Snapshot
 
-- Operational/deployment/workflow surfaces (1): `.github/workflows/decapod-validate.yml`
+- Operational/deployment/workflow surfaces (3): `.github/workflows/cascade-upgrade.yml`, `.github/workflows/decapod-validate.yml`, `.github/workflows/emit-release-cascade.yml`
 <!-- decapod:codebase-contract:end -->
 
 <!-- decapod:codebase-attestation:start -->
 
 ## Codebase Attestation
 
-- Repository signal fingerprint: `feb849a912d9e8d7b483d1b1222f52c63a258b7673e509c46c9f8b2a2c100f3f`
-- Significant implementation surfaces: `.github/` (1 files), `README.md/` (1 files), `cmd/` (5 files), `desktop/` (1 files), `go.mod/` (1 files), `go.sum/` (1 files), `internal/` (304 files), `scripts/` (1 files), `tests/` (2 files), `web/` (92 files)
+- Repository signal fingerprint: `cf84e4750d17c786477119b0afdc356f54ca512a4f291cacef6a7db95e646cee`
+- Significant implementation surfaces: `.github/` (3 files), `README.md/` (1 files), `cmd/` (5 files), `desktop/` (1 files), `go.mod/` (1 files), `go.sum/` (1 files), `internal/` (304 files), `scripts/` (3 files), `tests/` (2 files), `web/` (92 files)
 - Refreshed from the current codebase by `decapod rpc --op specs.refresh`
 <!-- decapod:codebase-attestation:end -->
 

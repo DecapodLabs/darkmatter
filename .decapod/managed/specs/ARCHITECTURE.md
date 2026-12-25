@@ -1,5 +1,15 @@
 # Architecture
 
+## Phase 2 Tier 3 Dependency Cascade Receiver, Auto-Upgrader & Release Emitter
+
+- **Independent upstream verification & deterministic pin upgrader (`scripts/cascade-upgrade-deps.py`):** Implemented in Python 3.9+ standard library only (zero third-party dependencies) with injectable resolver abstraction (`LiveUpstreamResolver` for public GitHub API + `crates.io` and `FixtureUpstreamResolver` via `--fixtures-json` for deterministic offline testing).
+  - Resolves highest strict semver `vX.Y.Z` non-draft, non-prerelease GitHub Releases across `DecapodLabs/decapod`, `DecapodLabs/pincher`, `DecapodLabs/amnion`, and `DecapodLabs/memoria`, checks required release asset names matching Phase 1 `release-graph.json`, dereferences annotated tag objects (`/repos/{repo}/git/ref/tags/{tag}` -> `/repos/{repo}/git/tags/{sha}` up to 5 hops) to verified 40-character lowercase hex commit SHAs, confirms `crates.io` `max_stable_version == release_version` for all declared crates (`decapod`, `pincher`, `amnion-ai`, `memoria-core`, `memoria-ai`), and parses `decapod_kernel` from `DecapodLabs/pincher`'s `Cargo.toml@v{pincher_version}` across string, inline-table, and `[dependencies.decapod_kernel]` forms.
+  - Evaluates fail-closed safety gates in strict order: upstream completeness (`EXIT_WAITING_ON_UPSTREAM = 3`), diamond parity (`pincher.embedded_decapod == latest_decapod`, `EXIT_WAITING_ON_DIAMOND = 2`), strict monotonicity / downgrade refusal (`EXIT_DOWNGRADE_REFUSED = 4`), idempotent convergence (`status: "converged"`, `EXIT_OK = 0`), dry-run preview (`status: "dry_run_update"`, `EXIT_OK = 0`), and atomic file-mode-preserving rewrite (`_atomic_write_preserving_mode`) of the 9 exact default lines in `scripts/build-release.sh` plus optional bounded marker-block update (`<!-- darkmatter-runtime-pins:start -->` ... `<!-- darkmatter-runtime-pins:end -->`) in `.decapod/managed/specs/INTERFACES.md`.
+- **GitHub Actions cascade receiver & emitter workflows (`.github/workflows/cascade-upgrade.yml`, `.github/workflows/emit-release-cascade.yml`):**
+  - `cascade-upgrade.yml` listens on `repository_dispatch` (`upstream-release-published`) and `workflow_dispatch` (`dry_run`, `target_version`) under concurrency group `cascade-upgrade-deps` (`cancel-in-progress: false`) guarded to `github.repository == 'DecapodLabs/darkmatter'`. Resolves credentials in priority order (`CASCADE_APP_*` -> `GH_APP_*` -> `github.token`), routes all workflow inputs through `env:` (preventing shell injection), treats exit codes `2` (`waiting_on_diamond`) and `3` (`waiting_on_upstream`) as non-alarming step summaries, and on `status == "updated"` gates branch push/PR creation behind `bash scripts/check-runtime-freshness.sh --check-upstream-latest`, `python3 -m unittest discover -s scripts -p 'test_*.py' -v`, `go test -p=1 -count=1 ./...`, and `node --test web/darkmatter-ui.test.mjs`, updating or opening the single idempotent `cascade/deps-upgrade` PR and requesting `gh pr merge --auto --squash`.
+  - `emit-release-cascade.yml` listens on `release: types: [published]` and `workflow_dispatch` on `DecapodLabs/darkmatter`, mints a repo-scoped App token for `DecapodLabs/homebrew-tap`, and POSTs `repository_dispatch` (`upstream-release-published`) via Python `urllib` (or logs `skipped_unconfigured` cleanly when App secrets are absent).
+- **Proof contract coverage (`.decapod/config.toml`):** Preserves existing local required proof commands (`build`, `go-test`, `ui-test`) and `.github/workflows/decapod-validate.yml` coverage while declaring `.github/workflows/cascade-upgrade.yml` and `.github/workflows/emit-release-cascade.yml` as reviewed `ci_only = true` GitHub Actions event/dispatch workflows with explicit reasons and reconciled `reviewed_sources_digest` / `reviewed_commands_digest`.
+
 ## Precision Cross-Surface Interaction & Attention Architecture (#129)
 
 - **Host geometry, overlay layering & concurrency guards (`web/morphogenesis/workspace_shell.js`, `web/morphogenesis/workspace.css`):**
@@ -253,8 +263,8 @@ A single `sharedAccessCoordinator` instance feeds the persistent Observer banner
 
 ## Codebase Attestation
 
-- Repository signal fingerprint: `feb849a912d9e8d7b483d1b1222f52c63a258b7673e509c46c9f8b2a2c100f3f`
-- Significant implementation surfaces: `.github/` (1 files), `README.md/` (1 files), `cmd/` (5 files), `desktop/` (1 files), `go.mod/` (1 files), `go.sum/` (1 files), `internal/` (304 files), `scripts/` (1 files), `tests/` (2 files), `web/` (92 files)
+- Repository signal fingerprint: `cf84e4750d17c786477119b0afdc356f54ca512a4f291cacef6a7db95e646cee`
+- Significant implementation surfaces: `.github/` (3 files), `README.md/` (1 files), `cmd/` (5 files), `desktop/` (1 files), `go.mod/` (1 files), `go.sum/` (1 files), `internal/` (304 files), `scripts/` (3 files), `tests/` (2 files), `web/` (92 files)
 - Refreshed from the current codebase by `decapod rpc --op specs.refresh`
 <!-- decapod:codebase-attestation:end -->
 

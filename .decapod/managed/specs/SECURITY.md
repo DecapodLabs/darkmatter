@@ -1,5 +1,11 @@
 # Security
 
+## Dependency Cascade Workflow & Supply-Chain Integrity Boundaries (Phase 2)
+
+- **Zero-trust dispatch verification (`scripts/cascade-upgrade-deps.py`, `.github/workflows/cascade-upgrade.yml`):** Incoming `repository_dispatch` (`upstream-release-published`) `client_payload` values are never trusted to select versions or commits. `scripts/cascade-upgrade-deps.py` independently resolves latest stable non-draft, non-prerelease GitHub Releases for `DecapodLabs/{decapod,pincher,amnion,memoria}`, verifies required release assets, dereferences annotated tag refs to verified 40-character lowercase hex commit SHAs, confirms `crates.io` `max_stable_version` parity, and parses `decapod_kernel` directly from `DecapodLabs/pincher`'s `Cargo.toml` at its latest release tag.
+- **Fail-closed diamond invariant & downgrade refusal:** Refuses to mutate `scripts/build-release.sh` whenever `pincher`'s embedded `decapod_kernel != latest_decapod` (`waiting_on_diamond`, exit `2`), whenever upstream releases or crates are incomplete (`waiting_on_upstream`, exit `3`), or whenever any resolved upstream version or explicit `--target-version` would downgrade below current defaults (`downgrade_refused`, exit `4`).
+- **Least-privilege tokens, workflow injection defense & public-repo hygiene (`.github/workflows/cascade-upgrade.yml`, `.github/workflows/emit-release-cascade.yml`):** Both workflows guard execution to `github.repository == 'DecapodLabs/darkmatter'`, scope minted GitHub App tokens strictly to `DecapodLabs/darkmatter` (receiver) or `DecapodLabs/homebrew-tap` (emitter, with `contents: read` workflow permission), route all `inputs.*` and `github.event.*` expressions exclusively through `env:` bindings rather than inline shell interpolation, emit repo-relative paths rather than workstation paths, and enforce zero private repository or secret leakage via `scripts/test_cascade_upgrade_deps.py`.
+
 ## Unattended Briefing Scope Isolation, Scoped Prerequisite Rejection & Execution Layer Non-Inheritance (#139, #127)
 
 - **Pre-aggregation principal scope & ZeroSecretGate (`internal/scene/briefing.go`, `internal/server/scene_handlers.go`, `internal/server/remote_view.go`, `internal/server/zero_secret_gate.go`):** `BuildReturnToWorkBriefing` evaluates `BriefingActorScope.Allows` on every notification, window state, scene/snapshot source, and resource observation *before* aggregation or counting. Revoked principals fail closed immediately with zero leaked task IDs, titles, counts, repository names, or resource metrics. `GET /api/scene/v1/return-to-work-briefing` enforces `RemoteViewAuthorizer` (401 on revoked/expired tokens, 403 on out-of-scope repos) and `ZeroSecretGate.ServeGated`. Conversation summaries are strictly rejected (`derived_from_conversation_summary: false`), and claimed-only done tasks or stale/unqualified checks can never enter `independently_qualified`.
@@ -83,8 +89,8 @@ Keep credentials, session files, local databases and private proofs outside Git.
 
 ## Codebase Attestation
 
-- Repository signal fingerprint: `feb849a912d9e8d7b483d1b1222f52c63a258b7673e509c46c9f8b2a2c100f3f`
-- Significant implementation surfaces: `.github/` (1 files), `README.md/` (1 files), `cmd/` (5 files), `desktop/` (1 files), `go.mod/` (1 files), `go.sum/` (1 files), `internal/` (304 files), `scripts/` (1 files), `tests/` (2 files), `web/` (92 files)
+- Repository signal fingerprint: `cf84e4750d17c786477119b0afdc356f54ca512a4f291cacef6a7db95e646cee`
+- Significant implementation surfaces: `.github/` (3 files), `README.md/` (1 files), `cmd/` (5 files), `desktop/` (1 files), `go.mod/` (1 files), `go.sum/` (1 files), `internal/` (304 files), `scripts/` (3 files), `tests/` (2 files), `web/` (92 files)
 - Refreshed from the current codebase by `decapod rpc --op specs.refresh`
 <!-- decapod:codebase-attestation:end -->
 
