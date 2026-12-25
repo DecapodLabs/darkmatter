@@ -83,6 +83,11 @@
       "id": "celestial-atelier-plan-approved",
       "summary": "Approved governed plan for Celestial Atelier elevation, dual-theme Amnion companion, mobile HUD fixes, and CLI startup polish",
       "input_digest": "sha256:77514185938f92785bc44129659d56386edd52dc9e382c00054dc945f5bbbb52"
+    },
+    {
+      "id": "celestial-atelier-specs-reviewed",
+      "summary": "Bound living spec reviews for ARCHITECTURE.md, INTERFACES.md, SECURITY.md, and OPERATIONS.md against candidate code",
+      "input_digest": "sha256:156ae65044bc52f8fd6bbe1744ab9423633fa8e916563f094b37692537ab82c2"
     }
   ],
   "intents": {
@@ -122,6 +127,40 @@
         "decapod validate"
       ],
       "schema_version": "1.1.0",
+      "spec_reviews": [
+        {
+          "disposition": "updated",
+          "path": ".decapod/managed/specs/ARCHITECTURE.md",
+          "reason": "Updated ARCHITECTURE.md with Celestial Atelier dual-theme token and 3D atmosphere architecture, hoisted safe-DOM SVG icon construction, CSS Grid route controls, CTA specificity, <=768px/mobile HUD layering, and CLI startup formatting.",
+          "reviewed_code_fingerprint": "ebc556f06aed9dfe34d2db7b433dae30c45d82ad94050e27ae8d9b35d1bf781c",
+          "reviewed_diff_fingerprint": "38a3bce77181169be60ba657dc98250bc046cbca3c3c1fa8b8e00ecafafc26ba",
+          "spec_material_hash": "c9b7dbf2c9372156bf86a458ba18c349c52ff7ff1bc6c03d2109d935451f14a5"
+        },
+        {
+          "disposition": "updated",
+          "path": ".decapod/managed/specs/INTERFACES.md",
+          "reason": "Updated INTERFACES.md with Celestial Atelier CSS token/WCAG AA contrast contracts, preserved DOM/shortcut/host-parity hooks, new Amnion companion and mobile mic classes, and deterministic CLI startup contract.",
+          "reviewed_code_fingerprint": "ebc556f06aed9dfe34d2db7b433dae30c45d82ad94050e27ae8d9b35d1bf781c",
+          "reviewed_diff_fingerprint": "38a3bce77181169be60ba657dc98250bc046cbca3c3c1fa8b8e00ecafafc26ba",
+          "spec_material_hash": "a514a19f7132d504d7b30407cb987d27b8abc4548a99a166ccacfefc90237a0c"
+        },
+        {
+          "disposition": "unchanged_with_reason",
+          "path": ".decapod/managed/specs/OPERATIONS.md",
+          "reason": "Verified CLI startup line prefixes and non-TTY stdout parsing remain unchanged; no operational deployment or runtime packaging changes.",
+          "reviewed_code_fingerprint": "ebc556f06aed9dfe34d2db7b433dae30c45d82ad94050e27ae8d9b35d1bf781c",
+          "reviewed_diff_fingerprint": "38a3bce77181169be60ba657dc98250bc046cbca3c3c1fa8b8e00ecafafc26ba",
+          "spec_material_hash": "24eac2aa47721b40b8c1d36a62d1923195a3ea1928d6c3cdda7990496a680037"
+        },
+        {
+          "disposition": "unchanged_with_reason",
+          "path": ".decapod/managed/specs/SECURITY.md",
+          "reason": "Verified all 17 shared-frontend files pass auditSharedFrontendFile with zero localStorage, zero external URLs, zero unsafe DOM sinks, and zero auth/security boundary changes.",
+          "reviewed_code_fingerprint": "ebc556f06aed9dfe34d2db7b433dae30c45d82ad94050e27ae8d9b35d1bf781c",
+          "reviewed_diff_fingerprint": "38a3bce77181169be60ba657dc98250bc046cbca3c3c1fa8b8e00ecafafc26ba",
+          "spec_material_hash": "0de5d3a039483da746f05d41caa7f4e56d644f26496be3114a907c7047073f12"
+        }
+      ],
       "state": "APPROVED",
       "stop_conditions": [],
       "title": "Elevate Darkmatter & Embedded Amnion into Celestial Atelier aesthetic with full Dark/Light parity, mobile HUD collision fixes, and CLI polish",
@@ -130,7 +169,7 @@
       ],
       "unknowns": [],
       "unresolved_contradictions": [],
-      "updated_at": "1798229963Z"
+      "updated_at": "1798230107Z"
     },
     "trajectory": {
       "active_boundaries": [
