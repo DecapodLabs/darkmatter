@@ -20702,6 +20702,31 @@ export function mountDarkmatter(container, options = {}) {
 
     const body = createEl(doc, 'div', 'dm-pro-body');
     if (state.cloudModalTab === 'upgrade') {
+      if (typeof options.cloudConnect.startLogin === 'function') {
+        const authTopRow = createEl(doc, 'div', 'dm-pro-actions dm-pro-auth-top');
+        const loginBtn = createEl(doc, 'button', 'dm-btn', authed ? 'Reconnect GitHub' : 'Sign in with GitHub');
+        loginBtn.type = 'button';
+        loginBtn.setAttribute('data-cloud-action', 'login');
+        loginBtn.addEventListener('click', async () => {
+          state.cloudActionNotice = 'Starting Darkmatter Pro sign-in…';
+          render();
+          try {
+            const res = await options.cloudConnect.startLogin(state.selectedRepoId);
+            if (state.unmounted) return;
+            state.cloudAuthUrl = (res && res.authorize_url) ? String(res.authorize_url) : '';
+            state.cloudActionNotice = (res && res.notice) ? String(res.notice) : 'Darkmatter Pro sign-in initiated.';
+            render();
+            loadCloudConnectStatus();
+          } catch (err) {
+            if (state.unmounted) return;
+            state.cloudActionNotice = (err && err.message) ? String(err.message) : 'Darkmatter Pro sign-in failed.';
+            render();
+          }
+        });
+        authTopRow.appendChild(loginBtn);
+        body.appendChild(authTopRow);
+      }
+
       const statusBox = createEl(doc, 'div', 'dm-pro-status-row');
       statusBox.appendChild(createEl(doc, 'span', 'dm-mono-id', state.cloudStatusLoading
         ? 'Checking Darkmatter Pro status…'
@@ -20739,7 +20764,7 @@ export function mountDarkmatter(container, options = {}) {
 
       const ctaRow = createEl(doc, 'div', 'dm-pro-actions');
       if (!paymentVerified) {
-        const signupLink = createEl(doc, 'a', 'dm-btn dm-btn--active', 'Get Darkmatter Pro \u2192');
+        const signupLink = createEl(doc, 'a', 'dm-btn dm-btn--active', 'Buy Darkmatter Pro \u2192');
         signupLink.href = signupUrl;
         signupLink.target = '_blank';
         signupLink.rel = 'noopener noreferrer';
@@ -20751,29 +20776,6 @@ export function mountDarkmatter(container, options = {}) {
         resumeBtn.setAttribute('data-cloud-action', 'resume-activation');
         resumeBtn.addEventListener('click', () => loadCloudConnectStatus());
         ctaRow.appendChild(resumeBtn);
-      }
-
-      if (typeof options.cloudConnect.startLogin === 'function') {
-        const loginBtn = createEl(doc, 'button', 'dm-btn', authed ? 'Reconnect GitHub' : 'Sign in with GitHub');
-        loginBtn.type = 'button';
-        loginBtn.setAttribute('data-cloud-action', 'login');
-        loginBtn.addEventListener('click', async () => {
-          state.cloudActionNotice = 'Starting Darkmatter Pro sign-in…';
-          render();
-          try {
-            const res = await options.cloudConnect.startLogin(state.selectedRepoId);
-            if (state.unmounted) return;
-            state.cloudAuthUrl = (res && res.authorize_url) ? String(res.authorize_url) : '';
-            state.cloudActionNotice = (res && res.notice) ? String(res.notice) : 'Darkmatter Pro sign-in initiated.';
-            render();
-            loadCloudConnectStatus();
-          } catch (err) {
-            if (state.unmounted) return;
-            state.cloudActionNotice = (err && err.message) ? String(err.message) : 'Darkmatter Pro sign-in failed.';
-            render();
-          }
-        });
-        ctaRow.appendChild(loginBtn);
       }
 
       if (typeof options.cloudConnect.openBillingPortal === 'function') {

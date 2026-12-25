@@ -10864,10 +10864,18 @@ test('Settings -> Darkmatter Pro UI: zero auto network calls, WKWebView + browse
   assert.equal(renderHostBody.includes('adapter.startCloudLogin'), false, 'opening Settings must not auto-call startCloudLogin');
   assert.equal(renderHostBody.includes('adapter.initCloudBackend'), false, 'opening Settings must not auto-call initCloudBackend');
 
-  // Required UI copy & controls present
+  // Required UI copy & controls present (GitHub sign-in at top, Buy Darkmatter Pro at bottom)
   assert.ok(renderHostBody.includes('Sign in with GitHub'), 'explicit Sign in with GitHub button');
   assert.ok(renderHostBody.includes('Refresh Status'), 'explicit Refresh Status button');
-  assert.ok(renderHostBody.includes('Review Price & Purchase Pro'), 'explicit Checkout button');
+  assert.ok(renderHostBody.includes('Buy Darkmatter Pro'), 'explicit Buy Darkmatter Pro checkout button');
+  assert.ok(
+    renderHostBody.indexOf("data-pro-action', 'sign-in'") < renderHostBody.indexOf("data-pro-planner', 'true'"),
+    'GitHub Sign-In sits at the top of the Darkmatter Pro flow box above the planner',
+  );
+  assert.ok(
+    renderHostBody.indexOf("data-pro-planner', 'true'") < renderHostBody.indexOf("data-pro-action', 'checkout'"),
+    'Buy Darkmatter Pro sits at the bottom of the Darkmatter Pro planner',
+  );
   assert.ok(renderHostBody.includes('Enable Darkmatter Pro for this repo'), 'explicit backend activation button');
   assert.ok(renderHostBody.includes('Manage Billing & Usage'), 'explicit billing portal button');
   assert.ok(

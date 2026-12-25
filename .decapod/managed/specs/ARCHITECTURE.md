@@ -263,8 +263,8 @@ A single `sharedAccessCoordinator` instance feeds the persistent Observer banner
 
 ## Codebase Attestation
 
-- Repository signal fingerprint: `cf84e4750d17c786477119b0afdc356f54ca512a4f291cacef6a7db95e646cee`
-- Significant implementation surfaces: `.github/` (3 files), `README.md/` (1 files), `cmd/` (5 files), `desktop/` (1 files), `go.mod/` (1 files), `go.sum/` (1 files), `internal/` (304 files), `scripts/` (3 files), `tests/` (2 files), `web/` (92 files)
+- Repository signal fingerprint: `2ad68f619ece4a601a9f48599c0726a9106e045b78fc5678ae0ed9135299728b`
+- Significant implementation surfaces: `.github/` (3 files), `README.md/` (1 files), `cmd/` (5 files), `desktop/` (1 files), `go.mod/` (1 files), `go.sum/` (1 files), `internal/` (304 files), `scripts/` (3 files), `tests/` (2 files), `web/` (93 files)
 - Refreshed from the current codebase by `decapod rpc --op specs.refresh`
 <!-- decapod:codebase-attestation:end -->
 
@@ -338,3 +338,23 @@ The shell delegates target cycling to the active mesh controller. It ranks proje
   - Removes the specificity bug `.workspace-app .glass-drawer { position: relative; }` that pulled all right-docked drawers out of absolute floating layout, and bounds `.glass-drawer` to `bottom: 112px`.
   - Sets `overflow: visible` on `.pill-top-right .util-btn.util-icon-btn` so `[data-tip]::after` tooltips render unclipped.
   - Docks `.local-team-sharing-banner` at `bottom: 70px` in `Source` and WebGL2 fallback modes, yields it when drawers/popovers open, widens `#popover-host-menu` to `336px`, left-aligns `.dm-settings-kb-desc`, theme-harmonizes `.dm-amnion-route-panel`, clamps `.amnion-head-actions` / `.dm-amnion-route-pill` on `<= 680px`, and establishes non-overlapping mobile top-bar width budgets (`calc(100% - 172px)` / `calc(100% - 126px)`) with `>= 44px` primary touch targets and symmetric scroll-fade masks.
+
+## Shared-Source Host Parity Architecture (`web/morphogenesis/*`)
+
+- **Controller forwarding (`web/morphogenesis/superstructure_controller.js`):**
+  - Extends `opts` with `estateSwitchers`, `hostIdentity`, and `onAddRepositories` and adds `getActiveEstateSwitchers()` / `getActiveHostIdentity()` helpers that read explicit options first and fall back to `activeAdapter?.getEstateSwitchers?.()` / `activeAdapter?.getHostIdentity?.()`.
+  - Forwards `onAddRepositories`, `estateSwitchers`, and `hostIdentity` from `mountWorkspaceSurface()` into `mountWorkspace()`.
+  - Propagates live updates in `updateAdapterData()`, `setOptions()`, and direct controller handle methods `setEstateSwitchers(next)` and `setHostIdentity(next)` into `workspaceHandle.setEstateSwitchers?.(...)`, `workspaceHandle.setHostIdentity?.(...)`, and `workspaceHandle.setOnAddRepositories?.(...)`.
+- **Workspace shell native host slots (`web/morphogenesis/workspace_shell.js`):**
+  - Accepts `estateSwitchers = null` and `hostIdentity = null` in `mountWorkspace()`, reads `adapter?.getEstateSwitchers?.()` and `adapter?.getHostIdentity?.()` when not explicitly overridden, and exposes `setEstateSwitchers(next)`, `setHostIdentity(next)`, and `setOnAddRepositories(handler)` on the workspace handle.
+  - Renders `.dm-estate-switcher-seg` (`role="tablist"`, `aria-label="Workspace collections"`) at the top of `#popover-estate` directly above `All Workspaces (Constellation)` whenever `currentEstateSwitchers.length > 0`, with `role="tab"`, `aria-selected`, roving arrow/Home/End keyboard focus, optional count badges, and clean refresh on click; renders zero extra DOM when empty.
+  - Updates `visibleHostMenuActions()` to expose all supplied `currentHostMenuActions` on non-local surfaces without suppressing `sign_in`-only menus, while preserving local Desktop's default actions unchanged.
+  - Extends `resolveUserIdentity()` (only when `surface !== 'local_desktop'`) to resolve `{ displayName, handle, subtitle, avatarUrl, tierLabel, tierTone, signedIn, triggerLabel }` with safe avatar URL filtering and normalized `is-*` tier tones while preserving local Desktop defaults.
+  - Updates `syncUserAvatarButton()` to toggle `.has-trigger-label` and `<span class="dm-host-trigger-label">` on `#btn-host-menu` only when `!identity.signedIn && identity.triggerLabel`.
+  - Updates `renderHostMenuPopover()` to render `identity.subtitle` in `.dm-account-pop-sub`, honor `act.tone === 'primary'` (`.is-primary`) and `act.active` (`.is-active` + `aria-current="true"`), preserve `connect_repositories` in `extraManageActions`, render `switch_org:*` actions inside an `"Organizations"` section (`[data-host-orgs-section="true"]`), and gate the default local `Settings` button to `surface === 'local_desktop' || Boolean(hostOpenSettingsAction)`.
+- **Stylesheet & artifact hygiene (`web/morphogenesis/workspace.css`, `web/morphogenesis/workstation_perf.js`):**
+  - Styles `.dm-estate-switcher-seg` / `.dm-estate-switcher-btn` (matching `.dm-appearance-seg` / `.dm-appearance-opt` across dark and light themes with `>= 44px` mobile touch targets), `.host-menu-item.is-primary` hover/light contrast, `.dm-account-pop-sub`, and `.pill-top-right .util-btn.user-avatar-btn.has-trigger-label` + `.dm-host-trigger-label` with a cascade-ordered `@media (max-width: 680px)` override hiding `.dm-host-trigger-label` and restoring the `44×44px` icon button on mobile.
+  - Replaces the JSDoc phrase `zero localStorage` with `zero persistent browser storage` in `web/morphogenesis/workstation_perf.js`.
+- **Unified purchase flow ordering (`web/morphogenesis/workspace_shell.js`, `web/darkmatter-ui.js`):**
+  - Places the GitHub Sign-In bar (`[data-pro-action="sign-in"]` / `[data-pro-action="refresh-status"]`) at the top of the Settings Darkmatter Pro card right above activation stages and the seat/repository planner, and updates the bottom checkout CTA (`[data-pro-action="checkout"]`) to `Buy Darkmatter Pro →`.
+  - Moves the GitHub Sign-In action (`[data-cloud-action="login"]`) into `.dm-pro-auth-top` at the top of `.dm-pro-modal`'s upgrade tab right above `.dm-pro-status-row` and `[data-pro-activation-stages]`, while keeping `Buy Darkmatter Pro →` (`[data-cloud-action="signup"]`) in the bottom `.dm-pro-actions` row.
