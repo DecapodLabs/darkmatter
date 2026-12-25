@@ -1,5 +1,10 @@
 # Operations
 
+## Boot-to-Work Daily-Driver Qualification & Shutdown Hygiene (#128)
+
+- **Repeatable local & installed-package qualification:** Operators and release engineers qualify either the built source candidate or an exact installed Apple silicon Homebrew release via `node tests/engineering/daily-driver-qualify.mjs [--bin /opt/homebrew/bin/darkmatter]`. Runs execute exclusively against disposable synthetic Git+Decapod repositories and isolated `HOME`/`XDG_CONFIG_HOME` directories, never touching real repositories or triggering live Stripe payments, and verify bounded `SIGTERM` shutdown with zero surviving child PTY process groups (`PGID`) and zero orphan loopback listening sockets.
+- **Headless operation & rollback hygiene:** Local repositories remain operable without launching `Darkmatter.app` or signing in (`darkmatter query`, `darkmatter tui`, `darkmatter --export-projection`). Homebrew Cellar versions allow rolling back or reinstalling cleanly followed by `darkmatter components --json` integrity verification; automated qualification outputs always record `human_daily_use_evaluation.founder_adoption_claimed: false` so technical qualification is never conflated with human daily-use sign-off.
+
 ## Local Projection Cache & Background Pre-Warmer Operations
 
 - **Storage & eviction hygiene:** In local interactive server mode (default `darkmatter` without `--read-only`, `--fixture`, `--snapshot`, `-export-projection`, or `--remote-view-config`), Darkmatter stores gzip-compressed, content-addressed projection caches under `<repo>/.decapod/data/darkmatter-cache/` for repositories with an existing writable `.decapod/data/` directory (already ignored by `.gitignore`) and falls back to `<os.UserCacheDir()>/darkmatter/projections/<repo-hash>/` for non-Decapod repositories. Entries are written atomically via temp file + rename (`0600`), bounded to `128` entries and `64 MiB` per repository cache directory via oldest-mtime LRU eviction, and invalidated automatically on commit SHA, tree SHA, schema version, extractor version, or `decapod.db` / `governance.json` / `.git/HEAD` changes. Deleting `darkmatter-cache/` at any time is safe and only causes a cold recompute on the next read.
@@ -78,8 +83,8 @@ When a comparison looks stale, check the selected repository, commit and tree be
 
 ## Codebase Attestation
 
-- Repository signal fingerprint: `c6027416738703bee81e4eacef82160510304e53713c6a8361ba131a0b81e18f`
-- Significant implementation surfaces: `.github/` (3 files), `README.md/` (1 files), `cmd/` (5 files), `desktop/` (1 files), `go.mod/` (1 files), `go.sum/` (1 files), `internal/` (309 files), `scripts/` (3 files), `tests/` (2 files), `web/` (94 files)
+- Repository signal fingerprint: `e85f53d002dda1e6772ab11024f7f0e7db208a45ce2a584093f87c9b0c49e180`
+- Significant implementation surfaces: `.github/` (3 files), `README.md/` (1 files), `cmd/` (6 files), `desktop/` (1 files), `go.mod/` (1 files), `go.sum/` (1 files), `internal/` (309 files), `scripts/` (3 files), `tests/` (2 files), `web/` (94 files)
 - Refreshed from the current codebase by `decapod rpc --op specs.refresh`
 <!-- decapod:codebase-attestation:end -->
 

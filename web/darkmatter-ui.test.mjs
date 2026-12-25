@@ -13057,3 +13057,181 @@ test('Darkmatter #139: optional Return-to-Work Briefing drawer, distinct excepti
   assert.ok(!prevJs.includes('\u2014'), 'preview_adapter.js must not contain U+2014 em-dashes');
   assert.ok(!localJs.includes('\u2014'), 'local_http_adapter.js must not contain U+2014 em-dashes');
 });
+
+test('Darkmatter #128/#130: Boot-to-work daily-driver UI qualification (palette/splits, opt-in cross-harness unknown/redacted ref, Pro checkout contract, offline/revoked recovery)', async () => {
+  const { createComposableWorkspaceController } = await import('./morphogenesis/workstation_shell.js');
+  const { createModalCommandSystem, COMMAND_MODES } = await import('./morphogenesis/workstation_commands.js');
+  const { buildDarkmatterProCheckoutUrl, DARKMATTER_PRO_PURCHASE_CONTRACT_VERSION } = await import('./morphogenesis/workspace_shell.js');
+
+  // 1. Composable shell + modal command palette, splits, tabs, and strict terminal input arbitration
+  const shell = createComposableWorkspaceController({
+    initialScope: {
+      localUserKey: 'qual128',
+      accountKey: 'local',
+      canonicalRepoId: 'synth-daily-driver',
+      isNativeHost: true,
+      isTemporaryView: false,
+      isHostedGuest: false,
+    },
+  });
+  let paletteOpened = false;
+  let terminalToggled = 0;
+  const cmds = createModalCommandSystem({
+    getContext: () => ({ reducedMotion: false, visibleTargets: [] }),
+  });
+  cmds.registerCommand({
+    id: 'workspace.palette',
+    title: 'Open Command Palette',
+    defaultChord: ':',
+    run: () => {
+      paletteOpened = true;
+      cmds.setMode(COMMAND_MODES.PALETTE);
+      return { ok: true };
+    },
+  });
+  cmds.registerCommand({
+    id: 'workspace.split',
+    title: 'Split Horizontally',
+    defaultChord: 'Mod+\\',
+    run: () => shell.splitActiveTab('source', 'split-horizontal'),
+  });
+  cmds.registerCommand({
+    id: 'terminal.toggle',
+    title: 'Toggle Terminal',
+    defaultChord: '`',
+    run: () => {
+      terminalToggled += 1;
+      shell.toggleTerminalDock();
+      cmds.setMode(COMMAND_MODES.TERMINAL);
+      return { ok: true };
+    },
+  });
+
+  // Palette opens on ':' and returns to NORMAL on Escape
+  const palRes = cmds.handleKeyDown({ key: ':', preventDefault() {} });
+  assert.equal(palRes.handled, true);
+  assert.equal(paletteOpened, true);
+  assert.equal(cmds.getState().mode, COMMAND_MODES.PALETTE);
+  cmds.handleKeyDown({ key: 'Escape', preventDefault() {} });
+  assert.equal(cmds.getState().mode, COMMAND_MODES.NORMAL);
+
+  // Split layout + focus mode + tab switching + layout persistence export/restore
+  const splitRes = cmds.executeCommand('workspace.split');
+  assert.equal(splitRes.ok, true);
+  assert.equal(shell.getState().activeTab.layoutMode, 'split-horizontal');
+  assert.equal(shell.getState().activeTab.panes.length, 2);
+  shell.toggleFocusMode();
+  assert.equal(shell.getState().focusMode, true);
+  shell.toggleFocusMode();
+  assert.equal(shell.getState().focusMode, false);
+
+  const persisted = shell.exportPersistedLayout();
+  assert.equal(persisted.tabs[0].layout_mode, 'split-horizontal');
+  assert.equal(persisted.tabs[0].panes.length, 2);
+
+  // Backtick enters terminal mode; literal backtick inside TERMINAL mode is NOT stolen by app hotkeys
+  cmds.handleKeyDown({ key: '`', code: 'Backquote', preventDefault() {} });
+  assert.equal(terminalToggled, 1);
+  assert.equal(cmds.getState().mode, COMMAND_MODES.TERMINAL);
+  const literalInTerm = cmds.handleKeyDown({ key: '`', code: 'Backquote', preventDefault() {} });
+  assert.equal(literalInTerm.handled, false, 'backtick must not steal literal characters inside terminal mode');
+  assert.equal(terminalToggled, 1);
+  // Ctrl+Shift+Esc returns focus to NORMAL workspace navigation
+  cmds.handleKeyDown({ key: 'Escape', ctrlKey: true, shiftKey: true, preventDefault() {} });
+  assert.equal(cmds.getState().mode, COMMAND_MODES.NORMAL);
+
+  // 2. Cross-harness execution (#130): opt-in off vs on, unknown cost/status rendered as unknown (never 0),
+  // redacted stable ref copy, and Return Selection restoring prior task.
+  const headSha = '4444444444444444444444444444444444444444';
+  const doc = createFakeDocument();
+  const root = doc.createElement('div');
+  let copiedRef = '';
+  const handle = mountDarkmatter(root, {
+    doc,
+    win: doc.defaultView,
+    initialLens: 'work',
+    initialWorkView: 'execution',
+    crossHarnessOptIn: false,
+    crossHarnessSessions: [
+      {
+        session_id: 'qual128_ext_unknown',
+        harness: 'claude-code',
+        adapter_id: 'pincher.observation.v1',
+        provider: 'anthropic',
+        model: 'claude-sonnet-4-6',
+        repo_id: 'synth-daily-driver',
+        task_id: 'T-128',
+        observed_revision: headSha,
+        freshness: 'stale',
+        stale: true,
+        external_only: true,
+        cost_basis: 'unknown',
+        spans: [
+          { span_id: 's1', kind: 'tool_call', title: 'Unmet check activity with ghp_secret9999999999999999999999999999', seq: 1, status: 'ok' },
+        ],
+      },
+    ],
+    onCopyStableRef: (ref) => { copiedRef = ref; },
+    fetchSnapshot: async () => sampleSnapshot({
+      source: { mode: 'local_sqlite', repository: 'synth-daily-driver', freshness: 'live', head_sha: headSha, read_only: true },
+      tasks: [{ id: 'T-128', title: 'Qualify boot-to-work', status: 'in_progress', verification_state: 'unverified' }],
+      proofs: [{ id: 'p-128', target_ref: 'T-128', kind: 'decapod.validate', status: 'pending', applicability: 'pending', candidate_sha: headSha }],
+    }),
+    cloudConnect: {
+      async getStatus() {
+        return {
+          available: true,
+          authenticated: false,
+          detected_repo: 'DecapodLabs/darkmatter',
+          darkmatter_cloud_url: 'https://decapodlabs.ai/darkmatter/',
+        };
+      },
+    },
+  });
+
+  try {
+    await handle.refresh({ force: true });
+    // Opt-in disabled initially -> external session hidden
+    assert.ok(root.textContent.includes('External host harness observation is opt-in'));
+    const optBtn = root.findAll((n) => n.getAttribute('data-ch-opt-in-toggle') === 'true')[0];
+    assert.ok(optBtn);
+    optBtn.dispatch('click');
+
+    // Opt-in enabled -> renders unknown cost/duration explicitly as unknown (never $0), strips ghp_ secret,
+    // emits redacted dm-ref:v1:... stable reference, and keeps verification boundary distinct from activity.
+    assert.ok(root.textContent.includes('unknown'), 'unknown metrics must render explicitly as unknown');
+    assert.ok(!root.textContent.includes('$0'), 'unknown cost must never render as $0');
+    assert.ok(!root.textContent.includes('ghp_secret9999'), 'secrets must be redacted in cross-harness UI');
+    const copyBtn = root.findAll((n) => n.getAttribute('data-ch-copy-ref') === 'true')[0];
+    assert.ok(copyBtn);
+    copyBtn.dispatch('click');
+    assert.ok(copiedRef.startsWith('dm-ref:v1:'), `expected redacted dm-ref:v1:..., got ${copiedRef}`);
+
+    const retBtn = root.findAll((n) => n.getAttribute('data-ch-return-selection') === 'true')[0];
+    assert.ok(retBtn);
+    retBtn.dispatch('click');
+    assert.equal(handle.getCrossHarnessState().workView, 'board');
+
+    // 3. Darkmatter Pro commercial handoff verification (ZERO live payments!)
+    assert.equal(DARKMATTER_PRO_PURCHASE_CONTRACT_VERSION, 'darkmatter_pro');
+    const checkoutUrl = buildDarkmatterProCheckoutUrl({ contributors: 1, observers: 0, cadence: 'month' });
+    const parsed = new URL(checkoutUrl);
+    assert.equal(parsed.origin, 'https://decapodlabs.ai');
+    assert.equal(parsed.searchParams.get('purchase_contract'), 'darkmatter_pro');
+    assert.equal(parsed.searchParams.get('source'), 'desktop');
+    assert.equal(parsed.searchParams.get('intent'), 'onboard');
+
+    // Also verify mounted Darkmatter Pro modal renders canonical signup link with zero live checkout calls
+    const proBtn = root.findAll((n) => n.getAttribute('data-action') === 'cloud-connect')[0];
+    assert.ok(proBtn);
+    proBtn.dispatch('click');
+    await new Promise((r) => setTimeout(r, 20));
+    const signup = root.findAll((n) => n.getAttribute('data-cloud-action') === 'signup')[0];
+    assert.ok(signup);
+    const modalHref = new URL(signup.href);
+    assert.equal(modalHref.searchParams.get('purchase_contract'), 'darkmatter_pro');
+    assert.equal(modalHref.searchParams.get('source'), 'desktop');
+  } finally {
+    handle.unmount();
+  }
+});

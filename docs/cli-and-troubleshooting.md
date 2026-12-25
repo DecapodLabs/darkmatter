@@ -74,6 +74,23 @@ node tests/engineering/replay-lantern.mjs
 
 All fixture records remain explicitly marked (`"fixture": true`) and separate measured 48 kHz impulse playback from static imports and deployment references.
 
+### Boot-to-Work Daily-Driver Qualification (`#128`)
+Run the repeatable boot-to-work qualification suite against either the built source candidate or the installed Apple silicon Homebrew binary (`darkmatter.daily_driver_qualification.v1`). It exercises offline CLI/TUI zero-GUI operation, loopback boot timing, Headless Chrome keyboard palette/PTY/browser flows, opt-in two-harness execution (`#130`) with unknown cost and redacted `dm-ref:v1:...` references, Darkmatter Pro checkout handoff (`purchase_contract=darkmatter_pro&source=desktop`, zero live payments), air-gap/expired/revoked-scope denial and recovery, restart continuity, and bounded `SIGTERM` process-tree and socket cleanup:
+
+```bash
+# Run against the current source candidate (builds fresh binary into a temp directory):
+node tests/engineering/daily-driver-qualify.mjs --mode quick
+
+# Run against the exact installed Homebrew native package:
+node tests/engineering/daily-driver-qualify.mjs --bin /opt/homebrew/bin/darkmatter --target installed_homebrew
+
+# Run the canonical Go + UI test suites that include the integrated #128/#130 qualification tests:
+go test -p=1 -count=1 ./...
+node --test web/darkmatter-ui.test.mjs tests/engineering/daily-driver-qualify.test.mjs
+```
+
+Automated qualification verifies synthetic boot-to-work contracts and clean resource recovery only; actual human daily-driver evaluation and friction logs are tracked separately and never inferred from scripted runs.
+
 ### Release Archive Homebrew Parity Verification
 Verify any built release tarball and `release-manifest.json` (`darkmatter.release.v1`) against `Formula/darkmatter.rb` expectations (`darkmatter`, `Darkmatter.app/`, `THIRD_PARTY_NOTICES.md`, `LICENSE`, and zero unqualified stray binaries):
 
@@ -83,13 +100,18 @@ scripts/build-release.sh --verify-archive dist/darkmatter_<ver>_darwin_arm64.tar
 
 ---
 
-## Troubleshooting
+## Troubleshooting & Recovery Paths
 
 ### Missing or unverified bundled components
 Run `darkmatter components --json` and confirm `Pincher`, `Amnion`, and `Decapod` each report `available` and `verified`. If an upgrade was interrupted, reinstall or upgrade via Homebrew:
 ```bash
 brew upgrade decapodlabs/tap/darkmatter
 ```
+
+### Offline, expired session, or revoked remote scope
+- **Local repositories:** Local Git and `.decapod/data/decapod.db` inspection continues working completely offline (`--air-gap` blocks external cloud routes with HTTP `403 unsupported_in_air_gap` while keeping local snapshots, diffs, and cross-harness read-only inspection functional).
+- **Expired or revoked hosted/remote-view token:** Darkmatter fails closed (`401` on expired/revoked tokens, `403` on out-of-scope repositories) and never falls back to stale cached authority or exposes other repositories. Re-authenticate via **Settings -> Darkmatter Pro & Billing** (or replace the `--remote-view-config` bearer token) to recover access cleanly.
+- **Restart or OS reboot continuity:** After restarting Darkmatter, prior workstation session tokens return `401` until the UI mints a fresh loopback session token. Previously running terminal sessions reconcile truthfully as `interrupted` (or `killed_after_reboot` when `kern.boottime` changes) with `implicit_rerun_blocked: true`; open a fresh shell explicitly rather than expecting automatic command re-execution.
 
 ### Wrong project directory scanned on launch
 Click the top-right gear icon (or press `⌘,`), choose **Choose project folder…**, and select your preferred source directory—or launch explicitly with `darkmatter --repo /path/to/repo`.

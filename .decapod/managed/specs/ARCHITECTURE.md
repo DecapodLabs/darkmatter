@@ -1,5 +1,13 @@
 # Architecture
 
+## Boot-to-Work Daily-Driver Qualification & Snake-Case Cross-Harness Decoding (#128, #130)
+
+- **Canonical snake_case + legacy PascalCase Pincher observation decoding (`internal/server/cross_harness_handlers.go`):** `CrossHarnessRawSession` and `CrossHarnessRawSpan` now declare canonical `json:"snake_case,omitempty"` tags and deterministic two-pass `UnmarshalJSON` decoders so `readPincherObservationsReadOnly` faithfully preserves multi-word snake_case keys (`session_id`, `adapter_id`, `repo_id`, `task_id`, `observed_revision`, `cost_basis`, `raw_conversation`, `hidden_reasoning`, `span_id`, `parent_span_id`, `duration_ms`, `input_tokens`, `cost_usd`, `proof_ref`, `raw_prompt`) emitted by Pincher host adapters while keeping legacy PascalCase payloads 100% backwards-compatible.
+- **Three-layer integrated daily-driver qualification (`cmd/darkmatter/daily_driver_qual_128_test.go`, `web/darkmatter-ui.test.mjs`, `tests/engineering/daily-driver-qualify.mjs`):**
+  - `cmd/darkmatter/daily_driver_qual_128_test.go` (`TestDailyDriverBootToWorkQualification128`) runs inside canonical `go test -p=1 -count=1 ./...` using child-process re-exec (`os.Args[0]`), exercising offline CLI/TUI zero-GUI operation, loopback boot, diff/briefing drill-down, two-harness Amnion+Pincher `#130` inspection, Darkmatter Pro checkout URL contract (`purchase_contract=darkmatter_pro&source=desktop`), `--air-gap` denial, live `/bin/sh` PTY + `SIGTERM` PGID reaping (`syscall.Kill(-pgid, 0) == ESRCH`) + TCP socket closure verification, cross-restart continuity journal reconciliation, and `--remote-view-config` expired/revoked/out-of-scope denial and recovery.
+  - `web/darkmatter-ui.test.mjs` verifies keyboard palette (`:`), horizontal splits (`Cmd+\`), focus mode (`z`), strict terminal backtick arbitration (`Ctrl+Shift+Esc` exit), Cross-Harness opt-in toggle with `unknown` cost rendering (never `$0`) and `dm-ref:v1:...` redacted reference copying, and canonical Darkmatter Pro handoff links.
+  - `tests/engineering/daily-driver-qualify.mjs` (`darkmatter.daily_driver_qualification.v1`) provides a repeatable standalone runner executable against either `/opt/homebrew/bin/darkmatter` or a freshly built candidate binary, sampling live OS process trees (`ps`), open FDs (`lsof`), macOS `Darkmatter.app` codesign/plist/Swift security & update tests, Headless Chrome CDP interactive checks, post-`SIGTERM` PGID/socket cleanup, and public-report sanitization (`validatePublicSyntheticReport`) with an explicit `human_daily_use_evaluation` separation block.
+
 ## Persistent Projection Cache, Singleflight Coalescing, Bounded Scene Payloads & Two-Phase Progressive Loading
 
 - **Content-addressed persistent disk projection cache (`internal/manifold/disk_cache.go`, `internal/manifold/history_anchor.go`, `internal/manifold/metrics.go`, `internal/manifold/workspace_inspect.go`, `internal/manifold/engine.go`, `internal/manifold/git.go`):**
@@ -279,8 +287,8 @@ A single `sharedAccessCoordinator` instance feeds the persistent Observer banner
 
 ## Codebase Attestation
 
-- Repository signal fingerprint: `c6027416738703bee81e4eacef82160510304e53713c6a8361ba131a0b81e18f`
-- Significant implementation surfaces: `.github/` (3 files), `README.md/` (1 files), `cmd/` (5 files), `desktop/` (1 files), `go.mod/` (1 files), `go.sum/` (1 files), `internal/` (309 files), `scripts/` (3 files), `tests/` (2 files), `web/` (94 files)
+- Repository signal fingerprint: `e85f53d002dda1e6772ab11024f7f0e7db208a45ce2a584093f87c9b0c49e180`
+- Significant implementation surfaces: `.github/` (3 files), `README.md/` (1 files), `cmd/` (6 files), `desktop/` (1 files), `go.mod/` (1 files), `go.sum/` (1 files), `internal/` (309 files), `scripts/` (3 files), `tests/` (2 files), `web/` (94 files)
 - Refreshed from the current codebase by `decapod rpc --op specs.refresh`
 <!-- decapod:codebase-attestation:end -->
 
