@@ -755,7 +755,7 @@ exit 1
 		if strings.Contains(body, "login_command") || strings.Contains(body, "decapod cloud login") {
 			t.Fatalf("%s %s leaked CLI login command: %s", tc.method, tc.path, body)
 		}
-		if tc.path == "/api/v1/cloud/snapshot?repo=alpha" && !strings.Contains(body, "Sign in to Decapod Cloud or verify repository enrollment.") {
+		if tc.path == "/api/v1/cloud/snapshot?repo=alpha" && !strings.Contains(body, "Sign in to Darkmatter Pro or verify repository enrollment.") {
 			t.Fatalf("snapshot error expected UI-grounded sign-in message, got: %s", body)
 		}
 	}

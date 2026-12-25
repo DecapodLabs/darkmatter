@@ -888,7 +888,7 @@ func NewHandler(opts Options) http.Handler {
 
 			if opts.AirGapMode && (r.URL.Path == "/api/v1/cloud" || strings.HasPrefix(r.URL.Path, "/api/v1/cloud/")) {
 				w.Header().Set("Cache-Control", "no-store")
-				writeJSONError(w, http.StatusForbidden, "unsupported_in_air_gap", "External Decapod Cloud routes are blocked fail-closed in Sovereign Air-Gap mode (zero external network egress).")
+				writeJSONError(w, http.StatusForbidden, "unsupported_in_air_gap", "External Darkmatter Pro routes are blocked fail-closed in Sovereign Air-Gap mode (zero external network egress).")
 				return
 			}
 

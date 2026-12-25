@@ -10458,11 +10458,14 @@ test('Darkmatter Pro seat planner, URL allowlist, contextual discovery, and stat
   const {
     WORKSPACE_SHELL_CONTRACT,
     DARKMATTER_PRO_PURCHASE_CONTRACT_VERSION,
+    DARKMATTER_PRO_PRICING,
+    DARKMATTER_PRO_ESTIMATE_DISCLOSURE,
     DARKMATTER_PRO_ACTIVATION_STAGES,
     DARKMATTER_PRO_INTENT_STORAGE_KEY,
     DARKMATTER_PRO_NO_DUPLICATE_CHARGE_NOTICE,
     isAllowedDarkmatterExternalUrl,
     validateDarkmatterProSeatPlan,
+    calculateDarkmatterProEstimate,
     buildDarkmatterProCheckoutUrl,
     shouldShowLocalProDiscovery,
     createDarkmatterProControllerState,
@@ -10488,7 +10491,11 @@ test('Darkmatter Pro seat planner, URL allowlist, contextual discovery, and stat
   assert.equal(isAllowedDarkmatterExternalUrl('https://user:pass@decapodlabs.ai/darkmatter/'), false);
 
   // Contributors/seats < 1, repos < 1, observers < 0, and invalid repo slugs rejected fail-closed
-  assert.equal(DARKMATTER_PRO_PURCHASE_CONTRACT_VERSION, 'v1');
+  assert.equal(DARKMATTER_PRO_PURCHASE_CONTRACT_VERSION, 'darkmatter_pro');
+  assert.equal(DARKMATTER_PRO_PRICING.contributorMonthlyCents, 5000);
+  assert.equal(DARKMATTER_PRO_PRICING.contributorAnnualCents, 55200);
+  assert.equal(DARKMATTER_PRO_PRICING.observerMonthlyCents, 2000);
+  assert.equal(DARKMATTER_PRO_PRICING.observerAnnualCents, 22080);
   assert.equal(validateDarkmatterProSeatPlan({ repository: 'example-org/sample-repo', contributors: 0, observers: 2, cadence: 'month' }).valid, false);
   assert.equal(validateDarkmatterProSeatPlan({ repository: 'example-org/sample-repo', seats: 2, observers: -1, billing: 'month' }).valid, false);
   assert.equal(validateDarkmatterProSeatPlan({ repository: 'example-org/sample-repo', seats: 2, observers: 0, billing: 'month', repos: 0 }).valid, false);
@@ -10497,7 +10504,18 @@ test('Darkmatter Pro seat planner, URL allowlist, contextual discovery, and stat
   assert.equal(buildDarkmatterProCheckoutUrl({ repository: '../escape', contributors: 2, observers: 0, cadence: 'month' }), '');
   assert.equal(buildDarkmatterProCheckoutUrl({ repository: 'example-org/sample-repo', seats: 2, observers: 0, billing: 'month', repos: 0 }), '');
 
-  // Canonical purchase_contract=v1 query parameter emission (matches decapodlabs.ai/cloud-flow.js)
+  // Purchase-first checkout WITHOUT repository slug emits exact canonical URL (matches decapodlabs.ai/cloud-flow.js)
+  const purchaseFirstUrl = buildDarkmatterProCheckoutUrl({
+    seats: 2,
+    observers: 1,
+    billing: 'month',
+  });
+  assert.equal(
+    purchaseFirstUrl,
+    'https://decapodlabs.ai/darkmatter/?intent=onboard&purchase_contract=darkmatter_pro&seats=2&observers=1&billing=month&source=desktop'
+  );
+
+  // Canonical purchase_contract=darkmatter_pro query parameter emission with optional repo slug and multi-repo count
   const checkoutUrl = buildDarkmatterProCheckoutUrl({
     repository: 'example-org/sample-repo',
     contributors: 3,
@@ -10508,19 +10526,42 @@ test('Darkmatter Pro seat planner, URL allowlist, contextual discovery, and stat
   const parsed = new URL(checkoutUrl);
   assert.equal(parsed.origin, 'https://decapodlabs.ai');
   assert.equal(parsed.pathname, '/darkmatter/');
-  assert.equal(parsed.searchParams.get('purchase_contract'), 'v1');
+  assert.equal(parsed.searchParams.get('intent'), 'onboard');
+  assert.equal(parsed.searchParams.get('purchase_contract'), 'darkmatter_pro');
   assert.equal(parsed.searchParams.get('source'), 'desktop');
   assert.equal(parsed.searchParams.get('seats'), '3');
   assert.equal(parsed.searchParams.get('observers'), '2');
   assert.equal(parsed.searchParams.get('billing'), 'year');
   assert.equal(parsed.searchParams.get('repos'), '4');
-  assert.equal(parsed.searchParams.get('repository'), 'example-org/sample-repo');
+  assert.equal(parsed.searchParams.get('repo'), 'example-org/sample-repo');
   assert.equal(parsed.searchParams.get('contributors'), null, 'canonical contract emits seats, not legacy contributors');
   assert.equal(parsed.searchParams.get('cadence'), null, 'canonical contract emits billing, not legacy cadence');
-  assert.equal(parsed.searchParams.get('repo'), null, 'canonical contract emits repository, not legacy repo');
+  assert.equal(parsed.searchParams.get('repository'), null, 'canonical contract emits repo, not legacy repository');
   assert.equal(parsed.searchParams.get('prepaid'), null, 'never advertises disabled prepaid commitments');
 
-  // Contextual Pro discovery hides for verified Pro repos, air-gap, remote surface, or dismissed
+  // Transparent live USD estimate math (monthly, annual 8% savings, multi-repo, invalid rejection)
+  const estMonth = calculateDarkmatterProEstimate({ seats: 2, observers: 1, billing: 'month', repos: 1 });
+  assert.equal(estMonth.valid, true);
+  assert.equal(estMonth.subtotalCents, 12000);
+  assert.equal(estMonth.formattedSubtotal, '$120/mo');
+  assert.equal(estMonth.annualSavingsCents, 11520);
+  assert.equal(estMonth.formattedSavings, '$115.20/yr');
+  assert.equal(estMonth.disclosure, DARKMATTER_PRO_ESTIMATE_DISCLOSURE);
+  assert.match(estMonth.savingsText, /8%/);
+
+  const estYear = calculateDarkmatterProEstimate({ seats: 2, observers: 1, billing: 'year', repos: 1 });
+  assert.equal(estYear.valid, true);
+  assert.equal(estYear.subtotalCents, 132480);
+  assert.equal(estYear.formattedSubtotal, '$1,324.80/yr');
+  assert.match(estYear.savingsText, /Includes 8% annual savings/);
+
+  const estMulti = calculateDarkmatterProEstimate({ seats: 1, observers: 1, billing: 'year', repos: 2 });
+  assert.equal(estMulti.valid, true);
+  assert.equal(estMulti.subtotalCents, 154560);
+  assert.equal(estMulti.formattedSubtotal, '$1,545.60/yr');
+  assert.equal(calculateDarkmatterProEstimate({ seats: 0, observers: 1, billing: 'month' }).valid, false);
+
+  // Contextual Pro discovery hides for verified Pro repos, air-gap, remote surface, dismissed, promotionalSuppressed, or priorPurchaser
   assert.equal(shouldShowLocalProDiscovery({ surface: 'local_desktop', repoBackend: 'local', verifiedEnrolled: false, airGapEnforced: false, dismissed: false }), true);
   assert.equal(shouldShowLocalProDiscovery({ surface: 'local_desktop', repoBackend: 'darkmatter', verifiedEnrolled: true, airGapEnforced: false, dismissed: false }), false);
   assert.equal(shouldShowLocalProDiscovery({ surface: 'local_desktop', repoBackend: 'cloud', verifiedEnrolled: false, airGapEnforced: false, dismissed: false }), false);
@@ -10528,6 +10569,8 @@ test('Darkmatter Pro seat planner, URL allowlist, contextual discovery, and stat
   assert.equal(shouldShowLocalProDiscovery({ surface: 'local_desktop', repoBackend: 'local', verifiedEnrolled: false, airGapEnforced: true, dismissed: false }), false);
   assert.equal(shouldShowLocalProDiscovery({ surface: 'local_desktop', repoBackend: 'local', verifiedEnrolled: false, airGapEnforced: false, dismissed: true }), false);
   assert.equal(shouldShowLocalProDiscovery({ surface: 'hosted_web', repoBackend: 'local', verifiedEnrolled: false, airGapEnforced: false, dismissed: false }), false);
+  assert.equal(shouldShowLocalProDiscovery({ surface: 'local_desktop', repoBackend: 'local', promotionalSuppressed: true }), false);
+  assert.equal(shouldShowLocalProDiscovery({ surface: 'local_desktop', repoBackend: 'local', priorPurchaser: true }), false);
 
   // In-memory storage mock to prove exact purchase-intent continuity across reload, cancel, restart, account switch, and sign-out
   const backing = new Map();
@@ -10738,7 +10781,7 @@ test('Darkmatter Pro seat planner, URL allowlist, contextual discovery, and stat
   assert.deepEqual(JSON.parse(calls[2].body), { repository: 'example-org/sample-repo', confirm: true });
 });
 
-test('Darkmatter Pro modal emits canonical purchase_contract=v1 and blocks duplicate purchase during pending activation', async () => {
+test('Darkmatter Pro modal emits canonical purchase_contract=darkmatter_pro and blocks duplicate purchase during pending activation', async () => {
   const { mountDarkmatter } = await import('./darkmatter-ui.js');
   const doc = createFakeDocument();
   const root = doc.createElement('div');
@@ -10777,17 +10820,17 @@ test('Darkmatter Pro modal emits canonical purchase_contract=v1 and blocks dupli
   root.findAll((n) => n.getAttribute('data-action') === 'cloud-connect')[0].dispatch('click');
   await new Promise((r) => setTimeout(r, 20));
 
-  // Unpaid user gets canonical purchase_contract=v1 link with explicit desktop purchase intent
+  // Unpaid user gets canonical purchase_contract=darkmatter_pro link with explicit desktop purchase intent
   const signupLinks = root.findAll((n) => n.getAttribute('data-cloud-action') === 'signup');
   assert.equal(signupLinks.length, 1);
   const href = new URL(signupLinks[0].href);
-  assert.equal(href.searchParams.get('purchase_contract'), 'v1');
+  assert.equal(href.searchParams.get('intent'), 'onboard');
+  assert.equal(href.searchParams.get('purchase_contract'), 'darkmatter_pro');
   assert.equal(href.searchParams.get('source'), 'desktop');
   assert.equal(href.searchParams.get('seats'), '1');
   assert.equal(href.searchParams.get('observers'), '0');
   assert.equal(href.searchParams.get('billing'), 'month');
-  assert.equal(href.searchParams.get('repos'), '1');
-  assert.equal(href.searchParams.get('repository'), 'DecapodLabs/darkmatter');
+  assert.equal(href.searchParams.get('repo'), 'DecapodLabs/darkmatter');
   assert.equal(root.findAll((n) => n.getAttribute('data-pro-activation-stages') === 'true').length, 1);
   assert.equal(root.findAll((n) => n.getAttribute('data-pro-stage')).length, 7);
 
@@ -10832,9 +10875,11 @@ test('Settings -> Darkmatter Pro UI: zero auto network calls, WKWebView + browse
     'explicit Pro vs model/provider spend separation text present'
   );
   assert.ok(
-    renderHostBody.includes('Final confirmed price, tax, and renewal terms are reviewed and approved on the official Stripe-backed checkout at decapodlabs.ai.'),
-    'explicit Stripe checkout disclosure without invented local prices'
+    shellSrc.includes('Estimate before applicable tax · Final confirmed price and renewal terms shown before Stripe Checkout'),
+    'explicit enterprise tax and Stripe checkout disclosure present'
   );
+  assert.ok(renderHostBody.includes('syncProPlannerLiveUI()'), 'Settings Pro planner updates live estimate and validation in-place without calling renderSettingsModal on keystrokes');
+  assert.ok(renderHostBody.includes("data-pro-link', 'pricing'") && renderHostBody.includes("data-pro-link', 'procurement'"), 'Settings Pro planner links to multi-repo pricing estimator and procurement');
   // #78: Unified Darkmatter Pro naming, zero raw backend config syntax in buyer copy, and authoritative per-seat pricing
   const uiSrc = readFileSync(new URL('./darkmatter-ui.js', import.meta.url), 'utf8');
   assert.equal(shellSrc.includes("text: 'Team Pro'"), false, 'toolbar pill uses Darkmatter Pro, not Team Pro');

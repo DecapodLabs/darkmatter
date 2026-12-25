@@ -392,6 +392,7 @@ func runWithIO(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 				cloudConnector.RepoResolver = resolver
 			}
 		}
+		cloudConnector.ReadOnly = *readOnly
 		cloudConnector.OpenExternalURL = openCloudSignInURL
 		accountResolver := cloudConnector.RepoResolver
 		cloudConnector.Account = cloudaccount.New(cloudaccount.Config{
@@ -820,6 +821,9 @@ func runComponentsSubcommand(args []string, stdout, stderr io.Writer) int {
 		}
 		if cs.EmbeddedDecapod != "" {
 			extra += " embedded_decapod=" + cs.EmbeddedDecapod
+		}
+		if cs.EmbeddedMemoria != "" {
+			extra += " embedded_memoria=" + cs.EmbeddedMemoria
 		}
 		fmt.Fprintf(stdout, "  - %-8s %-11s version=%-10s license=%-4s sha256=%s%s\n",
 			name, stateStr, valueOrDash(cs.Version), valueOrDash(cs.License), shortDigest(cs.SHA256), extra)

@@ -7,6 +7,8 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"io"
+	"net/http"
+	"net/http/httptest"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -316,5 +318,186 @@ func TestReleaseArchiveHomebrewParityAndRollback112(t *testing.T) {
 	}
 	if out, err := runVerify("--verify-archive", validTar, "--manifest", badManifestPath, "--os", "darwin"); err == nil {
 		t.Fatalf("expected failure for mismatched manifest sha256, got success:\n%s", string(out))
+	}
+}
+
+func TestRuntimeFreshnessContractAndUpstreamLatestGate(t *testing.T) {
+	root := filepath.Join("..", "..")
+	freshnessPath := filepath.Join(root, "scripts", "check-runtime-freshness.sh")
+	buildPath := filepath.Join(root, "scripts", "build-release.sh")
+
+	freshRaw, err := os.ReadFile(freshnessPath)
+	if err != nil {
+		t.Fatalf("read scripts/check-runtime-freshness.sh: %v", err)
+	}
+	freshScript := string(freshRaw)
+	for _, needle := range []string{
+		"--allow-embedded-decapod-skew",
+		"--check-upstream-latest",
+		"--memoria-version",
+		"--decapod-embedded-memoria-version",
+		"MEMORIA_VERSION",
+		"embedded_memoria",
+		"DecapodLabs/decapod",
+		"DecapodLabs/pincher",
+		"DecapodLabs/amnion",
+		"DecapodLabs/memoria",
+		"darkmatter.runtime_freshness.v1",
+	} {
+		if !strings.Contains(freshScript, needle) {
+			t.Errorf("scripts/check-runtime-freshness.sh missing required contract snippet %q", needle)
+		}
+	}
+
+	buildRaw, err := os.ReadFile(buildPath)
+	if err != nil {
+		t.Fatalf("read scripts/build-release.sh: %v", err)
+	}
+	buildScript := string(buildRaw)
+	for _, needle := range []string{
+		"MEMORIA_VERSION",
+		"--decapod-embedded-memoria-version",
+		"--allow-embedded-decapod-skew",
+		"--check-upstream-latest",
+		`"embedded_memoria"`,
+	} {
+		if !strings.Contains(buildScript, needle) {
+			t.Errorf("scripts/build-release.sh missing required runtime freshness snippet %q", needle)
+		}
+	}
+
+	// Execute live scripts when host bash/python3 are available (under hermetic decapod validate PATH, pure-Go checks above already ran).
+	bashBin, bashErr := exec.LookPath("bash")
+	pyBin, pyErr := exec.LookPath("python3")
+	if bashErr != nil || pyErr != nil {
+		_ = bashBin
+		_ = pyBin
+		return
+	}
+
+	runFreshness := func(args ...string) (map[string]any, int) {
+		t.Helper()
+		cmd := exec.Command(bashBin, append([]string{freshnessPath}, args...)...)
+		out, err := cmd.CombinedOutput()
+		code := 0
+		if err != nil {
+			if ee, ok := err.(*exec.ExitError); ok {
+				code = ee.ExitCode()
+			} else {
+				t.Fatalf("run check-runtime-freshness.sh: %v\n%s", err, string(out))
+			}
+		}
+		var doc map[string]any
+		if uErr := json.Unmarshal(out, &doc); uErr != nil {
+			t.Fatalf("decode freshness JSON (exit=%d): %v\n%s", code, uErr, string(out))
+		}
+		return doc, code
+	}
+
+	baseArgs := []string{
+		"--pincher-version", "0.5.0",
+		"--pincher-commit", "f3ca0e3479a1492189364f5e26f2d8d30a8e23b0",
+		"--amnion-version", "0.4.1",
+		"--amnion-commit", "31fe12adf4152125f826808122aa54b341bc3aa4",
+		"--decapod-version", "0.201.2",
+		"--decapod-commit", "f08c404346e0c3ca112fd5fff91ae60675886337",
+		"--memoria-version", "0.2.0",
+	}
+
+	// 1. Embedded Decapod skew MUST fail closed by default.
+	skewDoc, skewCode := runFreshness(append(append([]string(nil), baseArgs...), "--pincher-embedded-decapod-version", "0.185.0")...)
+	if skewCode != 2 || skewDoc["status"] != "blocked" {
+		t.Fatalf("expected exit=2 blocked on embedded_decapod skew, got exit=%d doc=%+v", skewCode, skewDoc)
+	}
+
+	// 2. Opt-in --allow-embedded-decapod-skew allows explicit local debugging.
+	allowDoc, allowCode := runFreshness(append(append([]string(nil), baseArgs...), "--pincher-embedded-decapod-version", "0.185.0", "--allow-embedded-decapod-skew")...)
+	if allowCode != 0 || allowDoc["status"] != "ok" {
+		t.Fatalf("expected exit=0 ok with --allow-embedded-decapod-skew, got exit=%d doc=%+v", allowCode, allowDoc)
+	}
+
+	// 3. Matching embedded_decapod + valid MEMORIA_VERSION passes cleanly without skew override.
+	okArgs := append(append([]string(nil), baseArgs...), "--pincher-embedded-decapod-version", "0.201.2")
+	okDoc, okCode := runFreshness(okArgs...)
+	if okCode != 0 || okDoc["status"] != "ok" {
+		t.Fatalf("expected exit=0 ok for aligned pins, got exit=%d doc=%+v", okCode, okDoc)
+	}
+	comps, _ := okDoc["components"].(map[string]any)
+	decComp, _ := comps["decapod"].(map[string]any)
+	memComp, _ := comps["memoria"].(map[string]any)
+	if decComp["embedded_memoria"] != "0.2.0" || memComp["version"] != "0.2.0" || memComp["shipped_via"] != "decapod" {
+		t.Fatalf("unexpected memoria tracking in freshness payload: decapod=%+v memoria=%+v", decComp, memComp)
+	}
+
+	// 4. Invalid MEMORIA_VERSION fails closed.
+	badMemDoc, badMemCode := runFreshness(
+		"--pincher-version", "0.5.0",
+		"--pincher-commit", "f3ca0e3479a1492189364f5e26f2d8d30a8e23b0",
+		"--pincher-embedded-decapod-version", "0.201.2",
+		"--amnion-version", "0.4.1",
+		"--amnion-commit", "31fe12adf4152125f826808122aa54b341bc3aa4",
+		"--decapod-version", "0.201.2",
+		"--decapod-commit", "f08c404346e0c3ca112fd5fff91ae60675886337",
+		"--memoria-version", "latest",
+	)
+	if badMemCode != 2 || badMemDoc["status"] != "blocked" {
+		t.Fatalf("expected exit=2 blocked for non-semver MEMORIA_VERSION, got exit=%d doc=%+v", badMemCode, badMemDoc)
+	}
+
+	// 5. Hermetic --check-upstream-latest against mock GitHub Releases API.
+	latestTags := map[string]string{
+		"/repos/DecapodLabs/decapod/releases/latest": "v0.201.2",
+		"/repos/DecapodLabs/pincher/releases/latest": "v0.5.0",
+		"/repos/DecapodLabs/amnion/releases/latest":  "v0.4.1",
+		"/repos/DecapodLabs/memoria/releases/latest": "v0.2.0",
+	}
+	failUpstream := false
+	mockGitHub := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if failUpstream {
+			http.Error(w, "upstream failure", http.StatusInternalServerError)
+			return
+		}
+		tag, ok := latestTags[r.URL.Path]
+		if !ok {
+			http.NotFound(w, r)
+			return
+		}
+		w.Header().Set("Content-Type", "application/json")
+		_ = json.NewEncoder(w).Encode(map[string]any{"tag_name": tag})
+	}))
+	defer mockGitHub.Close()
+
+	// 5a. All 4 pins at latest -> exit 0.
+	upOKDoc, upOKCode := runFreshness(append(append([]string(nil), okArgs...), "--check-upstream-latest", "--upstream-api-base", mockGitHub.URL)...)
+	if upOKCode != 0 || upOKDoc["status"] != "ok" || upOKDoc["upstream_latest_checked"] != true {
+		t.Fatalf("expected exit=0 ok when all pins match upstream latest, got exit=%d doc=%+v", upOKCode, upOKDoc)
+	}
+
+	// 5b. Older pinned Memoria (0.2.0 < 0.3.0) -> fail closed exit 2.
+	latestTags["/repos/DecapodLabs/memoria/releases/latest"] = "v0.3.0"
+	upStaleDoc, upStaleCode := runFreshness(append(append([]string(nil), okArgs...), "--check-upstream-latest", "--upstream-api-base", mockGitHub.URL)...)
+	if upStaleCode != 2 || upStaleDoc["status"] != "blocked" {
+		t.Fatalf("expected exit=2 blocked when memoria pin is older than upstream latest, got exit=%d doc=%+v", upStaleCode, upStaleDoc)
+	}
+	latestTags["/repos/DecapodLabs/memoria/releases/latest"] = "v0.2.0"
+
+	// 5c. Upstream API HTTP 500 -> fail closed exit 2.
+	failUpstream = true
+	upErrDoc, upErrCode := runFreshness(append(append([]string(nil), okArgs...), "--check-upstream-latest", "--upstream-api-base", mockGitHub.URL)...)
+	if upErrCode != 2 || upErrDoc["status"] != "blocked" {
+		t.Fatalf("expected exit=2 blocked on upstream API failure, got exit=%d doc=%+v", upErrCode, upErrDoc)
+	}
+	failUpstream = false
+
+	// 5d. scripts/build-release.sh --check-freshness propagates --check-upstream-latest and --decapod-embedded-memoria-version.
+	cmd := exec.Command(bashBin, buildPath,
+		"--check-freshness",
+		"--pincher-embedded-decapod-version", "0.201.2",
+		"--decapod-embedded-memoria-version", "0.2.0",
+		"--check-upstream-latest",
+		"--upstream-api-base", mockGitHub.URL,
+	)
+	if out, err := cmd.CombinedOutput(); err != nil {
+		t.Fatalf("build-release.sh --check-freshness --check-upstream-latest failed: %v\n%s", err, string(out))
 	}
 }

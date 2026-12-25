@@ -107,6 +107,15 @@
         "web/darkmatter-ui.test.mjs",
         "web/morphogenesis/workspace_precision_ux_129.test.mjs"
       ]
+    },
+    {
+      "id": "chk-dm-ux-129-merge-af0db9c",
+      "summary": "Reconciled Darkmatter #129 PR onto origin/main af0db9c (#151, #152), refreshed specs, verified 430/430 UI tests.",
+      "input_digest": "sha256:c57b92331d03703ea70f9fbc16c08a2078d76365a614ef3d69ff50535ca63210",
+      "proof_refs": [
+        "web/darkmatter-ui.test.mjs",
+        "web/morphogenesis/workspace_precision_ux_129.test.mjs"
+      ]
     }
   ],
   "intents": {
@@ -336,34 +345,34 @@
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/ARCHITECTURE.md",
-          "reason": "Documented #129 precision cross-surface UX architecture alongside merged #149/#26 surfaces.",
-          "reviewed_code_fingerprint": "c10fdb832b00691ce0f20602de67daeb962a19799ddb6bf69543daca3e9e144c",
-          "reviewed_diff_fingerprint": "8e5ee094fe4b0ae3223b17b2a9a5ae1b61ab630798bbb747bf8b08546456f65f",
-          "spec_material_hash": "a37bc99913a402fb4327daab31d9149a7efb5c6de82c0c7a1dbbfd0930078eaf"
+          "reason": "Reconciled #129 precision cross-surface UX architecture alongside merged #151/#152.",
+          "reviewed_code_fingerprint": "66521e8d0ac3de137fd07fb24c277ec90132a8d0a4f83b3274354b0cd974c6a8",
+          "reviewed_diff_fingerprint": "3657bd21c5a5ccab01114b75aa03627e4d895f5962ece8b95bd76fc9311ce52d",
+          "spec_material_hash": "6255b865ffa11825657653fae9949db6c28ad1e16c7a58095f0a22f60cf73001"
         },
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/INTERFACES.md",
-          "reason": "Documented #129 native desktop, overlay, role-perspective, 2-row Amnion composer, and mobile release-train DOM/CSS contracts alongside #149/#26.",
-          "reviewed_code_fingerprint": "c10fdb832b00691ce0f20602de67daeb962a19799ddb6bf69543daca3e9e144c",
-          "reviewed_diff_fingerprint": "8e5ee094fe4b0ae3223b17b2a9a5ae1b61ab630798bbb747bf8b08546456f65f",
-          "spec_material_hash": "55c687e95763ae0e8ad7ac73d3be460444a9ce450b722871214bc8e03268d8f7"
+          "reason": "Reconciled #129 DOM/CSS contracts alongside merged #151/#152.",
+          "reviewed_code_fingerprint": "66521e8d0ac3de137fd07fb24c277ec90132a8d0a4f83b3274354b0cd974c6a8",
+          "reviewed_diff_fingerprint": "3657bd21c5a5ccab01114b75aa03627e4d895f5962ece8b95bd76fc9311ce52d",
+          "spec_material_hash": "ab55787a40a512cdc524567a1873374eb6af7793b7886db79a3ffc0a2fb95b70"
         },
         {
           "disposition": "unchanged_with_reason",
           "path": ".decapod/managed/specs/OPERATIONS.md",
-          "reason": "No operational, build, or deployment workflow changed.",
-          "reviewed_code_fingerprint": "c10fdb832b00691ce0f20602de67daeb962a19799ddb6bf69543daca3e9e144c",
-          "reviewed_diff_fingerprint": "8e5ee094fe4b0ae3223b17b2a9a5ae1b61ab630798bbb747bf8b08546456f65f",
+          "reason": "No build/release/ops contract altered by #129 merge.",
+          "reviewed_code_fingerprint": "66521e8d0ac3de137fd07fb24c277ec90132a8d0a4f83b3274354b0cd974c6a8",
+          "reviewed_diff_fingerprint": "3657bd21c5a5ccab01114b75aa03627e4d895f5962ece8b95bd76fc9311ce52d",
           "spec_material_hash": "6f89d684a8d3b192c65c7376a33952dc5dd98ccbfd697699187007c2483e0203"
         },
         {
           "disposition": "unchanged_with_reason",
           "path": ".decapod/managed/specs/SECURITY.md",
-          "reason": "No security boundary, auth, or loopback token behavior changed; desktop/macos/test-security.sh passes.",
-          "reviewed_code_fingerprint": "c10fdb832b00691ce0f20602de67daeb962a19799ddb6bf69543daca3e9e144c",
-          "reviewed_diff_fingerprint": "8e5ee094fe4b0ae3223b17b2a9a5ae1b61ab630798bbb747bf8b08546456f65f",
-          "spec_material_hash": "16c3cf5fa15691ef253119bfbebd057a87b2cf48b2a19ca9b4bfb43f43fbf7e8"
+          "reason": "No security boundary or auth policy altered by #129 merge.",
+          "reviewed_code_fingerprint": "66521e8d0ac3de137fd07fb24c277ec90132a8d0a4f83b3274354b0cd974c6a8",
+          "reviewed_diff_fingerprint": "3657bd21c5a5ccab01114b75aa03627e4d895f5962ece8b95bd76fc9311ce52d",
+          "spec_material_hash": "63a18b668321eb3c0c06650b8f789ccb243ba4854201116d8bc2521b84badffe"
         }
       ],
       "state": "APPROVED",
@@ -374,7 +383,7 @@
       ],
       "unknowns": [],
       "unresolved_contradictions": [],
-      "updated_at": "1798154261Z"
+      "updated_at": "1798161739Z"
     },
     "trajectory": {
       "active_boundaries": [
