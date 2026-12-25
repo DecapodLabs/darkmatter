@@ -1,7 +1,7 @@
 {
   "schema_version": "1.0.0",
   "baseline": {
-    "accepted_commit": "723f1815cb6cf6df855ce1f9ad92951bc17aed53",
+    "accepted_commit": "5bb1527f414b3707cf8eb3574dbc86d5b77934a6",
     "unresolved": {
       "claim:claim-47-replay": {
         "falsifier": "Fails if any unit/DOM/keyboard test in web/morphogenesis/workspace_trajectory_replay_47.test.mjs, web/morphogenesis/shared_release_conformance.test.mjs, or web/darkmatter-ui.test.mjs fails.",
@@ -59,72 +59,53 @@
     }
   },
   "change": {
-    "id": "change_cicd_01map480769p8cah",
-    "base_commit": "723f1815cb6cf6df855ce1f9ad92951bc17aed53",
+    "id": "change_01MAP9ZV4XA2Z3TD58WT8CTHEQ",
+    "base_commit": "5bb1527f414b3707cf8eb3574dbc86d5b77934a6",
     "target_base": "origin/main"
   },
   "claims": {
-    "claim-disk-cache-readonly": {
-      "statement": "Content-addressed disk projection caching persists immutable projections under gitignored .decapod/data/darkmatter-cache (with OS user cache fallback) across restarts, invalidates on SHA/DB changes, and guarantees zero repo writes under --read-only, -export-projection, and un-gitignored observation modes",
-      "falsifier": "Any write under --read-only/-export-projection, dirty git status, stale projection after HEAD advance, or missed disk hit after RAM reset",
+    "craftsman-deep-audit-ux": {
+      "statement": "Light Mode mineral inks and Source syntax tokens clear WCAG AA (>=4.5:1) on Gallery Alabaster and focused/tinted surfaces; Compare split-view lens bars and local sharing banners never overlap micro-headers or sibling panes; Source branch select and desktop Inspector never clip or overlap; Command Palette hides the floating mode pill; mobile 390x844 views enforce zero horizontal overflow, zero multi-pane top-bar/micro-header collision, and >=44px touch targets; and all 17 SHARED_FRONTEND_ALLOWLIST files pass auditSharedFrontendFile() with zero localStorage.",
+      "falsifier": "Fails if any test in web/morphogenesis/workspace_craftsman_ux.test.mjs, web/morphogenesis/workspace_host_parity.test.mjs, web/assurance-projection-134.test.mjs, web/darkmatter-ui.test.mjs, or go test ./... fails, or if live Chrome CDP desktop/mobile audits detect WCAG AA contrast <4.5:1, overflowX > 0, element overlaps, sub-44px mobile controls, or console/page errors.",
       "status": "supported",
       "proof_refs": [
-        "cmd/darkmatter/main_test.go",
-        "internal/manifold/disk_cache_test.go",
-        "internal/server/projection_cache_test.go"
-      ]
-    },
-    "claim-progressive-load-propodus": {
-      "statement": "Two-phase progressive loadRepo unlocks interactive 3D architecture immediately after Phase 1 while hydrating Phase 2 asynchronously with generation/AbortSignal cancellation and zero Propodus-forbidden tokens",
-      "falsifier": "loadRepo blocks on slow Phase 2 promises, rapid repo switching leaks stale Phase 2 state, or workspace_substrate.js/workspace_mesh3d.js contains browser local-storage references or U+2014 em-dashes",
-      "status": "supported",
-      "proof_refs": [
-        "web/morphogenesis/progressive_load.test.mjs",
-        "web/morphogenesis/shared_release_conformance.test.mjs"
-      ]
-    },
-    "claim-singleflight-scene-gzip": {
-      "statement": "Stdlib singleflight coalescing, CoverageTruncated scene caching, oversized payload bounding, and gzip compression eliminate concurrent SQLite/Git stampedes and cut /api/scene/v1 wire size and warm latency by over 30x",
-      "falsifier": "Concurrent requests stampede fn >1x, CoverageTruncated misses cache, or /api/scene/v1 returns uncompressed or unbounded blobs",
-      "status": "supported",
-      "proof_refs": [
-        "internal/manifold/disk_cache_test.go",
-        "internal/server/projection_cache_test.go"
+        "web/assurance-projection-134.test.mjs",
+        "web/darkmatter-ui.test.mjs",
+        "web/morphogenesis/workspace_craftsman_ux.test.mjs",
+        "web/morphogenesis/workspace_host_parity.test.mjs"
       ]
     }
   },
   "checkpoints": [
     {
-      "id": "cp-repo-load-perf-final",
-      "summary": "Persistent gitignore-safe content-addressed disk cache, singleflight coalescing, CoverageTruncated/gzipped bounded scene wire cache, two-phase progressive repo loading, concurrency-1 pre-warmer, full unit/CLI/UI tests, and refreshed living specs rebased cleanly on origin/main",
-      "input_digest": "sha256:e6bd58437a9263ff78f3e9cf050894cdbeee62bf16dd32562263a7e33fc05efc",
+      "id": "cp-craftsman-deep-audit",
+      "summary": "Deep craftsman UI/UX polish across Light Mode WCAG AA tokens/badges, Compare split-view geometry, Source toolbar & Inspector width, Command Palette restraint, and Mobile 390x844 touch ergonomics with regression tests and living specs",
+      "input_digest": "sha256:f62fd0a30d3763ab1e4c7f141a7cff4d98b623b250e7080bf3d35148b6a9fff5",
       "proof_refs": [
-        "cmd/darkmatter/main_test.go",
-        "internal/manifold/disk_cache_test.go",
-        "internal/server/projection_cache_test.go",
-        "web/morphogenesis/progressive_load.test.mjs"
+        "web/darkmatter-ui.test.mjs",
+        "web/morphogenesis/workspace_craftsman_ux.test.mjs"
       ]
     }
   ],
   "intents": {
-    "intent:run_cicd_01map480769p8cah": {
+    "intent:change_01MAP9ZV4XA2Z3TD58WT8CTHEQ": {
       "acceptance_criteria": [],
       "assumptions": [],
       "boundaries": [
-        "Isolated Decapod worktree branched from origin/main; zero mutations to root checkout, decapod.db, governance.json, or read-only/export-projection targets; zero Propodus-forbidden tokens; zero external Go dependencies"
+        "Current claimed task and isolated work branch"
       ],
       "constraints": [
-        "cmd/darkmatter,internal/manifold,internal/scene,internal/server,web/morphogenesis,.decapod/managed/specs"
+        "root"
       ],
       "created_sequence": 1,
-      "id": "intent:run_cicd_01map480769p8cah",
+      "id": "intent:change_01MAP9ZV4XA2Z3TD58WT8CTHEQ",
       "instruction_origin": {
         "source_ref": "caller:unverified"
       },
       "out_of_scope": [],
       "proof_requirements": [],
-      "raw_intent": "Eliminate 1-2 minute local repository click freeze via persistent disk projection caching, singleflight coalescing, bounded gzipped scene responses, two-phase progressive repo loading, and background pre-warming",
-      "refined_intent": "Implement content-addressed gzip disk cache under gitignored .decapod/data/darkmatter-cache with OS user cache fallback and zero-write read-only guarantees, stdlib singleflight, CoverageTruncated wire caching with gzip and inline bounds, two-phase progressive WorkspaceStore loading, and concurrency-1 startup pre-warmer",
+      "raw_intent": "Deep craftsman UI/UX audit and polish across Light Mode, Spacetime, Metrics, Custody, Perspectives, and Command Palette",
+      "refined_intent": "Deep craftsman UI/UX audit and polish across Light Mode, Spacetime, Metrics, Custody, Perspectives, and Command Palette",
       "status": "refined",
       "updated_sequence": 3
     }
@@ -137,99 +118,68 @@
       },
       "deferred_questions": [],
       "human_questions": [],
-      "intent": "Eliminate the 1-2 minute local repository click freeze via content-addressed persistent disk caching, singleflight coalescing, bounded gzipped scene responses, two-phase progressive frontend loading, and a bounded background pre-warmer",
+      "intent": "Deep craftsman UI/UX audit and polish across Light Mode, Spacetime, Metrics, Custody, Perspectives, and Command Palette",
       "phases": [],
       "proof_hooks": [
-        "CGO_ENABLED=0 GOPROXY=off go test ./internal/manifold ./internal/server ./cmd/darkmatter",
-        "node --test web/darkmatter-ui.test.mjs web/morphogenesis/progressive_load.test.mjs web/morphogenesis/shared_release_conformance.test.mjs",
-        "decapod validate --format json"
+        "decapod validate"
       ],
       "schema_version": "1.1.0",
-      "spec_reviews": [
-        {
-          "disposition": "updated",
-          "path": ".decapod/managed/specs/ARCHITECTURE.md",
-          "reason": "Documented content-addressed disk projection cache with gitignore guard, singleflight coalescing, CoverageTruncated/gzip scene wire cache, two-phase progressive loading, and background pre-warmer",
-          "reviewed_code_fingerprint": "c6027416738703bee81e4eacef82160510304e53713c6a8361ba131a0b81e18f",
-          "reviewed_diff_fingerprint": "6a333e002d3d2150ce62a3e90bca382e30e6efd0833e550fb86c62de3c8c35a8",
-          "spec_material_hash": "1d07704c0e2ed4f0c6ff6596a1099e7c0c7629268916da8b5d945a5efa5e74c2"
-        },
-        {
-          "disposition": "updated",
-          "path": ".decapod/managed/specs/INTERFACES.md",
-          "reason": "Documented internal/manifold disk cache & singleflight contracts, gzipped/bounded HTTP scene responses, progressive WorkspaceStore loadRepo/repo_hydrated contract, and pre-warmer options",
-          "reviewed_code_fingerprint": "c6027416738703bee81e4eacef82160510304e53713c6a8361ba131a0b81e18f",
-          "reviewed_diff_fingerprint": "6a333e002d3d2150ce62a3e90bca382e30e6efd0833e550fb86c62de3c8c35a8",
-          "spec_material_hash": "1e31c89d39583a7eed2ed22fe655368a848b1fc136b180b7009d1f43a3e14b6f"
-        },
-        {
-          "disposition": "updated",
-          "path": ".decapod/managed/specs/OPERATIONS.md",
-          "reason": "Documented persistent cache storage lifecycle, gitignore fallback, read-only/export-projection zero-write invariants, and concurrency-1 pre-warmer operation",
-          "reviewed_code_fingerprint": "c6027416738703bee81e4eacef82160510304e53713c6a8361ba131a0b81e18f",
-          "reviewed_diff_fingerprint": "6a333e002d3d2150ce62a3e90bca382e30e6efd0833e550fb86c62de3c8c35a8",
-          "spec_material_hash": "395b6b6c8f399fa636588efae5bc4cf8f4b11ac4802efc9ff0f54affaa8d07eb"
-        },
-        {
-          "disposition": "unchanged_with_reason",
-          "path": ".decapod/managed/specs/SECURITY.md",
-          "reason": "Security boundaries preserved unchanged: zero writes under read-only/export-projection, gitignore guard prevents repo pollution, confined non-symlink paths, and zero browser local-storage references",
-          "reviewed_code_fingerprint": "c6027416738703bee81e4eacef82160510304e53713c6a8361ba131a0b81e18f",
-          "reviewed_diff_fingerprint": "6a333e002d3d2150ce62a3e90bca382e30e6efd0833e550fb86c62de3c8c35a8",
-          "spec_material_hash": "0de5d3a039483da746f05d41caa7f4e56d644f26496be3114a907c7047073f12"
-        }
-      ],
       "state": "APPROVED",
       "stop_conditions": [],
-      "title": "Eliminate local repo click freeze with persistent disk cache, singleflight coalescing, scene payload bounds, progressive loading, and background pre-warmer",
+      "title": "Deep craftsman UI/UX audit and polish across Light Mode, Spacetime, Metrics, Custody, Perspectives, and Command Palette",
       "todo_ids": [
-        "cicd_01map480769p8cah"
+        "test_01map9y5xqey3jnp"
       ],
       "unknowns": [],
       "unresolved_contradictions": [],
-      "updated_at": "1798189479Z"
+      "updated_at": "1798194838Z"
     },
     "trajectory": {
       "active_boundaries": [
-        "Isolated Decapod worktree branched from origin/main; zero mutations to root checkout, decapod.db, governance.json, or read-only/export-projection targets; zero Propodus-forbidden tokens; zero external Go dependencies"
+        "Current claimed task and isolated work branch"
       ],
-      "artifact_hash": "sha256:74aa317956c45b97338a57227accada23e13b28b2679120a4df32e5c71363e5b",
+      "artifact_hash": "sha256:da5becd86ca52b25311941de6cc86e85dd3b4916a4fb620aba52a508b9bbc98f",
       "checks": [
         {
-          "name": "cli-zero-write-invariance-tests",
+          "name": "assurance_134_tests",
           "status": "passed"
         },
         {
-          "name": "manifold-disk-cache-tests",
+          "name": "chrome_cdp_before_after_audit",
           "status": "passed"
         },
         {
-          "name": "server-projection-cache-tests",
+          "name": "craftsman_ux_tests",
           "status": "passed"
         },
         {
-          "name": "ui-progressive-and-conformance-tests",
+          "name": "darkmatter_ui_tests",
+          "status": "passed"
+        },
+        {
+          "name": "host_parity_tests",
           "status": "passed"
         }
       ],
+      "current_phase": "verification",
       "custody": {
         "events": [
           {
             "event_id": "event:2",
-            "intent_id": "intent:run_cicd_01map480769p8cah",
+            "intent_id": "intent:change_01MAP9ZV4XA2Z3TD58WT8CTHEQ",
             "kind": "created",
             "sequence": 2
           },
           {
             "event_id": "event:3",
-            "intent_id": "intent:run_cicd_01map480769p8cah",
+            "intent_id": "intent:change_01MAP9ZV4XA2Z3TD58WT8CTHEQ",
             "kind": "refined",
             "sequence": 3
           },
           {
-            "detail": "trajectory:run_cicd_01map480769p8cah",
+            "detail": "trajectory:branch_01MAP9ZV9K064NC5SEJTG3HMF2",
             "event_id": "event:4",
-            "intent_id": "intent:run_cicd_01map480769p8cah",
+            "intent_id": "intent:change_01MAP9ZV4XA2Z3TD58WT8CTHEQ",
             "kind": "trajectory_step_recorded",
             "sequence": 4
           }
@@ -238,53 +188,39 @@
         "next_sequence": 4,
         "schema_version": "1.1.0",
         "trajectories": {
-          "run_cicd_01map480769p8cah": {
+          "branch_01MAP9ZV9K064NC5SEJTG3HMF2": {
             "evidence_only": true,
-            "id": "run_cicd_01map480769p8cah",
-            "intent_id": "intent:run_cicd_01map480769p8cah",
+            "id": "branch_01MAP9ZV9K064NC5SEJTG3HMF2",
+            "intent_id": "intent:change_01MAP9ZV4XA2Z3TD58WT8CTHEQ",
             "steps": [
               {
-                "action": "trajectory.record",
+                "action": "verification",
+                "command": "node --test web/morphogenesis/workspace_craftsman_ux.test.mjs",
                 "custody_event_id": "event:4",
                 "observations": [
-                  "cmd/darkmatter/main.go",
-                  "cmd/darkmatter/main_test.go",
-                  "internal/manifold/disk_cache.go",
-                  "internal/manifold/disk_cache_test.go",
-                  "internal/manifold/singleflight.go",
-                  "internal/manifold/engine.go",
-                  "internal/manifold/git.go",
-                  "internal/manifold/history_anchor.go",
-                  "internal/manifold/metrics.go",
-                  "internal/manifold/workspace_inspect.go",
-                  "internal/scene/adapter.go",
-                  "internal/server/activity_handlers.go",
-                  "internal/server/codebase_handlers.go",
-                  "internal/server/explorer_handlers.go",
-                  "internal/server/hardening.go",
-                  "internal/server/prewarmer.go",
-                  "internal/server/projection_cache_test.go",
-                  "internal/server/scene_handlers.go",
-                  "internal/server/sdlc_handlers.go",
-                  "internal/server/server.go",
-                  "internal/server/spatial_query_handlers.go",
-                  "internal/server/workspace_handlers.go",
+                  "web/morphogenesis/workspace.css",
+                  "web/morphogenesis/workspace_shell.js",
+                  "web/morphogenesis/workspace_planar.js",
                   "web/morphogenesis/workspace_substrate.js",
-                  "web/morphogenesis/workspace_mesh3d.js",
-                  "web/morphogenesis/progressive_load.test.mjs",
+                  "web/morphogenesis/workspace_craftsman_ux.test.mjs",
+                  "tools/export-shared-frontend.mjs",
+                  "web/morphogenesis/workspace.css",
+                  "web/morphogenesis/workspace_craftsman_ux.test.mjs",
+                  ".decapod/managed/specs/INTENT.md",
                   ".decapod/managed/specs/ARCHITECTURE.md",
                   ".decapod/managed/specs/INTERFACES.md",
-                  ".decapod/managed/specs/OPERATIONS.md",
-                  ".decapod/managed/specs/VALIDATION.md"
+                  "Live headless Chrome CDP audit across 46+21 BEFORE views and 32+3 AFTER views at Desktop 1440x900 and Mobile 390x844 (Light & Dark Mode): overflowX=false (32/32), enabled WCAG AA lowContrast=0 (32/32), offscreen=0 (32/32), boxOverflow=0 (32/32), sourceInspectorOverlap=0, mobile sub44=0 (32/32), mobile Compare micro-header gap=6px, consoleErrors=0, pageErrors=0.",
+                  "Node verification suites: workspace_craftsman_ux.test.mjs 8/8, workspace_host_parity.test.mjs 6/6, assurance-projection-134.test.mjs 1/1, darkmatter-ui.test.mjs 444/444; zero localStorage in workstation_perf.js; 17/17 SHARED_FRONTEND_ALLOWLIST files pass auditSharedFrontendFile()."
                 ],
                 "proof_refs": [
-                  "manifold-disk-cache-tests",
-                  "server-projection-cache-tests",
-                  "cli-zero-write-invariance-tests",
-                  "ui-progressive-and-conformance-tests"
+                  "craftsman_ux_tests",
+                  "host_parity_tests",
+                  "assurance_134_tests",
+                  "darkmatter_ui_tests",
+                  "chrome_cdp_before_after_audit"
                 ],
                 "scope": [
-                  "cmd/darkmatter,internal/manifold,internal/scene,internal/server,web/morphogenesis,.decapod/managed/specs"
+                  "root"
                 ],
                 "sequence": 4,
                 "validation_findings": []
@@ -293,48 +229,43 @@
           }
         }
       },
-      "declared_commands": [],
-      "evidence": [],
-      "inspected_files": [],
-      "intent_id": "intent:run_cicd_01map480769p8cah",
-      "modified_files": [
-        ".decapod/managed/specs/ARCHITECTURE.md",
-        ".decapod/managed/specs/INTERFACES.md",
-        ".decapod/managed/specs/OPERATIONS.md",
-        ".decapod/managed/specs/VALIDATION.md",
-        "cmd/darkmatter/main.go",
-        "cmd/darkmatter/main_test.go",
-        "internal/manifold/disk_cache.go",
-        "internal/manifold/disk_cache_test.go",
-        "internal/manifold/engine.go",
-        "internal/manifold/git.go",
-        "internal/manifold/history_anchor.go",
-        "internal/manifold/metrics.go",
-        "internal/manifold/singleflight.go",
-        "internal/manifold/workspace_inspect.go",
-        "internal/scene/adapter.go",
-        "internal/server/activity_handlers.go",
-        "internal/server/codebase_handlers.go",
-        "internal/server/explorer_handlers.go",
-        "internal/server/hardening.go",
-        "internal/server/prewarmer.go",
-        "internal/server/projection_cache_test.go",
-        "internal/server/scene_handlers.go",
-        "internal/server/sdlc_handlers.go",
-        "internal/server/server.go",
-        "internal/server/spatial_query_handlers.go",
-        "internal/server/workspace_handlers.go",
-        "web/morphogenesis/progressive_load.test.mjs",
-        "web/morphogenesis/workspace_mesh3d.js",
+      "declared_commands": [
+        "node --test web/assurance-projection-134.test.mjs",
+        "node --test web/darkmatter-ui.test.mjs",
+        "node --test web/morphogenesis/workspace_craftsman_ux.test.mjs",
+        "node --test web/morphogenesis/workspace_host_parity.test.mjs"
+      ],
+      "destination": "pull request",
+      "evidence": [
+        "Live headless Chrome CDP audit across 46+21 BEFORE views and 32+3 AFTER views at Desktop 1440x900 and Mobile 390x844 (Light & Dark Mode): overflowX=false (32/32), enabled WCAG AA lowContrast=0 (32/32), offscreen=0 (32/32), boxOverflow=0 (32/32), sourceInspectorOverlap=0, mobile sub44=0 (32/32), mobile Compare micro-header gap=6px, consoleErrors=0, pageErrors=0.",
+        "Node verification suites: workspace_craftsman_ux.test.mjs 8/8, workspace_host_parity.test.mjs 6/6, assurance-projection-134.test.mjs 1/1, darkmatter-ui.test.mjs 444/444; zero localStorage in workstation_perf.js; 17/17 SHARED_FRONTEND_ALLOWLIST files pass auditSharedFrontendFile()."
+      ],
+      "inspected_files": [
+        "tools/export-shared-frontend.mjs",
+        "web/morphogenesis/workspace.css",
+        "web/morphogenesis/workspace_craftsman_ux.test.mjs",
+        "web/morphogenesis/workspace_planar.js",
+        "web/morphogenesis/workspace_shell.js",
         "web/morphogenesis/workspace_substrate.js"
       ],
-      "repo_scope": [
-        "cmd/darkmatter,internal/manifold,internal/scene,internal/server,web/morphogenesis,.decapod/managed/specs"
+      "intent_id": "intent:change_01MAP9ZV4XA2Z3TD58WT8CTHEQ",
+      "modified_files": [
+        ".decapod/managed/specs/ARCHITECTURE.md",
+        ".decapod/managed/specs/INTENT.md",
+        ".decapod/managed/specs/INTERFACES.md",
+        "web/morphogenesis/workspace.css",
+        "web/morphogenesis/workspace_craftsman_ux.test.mjs"
       ],
-      "run_id": "run_cicd_01map480769p8cah",
+      "next_transitions": [
+        "Refine plan and declare falsifiable checks"
+      ],
+      "repo_scope": [
+        "root"
+      ],
+      "run_id": "branch_01MAP9ZV9K064NC5SEJTG3HMF2",
       "schema_version": "1.1.0",
       "shortcut_risk_signals": [],
-      "task_id": "cicd_01map480769p8cah",
+      "task_id": "test_01map9y5xqey3jnp",
       "tool_calls": [],
       "unresolved_assumptions": []
     }

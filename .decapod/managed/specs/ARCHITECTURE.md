@@ -279,7 +279,7 @@ A single `sharedAccessCoordinator` instance feeds the persistent Observer banner
 
 ## Codebase Attestation
 
-- Repository signal fingerprint: `c6027416738703bee81e4eacef82160510304e53713c6a8361ba131a0b81e18f`
+- Repository signal fingerprint: `f8c0adcb606f7ac3ea76e17292606d54d005ef37cd5f18accbc432e05914508d`
 - Significant implementation surfaces: `.github/` (3 files), `README.md/` (1 files), `cmd/` (5 files), `desktop/` (1 files), `go.mod/` (1 files), `go.sum/` (1 files), `internal/` (309 files), `scripts/` (3 files), `tests/` (2 files), `web/` (94 files)
 - Refreshed from the current codebase by `decapod rpc --op specs.refresh`
 <!-- decapod:codebase-attestation:end -->
@@ -374,3 +374,18 @@ The shell delegates target cycling to the active mesh controller. It ranks proje
 - **Unified purchase flow ordering (`web/morphogenesis/workspace_shell.js`, `web/darkmatter-ui.js`):**
   - Places the GitHub Sign-In bar (`[data-pro-action="sign-in"]` / `[data-pro-action="refresh-status"]`) at the top of the Settings Darkmatter Pro card right above activation stages and the seat/repository planner, and updates the bottom checkout CTA (`[data-pro-action="checkout"]`) to `Buy Darkmatter Pro →`.
   - Moves the GitHub Sign-In action (`[data-cloud-action="login"]`) into `.dm-pro-auth-top` at the top of `.dm-pro-modal`'s upgrade tab right above `.dm-pro-status-row` and `[data-pro-activation-stages]`, while keeping `Buy Darkmatter Pro →` (`[data-cloud-action="signup"]`) in the bottom `.dm-pro-actions` row.
+
+## Deep Craftsman UI/UX Audit & Stylesheet Architecture (`web/morphogenesis/workspace.css`)
+
+- **Light Mode mineral ink & syntax token calibration (`web/morphogenesis/workspace.css`):**
+  - Anchors `background-color: var(--bg)` immediately after `background: var(--bg-radial)` on `.workspace-app` so translucent glass surfaces and overscroll never composite over dark body fallbacks in Light Mode.
+  - Updates `.workspace-app[data-theme="light"]` syntax variables (`--tok-kw: #6d28d9`, `--tok-str: #0f6a46`, `--tok-com: #4b586e`, `--tok-typ: #075985`, `--tok-fn: #1e40af`, `--tok-num: #854705`, `--text-faint: #4c5a70`) so Go/JS/Markdown/JSON code tokens stay visually distinct and achieve `>= 5.2:1` contrast on both `#f8f6f0` and `--code-focus`.
+  - Applies high-contrast mineral inks (`#075985`, `#7c3f04`, `#065f46`, `#9f1239`, `#a82714`) across Light Mode `.mesh-lens-stat`, `.mesh-lens-btn.is-active`, `.le-row-badge`, `.gov-pill`, `.gov-subline.warn`, `.day0-illumination-panel .day0-stat.is-warn`, `.local-sharing-banner-btn`, `.source-mode-pill`, `.wave4b-airgap-badge`, and `.dl-copybar-sigil--command` while preserving all existing base token contracts.
+  - Raises `.repr-btn:disabled` (`opacity: 0.56` dark / `0.80` light) and `.ghost-btn:disabled` (`opacity: 0.64` dark / `0.82` light) with `color: var(--text-faint)`.
+- **Split-view, Source & Command Palette spatial geometry (`web/morphogenesis/workspace.css`):**
+  - Changes `.workspace-app .mesh-lens-bar` `max-width` from `calc(100vw - 24px)` to `calc(100% - 24px)` and narrows `.stage-grid.is-split .mesh-lens-bar` to `calc(100% - 20px)` so per-pane telemetry bars stay bounded inside split panes.
+  - Reserves split-pane top clearance (`padding-top: 106px` on `>= 681px`, `118px` on `<= 680px`) via `:has(.stage-grid.is-split):has(.local-team-sharing-banner:not(.hidden))` and tightens desktop banner action height to `32px` (retaining `44px` on mobile).
+  - Clamps `.source-git-select` (`min-width: 0; max-width: min(260px, 100%); text-overflow: ellipsis;`) and sets `.stage-grid.inspector-open:not(.is-split) .planar-source { width: calc(100% - 404px); margin-right: 404px; }` on `>= 1080px` (without resizing `.stage-grid`).
+  - Suppresses `.dm-ws-mode-pill` while `#dm-command-palette-backdrop:not(.hidden)` is open and adds a bottom `mask-image` scroll cue to `.cockpits-popover-body`.
+- **Mobile (`@media (max-width: 680px)`) layout & touch-target invariants (`web/morphogenesis/workspace.css`):**
+  - Hides `#btn-add-pane`, reserves `calc(100% - 216px)` for `.pill-top-left` when `.stage-grid.is-split` is active, constrains `.pane-micro-header > .pane-micro-group:first-child` with horizontal touch scroll + edge fade so selects never overlap `Expand`/`×`, lifts `.view-guide-dock` (`bottom: 128px` / `136px`) and `.day0-illumination-panel` (`bottom: 132px`), fades `.view-guide-dock` behind open mobile Inspector/Outline/Day-0/popovers, caps `.popover-role` at `calc(100vh - 142px)`, wraps `.permalink-bar` and `.source-reader-head`, and enforces `min-height: 44px; min-width: 44px; flex-shrink: 0;` across interactive mobile controls.

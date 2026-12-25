@@ -509,3 +509,116 @@ test('Craftsman UX CSS contracts: unclipped top-right tooltips, non-overlapping 
   assert.match(workspaceCss, /\.dm-settings-kb-desc\s*\{[\s\S]*text-align:\s*left;/, 'Settings keyboard shortcut descriptions are left-aligned');
   assert.match(workspaceCss, /\.amnion-head-actions\s+\.pop-close\s*\{[\s\S]*flex-shrink:\s*0;/, 'Amnion header close buttons never shrink or clip off-screen');
 });
+
+test('Craftsman Deep Audit: Light Mode syntax & mineral status inks meet WCAG AA (>= 4.5:1) on Gallery Alabaster and focused/tinted surfaces', () => {
+  const hexToRgb = (hex) => ({
+    r: parseInt(hex.slice(1, 3), 16),
+    g: parseInt(hex.slice(3, 5), 16),
+    b: parseInt(hex.slice(5, 7), 16),
+    a: 1,
+  });
+  const blend = (fg, bg) => ({
+    r: Math.round(fg.r * fg.a + bg.r * (1 - fg.a)),
+    g: Math.round(fg.g * fg.a + bg.g * (1 - fg.a)),
+    b: Math.round(fg.b * fg.a + bg.b * (1 - fg.a)),
+    a: 1,
+  });
+  const luminance = (c) => {
+    const ch = (v) => {
+      const s = v / 255;
+      return s <= 0.03928 ? s / 12.92 : Math.pow((s + 0.055) / 1.055, 2.4);
+    };
+    return 0.2126 * ch(c.r) + 0.7152 * ch(c.g) + 0.0722 * ch(c.b);
+  };
+  const contrastRatio = (fg, bg) => {
+    const l1 = luminance(fg);
+    const l2 = luminance(bg);
+    return (Math.max(l1, l2) + 0.05) / (Math.min(l1, l2) + 0.05);
+  };
+
+  // Explicit Light Mode syntax tokens + background-color anchor on .workspace-app
+  const lightBlockMatch = workspaceCss.match(/\.workspace-app\[data-theme="light"\],\s*#dm-local-team-sharing\[data-theme="light"\]\s*\{([\s\S]*?)\}/);
+  assert.ok(lightBlockMatch, 'Light Mode root token block exists');
+  const lightBlock = lightBlockMatch[1];
+
+  const extractHex = (varName) => {
+    const m = lightBlock.match(new RegExp(`${varName}:\\s*(#[0-9a-fA-F]{6});`));
+    assert.ok(m, `Light Mode declares ${varName}`);
+    return m[1].toLowerCase();
+  };
+
+  const alabaster = hexToRgb('#f8f6f0');
+  const focusLine = blend({ r: 2, g: 132, b: 199, a: 0.13 }, alabaster);
+  const lightSurface = hexToRgb('#fcfbf7');
+
+  const syntaxVars = ['--tok-kw', '--tok-str', '--tok-com', '--tok-typ', '--tok-fn', '--tok-num', '--text-faint'];
+  const tokColors = {};
+  for (const v of syntaxVars) {
+    const hex = extractHex(v);
+    tokColors[v] = hex;
+    const rgb = hexToRgb(hex);
+    assert.ok(
+      contrastRatio(rgb, alabaster) >= 4.5,
+      `Light Mode ${v} (${hex}) must clear 4.5:1 on #f8f6f0 (got ${contrastRatio(rgb, alabaster).toFixed(2)})`,
+    );
+    assert.ok(
+      contrastRatio(rgb, focusLine) >= 4.5,
+      `Light Mode ${v} (${hex}) must clear 4.5:1 on focused code line (got ${contrastRatio(rgb, focusLine).toFixed(2)})`,
+    );
+  }
+  assert.notEqual(tokColors['--tok-str'], tokColors['--tok-typ'], 'Light Mode strings and types remain visually distinct');
+
+  // Mineral status inks on tinted glass chips
+  const accentChipBg = blend({ r: 2, g: 132, b: 199, a: 0.11 }, lightSurface);
+  const warnChipBg = blend({ r: 245, g: 158, b: 11, a: 0.11 }, lightSurface);
+  const okChipBg = blend({ r: 16, g: 185, b: 129, a: 0.11 }, lightSurface);
+  const dangerChipBg = blend({ r: 244, g: 63, b: 94, a: 0.10 }, lightSurface);
+
+  assert.ok(contrastRatio(hexToRgb('#075985'), accentChipBg) >= 4.5, 'Light Mode mineral accent chip ink clears 4.5:1');
+  assert.ok(contrastRatio(hexToRgb('#7c3f04'), warnChipBg) >= 4.5, 'Light Mode mineral warn chip ink clears 4.5:1');
+  assert.ok(contrastRatio(hexToRgb('#065f46'), okChipBg) >= 4.5, 'Light Mode mineral ok chip ink clears 4.5:1');
+  assert.ok(contrastRatio(hexToRgb('#9f1239'), dangerChipBg) >= 4.5, 'Light Mode mineral danger chip ink clears 4.5:1');
+  assert.ok(contrastRatio(hexToRgb('#a82714'), hexToRgb('#f3efe6')) >= 4.5, 'Light Mode command sigil ink clears 4.5:1');
+
+  // Verify the Deep Audit Light Mode mineral ink rules exist in workspace.css
+  assert.match(workspaceCss, /\.workspace-app\s*\{[\s\S]*background:\s*var\(--bg-radial\);\s*background-color:\s*var\(--bg\);/, '.workspace-app sets explicit background-color: var(--bg) alongside radial gradient');
+  assert.match(workspaceCss, /\.workspace-app\[data-theme="light"\]\s+\.mesh-lens-stat\.accent[\s\S]*color:\s*#075985;/);
+  assert.match(workspaceCss, /\.workspace-app\[data-theme="light"\]\s+\.day0-illumination-panel\s+\.day0-stat\.is-warn[\s\S]*color:\s*#7c3f04;/);
+  assert.match(workspaceCss, /\.workspace-app\[data-theme="light"\]\s+\.gov-pill\.is-ok[\s\S]*color:\s*#065f46;/);
+  assert.match(workspaceCss, /\.workspace-app\[data-theme="light"\]\s+\.gov-pill\.is-danger[\s\S]*color:\s*#9f1239;/);
+  assert.match(workspaceCss, /\.workspace-app\[data-theme="light"\]\s+\.dl-copybar-sigil--command\s*\{[\s\S]*color:\s*#a82714;/);
+  assert.match(workspaceCss, /\.repr-btn:disabled\s*\{[\s\S]*opacity:\s*0\.56;/, 'disabled lens tabs retain legible contrast');
+});
+
+test('Craftsman Deep Audit CSS contracts: Compare split-view non-overlap, Source toolbar & Inspector width, Command Palette restraint, and Mobile >=44px ergonomics', async () => {
+  // Split-view .mesh-lens-bar clamps to pane width (100%), not viewport width (100vw)
+  assert.doesNotMatch(workspaceCss, /\.workspace-app\s+\.mesh-lens-bar\s*\{[^}]*max-width:\s*calc\(100vw\s*-\s*24px\)/, '.mesh-lens-bar must clamp to pane width (100%), not 100vw');
+  assert.match(workspaceCss, /\.workspace-app\s+\.mesh-lens-bar\s*\{[\s\S]*max-width:\s*calc\(100%\s*-\s*24px\);/, '.mesh-lens-bar clamps to its containing pane');
+  assert.match(workspaceCss, /\.workspace-app:has\(\.stage-grid\.is-split\):has\(\.local-team-sharing-banner:not\(\.hidden\)\)\s+\.stage-grid\.panes-2[\s\S]*padding-top:\s*106px;/, 'split-view reserves top clearance for local sharing banner above pane micro-headers');
+
+  // Source toolbar select clamp & Inspector side-by-side width
+  assert.match(workspaceCss, /\.source-git-select\s*\{[\s\S]*max-width:\s*min\(260px,\s*100%\);/, 'Source branch select clamps width so long branch names cannot overflow');
+  assert.match(workspaceCss, /\.stage-grid\.inspector-open:not\(\.is-split\)\s+\.planar-source\s*\{[\s\S]*width:\s*calc\(100%\s*-\s*404px\);/, 'Source planar view shrinks width cleanly alongside open desktop Inspector');
+
+  // Command Palette mode-pill restraint & Cockpits scroll cue
+  assert.match(workspaceCss, /\.workspace-app:has\(#dm-command-palette-backdrop:not\(\.hidden\)\)\s+\.dm-ws-mode-pill\s*\{[\s\S]*opacity:\s*0;/, 'Command Palette suppresses floating mode pill overlap');
+  assert.match(workspaceCss, /\.workspace-app\s+\.cockpits-popover-body\s*\{[\s\S]*mask-image:/, 'Cockpits popover body provides scroll-fade cue');
+
+  // Mobile multi-pane top-bar separation, scrollable micro-header left group, dock fade & >=44px touch targets
+  assert.match(workspaceCss, /@media\s*\(max-width:\s*680px\)[\s\S]*\.workspace-app\s+#btn-add-pane\s*\{[\s\S]*display:\s*none;/, 'mobile hides #btn-add-pane to prevent top-bar collision');
+  assert.match(workspaceCss, /@media\s*\(max-width:\s*680px\)[\s\S]*\.workspace-app:has\(\.stage-grid\.is-split\)\s+\.pill-top-left\s*\{[\s\S]*max-width:\s*calc\(100%\s*-\s*216px\);/, 'mobile multi-pane top-left pill clears expanded top-right controls');
+  assert.match(workspaceCss, /@media\s*\(max-width:\s*680px\)[\s\S]*\.workspace-app\s+\.pane-micro-header\s*>\s*\.pane-micro-group:first-child\s*\{[\s\S]*overflow-x:\s*auto;/, 'mobile Compare micro-header selects scroll inside left group without overlapping Expand/Close');
+  assert.match(workspaceCss, /@media\s*\(max-width:\s*680px\)[\s\S]*\.workspace-app\s+\.mesh-lens-stat\s*\{[\s\S]*min-height:\s*44px;[\s\S]*flex-shrink:\s*0;[\s\S]*white-space:\s*nowrap;/, 'mobile lens stats stay >=44px and never collapse onto siblings');
+  assert.match(workspaceCss, /@media\s*\(max-width:\s*680px\)[\s\S]*\.workspace-app\[data-inspector-open="true"\]\s+\.view-guide-dock[\s\S]*opacity:\s*0;/, 'mobile fades floating view-guide-dock behind open Inspector/Outline/Popovers');
+  assert.match(workspaceCss, /@media\s*\(max-width:\s*680px\)[\s\S]*\.workspace-app\s+\.popover-role\s*\{[\s\S]*max-height:\s*calc\(100vh\s*-\s*142px\);/, 'mobile Role Perspectives popover clears bottom dock');
+
+  // Shared-frontend security invariants: zero localStorage, zero em-dash, auditSharedFrontendFile passes all allowlisted files
+  const { SHARED_FRONTEND_ALLOWLIST, auditSharedFrontendFile } = await import('../../tools/export-shared-frontend.mjs');
+  for (const filename of SHARED_FRONTEND_ALLOWLIST) {
+    const content = fs.readFileSync(path.join(__dirname, filename), 'utf8');
+    const res = auditSharedFrontendFile(filename, content);
+    assert.equal(res.ok, true, `${filename} must pass auditSharedFrontendFile: ${res.findings.join('; ')}`);
+  }
+  const perfSrc = fs.readFileSync(path.join(__dirname, 'workstation_perf.js'), 'utf8');
+  assert.doesNotMatch(perfSrc, /\blocalStorage\b/, 'workstation_perf.js must contain zero localStorage references');
+});
