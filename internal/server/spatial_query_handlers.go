@@ -118,7 +118,7 @@ func serveCodebaseMetrics(w http.ResponseWriter, r *http.Request, provider Snaps
 		writeJSONError(w, http.StatusInternalServerError, "codebase_metrics_error", "Unable to compute quantitative codebase metrics for the requested revision.")
 		return
 	}
-	writeJSON(w, http.StatusOK, resp)
+	writeJSONForRequest(w, r, http.StatusOK, resp)
 }
 
 func fixtureCodebaseMetrics(rev, compare string) manifold.QuantitativeMetricsResponse {

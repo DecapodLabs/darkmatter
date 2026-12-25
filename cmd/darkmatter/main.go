@@ -141,6 +141,9 @@ func runWithIO(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 		return 0
 	}
 	if *exportProjection {
+		prevDiskCache := manifold.DiskCacheEnabled()
+		manifold.SetDiskCacheEnabled(false)
+		defer manifold.SetDiskCacheEnabled(prevDiskCache)
 		targetRepo := strings.TrimSpace(*repoPath)
 		if targetRepo == "" {
 			targetRepo = "."
@@ -296,6 +299,10 @@ func runWithIO(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 
 	remoteViewEnabled := remoteViewAuth != nil && remoteViewAuth.Enabled()
 	allowAmnion := !*useFixture && strings.TrimSpace(*snapshotFile) == "" && !*readOnly && !remoteViewEnabled
+	enableDiskCache := !*useFixture && strings.TrimSpace(*snapshotFile) == "" && !*readOnly && !remoteViewEnabled
+	prevDiskCache := manifold.DiskCacheEnabled()
+	manifold.SetDiskCacheEnabled(enableDiskCache)
+	defer manifold.SetDiskCacheEnabled(prevDiskCache)
 	if remoteViewEnabled {
 		amnionDesc = "disabled (opt-in remote authenticated read-only view)"
 	}
@@ -452,6 +459,7 @@ func runWithIO(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 		SovereignRegion:          strings.TrimSpace(*sovereignRegion),
 		DecapodBinary:            decapodBinary,
 		Version:                  Version,
+		EnableDiskCache:          enableDiskCache,
 		ShutdownCh:               shutdownCh,
 	})
 
@@ -473,6 +481,20 @@ func runWithIO(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 	defer stop()
 	ctx, cancel := context.WithCancel(sigCtx)
 	defer cancel()
+
+	var stopPrewarmer func()
+	if enableDiskCache {
+		if resolver, ok := provider.(server.ManifoldRepoResolver); ok {
+			stopPrewarmer = server.StartProjectionPrewarmer(ctx, resolver, server.PrewarmerOptions{
+				Enabled: true,
+			})
+		}
+	}
+	defer func() {
+		if stopPrewarmer != nil {
+			stopPrewarmer()
+		}
+	}()
 
 	if *exitOnStdinEOF {
 		go func() {

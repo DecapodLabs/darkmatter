@@ -246,6 +246,25 @@ var (
 	codebaseSpineMu  sync.RWMutex
 	codebaseSpineMap = map[string]*commitSpineCache{}
 	codebaseSpineOrd []string
+
+	codebaseMeshCacheMu  sync.RWMutex
+	codebaseMeshCache    = map[string]CodebaseMeshResponse{}
+	codebaseMeshCacheOrd []string
+
+	codebaseOverlayCacheMu  sync.RWMutex
+	codebaseOverlayCache    = map[string]CodebaseOverlayResponse{}
+	codebaseOverlayCacheOrd []string
+
+	commitSpineSF     SingleflightGroup[*commitSpineCache]
+	treeMeshSF        SingleflightGroup[*treeMeshSnapshot]
+	codebaseMeshSF    SingleflightGroup[CodebaseMeshResponse]
+	codebaseHistorySF SingleflightGroup[CodebaseHistoryResponse]
+	codebaseOverlaySF SingleflightGroup[CodebaseOverlayResponse]
+)
+
+const (
+	maxCodebaseMeshCacheEntries    = 48
+	maxCodebaseOverlayCacheEntries = 64
 )
 
 func ResetCodebaseCaches() {
@@ -259,9 +278,76 @@ func ResetCodebaseCaches() {
 	codebaseSpineOrd = nil
 	codebaseSpineMu.Unlock()
 
+	codebaseMeshCacheMu.Lock()
+	codebaseMeshCache = map[string]CodebaseMeshResponse{}
+	codebaseMeshCacheOrd = nil
+	codebaseMeshCacheMu.Unlock()
+
+	codebaseOverlayCacheMu.Lock()
+	codebaseOverlayCache = map[string]CodebaseOverlayResponse{}
+	codebaseOverlayCacheOrd = nil
+	codebaseOverlayCacheMu.Unlock()
+
+	resetDefaultBranchCache()
 	resetComponentDetailCache()
 	resetComponentTrajectoryCache()
 	resetMetricsCache()
+}
+
+func getCachedCodebaseMesh(key string) (CodebaseMeshResponse, bool) {
+	codebaseMeshCacheMu.RLock()
+	v, ok := codebaseMeshCache[key]
+	codebaseMeshCacheMu.RUnlock()
+	if !ok {
+		return CodebaseMeshResponse{}, false
+	}
+	v.Components = slices.Clone(v.Components)
+	v.Edges = slices.Clone(v.Edges)
+	return v, true
+}
+
+func putCachedCodebaseMesh(key string, resp CodebaseMeshResponse) {
+	stored := resp
+	stored.Components = slices.Clone(resp.Components)
+	stored.Edges = slices.Clone(resp.Edges)
+	codebaseMeshCacheMu.Lock()
+	if _, exists := codebaseMeshCache[key]; !exists {
+		if len(codebaseMeshCacheOrd) >= maxCodebaseMeshCacheEntries {
+			evict := codebaseMeshCacheOrd[0]
+			codebaseMeshCacheOrd = codebaseMeshCacheOrd[1:]
+			delete(codebaseMeshCache, evict)
+		}
+		codebaseMeshCacheOrd = append(codebaseMeshCacheOrd, key)
+	}
+	codebaseMeshCache[key] = stored
+	codebaseMeshCacheMu.Unlock()
+}
+
+func getCachedCodebaseOverlay(key string) (CodebaseOverlayResponse, bool) {
+	codebaseOverlayCacheMu.RLock()
+	v, ok := codebaseOverlayCache[key]
+	codebaseOverlayCacheMu.RUnlock()
+	if !ok {
+		return CodebaseOverlayResponse{}, false
+	}
+	v.Bindings = slices.Clone(v.Bindings)
+	return v, true
+}
+
+func putCachedCodebaseOverlay(key string, resp CodebaseOverlayResponse) {
+	stored := resp
+	stored.Bindings = slices.Clone(resp.Bindings)
+	codebaseOverlayCacheMu.Lock()
+	if _, exists := codebaseOverlayCache[key]; !exists {
+		if len(codebaseOverlayCacheOrd) >= maxCodebaseOverlayCacheEntries {
+			evict := codebaseOverlayCacheOrd[0]
+			codebaseOverlayCacheOrd = codebaseOverlayCacheOrd[1:]
+			delete(codebaseOverlayCache, evict)
+		}
+		codebaseOverlayCacheOrd = append(codebaseOverlayCacheOrd, key)
+	}
+	codebaseOverlayCache[key] = stored
+	codebaseOverlayCacheMu.Unlock()
 }
 
 func getCachedTreeMesh(key string) (*treeMeshSnapshot, bool) {
@@ -568,6 +654,14 @@ func containsStr(list []string, target string) bool {
 	return false
 }
 
+type diskCommitSpine struct {
+	RepoName      string                `json:"repo_name"`
+	DefaultBranch string                `json:"default_branch"`
+	PinnedHeadSHA string                `json:"pinned_head_sha"`
+	Anchor        DecapodAnchor         `json:"anchor"`
+	AllCommits    []CodebaseCommitEntry `json:"all_commits"`
+}
+
 func loadCommitSpine(ctx context.Context, repoRoot, pinnedHeadSHA string) (*commitSpineCache, error) {
 	gr := newGitRunner(repoRoot)
 	_, _, detectedHead, err := gr.detectDefaultBranch(ctx)
@@ -585,24 +679,62 @@ func loadCommitSpine(ctx context.Context, repoRoot, pinnedHeadSHA string) (*comm
 		return hit, nil
 	}
 
-	anchor, governed, repoName, branch, headSHA, err := ResolveDecapodAnchor(ctx, repoRoot, effectiveHead)
-	if err != nil {
-		return nil, err
+	shallow := isShallowRepo(gr)
+	diskKey := fmt.Sprintf("schema=%s|head=%s|shallow=%t", CodebaseHistorySchemaVersion, effectiveHead, shallow)
+
+	sp, sfErr, _ := commitSpineSF.Do(key, func() (*commitSpineCache, error) {
+		if hit, ok := getCachedSpine(key); ok {
+			return hit, nil
+		}
+		var disk diskCommitSpine
+		if GetDiskCacheJSON(absRoot, "commit_spine", diskKey, &disk) && disk.PinnedHeadSHA == effectiveHead && len(disk.AllCommits) > 0 {
+			idxBySHA := make(map[string]int, len(disk.AllCommits))
+			for i, c := range disk.AllCommits {
+				idxBySHA[c.SHA] = i
+			}
+			loaded := &commitSpineCache{
+				RepoRoot:      absRoot,
+				RepoName:      disk.RepoName,
+				DefaultBranch: disk.DefaultBranch,
+				PinnedHeadSHA: disk.PinnedHeadSHA,
+				Anchor:        disk.Anchor,
+				AllCommits:    disk.AllCommits,
+				IndexBySHA:    idxBySHA,
+			}
+			putCachedSpine(key, loaded)
+			return loaded, nil
+		}
+
+		anchor, governed, repoName, branch, headSHA, err := ResolveDecapodAnchor(ctx, repoRoot, effectiveHead)
+		if err != nil {
+			return nil, err
+		}
+		idxBySHA := make(map[string]int, len(governed))
+		for i, c := range governed {
+			idxBySHA[c.SHA] = i
+		}
+		built := &commitSpineCache{
+			RepoRoot:      absRoot,
+			RepoName:      repoName,
+			DefaultBranch: branch,
+			PinnedHeadSHA: headSHA,
+			Anchor:        anchor,
+			AllCommits:    governed,
+			IndexBySHA:    idxBySHA,
+		}
+		putCachedSpine(key, built)
+		_ = PutDiskCacheJSON(absRoot, "commit_spine", diskKey, diskCommitSpine{
+			RepoName:      built.RepoName,
+			DefaultBranch: built.DefaultBranch,
+			PinnedHeadSHA: built.PinnedHeadSHA,
+			Anchor:        built.Anchor,
+			AllCommits:    built.AllCommits,
+		})
+		return built, nil
+	})
+	if sfErr != nil {
+		return nil, sfErr
 	}
-	idxBySHA := make(map[string]int, len(governed))
-	for i, c := range governed {
-		idxBySHA[c.SHA] = i
-	}
-	sp := &commitSpineCache{
-		RepoRoot:      absRoot,
-		RepoName:      repoName,
-		DefaultBranch: branch,
-		PinnedHeadSHA: headSHA,
-		Anchor:        anchor,
-		AllCommits:    governed,
-		IndexBySHA:    idxBySHA,
-	}
-	putCachedSpine(key, sp)
 	return sp, nil
 }
 
@@ -620,17 +752,51 @@ func BuildCodebaseHistory(ctx context.Context, opts CodebaseHistoryOptions) (Cod
 	if limit > maxHistoryPageLimit {
 		limit = maxHistoryPageLimit
 	}
+	headTreeSHA := ""
+	if len(sp.AllCommits) > 0 {
+		headTreeSHA = sp.AllCommits[len(sp.AllCommits)-1].TreeSHA
+	}
+	cursorStr := strings.TrimSpace(opts.Cursor)
+	diskKey := fmt.Sprintf("schema=%s|head=%s|tree=%s|cur=%s|lim=%d",
+		CodebaseHistorySchemaVersion, sp.PinnedHeadSHA, headTreeSHA, cursorStr, limit)
+	sfKey := sp.RepoRoot + "|" + diskKey
 
+	var diskHit CodebaseHistoryResponse
+	if GetDiskCacheJSON(sp.RepoRoot, "codebase_history", diskKey, &diskHit) && diskHit.SchemaVersion == CodebaseHistorySchemaVersion && diskHit.PinnedHeadSHA == sp.PinnedHeadSHA {
+		diskHit.ComputeMs = float64(time.Since(t0).Microseconds()) / 1000.0
+		return diskHit, nil
+	}
+
+	resp, sfErr, _ := codebaseHistorySF.Do(sfKey, func() (CodebaseHistoryResponse, error) {
+		var cached CodebaseHistoryResponse
+		if GetDiskCacheJSON(sp.RepoRoot, "codebase_history", diskKey, &cached) && cached.SchemaVersion == CodebaseHistorySchemaVersion && cached.PinnedHeadSHA == sp.PinnedHeadSHA {
+			return cached, nil
+		}
+		built, bErr := buildCodebaseHistoryFromSpine(ctx, opts.RepoRoot, sp, cursorStr, limit, t0)
+		if bErr != nil {
+			return CodebaseHistoryResponse{}, bErr
+		}
+		_ = PutDiskCacheJSON(sp.RepoRoot, "codebase_history", diskKey, built)
+		return built, nil
+	})
+	if sfErr != nil {
+		return CodebaseHistoryResponse{}, sfErr
+	}
+	resp.ComputeMs = float64(time.Since(t0).Microseconds()) / 1000.0
+	return resp, nil
+}
+
+func buildCodebaseHistoryFromSpine(ctx context.Context, repoRoot string, sp *commitSpineCache, cur string, limit int, t0 time.Time) (CodebaseHistoryResponse, error) {
 	total := len(sp.AllCommits)
 	offset := 0
-	if cur := strings.TrimSpace(opts.Cursor); cur != "" {
+	if cur != "" {
 		if n, nErr := strconv.Atoi(cur); nErr == nil && n >= 0 {
 			offset = n
 		} else {
 			if !validSHAPattern.MatchString(cur) {
 				return CodebaseHistoryResponse{}, fmt.Errorf("invalid history cursor")
 			}
-			full, err := resolveHistoryPin(ctx, newGitRunner(opts.RepoRoot), cur, sp.PinnedHeadSHA)
+			full, err := resolveHistoryPin(ctx, newGitRunner(repoRoot), cur, sp.PinnedHeadSHA)
 			if err != nil {
 				return CodebaseHistoryResponse{}, err
 			}
@@ -742,10 +908,40 @@ func buildPureTreeMesh(ctx context.Context, gr *gitRunner, repoScope, commitSHA,
 	if hit, ok := getCachedTreeMesh(cacheKey); ok {
 		return hit, true, nil
 	}
-
-	entries, err := gr.listTreeAtCommit(ctx, commitSHA)
+	diskKey := fmt.Sprintf("ext=%s|scope=%s|tree=%s", CodebaseExtractorVersion, repoScope, treeSHA)
+	var fromCache bool
+	snap, err, shared := treeMeshSF.Do(cacheKey, func() (*treeMeshSnapshot, error) {
+		if hit, ok := getCachedTreeMesh(cacheKey); ok {
+			fromCache = true
+			return hit, nil
+		}
+		var diskSnap treeMeshSnapshot
+		if gr != nil && GetDiskCacheJSON(gr.repoRoot, "tree_mesh", diskKey, &diskSnap) && diskSnap.TreeSHA == treeSHA {
+			loaded := &diskSnap
+			putCachedTreeMesh(cacheKey, loaded)
+			fromCache = true
+			return loaded, nil
+		}
+		built, bErr := buildPureTreeMeshUncached(ctx, gr, repoScope, commitSHA, treeSHA)
+		if bErr != nil {
+			return nil, bErr
+		}
+		putCachedTreeMesh(cacheKey, built)
+		if gr != nil {
+			_ = PutDiskCacheJSON(gr.repoRoot, "tree_mesh", diskKey, built)
+		}
+		return built, nil
+	})
 	if err != nil {
 		return nil, false, err
+	}
+	return snap, fromCache || shared, nil
+}
+
+func buildPureTreeMeshUncached(ctx context.Context, gr *gitRunner, repoScope, commitSHA, treeSHA string) (*treeMeshSnapshot, error) {
+	entries, err := gr.listTreeAtCommit(ctx, commitSHA)
+	if err != nil {
+		return nil, err
 	}
 
 	var analyzed []treeEntry
@@ -900,8 +1096,7 @@ func buildPureTreeMesh(ctx context.Context, gr *gitRunner, repoScope, commitSHA,
 		Edges:      edges,
 		Coverage:   cov,
 	}
-	putCachedTreeMesh(cacheKey, snap)
-	return snap, false, nil
+	return snap, nil
 }
 
 func detectDirectedCycleNodes(ids []string, outAdj map[string][]string) map[string]int {
@@ -1044,98 +1239,146 @@ func BuildCodebaseMesh(ctx context.Context, opts CodebaseMeshOptions) (CodebaseM
 		return CodebaseMeshResponse{}, err
 	}
 
-	targetSnap, cacheHit, err := buildPureTreeMesh(ctx, gr, sp.RepoName, targetCommit.SHA, targetCommit.TreeSHA)
-	if err != nil {
-		return CodebaseMeshResponse{}, err
-	}
-
-	comps := make([]CodebaseComponentNode, len(targetSnap.Components))
-	copy(comps, targetSnap.Components)
-	edges := make([]CodebaseDependencyEdge, len(targetSnap.Edges))
-	copy(edges, targetSnap.Edges)
-
-	revMeta := CodebaseRevisionMeta{
-		SHA:                targetCommit.SHA,
-		ShortSHA:           targetCommit.ShortSHA,
-		TreeSHA:            targetCommit.TreeSHA,
-		ParentSHA:          targetCommit.ParentSHA,
-		Timestamp:          targetCommit.Timestamp,
-		Author:             targetCommit.Author,
-		Subject:            targetCommit.Subject,
-		PRNumber:           targetCommit.PRNumber,
-		Index:              targetCommit.Index,
-		GovernedCount:      len(sp.AllCommits),
-		IsGenesis:          targetCommit.SHA == sp.Anchor.AnchorSHA,
-		IsHead:             targetCommit.SHA == sp.PinnedHeadSHA,
-		HistoricalReadOnly: targetCommit.SHA != sp.PinnedHeadSHA,
-	}
-
-	var compareMeta *CodebaseRevisionMeta
 	compareRef := strings.TrimSpace(opts.CompareRev)
-
+	var baseCommit CodebaseCommitEntry
+	hasCompare := false
 	if compareRef != "" {
-		baseCommit, _, cErr := resolveCommit(compareRef)
+		bc, _, cErr := resolveCommit(compareRef)
 		if cErr != nil {
 			return CodebaseMeshResponse{}, cErr
 		}
-		baseSnap, _, bErr := buildPureTreeMesh(ctx, gr, sp.RepoName, baseCommit.SHA, baseCommit.TreeSHA)
-		if bErr != nil {
-			return CodebaseMeshResponse{}, bErr
-		}
-		cm := CodebaseRevisionMeta{
-			SHA:                baseCommit.SHA,
-			ShortSHA:           baseCommit.ShortSHA,
-			TreeSHA:            baseCommit.TreeSHA,
-			ParentSHA:          baseCommit.ParentSHA,
-			Timestamp:          baseCommit.Timestamp,
-			Author:             baseCommit.Author,
-			Subject:            baseCommit.Subject,
-			PRNumber:           baseCommit.PRNumber,
-			Index:              baseCommit.Index,
-			GovernedCount:      len(sp.AllCommits),
-			IsGenesis:          baseCommit.SHA == sp.Anchor.AnchorSHA,
-			IsHead:             baseCommit.SHA == sp.PinnedHeadSHA,
-			HistoricalReadOnly: baseCommit.SHA != sp.PinnedHeadSHA,
-		}
-		compareMeta = &cm
-		comps, edges = applyStructuralDiff(ctx, gr, baseCommit.SHA, targetCommit.SHA, baseSnap, comps, edges, true)
-	} else if revMeta.IsGenesis {
-
-		for i := range comps {
-			comps[i].ChangeKind = "baseline"
-			comps[i].CorrespondenceBasis = "genesis_baseline"
-		}
-		for i := range edges {
-			edges[i].ChangeKind = "baseline"
-		}
-	} else if targetCommit.ParentSHA != "" {
-
-		parentTreeOut, pErr := gr.run(ctx, "rev-parse", targetCommit.ParentSHA+"^{tree}")
-		if pErr == nil {
-			parentTreeSHA := strings.TrimSpace(string(parentTreeOut))
-			if parentSnap, _, bErr := buildPureTreeMesh(ctx, gr, sp.RepoName, targetCommit.ParentSHA, parentTreeSHA); bErr == nil {
-				comps, edges = applyStructuralDiff(ctx, gr, targetCommit.ParentSHA, targetCommit.SHA, parentSnap, comps, edges, false)
-			}
-		}
+		baseCommit = bc
+		hasCompare = true
 	}
 
-	return CodebaseMeshResponse{
-		SchemaVersion:    CodebaseMeshSchemaVersion,
-		ExtractorVersion: CodebaseExtractorVersion,
-		GeneratedAt:      time.Now().UTC().Format(time.RFC3339),
-		ReadOnly:         true,
-		Repository:       sp.RepoName,
-		RepoScope:        sp.RepoName,
-		DefaultBranch:    sp.DefaultBranch,
-		Anchor:           sp.Anchor,
-		Revision:         revMeta,
-		CompareRevision:  compareMeta,
-		Components:       comps,
-		Edges:            edges,
-		Coverage:         targetSnap.Coverage,
-		CacheHit:         cacheHit,
-		ComputeMs:        float64(time.Since(t0).Microseconds()) / 1000.0,
-	}, nil
+	compareKey := ""
+	if hasCompare {
+		compareKey = baseCommit.SHA + ":" + baseCommit.TreeSHA
+	}
+	diskKey := fmt.Sprintf("schema=%s|ext=%s|head=%s|target=%s|tree=%s|cmp=%s",
+		CodebaseMeshSchemaVersion, CodebaseExtractorVersion, sp.PinnedHeadSHA, targetCommit.SHA, targetCommit.TreeSHA, compareKey)
+	ramKey := sp.RepoRoot + "|" + diskKey
+
+	if cached, ok := getCachedCodebaseMesh(ramKey); ok {
+		cached.CacheHit = true
+		cached.ComputeMs = float64(time.Since(t0).Microseconds()) / 1000.0
+		return cached, nil
+	}
+
+	resp, sfErr, shared := codebaseMeshSF.Do(ramKey, func() (CodebaseMeshResponse, error) {
+		if cached, ok := getCachedCodebaseMesh(ramKey); ok {
+			cached.CacheHit = true
+			return cached, nil
+		}
+		var diskResp CodebaseMeshResponse
+		if GetDiskCacheJSON(sp.RepoRoot, "codebase_mesh", diskKey, &diskResp) &&
+			diskResp.SchemaVersion == CodebaseMeshSchemaVersion &&
+			diskResp.ExtractorVersion == CodebaseExtractorVersion &&
+			diskResp.Revision.SHA == targetCommit.SHA &&
+			diskResp.Revision.TreeSHA == targetCommit.TreeSHA {
+			diskResp.CacheHit = true
+			putCachedCodebaseMesh(ramKey, diskResp)
+			return diskResp, nil
+		}
+
+		targetSnap, cacheHit, err := buildPureTreeMesh(ctx, gr, sp.RepoName, targetCommit.SHA, targetCommit.TreeSHA)
+		if err != nil {
+			return CodebaseMeshResponse{}, err
+		}
+
+		comps := make([]CodebaseComponentNode, len(targetSnap.Components))
+		copy(comps, targetSnap.Components)
+		edges := make([]CodebaseDependencyEdge, len(targetSnap.Edges))
+		copy(edges, targetSnap.Edges)
+
+		revMeta := CodebaseRevisionMeta{
+			SHA:                targetCommit.SHA,
+			ShortSHA:           targetCommit.ShortSHA,
+			TreeSHA:            targetCommit.TreeSHA,
+			ParentSHA:          targetCommit.ParentSHA,
+			Timestamp:          targetCommit.Timestamp,
+			Author:             targetCommit.Author,
+			Subject:            targetCommit.Subject,
+			PRNumber:           targetCommit.PRNumber,
+			Index:              targetCommit.Index,
+			GovernedCount:      len(sp.AllCommits),
+			IsGenesis:          targetCommit.SHA == sp.Anchor.AnchorSHA,
+			IsHead:             targetCommit.SHA == sp.PinnedHeadSHA,
+			HistoricalReadOnly: targetCommit.SHA != sp.PinnedHeadSHA,
+		}
+
+		var compareMeta *CodebaseRevisionMeta
+		if hasCompare {
+			baseSnap, _, bErr := buildPureTreeMesh(ctx, gr, sp.RepoName, baseCommit.SHA, baseCommit.TreeSHA)
+			if bErr != nil {
+				return CodebaseMeshResponse{}, bErr
+			}
+			cm := CodebaseRevisionMeta{
+				SHA:                baseCommit.SHA,
+				ShortSHA:           baseCommit.ShortSHA,
+				TreeSHA:            baseCommit.TreeSHA,
+				ParentSHA:          baseCommit.ParentSHA,
+				Timestamp:          baseCommit.Timestamp,
+				Author:             baseCommit.Author,
+				Subject:            baseCommit.Subject,
+				PRNumber:           baseCommit.PRNumber,
+				Index:              baseCommit.Index,
+				GovernedCount:      len(sp.AllCommits),
+				IsGenesis:          baseCommit.SHA == sp.Anchor.AnchorSHA,
+				IsHead:             baseCommit.SHA == sp.PinnedHeadSHA,
+				HistoricalReadOnly: baseCommit.SHA != sp.PinnedHeadSHA,
+			}
+			compareMeta = &cm
+			comps, edges = applyStructuralDiff(ctx, gr, baseCommit.SHA, targetCommit.SHA, baseSnap, comps, edges, true)
+		} else if revMeta.IsGenesis {
+			for i := range comps {
+				comps[i].ChangeKind = "baseline"
+				comps[i].CorrespondenceBasis = "genesis_baseline"
+			}
+			for i := range edges {
+				edges[i].ChangeKind = "baseline"
+			}
+		} else if targetCommit.ParentSHA != "" {
+			parentTreeOut, pErr := gr.run(ctx, "rev-parse", targetCommit.ParentSHA+"^{tree}")
+			if pErr == nil {
+				parentTreeSHA := strings.TrimSpace(string(parentTreeOut))
+				if parentSnap, _, bErr := buildPureTreeMesh(ctx, gr, sp.RepoName, targetCommit.ParentSHA, parentTreeSHA); bErr == nil {
+					comps, edges = applyStructuralDiff(ctx, gr, targetCommit.ParentSHA, targetCommit.SHA, parentSnap, comps, edges, false)
+				}
+			}
+		}
+
+		built := CodebaseMeshResponse{
+			SchemaVersion:    CodebaseMeshSchemaVersion,
+			ExtractorVersion: CodebaseExtractorVersion,
+			GeneratedAt:      time.Now().UTC().Format(time.RFC3339),
+			ReadOnly:         true,
+			Repository:       sp.RepoName,
+			RepoScope:        sp.RepoName,
+			DefaultBranch:    sp.DefaultBranch,
+			Anchor:           sp.Anchor,
+			Revision:         revMeta,
+			CompareRevision:  compareMeta,
+			Components:       comps,
+			Edges:            edges,
+			Coverage:         targetSnap.Coverage,
+			CacheHit:         cacheHit,
+			ComputeMs:        float64(time.Since(t0).Microseconds()) / 1000.0,
+		}
+		putCachedCodebaseMesh(ramKey, built)
+		_ = PutDiskCacheJSON(sp.RepoRoot, "codebase_mesh", diskKey, built)
+		return built, nil
+	})
+	if sfErr != nil {
+		return CodebaseMeshResponse{}, sfErr
+	}
+	if shared {
+		resp.CacheHit = true
+	}
+	resp.Components = slices.Clone(resp.Components)
+	resp.Edges = slices.Clone(resp.Edges)
+	resp.ComputeMs = float64(time.Since(t0).Microseconds()) / 1000.0
+	return resp, nil
 }
 
 func applyStructuralDiff(
@@ -1517,6 +1760,62 @@ func BuildCodebaseGovernanceOverlay(ctx context.Context, repoRoot, revSHA, pinne
 	}
 	response.RevisionSHA = target
 	response.IsCurrentHead = target == sp.PinnedHeadSHA
+
+	targetTreeSHA := ""
+	if idx, ok := sp.IndexBySHA[target]; ok {
+		targetTreeSHA = sp.AllCommits[idx].TreeSHA
+	}
+	shallow := isShallowRepo(gr)
+	diskKey := fmt.Sprintf("schema=%s|head=%s|target=%s|tree=%s|cur=%t|shallow=%t",
+		CodebaseOverlaySchemaVersion, sp.PinnedHeadSHA, target, targetTreeSHA, response.IsCurrentHead, shallow)
+	ramKey := sp.RepoRoot + "|" + diskKey
+	if cached, ok := getCachedCodebaseOverlay(ramKey); ok {
+		cached.ComputeMs = float64(time.Since(t0).Microseconds()) / 1000.0
+		return cached, nil
+	}
+
+	res, sfErr, _ := codebaseOverlaySF.Do(ramKey, func() (CodebaseOverlayResponse, error) {
+		if cached, ok := getCachedCodebaseOverlay(ramKey); ok {
+			return cached, nil
+		}
+		var diskResp CodebaseOverlayResponse
+		if GetDiskCacheJSON(sp.RepoRoot, "codebase_overlay", diskKey, &diskResp) &&
+			diskResp.SchemaVersion == CodebaseOverlaySchemaVersion &&
+			diskResp.RevisionSHA == target {
+			putCachedCodebaseOverlay(ramKey, diskResp)
+			return diskResp, nil
+		}
+		built, bErr := buildCodebaseGovernanceOverlayUncached(ctx, gr, target, response)
+		if bErr != nil {
+			return CodebaseOverlayResponse{}, bErr
+		}
+		if built.Status != "unavailable" {
+			putCachedCodebaseOverlay(ramKey, built)
+			_ = PutDiskCacheJSON(sp.RepoRoot, "codebase_overlay", diskKey, built)
+		}
+		return built, nil
+	})
+	if sfErr != nil {
+		return CodebaseOverlayResponse{}, sfErr
+	}
+	res.ComputeMs = float64(time.Since(t0).Microseconds()) / 1000.0
+	return res, nil
+}
+
+func buildCodebaseGovernanceOverlayUncached(ctx context.Context, gr *gitRunner, target string, response CodebaseOverlayResponse) (CodebaseOverlayResponse, error) {
+	finish := func() (CodebaseOverlayResponse, error) {
+		return response, nil
+	}
+	unavailable := func(revision, disclosure string) (CodebaseOverlayResponse, error) {
+		if response.Repository == "" {
+			response.Repository = gr.detectRepoName(ctx)
+		}
+		response.RevisionSHA = revision
+		response.IsCurrentHead = false
+		response.Status = "unavailable"
+		response.Disclosure = disclosure
+		return finish()
+	}
 
 	const governancePath = ":.decapod/governance.json"
 	selected := target + governancePath

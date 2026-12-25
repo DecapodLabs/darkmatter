@@ -1,5 +1,18 @@
 # Validation
 
+## Persistent Projection Cache, Singleflight, Scene Payload & Progressive Load Qualification
+
+- **Manifold disk cache & singleflight unit suite (`internal/manifold/disk_cache_test.go`):**
+  - `TestDiskCache_DecapodRepoStorageHitMissAndSHAInvalidation` verifies `.decapod/data/darkmatter-cache/` population across all projection namespaces (`commit_spine`, `tree_mesh`, `codebase_mesh`, `codebase_history`, `codebase_overlay`, `codebase_metrics`, `workspace_epochs`, `manifold`), zero dirty `git status`, full cache-hit parity after clearing all RAM caches (simulated restart), and immediate invalidation upon advancing `HEAD`.
+  - `TestDiskCache_NonDecapodFallbackAndDisabledZeroWrites` verifies zero writes when disabled, OS user cache fallback for non-Decapod repos and un-gitignored `.decapod/data/` directories without creating `.decapod/` or dirtying `git status`, and immediate activation of `repo_decapod_data` once `.gitignore` ignores `.decapod/data/*`; `TestDiskCache_BoundedLRUEviction` verifies oldest-entry LRU eviction; `TestSingleflight_ConcurrentCoalescing` verifies 12 concurrent callers execute `fn` exactly once.
+- **Server cache, gzip, read-only & pre-warmer integration suite (`internal/server/projection_cache_test.go`, `cmd/darkmatter/main_test.go`):**
+  - `TestSceneSingleflightTruncatedCacheGzipAndDiskPersistence` exercises concurrent requests across `/api/scene/v1`, `/api/scene/v1/explorer`, and `/api/scene/v1/reentry-delta` on a synthetic >500-event SQLite repo (`CoverageTruncated`) with 4 KiB event blobs, confirming `CoverageTruncated` caching, `_payload_truncated` compaction, bounded default events, `Content-Encoding: gzip`, and disk-cached serving across a fresh `NewHandler` restart.
+  - `TestReadOnlyModeZeroRepoCacheWrites`, `TestCLIExportProjectionReadOnlyAndDeterministic`, `TestCLIObservationZeroWriteInvarianceAndUnavailableInteractionDegradation`, and `TestCLIDiskCacheRespectsGitignoreAndReadOnlyZeroWrites` verify zero repository writes under read-only, projection-export, and un-gitignored observation modes while confirming interactive caching into gitignored `.decapod/data/darkmatter-cache/` leaves all other repo files byte-for-byte unchanged and `git status` empty; `TestProjectionPrewarmer_PopulatesDiskCacheAndRespectsReadOnly` verifies concurrency-1 warming and read-only no-op behavior.
+- **Frontend two-phase progressive loading suite (`web/morphogenesis/progressive_load.test.mjs`, `web/darkmatter-ui.test.mjs`):**
+  - Verifies `loadRepo` unlocks `scaleMode = 'repo'` and clears `loading` immediately after Phase 1 while secondary promises remain pending, hydrates Group 2A (epochs/governance/discovery) and Group 2B (SDLC) in place without disturbing 3D positions, aborts and ignores stale Phase 2 responses on rapid repo switching, preserves Phase 1 epoch verification for saved anchors, and enforces Propodus verbatim-sync hygiene (zero browser local-storage references, zero `U+2014` em-dashes).
+- **Empirical local latency verification (800-file Decapod repository with 104 MB `decapod.db`):**
+  - Headless Chrome click-to-3D-render dropped from `26,447.7 ms` (before) to `1,742.6 ms` cold (empty cache) and `104.1 ms` warm across a full process restart (`254x` speedup); `/api/scene/v1` dropped from `15.09 MB` uncompressed (`4,181.8 ms` cold / `2,493.8-3,224.1 ms` warm) to `3.63 MB` JSON / `431 KB` gzipped wire (`34.2x` wire reduction, `35.9 ms` disk-hit across restart, `3.5-4.0 ms` RAM warm); `/api/codebase/v1/{mesh,history,overlay,metrics,epochs}` each dropped to `3.2-6.2 ms` across process restart with `1.9 MB` total cache footprint and zero `git status` noise.
+
 ## Unattended Return-to-Work Briefing, Automation Proxy & Cold-vs-Warm Layer Qualification (#139, #127)
 
 - **Return-to-Work Briefing qualification (`internal/scene/briefing_test.go`, `internal/server/scene_handlers_test.go`, `cmd/darkmatter/query_test.go`, `internal/tui/tui_test.go`, `web/darkmatter-ui.test.mjs`):** Qualifies return after host restart with duplicate Amnion notifications collapsed by canonical key, real unresolved obligations preserved, false-completion controls (agent-reported done, unqualified green check, fake qualification notification, and stale proof never admitted into `independently_qualified`), conversation-summary rejection, pre-aggregation out-of-scope and revoked principal zero-leakage, `ZeroSecretGate` enforcement on `GET /api/scene/v1/return-to-work-briefing`, read-only `--view briefing` CLI determinism with zero checkout mutation, TUI `7: Briefing` parity, and Classic UI collapsed-by-default briefing drawer with distinct exception-driven badges and zero `U+2014` em-dashes.
@@ -65,7 +78,7 @@ Keep the approved plan, claims and spec reviews in the current governance record
 
 ## Codebase Attestation
 
-- Repository signal fingerprint: `2ad68f619ece4a601a9f48599c0726a9106e045b78fc5678ae0ed9135299728b`
-- Significant implementation surfaces: `.github/` (3 files), `README.md/` (1 files), `cmd/` (5 files), `desktop/` (1 files), `go.mod/` (1 files), `go.sum/` (1 files), `internal/` (304 files), `scripts/` (3 files), `tests/` (2 files), `web/` (93 files)
+- Repository signal fingerprint: `c6027416738703bee81e4eacef82160510304e53713c6a8361ba131a0b81e18f`
+- Significant implementation surfaces: `.github/` (3 files), `README.md/` (1 files), `cmd/` (5 files), `desktop/` (1 files), `go.mod/` (1 files), `go.sum/` (1 files), `internal/` (309 files), `scripts/` (3 files), `tests/` (2 files), `web/` (94 files)
 - Refreshed from the current codebase by `decapod rpc --op specs.refresh`
 <!-- decapod:codebase-attestation:end -->

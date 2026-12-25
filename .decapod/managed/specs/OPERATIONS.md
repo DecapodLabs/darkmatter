@@ -1,5 +1,11 @@
 # Operations
 
+## Local Projection Cache & Background Pre-Warmer Operations
+
+- **Storage & eviction hygiene:** In local interactive server mode (default `darkmatter` without `--read-only`, `--fixture`, `--snapshot`, `-export-projection`, or `--remote-view-config`), Darkmatter stores gzip-compressed, content-addressed projection caches under `<repo>/.decapod/data/darkmatter-cache/` for repositories with an existing writable `.decapod/data/` directory (already ignored by `.gitignore`) and falls back to `<os.UserCacheDir()>/darkmatter/projections/<repo-hash>/` for non-Decapod repositories. Entries are written atomically via temp file + rename (`0600`), bounded to `128` entries and `64 MiB` per repository cache directory via oldest-mtime LRU eviction, and invalidated automatically on commit SHA, tree SHA, schema version, extractor version, or `decapod.db` / `governance.json` / `.git/HEAD` changes. Deleting `darkmatter-cache/` at any time is safe and only causes a cold recompute on the next read.
+- **Strict read-only isolation:** Launching with `--read-only`, `-export-projection`, `--fixture`, `--snapshot`, or `--remote-view-config` disables both disk projection caching and the startup pre-warmer, guaranteeing zero writes inside repository trees or user cache directories.
+- **Startup pre-warmer lifecycle:** In interactive mode, `StartProjectionPrewarmer` runs a single low-priority goroutine (concurrency `1`, `150 ms` startup delay, `25 ms` inter-repo yield, max `32` repos) to warm structural projections (`mesh`, `history`, `overlay`, `metrics`) on disk and terminates deterministically via context cancellation during server shutdown.
+
 ## Autonomous Dependency Cascade Receiver & Release Emitter Operations (Phase 2)
 
 - **Tier 3 cascade receiver (`.github/workflows/cascade-upgrade.yml`, `scripts/cascade-upgrade-deps.py`):** Triggered automatically by `repository_dispatch` (`upstream-release-published`) from `DecapodLabs/homebrew-tap` or manually via `workflow_dispatch` (`dry_run`, `target_version`) under concurrency group `cascade-upgrade-deps` (`cancel-in-progress: false`). Operators run `python3 scripts/cascade-upgrade-deps.py --dry-run --json` locally at any time to inspect live upstream convergence across `DecapodLabs/{decapod,pincher,amnion,memoria}`, annotated-tag commit SHAs, `crates.io` status, and Pincher's embedded `decapod_kernel`. Exit code `2` (`waiting_on_diamond`) and exit code `3` (`waiting_on_upstream`) surface clear GitHub Step Summaries without triggering false-red CI alarms; exit code `4` (`downgrade_refused`) fails loudly without editing files. When all four upstream releases converge and satisfy the diamond invariant, the workflow applies deterministic updates to `scripts/build-release.sh` and bounded runtime pins in `.decapod/managed/specs/INTERFACES.md`, verifies `bash scripts/check-runtime-freshness.sh --check-upstream-latest`, `python3 -m unittest discover -s scripts -p 'test_*.py' -v`, `go test -p=1 -count=1 ./...`, and `node --test web/darkmatter-ui.test.mjs`, and opens or updates a single idempotent PR on `cascade/deps-upgrade` with auto-merge requested when repository settings permit.
@@ -72,8 +78,8 @@ When a comparison looks stale, check the selected repository, commit and tree be
 
 ## Codebase Attestation
 
-- Repository signal fingerprint: `2ad68f619ece4a601a9f48599c0726a9106e045b78fc5678ae0ed9135299728b`
-- Significant implementation surfaces: `.github/` (3 files), `README.md/` (1 files), `cmd/` (5 files), `desktop/` (1 files), `go.mod/` (1 files), `go.sum/` (1 files), `internal/` (304 files), `scripts/` (3 files), `tests/` (2 files), `web/` (93 files)
+- Repository signal fingerprint: `c6027416738703bee81e4eacef82160510304e53713c6a8361ba131a0b81e18f`
+- Significant implementation surfaces: `.github/` (3 files), `README.md/` (1 files), `cmd/` (5 files), `desktop/` (1 files), `go.mod/` (1 files), `go.sum/` (1 files), `internal/` (309 files), `scripts/` (3 files), `tests/` (2 files), `web/` (94 files)
 - Refreshed from the current codebase by `decapod rpc --op specs.refresh`
 <!-- decapod:codebase-attestation:end -->
 

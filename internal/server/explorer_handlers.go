@@ -2,7 +2,6 @@ package server
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"net/http"
 	"strings"
@@ -72,12 +71,12 @@ func parseExplorerQuery(r *http.Request) (parsedExplorerQuery, int, string, stri
 
 func writeExplorerJSON(w http.ResponseWriter, r *http.Request, status int, payload any) {
 	w.Header().Set("Cache-Control", "no-store")
-	w.Header().Set("Content-Type", "application/json; charset=utf-8")
-	w.WriteHeader(status)
 	if r.Method == http.MethodHead {
+		w.Header().Set("Content-Type", "application/json; charset=utf-8")
+		w.WriteHeader(status)
 		return
 	}
-	_ = json.NewEncoder(w).Encode(payload)
+	writeJSONForRequest(w, r, status, payload)
 }
 
 func writeExplorerError(w http.ResponseWriter, r *http.Request, err error) {

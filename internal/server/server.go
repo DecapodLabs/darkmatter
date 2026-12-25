@@ -535,6 +535,7 @@ type Options struct {
 	WorkstationJournal          *workstation.JournalStore
 	WorkloadReconciler          *workstation.WorkloadReconciler
 	FrictionLog                 *workstation.FrictionLog
+	EnableDiskCache             bool
 	ShutdownCh                  <-chan struct{}
 }
 
@@ -607,7 +608,7 @@ func NewHandler(opts Options) http.Handler {
 			verifyAmnionToken = v.VerifySessionToken
 		}
 	}
-	sceneCache := newSceneObservationCache(maxSceneCacheEntries)
+	sceneCache := newSceneObservationCache(maxSceneCacheEntries, opts.EnableDiskCache)
 	govTrajCache := newGovTrajectoryObservationCache(maxGovTrajectoryCacheEntries)
 	sseGate := newSSELimiter(opts.MaxSSEStreams)
 	wsRuntime := newWorkstationRuntime(opts)

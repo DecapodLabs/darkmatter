@@ -7510,58 +7510,31 @@ export class WorkspaceStore {
     return this.savedInvestigations;
   }
 
-  async _assembleCorpus(key, anchor = null) {
-    const call = (name, args) => {
-      const fn = this._adapterMethod(name);
-      if (!fn) return Promise.resolve(null);
-      return Promise.resolve()
-        .then(() => fn(args))
-        .catch(() => null);
-    };
-    const repoId = key;
-    const pinnedHead = anchor?.revision || '';
-    const rev = pinnedHead || 'HEAD';
-    const [
-      history,
-      mesh,
-      overlay,
-      metrics,
-      epochs,
-      health,
-      govScene,
-      liveActivity,
-      wsExplorer,
-      reentryDelta,
-      sdlcStatus,
-      sdlcObservation,
-      infraCbom,
-      secretsStatus,
-      sdlcConnectors,
-      deliveryPolicy,
-      deliveryAdapters,
-      deliveryReceipts,
-      discoveryIllum,
-    ] = await Promise.all([
-      call('fetchCodebaseHistory', { repoId, limit: 48, pinnedHead }),
-      call('fetchCodebaseMesh', { repoId, rev, pinnedHead }),
-      call('fetchCodebaseOverlay', { repoId, rev, pinnedHead }),
-      call('fetchCodebaseMetrics', { repoId, rev, pinnedHead }),
-      call('fetchEpochIndex', { repoId, pinnedHead }),
-      call('fetchHealth', {}),
-      call('fetchGovernanceScene', { repoId, pinnedHead, tree: anchor?.tree, generation: this._loadSequence }),
-      call('fetchLiveActivity', { repoId, limit: 32 }),
-      call('fetchWorkspaceExplorer', { repoId }),
-      call('fetchSupervisoryReentry', { repoId }),
-      call('fetchSDLCStatus', { repoId }),
-      call('fetchSDLCObservation', { repoId }),
-      call('fetchInfraCBOM', { repoId }),
-      call('fetchSecretsStatus', {}),
-      call('fetchSDLCConnectors', { repoId }),
-      call('fetchDeliveryPolicy', { repoId }),
-      call('fetchDeliveryAdapters', {}),
-      call('fetchDeliveryReceipts', { repoId }),
-      call('fetchDiscoveryIllumination', { repoId }),
-    ]);
+  _buildRawCorpus(key, anchor, parts) {
+    const {
+      rev,
+      history = null,
+      mesh = null,
+      overlay = null,
+      metrics = null,
+      epochs = null,
+      health = null,
+      govScene = null,
+      liveActivity = null,
+      wsExplorer = null,
+      reentryDelta = null,
+      sdlcStatus = null,
+      sdlcObservation = null,
+      infraCbom = null,
+      secretsStatus = null,
+      sdlcConnectors = null,
+      deliveryPolicy = null,
+      deliveryAdapters = null,
+      deliveryReceipts = null,
+      discoveryIllum = null,
+      epochsPending = false,
+    } = parts || {};
+
     if (!mesh || !Array.isArray(mesh.components)) {
       throw new Error(`Host adapter returned no architecture mesh for ${key}`);
     }
@@ -7571,16 +7544,16 @@ export class WorkspaceStore {
     }
     const estateEntry = this.estate.find((e) => e.repo_key === key) || null;
     const headSha = String(mesh?.revision?.sha || epochs?.head_sha || mesh?.head_sha || '');
-    const aligned = (record,sha) => record &&
+    const aligned = (record, sha) => record &&
       (!record.repository || record.repository === mesh.repository) &&
       (!record.repo_scope || record.repo_scope === mesh.repo_scope) &&
       (!record.revision?.tree_sha || record.revision.tree_sha === mesh.revision?.tree_sha) &&
       (sha ? sha === headSha : !anchor);
-    const selectedOverlay = aligned(overlay,overlay?.revision_sha || overlay?.revision?.sha)
+    const selectedOverlay = aligned(overlay, overlay?.revision_sha || overlay?.revision?.sha)
       ? overlay : { status: 'unavailable', bindings: [] };
     const epochCoverage = workspaceEpochCoverage(epochs, this._isSourceFree());
     const unavailableEpochs = !['partial', 'observed'].includes(epochCoverage.status);
-    const count = value => !unavailableEpochs && Number.isSafeInteger(value) && value >= 0 ? value : null;
+    const count = (value) => !unavailableEpochs && Number.isSafeInteger(value) && value >= 0 ? value : null;
     const ratio = epochs?.coverage_ratio;
     const epochList = !unavailableEpochs && Array.isArray(epochs?.epochs) ? epochs.epochs : [];
     const contributions = Array.isArray(epochs?.contributions) ? epochs.contributions : [];
@@ -7607,6 +7580,7 @@ export class WorkspaceStore {
       head_short: headSha ? headSha.slice(0, 8) : String(mesh?.revision?.short_sha || 'HEAD').slice(0, 8),
       extracted_at: new Date().toISOString(),
       anchor: governanceAnchor,
+      history: history || null,
       mesh,
       overlay: selectedOverlay,
       source_free: epochCoverage.source_free,
@@ -7625,7 +7599,7 @@ export class WorkspaceStore {
       delivery_adapters: deliveryAdapters || null,
       delivery_receipts: deliveryReceipts || null,
       discovery_illumination: discoveryIllum || null,
-      metrics: aligned(metrics,metrics?.revision?.sha || metrics?.revision_sha) ? metrics : {},
+      metrics: aligned(metrics, metrics?.revision?.sha || metrics?.revision_sha) ? metrics : {},
       contributions,
       history_epochs: {
         epoch_count: epochList.length,
@@ -7636,6 +7610,7 @@ export class WorkspaceStore {
         coverage: epochCoverage,
         epochs: epochList,
         retained_observations: !unavailableEpochs && Array.isArray(epochs?.retained_observations) ? epochs.retained_observations : [],
+        hydrating: Boolean(epochsPending),
       },
       file_details: epochs?.file_details && typeof epochs.file_details === 'object' ? epochs.file_details : {},
       verification_status: {
@@ -7668,9 +7643,316 @@ export class WorkspaceStore {
           ? 'Hosted history contains only the authorized published structural projections.'
           : epochList.length > 0
             ? 'Git history from the earliest anchor through HEAD is partitioned into bounded progressive epochs resolved on demand. Custody and governance time require separate evidence.'
-            : 'Full history is unavailable in this observation.',
+            : epochsPending
+              ? 'Loading bounded commit epoch index in the background.'
+              : 'Full history is unavailable in this observation.',
       },
     };
+  }
+
+  _safeAdapterCall(name, args) {
+    const fn = this._adapterMethod(name);
+    if (!fn) return Promise.resolve(null);
+    return Promise.resolve()
+      .then(() => fn(args))
+      .catch(() => null);
+  }
+
+  async _assembleCoreCorpus(key, anchor = null, { includeEpochs = false, signal = undefined } = {}) {
+    const repoId = key;
+    const pinnedHead = anchor?.revision || '';
+    const rev = pinnedHead || 'HEAD';
+    const [
+      history,
+      mesh,
+      overlay,
+      metrics,
+      health,
+      epochs,
+    ] = await Promise.all([
+      this._safeAdapterCall('fetchCodebaseHistory', { repoId, limit: 48, pinnedHead, ...(signal ? { signal } : {}) }),
+      this._safeAdapterCall('fetchCodebaseMesh', { repoId, rev, pinnedHead, ...(signal ? { signal } : {}) }),
+      this._safeAdapterCall('fetchCodebaseOverlay', { repoId, rev, pinnedHead, ...(signal ? { signal } : {}) }),
+      this._safeAdapterCall('fetchCodebaseMetrics', { repoId, rev, pinnedHead, ...(signal ? { signal } : {}) }),
+      this._safeAdapterCall('fetchHealth', signal ? { signal } : {}),
+      includeEpochs
+        ? this._safeAdapterCall('fetchEpochIndex', { repoId, pinnedHead, ...(signal ? { signal } : {}) })
+        : Promise.resolve(null),
+    ]);
+    const parts = {
+      rev,
+      history,
+      mesh,
+      overlay,
+      metrics,
+      epochs,
+      health,
+      epochsPending: !includeEpochs && Boolean(this._adapterMethod('fetchEpochIndex')),
+    };
+    return {
+      raw: this._buildRawCorpus(key, anchor, parts),
+      parts,
+    };
+  }
+
+  _applySecondaryHydration(key, anchor, load, state, patch, groupName) {
+    if (load !== this._loadSequence || !this.model || !this.model.raw) return false;
+    Object.assign(state.parts, patch);
+    if (patch.epochs !== undefined) {
+      state.parts.epochsPending = false;
+    }
+    const nextRaw = this._buildRawCorpus(key, anchor, state.parts);
+    const m = this.model;
+    m.raw = nextRaw;
+
+    if (patch.epochs !== undefined) {
+      const historyEpochs = nextRaw.history_epochs || {
+        epoch_count: 0,
+        total_governed_commits_exact: null,
+        total_indexed_commits: null,
+        coverage_ratio: null,
+        epochs: [],
+      };
+      const epochCoverage = workspaceEpochCoverage(nextRaw.history_epochs, nextRaw.source_free === true);
+      const sourceFree = epochCoverage.source_free;
+      const epochs = Array.isArray(historyEpochs.epochs) ? historyEpochs.epochs : [];
+      const contributions = Array.isArray(nextRaw.contributions) ? nextRaw.contributions : [];
+      const fileDetails = nextRaw.file_details || {};
+
+      const churnByShort = new Map();
+      for (const u of contributions) {
+        for (const rawCid of u.component_ids || []) {
+          const sid = stripCanonicalPrefix(rawCid);
+          const ex = churnByShort.get(sid) || {
+            count: 0,
+            checkpoints: 0,
+            unlinked: 0,
+            additions: 0,
+            deletions: 0,
+            lastRev: null,
+            lastClock: null,
+            contributionIds: [],
+          };
+          ex.count++;
+          if (u.checkpoint_count > 0) ex.checkpoints += u.checkpoint_count;
+          else ex.unlinked++;
+          ex.additions = sumActivity(ex.additions, u.additions);
+          ex.deletions = sumActivity(ex.deletions, u.deletions);
+          ex.lastRev = u.source_short || u.source_rev;
+          ex.lastClock = u.source_clock;
+          ex.contributionIds.push(u.id);
+          churnByShort.set(sid, ex);
+        }
+      }
+      for (const comp of m.components) {
+        const churn = churnByShort.get(comp.shortId) || null;
+        comp.churnCount = churn?.count ?? 0;
+        comp.churnCheckpoints = churn?.checkpoints ?? 0;
+        comp.churnAdditions = churn?.additions ?? null;
+        comp.churnDeletions = churn?.deletions ?? null;
+        comp.lastTouchedRev = churn?.lastRev ?? null;
+        comp.lastTouchedClock = churn?.lastClock ?? null;
+        if (Object.keys(fileDetails).length > 0) {
+          const topSymbols = [];
+          for (const fp of comp.files || []) {
+            const fd = fileDetails[fp];
+            if (fd && Array.isArray(fd.symbols)) {
+              for (const sym of fd.symbols.slice(0, 4)) {
+                if (topSymbols.length < 12) topSymbols.push({ ...sym, file: fp });
+              }
+            }
+          }
+          comp.topSymbols = topSymbols;
+        }
+      }
+
+      m.sourceFree = sourceFree;
+      m.anchor = sourceFree ? null : nextRaw.anchor || null;
+      m.contributions = contributions;
+      m.historyEpochs = { ...historyEpochs, coverage: epochCoverage };
+      m.epochs = epochs;
+      m.fileDetails = fileDetails;
+      m.coverage = nextRaw.coverage || {};
+      if (m.scalarRanges) {
+        m.scalarRanges.observed_churn = {
+          min: 0,
+          max: Math.max(1, ...m.components.map((c) => c.churnCount || 0)),
+        };
+      }
+      if (epochs.length > 0) {
+        const latestEpoch = epochs[epochs.length - 1];
+        const latestMs = Date.parse(latestEpoch?.timestamp || '');
+        const isFresh = Number.isFinite(latestMs) && (Date.now() - latestMs) <= 24 * 60 * 60 * 1000;
+        this.recordViewUpdate('spacetime', `${epochs.length} commit strata synced through ${m.headShort || 'HEAD'}`, {
+          kind: isFresh ? 'live' : 'sync',
+          beacon: isFresh,
+          silent: true,
+        });
+      }
+    }
+
+    const remoteReadOnly = Boolean(
+      nextRaw.remote_read_only ||
+      nextRaw.health?.remote_view_enabled ||
+      nextRaw.discovery_illumination?.remote_view_read_only,
+    );
+    const governanceTruth = normalizeGovernanceTruth(nextRaw, m.headSha, m.compById);
+    const sdlc = normalizeSDLCObservation(nextRaw, m.headSha, m.epochs, m.compById, governanceTruth);
+    const discovery = normalizeDiscoveryIllumination(nextRaw, m.components, governanceTruth, sdlc, remoteReadOnly);
+    m.remoteReadOnly = remoteReadOnly;
+    m.governanceTruth = governanceTruth;
+    m.sdlc = sdlc;
+    m.discovery = discovery;
+    m.tasks = governanceTruth.tasks;
+
+    this._registerBaseWorkspacePrimitives();
+
+    const taskCount = (m.tasks || []).length;
+    const contribCount = (m.contributions || []).length;
+    if (taskCount > 0 || contribCount > 0) {
+      this.recordViewUpdate('custody', `${contribCount} contributions · ${taskCount} linked task${taskCount === 1 ? '' : 's'} observed`, {
+        kind: 'sync',
+        beacon: taskCount > 0,
+        silent: true,
+      });
+    }
+
+    this._emit('repo_hydrated', { repoKey: key, headShort: m.headShort, group: groupName });
+    return true;
+  }
+
+  _startSecondaryHydration(key, anchor, load, coreState, { includeEpochs = true, signal = undefined } = {}) {
+    const repoId = key;
+    const pinnedHead = anchor?.revision || '';
+    const sig = signal ? { signal } : {};
+    const state = { parts: { ...coreState.parts } };
+
+    // Group 2A: Governance scene, epochs, live activity, explorer, reentry, Day-0 discovery.
+    const group2A = Promise.all([
+      includeEpochs
+        ? this._safeAdapterCall('fetchEpochIndex', { repoId, pinnedHead, ...sig })
+        : Promise.resolve(undefined),
+      this._safeAdapterCall('fetchGovernanceScene', { repoId, pinnedHead, tree: anchor?.tree, generation: load, ...sig }),
+      this._safeAdapterCall('fetchLiveActivity', { repoId, limit: 32, ...sig }),
+      this._safeAdapterCall('fetchWorkspaceExplorer', { repoId, ...sig }),
+      this._safeAdapterCall('fetchSupervisoryReentry', { repoId, ...sig }),
+      this._safeAdapterCall('fetchDiscoveryIllumination', { repoId, ...sig }),
+    ]).then(([epochs, govScene, liveActivity, wsExplorer, reentryDelta, discoveryIllum]) => {
+      if (load !== this._loadSequence || signal?.aborted) return;
+      const patch = {
+        govScene,
+        liveActivity,
+        wsExplorer,
+        reentryDelta,
+        discoveryIllum,
+      };
+      if (includeEpochs) patch.epochs = epochs;
+      this._applySecondaryHydration(key, anchor, load, state, patch, 'governance');
+    });
+
+    // Group 2B: SDLC status/observation, CBOM, VaultBridge secrets, connectors, delivery plane.
+    const group2B = Promise.all([
+      this._safeAdapterCall('fetchSDLCStatus', { repoId, ...sig }),
+      this._safeAdapterCall('fetchSDLCObservation', { repoId, ...sig }),
+      this._safeAdapterCall('fetchInfraCBOM', { repoId, ...sig }),
+      this._safeAdapterCall('fetchSecretsStatus', { ...sig }),
+      this._safeAdapterCall('fetchSDLCConnectors', { repoId, ...sig }),
+      this._safeAdapterCall('fetchDeliveryPolicy', { repoId, ...sig }),
+      this._safeAdapterCall('fetchDeliveryAdapters', { ...sig }),
+      this._safeAdapterCall('fetchDeliveryReceipts', { repoId, ...sig }),
+    ]).then(([
+      sdlcStatus,
+      sdlcObservation,
+      infraCbom,
+      secretsStatus,
+      sdlcConnectors,
+      deliveryPolicy,
+      deliveryAdapters,
+      deliveryReceipts,
+    ]) => {
+      if (load !== this._loadSequence || signal?.aborted) return;
+      this._applySecondaryHydration(key, anchor, load, state, {
+        sdlcStatus,
+        sdlcObservation,
+        infraCbom,
+        secretsStatus,
+        sdlcConnectors,
+        deliveryPolicy,
+        deliveryAdapters,
+        deliveryReceipts,
+      }, 'sdlc');
+    });
+
+    return Promise.all([group2A, group2B]).then(() => undefined);
+  }
+
+  async _assembleCorpus(key, anchor = null) {
+    const repoId = key;
+    const pinnedHead = anchor?.revision || '';
+    const rev = pinnedHead || 'HEAD';
+    const [
+      history,
+      mesh,
+      overlay,
+      metrics,
+      epochs,
+      health,
+      govScene,
+      liveActivity,
+      wsExplorer,
+      reentryDelta,
+      sdlcStatus,
+      sdlcObservation,
+      infraCbom,
+      secretsStatus,
+      sdlcConnectors,
+      deliveryPolicy,
+      deliveryAdapters,
+      deliveryReceipts,
+      discoveryIllum,
+    ] = await Promise.all([
+      this._safeAdapterCall('fetchCodebaseHistory', { repoId, limit: 48, pinnedHead }),
+      this._safeAdapterCall('fetchCodebaseMesh', { repoId, rev, pinnedHead }),
+      this._safeAdapterCall('fetchCodebaseOverlay', { repoId, rev, pinnedHead }),
+      this._safeAdapterCall('fetchCodebaseMetrics', { repoId, rev, pinnedHead }),
+      this._safeAdapterCall('fetchEpochIndex', { repoId, pinnedHead }),
+      this._safeAdapterCall('fetchHealth', {}),
+      this._safeAdapterCall('fetchGovernanceScene', { repoId, pinnedHead, tree: anchor?.tree, generation: this._loadSequence }),
+      this._safeAdapterCall('fetchLiveActivity', { repoId, limit: 32 }),
+      this._safeAdapterCall('fetchWorkspaceExplorer', { repoId }),
+      this._safeAdapterCall('fetchSupervisoryReentry', { repoId }),
+      this._safeAdapterCall('fetchSDLCStatus', { repoId }),
+      this._safeAdapterCall('fetchSDLCObservation', { repoId }),
+      this._safeAdapterCall('fetchInfraCBOM', { repoId }),
+      this._safeAdapterCall('fetchSecretsStatus', {}),
+      this._safeAdapterCall('fetchSDLCConnectors', { repoId }),
+      this._safeAdapterCall('fetchDeliveryPolicy', { repoId }),
+      this._safeAdapterCall('fetchDeliveryAdapters', {}),
+      this._safeAdapterCall('fetchDeliveryReceipts', { repoId }),
+      this._safeAdapterCall('fetchDiscoveryIllumination', { repoId }),
+    ]);
+    return this._buildRawCorpus(key, anchor, {
+      rev,
+      history,
+      mesh,
+      overlay,
+      metrics,
+      epochs,
+      health,
+      govScene,
+      liveActivity,
+      wsExplorer,
+      reentryDelta,
+      sdlcStatus,
+      sdlcObservation,
+      infraCbom,
+      secretsStatus,
+      sdlcConnectors,
+      deliveryPolicy,
+      deliveryAdapters,
+      deliveryReceipts,
+      discoveryIllum,
+    });
   }
 
   _registerBaseWorkspacePrimitives() {
@@ -7762,6 +8044,11 @@ export class WorkspaceStore {
       ? this.model : null;
     const load = (this._loadSequence || 0) + 1;
     for (const pane of this.panes) this._epochRequests.get(pane)?.abort();
+    if (this._secondaryAbortController) {
+      try { this._secondaryAbortController.abort(); } catch {}
+      this._secondaryAbortController = null;
+    }
+    this._secondaryHydrationPromise = null;
     this._loadSequence = load;
     this._sourceScopeSeq = (this._sourceScopeSeq || 0) + 1;
     this.loading = true;
@@ -7770,9 +8057,34 @@ export class WorkspaceStore {
     this._emit('repo_loading', { repoKey: key });
 
     try {
-      const model = normalizeCorpus(await this._assembleCorpus(key, anchor));
+      const hasCustomAssemble = this._assembleCorpus !== WorkspaceStore.prototype._assembleCorpus;
+      const savedHasEpoch = Boolean(
+        restoreState && [...(restoreState.panes || []), ...(restoreState.slices || [])].some((item) => Boolean(item?.epochId)),
+      );
+      const prevHasEpoch = Boolean(
+        previous && [...(this.panes || []), ...(this.slices || [])].some((item) => Boolean(item?.epochId)),
+      );
+      const needsPhase1Epochs = Boolean(anchor || savedHasEpoch || prevHasEpoch);
+      const secondaryAbort = typeof AbortController === 'function' ? new AbortController() : null;
+      this._secondaryAbortController = secondaryAbort;
+
+      let coreState = null;
+      let rawCorpus;
+      if (hasCustomAssemble) {
+        rawCorpus = await this._assembleCorpus(key, anchor);
+      } else {
+        coreState = await this._assembleCoreCorpus(key, anchor, {
+          includeEpochs: needsPhase1Epochs,
+          signal: secondaryAbort?.signal,
+        });
+        rawCorpus = coreState.raw;
+      }
+      const model = normalizeCorpus(rawCorpus);
+      const prevOrgId = previous?.raw?.governance_scene?.source?.organization_id;
+      const nextOrgId = model?.raw?.governance_scene?.source?.organization_id;
+      const orgMatches = prevOrgId === nextOrgId || (!hasCustomAssemble && nextOrgId === undefined);
       if (previous && previous === this.model && FULL_SHA.test(previous.headSha) &&
-          previous.raw.governance_scene?.source?.organization_id === model.raw.governance_scene?.source?.organization_id &&
+          orgMatches &&
           ['repoKey', 'repoId', 'repository', 'repoScope', 'headSha', 'treeSha', 'sourceFree'].every(k => previous[k] === model[k])) {
         restoreState = {
           activePaneId: this.activePaneId,
@@ -7967,6 +8279,23 @@ export class WorkspaceStore {
         });
       }
       this._emit('repo_loaded', { repoKey: key, headShort: model.headShort });
+
+      if (coreState) {
+        const hydrationPromise = this._startSecondaryHydration(key, anchor, load, coreState, {
+          includeEpochs: !needsPhase1Epochs,
+          signal: secondaryAbort?.signal,
+        });
+        this._secondaryHydrationPromise = hydrationPromise;
+        let timer = null;
+        await Promise.race([
+          hydrationPromise,
+          new Promise((resolve) => {
+            timer = setTimeout(resolve, 0);
+          }),
+        ]).finally(() => {
+          if (timer !== null) clearTimeout(timer);
+        });
+      }
 
       const selected = restoreState?.selectedSubject;
       if (selected) {

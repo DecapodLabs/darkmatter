@@ -2,8 +2,10 @@ package server
 
 import (
 	"bytes"
+	"compress/gzip"
 	"crypto/sha256"
 	"encoding/hex"
+	"encoding/json"
 	"fmt"
 	"net/http"
 	"net/url"
@@ -12,15 +14,18 @@ import (
 	"sync"
 
 	"github.com/DecapodLabs/darkmatter/internal/localgit"
+	"github.com/DecapodLabs/darkmatter/internal/manifold"
 	"github.com/DecapodLabs/darkmatter/internal/scene"
 )
 
 const (
-	defaultMaxSSEStreams          = 64
-	maxSSECursorBytes             = 128
-	maxSceneCacheEntries          = 16
-	maxGovTrajectoryCacheEntries  = 32
-	maxSubprocessOutputBytes      = 2 * 1024 * 1024
+	defaultMaxSSEStreams         = 64
+	maxSSECursorBytes            = 128
+	maxSceneCacheEntries         = 16
+	maxGovTrajectoryCacheEntries = 32
+	maxSubprocessOutputBytes     = 2 * 1024 * 1024
+	sceneWirePayloadVersion      = "scene_wire.v3"
+	gzipMinResponseBytes         = 2048
 )
 
 func hasUnsafeRequestPath(r *http.Request) bool {
@@ -121,20 +126,40 @@ func (l *sseLimiter) release() {
 	}
 }
 
-type sceneObservationCache struct {
-	mu      sync.RWMutex
-	maxSize int
-	order   []string
-	entries map[string]scene.Scene
+type sceneReadResult struct {
+	repoRoot string
+	scene    scene.Scene
+	status   int
+	errCode  string
+	errMsg   string
 }
 
-func newSceneObservationCache(maxSize int) *sceneObservationCache {
+type sceneWireBytes struct {
+	rawJSON []byte
+	gzJSON  []byte
+}
+
+type sceneObservationCache struct {
+	mu        sync.RWMutex
+	maxSize   int
+	diskCache bool
+	order     []string
+	entries   map[string]scene.Scene
+	wireOrder []string
+	wireCache map[string]sceneWireBytes
+	readSF    manifold.SingleflightGroup[sceneReadResult]
+	wireSF    manifold.SingleflightGroup[sceneWireBytes]
+}
+
+func newSceneObservationCache(maxSize int, enableDiskCache bool) *sceneObservationCache {
 	if maxSize <= 0 {
 		maxSize = maxSceneCacheEntries
 	}
 	return &sceneObservationCache{
-		maxSize: maxSize,
-		entries: make(map[string]scene.Scene, maxSize),
+		maxSize:   maxSize,
+		diskCache: enableDiskCache,
+		entries:   make(map[string]scene.Scene, maxSize),
+		wireCache: make(map[string]sceneWireBytes, maxSize),
 	}
 }
 
@@ -165,11 +190,110 @@ func (c *sceneObservationCache) put(key string, sc scene.Scene) {
 	c.entries[key] = sc
 }
 
+func (c *sceneObservationCache) getWire(key string) (sceneWireBytes, bool) {
+	if c == nil || key == "" {
+		return sceneWireBytes{}, false
+	}
+	c.mu.RLock()
+	w, ok := c.wireCache[key]
+	c.mu.RUnlock()
+	return w, ok
+}
+
+func (c *sceneObservationCache) putWire(key string, w sceneWireBytes) {
+	if c == nil || key == "" || len(w.rawJSON) == 0 {
+		return
+	}
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if _, exists := c.wireCache[key]; !exists {
+		if len(c.wireOrder) >= c.maxSize {
+			oldest := c.wireOrder[0]
+			c.wireOrder = c.wireOrder[1:]
+			delete(c.wireCache, oldest)
+		}
+		c.wireOrder = append(c.wireOrder, key)
+	}
+	c.wireCache[key] = w
+}
+
+func (c *sceneObservationCache) diskEnabled() bool {
+	return c != nil && c.diskCache && manifold.DiskCacheEnabled()
+}
+
 func isCacheableScene(sc scene.Scene) bool {
 	if sc.SchemaVersion != scene.SceneSchemaVersion {
 		return false
 	}
-	return sc.Source.Coverage == scene.CoverageObserved
+	return sc.Source.Coverage == scene.CoverageObserved || sc.Source.Coverage == scene.CoverageTruncated
+}
+
+var gzipWriterPool = sync.Pool{
+	New: func() any {
+		w, _ := gzip.NewWriterLevel(nil, gzip.BestSpeed)
+		return w
+	},
+}
+
+func acceptsGzip(r *http.Request) bool {
+	if r == nil || r.Method == http.MethodHead {
+		return false
+	}
+	ae := strings.ToLower(r.Header.Get("Accept-Encoding"))
+	return strings.Contains(ae, "gzip")
+}
+
+func compressGzipBytes(raw []byte) []byte {
+	if len(raw) < gzipMinResponseBytes {
+		return nil
+	}
+	var buf bytes.Buffer
+	gw := gzipWriterPool.Get().(*gzip.Writer)
+	gw.Reset(&buf)
+	_, err1 := gw.Write(raw)
+	err2 := gw.Close()
+	gw.Reset(nil)
+	gzipWriterPool.Put(gw)
+	if err1 != nil || err2 != nil {
+		return nil
+	}
+	return buf.Bytes()
+}
+
+func writePreEncodedJSON(w http.ResponseWriter, r *http.Request, status int, rawJSON, gzJSON []byte) {
+	w.Header().Set("Content-Type", "application/json; charset=utf-8")
+	if r != nil && r.Method == http.MethodHead {
+		w.WriteHeader(status)
+		return
+	}
+	if acceptsGzip(r) && len(rawJSON) >= gzipMinResponseBytes {
+		if len(gzJSON) == 0 {
+			gzJSON = compressGzipBytes(rawJSON)
+		}
+		if len(gzJSON) > 0 && len(gzJSON) < len(rawJSON) {
+			w.Header().Set("Content-Encoding", "gzip")
+			w.Header().Add("Vary", "Accept-Encoding")
+			w.WriteHeader(status)
+			_, _ = w.Write(gzJSON)
+			return
+		}
+	}
+	w.WriteHeader(status)
+	_, _ = w.Write(rawJSON)
+}
+
+func writeJSONForRequest(w http.ResponseWriter, r *http.Request, status int, payload any) {
+	if !acceptsGzip(r) {
+		writeJSON(w, status, payload)
+		return
+	}
+	raw, err := json.Marshal(payload)
+	if err != nil {
+		writeJSON(w, status, payload)
+		return
+	}
+	raw = append(raw, '\n')
+	writePreEncodedJSON(w, r, status, raw, nil)
 }
 
 type govTrajectoryObservationCache struct {
@@ -249,7 +373,13 @@ func computeWorktreeSnapshotFingerprint(repoRoot string) string {
 	defer root.Close()
 
 	var b strings.Builder
-	for _, rel := range []string{".decapod/governance.json", ".git/HEAD", ".git/index"} {
+	for _, rel := range []string{
+		".decapod/governance.json",
+		".decapod/data/decapod.db",
+		".decapod/data/decapod.db-wal",
+		".git/HEAD",
+		".git/index",
+	} {
 		info, err := root.Lstat(rel)
 		if err != nil {
 			b.WriteString(rel)

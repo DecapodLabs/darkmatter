@@ -26,6 +26,9 @@ type Engine struct {
 	cache map[string]*windowCache
 	order []string
 
+	windowSF   SingleflightGroup[*windowCache]
+	manifoldSF SingleflightGroup[ManifoldResponse]
+
 	asmMu     sync.RWMutex
 	inspCache map[string]*repoInspection
 	inspOrder []string
@@ -133,13 +136,30 @@ func (e *Engine) loadWindow(ctx context.Context, repoRoot, cursor string, limit 
 	}
 	e.mu.RUnlock()
 
+	wc, sfErr, _ := e.windowSF.Do(cacheKey, func() (*windowCache, error) {
+		e.mu.RLock()
+		if hit, ok := e.cache[cacheKey]; ok {
+			e.mu.RUnlock()
+			return hit, nil
+		}
+		e.mu.RUnlock()
+		return e.buildWindowUncached(ctx, gr, defaultBranch, defaultRef, headSHA, startRef, limit, cacheKey)
+	})
+	if sfErr != nil {
+		return nil, gr, sfErr
+	}
+	return wc, gr, nil
+}
+
+func (e *Engine) buildWindowUncached(ctx context.Context, gr *gitRunner, defaultBranch, defaultRef, headSHA, startRef string, limit int, cacheKey string) (*windowCache, error) {
+
 	totalRevs := gr.countFirstParent(ctx, headSHA)
 	rawRevs, err := gr.readFirstParentHistory(ctx, startRef, limit)
 	if err != nil {
-		return nil, gr, err
+		return nil, err
 	}
 	if len(rawRevs) == 0 {
-		return nil, gr, errors.New("no accepted revisions found on default branch")
+		return nil, errors.New("no accepted revisions found on default branch")
 	}
 
 	govSpecs := make([]string, 0, len(rawRevs))
@@ -257,7 +277,7 @@ func (e *Engine) loadWindow(ctx context.Context, repoRoot, cursor string, limit 
 	newestSHA := rawRevs[len(rawRevs)-1].SHA
 	newestSnap, err := buildRevSnapshot(ctx, gr, newestSHA)
 	if err != nil {
-		return nil, gr, err
+		return nil, err
 	}
 	peakMass := map[string]float64{}
 	for cid, m := range newestSnap.CompMass {
@@ -341,7 +361,7 @@ func (e *Engine) loadWindow(ctx context.Context, repoRoot, cursor string, limit 
 	e.order = append(e.order, cacheKey)
 	e.mu.Unlock()
 
-	return wc, gr, nil
+	return wc, nil
 }
 
 func (wc *windowCache) getRevSnapshot(ctx context.Context, gr *gitRunner, sha string) (*revSnapshot, error) {
@@ -450,6 +470,51 @@ func (e *Engine) BuildManifold(ctx context.Context, opts ManifoldOptions) (Manif
 		return ManifoldResponse{}, errors.New("invalid isolate component parameter")
 	}
 
+	limit := clampLimit(opts.Limit)
+	gr := newGitRunner(opts.RepoRoot)
+	_, _, detectedHead, headErr := gr.detectDefaultBranch(ctx)
+
+	revKey := strings.TrimSpace(opts.Rev)
+	if revKey == "" || strings.EqualFold(revKey, "HEAD") {
+		revKey = "HEAD"
+	}
+	sfKey := fmt.Sprintf("%s|%s|%s|%s|%s|%d|%s",
+		gr.repoRoot, detectedHead, revKey, strings.TrimSpace(opts.CompareRev), strings.TrimSpace(opts.Cursor), limit, strings.TrimSpace(opts.IsolateComponent))
+	diskKey := ""
+	if headErr == nil && detectedHead != "" && strings.TrimSpace(opts.IsolateComponent) == "" {
+		diskKey = fmt.Sprintf("schema=%s|ext=%s|head=%s|rev=%s|cmp=%s|cur=%s|lim=%d",
+			ManifoldSchemaVersion, CodebaseExtractorVersion, detectedHead, revKey, strings.TrimSpace(opts.CompareRev), strings.TrimSpace(opts.Cursor), limit)
+		var diskResp ManifoldResponse
+		if GetDiskCacheJSON(opts.RepoRoot, "manifold", diskKey, &diskResp) && diskResp.SchemaVersion == ManifoldSchemaVersion {
+			diskResp.ComputeMs = math.Round(float64(time.Since(t0).Microseconds())/10.0) / 100.0
+			return diskResp, nil
+		}
+	}
+
+	resp, err, _ := e.manifoldSF.Do(sfKey, func() (ManifoldResponse, error) {
+		if diskKey != "" {
+			var diskResp ManifoldResponse
+			if GetDiskCacheJSON(opts.RepoRoot, "manifold", diskKey, &diskResp) && diskResp.SchemaVersion == ManifoldSchemaVersion {
+				return diskResp, nil
+			}
+		}
+		built, bErr := e.buildManifoldUncached(ctx, opts, t0)
+		if bErr != nil {
+			return ManifoldResponse{}, bErr
+		}
+		if diskKey != "" {
+			_ = PutDiskCacheJSON(opts.RepoRoot, "manifold", diskKey, built)
+		}
+		return built, nil
+	})
+	if err != nil {
+		return ManifoldResponse{}, err
+	}
+	resp.ComputeMs = math.Round(float64(time.Since(t0).Microseconds())/10.0) / 100.0
+	return resp, nil
+}
+
+func (e *Engine) buildManifoldUncached(ctx context.Context, opts ManifoldOptions, t0 time.Time) (ManifoldResponse, error) {
 	wc, gr, err := e.loadWindow(ctx, opts.RepoRoot, opts.Cursor, opts.Limit)
 	if err != nil {
 		return ManifoldResponse{}, err

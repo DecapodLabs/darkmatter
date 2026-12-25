@@ -79,7 +79,7 @@ func serveCodebaseEpochs(w http.ResponseWriter, r *http.Request, provider Snapsh
 		workspaceInspectErrorStatus(w, err, "workspace_epochs_error", "Unable to index accepted Git history for the selected repository.")
 		return
 	}
-	writeJSON(w, http.StatusOK, resp)
+	writeJSONForRequest(w, r, http.StatusOK, resp)
 }
 
 func serveCodebaseEpochDetail(w http.ResponseWriter, r *http.Request, provider SnapshotProvider) {
@@ -118,7 +118,7 @@ func serveCodebaseEpochDetail(w http.ResponseWriter, r *http.Request, provider S
 		writeJSONError(w, http.StatusNotFound, "epoch_not_found", "Requested epoch was not found.")
 		return
 	}
-	writeJSON(w, http.StatusOK, detail)
+	writeJSONForRequest(w, r, http.StatusOK, detail)
 }
 
 func serveCodebaseSource(w http.ResponseWriter, r *http.Request, provider SnapshotProvider) {
