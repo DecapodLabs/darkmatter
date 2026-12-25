@@ -1,5 +1,14 @@
 # Interfaces
 
+## Boot-to-Work Daily-Driver Qualification & Snake-Case Observation Contracts (#128, #130)
+
+- **Pincher observation JSON decoding (`internal/server/cross_harness_handlers.go`):** `CrossHarnessRawSession` and `CrossHarnessRawSpan` expose canonical `json:"snake_case,omitempty"` field tags and `UnmarshalJSON` methods accepting both canonical `snake_case` and legacy `PascalCase` JSON keys in `.decapod/data/pincher-observations.json`, ensuring `session_id`, `task_id`, `observed_revision`, `cost_basis`, `raw_conversation`, `hidden_reasoning`, `span_id`, `parent_span_id`, `duration_ms`, `input_tokens`, `cost_usd`, `proof_ref`, and `raw_prompt` are decoded and scrubbed deterministically.
+- **Standalone daily-driver qualification runner (`tests/engineering/daily-driver-qualify.mjs`, `DAILY_DRIVER_QUAL_SCHEMA = "darkmatter.daily_driver_qualification.v1"`):**
+  - Exports `DAILY_DRIVER_QUAL_SCHEMA`, `sampleProcessTree`, `isPgidAlive`, `isPidAlive`, `isPortClosed`, and `runDailyDriverQualification`.
+  - CLI flags: `--bin <path>` (optional exact installed or prebuilt binary; builds `./cmd/darkmatter` into a temp directory when omitted), `--target <label>`, `--mode quick|scale|device`, `--no-browser`, `--allow-dirty`, and `--out <path>`.
+  - Emits public-safe synthetic JSON (`synthetic_only: true`, host paths and secrets stripped via `validatePublicSyntheticReport`) containing `provenance` (component digests, `Darkmatter.app` codesign/plist, Swift security/update checks), `headless_cli`, `boot_and_drilldown`, `browser_interactive`, `cross_harness`, `pro_commercial_handoff` (`live_payment_triggered: false`), `continuity_and_cleanup` (`zero_leaked_child_processes`, `zero_orphan_sockets`), `offline_auth_recovery`, `human_daily_use_evaluation` (`automated_proof_only: true`, `founder_adoption_claimed: false`), and `unverified_or_blocked_items`.
+- **Canonical product docs (`docs/getting-started.md`, `docs/views-and-navigation.md`, `docs/cli-and-troubleshooting.md`):** Document bundled vs. separately resolved tools, headless CLI/TUI paths, Homebrew rollback, Cross-Harness keyboard shortcuts, known limits, offline/auth/restart recovery, and repeatable `#128` qualification commands with zero `.decapod/managed/specs` links.
+
 ## Persistent Projection Cache, Singleflight, Gzip Wire & Progressive Load Contracts
 
 - **Manifold disk cache & singleflight API (`internal/manifold/disk_cache.go`, `internal/manifold/singleflight.go`):**
@@ -317,8 +326,8 @@ Inspection frames in `web/morphogenesis/workspace_substrate.js` belong to a repo
 
 ## Codebase Attestation
 
-- Repository signal fingerprint: `f8c0adcb606f7ac3ea76e17292606d54d005ef37cd5f18accbc432e05914508d`
-- Significant implementation surfaces: `.github/` (3 files), `README.md/` (1 files), `cmd/` (5 files), `desktop/` (1 files), `go.mod/` (1 files), `go.sum/` (1 files), `internal/` (309 files), `scripts/` (3 files), `tests/` (2 files), `web/` (94 files)
+- Repository signal fingerprint: `ecad7b5fbf5efe2b7f0ed9fc1ae595ec4408ea99c429bda81db369782271b537`
+- Significant implementation surfaces: `.github/` (3 files), `README.md/` (1 files), `cmd/` (6 files), `desktop/` (1 files), `go.mod/` (1 files), `go.sum/` (1 files), `internal/` (309 files), `scripts/` (3 files), `tests/` (2 files), `web/` (94 files)
 - Refreshed from the current codebase by `decapod rpc --op specs.refresh`
 <!-- decapod:codebase-attestation:end -->
 

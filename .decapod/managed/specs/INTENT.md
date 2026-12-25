@@ -1,5 +1,15 @@
 # Intent
 
+## Boot-to-Work Daily-Driver Qualification & Cross-Harness Observation Parity (#128, #130, #112, #98)
+
+- **Repeatable boot-to-work daily-driver qualification (`tests/engineering/daily-driver-qualify.mjs`, `tests/engineering/daily-driver-qualify.test.mjs`, `cmd/darkmatter/daily_driver_qual_128_test.go`, `web/darkmatter-ui.test.mjs`):** Qualifies the complete end-to-end daily-driver lifecycle on Apple silicon macOS and CI against both the exact installed native Homebrew package and freshly built source candidates without modifying real repositories or triggering live payments:
+  - **Headless CLI / TUI zero-GUI path ("Install once; operate through any supported interface"):** Verifies `darkmatter query`, `darkmatter tui --once`, and `darkmatter --export-projection` operate offline with zero network calls, zero GUI launch, and byte-for-byte checkout invariance.
+  - **Clean boot, repo/task/revision & proof drill-down, keyboard palette/splits, real PTY & isolated browser:** Exercises loopback server startup timing, `:` command palette, horizontal splits, focus mode, strict terminal input arbitration, repo-scoped `creack/pty` + `@xterm/xterm`, isolated browser surface (`Cmd+Shift+B`), and `<= 2 Hz` idle RAF pacing.
+  - **Reconciled two-harness cross-harness inspection (`#130`):** Exercises opt-in host observation (`opt_in=false` vs `opt_in=true`) reconciling local Amnion SQLite sessions and snake_case Pincher observation JSON (`internal/server/cross_harness_handlers.go`), verifying `unknown` cost/duration/tokens never render as zero, redacted `dm-ref:v1:...` stable references, `ZeroSecretGate` secret omission, and strict separation of execution activity from Decapod verification authority.
+  - **Darkmatter Pro commercial handoff, offline/air-gap/revoked-scope recovery & bounded process-tree cleanup:** Verifies canonical `purchase_contract=darkmatter_pro&source=desktop` handoff URLs with zero live payment calls, fail-closed `--air-gap` (`403`), `--read-only` (`403`), and `--remote-view-config` expired/revoked/out-of-scope (`401`/`403`) denial and valid-token recovery, cross-restart continuity journal reconciliation (`live_reattachable` -> `interrupted` / `killed_after_reboot`, `implicit_rerun_blocked: true`, query secret stripping), and explicit `SIGTERM` shutdown proving zero leaked child PTY PGIDs and zero orphan sockets.
+- **Snake-case Pincher observation decoding fix (`internal/server/cross_harness_handlers.go`, `internal/server/cross_harness_handlers_test.go`):** Adds canonical `json:"snake_case,omitempty"` tags and backwards-compatible `UnmarshalJSON` methods on `CrossHarnessRawSession` and `CrossHarnessRawSpan` so real-world snake_case `.decapod/data/pincher-observations.json` files preserve `session_id`, `task_id`, `observed_revision`, `cost_basis`, `parent_span_id`, usage metrics, and redacted sensitive field counts without silently dropping multi-word keys.
+- **Truthful product documentation & explicit human-adoption separation (`docs/getting-started.md`, `docs/views-and-navigation.md`, `docs/cli-and-troubleshooting.md`, `docs/qualification/daily-driver-128.{md,json}`):** Documents bundled vs. separately resolved tools, headless CLI/TUI paths, Homebrew rollback/recovery, cross-harness keyboard shortcuts, known real limits, and repeatable qualification commands while keeping automated synthetic proof strictly separate from human daily-use evaluation (never claiming founder adoption from automated runs).
+
 ## Autonomous Dependency Tree Cascade Receiver, Diamond Gate & Release Emitter (Phase 2)
 
 - **Zero-trust Tier 3 dependency cascade receiver (`scripts/cascade-upgrade-deps.py`, `.github/workflows/cascade-upgrade.yml`):** Receives `repository_dispatch` (`upstream-release-published`) notifications from `DecapodLabs/homebrew-tap` (or manual `workflow_dispatch` invocations) without trusting the dispatch payload. Independently queries public GitHub Releases (`DecapodLabs/{decapod,pincher,amnion,memoria}`), dereferences annotated tags to exact 40-character commit SHAs, verifies `crates.io` publication parity (`decapod`, `pincher`, `amnion-ai`, `memoria-core`, `memoria-ai`) and required release asset completeness, and inspects `DecapodLabs/pincher`'s `Cargo.toml` at its latest stable release tag for `decapod_kernel`.
@@ -204,7 +214,7 @@ Transitions `web/darkmatter-ui.test.mjs` to admit the unified `Enable Darkmatter
 
 ## Codebase Contract Snapshot
 
-- Tracked significant codebase files: 420 across `.github/` (3), `README.md/` (1), `cmd/` (5), `desktop/` (1), `go.mod/` (1), `go.sum/` (1), `internal/` (309), `scripts/` (3), `tests/` (2), `web/` (94)
+- Tracked significant codebase files: 421 across `.github/` (3), `README.md/` (1), `cmd/` (6), `desktop/` (1), `go.mod/` (1), `go.sum/` (1), `internal/` (309), `scripts/` (3), `tests/` (2), `web/` (94)
 - Core modules: 0 | Workflows: 3 | Integration targets: 0
 <!-- decapod:codebase-contract:end -->
 
@@ -212,8 +222,8 @@ Transitions `web/darkmatter-ui.test.mjs` to admit the unified `Enable Darkmatter
 
 ## Codebase Attestation
 
-- Repository signal fingerprint: `f8c0adcb606f7ac3ea76e17292606d54d005ef37cd5f18accbc432e05914508d`
-- Significant implementation surfaces: `.github/` (3 files), `README.md/` (1 files), `cmd/` (5 files), `desktop/` (1 files), `go.mod/` (1 files), `go.sum/` (1 files), `internal/` (309 files), `scripts/` (3 files), `tests/` (2 files), `web/` (94 files)
+- Repository signal fingerprint: `ecad7b5fbf5efe2b7f0ed9fc1ae595ec4408ea99c429bda81db369782271b537`
+- Significant implementation surfaces: `.github/` (3 files), `README.md/` (1 files), `cmd/` (6 files), `desktop/` (1 files), `go.mod/` (1 files), `go.sum/` (1 files), `internal/` (309 files), `scripts/` (3 files), `tests/` (2 files), `web/` (94 files)
 - Refreshed from the current codebase by `decapod rpc --op specs.refresh`
 <!-- decapod:codebase-attestation:end -->
 

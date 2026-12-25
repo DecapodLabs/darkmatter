@@ -882,3 +882,202 @@ func TestCrossHarnessPinnedTaskSixAdverseControls(t *testing.T) {
 		t.Fatalf("Control 6b failed: included_subscription must never display metered cost_per_outcome: %+v", s6Pub.OutcomeProjection.ActualResourceConsumption.CostPerOutcome)
 	}
 }
+
+func TestCrossHarnessLocalPincherSnakeCaseJSONAndUnknownCostRedaction(t *testing.T) {
+	head := "3333333333333333333333333333333333333333"
+	repoRoot := t.TempDir()
+	dataDir := filepath.Join(repoRoot, ".decapod", "data")
+	if err := os.MkdirAll(dataDir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+
+	// Real-world Pincher host observation JSON uses canonical snake_case keys.
+	// Verify every multi-word field decodes faithfully, unknown cost stays nil/"unknown",
+	// causal parent/child spans retain hierarchy, and raw conversation/reasoning/prompt are
+	// redacted and counted in secrets_redacted without leaking.
+	syntheticGHToken := "ghp" + "_" + strings.Repeat("1", 36)
+	snakeJSON := fmt.Sprintf(`{
+  "sessions": [
+    {
+      "session_id": "pincher_snake_01",
+      "harness": "claude-code",
+      "adapter_id": "pincher.observation.v1",
+      "adapter_kind": "pincher_observation",
+      "provider": "anthropic",
+      "model": "claude-sonnet-4-6",
+      "repo_id": "darkmatter",
+      "task_id": "T-128",
+      "observed_revision": %q,
+      "freshness": "observed",
+      "started_at": "2026-12-25T10:00:00Z",
+      "updated_at": "2026-12-25T10:03:00Z",
+      "cost_basis": "included_subscription",
+      "raw_conversation": "SNAKE_RAW_CONV_SECRET_DO_NOT_LEAK",
+      "hidden_reasoning": "SNAKE_HIDDEN_THOUGHT_DO_NOT_LEAK",
+      "spans": [
+        {
+          "span_id": "sp_root",
+          "kind": "model_call",
+          "title": "Inspect boot-to-work boundary",
+          "started_at": "2026-12-25T10:00:00Z",
+          "ended_at": "2026-12-25T10:00:04Z",
+          "seq": 1,
+          "status": "ok",
+          "duration_ms": 4000,
+          "duration_quality": "observed",
+          "input_tokens": 3200,
+          "output_tokens": 510,
+          "cache_read_tokens": 1200,
+          "token_quality": "observed",
+          "tool_name": "plan",
+          "raw_prompt": "SNAKE_SPAN_PROMPT_DO_NOT_LEAK"
+        },
+        {
+          "span_id": "sp_child",
+          "parent_span_id": "sp_root",
+          "kind": "tool_call",
+          "title": "Run qualification probe with token %s",
+          "started_at": "2026-12-25T10:00:05Z",
+          "seq": 2,
+          "status": "ok",
+          "duration_ms": 1500,
+          "duration_quality": "observed",
+          "tool_name": "go test",
+          "proof_ref": "proof_128_ok"
+        }
+      ]
+    },
+    {
+      "session_id": "pincher_unknown_cost_02",
+      "harness": "codex",
+      "provider": "openai",
+      "model": "gpt-5.4",
+      "freshness": "stale",
+      "stale": true,
+      "cost_basis": "unknown",
+      "spans": [
+        {
+          "span_id": "unk_1",
+          "kind": "tool_call",
+          "title": "Unbound exploratory check",
+          "seq": 1,
+          "status": "ok"
+        }
+      ]
+    }
+  ]
+}`, head, syntheticGHToken)
+
+	if err := os.WriteFile(filepath.Join(dataDir, "pincher-observations.json"), []byte(snakeJSON), 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	provider := &ownershipQualProvider{
+		defaultRepo: "darkmatter",
+		repos: map[string]snapshot.Snapshot{
+			"darkmatter": {
+				SchemaVersion: snapshot.SchemaVersion,
+				Source: snapshot.Source{
+					Mode:       "local_sqlite",
+					Repository: "darkmatter",
+					Freshness:  "live",
+					ReadOnly:   true,
+					HeadSHA:    head,
+				},
+				Tasks: []snapshot.Task{
+					{ID: "T-128", Title: "Boot-to-work qualification", Status: "done", VerificationState: "verified"},
+				},
+				Proofs: []snapshot.Proof{
+					{ID: "proof_128_ok", TargetRef: "T-128", Kind: "decapod.validate", Status: "verified", Applicability: "current_verified", CandidateSHA: head},
+				},
+			},
+		},
+		roots: map[string]string{"darkmatter": repoRoot},
+	}
+
+	h := NewHandler(Options{Provider: provider})
+
+	// 1. Without opt_in=true, external snake_case Pincher sessions MUST NOT be returned.
+	recOff := httptest.NewRecorder()
+	h.ServeHTTP(recOff, localRequest(http.MethodGet, "/api/v1/sessions/cross-harness?repo=darkmatter", nil))
+	if recOff.Code != http.StatusOK {
+		t.Fatalf("GET opt_in=false = %d (%s)", recOff.Code, recOff.Body.String())
+	}
+	var respOff CrossHarnessResponse
+	if err := json.Unmarshal(recOff.Body.Bytes(), &respOff); err != nil {
+		t.Fatal(err)
+	}
+	if respOff.OptInEnabled || respOff.TotalSessions != 0 {
+		t.Fatalf("expected 0 sessions with opt_in=false, got opt_in=%v total=%d", respOff.OptInEnabled, respOff.TotalSessions)
+	}
+
+	// 2. With opt_in=true, both snake_case Pincher sessions decode completely and redact all secrets.
+	recOn := httptest.NewRecorder()
+	h.ServeHTTP(recOn, localRequest(http.MethodGet, "/api/v1/sessions/cross-harness?repo=darkmatter&opt_in=true&rev="+head, nil))
+	if recOn.Code != http.StatusOK {
+		t.Fatalf("GET opt_in=true = %d (%s)", recOn.Code, recOn.Body.String())
+	}
+	body := recOn.Body.String()
+	for _, secret := range []string{
+		"SNAKE_RAW_CONV_SECRET_DO_NOT_LEAK",
+		"SNAKE_HIDDEN_THOUGHT_DO_NOT_LEAK",
+		"SNAKE_SPAN_PROMPT_DO_NOT_LEAK",
+		syntheticGHToken,
+	} {
+		if strings.Contains(body, secret) {
+			t.Fatalf("snake_case pincher observation leaked secret %q", secret)
+		}
+	}
+
+	var respOn CrossHarnessResponse
+	if err := json.Unmarshal(recOn.Body.Bytes(), &respOn); err != nil {
+		t.Fatal(err)
+	}
+	if respOn.TotalSessions != 2 {
+		t.Fatalf("expected 2 snake_case sessions, got %d", respOn.TotalSessions)
+	}
+	byID := map[string]CrossHarnessSession{}
+	for _, s := range respOn.Sessions {
+		byID[s.SessionID] = s
+	}
+
+	bound, ok := byID["pincher_snake_01"]
+	if !ok {
+		t.Fatalf("pincher_snake_01 session_id lost during snake_case unmarshal: %+v", respOn.Sessions)
+	}
+	if bound.TaskID != "T-128" || bound.ObservedRevision != head || bound.RevisionMatch != "exact" || bound.BindingState != "bound_verified" {
+		t.Fatalf("snake_case binding metadata lost: task=%q obsRev=%q revMatch=%q binding=%q", bound.TaskID, bound.ObservedRevision, bound.RevisionMatch, bound.BindingState)
+	}
+	if bound.Usage.CostBasis != "included_subscription" {
+		t.Fatalf("expected cost_basis=included_subscription, got %q", bound.Usage.CostBasis)
+	}
+	if bound.Usage.InputTokens.Value == nil || *bound.Usage.InputTokens.Value != 3200 {
+		t.Fatalf("expected input_tokens=3200, got %+v", bound.Usage.InputTokens)
+	}
+	if bound.Usage.DurationMs.Value == nil || *bound.Usage.DurationMs.Value != 1500 {
+		t.Fatalf("expected leaf-only duration_ms=1500 without double-counting parent rollup, got %+v", bound.Usage.DurationMs)
+	}
+	if len(bound.Spans) != 2 || bound.Spans[0].DurationMs.Value == nil || *bound.Spans[0].DurationMs.Value != 4000 || bound.Spans[1].DurationMs.Value == nil || *bound.Spans[1].DurationMs.Value != 1500 {
+		t.Fatalf("expected parent duration 4000 and child duration 1500 preserved on spans, got %+v", bound.Spans)
+	}
+	if bound.Usage.CostUSD.Value != nil || bound.Usage.CostUSD.Status != "unknown" {
+		t.Fatalf("expected unknown cost_usd (nil), got %+v", bound.Usage.CostUSD)
+	}
+	if bound.SecretsRedacted < 4 {
+		t.Fatalf("expected secrets_redacted >= 4 (raw_conversation + hidden_reasoning + raw_prompt + ghp token), got %d", bound.SecretsRedacted)
+	}
+	if !strings.HasPrefix(bound.StableRef, "dm-ref:v1:") {
+		t.Fatalf("expected redacted stable_ref, got %q", bound.StableRef)
+	}
+	if len(bound.Spans) != 2 || bound.Spans[1].SpanID != "sp_child" || bound.Spans[1].ParentSpanID != "sp_root" || bound.Spans[1].Depth != 1 {
+		t.Fatalf("expected causal parent/child depth=1 on sp_child, got %+v", bound.Spans)
+	}
+
+	unk, ok := byID["pincher_unknown_cost_02"]
+	if !ok {
+		t.Fatalf("pincher_unknown_cost_02 missing: %+v", respOn.Sessions)
+	}
+	if unk.BindingState != "unbound_external" || unk.Freshness != "stale" || unk.Usage.CostUSD.Value != nil || unk.Usage.CostUSD.Status != "unknown" || unk.Usage.DurationMs.Value != nil {
+		t.Fatalf("unknown/stale session must keep nil values and unbound_external state: %+v", unk)
+	}
+}

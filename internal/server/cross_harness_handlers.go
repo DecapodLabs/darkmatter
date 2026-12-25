@@ -62,64 +62,246 @@ type CrossHarnessRawObservation struct {
 }
 
 type CrossHarnessRawSession struct {
-	SessionID         string
-	Harness           string
-	AdapterID         string
-	AdapterKind       string
-	Provider          string
-	Model             string
-	RepoID            string
-	AccountID         string
-	OrgID             string
-	TaskID            string
-	ObservedRevision  string
-	Freshness         string
-	StartedAt         string
-	UpdatedAt         string
-	CostBasis         string
-	CostDisclosure    string
-	Spans             []CrossHarnessRawSpan
-	SourceGaps        []CrossHarnessGap
-	ExternalOnly      bool
-	Offline           bool
-	Stale             bool
-	Partial           bool
-	RawConversation   string
-	HiddenReasoning   string
-	ExtraSensitiveMap map[string]any
+	SessionID         string                `json:"session_id,omitempty"`
+	Harness           string                `json:"harness,omitempty"`
+	AdapterID         string                `json:"adapter_id,omitempty"`
+	AdapterKind       string                `json:"adapter_kind,omitempty"`
+	Provider          string                `json:"provider,omitempty"`
+	Model             string                `json:"model,omitempty"`
+	RepoID            string                `json:"repo_id,omitempty"`
+	AccountID         string                `json:"account_id,omitempty"`
+	OrgID             string                `json:"org_id,omitempty"`
+	TaskID            string                `json:"task_id,omitempty"`
+	ObservedRevision  string                `json:"observed_revision,omitempty"`
+	Freshness         string                `json:"freshness,omitempty"`
+	StartedAt         string                `json:"started_at,omitempty"`
+	UpdatedAt         string                `json:"updated_at,omitempty"`
+	CostBasis         string                `json:"cost_basis,omitempty"`
+	CostDisclosure    string                `json:"cost_disclosure,omitempty"`
+	Spans             []CrossHarnessRawSpan `json:"spans,omitempty"`
+	SourceGaps        []CrossHarnessGap     `json:"source_gaps,omitempty"`
+	ExternalOnly      bool                  `json:"external_only,omitempty"`
+	Offline           bool                  `json:"offline,omitempty"`
+	Stale             bool                  `json:"stale,omitempty"`
+	Partial           bool                  `json:"partial,omitempty"`
+	RawConversation   string                `json:"raw_conversation,omitempty"`
+	HiddenReasoning   string                `json:"hidden_reasoning,omitempty"`
+	ExtraSensitiveMap map[string]any        `json:"extra_sensitive_map,omitempty"`
+}
+
+// UnmarshalJSON decodes canonical snake_case Pincher/host observation payloads
+// while remaining backwards-compatible with legacy PascalCase JSON keys.
+func (s *CrossHarnessRawSession) UnmarshalJSON(data []byte) error {
+	type canonical CrossHarnessRawSession
+	var c canonical
+	if err := json.Unmarshal(data, &c); err != nil {
+		return err
+	}
+	var legacy struct {
+		SessionID         string            `json:"SessionID"`
+		AdapterID         string            `json:"AdapterID"`
+		AdapterKind       string            `json:"AdapterKind"`
+		RepoID            string            `json:"RepoID"`
+		AccountID         string            `json:"AccountID"`
+		OrgID             string            `json:"OrgID"`
+		TaskID            string            `json:"TaskID"`
+		ObservedRevision  string            `json:"ObservedRevision"`
+		StartedAt         string            `json:"StartedAt"`
+		UpdatedAt         string            `json:"UpdatedAt"`
+		CostBasis         string            `json:"CostBasis"`
+		CostDisclosure    string            `json:"CostDisclosure"`
+		SourceGaps        []CrossHarnessGap `json:"SourceGaps"`
+		ExternalOnly      bool              `json:"ExternalOnly"`
+		RawConversation   string            `json:"RawConversation"`
+		HiddenReasoning   string            `json:"HiddenReasoning"`
+		ExtraSensitiveMap map[string]any    `json:"ExtraSensitiveMap"`
+	}
+	_ = json.Unmarshal(data, &legacy)
+	if c.SessionID == "" {
+		c.SessionID = legacy.SessionID
+	}
+	if c.AdapterID == "" {
+		c.AdapterID = legacy.AdapterID
+	}
+	if c.AdapterKind == "" {
+		c.AdapterKind = legacy.AdapterKind
+	}
+	if c.RepoID == "" {
+		c.RepoID = legacy.RepoID
+	}
+	if c.AccountID == "" {
+		c.AccountID = legacy.AccountID
+	}
+	if c.OrgID == "" {
+		c.OrgID = legacy.OrgID
+	}
+	if c.TaskID == "" {
+		c.TaskID = legacy.TaskID
+	}
+	if c.ObservedRevision == "" {
+		c.ObservedRevision = legacy.ObservedRevision
+	}
+	if c.StartedAt == "" {
+		c.StartedAt = legacy.StartedAt
+	}
+	if c.UpdatedAt == "" {
+		c.UpdatedAt = legacy.UpdatedAt
+	}
+	if c.CostBasis == "" {
+		c.CostBasis = legacy.CostBasis
+	}
+	if c.CostDisclosure == "" {
+		c.CostDisclosure = legacy.CostDisclosure
+	}
+	if len(c.SourceGaps) == 0 && len(legacy.SourceGaps) > 0 {
+		c.SourceGaps = legacy.SourceGaps
+	}
+	if !c.ExternalOnly && legacy.ExternalOnly {
+		c.ExternalOnly = true
+	}
+	if c.RawConversation == "" {
+		c.RawConversation = legacy.RawConversation
+	}
+	if c.HiddenReasoning == "" {
+		c.HiddenReasoning = legacy.HiddenReasoning
+	}
+	if len(c.ExtraSensitiveMap) == 0 && len(legacy.ExtraSensitiveMap) > 0 {
+		c.ExtraSensitiveMap = legacy.ExtraSensitiveMap
+	}
+	*s = CrossHarnessRawSession(c)
+	return nil
 }
 
 type CrossHarnessRawSpan struct {
-	SpanID                string
-	ParentSpanID          string
-	Kind                  string
-	Title                 string
-	StartedAt             string
-	EndedAt               string
-	Seq                   int64
-	Status                string
-	DurationMs            *int64
-	DurationQuality       string
-	InputTokens           *int64
-	OutputTokens          *int64
-	CacheReadTokens       *int64
-	CacheWriteTokens      *int64
-	TokenQuality          string
-	CostUSD               *float64
-	CostQuality           string
-	CostBasis             string
-	Harness               string
-	Provider              string
-	Model                 string
-	AdapterID             string
-	ToolName              string
-	Attempt               int
-	LateArrival           bool
-	IndependentlyVerified bool
-	ProofRef              string
-	Provenance            string
-	RawPrompt             string
-	HiddenReasoning       string
+	SpanID                string   `json:"span_id,omitempty"`
+	ParentSpanID          string   `json:"parent_span_id,omitempty"`
+	Kind                  string   `json:"kind,omitempty"`
+	Title                 string   `json:"title,omitempty"`
+	StartedAt             string   `json:"started_at,omitempty"`
+	EndedAt               string   `json:"ended_at,omitempty"`
+	Seq                   int64    `json:"seq,omitempty"`
+	Status                string   `json:"status,omitempty"`
+	DurationMs            *int64   `json:"duration_ms,omitempty"`
+	DurationQuality       string   `json:"duration_quality,omitempty"`
+	InputTokens           *int64   `json:"input_tokens,omitempty"`
+	OutputTokens          *int64   `json:"output_tokens,omitempty"`
+	CacheReadTokens       *int64   `json:"cache_read_tokens,omitempty"`
+	CacheWriteTokens      *int64   `json:"cache_write_tokens,omitempty"`
+	TokenQuality          string   `json:"token_quality,omitempty"`
+	CostUSD               *float64 `json:"cost_usd,omitempty"`
+	CostQuality           string   `json:"cost_quality,omitempty"`
+	CostBasis             string   `json:"cost_basis,omitempty"`
+	Harness               string   `json:"harness,omitempty"`
+	Provider              string   `json:"provider,omitempty"`
+	Model                 string   `json:"model,omitempty"`
+	AdapterID             string   `json:"adapter_id,omitempty"`
+	ToolName              string   `json:"tool_name,omitempty"`
+	Attempt               int      `json:"attempt,omitempty"`
+	LateArrival           bool     `json:"late_arrival,omitempty"`
+	IndependentlyVerified bool     `json:"independently_verified,omitempty"`
+	ProofRef              string   `json:"proof_ref,omitempty"`
+	Provenance            string   `json:"provenance,omitempty"`
+	RawPrompt             string   `json:"raw_prompt,omitempty"`
+	HiddenReasoning       string   `json:"hidden_reasoning,omitempty"`
+}
+
+// UnmarshalJSON decodes canonical snake_case span fields while accepting
+// legacy PascalCase JSON keys.
+func (sp *CrossHarnessRawSpan) UnmarshalJSON(data []byte) error {
+	type canonical CrossHarnessRawSpan
+	var c canonical
+	if err := json.Unmarshal(data, &c); err != nil {
+		return err
+	}
+	var legacy struct {
+		SpanID                string   `json:"SpanID"`
+		ParentSpanID          string   `json:"ParentSpanID"`
+		StartedAt             string   `json:"StartedAt"`
+		EndedAt               string   `json:"EndedAt"`
+		DurationMs            *int64   `json:"DurationMs"`
+		DurationQuality       string   `json:"DurationQuality"`
+		InputTokens           *int64   `json:"InputTokens"`
+		OutputTokens          *int64   `json:"OutputTokens"`
+		CacheReadTokens       *int64   `json:"CacheReadTokens"`
+		CacheWriteTokens      *int64   `json:"CacheWriteTokens"`
+		TokenQuality          string   `json:"TokenQuality"`
+		CostUSD               *float64 `json:"CostUSD"`
+		CostQuality           string   `json:"CostQuality"`
+		CostBasis             string   `json:"CostBasis"`
+		AdapterID             string   `json:"AdapterID"`
+		ToolName              string   `json:"ToolName"`
+		LateArrival           bool     `json:"LateArrival"`
+		IndependentlyVerified bool     `json:"IndependentlyVerified"`
+		ProofRef              string   `json:"ProofRef"`
+		RawPrompt             string   `json:"RawPrompt"`
+		HiddenReasoning       string   `json:"HiddenReasoning"`
+	}
+	_ = json.Unmarshal(data, &legacy)
+	if c.SpanID == "" {
+		c.SpanID = legacy.SpanID
+	}
+	if c.ParentSpanID == "" {
+		c.ParentSpanID = legacy.ParentSpanID
+	}
+	if c.StartedAt == "" {
+		c.StartedAt = legacy.StartedAt
+	}
+	if c.EndedAt == "" {
+		c.EndedAt = legacy.EndedAt
+	}
+	if c.DurationMs == nil {
+		c.DurationMs = legacy.DurationMs
+	}
+	if c.DurationQuality == "" {
+		c.DurationQuality = legacy.DurationQuality
+	}
+	if c.InputTokens == nil {
+		c.InputTokens = legacy.InputTokens
+	}
+	if c.OutputTokens == nil {
+		c.OutputTokens = legacy.OutputTokens
+	}
+	if c.CacheReadTokens == nil {
+		c.CacheReadTokens = legacy.CacheReadTokens
+	}
+	if c.CacheWriteTokens == nil {
+		c.CacheWriteTokens = legacy.CacheWriteTokens
+	}
+	if c.TokenQuality == "" {
+		c.TokenQuality = legacy.TokenQuality
+	}
+	if c.CostUSD == nil {
+		c.CostUSD = legacy.CostUSD
+	}
+	if c.CostQuality == "" {
+		c.CostQuality = legacy.CostQuality
+	}
+	if c.CostBasis == "" {
+		c.CostBasis = legacy.CostBasis
+	}
+	if c.AdapterID == "" {
+		c.AdapterID = legacy.AdapterID
+	}
+	if c.ToolName == "" {
+		c.ToolName = legacy.ToolName
+	}
+	if !c.LateArrival && legacy.LateArrival {
+		c.LateArrival = true
+	}
+	if !c.IndependentlyVerified && legacy.IndependentlyVerified {
+		c.IndependentlyVerified = true
+	}
+	if c.ProofRef == "" {
+		c.ProofRef = legacy.ProofRef
+	}
+	if c.RawPrompt == "" {
+		c.RawPrompt = legacy.RawPrompt
+	}
+	if c.HiddenReasoning == "" {
+		c.HiddenReasoning = legacy.HiddenReasoning
+	}
+	*sp = CrossHarnessRawSpan(c)
+	return nil
 }
 
 type CrossHarnessInvariants struct {

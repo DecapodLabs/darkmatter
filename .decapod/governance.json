@@ -93,6 +93,15 @@
       "proof_refs": [
         "web/morphogenesis/workspace_craftsman_ux.test.mjs"
       ]
+    },
+    {
+      "id": "cp-reconcile-main-158",
+      "summary": "Reconcile origin/main (1fb7f1ec, #158) into deep craftsman UX audit (#157), preserving 100% of #158 and #157 source, tests, and living specs",
+      "input_digest": "sha256:f06eacea98a673db8a368a01564ac5a3d15fac294c1588a2818e895f48b43a96",
+      "proof_refs": [
+        "web/darkmatter-ui.test.mjs",
+        "web/morphogenesis/workspace_craftsman_ux.test.mjs"
+      ]
     }
   ],
   "intents": {
@@ -136,33 +145,33 @@
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/ARCHITECTURE.md",
-          "reason": "Documented stylesheet architecture for Light Mode mineral inks, pane-bounded mesh-lens-bar, split-pane banner clearance, Source toolbar/Inspector layout, and mobile <=680px multi-pane and >=44px touch target rules in web/morphogenesis/workspace.css.",
-          "reviewed_code_fingerprint": "f8c0adcb606f7ac3ea76e17292606d54d005ef37cd5f18accbc432e05914508d",
-          "reviewed_diff_fingerprint": "610c277d28457f0479372cd753896f6989fbb3e96cc59733803b2588daf366c4",
-          "spec_material_hash": "cc80f99486a72266ca4d3a7c82ce3e94ba7825f82566a8faff7cce9751fd0024"
+          "reason": "Preserved both #158 boot-to-work qualification architecture and #157 Deep Craftsman UI/UX stylesheet architecture after merging origin/main (1fb7f1ec).",
+          "reviewed_code_fingerprint": "ecad7b5fbf5efe2b7f0ed9fc1ae595ec4408ea99c429bda81db369782271b537",
+          "reviewed_diff_fingerprint": "243eef5b5d7363eb2bd28e3e5ee06645c041ef37ca5a800c4760eae3ebd0bb21",
+          "spec_material_hash": "494ae6a50241bdae0ea507dc7f2ebb4c25c668f22a88fd06a3b81923c36cc23b"
         },
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/INTERFACES.md",
-          "reason": "Documented Light Mode WCAG AA contrast contracts, split-view/Source/mobile CSS contracts, and regression + live Chrome CDP verification in web/morphogenesis/workspace_craftsman_ux.test.mjs.",
-          "reviewed_code_fingerprint": "f8c0adcb606f7ac3ea76e17292606d54d005ef37cd5f18accbc432e05914508d",
-          "reviewed_diff_fingerprint": "610c277d28457f0479372cd753896f6989fbb3e96cc59733803b2588daf366c4",
-          "spec_material_hash": "6dec50ae94f1fb2c06f14571ad543ce86be164c4517e5d6d2c592e59fafe014a"
+          "reason": "Preserved both #158 contracts and #157 Light Mode WCAG AA / split-view / Source / mobile CSS contracts after merging origin/main (1fb7f1ec).",
+          "reviewed_code_fingerprint": "ecad7b5fbf5efe2b7f0ed9fc1ae595ec4408ea99c429bda81db369782271b537",
+          "reviewed_diff_fingerprint": "243eef5b5d7363eb2bd28e3e5ee06645c041ef37ca5a800c4760eae3ebd0bb21",
+          "spec_material_hash": "87fd625cb747889880255a6f5b908fdf5f067ad05a029aba55774580ee2a2ddc"
         },
         {
           "disposition": "unchanged_with_reason",
           "path": ".decapod/managed/specs/OPERATIONS.md",
-          "reason": "CSS-only visual/layout refinement and frontend unit tests; zero runtime, CLI, server, or operational behavior changes.",
-          "reviewed_code_fingerprint": "f8c0adcb606f7ac3ea76e17292606d54d005ef37cd5f18accbc432e05914508d",
-          "reviewed_diff_fingerprint": "610c277d28457f0479372cd753896f6989fbb3e96cc59733803b2588daf366c4",
-          "spec_material_hash": "395b6b6c8f399fa636588efae5bc4cf8f4b11ac4802efc9ff0f54affaa8d07eb"
+          "reason": "Preserved origin/main (#158) operations spec intact; #157 makes CSS and frontend test changes only.",
+          "reviewed_code_fingerprint": "ecad7b5fbf5efe2b7f0ed9fc1ae595ec4408ea99c429bda81db369782271b537",
+          "reviewed_diff_fingerprint": "243eef5b5d7363eb2bd28e3e5ee06645c041ef37ca5a800c4760eae3ebd0bb21",
+          "spec_material_hash": "24eac2aa47721b40b8c1d36a62d1923195a3ea1928d6c3cdda7990496a680037"
         },
         {
           "disposition": "unchanged_with_reason",
           "path": ".decapod/managed/specs/SECURITY.md",
-          "reason": "Preserves all StrictCSP, zero-localStorage, zero-em-dash, and 17-file auditSharedFrontendFile() security boundaries; verified by workspace_craftsman_ux.test.mjs and workspace_host_parity.test.mjs.",
-          "reviewed_code_fingerprint": "f8c0adcb606f7ac3ea76e17292606d54d005ef37cd5f18accbc432e05914508d",
-          "reviewed_diff_fingerprint": "610c277d28457f0479372cd753896f6989fbb3e96cc59733803b2588daf366c4",
+          "reason": "Preserved origin/main (#158) security spec intact; all 17 SHARED_FRONTEND_ALLOWLIST files pass auditSharedFrontendFile() with zero localStorage.",
+          "reviewed_code_fingerprint": "ecad7b5fbf5efe2b7f0ed9fc1ae595ec4408ea99c429bda81db369782271b537",
+          "reviewed_diff_fingerprint": "243eef5b5d7363eb2bd28e3e5ee06645c041ef37ca5a800c4760eae3ebd0bb21",
           "spec_material_hash": "0de5d3a039483da746f05d41caa7f4e56d644f26496be3114a907c7047073f12"
         }
       ],
@@ -174,7 +183,7 @@
       ],
       "unknowns": [],
       "unresolved_contradictions": [],
-      "updated_at": "1798194999Z"
+      "updated_at": "1798199991Z"
     },
     "trajectory": {
       "active_boundaries": [

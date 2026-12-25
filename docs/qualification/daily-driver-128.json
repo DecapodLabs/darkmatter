@@ -1,0 +1,337 @@
+{
+  "schema_version": "darkmatter.daily_driver_qualification_bundle.v1",
+  "synthetic_only": true,
+  "human_daily_use_evaluation": {
+    "automated_proof_only": true,
+    "founder_adoption_claimed": false,
+    "status": "unverified_requires_human_daily_use_session"
+  },
+  "installed_homebrew_v5_3_0": {
+    "schema_version": "darkmatter.daily_driver_qualification.v1",
+    "synthetic_only": true,
+    "run_class": "quick",
+    "target": "installed_homebrew",
+    "platform": {
+      "os": "darwin",
+      "arch": "arm64",
+      "cpus": 10
+    },
+    "candidate_revision": "5bb1527f414b3707cf8eb3574dbc86d5b77934a6",
+    "asset_manifest_sha256": "34942ab60b3a41fbfa4dd2cd62e6769d22cfd02f44d1e8230e2d0f5a614250e1",
+    "provenance": {
+      "binary_sha256": "d1d071c7546c1e8aa36b806e8509ca77df8091b5552bb29955692ebf2c4900e3",
+      "binary_size_mb": 69.9,
+      "version_output": "darkmatter 5.3.0 (DecapodLabs)\nruntime: bundled (darwin/arm64, manifest=b7fb8cfae1c6d332...) [pincher=0.5.0(decapod:0.185.0), amnion=0.4.1, decapod=0.201.2]",
+      "bundle_mode": "bundled",
+      "bundled": true,
+      "manifest_digest": "b7fb8cfae1c6d3327743ea1ff6bf1dc8622b86e8c796f6d18afbfcbd968e625f",
+      "notices_available": true,
+      "notices_sha256": "4e930c4e663e9588b9178c508fd5144b6d4c9115fc5732e09ba52dbc253e6161",
+      "components": {
+        "amnion": {
+          "available": true,
+          "verified": true,
+          "version": "0.4.1",
+          "commit": "31fe12adf4152125f826808122aa54b341bc3aa4",
+          "sha256": "5fdd25d79ba17e92da18def05f550012949a3531687523904c0653166cfd862c",
+          "license": "MIT"
+        },
+        "decapod": {
+          "available": true,
+          "verified": true,
+          "version": "0.201.2",
+          "commit": "f08c404346e0c3ca112fd5fff91ae60675886337",
+          "sha256": "ed49816f9870e406cdc6c428efd59f68b4c7d319560598c754d8a43c449f3354",
+          "license": "MIT"
+        },
+        "pincher": {
+          "available": true,
+          "verified": true,
+          "version": "0.5.0",
+          "commit": "f3ca0e3479a1492189364f5e26f2d8d30a8e23b0",
+          "sha256": "cb3766d2a674ad3e7a6ce125aeb7291378591c88adec4b81206cffe518e206d9",
+          "license": "MIT",
+          "protocol": "pincher.host.v1",
+          "embedded_decapod": "0.185.0"
+        }
+      },
+      "macos_app": {
+        "checked": true,
+        "present": true,
+        "info_plist_present": true,
+        "desktop_executable_present": true,
+        "codesign_verified": true,
+        "has_microphone_usage_desc": true,
+        "has_speech_usage_desc": true
+      },
+      "swift_security_isolation_passed": true,
+      "swift_update_rules_passed": true
+    },
+    "headless_cli": {
+      "passed": true,
+      "duration_ms": 870.32,
+      "query_revision_matched": true,
+      "evidence_status": "complete",
+      "tui_once_ok": true,
+      "export_projection_ok": true,
+      "checkout_unchanged": true,
+      "gui_launched": false
+    },
+    "boot_and_drilldown": {
+      "passed": true,
+      "server_listen_ms": 844.59,
+      "health_mode": "local_sqlite",
+      "diff_status": 200,
+      "briefing_status": 200
+    },
+    "browser_interactive": {
+      "skipped": false,
+      "passed": true,
+      "cold_interactive_ms": 133.61,
+      "idle_2s": {
+        "calls_2s": 0,
+        "hz": 0
+      },
+      "palette": {
+        "open": true,
+        "closed": true,
+        "items": 14,
+        "ack_ms": 7.6
+      },
+      "pty_ui": {
+        "visible": true,
+        "hasXtermDom": true
+      },
+      "isolated_browser_dock_visible": true,
+      "page_errors": []
+    },
+    "cross_harness": {
+      "passed": true,
+      "opt_in_off_sessions": 1,
+      "opt_in_on_sessions": 4,
+      "secret_gate_header": "enforced",
+      "leaked_secrets_count": 0,
+      "snake_case_pincher_decoded": false,
+      "unknown_cost_stays_null": null,
+      "revision_mismatch_blocked": null,
+      "redacted_stable_refs_valid": true
+    },
+    "pro_commercial_handoff": {
+      "passed": false,
+      "signup_url": "https://decapodlabs.ai/signup/",
+      "live_payment_triggered": false
+    },
+    "continuity_and_cleanup": {
+      "passed": true,
+      "live_terminal_sessions": 1,
+      "tracked_pty_pgids_count": 1,
+      "live_server_process_count": 2,
+      "live_server_rss_mb": 183.2,
+      "live_server_open_fds": 13,
+      "live_goroutines": 9,
+      "live_heap_mb": 105.99,
+      "shutdown_exit_code": 0,
+      "zero_leaked_child_processes": true,
+      "zero_orphan_sockets": true,
+      "stale_token_after_restart_status": 401,
+      "reconciled_after_restart_interrupted": true,
+      "secret_query_stripped": true
+    },
+    "offline_auth_recovery": {
+      "passed": true,
+      "read_only_pty_status": 403,
+      "air_gap_cloud_status": 403,
+      "air_gap_offline_snapshot_status": 200,
+      "remote_missing_token_status": 401,
+      "remote_expired_token_status": 401,
+      "remote_revoked_token_status": 401,
+      "remote_wrong_repo_status": 403,
+      "remote_workstation_denied_status": 405,
+      "remote_terminal_list_denied_status": 404,
+      "remote_valid_token_recovery_status": 200,
+      "remote_audit_leaked_raw_token": false
+    },
+    "human_daily_use_evaluation": {
+      "automated_proof_only": true,
+      "founder_adoption_claimed": false,
+      "status": "unverified_requires_human_daily_use_session",
+      "note": "Automated qualification proves technical boot-to-work behavior on synthetic data; human daily-use friction and adoption must be recorded separately."
+    },
+    "unverified_or_blocked_items": [
+      {
+        "id": "human_daily_driver_session",
+        "status": "UNVERIFIED",
+        "reason": "Automated synthetic qualification cannot substitute for sustained human daily-use evaluation or founder adoption."
+      },
+      {
+        "id": "interactive_notarized_gui_dmg_launch",
+        "status": "UNVERIFIED",
+        "reason": "Headless qualification verifies Darkmatter.app codesign, Info.plist, Swift policy tests, and loopback server+Chrome UI; interactive macOS WindowServer launch/dictation/update-relaunch requires a live desktop user session."
+      },
+      {
+        "id": "pincher_embedded_decapod_diamond_skew",
+        "status": "BLOCKED_UPSTREAM",
+        "reason": "Bundled pincher embeds decapod 0.185.0 while bundled decapod is 0.201.2."
+      }
+    ],
+    "passed": false
+  },
+  "built_source_candidate": {
+    "schema_version": "darkmatter.daily_driver_qualification.v1",
+    "synthetic_only": true,
+    "run_class": "quick",
+    "target": "built_candidate",
+    "platform": {
+      "os": "darwin",
+      "arch": "arm64",
+      "cpus": 10
+    },
+    "candidate_revision": "5bb1527f414b3707cf8eb3574dbc86d5b77934a6",
+    "asset_manifest_sha256": "34942ab60b3a41fbfa4dd2cd62e6769d22cfd02f44d1e8230e2d0f5a614250e1",
+    "provenance": {
+      "binary_sha256": "facc5323474d4f70e5f98cbe4b74053da05f1fa52c83ab4df4bc84d52a3bcc8d",
+      "binary_size_mb": 37.31,
+      "version_output": "darkmatter 5.2.0 (DecapodLabs)\nruntime: unbundled dev build (darwin/arm64)",
+      "bundle_mode": "unconfigured",
+      "bundled": false,
+      "manifest_digest": "",
+      "notices_available": false,
+      "notices_sha256": "",
+      "components": {
+        "amnion": {
+          "available": false,
+          "verified": false,
+          "version": "",
+          "commit": "",
+          "sha256": "",
+          "license": ""
+        },
+        "decapod": {
+          "available": false,
+          "verified": false,
+          "version": "",
+          "commit": "",
+          "sha256": "",
+          "license": ""
+        },
+        "pincher": {
+          "available": false,
+          "verified": false,
+          "version": "",
+          "commit": "",
+          "sha256": "",
+          "license": ""
+        }
+      },
+      "macos_app": {
+        "checked": false,
+        "present": false
+      },
+      "swift_security_isolation_passed": true,
+      "swift_update_rules_passed": true
+    },
+    "headless_cli": {
+      "passed": true,
+      "duration_ms": 812.81,
+      "query_revision_matched": true,
+      "evidence_status": "complete",
+      "tui_once_ok": true,
+      "export_projection_ok": true,
+      "checkout_unchanged": true,
+      "gui_launched": false
+    },
+    "boot_and_drilldown": {
+      "passed": true,
+      "server_listen_ms": 13.55,
+      "health_mode": "local_sqlite",
+      "diff_status": 200,
+      "briefing_status": 200
+    },
+    "browser_interactive": {
+      "skipped": false,
+      "passed": true,
+      "cold_interactive_ms": 148.5,
+      "idle_2s": {
+        "calls_2s": 0,
+        "hz": 0
+      },
+      "palette": {
+        "open": true,
+        "closed": true,
+        "items": 14,
+        "ack_ms": 8.1
+      },
+      "pty_ui": {
+        "visible": true,
+        "hasXtermDom": true
+      },
+      "isolated_browser_dock_visible": true,
+      "page_errors": []
+    },
+    "cross_harness": {
+      "passed": true,
+      "opt_in_off_sessions": 1,
+      "opt_in_on_sessions": 4,
+      "secret_gate_header": "enforced",
+      "leaked_secrets_count": 0,
+      "snake_case_pincher_decoded": true,
+      "unknown_cost_stays_null": true,
+      "revision_mismatch_blocked": true,
+      "redacted_stable_refs_valid": true
+    },
+    "pro_commercial_handoff": {
+      "passed": true,
+      "signup_url": "https://decapodlabs.ai/darkmatter/?intent=onboard&purchase_contract=darkmatter_pro&source=desktop",
+      "live_payment_triggered": false
+    },
+    "continuity_and_cleanup": {
+      "passed": true,
+      "live_terminal_sessions": 1,
+      "tracked_pty_pgids_count": 1,
+      "live_server_process_count": 2,
+      "live_server_rss_mb": 45.11,
+      "live_server_open_fds": 13,
+      "live_goroutines": 9,
+      "live_heap_mb": 8.51,
+      "shutdown_exit_code": 0,
+      "zero_leaked_child_processes": true,
+      "zero_orphan_sockets": true,
+      "stale_token_after_restart_status": 401,
+      "reconciled_after_restart_interrupted": true,
+      "secret_query_stripped": true
+    },
+    "offline_auth_recovery": {
+      "passed": true,
+      "read_only_pty_status": 403,
+      "air_gap_cloud_status": 403,
+      "air_gap_offline_snapshot_status": 200,
+      "remote_missing_token_status": 401,
+      "remote_expired_token_status": 401,
+      "remote_revoked_token_status": 401,
+      "remote_wrong_repo_status": 403,
+      "remote_workstation_denied_status": 405,
+      "remote_terminal_list_denied_status": 404,
+      "remote_valid_token_recovery_status": 200,
+      "remote_audit_leaked_raw_token": false
+    },
+    "human_daily_use_evaluation": {
+      "automated_proof_only": true,
+      "founder_adoption_claimed": false,
+      "status": "unverified_requires_human_daily_use_session",
+      "note": "Automated qualification proves technical boot-to-work behavior on synthetic data; human daily-use friction and adoption must be recorded separately."
+    },
+    "unverified_or_blocked_items": [
+      {
+        "id": "human_daily_driver_session",
+        "status": "UNVERIFIED",
+        "reason": "Automated synthetic qualification cannot substitute for sustained human daily-use evaluation or founder adoption."
+      },
+      {
+        "id": "interactive_notarized_gui_dmg_launch",
+        "status": "UNVERIFIED",
+        "reason": "Headless qualification verifies Darkmatter.app codesign, Info.plist, Swift policy tests, and loopback server+Chrome UI; interactive macOS WindowServer launch/dictation/update-relaunch requires a live desktop user session."
+      }
+    ],
+    "passed": true
+  }
+}
