@@ -129,6 +129,15 @@
       "proof_refs": [
         "scripts/test_release_workflow.py"
       ]
+    },
+    {
+      "id": "cp-fix-release-pr-gate-2",
+      "summary": "Reconcile reviewed_sources_digest in .decapod/config.toml after decapod-validate.yml release-only PR gate fix and re-bind canonical spec reviews",
+      "input_digest": "sha256:61b4e52ddab2b911547c5b5828f8367d11848d92a58da81869c87986b7965302",
+      "proof_refs": [
+        ".decapod/config.toml",
+        "scripts/test_release_workflow.py"
+      ]
     }
   ],
   "intents": {
@@ -174,33 +183,33 @@
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/ARCHITECTURE.md",
-          "reason": "Updated ARCHITECTURE.md to document exact CHANGE_EVENT preservation, release_only != 'true' gating on Decapod Validate and spec-drift checks, and explicit Verify release-only PR governance isolation step.",
+          "reason": "Bound ARCHITECTURE.md review with reconciled reviewed_sources_digest in .decapod/config.toml for exact CHANGE_EVENT preservation and release_only != 'true' gating.",
           "reviewed_code_fingerprint": "16cc7a77e943fb09cef98a213625e4c0e370f886aeef4ab6e9daf747fdd18f66",
-          "reviewed_diff_fingerprint": "5801f7467ac4001cb7410d54b7a693096654fcc688d46dcc4bf474c9331b1f3a",
+          "reviewed_diff_fingerprint": "b6654a34a86c542f804449929eaf8cc4dece4408a5300ce4a705722d78a5ddb7",
           "spec_material_hash": "66438adacfcb057bc3e13c38245ac41edbe96a2fcbb07d491d640d1a613118bb"
         },
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/INTERFACES.md",
-          "reason": "Updated INTERFACES.md to document exact CHANGE_EVENT contract, release_only step conditions, Verify release-only PR governance isolation step, and updated test_release_workflow.py assertions.",
+          "reason": "Bound INTERFACES.md review with reconciled reviewed_sources_digest in .decapod/config.toml for exact CHANGE_EVENT preservation, Verify release-only PR governance isolation step, and updated test_release_workflow.py.",
           "reviewed_code_fingerprint": "16cc7a77e943fb09cef98a213625e4c0e370f886aeef4ab6e9daf747fdd18f66",
-          "reviewed_diff_fingerprint": "5801f7467ac4001cb7410d54b7a693096654fcc688d46dcc4bf474c9331b1f3a",
+          "reviewed_diff_fingerprint": "b6654a34a86c542f804449929eaf8cc4dece4408a5300ce4a705722d78a5ddb7",
           "spec_material_hash": "ffc8920f9573d4a973764f262c3873b024f0c4ca7dcce9d74d35065d22d89e1e"
         },
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/OPERATIONS.md",
-          "reason": "Updated OPERATIONS.md to document verified release-only PR governance isolation flow without provider-event spoofing while preserving full decapod validate on normal PRs and pushes to main.",
+          "reason": "Bound OPERATIONS.md review with reconciled reviewed_sources_digest in .decapod/config.toml for verified release-only PR governance isolation flow.",
           "reviewed_code_fingerprint": "16cc7a77e943fb09cef98a213625e4c0e370f886aeef4ab6e9daf747fdd18f66",
-          "reviewed_diff_fingerprint": "5801f7467ac4001cb7410d54b7a693096654fcc688d46dcc4bf474c9331b1f3a",
+          "reviewed_diff_fingerprint": "b6654a34a86c542f804449929eaf8cc4dece4408a5300ce4a705722d78a5ddb7",
           "spec_material_hash": "42e75f1228d841ac27586a0e45940dd1bf7b5892e6b46158617190dd084c0a04"
         },
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/SECURITY.md",
-          "reason": "Updated SECURITY.md to document elimination of CHANGE_EVENT provider-event spoofing and explicit verification that .decapod/ and agent entrypoints remain unmodified on release_only == 'true' PRs.",
+          "reason": "Bound SECURITY.md review with reconciled reviewed_sources_digest in .decapod/config.toml confirming zero provider-event spoofing and explicit governance-isolation checks.",
           "reviewed_code_fingerprint": "16cc7a77e943fb09cef98a213625e4c0e370f886aeef4ab6e9daf747fdd18f66",
-          "reviewed_diff_fingerprint": "5801f7467ac4001cb7410d54b7a693096654fcc688d46dcc4bf474c9331b1f3a",
+          "reviewed_diff_fingerprint": "b6654a34a86c542f804449929eaf8cc4dece4408a5300ce4a705722d78a5ddb7",
           "spec_material_hash": "d187cd16be0505f5ddf24750a5ba0aaf226f780fc23af1ef5dddc46fcbb51c3c"
         }
       ],
@@ -212,13 +221,13 @@
       ],
       "unknowns": [],
       "unresolved_contradictions": [],
-      "updated_at": "1798261463Z"
+      "updated_at": "1798261733Z"
     },
     "trajectory": {
       "active_boundaries": [
         "Current claimed task and isolated work branch"
       ],
-      "artifact_hash": "sha256:72d1efb52085a012b7d380762241f57845a9437cf25c260cd3b004a7858aaa90",
+      "artifact_hash": "sha256:fed18c2d752689022324f85a3106754705fa77346b78544b6372923de5463676",
       "checks": [
         {
           "name": "python-unittest",
@@ -250,10 +259,17 @@
             "intent_id": "intent:change_01MARBGXX1HKXQACW4Z9ARFZ2H",
             "kind": "trajectory_step_recorded",
             "sequence": 4
+          },
+          {
+            "detail": "trajectory:branch_01MARBGY9RH5E9FG78AH67KXYR",
+            "event_id": "event:5",
+            "intent_id": "intent:change_01MARBGXX1HKXQACW4Z9ARFZ2H",
+            "kind": "trajectory_step_recorded",
+            "sequence": 5
           }
         ],
         "knowledge_candidates": [],
-        "next_sequence": 4,
+        "next_sequence": 5,
         "schema_version": "1.1.0",
         "trajectories": {
           "branch_01MARBGY9RH5E9FG78AH67KXYR": {
@@ -289,6 +305,22 @@
                 ],
                 "sequence": 4,
                 "validation_findings": []
+              },
+              {
+                "action": "trajectory.record",
+                "custody_event_id": "event:5",
+                "observations": [
+                  ".decapod/config.toml"
+                ],
+                "proof_refs": [
+                  "python-unittest",
+                  "yaml-lint"
+                ],
+                "scope": [
+                  "root"
+                ],
+                "sequence": 5,
+                "validation_findings": []
               }
             ]
           }
@@ -304,6 +336,7 @@
       ],
       "intent_id": "intent:change_01MARBGXX1HKXQACW4Z9ARFZ2H",
       "modified_files": [
+        ".decapod/config.toml",
         ".decapod/managed/.manifest.json",
         ".decapod/managed/specs/ARCHITECTURE.md",
         ".decapod/managed/specs/INTENT.md",
