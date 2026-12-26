@@ -777,9 +777,7 @@ func redactAuditString(s string) string {
 	if s == "" {
 		return ""
 	}
-	s = bearerSecretRe.ReplaceAllString(s, "Bearer [REDACTED]")
-	s = queryTokenSecretRe.ReplaceAllString(s, "[REDACTED]")
-	return s
+	return RedactSecretText(s)
 }
 
 func nonEmptyOr(v, fallback string) string {
@@ -794,7 +792,23 @@ func setRemoteViewResponseHeaders(w http.ResponseWriter) {
 	w.Header().Set("Vary", "Authorization")
 }
 
+// isRemoteViewWorkstationOrTerminalRoute identifies privileged local execution,
+// PTY, and local service enumeration routes that MUST fail closed with 403 Forbidden
+// across ALL HTTP methods (GET, POST, PUT, DELETE, WS) for hosted/remote clients (#121).
+func isRemoteViewWorkstationOrTerminalRoute(path string) (code, message string, blocked bool) {
+	if path == "/api/v1/terminal" || strings.HasPrefix(path, "/api/v1/terminal/") {
+		return "remote_terminal_forbidden", "Local terminal and PTY surfaces are strictly forbidden in hosted/remote read-only view.", true
+	}
+	if path == "/api/v1/workstation" || strings.HasPrefix(path, "/api/v1/workstation/") {
+		return "remote_workstation_forbidden", "Local workstation control, telemetry, and service-enumeration surfaces are strictly forbidden in hosted/remote read-only view.", true
+	}
+	return "", "", false
+}
+
 func isRemoteViewForbiddenRoute(path string) (code, message string, blocked bool) {
+	if code, msg, ok := isRemoteViewWorkstationOrTerminalRoute(path); ok {
+		return code, msg, true
+	}
 	if path != "/api/amnion/v1/spatial-query" && (path == "/api/amnion/v1" || strings.HasPrefix(path, "/api/amnion/v1/")) {
 		return "remote_action_forbidden", "Local Amnion action routes are disabled in remote read-only view mode.", true
 	}

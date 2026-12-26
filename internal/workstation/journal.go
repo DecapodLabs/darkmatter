@@ -430,19 +430,15 @@ func DetectOSBootID() string {
 }
 
 func sanitizeRestorableBrowserURL(raw string) string {
-	trimmed := strings.TrimSpace(raw)
-	if trimmed == "" {
+	dec := EvaluateExternalURL(raw, URLPolicyOptions{})
+	if !dec.Allowed || dec.NormalizedURL == "" {
 		return ""
 	}
-	u, err := url.Parse(trimmed)
+	u, err := url.Parse(dec.NormalizedURL)
 	if err != nil || !strings.EqualFold(u.Scheme, "https") || u.User != nil {
 		return ""
 	}
-	host := strings.ToLower(u.Hostname())
-	if host == "" || host == "localhost" || host == "127.0.0.1" || host == "::1" {
-		return ""
-	}
-	// Strip query/fragment from persisted browser metadata to avoid storing OAuth/session tokens (#120)
+	// Strip query/fragment from persisted browser metadata to avoid storing OAuth/session tokens (#120/#121)
 	u.RawQuery = ""
 	u.Fragment = ""
 	return u.String()

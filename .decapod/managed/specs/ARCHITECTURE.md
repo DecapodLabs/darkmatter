@@ -1,5 +1,18 @@
 # Architecture
 
+## Multi-Surface Security Isolation, Epoch Sessions & Custody Boundaries (#121, #130)
+
+- **Loopback transport & epoch-bound workstation session architecture (`internal/loopback/request.go`, `internal/server/workstation_handlers.go`, `internal/server/remote_view.go`, `internal/server/server.go`, `cmd/darkmatter/main.go`):**
+  - Extends `loopback.RequestRejection` with exact `Referer` listener matching and adds `loopback.StrictMutationRejection` blocking `Sec-Fetch-Mode: no-cors` on state-changing HTTP verbs.
+  - Upgrades `workstationRuntime` from a static boot token to monotonic epoch sessions (`sessionID`, `sessionEpoch`, `revokedDigests`, `dm_ws_epoch` `HttpOnly; SameSite=Strict` HMAC cookie, epoch-pinned `wsTicketEntry`, and tracked `activeWSConn` handles) with `POST /api/v1/workstation/session/rotate` and `POST /api/v1/workstation/session/revoke` (`DELETE /api/v1/workstation/session`) that synchronously invalidate stale tickets and sever live prior-epoch WebSockets.
+  - Wires explicit `Options.ReadOnly` from `cmd/darkmatter/main.go` (`-read-only`), attaches `server.NewRedactingWriter` to `http.Server.ErrorLog`, routes all remote-view `/api/v1/terminal/*` and `/api/v1/workstation/*` calls to `403` via `isRemoteViewWorkstationOrTerminalRoute`, and wraps `/api/v1/workstation/{resources,runtime-adapters,workloads,journal,friction,browser/evaluate-url}` inside `ZeroSecretGate.ServeGated`.
+- **Unified server + native macOS + JS URL/SSRF/redirect/popup/download isolation (`internal/workstation/url_policy.go`, `internal/workstation/journal.go`, `internal/terminal/escape_filter.go`, `desktop/macos/DarkmatterApp.swift`, `web/morphogenesis/browser_surface.js`, `web/morphogenesis/terminal_surface.js`):**
+  - Centralizes server-side fail-closed URL evaluation (`EvaluateExternalURL`, `EvaluateRedirect`, `EvaluatePopup`, `EvaluateDownload`) behind `POST /api/v1/workstation/browser/evaluate-url` and reuses it in `sanitizeRestorableBrowserURL`, keeping full CIDR parity across Go, Swift (`IsolatedBrowserPolicy.evaluate`, `evaluatePopup`, `evaluateResponse`), and JS (`classifyBrowserNavigationUrl`, `validateBrowserRedirect`, `validateBrowserPopup`, `validateBrowserDownload`, `validatePostMessageEvent`) without mutating any file in the 17-file `SHARED_FRONTEND_ALLOWLIST`.
+  - Adds `decidePolicyFor navigationResponse`, `shouldPerformDownload` refusal, and `.linkActivated` popup gating to both `IsolatedBrowserManager` and `DarkmatterAppDelegate` in `desktop/macos/DarkmatterApp.swift`.
+- **Terminal surface classification, Decapod custody verification & centralized redaction (`internal/terminal/session.go`, `internal/server/secret_redactor.go`, `internal/server/zero_secret_gate.go`, `internal/server/cross_harness_handlers.go`):**
+  - Adds `SurfaceClass` (`human_shell` vs `managed_agent_shell`), `GovernedProofCapable` (always `false` on raw PTYs), `AuthorityClass` (`local_human_interactive` vs `decapod_governed_agent`), `DecapodCustodyVerified`, and `verifyLocalDecapodCustody` (read-only non-symlinked `.decapod/data/decapod.db` active-claim check + protected-branch refusal) alongside `enforceTerminalSessionScope` and `validateCanonicalRepoRoot`.
+  - Centralizes secret scrubbing in `RedactSecretText` (wired into `writeJSONError`, `NewRedactingWriter`, `redactAuditString`, and expanded `ZeroSecretGate` / `SanitizeDiagnosticText` / `scrubCrossHarnessText`) and fixes local/remote foreign-repo and foreign-account filtering in `serveCrossHarnessSessions`.
+
 ## Hardened Terminal VT Escape Mediator, Bracketed Paste Safety & Engine ADR (#123)
 
 - **UTF-8-aware server-side VT escape & input mediator (`internal/terminal/escape_filter.go`, `internal/terminal/session.go`, `internal/server/workstation_handlers.go`):**
@@ -336,8 +349,8 @@ A single `sharedAccessCoordinator` instance feeds the persistent Observer banner
 
 ## Codebase Attestation
 
-- Repository signal fingerprint: `3713d434f6004f81515f170fc30ea36a4c5083d34972ceb47748d31d1b0bd154`
-- Significant implementation surfaces: `.github/` (3 files), `README.md/` (1 files), `cmd/` (6 files), `desktop/` (1 files), `go.mod/` (1 files), `go.sum/` (1 files), `internal/` (314 files), `scripts/` (3 files), `tests/` (2 files), `web/` (94 files)
+- Repository signal fingerprint: `f19384b03de8bd7f6f0a8ae89edabfd4ae6fdd5c519a06075c2e60978fb6347e`
+- Significant implementation surfaces: `.github/` (3 files), `README.md/` (1 files), `cmd/` (7 files), `desktop/` (1 files), `go.mod/` (1 files), `go.sum/` (1 files), `internal/` (319 files), `scripts/` (3 files), `tests/` (2 files), `web/` (94 files)
 - Refreshed from the current codebase by `decapod rpc --op specs.refresh`
 <!-- decapod:codebase-attestation:end -->
 

@@ -83,15 +83,26 @@ export function validateTerminalHyperlink(rawUrl) {
     rawHost.endsWith('.localhost') ||
     rawHost.endsWith('.local') ||
     rawHost.endsWith('.internal') ||
+    rawHost.endsWith('.home.arpa') ||
+    rawHost.endsWith('.') ||
     rawHost === '0.0.0.0' ||
     rawHost === '::' ||
     rawHost === '::1' ||
     rawHost === '0:0:0:0:0:0:0:1' ||
     rawHost.startsWith('127.') ||
+    rawHost.startsWith('10.') ||
+    rawHost.startsWith('192.168.') ||
+    /^172\.(?:1[6-9]|2\d|3[01])\./.test(rawHost) ||
+    /^100\.(?:6[4-9]|[7-9]\d|1[01]\d|12[0-7])\./.test(rawHost) ||
     rawHost.startsWith('169.254.') ||
     rawHost.startsWith('::ffff:127.') ||
     rawHost.startsWith('::ffff:7f') ||
-    rawHost.startsWith('fe80:') ||
+    rawHost.startsWith('::ffff:10.') ||
+    rawHost.startsWith('::ffff:192.168.') ||
+    rawHost.startsWith('::ffff:169.254.') ||
+    /^::ffff:(?:0a|a9fe|c0a8|ac1[0-9a-f])/i.test(rawHost) ||
+    /^fe[89ab]/i.test(rawHost) ||
+    /^f[cd]/i.test(rawHost) ||
     isObfuscatedHostLiteral(rawHost)
   ) {
     return Object.freeze({ allowed: false, url: '', reason: 'loopback_or_local_blocked' });

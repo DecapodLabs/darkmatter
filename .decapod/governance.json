@@ -1,7 +1,7 @@
 {
   "schema_version": "1.0.0",
   "baseline": {
-    "accepted_commit": "73892fbe2debce251fc53b5a249d82e0e3a8eb39",
+    "accepted_commit": "969d0e45516fa8107bed08ae4a6a7949f31a4aca",
     "unresolved": {
       "claim:cache-event-qualification-126": {
         "falsifier": "Fails if any test in internal/workstation/cache_event_qual_126_test.go, internal/server/cache_event_qual_126_test.go, go test -p=1 -count=1 ./..., node --test web/darkmatter-ui.test.mjs, or decapod validate fails, or if docs/qualification/cache-and-events-126.{md,json} diverges from measured receipts.",
@@ -90,56 +90,55 @@
     }
   },
   "change": {
-    "id": "change_01MAQY9W5K6GZR3Y2M27G3BYFH",
-    "base_commit": "73892fbe2debce251fc53b5a249d82e0e3a8eb39",
+    "id": "change_01MAR068Z62A9G06AG7E1H6S9K",
+    "base_commit": "969d0e45516fa8107bed08ae4a6a7949f31a4aca",
     "target_base": "origin/main"
   },
   "claims": {
-    "claim-123-engine-adr": {
-      "statement": "Measured head-to-head Chrome CDP and package inspection selects vendored MIT @xterm/xterm@6.0.0 + addon-fit@0.11.0 over ghostty-web@0.4.0 and defers native libghostty-vt with explicit fallback and re-evaluation criteria.",
-      "falsifier": "ghostty-web@0.4.0 passes StrictCSP script-src 'self', ships screen-reader ARIA tree, exposes client-side OSC/CSI/DCS mediation hooks, and undercuts xterm payload, or measurements are unrepeatable.",
+    "claim-121-browser-ssrf": {
+      "statement": "Trusted Darkmatter UI and native bridges are isolated from external content via StrictCSP, nonPersistent WKWebView with zero IPC handlers, strict https-only scheme allowlists, SSRF/private-IP/loopback/link-local/metadata/obfuscated-IP denial, redirect/popup/download guards, and strict postMessage origin checks.",
+      "falsifier": "Any blocked scheme (file/javascript/data/blob), private/loopback/metadata/obfuscated IP, non-gesture popup, untrusted download, or spoofed postMessage origin is admitted.",
       "status": "supported",
       "proof_refs": [
-        "docs/qualification/terminal-123.json",
-        "docs/qualification/terminal-123.md",
-        "docs/terminal-qualification.md"
-      ]
-    },
-    "claim-123-escape-and-paste-hardening": {
-      "statement": "Server-side EscapeSanitizer and client-side terminal_surface.js block OSC 52, non-http(s)/loopback/control-char OSC 8, OSC 6/7/50/1337, CSI XTWINOPS, DCS/APC/PM/SOS, neutralize bracketed-paste breakouts, require confirmation for multi-line/unsafe pastes, sanitize diagnostics, and survive malformed escape fuzzing without corrupting UTF-8 or breaking real interactive TUIs.",
-      "falsifier": "Any adverse test leaks OSC 52/unsafe OSC 8/XTWINOPS/DCS/APC/PM, permits bracketed paste breakout, leaks raw escapes or secrets in diagnostics, corrupts UTF-8 graphemes, or fails real creack/pty TUI probes.",
-      "status": "supported",
-      "proof_refs": [
-        "internal/server/workstation_security_test.go",
-        "internal/terminal/qual_123_test.go",
+        "desktop/macos/test-security.sh",
+        "docs/qualification/security-isolation-121.json",
+        "internal/workstation/url_policy_test.go",
         "web/darkmatter-ui.test.mjs",
         "web/morphogenesis/terminal_browser_surface.test.mjs"
       ]
     },
-    "claim-123-qualification-artifacts": {
-      "statement": "Repeatable Go and Node qualification suites and regenerated docs/qualification/terminal-123.{md,json} pass with honest NOT_RUN_NO_PROVIDER_SPEND disclosure for paid Codex API sessions and zero private/host leakage.",
-      "falsifier": "Qualification tests fail, artifact schema or hygiene checks fail, or any skipped/unavailable probe is fabricated.",
+    "claim-121-custody-secrets": {
+      "statement": "Repo/path/symlink boundaries fail closed; ordinary human_shell sessions carry explicit surface_class=human_shell, governed_proof_capable=false, authority_class=local_human_interactive and cannot mint governed proof; managed_agent execution requires verified Decapod custody; and secrets never leak in logs, errors, telemetry, or #130 observations/exports.",
+      "falsifier": "Any symlink escape, human_shell proof escalation, unverified managed_agent launch, or secret/canary/cross-harness leak survives adversarial testing against the built binary.",
       "status": "supported",
       "proof_refs": [
-        "docs/qualification/terminal-123.json",
-        "internal/terminal/qual_123_test.go"
+        "cmd/darkmatter/security_isolation_121_test.go",
+        "docs/qualification/security-isolation-121.json",
+        "docs/qualification/security-isolation-121.md",
+        "internal/server/security_isolation_121_test.go"
+      ]
+    },
+    "claim-121-transport-auth": {
+      "statement": "Local loopback transport rejects non-loopback binds, DNS-rebinding Host headers, cross-origin Origin/Referer/Sec-Fetch-Site/no-cors CSRF, cross-origin/missing-origin WebSockets, rotated/revoked workstation session epochs and WS tickets, and enforces server-side 403 for read-only/hosted escalation attempts.",
+      "falsifier": "Any adversarial HTTP/WS request bypassing Host/Origin/Referer/CSRF/epoch revocation or any read-only/hosted client reaching PTY/workloads/resources succeeds with 2xx/101.",
+      "status": "supported",
+      "proof_refs": [
+        "cmd/darkmatter/security_isolation_121_test.go",
+        "docs/qualification/security-isolation-121.json",
+        "internal/loopback/request_test.go",
+        "internal/server/security_isolation_121_test.go"
       ]
     }
   },
   "checkpoints": [
     {
-      "id": "ckpt-123-terminal-qual-hardening",
-      "summary": "Qualified @xterm/xterm@6.0.0 vs ghostty-web@0.4.0 & libghostty-vt, hardened server+client VT escape and bracketed-paste mediation, added repeatable Go/Node/TUI qualification suites, regenerated docs/qualification/terminal-123.{md,json}, and updated living specs.",
-      "input_digest": "sha256:e8bb0fd7b4c190852120a490fddf8702bcc61fc4302d1b5b60370e8fc65bc1af",
-      "proof_refs": [
-        "docs/qualification/terminal-123.json",
-        "internal/terminal/qual_123_test.go",
-        "web/darkmatter-ui.test.mjs"
-      ]
+      "id": "ckpt-121-security-isolation",
+      "summary": "Harden browser, terminal, local transport, governed execution custody, and #130 cross-harness isolation with live built-binary adversarial suite and qualification artifacts (#121).",
+      "input_digest": "sha256:4dc9a0188bebd5b19edfda66db972ebac3e326db33398af1ca4c5baf84a2dfe9"
     }
   ],
   "intents": {
-    "intent:change_01MAQY9W5K6GZR3Y2M27G3BYFH": {
+    "intent:change_01MAR068Z62A9G06AG7E1H6S9K": {
       "acceptance_criteria": [],
       "assumptions": [],
       "boundaries": [
@@ -149,14 +148,14 @@
         "root"
       ],
       "created_sequence": 1,
-      "id": "intent:change_01MAQY9W5K6GZR3Y2M27G3BYFH",
+      "id": "intent:change_01MAR068Z62A9G06AG7E1H6S9K",
       "instruction_origin": {
         "source_ref": "caller:unverified"
       },
       "out_of_scope": [],
       "proof_requirements": [],
-      "raw_intent": "Qualify Ghostty/ghostty-web vs xterm.js and harden terminal surface (#123)",
-      "refined_intent": "Qualify Ghostty/ghostty-web vs xterm.js and harden terminal surface (#123)",
+      "raw_intent": "Isolate browser, terminal, local transport and governed execution (#121)\n\nImplement server-side and native-host security isolation boundaries across local transport/auth/CSRF/WS, browser/external content/native bridge, repo/path/symlink and governed execution custody, and secret redaction, with live loopback adversarial tests and qualification artifacts (#121).",
+      "refined_intent": "Isolate browser, terminal, local transport and governed execution (#121)\n\nImplement server-side and native-host security isolation boundaries across local transport/auth/CSRF/WS, browser/external content/native bridge, repo/path/symlink and governed execution custody, and secret redaction, with live loopback adversarial tests and qualification artifacts (#121).",
       "status": "refined",
       "updated_sequence": 3
     }
@@ -169,78 +168,80 @@
       },
       "deferred_questions": [],
       "human_questions": [],
-      "intent": "Reproducibly qualify ghostty-web@0.4.0 / libghostty-vt vs vendored @xterm/xterm@6.0.0 + addon-fit@0.11.0 over Go creack/pty, record a measured ADR and fallback criteria, harden server and client privileged escape mediation (OSC 52, OSC 8 allowlist, OSC 6/7/50/1337, CSI XTWINOPS, DCS/APC/PM/SOS, bracketed-paste breakout neutralization, cancellable multi-line paste, diagnostic sanitization, fuzz resilience), and publish repeatable qualification tests and artifacts (docs/qualification/terminal-123.{md,json}) with zero paid LLM API spend.",
+      "intent": "Isolate browser, terminal, local transport and governed execution (#121)\n\nImplement server-side and native-host security isolation boundaries across local transport/auth/CSRF/WS, browser/external content/native bridge, repo/path/symlink and governed execution custody, and secret redaction, with live loopback adversarial tests and qualification artifacts (#121).",
       "phases": [],
       "proof_hooks": [
-        "decapod validate",
-        "GOMAXPROCS=2 CGO_ENABLED=0 go test -v -count=1 ./internal/terminal ./internal/server",
-        "node --test web/morphogenesis/terminal_browser_surface.test.mjs web/darkmatter-ui.test.mjs web/morphogenesis/shared_release_conformance.test.mjs"
+        "decapod validate"
       ],
       "schema_version": "1.1.0",
       "spec_reviews": [
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/ARCHITECTURE.md",
-          "reason": "Documented UTF-8-aware EscapeSanitizer state machine, CSI XTWINOPS/DCS/APC/PM/SOS mediation, bracketed-paste breakout defense, and client-side terminal_surface.js/workspace_shell.js paste confirmation guard.",
-          "reviewed_code_fingerprint": "3713d434f6004f81515f170fc30ea36a4c5083d34972ceb47748d31d1b0bd154",
-          "reviewed_diff_fingerprint": "5e6e2020fc2e1fb68a0b500094fb2d52bdadf3947099c6fa058f6493278221d0",
-          "spec_material_hash": "1ade93f7ee01a8c9cfc8fd292fa2fe1322ecb796d544ca567f92c2e1bb0a8bde"
+          "reason": "Documented #121/#130 multi-surface security isolation architecture across Go server, Swift macOS WKWebView host, and JS browser/terminal modules.",
+          "reviewed_code_fingerprint": "f19384b03de8bd7f6f0a8ae89edabfd4ae6fdd5c519a06075c2e60978fb6347e",
+          "reviewed_diff_fingerprint": "c51cd1a67218b7ea4123226c33c614a990860f6811891d0b6e8abe7e5fc09066",
+          "spec_material_hash": "91d68f1e81b56593cef434b91123fff8f51f1520fec13196e37241d42ec707d9"
         },
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/INTERFACES.md",
-          "reason": "Documented expanded SanitizerStats JSON fields, WritePaste/WS paste frames, client validation/paste/diagnostic helpers, and darkmatter.terminal_qualification.v1 artifact schema.",
-          "reviewed_code_fingerprint": "3713d434f6004f81515f170fc30ea36a4c5083d34972ceb47748d31d1b0bd154",
-          "reviewed_diff_fingerprint": "5e6e2020fc2e1fb68a0b500094fb2d52bdadf3947099c6fa058f6493278221d0",
-          "spec_material_hash": "fa0ae382a4ebf59cc4df22365f09fd80069d12f0555499e3424d2d12402619c4"
+          "reason": "Documented #121/#130 session rotate/revoke, evaluate-url, claim-proof denial, SessionInfo surface/authority classification, RedactSecretText, and qualification artifact schemas.",
+          "reviewed_code_fingerprint": "f19384b03de8bd7f6f0a8ae89edabfd4ae6fdd5c519a06075c2e60978fb6347e",
+          "reviewed_diff_fingerprint": "c51cd1a67218b7ea4123226c33c614a990860f6811891d0b6e8abe7e5fc09066",
+          "spec_material_hash": "839bd14ebbe09701349bfc6a4406cfe75a1ad7033e36158d2ccc0a821e1ac3ef"
         },
         {
           "disposition": "unchanged_with_reason",
           "path": ".decapod/managed/specs/OPERATIONS.md",
-          "reason": "Operational lifecycle and deployment topology unchanged; only generated codebase attestation refreshed.",
-          "reviewed_code_fingerprint": "3713d434f6004f81515f170fc30ea36a4c5083d34972ceb47748d31d1b0bd154",
-          "reviewed_diff_fingerprint": "5e6e2020fc2e1fb68a0b500094fb2d52bdadf3947099c6fa058f6493278221d0",
+          "reason": "CLI flags, loopback defaults, and deployment lifecycle remain unchanged apart from -read-only enforcement and redacted HTTP ErrorLog documented in SECURITY.md and ARCHITECTURE.md.",
+          "reviewed_code_fingerprint": "f19384b03de8bd7f6f0a8ae89edabfd4ae6fdd5c519a06075c2e60978fb6347e",
+          "reviewed_diff_fingerprint": "c51cd1a67218b7ea4123226c33c614a990860f6811891d0b6e8abe7e5fc09066",
           "spec_material_hash": "7f35f45e8c6cde995649a08df66e8ce8adfc25ebf67654037093bb33bcdebe35"
         },
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/SECURITY.md",
-          "reason": "Documented StrictCSP preservation, dual server/client OSC 52/8/6/7/9/21/50/777/1337 + XTWINOPS + DCS/APC/PM/SOS mediation, bracketed-paste breakout neutralization, and diagnostic redaction.",
-          "reviewed_code_fingerprint": "3713d434f6004f81515f170fc30ea36a4c5083d34972ceb47748d31d1b0bd154",
-          "reviewed_diff_fingerprint": "5e6e2020fc2e1fb68a0b500094fb2d52bdadf3947099c6fa058f6493278221d0",
-          "spec_material_hash": "cb988d7a94fcbbb1e5fb58f63e274cf6f6862ab996cfd6e8629282a0569b811d"
+          "reason": "Documented #121/#130 loopback Host/Origin/Referer/CSRF/WS epoch auth, SSRF/browser/WKWebView isolation, canonical path/symlink containment, human_shell vs Decapod custody, and centralized secret redaction.",
+          "reviewed_code_fingerprint": "f19384b03de8bd7f6f0a8ae89edabfd4ae6fdd5c519a06075c2e60978fb6347e",
+          "reviewed_diff_fingerprint": "c51cd1a67218b7ea4123226c33c614a990860f6811891d0b6e8abe7e5fc09066",
+          "spec_material_hash": "4b8b16176dbfe8c7e7ac7a15c58f490dd5a84a60ca8a858f1c2e0997cce948ee"
         }
       ],
       "state": "APPROVED",
       "stop_conditions": [],
-      "title": "Qualify Ghostty/ghostty-web vs xterm.js and harden terminal surface (#123)",
+      "title": "Isolate browser, terminal, local transport and governed execution (#121)",
       "todo_ids": [
-        "bugs_01maqy8ynab8z4fa"
+        "secu_01mar05462gprhyv"
       ],
       "unknowns": [],
       "unresolved_contradictions": [],
-      "updated_at": "1798248354Z"
+      "updated_at": "1798250682Z"
     },
     "trajectory": {
       "active_boundaries": [
         "Current claimed task and isolated work branch"
       ],
-      "artifact_hash": "sha256:77e7a5ec39f9e355f3a534f3acc4ec12092e83d60d25981c8543fd94c880953d",
+      "artifact_hash": "sha256:24448b30bb46735b6c31870756b88940e79320e0b4e962658da9ffd17c640d6e",
       "checks": [
         {
-          "name": "chrome-cdp-engine-spike-123",
+          "name": "go-security-isolation-121",
           "status": "passed"
         },
         {
-          "name": "go-test-server-security-123",
+          "name": "live-binary-adversarial-121",
           "status": "passed"
         },
         {
-          "name": "go-test-terminal-123",
+          "name": "node-ui-454",
           "status": "passed"
         },
         {
-          "name": "node-ui-and-conformance-123",
+          "name": "swift-security-policy",
+          "status": "passed"
+        },
+        {
+          "name": "swift-typecheck",
           "status": "passed"
         }
       ],
@@ -249,92 +250,88 @@
         "events": [
           {
             "event_id": "event:2",
-            "intent_id": "intent:change_01MAQY9W5K6GZR3Y2M27G3BYFH",
+            "intent_id": "intent:change_01MAR068Z62A9G06AG7E1H6S9K",
             "kind": "created",
             "sequence": 2
           },
           {
             "event_id": "event:3",
-            "intent_id": "intent:change_01MAQY9W5K6GZR3Y2M27G3BYFH",
+            "intent_id": "intent:change_01MAR068Z62A9G06AG7E1H6S9K",
             "kind": "refined",
             "sequence": 3
           },
           {
-            "detail": "trajectory:branch_01MAQY9W8ZB8TVC7XQA28BH6S0",
+            "detail": "trajectory:branch_01MAR0692P0D2YAM8S7C99AMV6",
             "event_id": "event:4",
-            "intent_id": "intent:change_01MAQY9W5K6GZR3Y2M27G3BYFH",
+            "intent_id": "intent:change_01MAR068Z62A9G06AG7E1H6S9K",
             "kind": "trajectory_step_recorded",
             "sequence": 4
-          },
-          {
-            "detail": "trajectory:branch_01MAQY9W8ZB8TVC7XQA28BH6S0",
-            "event_id": "event:5",
-            "intent_id": "intent:change_01MAQY9W5K6GZR3Y2M27G3BYFH",
-            "kind": "trajectory_step_recorded",
-            "sequence": 5
           }
         ],
         "knowledge_candidates": [],
-        "next_sequence": 5,
+        "next_sequence": 4,
         "schema_version": "1.1.0",
         "trajectories": {
-          "branch_01MAQY9W8ZB8TVC7XQA28BH6S0": {
+          "branch_01MAR0692P0D2YAM8S7C99AMV6": {
             "evidence_only": true,
-            "id": "branch_01MAQY9W8ZB8TVC7XQA28BH6S0",
-            "intent_id": "intent:change_01MAQY9W5K6GZR3Y2M27G3BYFH",
+            "id": "branch_01MAR0692P0D2YAM8S7C99AMV6",
+            "intent_id": "intent:change_01MAR068Z62A9G06AG7E1H6S9K",
             "steps": [
               {
                 "action": "trajectory.record",
                 "custody_event_id": "event:4",
                 "observations": [
+                  "internal/loopback/request.go",
+                  "internal/server/workstation_handlers.go",
+                  "internal/server/remote_view.go",
+                  "internal/server/server.go",
+                  "internal/server/zero_secret_gate.go",
+                  "internal/server/cross_harness_handlers.go",
+                  "internal/terminal/session.go",
+                  "internal/terminal/escape_filter.go",
+                  "internal/workstation/journal.go",
+                  "cmd/darkmatter/main.go",
+                  "desktop/macos/DarkmatterApp.swift",
+                  "web/morphogenesis/browser_surface.js",
+                  "web/morphogenesis/terminal_surface.js",
+                  "internal/loopback/request.go",
+                  "internal/loopback/request_test.go",
+                  "internal/workstation/url_policy.go",
+                  "internal/workstation/url_policy_test.go",
+                  "internal/workstation/journal.go",
                   "internal/terminal/escape_filter.go",
                   "internal/terminal/session.go",
-                  "internal/terminal/terminal_test.go",
+                  "internal/server/secret_redactor.go",
+                  "internal/server/zero_secret_gate.go",
+                  "internal/server/remote_view.go",
+                  "internal/server/cross_harness_handlers.go",
                   "internal/server/workstation_handlers.go",
-                  "internal/server/workstation_security_test.go",
+                  "internal/server/server.go",
+                  "internal/server/security_isolation_121_test.go",
+                  "cmd/darkmatter/main.go",
+                  "cmd/darkmatter/security_isolation_121_test.go",
+                  "desktop/macos/DarkmatterApp.swift",
+                  "desktop/macos/test-security.sh",
+                  "web/morphogenesis/browser_surface.js",
                   "web/morphogenesis/terminal_surface.js",
                   "web/morphogenesis/terminal_browser_surface.test.mjs",
-                  "web/morphogenesis/workspace_shell.js",
-                  "docs/terminal-qualification.md",
-                  "tools/export-shared-frontend.mjs"
+                  "web/darkmatter-ui.test.mjs",
+                  "docs/qualification/security-isolation-121.json",
+                  "docs/qualification/security-isolation-121.md",
+                  "docs/qualification/security-isolation-121.json",
+                  "docs/qualification/security-isolation-121.md"
                 ],
-                "proof_refs": [],
+                "proof_refs": [
+                  "swift-security-policy",
+                  "swift-typecheck",
+                  "go-security-isolation-121",
+                  "live-binary-adversarial-121",
+                  "node-ui-454"
+                ],
                 "scope": [
                   "root"
                 ],
                 "sequence": 4,
-                "validation_findings": []
-              },
-              {
-                "action": "trajectory.record",
-                "custody_event_id": "event:5",
-                "observations": [
-                  "internal/terminal/escape_filter.go",
-                  "internal/terminal/session.go",
-                  "internal/terminal/qual_123_test.go",
-                  "internal/server/workstation_handlers.go",
-                  "internal/server/workstation_security_test.go",
-                  "web/morphogenesis/terminal_surface.js",
-                  "web/morphogenesis/workspace_shell.js",
-                  "web/morphogenesis/workspace.css",
-                  "web/morphogenesis/terminal_browser_surface.test.mjs",
-                  "web/darkmatter-ui.test.mjs",
-                  "docs/terminal-qualification.md",
-                  "docs/qualification/terminal-123.md",
-                  "docs/qualification/terminal-123.json",
-                  "docs/qualification/terminal-123.json: regenerated from live darwin/arm64 Chrome CDP + creack/pty vim/tmux/codex-cli runs; 5/5 adverse controls passed; live paid Codex session marked NOT_RUN_NO_PROVIDER_SPEND",
-                  "node --test web/darkmatter-ui.test.mjs: 452/452 pass; web/morphogenesis/terminal_browser_surface.test.mjs & shared_release_conformance.test.mjs: 11/11 pass"
-                ],
-                "proof_refs": [
-                  "go-test-terminal-123",
-                  "go-test-server-security-123",
-                  "node-ui-and-conformance-123",
-                  "chrome-cdp-engine-spike-123"
-                ],
-                "scope": [
-                  "root"
-                ],
-                "sequence": 5,
                 "validation_findings": []
               }
             ]
@@ -344,36 +341,50 @@
       "declared_commands": [],
       "destination": "pull request",
       "evidence": [
-        "docs/qualification/terminal-123.json: regenerated from live darwin/arm64 Chrome CDP + creack/pty vim/tmux/codex-cli runs; 5/5 adverse controls passed; live paid Codex session marked NOT_RUN_NO_PROVIDER_SPEND",
-        "node --test web/darkmatter-ui.test.mjs: 452/452 pass; web/morphogenesis/terminal_browser_surface.test.mjs & shared_release_conformance.test.mjs: 11/11 pass"
+        "docs/qualification/security-isolation-121.json",
+        "docs/qualification/security-isolation-121.md"
       ],
       "inspected_files": [
-        "docs/terminal-qualification.md",
+        "cmd/darkmatter/main.go",
+        "desktop/macos/DarkmatterApp.swift",
+        "internal/loopback/request.go",
+        "internal/server/cross_harness_handlers.go",
+        "internal/server/remote_view.go",
+        "internal/server/server.go",
         "internal/server/workstation_handlers.go",
-        "internal/server/workstation_security_test.go",
+        "internal/server/zero_secret_gate.go",
         "internal/terminal/escape_filter.go",
         "internal/terminal/session.go",
-        "internal/terminal/terminal_test.go",
-        "tools/export-shared-frontend.mjs",
-        "web/morphogenesis/terminal_browser_surface.test.mjs",
-        "web/morphogenesis/terminal_surface.js",
-        "web/morphogenesis/workspace_shell.js"
+        "internal/workstation/journal.go",
+        "web/morphogenesis/browser_surface.js",
+        "web/morphogenesis/terminal_surface.js"
       ],
-      "intent_id": "intent:change_01MAQY9W5K6GZR3Y2M27G3BYFH",
+      "intent_id": "intent:change_01MAR068Z62A9G06AG7E1H6S9K",
       "modified_files": [
-        "docs/qualification/terminal-123.json",
-        "docs/qualification/terminal-123.md",
-        "docs/terminal-qualification.md",
+        "cmd/darkmatter/main.go",
+        "cmd/darkmatter/security_isolation_121_test.go",
+        "desktop/macos/DarkmatterApp.swift",
+        "desktop/macos/test-security.sh",
+        "docs/qualification/security-isolation-121.json",
+        "docs/qualification/security-isolation-121.md",
+        "internal/loopback/request.go",
+        "internal/loopback/request_test.go",
+        "internal/server/cross_harness_handlers.go",
+        "internal/server/remote_view.go",
+        "internal/server/secret_redactor.go",
+        "internal/server/security_isolation_121_test.go",
+        "internal/server/server.go",
         "internal/server/workstation_handlers.go",
-        "internal/server/workstation_security_test.go",
+        "internal/server/zero_secret_gate.go",
         "internal/terminal/escape_filter.go",
-        "internal/terminal/qual_123_test.go",
         "internal/terminal/session.go",
+        "internal/workstation/journal.go",
+        "internal/workstation/url_policy.go",
+        "internal/workstation/url_policy_test.go",
         "web/darkmatter-ui.test.mjs",
+        "web/morphogenesis/browser_surface.js",
         "web/morphogenesis/terminal_browser_surface.test.mjs",
-        "web/morphogenesis/terminal_surface.js",
-        "web/morphogenesis/workspace.css",
-        "web/morphogenesis/workspace_shell.js"
+        "web/morphogenesis/terminal_surface.js"
       ],
       "next_transitions": [
         "Refine plan and declare falsifiable checks"
@@ -381,10 +392,10 @@
       "repo_scope": [
         "root"
       ],
-      "run_id": "branch_01MAQY9W8ZB8TVC7XQA28BH6S0",
+      "run_id": "branch_01MAR0692P0D2YAM8S7C99AMV6",
       "schema_version": "1.1.0",
       "shortcut_risk_signals": [],
-      "task_id": "bugs_01maqy8ynab8z4fa",
+      "task_id": "secu_01mar05462gprhyv",
       "tool_calls": [],
       "unresolved_assumptions": []
     }

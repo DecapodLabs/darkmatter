@@ -462,7 +462,8 @@ func IsSafeTerminalHyperlink(raw string) bool {
 	}
 	if host == "localhost" || strings.HasSuffix(host, ".localhost") ||
 		strings.HasSuffix(host, ".local") || strings.HasSuffix(host, ".internal") ||
-		host == "0.0.0.0" || host == "::" || host == "::1" {
+		strings.HasSuffix(host, ".home.arpa") || strings.HasSuffix(host, ".") ||
+		host == "0.0.0.0" || host == "::" || host == "::1" || host == "100.100.100.200" {
 		return false
 	}
 	// Reject decimal/hex/octal obfuscated IPv4 literals (e.g. 2130706433, 0x7f000001, 0177.0.0.1)
@@ -470,8 +471,14 @@ func IsSafeTerminalHyperlink(raw string) bool {
 		return false
 	}
 	if ip := net.ParseIP(host); ip != nil {
-		if ip.IsLoopback() || ip.IsLinkLocalUnicast() || ip.IsLinkLocalMulticast() ||
+		if ip4 := ip.To4(); ip4 != nil {
+			ip = ip4
+		}
+		if ip.IsLoopback() || ip.IsPrivate() || ip.IsLinkLocalUnicast() || ip.IsLinkLocalMulticast() ||
 			ip.IsUnspecified() || ip.IsMulticast() {
+			return false
+		}
+		if len(ip) == net.IPv4len && ip[0] == 100 && ip[1] >= 64 && ip[1] <= 127 {
 			return false
 		}
 	}
@@ -693,7 +700,7 @@ func sanitizePasteBody(body []byte) ([]byte, int) {
 
 var (
 	diagANSIStripRe = regexp.MustCompile(`(?:\x1b(?:\][^\x07\x1b\r\n]*(?:\x07|\x1b\\)?|\[[0-?]*[ -/]*[@-~]?|[P_^X][^\x1b\r\n]*(?:\x1b\\)?|[@-Z\\-_])|(?:\xc2)?\x9d[^\x07\x9c\r\n]*(?:\x9c|\x07)?|(?:\xc2)?\x9b[0-?]*[ -/]*[@-~]?|(?:\xc2)?[\x90\x98\x9e\x9f][^\x9c\r\n]*(?:\x9c)?)`)
-	diagSecretRe    = regexp.MustCompile(`(?i)\b(?:bearer\s+[A-Za-z0-9._~+/=-]{8,}|(?:sk|nvapi|ghp|gho|ghu|ghs|ghr|xoxb|xoxp)[_-][A-Za-z0-9_-]{8,}|(?:token|ticket|api[_-]?key|secret|password)\s*[=:]\s*[^\s,;'"&]{6,})`)
+	diagSecretRe    = regexp.MustCompile(`(?i)(?:-----BEGIN [A-Z0-9 ]*PRIVATE KEY-----[\s\S]*?-----END [A-Z0-9 ]*PRIVATE KEY-----|-----BEGIN [A-Z0-9 ]*PRIVATE KEY-----|\bbearer\s+[A-Za-z0-9._~+/=-]{8,}|\b(?:sk|rk|nvapi|ghp|gho|ghu|ghs|ghr|github_pat|xoxb|xoxp|whsec|sbp|sb_secret)[_-][A-Za-z0-9_-]{8,}|\b(?:AKIA|ASIA|AIDA|AROA)[0-9A-Z]{16}\b|\bAIza[0-9A-Za-z_-]{35}\b|\beyJ[A-Za-z0-9_-]{10,}\.eyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\b|\b(?:set-cookie|cookie|x-darkmatter-workstation-token|x-amnion-token)\s*:\s*[^\r\n;]+|\b(?:token|access_token|refresh_token|ticket|api[_-]?key|apikey|secret|password|session_token|workstation_token)\s*[=:]\s*[^\s,;'"&]{6,})`)
 )
 
 // SanitizeDiagnosticText strips ANSI/OSC/CSI/DCS/APC/PM control sequences and redacts

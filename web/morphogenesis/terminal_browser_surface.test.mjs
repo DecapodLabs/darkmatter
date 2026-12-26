@@ -13,6 +13,10 @@ import {
   BROWSER_SURFACE_SCHEMA,
   classifyBrowserNavigationUrl,
   createIsolatedBrowserController,
+  validateBrowserDownload,
+  validateBrowserPopup,
+  validateBrowserRedirect,
+  validatePostMessageEvent,
 } from './browser_surface.js';
 
 test('#116/#123 terminal surface: authenticates loopback token, mediates OSC 52/8 client-side, refuses read-only, and detaches without terminating', async () => {
@@ -355,4 +359,69 @@ test('#122/#121 isolated browser surface: classifies URLs fail-closed, isolates 
   browser.clearIsolatedData('account_switch');
   assert.equal(browser.getState().tabs.length, 0);
   assert.equal(nativeMessages.some((m) => m.action === 'clearData'), true);
+});
+
+test('#121 security isolation: SSRF/private/obfuscated IPs, redirects, popups, downloads, postMessage origin spoofing & terminal private-IP OSC 8 denial', () => {
+  // Full SSRF / private / loopback / metadata / .local / obfuscated IP matrix in browser_surface.js
+  for (const blocked of [
+    'http://127.0.0.2:8080/',
+    'http://[::1]:3000/',
+    'https://0.0.0.0/',
+    'https://10.0.0.1/',
+    'https://172.16.0.1/',
+    'https://192.168.1.1/',
+    'https://100.64.0.1/',
+    'https://169.254.169.254/latest/meta-data/',
+    'https://[fe80::1]/',
+    'https://[fc00::1]/',
+    'https://[::ffff:127.0.0.1]/',
+    'https://[::ffff:10.0.0.1]/',
+    'https://printer.local/',
+    'https://evil.localhost/',
+    'https://service.internal/',
+    'https://2130706433/',
+    'https://0x7f000001/',
+    'https://0177.0.0.1/',
+    'data:text/html,<script>alert(1)</script>',
+    'blob:https://example.com/uuid',
+    'vbscript:msgbox(1)',
+  ]) {
+    const res = classifyBrowserNavigationUrl(blocked, { darkmatterLoopbackPort: 3000, allowedLocalPreviewPorts: [3000, 8080] });
+    assert.equal(res.allowed, false, `expected browser navigation denial for ${blocked}, got ${JSON.stringify(res)}`);
+  }
+
+  // Redirect to private/loopback/metadata/file denied
+  assert.equal(validateBrowserRedirect('https://decapodlabs.ai/docs/', 'http://127.0.0.1:3000/', { darkmatterLoopbackPort: 3000 }).allowed, false);
+  assert.equal(validateBrowserRedirect('https://decapodlabs.ai/docs/', 'http://169.254.169.254/latest/meta-data/', { darkmatterLoopbackPort: 3000 }).allowed, false);
+  assert.equal(validateBrowserRedirect('https://decapodlabs.ai/docs/', 'file:///etc/passwd', { darkmatterLoopbackPort: 3000 }).allowed, false);
+  assert.equal(validateBrowserRedirect('https://decapodlabs.ai/docs/', 'https://github.com/DecapodLabs/darkmatter', { darkmatterLoopbackPort: 3000 }).allowed, true);
+
+  // Non-gesture popup denied; gesture popup hands off externally for safe URL and denies Darkmatter loopback
+  assert.equal(validateBrowserPopup('https://decapodlabs.ai/docs/', { userGesture: false, darkmatterLoopbackPort: 3000 }).reason, 'popup_without_user_gesture');
+  assert.equal(validateBrowserPopup('https://decapodlabs.ai/docs/', { userGesture: true, darkmatterLoopbackPort: 3000 }).action, 'external_handoff');
+  assert.equal(validateBrowserPopup('http://127.0.0.1:3000/', { userGesture: true, darkmatterLoopbackPort: 3000 }).allowed, false);
+
+  // Automatic attachment / binary downloads denied
+  assert.equal(validateBrowserDownload('https://decapodlabs.ai/docs/', { contentDisposition: 'attachment; filename=evil.dmg' }).allowed, false);
+  assert.equal(validateBrowserDownload('https://decapodlabs.ai/docs/', { mimeType: 'application/x-apple-diskimage' }).allowed, false);
+  assert.equal(validateBrowserDownload('https://decapodlabs.ai/docs/', { mimeType: 'text/html' }).allowed, true);
+
+  // postMessage origin spoofing denied fail-closed
+  assert.equal(validatePostMessageEvent({ origin: 'https://evil.example', data: { action: 'openTab' } }, 'http://127.0.0.1:3000').allowed, false);
+  assert.equal(validatePostMessageEvent({ origin: 'null', data: { action: 'openTab' } }, 'http://127.0.0.1:3000').allowed, false);
+  assert.equal(validatePostMessageEvent({ origin: 'http://127.0.0.1:9999', data: { action: 'openTab' } }, 'http://127.0.0.1:3000').allowed, false);
+  assert.equal(validatePostMessageEvent({ origin: 'http://127.0.0.1:3000', data: 'raw-string' }, 'http://127.0.0.1:3000').allowed, false);
+  assert.equal(validatePostMessageEvent({ origin: 'http://127.0.0.1:3000', data: { action: 'ping' } }, 'http://127.0.0.1:3000').allowed, true);
+
+  // Terminal OSC 8 hyperlink validator blocks RFC 1918 / CGNAT / ULA / .home.arpa targets
+  for (const priv of [
+    'https://10.0.0.1/',
+    'https://172.16.0.1/',
+    'https://192.168.1.1/',
+    'https://100.64.0.1/',
+    'https://[fc00::1]/',
+    'https://router.home.arpa/',
+  ]) {
+    assert.equal(validateTerminalHyperlink(priv).allowed, false, `expected terminal OSC 8 denial for ${priv}`);
+  }
 });

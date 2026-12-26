@@ -316,6 +316,10 @@ type CrossHarnessInvariants struct {
 	ZeroSecretGate                    bool `json:"zero_secret_gate"`
 	NoAlwaysOnCollector               bool `json:"no_always_on_collector"`
 	NoManualSlashInitRequired         bool `json:"no_manual_slash_init_required"`
+	MetadataOnlyDefault               bool `json:"metadata_only_default"`
+	GrantsFileAccess                  bool `json:"grants_file_access"`
+	GrantsTranscriptAccess            bool `json:"grants_transcript_access"`
+	LocalZeroUnexpectedEgress         bool `json:"local_zero_unexpected_egress"`
 }
 
 type CrossHarnessAdapterStatus struct {
@@ -600,6 +604,10 @@ func defaultCrossHarnessInvariants() CrossHarnessInvariants {
 		ZeroSecretGate:                    true,
 		NoAlwaysOnCollector:               true,
 		NoManualSlashInitRequired:         true,
+		MetadataOnlyDefault:               true,
+		GrantsFileAccess:                  false,
+		GrantsTranscriptAccess:            false,
+		LocalZeroUnexpectedEgress:         true,
 	}
 }
 
@@ -830,16 +838,22 @@ func serveCrossHarnessSessions(
 		adapters = defaultCrossHarnessAdapters(optInEnabled)
 	}
 
-	// Build verified projections, enforcing server-side authorization and opt-in boundaries.
+	// Build verified projections, enforcing server-side authorization, repo/account scope, and opt-in boundaries.
 	sessions := make([]CrossHarnessSession, 0, len(rawObs.Sessions))
 	for _, raw := range rawObs.Sessions {
 		if raw.ExternalOnly && !optInEnabled {
 			continue
 		}
+		rawRepo := strings.TrimSpace(raw.RepoID)
+		if repoID != "" && !isDefaultRepository(repoID) && rawRepo != "" &&
+			rawRepo != repoID && rawRepo != resolvedRepoID && rawRepo != strings.TrimSpace(snap.Source.Repository) {
+			// Never leak observations explicitly bound to a foreign repository (#121/#130)
+			continue
+		}
 		if remoteViewActive {
 			// Fail-closed: remote view never discloses unbound external sessions,
 			// foreign repositories, or foreign org/account observations.
-			if strings.TrimSpace(raw.RepoID) == "" || !remotePrincipal.AllowsRepo(strings.TrimSpace(raw.RepoID)) {
+			if rawRepo == "" || !remotePrincipal.AllowsRepo(rawRepo) {
 				continue
 			}
 			if strings.TrimSpace(raw.OrgID) != "" && remotePrincipal.OrgID != "" && strings.TrimSpace(raw.OrgID) != remotePrincipal.OrgID {
@@ -850,8 +864,12 @@ func serveCrossHarnessSessions(
 				strings.TrimSpace(raw.AccountID) != remotePrincipal.Principal {
 				continue
 			}
-		} else if requestedAccount != "" && strings.TrimSpace(raw.AccountID) != "" && strings.TrimSpace(raw.AccountID) != requestedAccount {
-			continue
+		} else if requestedAccount != "" {
+			rawAcct := strings.TrimSpace(raw.AccountID)
+			rawOrg := strings.TrimSpace(raw.OrgID)
+			if (rawAcct != "" && rawAcct != requestedAccount) || (rawOrg != "" && rawOrg != requestedAccount) {
+				continue
+			}
 		}
 
 		proj := projectCrossHarnessSession(raw, snap, resolvedRepoID, effectiveSelectedRev, limit, offset)
@@ -1025,6 +1043,22 @@ func scrubCrossHarnessText(raw string) (string, int) {
 		return "", 0
 	}
 	redacted := 0
+	if stripped := redactorANSIRe.ReplaceAllString(s, ""); stripped != s {
+		s = stripped
+		redacted++
+	}
+	if stripped := redactorPEMBlockRe.ReplaceAllString(s, "[redacted]"); stripped != s {
+		s = stripped
+		redacted++
+	}
+	if stripped := redactorHeaderRe.ReplaceAllString(s, "$1: [redacted]"); stripped != s {
+		s = stripped
+		redacted++
+	}
+	if stripped := redactorQueryRe.ReplaceAllString(s, "$1$2=[redacted]"); stripped != s {
+		s = stripped
+		redacted++
+	}
 	for _, re := range zeroSecretPatterns {
 		if re.MatchString(s) {
 			s = re.ReplaceAllString(s, "[redacted]")
@@ -1039,6 +1073,19 @@ func scrubCrossHarnessText(raw string) (string, int) {
 		s = queryTokenSecretRe.ReplaceAllString(s, "[redacted]")
 		redacted++
 	}
+	// Strip remaining C0/C1 control characters from hostile tool outputs / error logs (#121/#130)
+	var clean strings.Builder
+	clean.Grow(len(s))
+	for _, r := range s {
+		if r < 0x20 || r == 0x7f || (r >= 0x80 && r <= 0x9f) {
+			if r == '\n' || r == '\r' || r == '\t' {
+				clean.WriteByte(' ')
+			}
+			continue
+		}
+		clean.WriteRune(r)
+	}
+	s = strings.TrimSpace(clean.String())
 	if len(s) > maxCrossHarnessSummaryLen {
 		s = s[:maxCrossHarnessSummaryLen]
 	}

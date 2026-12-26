@@ -1,5 +1,14 @@
 # Validation
 
+## Security Isolation Adversarial Qualification & Live Built-Binary Proofs (#121, #130)
+
+- **Unit & server-side adversarial negative controls (`internal/loopback/request_test.go`, `internal/workstation/url_policy_test.go`, `internal/server/security_isolation_121_test.go`):**
+  - Proves DNS-rebinding `Host` spoofing, cross-origin `Origin`/`Referer`/`Sec-Fetch-Site`/`Sec-Fetch-Mode: no-cors` CSRF denial, epoch session rotation/revocation + stale cookie + pre-rotation WS ticket + live WS teardown, explicit `--read-only` and `--remote-view-config` `403` enforcement across PTY/workloads/journal/resources/runtime-adapters, `47`-case URL/SSRF/scheme/redirect/popup/download denial matrix, canonical path/symlink containment (`filepath.EvalSymlinks`), `human_shell` labeling & proof-escalation refusal, read-only SQLite Decapod custody enforcement for `managed_agent_execution`, centralized `RedactSecretText`/`NewRedactingWriter`/`ZeroSecretGate` secret blocking, and `#130` cross-harness isolation (hostile ANSI/XSS/secret spans, foreign-repo/account filtering, external-origin `403`, and `opt_in=false` zero-leak consent withdrawal).
+- **Live compiled binary loopback adversarial qualification (`cmd/darkmatter/security_isolation_121_test.go`, `docs/qualification/security-isolation-121.{md,json}`):**
+  - Compiles the standalone `darkmatter` binary (`CGO_ENABLED=0`) and executes all 10 adversarial negative control suites (`ctrl_loopback_bind_only` + `ctrl_1`..`ctrl_9`) over real TCP/HTTP/WebSocket sockets against interactive, `--read-only`, and `--remote-view-config` subprocesses, verifying zero leaked tokens/secrets in stdout/stderr logs and clean process shutdown.
+- **Native macOS Swift & Web UI bridge proofs (`desktop/macos/test-security.sh`, `swiftc -typecheck desktop/macos/DarkmatterApp.swift`, `web/morphogenesis/terminal_browser_surface.test.mjs`, `web/darkmatter-ui.test.mjs`, `web/morphogenesis/shared_release_conformance.test.mjs`):**
+  - Verifies `IsolatedBrowserPolicy` Swift preconditions (full SSRF/private/loopback/metadata/obfuscated-IP/scheme/popup-gesture/redirect/download matrix) and full `DarkmatterApp.swift` Swift typecheck, verifies JS browser SSRF/redirect/popup/download/`postMessage` origin-spoofing & private-IP terminal OSC 8 denial (`454/454` tests passing in `web/darkmatter-ui.test.mjs`, exact 17-file `SHARED_FRONTEND_ALLOWLIST` preserved). Live WindowServer GUI `WKWebView` interaction remains explicitly documented as `UNVERIFIED_GUI_ONLY` in `docs/qualification/security-isolation-121.{md,json}`.
+
 ## Terminal Emulator Qualification, Escape Mediation & Real PTY TUI Proofs (#123)
 
 - **Head-to-head Chrome CDP & package spike (`docs/qualification/terminal-123.{md,json}`, `docs/terminal-qualification.md`):** Isolated Headless Chrome CDP runs on `darwin/arm64` proved `@xterm/xterm@6.0.0` + `@xterm/addon-fit@0.11.0` (`354,049 B` offline vs `1,104,963 B` for `ghostty-web@0.4.0`, `3.12x` smaller) passes `StrictCSP` (`script-src 'self'`) with `26.3 ms` cold init, `3.4 ms` feature probe, `78.6 ms` (`25.45 MiB/s`) 2 MiB output flood, `106.0 ms` 20x resize burst, `16.6 ms` p50 / `17.8 ms` p95 60 Hz echo latency, `9.55 MiB` post-flood heap (`5,032` bounded lines), `.xterm-accessibility` + `aria-live` (`89` DOM nodes), and all 4 client parser/link hooks, while `ghostty-web@0.4.0` failed `StrictCSP` (`WebAssembly.compile()`), rendered canvas-only (`2` DOM nodes, zero ARIA live tree), and lacked client parser mediation hooks.
@@ -124,7 +133,7 @@ Keep the approved plan, claims and spec reviews in the current governance record
 
 ## Codebase Attestation
 
-- Repository signal fingerprint: `3713d434f6004f81515f170fc30ea36a4c5083d34972ceb47748d31d1b0bd154`
-- Significant implementation surfaces: `.github/` (3 files), `README.md/` (1 files), `cmd/` (6 files), `desktop/` (1 files), `go.mod/` (1 files), `go.sum/` (1 files), `internal/` (314 files), `scripts/` (3 files), `tests/` (2 files), `web/` (94 files)
+- Repository signal fingerprint: `f19384b03de8bd7f6f0a8ae89edabfd4ae6fdd5c519a06075c2e60978fb6347e`
+- Significant implementation surfaces: `.github/` (3 files), `README.md/` (1 files), `cmd/` (7 files), `desktop/` (1 files), `go.mod/` (1 files), `go.sum/` (1 files), `internal/` (319 files), `scripts/` (3 files), `tests/` (2 files), `web/` (94 files)
 - Refreshed from the current codebase by `decapod rpc --op specs.refresh`
 <!-- decapod:codebase-attestation:end -->
