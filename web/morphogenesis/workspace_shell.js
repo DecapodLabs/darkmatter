@@ -1530,8 +1530,37 @@ export function createSharedAccessCoordinator({
   };
 }
 
+const WORKSPACE_SVG_NS = ['http:', '', 'www.w3.org', '2000', 'svg'].join('/');
+
+const WORKSPACE_MIC_ICON_SHAPES = Object.freeze([
+  ['rect', { x: '6', y: '2.2', width: '4', height: '7.2', rx: '2' }],
+  ['path', { d: 'M3.8 7.8a4.2 4.2 0 0 0 8.4 0M8 12v2.2M5.8 14.2h4.4' }],
+]);
+
+function createWorkspaceIconSvg(doc, shapes, size = 15) {
+  const svg = typeof doc.createElementNS === 'function'
+    ? doc.createElementNS(WORKSPACE_SVG_NS, 'svg')
+    : doc.createElement('svg');
+  svg.setAttribute('width', String(size));
+  svg.setAttribute('height', String(size));
+  svg.setAttribute('viewBox', '0 0 16 16');
+  svg.setAttribute('fill', 'none');
+  svg.setAttribute('stroke', 'currentColor');
+  svg.setAttribute('stroke-width', '1.55');
+  svg.setAttribute('stroke-linecap', 'round');
+  svg.setAttribute('stroke-linejoin', 'round');
+  svg.setAttribute('aria-hidden', 'true');
+  for (const [tag, attrs] of shapes) {
+    const elNode = typeof doc.createElementNS === 'function'
+      ? doc.createElementNS(WORKSPACE_SVG_NS, tag)
+      : doc.createElement(tag);
+    for (const [k, v] of Object.entries(attrs)) elNode.setAttribute(k, String(v));
+    svg.appendChild(elNode);
+  }
+  return svg;
+}
+
 function buildWorkspaceSkeleton(doc, rootEl) {
-  const SVG_NS = ['http:', '', 'www.w3.org', '2000', 'svg'].join('/');
   const mk = (tag, attrs = {}, children = []) => {
     const node = doc.createElement(tag);
     for (const [k, v] of Object.entries(attrs)) {
@@ -1543,28 +1572,7 @@ function buildWorkspaceSkeleton(doc, rootEl) {
     for (const c of children) if (c) node.appendChild(c);
     return node;
   };
-  const mkSvg = (shapes) => {
-    const svg = typeof doc.createElementNS === 'function'
-      ? doc.createElementNS(SVG_NS, 'svg')
-      : doc.createElement('svg');
-    svg.setAttribute('width', '15');
-    svg.setAttribute('height', '15');
-    svg.setAttribute('viewBox', '0 0 16 16');
-    svg.setAttribute('fill', 'none');
-    svg.setAttribute('stroke', 'currentColor');
-    svg.setAttribute('stroke-width', '1.55');
-    svg.setAttribute('stroke-linecap', 'round');
-    svg.setAttribute('stroke-linejoin', 'round');
-    svg.setAttribute('aria-hidden', 'true');
-    for (const [tag, attrs] of shapes) {
-      const elNode = typeof doc.createElementNS === 'function'
-        ? doc.createElementNS(SVG_NS, tag)
-        : doc.createElement(tag);
-      for (const [k, v] of Object.entries(attrs)) elNode.setAttribute(k, String(v));
-      svg.appendChild(elNode);
-    }
-    return svg;
-  };
+  const mkSvg = (shapes) => createWorkspaceIconSvg(doc, shapes, 15);
   const ICONS = {
     compare: [['rect', { x: '2', y: '3', width: '12', height: '10', rx: '2' }], ['line', { x1: '8', y1: '3', x2: '8', y2: '13' }]],
     addPane: [['rect', { x: '2', y: '3', width: '12', height: '10', rx: '2' }], ['line', { x1: '8', y1: '5.8', x2: '8', y2: '10.2' }], ['line', { x1: '5.8', y1: '8', x2: '10.2', y2: '8' }]],
@@ -1578,6 +1586,7 @@ function buildWorkspaceSkeleton(doc, rootEl) {
     camera: [['rect', { x: '2', y: '4.4', width: '8.6', height: '7.2', rx: '1.6' }], ['polygon', { points: '10.6,6.8 14.2,5.1 14.2,10.9 10.6,9.2' }]],
     info: [['circle', { cx: '8', cy: '4.6', r: '0.85', fill: 'currentColor', stroke: 'none' }], ['path', { d: 'M8 7.2v4.6' }]],
     user: [['circle', { cx: '8', cy: '5.5', r: '2.4' }], ['path', { d: 'M3.2 13.4c.7-2.2 2.5-3.4 4.8-3.4s4.1 1.2 4.8 3.4' }]],
+    mic: WORKSPACE_MIC_ICON_SHAPES,
   };
   const sep = () => mk('span', { className: 'pill-sep', 'aria-hidden': 'true' });
 
@@ -1682,6 +1691,7 @@ function buildWorkspaceSkeleton(doc, rootEl) {
     ]),
     mk('button', { id: 'btn-amnion-mic', className: 'amnion-mic-trigger', type: 'button', 'aria-label': 'Talk to Amnion (V for voice, Cmd+V for Live Call)', title: 'Voice (V hold/latch) · Live Call (⌘V)' }, [
       mk('span', { className: 'amnion-mic-dot', 'aria-hidden': 'true' }),
+      mk('span', { className: 'amnion-mic-icon', 'aria-hidden': 'true' }, [mkSvg(ICONS.mic)]),
       mk('span', { id: 'amnion-mic-label', text: 'Speak' }),
       mk('kbd', { className: 'kbd-hint', text: 'V' }),
     ]),
@@ -1880,6 +1890,7 @@ export function mountWorkspace({
   hostMenuActions = null,
   estateSwitchers = null,
   hostIdentity = null,
+  buildInfo = null,
   onLocalTeamSharing = null,
   onAddRepositories = null,
   onReorderRepositories = null,
@@ -2513,6 +2524,9 @@ export function mountWorkspace({
         .then(() => adapter.fetchHealth({ signal: lifecycle.signal }))
         .catch(() => null);
       if (lifecycle.signal.aborted) return false;
+      if (health && typeof health === 'object') {
+        runtimeHealthMeta = health;
+      }
       if (!health || health.status !== 'ok' || health.air_gap_enforced !== false || health.remote_view_enabled) {
         proState.airGapBlocked = true;
         proState.healthChecked = true;
@@ -2858,10 +2872,7 @@ export function mountWorkspace({
 
   const uiState = {
     estateOpen: false,
-    estateEditMode: false,
     estateQuery: '',
-    customRepoOrder: [],
-    hiddenRepoKeys: new Set(),
     galaxyOrgFilter: null,
     sliceOpen: false,
     isolateOpen: false,
@@ -3884,11 +3895,129 @@ export function mountWorkspace({
     syncOverlayVisibility();
   }
 
-  function appendBuild(container) {
-    const build = surface === 'local_desktop' ? win.darkmatterDesktopBuild :
-      doc.querySelector?.('meta[name="decapod-asset-release"]')?.content;
-    if (typeof build === 'string' && /^[a-zA-Z0-9._-]{1,80}$/.test(build)) {
-      container.appendChild(el('small', 'dm-build-label', 'Build ' + build));
+  function sanitizeBuildToken(value) {
+    if (typeof value !== 'string') return '';
+    const trimmed = value.trim();
+    if (!trimmed || trimmed.length > 80) return '';
+    return /^[a-zA-Z0-9._+:/-]+$/.test(trimmed) ? trimmed : '';
+  }
+
+  function normalizeBuildInfo(raw) {
+    if (!raw || typeof raw !== 'object') return null;
+    const version = sanitizeBuildToken(raw.version || raw.appVersion || '');
+    const build = sanitizeBuildToken(raw.build || raw.buildNumber || raw.assetRelease || raw.commit || raw.buildCommit || raw.build_commit || '');
+    const uiCommit = sanitizeBuildToken(raw.uiCommit || raw.ui_commit || raw.sharedUiCommit || '');
+    const buildTime = sanitizeBuildToken(raw.buildTime || raw.build_time || '');
+    const labelRaw = typeof raw.label === 'string' ? raw.label.trim().slice(0, 120) : '';
+    if (!version && !build && !uiCommit && !buildTime && !labelRaw) return null;
+    return { version, build, uiCommit, buildTime, label: labelRaw };
+  }
+
+  let currentBuildInfo = normalizeBuildInfo(buildInfo);
+  let runtimeHealthMeta = null;
+  let buildCopyTimer = null;
+
+  function loadRuntimeHealthMeta() {
+    if (typeof adapter?.fetchHealth !== 'function') return;
+    Promise.resolve()
+      .then(() => adapter.fetchHealth({ signal: lifecycle.signal }))
+      .then((health) => {
+        if (lifecycle.signal.aborted || !health || typeof health !== 'object') return;
+        runtimeHealthMeta = health;
+        if (uiState.settingsOpen) renderSettingsModal();
+        if (uiState.shortcutsOpen) renderShortcutsModal();
+      })
+      .catch(() => {});
+  }
+
+  function resolveBuildDisplay() {
+    const adapterBuild = typeof adapter?.getBuildInfo === 'function' ? normalizeBuildInfo(adapter.getBuildInfo()) : null;
+    const explicit = currentBuildInfo || adapterBuild;
+    const health = (runtimeHealthMeta && typeof runtimeHealthMeta === 'object' ? runtimeHealthMeta : null)
+      || (store.model?.raw?.health && typeof store.model.raw.health === 'object' ? store.model.raw.health : null);
+    const healthVersion = sanitizeBuildToken(health?.version || '');
+    const healthCommit = sanitizeBuildToken(health?.build_commit || health?.buildCommit || '');
+    const healthTime = sanitizeBuildToken(health?.build_time || health?.buildTime || '');
+    const desktopBuild = surface === 'local_desktop' ? sanitizeBuildToken(win?.darkmatterDesktopBuild || '') : '';
+    const metaRelease = sanitizeBuildToken(doc.querySelector?.('meta[name="decapod-asset-release"]')?.content || '');
+
+    const version = explicit ? explicit.version : healthVersion;
+    const build = explicit ? explicit.build : (healthCommit || metaRelease);
+    const uiCommit = explicit?.uiCommit || '';
+    const buildTime = explicit?.buildTime || healthTime;
+
+    if (explicit) {
+      const parts = [
+        version ? `Darkmatter ${version}` : 'Darkmatter',
+        build ? `build ${build}` : '',
+        uiCommit ? `ui ${uiCommit}` : '',
+        desktopBuild && desktopBuild !== build ? `desktop ${desktopBuild}` : '',
+      ].filter(Boolean);
+      const text = explicit.label || parts.join(' · ');
+      return { compactText: text, fullText: text, copyText: text, version, build, uiCommit, buildTime, desktopBuild };
+    }
+
+    if (healthCommit) {
+      const parts = [
+        healthVersion ? `Darkmatter ${healthVersion}` : 'Darkmatter',
+        `build ${healthCommit}`,
+        desktopBuild ? `desktop ${desktopBuild}` : '',
+      ].filter(Boolean);
+      const text = parts.join(' · ');
+      return { compactText: text, fullText: text, copyText: text, version: healthVersion, build: healthCommit, uiCommit: '', buildTime: healthTime, desktopBuild };
+    }
+
+    if (desktopBuild) {
+      const compact = `Build ${desktopBuild}`;
+      const full = healthVersion ? `Darkmatter ${healthVersion} · ${compact}` : `Darkmatter · ${compact}`;
+      return { compactText: compact, fullText: full, copyText: full, version: healthVersion, build: desktopBuild, uiCommit: '', buildTime: healthTime, desktopBuild };
+    }
+
+    if (metaRelease) {
+      const compact = `Build ${metaRelease}`;
+      const full = healthVersion ? `Darkmatter ${healthVersion} · build ${metaRelease}` : `Darkmatter · build ${metaRelease}`;
+      return { compactText: compact, fullText: full, copyText: full, version: healthVersion, build: metaRelease, uiCommit: '', buildTime: healthTime, desktopBuild: '' };
+    }
+
+    if (healthVersion) {
+      const text = `Darkmatter ${healthVersion}`;
+      return { compactText: text, fullText: text, copyText: text, version: healthVersion, build: '', uiCommit: '', buildTime: healthTime, desktopBuild: '' };
+    }
+
+    return { compactText: '', fullText: 'Darkmatter · build dev', copyText: 'Darkmatter · build dev', version: '', build: 'dev', uiCommit: '', buildTime: '', desktopBuild: '' };
+  }
+
+  function triggerBuildCopy(btn, text, idleLabel) {
+    if (!btn || !text) return;
+    copyTextWithFallback(text, { doc, win });
+    btn.textContent = 'Copied';
+    btn.classList.add('is-copied');
+    if (buildCopyTimer) clearTimeout(buildCopyTimer);
+    buildCopyTimer = setTimeout(() => {
+      buildCopyTimer = null;
+      if (!lifecycle.signal.aborted && btn.isConnected) {
+        btn.textContent = idleLabel;
+        btn.classList.remove('is-copied');
+      }
+    }, 1500);
+  }
+
+  function appendBuild(container, { copyable = false } = {}) {
+    const info = resolveBuildDisplay();
+    if (copyable) {
+      const label = info.compactText || info.fullText;
+      const btn = el('button', 'dm-build-label is-copyable', label);
+      btn.type = 'button';
+      btn.setAttribute('data-settings-action', 'copy-build');
+      btn.setAttribute('data-build-value', info.copyText);
+      btn.title = 'Click to copy build identifier';
+      btn.setAttribute('aria-label', `Copy build info: ${info.copyText}`);
+      btn.addEventListener('click', () => triggerBuildCopy(btn, info.copyText, label));
+      container.appendChild(btn);
+      return;
+    }
+    if (info.compactText) {
+      container.appendChild(el('small', 'dm-build-label', info.compactText));
     }
   }
 
@@ -5040,7 +5169,7 @@ export function mountWorkspace({
         estateFallbackEl.appendChild(header);
         const constellationRepos = typeof store.getConstellationRepos === 'function' ? store.getConstellationRepos() : [];
         const rawRepos = constellationRepos.length > 0 ? constellationRepos : (Array.isArray(store.estate) ? store.estate : []);
-        const repos = rawRepos.filter((r) => r && !uiState.hiddenRepoKeys.has(r.repo_key));
+        const repos = rawRepos.filter(Boolean);
         if (repos.length === 0) {
           estateFallbackEl.appendChild(el('p', 'dm-fallback-estate-empty', 'No repositories discovered in this session yet.'));
           return;
@@ -5489,10 +5618,7 @@ export function mountWorkspace({
 
 
     if (store.scaleMode === 'galaxy') {
-      const allConstellationRepos = store.getConstellationRepos();
-      const repos = uiState.hiddenRepoKeys.size > 0
-        ? allConstellationRepos.filter((r) => !uiState.hiddenRepoKeys.has(r.repo_key))
-        : allConstellationRepos;
+      const repos = store.getConstellationRepos();
       const orgs = store.constellation.organizations || [];
       const liveSet = store.constellation.livePulses || new Set();
       if (repos.length === 0 && orgs.length === 0) {
@@ -6851,37 +6977,15 @@ export function mountWorkspace({
     head.appendChild(el('span', 'pop-title', 'Repositories'));
     const close = el('button', 'pop-close', '×');
     close.type = 'button';
+    close.setAttribute('aria-label', 'Close repositories menu');
     close.addEventListener('click', () => {
       uiState.estateOpen = false;
       syncOverlayVisibility();
     });
-    const headActions = el('div', 'vl-head-actions');
     const addRepoHandler = typeof currentOnAddRepositories === 'function'
       ? currentOnAddRepositories
       : (typeof hostMenuActions?.onAddRepositories === 'function' ? hostMenuActions.onAddRepositories : null);
-    if (addRepoHandler) {
-      const addBtn = el('button', 'le-filter-btn', '+ Add repo');
-      addBtn.type = 'button';
-      addBtn.dataset.workspaceAction = 'add_repositories';
-      addBtn.addEventListener('click', () => {
-        uiState.estateOpen = false;
-        uiState.estateEditMode = false;
-        syncOverlayVisibility();
-        addRepoHandler();
-      });
-      headActions.appendChild(addBtn);
-    }
-    const editBtn = el('button', `le-filter-btn${uiState.estateEditMode ? ' is-active' : ''}`, uiState.estateEditMode ? 'Done' : 'Edit');
-    editBtn.type = 'button';
-    editBtn.dataset.workspaceAction = 'toggle_estate_edit';
-    editBtn.setAttribute('aria-pressed', String(uiState.estateEditMode));
-    editBtn.addEventListener('click', () => {
-      uiState.estateEditMode = !uiState.estateEditMode;
-      renderEstatePopover();
-    });
-    headActions.appendChild(editBtn);
-    headActions.appendChild(close);
-    head.appendChild(headActions);
+    head.appendChild(close);
     popoverEstate.appendChild(head);
 
     if (currentEstateSwitchers.length > 0) {
@@ -6932,20 +7036,11 @@ export function mountWorkspace({
       popoverEstate.appendChild(switchSec);
     }
 
-    const rawRepos = store.getConstellationRepos().length > 0
+    const allRepos = store.getConstellationRepos().length > 0
       ? store.getConstellationRepos()
       : (store.estate.length > 0
           ? store.estate
           : [{ repo_key: store.repoKey, repository: store.model?.repository || store.repoKey, head_short: '', posture: 'observed', available: true }]);
-    const orderIndex = new Map(uiState.customRepoOrder.map((k, idx) => [k, idx]));
-    const allRepos = rawRepos
-      .filter((r) => !uiState.hiddenRepoKeys.has(r.repo_key))
-      .slice()
-      .sort((a, b) => {
-        const ia = orderIndex.has(a.repo_key) ? orderIndex.get(a.repo_key) : Number.MAX_SAFE_INTEGER;
-        const ib = orderIndex.has(b.repo_key) ? orderIndex.get(b.repo_key) : Number.MAX_SAFE_INTEGER;
-        return ia - ib;
-      });
 
     const resolveRepoTier = (r) => {
       const explicit = String(r?.access_tier || r?.accessTier || '').trim().toLowerCase();
@@ -6957,29 +7052,6 @@ export function mountWorkspace({
       if (r?.seat_role === 'contributor' || r?.backend_authorized === true) return { label: 'Contributor', tone: 'ok', tip: 'Contributor: shared Cloud read/write and agent execution' };
       if (r?.seat_role === 'overseer' || r?.seat_role === 'observer') return { label: 'Observer', tone: 'warn', tip: 'Observer: shared Cloud read-only access' };
       return { label: 'Free', tone: '', tip: 'Free: GitHub or local repository exploration' };
-    };
-
-    const moveRepoInOrder = (repoKey, delta) => {
-      const keys = allRepos.map((item) => item.repo_key);
-      const idx = keys.indexOf(repoKey);
-      const nextIdx = idx + delta;
-      if (idx < 0 || nextIdx < 0 || nextIdx >= keys.length) return;
-      const copy = keys.slice();
-      const [moved] = copy.splice(idx, 1);
-      copy.splice(nextIdx, 0, moved);
-      uiState.customRepoOrder = copy;
-      if (typeof onReorderRepositories === 'function') onReorderRepositories(copy);
-      renderEstatePopover();
-    };
-
-    const removeRepoFromWorkspace = (r) => {
-      uiState.hiddenRepoKeys.add(r.repo_key);
-      if (typeof onRemoveRepository === 'function') onRemoveRepository(r);
-      for (const entry of mountedPanes.values()) {
-        const p = store.getPane(entry.paneEl?.dataset?.paneId);
-        if (p) renderPaneLensBar(entry.lensBarEl, p, entry.controller);
-      }
-      renderEstatePopover();
     };
 
     if (store.canEnterGalaxyView()) {
@@ -7011,8 +7083,8 @@ export function mountWorkspace({
       for (let rIdx = 0; rIdx < visible.length; rIdx++) {
         const r = visible[rIdx];
         const isCurrent = store.scaleMode !== 'galaxy' && r.repo_key === store.repoKey;
-        const item = el(uiState.estateEditMode ? 'div' : 'button', `estate-item${isCurrent ? ' active' : ''}`);
-        if (!uiState.estateEditMode) item.type = 'button';
+        const item = el('button', `estate-item${isCurrent ? ' active' : ''}`);
+        item.type = 'button';
         const top = el('div', 'item-top');
         top.appendChild(el('span', 'item-name', r.repository || r.repo_key));
         const tier = resolveRepoTier(r);
@@ -7020,31 +7092,9 @@ export function mountWorkspace({
         tierPill.title = tier.tip;
         tierPill.dataset.accessTier = tier.label.toLowerCase();
         top.appendChild(tierPill);
-        if (uiState.estateEditMode) {
-          const editBtns = el('span', 'vl-head-actions');
-          const upBtn = el('button', 'le-filter-btn', '↑');
-          upBtn.type = 'button';
-          upBtn.disabled = rIdx === 0;
-          upBtn.setAttribute('aria-label', `Move ${r.repository || r.repo_key} up`);
-          upBtn.addEventListener('click', (ev) => { ev.stopPropagation(); moveRepoInOrder(r.repo_key, -1); });
-          const downBtn = el('button', 'le-filter-btn', '↓');
-          downBtn.type = 'button';
-          downBtn.disabled = rIdx === visible.length - 1;
-          downBtn.setAttribute('aria-label', `Move ${r.repository || r.repo_key} down`);
-          downBtn.addEventListener('click', (ev) => { ev.stopPropagation(); moveRepoInOrder(r.repo_key, 1); });
-          const rmBtn = el('button', 'le-filter-btn', '×');
-          rmBtn.type = 'button';
-          rmBtn.setAttribute('aria-label', `Remove ${r.repository || r.repo_key}`);
-          rmBtn.addEventListener('click', (ev) => { ev.stopPropagation(); removeRepoFromWorkspace(r); });
-          editBtns.appendChild(upBtn);
-          editBtns.appendChild(downBtn);
-          editBtns.appendChild(rmBtn);
-          top.appendChild(editBtns);
-        } else {
-          const revLabel = estateRevisionLabel(r, store.model);
-          if (revLabel && revLabel !== 'Revision unavailable') {
-            top.appendChild(el('span', 'crumb-rev mono', revLabel));
-          }
+        const revLabel = estateRevisionLabel(r, store.model);
+        if (revLabel && revLabel !== 'Revision unavailable') {
+          top.appendChild(el('span', 'crumb-rev mono', revLabel));
         }
         item.appendChild(top);
 
@@ -7057,13 +7107,11 @@ export function mountWorkspace({
         }
         if (meta.childNodes.length > 0) item.appendChild(meta);
 
-        if (!uiState.estateEditMode) {
-          item.addEventListener('click', async () => {
-            uiState.estateOpen = false;
-            syncOverlayVisibility();
-            await activateRepositorySelection(r.repo_key, r);
-          });
-        }
+        item.addEventListener('click', async () => {
+          uiState.estateOpen = false;
+          syncOverlayVisibility();
+          await activateRepositorySelection(r.repo_key, r);
+        });
         itemsContainer.appendChild(item);
       }
       if (filtered.length > visible.length) {
@@ -7090,6 +7138,20 @@ export function mountWorkspace({
     listWrap.appendChild(itemsContainer);
     renderItems(uiState.estateQuery || '');
     popoverEstate.appendChild(listWrap);
+
+    if (addRepoHandler) {
+      const footer = el('div', 'pop-footer');
+      const addBtn = el('button', 'estate-add-repo-btn', '+ Add repository');
+      addBtn.type = 'button';
+      addBtn.dataset.workspaceAction = 'add_repositories';
+      addBtn.addEventListener('click', () => {
+        uiState.estateOpen = false;
+        syncOverlayVisibility();
+        addRepoHandler();
+      });
+      footer.appendChild(addBtn);
+      popoverEstate.appendChild(footer);
+    }
 
     const estateAccessState = sharedAccessCoordinator.getState();
     if (shouldShowLocalProDiscovery({
@@ -7428,7 +7490,7 @@ export function mountWorkspace({
       if (sec.id === activeTab.id) activeSettingsTabBtn = tabBtn;
     }
     nav.appendChild(navList);
-    appendBuild(nav);
+    appendBuild(nav, { copyable: true });
     settingsModal.appendChild(nav);
     if (typeof win?.requestAnimationFrame === 'function') {
       win.requestAnimationFrame(() => {
@@ -7574,6 +7636,32 @@ export function mountWorkspace({
         orgCard.appendChild(el('p', 'dm-settings-card-copy', 'No external organizations connected in this session. Personal local repositories remain available with no account.'));
       }
       body.appendChild(orgCard);
+
+      const buildInfoView = resolveBuildDisplay();
+      const buildCard = el('div', 'dm-settings-card dm-settings-build-card');
+      buildCard.setAttribute('data-settings-section', 'build');
+      const buildHead = el('div', 'dm-pro-header-row');
+      buildHead.appendChild(el('div', 'dm-settings-card-title', 'Build & Runtime'));
+      const surfaceLabel = surface === 'local_desktop'
+        ? (isNativeDesktopHost ? 'Desktop' : 'Local')
+        : (surface === 'cloud_hosted' || surface === 'hosted_cloud' ? 'Hosted Web' : 'Preview');
+      buildHead.appendChild(el('span', 'dm-pro-status-pill is-neutral', surfaceLabel));
+      buildCard.appendChild(buildHead);
+      const buildRow = el('div', 'dm-settings-build-row');
+      const buildCode = el('code', 'dm-settings-build-value mono', buildInfoView.fullText);
+      buildCode.setAttribute('data-build-readout', 'true');
+      buildRow.appendChild(buildCode);
+      const copyBuildBtn = el('button', 'host-menu-item dm-settings-copy-btn', 'Copy');
+      copyBuildBtn.type = 'button';
+      copyBuildBtn.setAttribute('data-settings-action', 'copy-build-card');
+      copyBuildBtn.setAttribute('aria-label', `Copy build info: ${buildInfoView.copyText}`);
+      copyBuildBtn.addEventListener('click', () => triggerBuildCopy(copyBuildBtn, buildInfoView.copyText, 'Copy'));
+      buildRow.appendChild(copyBuildBtn);
+      buildCard.appendChild(buildRow);
+      if (buildInfoView.buildTime) {
+        buildCard.appendChild(el('p', 'dm-settings-card-copy mono', `Built ${buildInfoView.buildTime.slice(0, 10)}`));
+      }
+      body.appendChild(buildCard);
     } else if (activeTab.id === 'appearance') {
       const themeCard = el('div', 'dm-settings-card');
       const activePref = store.themePreference || store.theme || 'dark';
@@ -14476,7 +14564,10 @@ export function mountWorkspace({
 
     const head = el('div', 'pop-header');
     const titleWrap = el('div', 'amnion-title-wrap');
-    titleWrap.appendChild(el('span', 'pop-title', 'Amnion'));
+    const headOrb = el('span', 'amnion-orb amnion-head-orb');
+    headOrb.setAttribute('aria-hidden', 'true');
+    titleWrap.appendChild(headOrb);
+    titleWrap.appendChild(el('span', 'pop-title amnion-head-title', 'Amnion'));
     if (uiState.activeThreadIndex > 0 && uiState.activeThreadTitle) {
       const tPill = el('button', 'dm-thread-badge', `#${uiState.activeThreadIndex} · ${uiState.activeThreadTitle} ×`);
       tPill.id = 'dm-amnion-thread-pill';
@@ -14489,26 +14580,32 @@ export function mountWorkspace({
       titleWrap.appendChild(tPill);
     } else {
       const spatial = buildSpatialPromptContext();
-      const scopeLabel = spatial.label ? `Thread 0 · ${spatial.label}` : 'Thread 0';
+      const friendlyScope = spatial.label === 'scope:estate'
+        ? 'All Workspaces'
+        : String(spatial.label || '').replace(/\b(org|repo|component|line):/g, '');
+      const scopeLabel = friendlyScope ? `Thread 0 · ${friendlyScope}` : 'Thread 0';
       const t0 = el('span', 'dm-thread-badge is-default', scopeLabel);
       t0.id = 'dm-amnion-thread-pill';
-      t0.title = 'Thread 0 master orchestrator (has visibility across all threaded agent streams + current canvas selection)';
+      t0.title = `Thread 0 master orchestrator (${spatial.label || 'scope:estate'})`;
       titleWrap.appendChild(t0);
     }
     head.appendChild(titleWrap);
     const headActions = el('div', 'amnion-head-actions');
-    const routeBtn = el('button', `dm-amnion-route-pill${uiState.amnionRouting.effective_source === 'local_override' ? ' is-override' : ''}`);
+    const routeLabel = formatRouteLabel(uiState.amnionRouting.effective);
+    const isRouteOverride = uiState.amnionRouting.effective_source === 'local_override';
+    const routeBtn = el('button', `dm-amnion-route-pill${isRouteOverride ? ' is-override' : ''}`);
     routeBtn.id = 'dm-amnion-route-btn';
     routeBtn.type = 'button';
-    routeBtn.title = 'Primary orchestrator route (.decapod/config.toml default; click to override locally)';
-    routeBtn.textContent = formatRouteLabel(uiState.amnionRouting.effective);
+    routeBtn.title = `${routeLabel} · ${isRouteOverride ? 'Local route override active (click to adjust)' : 'Primary orchestrator route (.decapod/config.toml default; click to override locally)'}`;
+    routeBtn.textContent = routeLabel;
     routeBtn.addEventListener('click', () => {
       uiState.amnionRouteMenuOpen = !uiState.amnionRouteMenuOpen;
       renderAmnionHorizon(input.value);
     });
     headActions.appendChild(routeBtn);
 
-    const expandBtn = el('button', 'pop-close', uiState.amnionCompact ? '\u2922' : '\u2921');
+    const headControls = el('div', 'amnion-head-controls');
+    const expandBtn = el('button', 'pop-close amnion-head-icon-btn', uiState.amnionCompact ? '\u2922' : '\u2921');
     expandBtn.id = 'dm-amnion-expand-btn';
     expandBtn.type = 'button';
     expandBtn.title = uiState.amnionCompact ? 'Expand to full Amnion interface (⌘C)' : 'Switch to compact prompt bar (C)';
@@ -14517,9 +14614,9 @@ export function mountWorkspace({
       uiState.amnionCompact = !uiState.amnionCompact;
       renderAmnionHorizon(input.value);
     });
-    headActions.appendChild(expandBtn);
+    headControls.appendChild(expandBtn);
 
-    const minBtn = el('button', 'pop-close', '\u2013');
+    const minBtn = el('button', 'pop-close amnion-head-icon-btn', '\u2013');
     minBtn.id = 'dm-amnion-minimize-btn';
     minBtn.type = 'button';
     minBtn.title = 'Stash to tray';
@@ -14531,12 +14628,14 @@ export function mountWorkspace({
         renderStashedTray();
       }
     });
-    headActions.appendChild(minBtn);
+    headControls.appendChild(minBtn);
 
-    const close = el('button', 'pop-close', '×');
+    const close = el('button', 'pop-close amnion-head-icon-btn amnion-close-btn', '×');
     close.type = 'button';
+    close.setAttribute('aria-label', 'Close Amnion');
     close.addEventListener('click', () => openAmnion(false));
-    headActions.appendChild(close);
+    headControls.appendChild(close);
+    headActions.appendChild(headControls);
     head.appendChild(headActions);
     amnionHorizon.appendChild(head);
 
@@ -14547,8 +14646,11 @@ export function mountWorkspace({
       const chainText = [rd.primary, rd.secondary, rd.tertiary]
         .filter((s) => s && s.harness)
         .map((s) => (s.model ? `${s.harness}/${s.model}` : s.harness))
-        .join(' -> ');
-      routePanel.appendChild(el('div', 'dm-amnion-route-chain', `Repo default (.decapod/config.toml): ${chainText || 'antigravity/latest'}`));
+        .join(' \u2192 ');
+      const chainRow = el('div', 'dm-amnion-route-chain');
+      chainRow.appendChild(el('span', 'dm-amnion-route-chain-label', 'Repo default'));
+      chainRow.appendChild(el('span', 'dm-amnion-route-chain-path mono', chainText || 'antigravity/latest'));
+      routePanel.appendChild(chainRow);
 
       const controls = el('div', 'dm-amnion-route-controls');
       const harnesses = uiState.amnionRouting.available_harnesses || [];
@@ -14582,20 +14684,23 @@ export function mountWorkspace({
       populateModels(curH, uiState.amnionRouting.effective?.model || '');
       hSelect.addEventListener('change', () => populateModels(hSelect.value, ''));
 
-      const applyBtn = el('button', 'primary-btn', 'Apply');
+      const applyBtn = el('button', 'primary-btn dm-route-apply-btn', 'Apply');
       applyBtn.id = 'dm-route-apply-btn';
       applyBtn.type = 'button';
       applyBtn.addEventListener('click', () => saveAmnionRoutingOverride(hSelect.value, mSelect.value, false));
 
-      const resetBtn = el('button', 'ghost-btn', 'Repo default');
+      const resetBtn = el('button', 'ghost-btn dm-route-reset-btn', 'Repo default');
       resetBtn.id = 'dm-route-reset-btn';
       resetBtn.type = 'button';
       resetBtn.addEventListener('click', () => saveAmnionRoutingOverride('', '', true));
 
+      const routeActions = el('div', 'dm-amnion-route-actions');
+      routeActions.appendChild(applyBtn);
+      routeActions.appendChild(resetBtn);
+
       controls.appendChild(hSelect);
       controls.appendChild(mSelect);
-      controls.appendChild(applyBtn);
-      controls.appendChild(resetBtn);
+      controls.appendChild(routeActions);
       routePanel.appendChild(controls);
       if (uiState.amnionRoutingError) {
         const rErr = uiState.amnionRoutingError;
@@ -14622,11 +14727,14 @@ export function mountWorkspace({
 
     const actionBar = el('div', 'amnion-composer-bar');
     const leftGroup = el('div', 'amnion-composer-left');
-    const inlineMicBtn = el('button', 'ghost-btn dm-amnion-inline-mic', 'V');
+    const inlineMicBtn = el('button', 'ghost-btn dm-amnion-inline-mic');
     inlineMicBtn.id = 'dm-amnion-inline-mic';
     inlineMicBtn.type = 'button';
     inlineMicBtn.title = 'Speak into Amnion (V)';
     inlineMicBtn.setAttribute('aria-label', 'Speak into Amnion');
+    inlineMicBtn.appendChild(createWorkspaceIconSvg(doc, WORKSPACE_MIC_ICON_SHAPES, 13));
+    inlineMicBtn.appendChild(el('span', 'dm-amnion-mic-text', 'Voice'));
+    inlineMicBtn.appendChild(el('kbd', 'kbd-hint', 'V'));
     inlineMicBtn.addEventListener('click', () => {
       if (btnAmnionMic) btnAmnionMic.click();
     });
@@ -14637,7 +14745,7 @@ export function mountWorkspace({
     actionBar.appendChild(leftGroup);
 
     const rightGroup = el('div', 'amnion-composer-right');
-    const submit = el('button', 'primary-btn', uiState.amnionBusy ? 'Running\u2026' : 'Run');
+    const submit = el('button', 'primary-btn amnion-run-btn', uiState.amnionBusy ? 'Running\u2026' : 'Run');
     submit.type = 'submit';
     submit.disabled = uiState.amnionBusy;
     if (!uiState.amnionCompact) {
@@ -17088,6 +17196,11 @@ export function mountWorkspace({
       currentOnAddRepositories = typeof handler === 'function' ? handler : null;
       if (uiState.estateOpen) renderEstatePopover();
     },
+    setBuildInfo: (nextBuildInfo) => {
+      currentBuildInfo = normalizeBuildInfo(nextBuildInfo);
+      if (uiState.settingsOpen) renderSettingsModal();
+      if (uiState.shortcutsOpen) renderShortcutsModal();
+    },
     setTheme: (nextTheme) => store.setTheme(nextTheme),
     setThemePreference: (pref) => applyThemePreference(pref),
     updateConstellation: (payload) => store.updateConstellation(payload),
@@ -17167,6 +17280,7 @@ export function mountWorkspace({
   if (exposeDiagnostics && win) win.__DARKMATTER_WORKSPACE__ = api;
 
   async function boot() {
+    loadRuntimeHealthMeta();
     renderChromePills();
     syncHostMenuTrigger();
     renderTelemetryPulse();
@@ -17221,6 +17335,11 @@ export function mountWorkspace({
     destroy() {
       stopVoice();
       stopSpacetimePlayback();
+      if (buildCopyTimer) { clearTimeout(buildCopyTimer); buildCopyTimer = null; }
+      if (viewGuideHoverTimer) { clearTimeout(viewGuideHoverTimer); viewGuideHoverTimer = null; }
+      if (viewGuideAckTimer) { clearTimeout(viewGuideAckTimer); viewGuideAckTimer = null; }
+      cancelLensHoverClose();
+      store.abortInFlightRequests?.();
       terminalSurface.destroy();
       isolatedBrowser.clearIsolatedData('workspace_destroy');
       glidingPills.destroy();

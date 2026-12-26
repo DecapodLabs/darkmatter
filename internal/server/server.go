@@ -14,6 +14,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"runtime/debug"
 	"strconv"
 	"strings"
 	"sync"
@@ -650,6 +651,8 @@ type Options struct {
 	ReadOnly                    bool
 	DecapodBinary               string
 	Version                     string
+	BuildCommit                 string
+	BuildTime                   string
 	SSEPollInterval             time.Duration
 	MaxSSEStreams               int
 	MaxConcurrentSnapshots      int
@@ -669,9 +672,52 @@ type Options struct {
 	ShutdownCh                  <-chan struct{}
 }
 
+func resolveDefaultBuildInfo() (string, string) {
+	var commit, buildTime string
+	if info, ok := debug.ReadBuildInfo(); ok && info != nil {
+		var vcsRev, vcsTime string
+		var vcsModified bool
+		for _, setting := range info.Settings {
+			switch setting.Key {
+			case "vcs.revision":
+				vcsRev = strings.TrimSpace(setting.Value)
+			case "vcs.time":
+				vcsTime = strings.TrimSpace(setting.Value)
+			case "vcs.modified":
+				vcsModified = strings.EqualFold(strings.TrimSpace(setting.Value), "true")
+			}
+		}
+		if vcsRev != "" {
+			if len(vcsRev) > 8 {
+				vcsRev = vcsRev[:8]
+			}
+			if vcsModified {
+				vcsRev += "-dirty"
+			}
+			commit = vcsRev
+		}
+		buildTime = vcsTime
+	}
+	if commit == "" {
+		commit = "dev"
+	}
+	return commit, buildTime
+}
+
 func NewHandler(opts Options) http.Handler {
 	if opts.Version == "" {
 		opts.Version = "5.2.0"
+	}
+	opts.BuildCommit = strings.TrimSpace(opts.BuildCommit)
+	opts.BuildTime = strings.TrimSpace(opts.BuildTime)
+	if opts.BuildCommit == "" || opts.BuildTime == "" {
+		defCommit, defTime := resolveDefaultBuildInfo()
+		if opts.BuildCommit == "" {
+			opts.BuildCommit = defCommit
+		}
+		if opts.BuildTime == "" {
+			opts.BuildTime = defTime
+		}
 	}
 	if opts.SSEPollInterval <= 0 {
 		opts.SSEPollInterval = 1500 * time.Millisecond
@@ -1342,6 +1388,7 @@ func NewHandler(opts Options) http.Handler {
 				"is_fixture":                 mode == "fixture",
 				"mode_label":                 modeLabel,
 				"version":                    opts.Version,
+				"build_commit":               opts.BuildCommit,
 				"read_only":                  true,
 				"observation_read_only":      true,
 				"governance_model":           "session_native_autonomous",
@@ -1354,6 +1401,9 @@ func NewHandler(opts Options) http.Handler {
 				"air_gap_enforced":           opts.AirGapMode,
 				"sse_active_streams":         activeSSE.Load(),
 				"sse_max_streams":            maxSSE,
+			}
+			if opts.BuildTime != "" {
+				resp["build_time"] = opts.BuildTime
 			}
 			if len(opts.DegradedComponents) > 0 {
 				degradedCopy := make([]string, len(opts.DegradedComponents))
