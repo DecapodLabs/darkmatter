@@ -127,6 +127,11 @@
       "id": "cp-release-loop-3",
       "summary": "Merge origin/main (969d0e45, PRs #160-#164) into automated release-please and cascade loop branch, refresh living specs, and bind canonical spec reviews",
       "input_digest": "sha256:f02f64b9e7cc92a353124f23ea33fd7f911cae2cf29f72af039e5d6b97073d42"
+    },
+    {
+      "id": "cp-release-loop-4",
+      "summary": "Bind post-merge canonical living spec reviews against origin/main (969d0e45) for automated release-please and cascade loop",
+      "input_digest": "sha256:8197314cdea0b351fa88a1a959162923c7dc6b447d4e56b64d97415f9043aedd"
     }
   ],
   "intents": {
@@ -174,33 +179,33 @@
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/ARCHITECTURE.md",
-          "reason": "Reconciled ARCHITECTURE.md with origin/main (969d0e45, PRs #160-#164) while preserving single-source-of-truth build-release.sh pin extraction, dual release-please/cascade compatibility, two-stage release.yml draft-upload-mirror-publish architecture, scheduled cascade-upgrade.yml, and fail-closed immutable-diff release_only classifier in decapod-validate.yml.",
+          "reason": "Bound post-merge ARCHITECTURE.md review against origin/main (969d0e45) preserving automated release-please, release.yml, scheduled cascade, and release-only PR classifier architecture alongside PRs #160-#164.",
           "reviewed_code_fingerprint": "2f95c2fb797e3d9d6c9b5c14ffc0b6e86c177f547302edac6ab9cc736060ee5f",
-          "reviewed_diff_fingerprint": "743e08b8436d18e3a0341f2a14cf10d1a2c3de5f45a759b94965ff8d79ec305f",
+          "reviewed_diff_fingerprint": "285c8aa89d09d148a731fae8590f3258edd062321a080939915557583c9da71f",
           "spec_material_hash": "518b338dfe5b472d96168863da84c69980a40ab5676be87e58e099fc6e51aa25"
         },
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/INTERFACES.md",
-          "reason": "Reconciled INTERFACES.md with origin/main (969d0e45, PRs #160-#164) while preserving release-please-config.json, .release-please-manifest.json (5.3.0), x-release-please-version pin line contract, release.yml/cascade-upgrade.yml/decapod-validate.yml interfaces, test_release_workflow.py suite, and aligned DARKMATTER_VERSION pin block to 5.3.0.",
+          "reason": "Bound post-merge INTERFACES.md review against origin/main (969d0e45) preserving release-please, release.yml, cascade-upgrade.yml, decapod-validate.yml, and test_release_workflow.py interface contracts alongside PRs #160-#164.",
           "reviewed_code_fingerprint": "2f95c2fb797e3d9d6c9b5c14ffc0b6e86c177f547302edac6ab9cc736060ee5f",
-          "reviewed_diff_fingerprint": "743e08b8436d18e3a0341f2a14cf10d1a2c3de5f45a759b94965ff8d79ec305f",
+          "reviewed_diff_fingerprint": "285c8aa89d09d148a731fae8590f3258edd062321a080939915557583c9da71f",
           "spec_material_hash": "be1ae85adfd0e28e7c3871e8e9fae8d6d34f1cb36d80c76683b086811b3d85a2"
         },
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/OPERATIONS.md",
-          "reason": "Reconciled OPERATIONS.md with origin/main (969d0e45, PRs #160-#164) while preserving automated release lifecycle, manual workflow_dispatch/tag recovery, 2-hour scheduled cascade healing, verified release-only PR CI flow, and reconciled ci_only proof coverage and digests in .decapod/config.toml.",
+          "reason": "Bound post-merge OPERATIONS.md review against origin/main (969d0e45) preserving automated release lifecycle, scheduled cascade healing, release-only PR CI flow, and config.toml proof coverage alongside PRs #160-#164.",
           "reviewed_code_fingerprint": "2f95c2fb797e3d9d6c9b5c14ffc0b6e86c177f547302edac6ab9cc736060ee5f",
-          "reviewed_diff_fingerprint": "743e08b8436d18e3a0341f2a14cf10d1a2c3de5f45a759b94965ff8d79ec305f",
+          "reviewed_diff_fingerprint": "285c8aa89d09d148a731fae8590f3258edd062321a080939915557583c9da71f",
           "spec_material_hash": "b1333a5bba47dced07affbc4f6faff46f672978e71b8dc09308685fe553823ee"
         },
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/SECURITY.md",
-          "reason": "Reconciled SECURITY.md with origin/main (969d0e45, PRs #160-#164) while preserving upstream SHA-256 verification, least-privilege release/mirror token isolation, draft-then-publish race prevention, workflow injection defense, and fail-closed immutable-diff release-only PR classification.",
+          "reason": "Bound post-merge SECURITY.md review against origin/main (969d0e45) preserving upstream SHA-256 verification, release/mirror token isolation, draft-then-publish atomicity, and immutable-diff release-only PR classification alongside PRs #160-#164.",
           "reviewed_code_fingerprint": "2f95c2fb797e3d9d6c9b5c14ffc0b6e86c177f547302edac6ab9cc736060ee5f",
-          "reviewed_diff_fingerprint": "743e08b8436d18e3a0341f2a14cf10d1a2c3de5f45a759b94965ff8d79ec305f",
+          "reviewed_diff_fingerprint": "285c8aa89d09d148a731fae8590f3258edd062321a080939915557583c9da71f",
           "spec_material_hash": "c6b4b1367b45ab9847c2f6876782cf4c6a6d29649f385681eb7ed4030c18aa63"
         }
       ],
@@ -212,7 +217,7 @@
       ],
       "unknowns": [],
       "unresolved_contradictions": [],
-      "updated_at": "1798249956Z"
+      "updated_at": "1798250034Z"
     },
     "trajectory": {
       "active_boundaries": [
