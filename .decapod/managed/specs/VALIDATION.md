@@ -1,5 +1,14 @@
 # Validation
 
+## Unified Modal Command System, Target Hints & Cross-Session Focus Safety Qualification (#119, #49, #50)
+
+- **Node conformance & adversarial regression suites (`web/morphogenesis/workstation_commands.test.mjs`, `web/darkmatter-ui.test.mjs`, `web/morphogenesis/shared_release_conformance.test.mjs`):**
+  - Proves named command registry (`enabled(state) -> { enabled, reason }`), fuzzy/substring palette search, disabled-reason rendering, remap collision detection (`chord_collision`, `chord_prefix_collision`, `os_reserved_chord`, `flight_key_collision`, `not_remappable`), `200`-target dense overlapping prefix-free authorized-only hints (`verifyPrefixFreeHints`, zero hidden/unauthorized/revoked leaks, unique repo/module/ordinal disambiguators, cluster neighbor navigation, `Esc` cancel), multi-layout QWERTY/AZERTY/Dvorak logical vs physical handling, IME/dead-key/AltGr protection, backtick non-theft across terminal/editor/input/modal/IME vs `NORMAL` toggle, `WASD`/`QE` flight and native OS/browser shortcut preservation, UNIX terminal `Ctrl+<letter>` passthrough, `Ctrl+Shift+Esc` safe host escape, ARIA roles (`role="dialog"`, `aria-activedescendant`, `aria-live="polite"`), keyboard-only no-mouse and touch-tap flows, single global listener invariant (`listener_count === 1`), and the multi-session focus safety regression fixture (attention switch, view switch, model/session switch, popovers, voice push-to-talk, native DOM divergence, and live `terminal_surface.js` WebSocket fail-closed blocking).
+- **Zero-dependency Headless Chrome CDP qualification & artifacts (`tests/engineering/keyboard-119-qualify.mjs`, `docs/qualification/keyboard-119.{md,json}`):**
+  - Launches real Headless Chrome (`Chrome/159.0.8154.113`) over native WebSocket CDP with `prefers-reduced-motion: reduce` and touch emulation enabled, verifying `listener_count === 1`, backtick isolation across real `<input>`/`<textarea>`/`[contenteditable]`/IME/`CompositionEvent`, 3D `WASD`/`QE` passthrough, Vim `j/k/h/l`/`gg`/`G`/`gt`/`gT`, Command Palette ARIA + disabled reasons, `200`-target overlapping prefix-free hints with zero unauthorized leaks + native Chrome CDP touch tap, compact context key guide (`?`), cross-session focus safety hold indicator, and untouched 17-file `SHARED_FRONTEND_ALLOWLIST` compliance. Emits `darkmatter.keyboard_command_qualification.v1` and honestly marks physical macOS VoiceOver/braille and non-US physical hardware keyboard walkthroughs as `UNVERIFIED_MANUAL_AT`.
+- **Go conformance gate (`internal/workstation/keyboard_119_test.go`):**
+  - `TestKeyboardCommandQualification119ArtifactsAndInvariants` verifies `docs/qualification/keyboard-119.{json,md}` schema, zero private commercial tokens, required `UNVERIFIED_MANUAL_AT` disclosure, embedded `web/morphogenesis/workstation_commands.js` zero-raw-HTML-sink hygiene, `desktop/macos/DarkmatterApp.swift` `IsolatedBrowserManager` zero keyboard-hijacking JS injection, and `internal/tui` Vim movement keybindings.
+
 ## Prospective dependency investigation (#165)
 
 The Work tests use a frozen joint-prerequisite oracle, cycle witnesses, cross-repository identities, a delayed response after a switch and changed later outcomes. Limit each graph to eight repositories, 256 tasks and 1,024 dependency records. A path beyond 32 hops is unknown. Measure synchronous projection separately from browser layout and check keyboard focus with reduced motion.
@@ -156,7 +165,7 @@ Keep the approved plan, claims and spec reviews in the current governance record
 
 ## Codebase Attestation
 
-- Repository signal fingerprint: `778a46f17f04b153456d4852f67d08241f54fa73cb872572825ebc8179db3335`
-- Significant implementation surfaces: `.github/` (4 files), `README.md/` (1 files), `cmd/` (7 files), `desktop/` (1 files), `go.mod/` (1 files), `go.sum/` (1 files), `internal/` (324 files), `scripts/` (4 files), `tests/` (2 files), `web/` (94 files)
+- Repository signal fingerprint: `2463a3639343b75de27eab1567886e9a970d4b1138902f9eb193231fdb808ed5`
+- Significant implementation surfaces: `.github/` (4 files), `README.md/` (1 files), `cmd/` (7 files), `desktop/` (1 files), `go.mod/` (1 files), `go.sum/` (1 files), `internal/` (325 files), `scripts/` (4 files), `tests/` (2 files), `web/` (94 files)
 - Refreshed from the current codebase by `decapod rpc --op specs.refresh`
 <!-- decapod:codebase-attestation:end -->

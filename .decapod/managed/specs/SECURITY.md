@@ -1,5 +1,10 @@
 # Security
 
+## Keyboard Focus Arbitration, Authorized Target Hints & Zero Untrusted-Page Injection (#119)
+
+- **Fail-closed cross-session writer arbitration (`web/morphogenesis/workstation_commands.js`, `web/morphogenesis/terminal_surface.js`):** Every terminal keystroke and paste passes through `authorizeSessionInput` before WebSocket dispatch, reconciling `activeRecipientSessionId`, `visualSelectedSessionId`, `activeSurface`, `modality`, `overlayStack`, `voicePushToTalk`, `pendingHandoff`, and `nativeFocusTarget`. Switching visual attention, views, models/sessions, opening popovers, or activating voice push-to-talk holds divergent input fail-closed (`action: "hold"`, zero WebSocket frames sent, `clientSecurity.focusMismatchBlocked` incremented) rather than misrouting keystrokes to the wrong terminal or agent session.
+- **Authorized-only target hints, URL command validation & zero untrusted browser listener injection (`web/morphogenesis/workstation_commands.js`, `web/morphogenesis/browser_surface.js`, `desktop/macos/DarkmatterApp.swift`):** `buildDisambiguatedTargetHints` excludes unauthorized, null-auth, revoked, hidden, `aria-hidden`, out-of-scope, and offscreen targets fail-closed so hidden identifiers never leak into DOM hints or counts. The `resource.open` command validates URLs through `classifyBrowserNavigationUrl` (blocking `javascript:`, `file:`, loopback, private-IP, and cloud metadata targets). Escaping isolated browser focus relies strictly on host-level `Ctrl+Shift+Esc` (`WorkspaceWindow.sendEvent`) with zero `addUserScript`/`evaluateJavaScript` keyboard-hijacking injection into `IsolatedBrowserManager` untrusted pages.
+
 ## Local Opt-In Performance Export Privacy & Backpressure Isolation (#118, #121)
 
 - **Zero-leakage, zero-upload local export (`internal/workstation/performance.go`, `internal/server/workstation_handlers.go`):** `/api/v1/workstation/performance` enforces loopback origin/CSRF checks, cryptographic `X-Darkmatter-Workstation-Token` authentication (`401`), explicit `--read-only` denial (`403 read_only_mode`), remote-view denial (`403` via `isRemoteViewWorkstationOrTerminalRoute`), fail-closed opt-in gating on `?export=1` (`403 perf_export_opt_in_required`), and `ZeroSecretGate.ServeGated`. `PerformanceCollector` maps all request routes onto fixed coarse enum buckets so URLs, repo paths, query tokens, logs, source code, and user identifiers never enter in-memory metrics; `SanitizePerformanceExport` enforces `RedactSecretText`, `ZeroSecretGate.ScanResponse`, home-path/email/em-dash scans, and `telemetry_upload: false`.
@@ -150,8 +155,8 @@ Keep credentials, session files, local databases and private proofs outside Git.
 
 ## Codebase Attestation
 
-- Repository signal fingerprint: `778a46f17f04b153456d4852f67d08241f54fa73cb872572825ebc8179db3335`
-- Significant implementation surfaces: `.github/` (4 files), `README.md/` (1 files), `cmd/` (7 files), `desktop/` (1 files), `go.mod/` (1 files), `go.sum/` (1 files), `internal/` (324 files), `scripts/` (4 files), `tests/` (2 files), `web/` (94 files)
+- Repository signal fingerprint: `2463a3639343b75de27eab1567886e9a970d4b1138902f9eb193231fdb808ed5`
+- Significant implementation surfaces: `.github/` (4 files), `README.md/` (1 files), `cmd/` (7 files), `desktop/` (1 files), `go.mod/` (1 files), `go.sum/` (1 files), `internal/` (325 files), `scripts/` (4 files), `tests/` (2 files), `web/` (94 files)
 - Refreshed from the current codebase by `decapod rpc --op specs.refresh`
 <!-- decapod:codebase-attestation:end -->
 

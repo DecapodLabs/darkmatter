@@ -1,8 +1,23 @@
 {
   "schema_version": "1.0.0",
   "baseline": {
-    "accepted_commit": "3f5ca79e47cd1a109c414820b23ce977387f0c3d",
+    "accepted_commit": "cc4a2ab2a0897635812d1aca679791cfb317e584",
     "unresolved": {
+      "claim:cache-event-qualification-126": {
+        "falsifier": "Fails if any test in internal/workstation/cache_event_qual_126_test.go, internal/server/cache_event_qual_126_test.go, go test -p=1 -count=1 ./..., node --test web/darkmatter-ui.test.mjs, or decapod validate fails, or if docs/qualification/cache-and-events-126.{md,json} diverges from measured receipts.",
+        "proof_refs": [
+          "docs/qualification/cache-and-events-126.json",
+          "docs/qualification/cache-and-events-126.md",
+          "docs/state-cache-qualification.md",
+          "internal/server/cache_event_qual_126_test.go",
+          "internal/server/hardening.go",
+          "internal/server/workstation_handlers.go",
+          "internal/workstation/cache.go",
+          "internal/workstation/cache_event_qual_126_test.go"
+        ],
+        "statement": "Bounded in-process BoundedCache, EphemeralEventBus, TransientHintReconciler, and server LRU caches enforce explicit entry/byte/TTL/subscriber/retention caps, collision-proof principal/repo scoping, revocation generation fencing, SHA-256 corruption detection with cold-start authoritative SQLite fallback, non-blocking drop-oldest burst accounting with zero goroutine leaks, and explicit cache_is_authoritative=false / cache_outage_blocks_correctness=false invariants; repeatable qualification benchmarks and adverse controls prove default local Valkey is unnecessary for single-host workloads and defer optional Valkey behind quantitative multi-process thresholds.",
+        "status": "open"
+      },
       "claim:claim-47-replay": {
         "falsifier": "Fails if any unit/DOM/keyboard test in web/morphogenesis/workspace_trajectory_replay_47.test.mjs, web/morphogenesis/shared_release_conformance.test.mjs, or web/darkmatter-ui.test.mjs fails.",
         "statement": "Decision-by-decision offline trajectory replay highlights affected modules, scrubs to start, distinguishes recorded observations from inferred links, never executes recorded actions, shows review suggested only for explicit dependencies after supporting evidence changes, preserves uncertainty for missing/disputed/partial evidence, restores exact prior selection, emits zero hidden identifiers/counts, and never displays signed observations as authorization.",
@@ -14,6 +29,22 @@
           "scripts/check-runtime-freshness.sh,scripts/build-release.sh"
         ],
         "statement": "Darkmatter release packaging pins exact qualified releases Pincher v0.5.0 (f3ca0e3479a1492189364f5e26f2d8d30a8e23b0), Amnion v0.4.1 (31fe12adf4152125f826808122aa54b341bc3aa4), and Decapod v0.196.1 (dc146e6e68cff77e53594638b972f7365a6f1b33), passes check-runtime-freshness.sh, and passes live packaged All Workspaces voice/text + unauthorized fail-closed verification",
+        "status": "open"
+      },
+      "claim:claim:workspace-continuity-reconciliation-120": {
+        "falsifier": "Fails if any Go test in internal/workstation/continuity_120_test.go, internal/server/continuity_120_test.go, go test -p=1 -count=1 ./..., node --test web/morphogenesis/workstation_shell.test.mjs, web/morphogenesis/shared_release_conformance.test.mjs, web/darkmatter-ui.test.mjs, or decapod validate fails.",
+        "proof_refs": [
+          "docs/qualification/continuity-120.json",
+          "docs/qualification/continuity-120.md",
+          "internal/server/continuity_120_test.go",
+          "internal/server/workstation_handlers.go",
+          "internal/workstation/continuity_120_test.go",
+          "internal/workstation/journal.go",
+          "web/darkmatter-ui.test.mjs",
+          "web/morphogenesis/workstation_shell.js",
+          "web/morphogenesis/workstation_shell.test.mjs"
+        ],
+        "statement": "Darkmatter implements a versioned local-only atomic 0600 SHA-256 workspace continuity journal (darkmatter.workspace_journal.v2 with deterministic v1 migration), standard/private/incognito privacy modes (zero disk writes and memory scrub in private/incognito), #21 temporary-view isolation, explicit reset without disturbing Git/Decapod/Memoria, default zero raw terminal transcript persistence (none_default), RedactSecretText + ZeroSecretGate zero-secret enforcement on save and restore, canonical (repo_id, canonical_repo_root) + authenticated principal/epoch validation, honest 7-state post-interruption reconciliation (reattached_live_external, detached_live, process_exited, unknown, interrupted, killed_after_reboot, recoverable_governed_task) with zero synthetic running and zero implicit command re-execution, repeatable docs/qualification/continuity-120.{md,json} artifacts, and unchanged 17-file SHARED_FRONTEND_ALLOWLIST compliance.",
         "status": "open"
       },
       "claim:client-readiness": {
@@ -29,6 +60,22 @@
       "claim:transient-links": {
         "falsifier": "A temporary view copies, saves or returns a perspective link.",
         "statement": "Temporary repository workspaces suppress perspective links and bookmarks.",
+        "status": "open"
+      },
+      "claim:workload-identity-lifecycle-reconciliation-125": {
+        "falsifier": "Fails if any Go test in go test -p=1 -count=1 ./..., any UI test in web/darkmatter-ui.test.mjs or web/morphogenesis/shared_release_conformance.test.mjs, or decapod validate fails.",
+        "proof_refs": [
+          "internal/workstation/workload.go,internal/workstation/workstation_test.go,internal/server/workstation_handlers.go,internal/server/workstation_workload_125_test.go,web/morphogenesis/terminal_surface.js,web/darkmatter-ui.test.mjs"
+        ],
+        "statement": "Darkmatter implements stable deterministic workload identity, explicit 9-state desired-vs-observed lifecycle (pending, starting, running, stopping, succeeded, failed, canceled, interrupted, orphaned), opt-in bounded retries, worker replacement fencing, authority expiry/revocation enforcement, measured resource accounting, and cross-restart OS process/PGID reconciliation with verified orphan detection and explicit scoped reaping (never claiming dead processes running, never signaling unrelated/reused host PIDs, and never introducing a second scheduler, lease authority, or completion plane).",
+        "status": "open"
+      },
+      "claim:workstation-resources-lifecycle-124": {
+        "falsifier": "Fails if any Go test in go test -p=1 -count=1 ./..., any UI test in web/darkmatter-ui.test.mjs or web/morphogenesis/{workstation_perf,shared_release_conformance,terminal_browser_surface}.test.mjs, desktop/macos/test-security.sh, or decapod validate fails.",
+        "proof_refs": [
+          "internal/server/workstation_resources_124_test.go,internal/amnionbridge/bridge_test.go,internal/terminal/terminal_test.go,internal/workstation/workstation_test.go,web/darkmatter-ui.test.mjs,web/morphogenesis/workstation_perf.test.mjs"
+        ],
+        "statement": "Hidden/backgrounded UI suspends SSE/polling/playback/3D/browser loops to 0 ticks and reattaches without remounting or losing core state while never silently killing active user terminal sessions; single shared local supervisor enforces Setpgid/PGID reaping across PTY and Pincher children with 0 orphan processes and 0 WS goroutine leaks on detach; backend and frontend derived caches and event queues stay strictly bounded under burst load; and /api/v1/workstation/resources exposes truthful measured process/FD/subscription/cache/queue state with active-work-preserving reclaim.",
         "status": "open"
       },
       "claim:workstation-slice1-118-112-117-119": {
@@ -59,103 +106,94 @@
     }
   },
   "change": {
-    "id": "change_01MAQBGE7Y2FWWEE7M3RKAM3SF",
-    "base_commit": "3f5ca79e47cd1a109c414820b23ce977387f0c3d",
+    "id": "change_01MARBRKF848XYRKEKS32RS5JW",
+    "base_commit": "cc4a2ab2a0897635812d1aca679791cfb317e584",
     "target_base": "origin/main"
   },
   "claims": {
-    "celestial-atelier-ui": {
-      "statement": "Darkmatter and embedded Amnion render in Warm Architectural Obsidian Dark and Museum Alabaster Light modes with full WCAG AA >= 4.5:1 contrast, serene Amnion header/route-grid/crystalline composer parity, zero mobile <=768px/390px HUD collisions and sub44=0, refined Local Sharing/2D Grid/Account Popover/CLI output, and 17/17 shared-frontend audit conformance with zero localStorage.",
-      "falsifier": "Fails if any auditSharedFrontendFile check fails, localStorage appears in web/morphogenesis, any WCAG AA contrast ratio < 4.5:1, any Go or Node UI test fails, or live Chrome CDP detects HUD collisions or mobile sub44 > 0.",
-      "status": "open",
+    "keyboard-modal-command-system-119": {
+      "statement": "Darkmatter enforces one unified modal command registry and single global keyboard arbitration authority (listener_count === 1) with named commands and enabled/disabled reasons, collision- and OS/flight-validated remappable chords, fuzzy command palette, / search, deterministic prefix-free 200-overlap authorized-only target hints (f), Vim j/k/h/l/gg/G/gt/gT navigation, validated URL/resource open, compact context key guide (?), strict literal-input/IME/backtick/WASD-QE/OS-shortcut/isolated-browser protection, fail-closed cross-session focus arbitration across attention/view/model/session switches, popovers, and voice push-to-talk, accessible ARIA/keyboard-only/touch-safe UI controls, repeatable docs/qualification/keyboard-119.{md,json} artifacts with honest UNVERIFIED_MANUAL_AT residuals, and zero modifications to the 17 SHARED_FRONTEND_ALLOWLIST files.",
+      "falsifier": "Fails if any test in web/morphogenesis/workstation_commands.test.mjs, web/morphogenesis/terminal_browser_surface.test.mjs, web/morphogenesis/shared_release_conformance.test.mjs, web/darkmatter-ui.test.mjs, tests/engineering/keyboard-119-qualify.mjs, internal/workstation/keyboard_119_test.go, go test -p=1 -count=1 ./..., or decapod validate fails, or if any of the 17 SHARED_FRONTEND_ALLOWLIST files is modified, or if listener_count !== 1, or if any keystroke reaches the wrong terminal/agent session after switching attention/view/model/session/popover/voice PTT.",
+      "status": "supported",
       "proof_refs": [
-        "web/morphogenesis/shared_release_conformance.test.mjs,web/morphogenesis/workspace_craftsman_ux.test.mjs,web/darkmatter-ui.test.mjs,cmd/darkmatter/main_test.go"
+        "docs/qualification/keyboard-119.json",
+        "docs/qualification/keyboard-119.md",
+        "internal/workstation/keyboard_119_test.go",
+        "tests/engineering/keyboard-119-qualify.mjs",
+        "web/darkmatter-ui.js",
+        "web/darkmatter-ui.test.mjs",
+        "web/morphogenesis/renderer.js",
+        "web/morphogenesis/terminal_surface.js",
+        "web/morphogenesis/workstation_commands.js",
+        "web/morphogenesis/workstation_commands.test.mjs"
       ]
     }
   },
   "checkpoints": [
     {
-      "id": "celestial-atelier-ui",
-      "summary": "Elevate Darkmatter and embedded Amnion into Celestial Atelier aesthetic with Warm Architectural Obsidian Dark and Museum Alabaster Light parity, crystalline spotlight Amnion composer, mobile HUD clearance, and CLI polish",
-      "input_digest": "sha256:c2890a2031bfaa32915e430c485b503252a5def7632b69b4795bd9f85749d1d7"
-    },
-    {
-      "id": "celestial-atelier-plan-approved",
-      "summary": "Approved governed plan for Celestial Atelier elevation, dual-theme Amnion companion, mobile HUD fixes, and CLI startup polish",
-      "input_digest": "sha256:77514185938f92785bc44129659d56386edd52dc9e382c00054dc945f5bbbb52"
-    },
-    {
-      "id": "celestial-atelier-specs-reviewed",
-      "summary": "Bound living spec reviews for ARCHITECTURE.md, INTERFACES.md, SECURITY.md, and OPERATIONS.md against candidate code",
-      "input_digest": "sha256:156ae65044bc52f8fd6bbe1744ab9423633fa8e916563f094b37692537ab82c2"
-    },
-    {
-      "id": "cp-reconcile-main-160",
-      "summary": "Reconcile origin/main (a92bc95, #160) into Celestial Atelier UI (#159), preserving 100% of #160 visibility-suspension/PGID-reaping/resource-telemetry and #159 Celestial Atelier UI/UX, living specs, and 17/17 shared-frontend conformance.",
-      "input_digest": "sha256:7f7479ba9b157a5f167cce0f30a2da8d61ecd31b6d93c448f269cf9257faf9f4",
+      "id": "checkpoint-keyboard-119",
+      "summary": "Delivered #119 unified modal command registry, single global keyboard authority, 200-overlap prefix-free authorized hints, multi-layout/IME/backtick/flight/OS arbitration, fail-closed cross-session focus safety across terminals/popovers/voice PTT, Chrome CDP + Node + Go qualification artifacts, and updated living specs with all 17 SHARED_FRONTEND_ALLOWLIST files untouched.",
+      "input_digest": "sha256:7e05916f59d19113af7a34d1939bc785413199586aa0c1735d7abc6ef06c5415",
       "proof_refs": [
-        "web/darkmatter-ui.test.mjs",
-        "web/morphogenesis/shared_release_conformance.test.mjs",
-        "web/morphogenesis/workspace_craftsman_ux.test.mjs",
-        "web/morphogenesis/workstation_perf.test.mjs"
+        "docs/qualification/keyboard-119.json",
+        "docs/qualification/keyboard-119.md",
+        "internal/workstation/keyboard_119_test.go",
+        "web/morphogenesis/workstation_commands.test.mjs"
       ]
     },
     {
-      "id": "cp-reconcile-spec-reviews-160",
-      "summary": "Bind post-merge living spec reviews against origin/main (a92bc95, #160) for Celestial Atelier UI (#159)",
-      "input_digest": "sha256:dd4c261b9d1ea8b673489d801b74a8e68c7a484447dc3c9476e41b28263d5048",
+      "id": "checkpoint-keyboard-119-post-merge",
+      "summary": "Reconciled origin/main 9aa158c (#172), moved qualification script to tests/engineering/keyboard-119-qualify.mjs preserving reviewed scripts inventory, refreshed living specs, and bound post-merge canonical spec reviews.",
+      "input_digest": "sha256:15fc735638349520d611e39e282a9b15f093e2d1e895b39a0cb9d692607ffc69",
       "proof_refs": [
-        "web/darkmatter-ui.test.mjs",
-        "web/morphogenesis/shared_release_conformance.test.mjs",
-        "web/morphogenesis/workspace_craftsman_ux.test.mjs",
-        "web/morphogenesis/workstation_perf.test.mjs"
+        "docs/qualification/keyboard-119.json",
+        "docs/qualification/keyboard-119.md",
+        "internal/workstation/keyboard_119_test.go",
+        "tests/engineering/keyboard-119-qualify.mjs"
       ]
     },
     {
-      "id": "cp-merge-e2f6cbc",
-      "summary": "Reconcile origin/main (e2f6cbc, #161-#169) cleanly into Celestial Atelier UI (#159)",
-      "input_digest": "sha256:40d69e8e3b600d38e3428396e3d2c66f2a3f646e923f17281fdf76a824defe79"
+      "id": "checkpoint-keyboard-119-final",
+      "summary": "Delivered #119 unified modal command registry, single global keyboard authority, 200-overlap prefix-free authorized hints, multi-layout/IME/backtick/flight/OS arbitration, fail-closed cross-session focus safety across terminals/popovers/voice PTT, Chrome CDP + Node + Go qualification artifacts, and living specs with all 17 SHARED_FRONTEND_ALLOWLIST files untouched.",
+      "input_digest": "sha256:3cd2f80e661e988041235cf2803ef0a1031961fab11c4618a4e742487c8463da",
+      "proof_refs": [
+        "docs/qualification/keyboard-119.json",
+        "docs/qualification/keyboard-119.md",
+        "internal/workstation/keyboard_119_test.go",
+        "tests/engineering/keyboard-119-qualify.mjs"
+      ]
     },
     {
-      "id": "cp-atelier-build-nav-lockup",
-      "summary": "Remove All Workspaces Edit chrome, add Go and shared-frontend Settings Build Number tracking, harden browser anti-lockup guards, and refresh living specs",
-      "input_digest": "sha256:0d4b2d8a8bea9e9dc706fb6254ab94387463efedae4721c084b938c7224911f2"
-    },
-    {
-      "id": "cp-atelier-reviews-final",
-      "summary": "Bind canonical living spec reviews against reconciled origin/main (e2f6cbc) ahead of decapod validate",
-      "input_digest": "sha256:74f6c07d5d0aec696917d5894948a6f99b0fd1328c6e7dd65a9261d0a3b05787"
-    },
-    {
-      "id": "cp-merge-9aa158c",
-      "summary": "Reconcile origin/main (9aa158c, #171 perf budgets and #172 Work preview) cleanly into Celestial Atelier UI (#159)",
-      "input_digest": "sha256:abd293458cc644bee89ab842ec8a2c67a19385fdf359c80b13f005e3a460a32f"
-    },
-    {
-      "id": "cp-post-merge-9aa158c-reviews",
-      "summary": "Refresh living spec attestations and bind canonical spec reviews after reconciling origin/main (9aa158c, #171-#172)",
-      "input_digest": "sha256:c5ebb7da366f633e58f78f920c52c50947c6858fb111d0650aed853cabcc7a96"
+      "id": "checkpoint-keyboard-119-62ede05",
+      "summary": "Rebased cleanly onto origin/main 62ede05 (#159); delivered #119 unified modal command registry, single global keyboard authority, 200-overlap prefix-free authorized hints, multi-layout/IME/backtick/flight/OS arbitration, fail-closed cross-session focus safety, Chrome CDP + Node + Go qualification artifacts, and updated living specs with all 17 SHARED_FRONTEND_ALLOWLIST files untouched.",
+      "input_digest": "sha256:3c2dc00ad3cb47bd6e82e55431997023d35682ea70c2108ae7c6656dcf2ddee6",
+      "proof_refs": [
+        "docs/qualification/keyboard-119.json",
+        "docs/qualification/keyboard-119.md",
+        "internal/workstation/keyboard_119_test.go",
+        "tests/engineering/keyboard-119-qualify.mjs"
+      ]
     }
   ],
   "intents": {
-    "intent:change_01MAQBGE7Y2FWWEE7M3RKAM3SF": {
+    "intent:change_01MARBRKF848XYRKEKS32RS5JW": {
       "acceptance_criteria": [],
       "assumptions": [],
       "boundaries": [
         "Current claimed task and isolated work branch"
       ],
       "constraints": [
-        "frontend"
+        "root"
       ],
       "created_sequence": 1,
-      "id": "intent:change_01MAQBGE7Y2FWWEE7M3RKAM3SF",
+      "id": "intent:change_01MARBRKF848XYRKEKS32RS5JW",
       "instruction_origin": {
         "source_ref": "caller:unverified"
       },
       "out_of_scope": [],
       "proof_requirements": [],
-      "raw_intent": "Elevate Darkmatter & Embedded Amnion into Celestial Atelier aesthetic with full Dark/Light parity, mobile HUD collision fixes, and CLI polish",
-      "refined_intent": "Elevate Darkmatter & Embedded Amnion into Celestial Atelier aesthetic with full Dark/Light parity, mobile HUD collision fixes, and CLI polish",
+      "raw_intent": "Implement DecapodLabs/darkmatter#119 modal command system, palette, target hints, and cross-session focus arbitration",
+      "refined_intent": "Implement DecapodLabs/darkmatter#119 modal command system, palette, target hints, and cross-session focus arbitration",
       "status": "refined",
       "updated_sequence": 3
     }
@@ -168,96 +206,75 @@
       },
       "deferred_questions": [],
       "human_questions": [],
-      "intent": "Elevate Darkmatter & Embedded Amnion into Celestial Atelier aesthetic with full Dark/Light parity, mobile HUD collision fixes, and CLI polish",
+      "intent": "Extend existing keyboard/command/focus/TUI surfaces under a single global keyboard arbitration authority with named commands and enabled/disabled reasons, remappable collision-validated chords, command palette, / search, deterministic prefix-free 200-overlap authorized target hints (f), Vim j/k/h/l/gg/G/gt/gT navigation, URL/resource open, compact context key guide (?), strict backtick/literal-input/IME/WASD-QE/OS-shortcut protection, fail-closed cross-session focus arbitration across attention/view/model/session switches, popovers, and voice push-to-talk, repeatable Node + Chrome CDP + Go qualification artifacts docs/qualification/keyboard-119.{md,json}, and all 17 SHARED_FRONTEND_ALLOWLIST files untouched.",
       "phases": [],
       "proof_hooks": [
-        "decapod validate"
+        "GOMAXPROCS=2 decapod validate --format json",
+        "node --test web/morphogenesis/workstation_commands.test.mjs web/morphogenesis/terminal_browser_surface.test.mjs web/morphogenesis/shared_release_conformance.test.mjs web/darkmatter-ui.test.mjs",
+        "node tests/engineering/keyboard-119-qualify.mjs",
+        "GOMAXPROCS=2 CGO_ENABLED=0 go test -v -count=1 ./internal/workstation -run TestKeyboardCommandQualification119"
       ],
       "schema_version": "1.1.0",
       "spec_reviews": [
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/ARCHITECTURE.md",
-          "reason": "Rebound post-merge ARCHITECTURE.md review against origin/main (9aa158c, #171-#172), preserving Celestial Atelier tokens, Build Number pipeline, anti-lockup guards, and merged #171-#172 specs.",
-          "reviewed_code_fingerprint": "778a46f17f04b153456d4852f67d08241f54fa73cb872572825ebc8179db3335",
-          "reviewed_diff_fingerprint": "90d781cb9ce4dbc4efbf14b074a8f4c7f48cf83dfada8420c1a2d09fb98c98ad",
-          "spec_material_hash": "0ff120074a67070121a2efe35bc42b6bb28042ce94e3c2303b767dc21661b647"
+          "reason": "Verified against origin/main 62ede05: documented #119 modal command architecture, layout classification, single global listener authority, cross-session focus state machine, and terminal_surface writer guard.",
+          "reviewed_code_fingerprint": "2463a3639343b75de27eab1567886e9a970d4b1138902f9eb193231fdb808ed5",
+          "reviewed_diff_fingerprint": "6157b32db6100771c31a8a7c8a6e1a36fb60069cfba918acf0eed774439a5b79",
+          "spec_material_hash": "cf39d4ba52723c893c006a2f33b3c6496dda6f1060203e551df12cce2c713690"
         },
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/INTERFACES.md",
-          "reason": "Rebound post-merge INTERFACES.md review against origin/main (9aa158c, #171-#172), preserving dual-theme UI tokens, CLI/health build metadata, pure All Workspaces popover, and merged #171-#172 contracts.",
-          "reviewed_code_fingerprint": "778a46f17f04b153456d4852f67d08241f54fa73cb872572825ebc8179db3335",
-          "reviewed_diff_fingerprint": "90d781cb9ce4dbc4efbf14b074a8f4c7f48cf83dfada8420c1a2d09fb98c98ad",
-          "spec_material_hash": "fa63c48f2d1233c0e2a22753c0f117056af174fb24b9167829c6ddb0f010f00a"
+          "reason": "Verified against origin/main 62ede05: documented #119 workstation_commands.js exports, terminal_surface focusArbitrator, darkmatter-ui.js handle APIs, and tests/engineering/keyboard-119-qualify.mjs contract.",
+          "reviewed_code_fingerprint": "2463a3639343b75de27eab1567886e9a970d4b1138902f9eb193231fdb808ed5",
+          "reviewed_diff_fingerprint": "6157b32db6100771c31a8a7c8a6e1a36fb60069cfba918acf0eed774439a5b79",
+          "spec_material_hash": "78f8ad362fc0565c194a5d46d192c6182054160fec80d2cbc870942c1569e004"
         },
         {
           "disposition": "unchanged_with_reason",
           "path": ".decapod/managed/specs/OPERATIONS.md",
-          "reason": "Operational procedures unchanged relative to origin/main (9aa158c); only generated codebase attestation refreshed.",
-          "reviewed_code_fingerprint": "778a46f17f04b153456d4852f67d08241f54fa73cb872572825ebc8179db3335",
-          "reviewed_diff_fingerprint": "90d781cb9ce4dbc4efbf14b074a8f4c7f48cf83dfada8420c1a2d09fb98c98ad",
+          "reason": "Verified against origin/main 62ede05: runtime deployment and CLI operations unchanged by client-side modal command and focus arbitration hardening.",
+          "reviewed_code_fingerprint": "2463a3639343b75de27eab1567886e9a970d4b1138902f9eb193231fdb808ed5",
+          "reviewed_diff_fingerprint": "6157b32db6100771c31a8a7c8a6e1a36fb60069cfba918acf0eed774439a5b79",
           "spec_material_hash": "bd9f701322d55b774586d6eea2017d19704d77c47c1695885182fb9c11cecdc1"
         },
         {
-          "disposition": "unchanged_with_reason",
+          "disposition": "updated",
           "path": ".decapod/managed/specs/SECURITY.md",
-          "reason": "Security isolation, zero-secret, and 17/17 shared-frontend audit invariants unchanged relative to origin/main (9aa158c); only generated codebase attestation refreshed.",
-          "reviewed_code_fingerprint": "778a46f17f04b153456d4852f67d08241f54fa73cb872572825ebc8179db3335",
-          "reviewed_diff_fingerprint": "90d781cb9ce4dbc4efbf14b074a8f4c7f48cf83dfada8420c1a2d09fb98c98ad",
-          "spec_material_hash": "7bf88ec0078a18abf350e34aae6a4dabf56bd1cbfb57c17dd89d23fb1e6ea93c"
+          "reason": "Verified against origin/main 62ede05: documented #119 fail-closed cross-session writer guard, authorized-only target hints, URL validation, and zero untrusted-page listener injection.",
+          "reviewed_code_fingerprint": "2463a3639343b75de27eab1567886e9a970d4b1138902f9eb193231fdb808ed5",
+          "reviewed_diff_fingerprint": "6157b32db6100771c31a8a7c8a6e1a36fb60069cfba918acf0eed774439a5b79",
+          "spec_material_hash": "405245df1bbce114224dc963cd051ddf2938abfd90853520013e9b8386bcf1a8"
         }
       ],
       "state": "APPROVED",
       "stop_conditions": [],
-      "title": "Elevate Darkmatter & Embedded Amnion into Celestial Atelier aesthetic with full Dark/Light parity, mobile HUD collision fixes, and CLI polish",
+      "title": "Deliver DecapodLabs/darkmatter#119 unified modal command system, palette, target hints, and cross-session focus arbitration",
       "todo_ids": [
-        "bugs_01maqbd0ma7s1s1n"
+        "feat_01marbm13qwn6xnq"
       ],
       "unknowns": [],
       "unresolved_contradictions": [],
-      "updated_at": "1798262713Z"
+      "updated_at": "1798265329Z"
     },
     "trajectory": {
       "active_boundaries": [
         "Current claimed task and isolated work branch"
       ],
-      "artifact_hash": "sha256:f0680aa7eee2853d98a1960b437b89f89fb8f247c33f30fe3ee43ff7ce1ae322",
+      "artifact_hash": "sha256:0d45122bb24cee99b779425382e32294be454bf2a88a779caf6d438cda30f7e8",
       "checks": [
         {
-          "name": "chrome_cdp_visual_1440_768_390_dark_light",
+          "name": "chrome_cdp_keyboard_119",
           "status": "passed"
         },
         {
-          "name": "chrome_cdp_visual_and_mobile_sub44",
+          "name": "go_keyboard_119_conformance",
           "status": "passed"
         },
         {
-          "name": "go_test_cmd_and_server",
-          "status": "passed"
-        },
-        {
-          "name": "node_darkmatter_ui_459",
-          "status": "passed"
-        },
-        {
-          "name": "node_darkmatter_ui_462",
-          "status": "passed"
-        },
-        {
-          "name": "reconcile_origin_main_9aa158c",
-          "status": "passed"
-        },
-        {
-          "name": "shared_frontend_audit_17_of_17",
-          "status": "passed"
-        },
-        {
-          "name": "shared_release_conformance",
-          "status": "passed"
-        },
-        {
-          "name": "workspace_craftsman_ux",
+          "name": "node_keyboard_119_qualify",
           "status": "passed"
         }
       ],
@@ -266,78 +283,60 @@
         "events": [
           {
             "event_id": "event:2",
-            "intent_id": "intent:change_01MAQBGE7Y2FWWEE7M3RKAM3SF",
+            "intent_id": "intent:change_01MARBRKF848XYRKEKS32RS5JW",
             "kind": "created",
             "sequence": 2
           },
           {
             "event_id": "event:3",
-            "intent_id": "intent:change_01MAQBGE7Y2FWWEE7M3RKAM3SF",
+            "intent_id": "intent:change_01MARBRKF848XYRKEKS32RS5JW",
             "kind": "refined",
             "sequence": 3
           },
           {
-            "detail": "trajectory:branch_01MAQBGENN3ET8QYPDP7GA0GC0",
+            "detail": "trajectory:branch_01MARBRKS0110J2MJXNE9WB2KA",
             "event_id": "event:4",
-            "intent_id": "intent:change_01MAQBGE7Y2FWWEE7M3RKAM3SF",
+            "intent_id": "intent:change_01MARBRKF848XYRKEKS32RS5JW",
             "kind": "trajectory_step_recorded",
             "sequence": 4
           },
           {
-            "detail": "trajectory:branch_01MAQBGENN3ET8QYPDP7GA0GC0",
+            "detail": "trajectory:branch_01MARBRKS0110J2MJXNE9WB2KA",
             "event_id": "event:5",
-            "intent_id": "intent:change_01MAQBGE7Y2FWWEE7M3RKAM3SF",
+            "intent_id": "intent:change_01MARBRKF848XYRKEKS32RS5JW",
             "kind": "trajectory_step_recorded",
             "sequence": 5
-          },
-          {
-            "detail": "trajectory:branch_01MAQBGENN3ET8QYPDP7GA0GC0",
-            "event_id": "event:6",
-            "intent_id": "intent:change_01MAQBGE7Y2FWWEE7M3RKAM3SF",
-            "kind": "trajectory_step_recorded",
-            "sequence": 6
-          },
-          {
-            "detail": "trajectory:branch_01MAQBGENN3ET8QYPDP7GA0GC0",
-            "event_id": "event:7",
-            "intent_id": "intent:change_01MAQBGE7Y2FWWEE7M3RKAM3SF",
-            "kind": "trajectory_step_recorded",
-            "sequence": 7
-          },
-          {
-            "detail": "trajectory:branch_01MAQBGENN3ET8QYPDP7GA0GC0",
-            "event_id": "event:8",
-            "intent_id": "intent:change_01MAQBGE7Y2FWWEE7M3RKAM3SF",
-            "kind": "trajectory_step_recorded",
-            "sequence": 8
           }
         ],
         "knowledge_candidates": [],
-        "next_sequence": 8,
+        "next_sequence": 5,
         "schema_version": "1.1.0",
         "trajectories": {
-          "branch_01MAQBGENN3ET8QYPDP7GA0GC0": {
+          "branch_01MARBRKS0110J2MJXNE9WB2KA": {
             "evidence_only": true,
-            "id": "branch_01MAQBGENN3ET8QYPDP7GA0GC0",
-            "intent_id": "intent:change_01MAQBGE7Y2FWWEE7M3RKAM3SF",
+            "id": "branch_01MARBRKS0110J2MJXNE9WB2KA",
+            "intent_id": "intent:change_01MARBRKF848XYRKEKS32RS5JW",
             "steps": [
               {
                 "action": "trajectory.record",
                 "custody_event_id": "event:4",
                 "observations": [
-                  "web/morphogenesis/workspace.css",
-                  "web/morphogenesis/superstructure.css",
+                  "web/morphogenesis/workstation_commands.js",
+                  "web/morphogenesis/workstation_commands.test.mjs",
                   "web/morphogenesis/workspace_shell.js",
-                  "web/morphogenesis/workspace_mesh3d.js",
-                  "web/darkmatter-ui.css",
-                  "web/standalone.css",
-                  "web/darkmatter-ui.test.mjs",
-                  "tools/export-shared-frontend.mjs",
-                  "cmd/darkmatter/main.go"
+                  "web/morphogenesis/workstation_shell.js",
+                  "web/morphogenesis/terminal_surface.js",
+                  "web/morphogenesis/browser_surface.js",
+                  "web/morphogenesis/renderer.js",
+                  "web/darkmatter-ui.js",
+                  "desktop/macos/DarkmatterApp.swift",
+                  "internal/tui/tui.go",
+                  "internal/tui/screen.go",
+                  "tools/export-shared-frontend.mjs"
                 ],
                 "proof_refs": [],
                 "scope": [
-                  "frontend"
+                  "root"
                 ],
                 "sequence": 4,
                 "validation_findings": []
@@ -346,96 +345,31 @@
                 "action": "trajectory.record",
                 "custody_event_id": "event:5",
                 "observations": [
-                  "web/morphogenesis/workspace.css",
-                  "web/morphogenesis/superstructure.css",
-                  "web/morphogenesis/workspace_shell.js",
-                  "web/morphogenesis/workspace_mesh3d.js",
-                  "web/darkmatter-ui.css",
-                  "web/standalone.css",
-                  "cmd/darkmatter/main.go",
-                  "tools/export-shared-frontend.mjs"
+                  "web/morphogenesis/workstation_commands.js",
+                  "web/morphogenesis/workstation_commands.test.mjs",
+                  "web/morphogenesis/terminal_surface.js",
+                  "web/morphogenesis/renderer.js",
+                  "web/morphogenesis/workspace_shell.css",
+                  "web/darkmatter-ui.js",
+                  "web/darkmatter-ui.test.mjs",
+                  "web/index.html",
+                  "docs/views-and-navigation.md",
+                  "scripts/keyboard-119-qualify.mjs",
+                  "internal/workstation/keyboard_119_test.go",
+                  "docs/qualification/keyboard-119.json",
+                  "docs/qualification/keyboard-119.md",
+                  "docs/qualification/keyboard-119.json",
+                  "docs/qualification/keyboard-119.md"
                 ],
-                "proof_refs": [],
+                "proof_refs": [
+                  "node_keyboard_119_qualify",
+                  "chrome_cdp_keyboard_119",
+                  "go_keyboard_119_conformance"
+                ],
                 "scope": [
-                  "frontend"
+                  "root"
                 ],
                 "sequence": 5,
-                "validation_findings": []
-              },
-              {
-                "action": "trajectory.record",
-                "custody_event_id": "event:6",
-                "observations": [
-                  "web/morphogenesis/workspace.css",
-                  "web/morphogenesis/superstructure.css",
-                  "web/morphogenesis/workspace_shell.js",
-                  "web/morphogenesis/workspace_mesh3d.js",
-                  "web/morphogenesis/workspace_craftsman_ux.test.mjs",
-                  "web/darkmatter-ui.css",
-                  "web/darkmatter-ui.test.mjs",
-                  "web/standalone.css",
-                  "cmd/darkmatter/main.go",
-                  ".decapod/managed/specs/INTENT.md",
-                  ".decapod/managed/specs/ARCHITECTURE.md",
-                  ".decapod/managed/specs/INTERFACES.md"
-                ],
-                "proof_refs": [
-                  "shared_release_conformance",
-                  "workspace_craftsman_ux",
-                  "chrome_cdp_visual_and_mobile_sub44"
-                ],
-                "scope": [
-                  "frontend"
-                ],
-                "sequence": 6,
-                "validation_findings": []
-              },
-              {
-                "action": "trajectory.record",
-                "custody_event_id": "event:7",
-                "observations": [
-                  "cmd/darkmatter/main.go",
-                  "cmd/darkmatter/main_test.go",
-                  "internal/server/server.go",
-                  "internal/server/server_test.go",
-                  "web/morphogenesis/workspace_shell.js",
-                  "web/morphogenesis/superstructure_controller.js",
-                  "web/morphogenesis/workspace_mesh3d.js",
-                  "web/morphogenesis/workspace_substrate.js",
-                  "web/morphogenesis/workspace.css",
-                  "web/morphogenesis/workspace_host_parity.test.mjs",
-                  "web/morphogenesis/workspace_webgl_fallback.test.mjs",
-                  ".decapod/managed/specs/INTENT.md",
-                  ".decapod/managed/specs/ARCHITECTURE.md",
-                  ".decapod/managed/specs/INTERFACES.md",
-                  "459/459 Node UI tests passed (0 failed, 17/17 shared frontend audit, 0 localStorage); cmd/darkmatter and internal/server Go tests passed; live Chrome CDP audit confirmed 0px horizontal overflow, 0 HUD collisions, 0 sub-44px mobile controls, 0 console/page errors, pure All Workspaces dropdown (hasEditBtn=false), and live Build & Runtime readout across Dark and Light Settings."
-                ],
-                "proof_refs": [
-                  "node_darkmatter_ui_459",
-                  "go_test_cmd_and_server",
-                  "chrome_cdp_visual_1440_768_390_dark_light",
-                  "shared_frontend_audit_17_of_17"
-                ],
-                "scope": [
-                  "frontend"
-                ],
-                "sequence": 7,
-                "validation_findings": []
-              },
-              {
-                "action": "trajectory.record",
-                "custody_event_id": "event:8",
-                "observations": [
-                  "Merged origin/main 9aa158c (#171 perf budgets and #172 Work preview) cleanly with zero regressions; 462/462 Node UI and shared-frontend tests passed."
-                ],
-                "proof_refs": [
-                  "reconcile_origin_main_9aa158c",
-                  "node_darkmatter_ui_462"
-                ],
-                "scope": [
-                  "frontend"
-                ],
-                "sequence": 8,
                 "validation_findings": []
               }
             ]
@@ -445,52 +379,49 @@
       "declared_commands": [],
       "destination": "pull request",
       "evidence": [
-        "459/459 Node UI tests passed (0 failed, 17/17 shared frontend audit, 0 localStorage); cmd/darkmatter and internal/server Go tests passed; live Chrome CDP audit confirmed 0px horizontal overflow, 0 HUD collisions, 0 sub-44px mobile controls, 0 console/page errors, pure All Workspaces dropdown (hasEditBtn=false), and live Build & Runtime readout across Dark and Light Settings.",
-        "Merged origin/main 9aa158c (#171 perf budgets and #172 Work preview) cleanly with zero regressions; 462/462 Node UI and shared-frontend tests passed."
+        "docs/qualification/keyboard-119.json",
+        "docs/qualification/keyboard-119.md"
       ],
       "inspected_files": [
-        "cmd/darkmatter/main.go",
+        "desktop/macos/DarkmatterApp.swift",
+        "internal/tui/screen.go",
+        "internal/tui/tui.go",
         "tools/export-shared-frontend.mjs",
-        "web/darkmatter-ui.css",
-        "web/darkmatter-ui.test.mjs",
-        "web/morphogenesis/superstructure.css",
-        "web/morphogenesis/workspace.css",
-        "web/morphogenesis/workspace_mesh3d.js",
+        "web/darkmatter-ui.js",
+        "web/morphogenesis/browser_surface.js",
+        "web/morphogenesis/renderer.js",
+        "web/morphogenesis/terminal_surface.js",
         "web/morphogenesis/workspace_shell.js",
-        "web/standalone.css"
+        "web/morphogenesis/workstation_commands.js",
+        "web/morphogenesis/workstation_commands.test.mjs",
+        "web/morphogenesis/workstation_shell.js"
       ],
-      "intent_id": "intent:change_01MAQBGE7Y2FWWEE7M3RKAM3SF",
+      "intent_id": "intent:change_01MARBRKF848XYRKEKS32RS5JW",
       "modified_files": [
-        ".decapod/managed/specs/ARCHITECTURE.md",
-        ".decapod/managed/specs/INTENT.md",
-        ".decapod/managed/specs/INTERFACES.md",
-        "cmd/darkmatter/main.go",
-        "cmd/darkmatter/main_test.go",
-        "internal/server/server.go",
-        "internal/server/server_test.go",
-        "web/darkmatter-ui.css",
+        "docs/qualification/keyboard-119.json",
+        "docs/qualification/keyboard-119.md",
+        "docs/views-and-navigation.md",
+        "internal/workstation/keyboard_119_test.go",
+        "scripts/keyboard-119-qualify.mjs",
+        "web/darkmatter-ui.js",
         "web/darkmatter-ui.test.mjs",
-        "web/morphogenesis/superstructure.css",
-        "web/morphogenesis/superstructure_controller.js",
-        "web/morphogenesis/workspace.css",
-        "web/morphogenesis/workspace_craftsman_ux.test.mjs",
-        "web/morphogenesis/workspace_host_parity.test.mjs",
-        "web/morphogenesis/workspace_mesh3d.js",
-        "web/morphogenesis/workspace_shell.js",
-        "web/morphogenesis/workspace_substrate.js",
-        "web/morphogenesis/workspace_webgl_fallback.test.mjs",
-        "web/standalone.css"
+        "web/index.html",
+        "web/morphogenesis/renderer.js",
+        "web/morphogenesis/terminal_surface.js",
+        "web/morphogenesis/workspace_shell.css",
+        "web/morphogenesis/workstation_commands.js",
+        "web/morphogenesis/workstation_commands.test.mjs"
       ],
       "next_transitions": [
         "Refine plan and declare falsifiable checks"
       ],
       "repo_scope": [
-        "frontend"
+        "root"
       ],
-      "run_id": "branch_01MAQBGENN3ET8QYPDP7GA0GC0",
+      "run_id": "branch_01MARBRKS0110J2MJXNE9WB2KA",
       "schema_version": "1.1.0",
       "shortcut_risk_signals": [],
-      "task_id": "bugs_01maqbd0ma7s1s1n",
+      "task_id": "feat_01marbm13qwn6xnq",
       "tool_calls": [],
       "unresolved_assumptions": []
     }

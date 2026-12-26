@@ -1,5 +1,17 @@
 # Architecture
 
+## Unified Modal Command System, Single Global Listener Authority & Cross-Session Focus Arbitration (#119, #49, #50)
+
+- **Modal command engine & layout-aware event classification (`web/morphogenesis/workstation_commands.js`):**
+  - `createModalCommandSystem` and `registerDefaultWorkstationCommands` host the canonical command registry (`id`, `title`, `category`, `defaultChord`, `aliases`, `contexts`, `enabled(state) -> { enabled, reason }`, `validateBinding`/`setBinding`/`exportBindings`/`importBindings`/`resetBindings`), rejecting direct same-context collisions (`chord_collision`), single-vs-multi-key prefix collisions (`chord_prefix_collision`, e.g. `g` vs `gg`/`gt`), native OS/browser shortcuts (`os_reserved_chord`), and active 3D `WASD`/`QE` flight keys (`flight_key_collision`).
+  - `classifyKeyboardEvent` and `eventToKeyChord` separate logical mnemonic characters (`ev.key` across QWERTY/AZERTY/Dvorak) from physical scan codes (`ev.code` for 3D `WASD`/`QE` flight and physical `Backquote`), pass through IME/composition (`isComposing`, `keyCode === 229`, `Dead`, `Process`, `compositionstart`/`compositionend`), AltGr character entry, UNIX terminal `Ctrl+<letter>` control sequences, native OS shortcuts, editable/editor/terminal DOM elements (`isEditableElement`, `isTerminalOrEditorElement`), modal dialogs, and accessibility interactive controls (`isAccessibilityInteractiveElement`).
+  - `generateTargetHintLabels`, `verifyPrefixFreeHints`, and `buildDisambiguatedTargetHints` enforce strict fail-closed filtering (`authorized !== false && authorized !== null && !revoked && visible !== false && !hidden && !ariaHidden && inActiveScope !== false && inViewport !== false`), deterministic screen-projection ordering, fixed-width prefix-free labels, repo/module/ordinal duplicate disambiguation, and dense overlap cluster grouping (`getOverlapCluster`) for `200+` overlapping targets.
+  - `attachGlobalKeyboardAuthority` maintains a `WeakMap`-deduplicated single global `keydown` listener per host target (`listener_count === 1`) alongside `compositionstart`/`compositionend`/`focusin` reconciliation; `web/darkmatter-ui.js` routes its window keydown listener through `attachGlobalKeyboardAuthority`, and `web/morphogenesis/renderer.js` (`createLocalTeamSharing`) binds document-level Escape only while `#dm-local-team-sharing` is actively open, preserving all 17 `SHARED_FRONTEND_ALLOWLIST` files untouched.
+- **Cross-session focus arbitration & fail-closed terminal writer guard (`web/morphogenesis/workstation_commands.js`, `web/morphogenesis/terminal_surface.js`):**
+  - `setFocusRecipient`, `switchAttention`, `confirmFocusHandoff`, `cancelFocusHandoff`, `pushOverlay`/`popOverlay`, `startVoicePushToTalk`/`stopVoicePushToTalk`, `syncNativeFocus`, and `authorizeSessionInput` track `activeRecipientSessionId`, `activeRecipientKind`, `visualSelectedSessionId`, `activeSurface`, `activeModelId`, `modality`, `overlayStack`, `nativeFocusTarget`, `voicePushToTalk`, `pendingHandoff`, and `divergence`. Switching visual attention, views, models/sessions, opening popovers, or engaging voice push-to-talk never silently redirects live input; divergence fails closed (`action: "hold"`) with an explicit status indicator (`renderFocusRecipientStatusPill`).
+  - `createTerminalSurfaceController` (`web/morphogenesis/terminal_surface.js`) accepts `focusArbitrator` / `setFocusArbitrator` and invokes `authorizeSessionInput` inside both `term.onData` and `sendPasteToSocket` before emitting WebSocket frames, blocking misrouted writes fail-closed (`clientSecurity.focusMismatchBlocked`, `lastFocusBlockReason`).
+  - Accessible, XSS-safe (`createElement` + `textContent` only) overlays (`renderCommandPaletteOverlay`, `renderContextKeyGuideOverlay`, `renderTargetHintsOverlay`, `renderFocusRecipientStatusPill`) expose `role="dialog"`, `aria-modal`, `role="combobox"`, `aria-activedescendant`, `role="listbox"`, `role="option"`, `aria-disabled`, `role="status"`, and `aria-live="polite"` with full keyboard-only and touch-tap operation.
+
 ## Celestial Atelier Shared Material Architecture, Amnion Companion & Responsive HUD
 
 - **Unified Dual-Theme Token & 3D Atmosphere System (`web/morphogenesis/workspace.css`, `web/morphogenesis/superstructure.css`, `web/morphogenesis/workspace_mesh3d.js`, `web/darkmatter-ui.css`, `web/standalone.css`):**
@@ -408,8 +420,8 @@ A single `sharedAccessCoordinator` instance feeds the persistent Observer banner
 
 ## Codebase Attestation
 
-- Repository signal fingerprint: `778a46f17f04b153456d4852f67d08241f54fa73cb872572825ebc8179db3335`
-- Significant implementation surfaces: `.github/` (4 files), `README.md/` (1 files), `cmd/` (7 files), `desktop/` (1 files), `go.mod/` (1 files), `go.sum/` (1 files), `internal/` (324 files), `scripts/` (4 files), `tests/` (2 files), `web/` (94 files)
+- Repository signal fingerprint: `2463a3639343b75de27eab1567886e9a970d4b1138902f9eb193231fdb808ed5`
+- Significant implementation surfaces: `.github/` (4 files), `README.md/` (1 files), `cmd/` (7 files), `desktop/` (1 files), `go.mod/` (1 files), `go.sum/` (1 files), `internal/` (325 files), `scripts/` (4 files), `tests/` (2 files), `web/` (94 files)
 - Refreshed from the current codebase by `decapod rpc --op specs.refresh`
 <!-- decapod:codebase-attestation:end -->
 
