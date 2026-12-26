@@ -743,3 +743,87 @@ test('Purchase flow box parity: GitHub Sign-In sits at top and Buy Darkmatter Pr
   assert.ok(upgradeSrc.includes("'Buy Darkmatter Pro \\u2192'"), 'darkmatter-ui .dm-pro-modal uses Buy Darkmatter Pro -> CTA label');
   assert.equal(upgradeSrc.includes('Get Darkmatter Pro'), false, 'legacy Get Darkmatter Pro label replaced');
 });
+
+test('Settings Build Number tracking works across local health metadata and hosted buildInfo forwarding, with one-click copy and browser lockup abort hygiene', async () => {
+  // 1. Local server health-derived build readout in Settings sidebar footer and Account card
+  const localEnv = createHarnessEnv();
+  const base = createPreviewAdapter();
+  const localAdapter = {
+    ...base,
+    surface: 'local_desktop',
+    async fetchHealth() {
+      return {
+        status: 'ok',
+        version: '5.2.0',
+        build_commit: 'e2f6cbc8',
+        build_time: '2026-12-26T04:00:00Z',
+        air_gap_enforced: false,
+      };
+    },
+  };
+  const ws = mountWorkspace({ rootEl: localEnv.rootEl, adapter: localAdapter });
+  try {
+    await ws.booted;
+    await new Promise((r) => setTimeout(r, 10));
+    ws.openSettings(true, 'account');
+    const sidebarBuild = localEnv.rootEl.querySelector('[data-settings-action="copy-build"]');
+    const cardBuild = localEnv.rootEl.querySelector('[data-build-readout="true"]');
+    const cardCopyBtn = localEnv.rootEl.querySelector('[data-settings-action="copy-build-card"]');
+    assert.ok(sidebarBuild, 'Settings sidebar footer renders copyable build readout');
+    assert.ok(cardBuild, 'Settings Account tab renders Build & Runtime readout');
+    assert.equal(sidebarBuild.textContent, 'Darkmatter 5.2.0 · build e2f6cbc8');
+    assert.equal(cardBuild.textContent, 'Darkmatter 5.2.0 · build e2f6cbc8');
+    cardCopyBtn.click();
+    assert.equal(cardCopyBtn.textContent, 'Copied');
+
+    // Verify switching back to Galaxy aborts any in-flight repo requests cleanly
+    let aborted = false;
+    ws.store._secondaryAbortController = { abort() { aborted = true; } };
+    ws.store.loading = true;
+    ws.store.scaleMode = 'repo';
+    ws.store.setScaleMode('galaxy');
+    assert.equal(aborted, true, 'entering Galaxy view aborts in-flight repo requests');
+    assert.equal(ws.store.loading, false, 'entering Galaxy clears stale loading state');
+  } finally {
+    ws.destroy();
+    localEnv.restore();
+  }
+
+  // 2. Hosted superstructure_controller forwards buildInfo via initialOptions, setOptions, updateAdapterData, and setBuildInfo
+  const hostedEnv = createHarnessEnv();
+  const hostedAdapter = {
+    ...createPreviewAdapter(),
+    surface: 'cloud_hosted',
+    getCapabilities: () => ({ surface: 'cloud_hosted', read_only: true }),
+    getBuildInfo: () => ({ version: '5.2.0', build: 'rel-2026.12', uiCommit: '76e6875a' }),
+  };
+  const ctrl = mountSuperstructure({
+    rootEl: hostedEnv.rootEl,
+    adapter: hostedAdapter,
+    initialOptions: { workspace: true, autoBoot: false },
+  });
+  try {
+    await ctrl.workspace.booted;
+    ctrl.workspace.openSettings(true, 'account');
+    assert.equal(
+      hostedEnv.rootEl.querySelector('[data-build-readout="true"]')?.textContent,
+      'Darkmatter 5.2.0 · build rel-2026.12 · ui 76e6875a',
+      'adapter.getBuildInfo() populates Settings Build readout',
+    );
+    ctrl.setOptions({ buildInfo: { build: 'hosted-42', uiCommit: 'abcd1234' } });
+    assert.equal(
+      hostedEnv.rootEl.querySelector('[data-build-readout="true"]')?.textContent,
+      'Darkmatter · build hosted-42 · ui abcd1234',
+      'setOptions({ buildInfo }) updates Settings Build readout dynamically',
+    );
+    ctrl.setBuildInfo({ version: '5.2.1', build: 'hosted-43', uiCommit: 'ef567890' });
+    assert.equal(
+      hostedEnv.rootEl.querySelector('[data-build-readout="true"]')?.textContent,
+      'Darkmatter 5.2.1 · build hosted-43 · ui ef567890',
+      'controller.setBuildInfo updates Settings Build readout directly',
+    );
+  } finally {
+    ctrl.unmount();
+    hostedEnv.restore();
+  }
+});

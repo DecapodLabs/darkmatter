@@ -11,6 +11,10 @@
 - **Mobile/tablet HUD collision elimination, Local Sharing refinement, Account/Host popover & CLI startup poise (`web/morphogenesis/workspace.css`, `web/morphogenesis/workspace_shell.js`, `cmd/darkmatter/main.go`):**
   - Guarantees zero collision between `.view-guide-dock` (`[📷][⛘]`) and `.mesh-lens-bar` (`Company Matrix`) at `<= 768px` (`bottom: 134px`) and `<= 680px` (`bottom: 138px`, `146px` in Source/Split), keeps BOTH `Ask Amnion` and `Speak` (`#btn-amnion-mic` as a `44x44` circular mic trigger) 1-tap accessible on `390x844` beside a smoothly masked horizontal lens strip, and enforces `>= 44px` touch targets across all visible mobile controls including Amnion header, route override, and composer CTAs (`sub44 === 0`).
   - Refines `#local-team-sharing-banner` into a whisper-thin hairline pill on desktop and compact single-row pill on mobile, elevates `.dm-fallback-repo-card` and `#popover-host-menu` (eliminating the harsh bright-blue outline around the first Settings item), and refines the human CLI startup banner (`cmd/darkmatter/main.go`) while preserving all machine-parsed stdout/stderr contracts.
+- **Pure `All Workspaces` navigation, Settings Build Number tracking & browser anti-lockup hardening (`cmd/darkmatter/main.go`, `internal/server/server.go`, `web/morphogenesis/workspace_shell.js`, `web/morphogenesis/superstructure_controller.js`, `web/morphogenesis/workspace_mesh3d.js`, `web/morphogenesis/workspace_substrate.js`, `web/morphogenesis/workspace.css`):**
+  - Removes pointless `Edit` (`toggle_estate_edit`) and ephemeral `↑`/`↓`/`×` chrome from `#popover-estate` so `All Workspaces ▾` is pure, fast workspace navigation with access-tier pills, search filtering (`> 8` repos), and one quiet `+ Add repository` footer action when provided by the host (while preserving backwards-compatible no-op acceptance of `onReorderRepositories`/`onRemoveRepository`).
+  - Exposes exact runtime build metadata (`Version`, `BuildCommit`, `BuildTime` via `-ldflags` or automatic `runtime/debug.ReadBuildInfo()` VCS stamping fallback) through `GET /api/v1/health`, `--version`, and startup banner, and surfaces a crisp, monospace, one-click-copyable **Build & Runtime** readout in Settings (both sidebar footer and Account tab) identically across local Go desktop/browser sessions and hosted `buildInfo`-configured web surfaces.
+  - Hardens browser responsiveness alongside `#160` visibility suspension by coalescing `workspace_mesh3d.js` `ResizeObserver` callbacks through a visibility-gated RAF, guarding hidden-stage resize/draw RAFs and overlapping playback ticks in `superstructure_controller.js`, aborting in-flight repository/estate fetches cleanly when returning to Galaxy view or unmounting (`WorkspaceStore.abortInFlightRequests()`), and clearing all overlay/copy timers in `destroy()`.
 
 ## Native Workspace Continuity & Post-Interruption Lifecycle Reconciliation (#120)
 
@@ -280,7 +284,7 @@ Transitions `web/darkmatter-ui.test.mjs` to admit the unified `Enable Darkmatter
 
 ## Codebase Attestation
 
-- Repository signal fingerprint: `9c944a95d6a7dbd000ccf7b29ab247fe3a5e780319d020807affbce062612304`
+- Repository signal fingerprint: `07172d24416222db0c628e18c569851ceefcf1e61247d80a3624b5683d269fef`
 - Significant implementation surfaces: `.github/` (4 files), `README.md/` (1 files), `cmd/` (7 files), `desktop/` (1 files), `go.mod/` (1 files), `go.sum/` (1 files), `internal/` (321 files), `scripts/` (4 files), `tests/` (2 files), `web/` (94 files)
 - Refreshed from the current codebase by `decapod rpc --op specs.refresh`
 <!-- decapod:codebase-attestation:end -->

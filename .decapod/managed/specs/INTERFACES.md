@@ -8,8 +8,13 @@
 - **Amnion Companion & Bottom Dock DOM Hooks (`web/morphogenesis/workspace_shell.js`, `web/morphogenesis/workspace.css`, `web/morphogenesis/workspace_craftsman_ux.test.mjs`):**
   - Preserves all existing DOM IDs (`#btn-amnion`, `#btn-amnion-mic`, `#amnion-mic-label`, `#dm-amnion-thread-pill`, `#dm-amnion-route-btn`, `#dm-amnion-route-panel`, `#dm-route-harness-select`, `#dm-route-model-select`, `#dm-route-apply-btn`, `#dm-route-reset-btn`, `#dm-amnion-expand-btn`, `#dm-amnion-minimize-btn`, `#dm-amnion-inline-mic`, `#local-team-sharing-banner`, `#popover-host-menu`, `#view-guide-dock`), `aria-label` contracts, host-parity hooks (`#155`), and keyboard shortcuts (`C`, `V`, `Cmd+C`, `Cmd+V`, `Escape`, `1-5`, `?`).
   - Adds `.amnion-head-orb`, `.amnion-head-controls`, `.amnion-head-icon-btn`, `.amnion-close-btn`, `.amnion-run-btn`, `.dm-route-apply-btn`, `.dm-route-reset-btn`, `.dm-amnion-route-actions`, `.dm-amnion-route-chain-label`, `.dm-amnion-route-chain-path`, `.dm-amnion-mic-text`, and `.amnion-mic-icon` (enabling `44x44` mobile Speak trigger beside `Ask Amnion` with zero sub-44px targets and zero camera-dock collisions across `390x844` and `768x1024`).
-- **CLI Startup Output Contract (`cmd/darkmatter/main.go`, `cmd/darkmatter/main_test.go`):**
-  - Prints `Darkmatter <Version> · Decapod Labs` followed by `Mode:`, `Observe:`, `Amnion:`, and `URL:` (or `Desktop:`) lines, adding `Press Ctrl+C to stop.` strictly when `isInteractiveTerminal(stdout)` is true so non-TTY test harnesses and automation parse stdout deterministically.
+- **CLI & Health Build Metadata Contract (`cmd/darkmatter/main.go`, `internal/server/server.go`, `cmd/darkmatter/main_test.go`, `internal/server/server_test.go`):**
+  - Exposes `var BuildCommit` and `var BuildTime` in `cmd/darkmatter/main.go` (overridable via `-ldflags`, defaulting via `runtime/debug.ReadBuildInfo()` `vcs.revision` / `vcs.time` or `"dev"`), passes them through `server.Options{ BuildCommit, BuildTime }`, and emits `"build_commit"` (non-empty) and optional `"build_time"` alongside `"version"` in `GET /api/v1/health`.
+  - Prints `Darkmatter <Version> (build <BuildCommit>) · Decapod Labs` followed by `Mode:`, `Observe:`, `Amnion:`, and `URL:` (or `Desktop:`) lines, adding `Press Ctrl+C to stop.` strictly when `isInteractiveTerminal(stdout)` is true, and includes `(build <BuildCommit>...)` in `--version` while preserving `darkmatter <Version>` and `runtime:` output contracts.
+- **Shared-Frontend Build Info & Pure `All Workspaces` Navigation Contracts (`web/morphogenesis/workspace_shell.js`, `web/morphogenesis/superstructure_controller.js`, `web/morphogenesis/workspace_host_parity.test.mjs`, `web/morphogenesis/workspace_webgl_fallback.test.mjs`):**
+  - Accepts `buildInfo` (`{ version, build, uiCommit, buildTime, label }`) in `mountWorkspace({ buildInfo })`, `mountSuperstructure({ initialOptions: { buildInfo } })`, `adapter.getBuildInfo()`, `setOptions({ buildInfo })`, `updateAdapterData({ buildInfo })`, and direct handle `setBuildInfo(info)`.
+  - Renders copyable build readouts at `[data-settings-action="copy-build"]` (Settings sidebar footer) and `[data-settings-section="build"] [data-build-readout="true"]` + `[data-settings-action="copy-build-card"]` (Settings Account tab) while preserving `<small class="dm-build-label">Build <desktopBuild></small>` in the Shortcuts modal when only `win.darkmatterDesktopBuild` is configured.
+  - `#popover-estate` omits `[data-workspace-action="toggle_estate_edit"]` and row reorder/remove buttons, rendering direct repository `<button class="estate-item">` navigation with `[data-access-tier]` pills and an optional `.pop-footer` `[data-workspace-action="add_repositories"]` (`+ Add repository`) button while safely accepting `onReorderRepositories`/`onRemoveRepository` options as no-ops.
 
 ## Native Workspace Continuity Journal & Lifecycle Reconciliation Contracts (#120)
 
@@ -447,7 +452,7 @@ Inspection frames in `web/morphogenesis/workspace_substrate.js` belong to a repo
 
 ## Codebase Attestation
 
-- Repository signal fingerprint: `9c944a95d6a7dbd000ccf7b29ab247fe3a5e780319d020807affbce062612304`
+- Repository signal fingerprint: `07172d24416222db0c628e18c569851ceefcf1e61247d80a3624b5683d269fef`
 - Significant implementation surfaces: `.github/` (4 files), `README.md/` (1 files), `cmd/` (7 files), `desktop/` (1 files), `go.mod/` (1 files), `go.sum/` (1 files), `internal/` (321 files), `scripts/` (4 files), `tests/` (2 files), `web/` (94 files)
 - Refreshed from the current codebase by `decapod rpc --op specs.refresh`
 <!-- decapod:codebase-attestation:end -->

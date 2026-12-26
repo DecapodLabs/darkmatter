@@ -4365,6 +4365,99 @@
   overflow-wrap: anywhere;
 }
 
+.workspace-app .dm-settings-nav .dm-build-label.is-copyable {
+  margin: auto 10px 6px;
+  padding: 6px 10px;
+  width: calc(100% - 20px);
+  border-radius: 9px;
+  border: 1px solid var(--border);
+  background: var(--surface-subtle);
+  color: var(--text-muted);
+  font: 11px/1.35 var(--mono);
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 140ms ease, background-color 140ms ease, color 140ms ease;
+}
+
+.workspace-app .dm-settings-nav .dm-build-label.is-copyable:hover,
+.workspace-app .dm-settings-nav .dm-build-label.is-copyable:focus-visible {
+  color: var(--text);
+  border-color: var(--accent-border);
+  background: var(--surface-hover);
+}
+
+.workspace-app .dm-settings-nav .dm-build-label.is-copyable.is-copied {
+  color: var(--ok);
+  border-color: var(--ok);
+}
+
+.workspace-app .dm-settings-build-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-top: 8px;
+  padding: 8px 10px;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  background: var(--surface-subtle);
+}
+
+.workspace-app .dm-settings-build-value {
+  font-size: 12px;
+  color: var(--text);
+  overflow-wrap: anywhere;
+  user-select: all;
+}
+
+.workspace-app .dm-settings-copy-btn {
+  width: auto;
+  flex-shrink: 0;
+  padding: 5px 11px;
+  min-height: 28px;
+  font-size: 11.5px;
+  font-weight: 550;
+}
+
+.workspace-app .dm-settings-copy-btn.is-copied {
+  color: var(--ok);
+  border-color: var(--ok);
+}
+
+.workspace-app .pop-footer {
+  padding: 8px 10px 10px;
+  border-top: 1px solid var(--border);
+  display: flex;
+  align-items: center;
+}
+
+.workspace-app .estate-add-repo-btn {
+  width: 100%;
+  min-height: 34px;
+  padding: 7px 10px;
+  border-radius: 9px;
+  border: 1px solid var(--border);
+  background: transparent;
+  color: var(--text-muted);
+  font: 500 12px/1.2 var(--sans);
+  text-align: left;
+  cursor: pointer;
+  transition: background-color 140ms ease, border-color 140ms ease, color 140ms ease;
+}
+
+.workspace-app .estate-add-repo-btn:hover,
+.workspace-app .estate-add-repo-btn:focus-visible {
+  background: var(--surface-hover);
+  border-color: var(--border-strong);
+  color: var(--text);
+}
+
+@media (max-width: 680px) {
+  .workspace-app .estate-add-repo-btn {
+    min-height: 44px;
+  }
+}
+
 .workspace-app .view-guide-dock {
   position: fixed;
   right: 16px;

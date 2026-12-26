@@ -15,6 +15,7 @@ import (
 	"os/signal"
 	"path/filepath"
 	"runtime"
+	"runtime/debug"
 	"strconv"
 	"strings"
 	"sync"
@@ -41,6 +42,48 @@ import (
 )
 
 var Version = "5.2.0"
+
+// BuildCommit and BuildTime can be injected at link time via -ldflags.
+// When unset, resolveBuildMetadata falls back to Go VCS build info or "dev".
+var BuildCommit = ""
+var BuildTime = ""
+
+func resolveBuildMetadata() (string, string) {
+	commit := strings.TrimSpace(BuildCommit)
+	buildTime := strings.TrimSpace(BuildTime)
+	if commit == "" || buildTime == "" {
+		if info, ok := debug.ReadBuildInfo(); ok && info != nil {
+			var vcsRev, vcsTime string
+			var vcsModified bool
+			for _, setting := range info.Settings {
+				switch setting.Key {
+				case "vcs.revision":
+					vcsRev = strings.TrimSpace(setting.Value)
+				case "vcs.time":
+					vcsTime = strings.TrimSpace(setting.Value)
+				case "vcs.modified":
+					vcsModified = strings.EqualFold(strings.TrimSpace(setting.Value), "true")
+				}
+			}
+			if commit == "" && vcsRev != "" {
+				if len(vcsRev) > 8 {
+					vcsRev = vcsRev[:8]
+				}
+				if vcsModified {
+					vcsRev += "-dirty"
+				}
+				commit = vcsRev
+			}
+			if buildTime == "" && vcsTime != "" {
+				buildTime = vcsTime
+			}
+		}
+	}
+	if commit == "" {
+		commit = "dev"
+	}
+	return commit, buildTime
+}
 
 func isLoopbackAddr(addr string) bool {
 	host, _, err := net.SplitHostPort(addr)
@@ -443,6 +486,7 @@ func runWithIO(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 		workloadRec = workstation.NewWorkloadReconciler().WithStatePath(workstation.DefaultWorkloadStatePath())
 	}
 
+	buildCommit, buildTime := resolveBuildMetadata()
 	handler := server.NewHandler(server.Options{
 		Provider:                 provider,
 		SDLCHost:                 sdlcHost,
@@ -465,6 +509,8 @@ func runWithIO(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 		SovereignRegion:          strings.TrimSpace(*sovereignRegion),
 		DecapodBinary:            decapodBinary,
 		Version:                  Version,
+		BuildCommit:              buildCommit,
+		BuildTime:                buildTime,
 		EnableDiskCache:          enableDiskCache,
 		ShutdownCh:               shutdownCh,
 	})
@@ -533,7 +579,7 @@ func runWithIO(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 	}()
 
 	loopbackURL := fmt.Sprintf("http://%s", ln.Addr().String())
-	fmt.Fprintf(stdout, "Darkmatter %s · Decapod Labs\n", Version)
+	fmt.Fprintf(stdout, "Darkmatter %s (build %s) · Decapod Labs\n", Version, buildCommit)
 	fmt.Fprintf(stdout, "  Mode:    %s\n", modeBanner)
 	fmt.Fprintf(stdout, "  Observe: %s\n", modeDesc)
 	for _, line := range startupDiscoveryLines {
@@ -772,7 +818,12 @@ func startDesktopPresentation(
 }
 
 func printVersion(w io.Writer) {
-	fmt.Fprintf(w, "darkmatter %s (DecapodLabs)\n", Version)
+	buildCommit, buildTime := resolveBuildMetadata()
+	if buildTime != "" {
+		fmt.Fprintf(w, "darkmatter %s (build %s, %s, DecapodLabs)\n", Version, buildCommit, buildTime)
+	} else {
+		fmt.Fprintf(w, "darkmatter %s (build %s, DecapodLabs)\n", Version, buildCommit)
+	}
 	mgr, err := bundle.DefaultManager()
 	if err != nil {
 		fmt.Fprintf(w, "runtime: error (%v)\n", err)

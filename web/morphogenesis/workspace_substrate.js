@@ -7432,12 +7432,32 @@ export class WorkspaceStore {
     return this.getConstellationRepos().length >= 1 || Boolean(this.fleetConstellation?.repos?.length >= 1) || this.scaleMode === 'galaxy';
   }
 
+  abortInFlightRequests() {
+    for (const pane of this.panes) {
+      try { this._epochRequests.get(pane)?.abort(); } catch {}
+    }
+    if (this._secondaryAbortController) {
+      try { this._secondaryAbortController.abort(); } catch {}
+      this._secondaryAbortController = null;
+    }
+    if (this._estateAbortController) {
+      try { this._estateAbortController.abort(); } catch {}
+      this._estateAbortController = null;
+    }
+    this._secondaryHydrationPromise = null;
+  }
+
   setScaleMode(mode) {
     const next = mode === 'galaxy' ? 'galaxy' : 'repo';
     if (next === 'galaxy' && !this.canEnterGalaxyView()) return false;
     if (this.scaleMode === next) return true;
     this.scaleMode = next;
     if (next === 'galaxy') {
+      if (this.loading) {
+        this._loadSequence = (this._loadSequence || 0) + 1;
+        this.abortInFlightRequests();
+        this.loading = false;
+      }
       this.hoveredSubject = null;
       this.selectedRecord = null;
       this.selectedSubject = null;
@@ -7571,10 +7591,16 @@ export class WorkspaceStore {
 
   async loadEstate() {
     try {
+      if (this._estateAbortController) {
+        try { this._estateAbortController.abort(); } catch {}
+      }
+      const estateAbort = typeof AbortController === 'function' ? new AbortController() : null;
+      this._estateAbortController = estateAbort;
       const fetchRepos = this._adapterMethod('fetchRepositories');
       let repos = [];
       if (fetchRepos) {
-        const j = await fetchRepos({});
+        const j = await fetchRepos(estateAbort ? { signal: estateAbort.signal } : {});
+        if (estateAbort?.signal?.aborted) return this.estate;
         if (j && j.discovery && typeof j.discovery === 'object') {
           this.discovery = j.discovery;
         }

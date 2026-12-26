@@ -115,6 +115,11 @@
       "id": "cp-merge-e2f6cbc",
       "summary": "Reconcile origin/main (e2f6cbc, #161-#169) cleanly into Celestial Atelier UI (#159)",
       "input_digest": "sha256:40d69e8e3b600d38e3428396e3d2c66f2a3f646e923f17281fdf76a824defe79"
+    },
+    {
+      "id": "cp-atelier-build-nav-lockup",
+      "summary": "Remove All Workspaces Edit chrome, add Go and shared-frontend Settings Build Number tracking, harden browser anti-lockup guards, and refresh living specs",
+      "input_digest": "sha256:0d4b2d8a8bea9e9dc706fb6254ab94387463efedae4721c084b938c7224911f2"
     }
   ],
   "intents": {
@@ -202,10 +207,26 @@
       "active_boundaries": [
         "Current claimed task and isolated work branch"
       ],
-      "artifact_hash": "sha256:7a94b25c4c594c400ba0fa79f3ac65d39d7a36b5c43d6cc67ef233614e55db56",
+      "artifact_hash": "sha256:0acd172f7ef7dd1aad7c37cb2c6c0dfe7d56c3cc10b514c68dbb47c92be0bfef",
       "checks": [
         {
+          "name": "chrome_cdp_visual_1440_768_390_dark_light",
+          "status": "passed"
+        },
+        {
           "name": "chrome_cdp_visual_and_mobile_sub44",
+          "status": "passed"
+        },
+        {
+          "name": "go_test_cmd_and_server",
+          "status": "passed"
+        },
+        {
+          "name": "node_darkmatter_ui_459",
+          "status": "passed"
+        },
+        {
+          "name": "shared_frontend_audit_17_of_17",
           "status": "passed"
         },
         {
@@ -252,10 +273,17 @@
             "intent_id": "intent:change_01MAQBGE7Y2FWWEE7M3RKAM3SF",
             "kind": "trajectory_step_recorded",
             "sequence": 6
+          },
+          {
+            "detail": "trajectory:branch_01MAQBGENN3ET8QYPDP7GA0GC0",
+            "event_id": "event:7",
+            "intent_id": "intent:change_01MAQBGE7Y2FWWEE7M3RKAM3SF",
+            "kind": "trajectory_step_recorded",
+            "sequence": 7
           }
         ],
         "knowledge_candidates": [],
-        "next_sequence": 6,
+        "next_sequence": 7,
         "schema_version": "1.1.0",
         "trajectories": {
           "branch_01MAQBGENN3ET8QYPDP7GA0GC0": {
@@ -331,6 +359,38 @@
                 ],
                 "sequence": 6,
                 "validation_findings": []
+              },
+              {
+                "action": "trajectory.record",
+                "custody_event_id": "event:7",
+                "observations": [
+                  "cmd/darkmatter/main.go",
+                  "cmd/darkmatter/main_test.go",
+                  "internal/server/server.go",
+                  "internal/server/server_test.go",
+                  "web/morphogenesis/workspace_shell.js",
+                  "web/morphogenesis/superstructure_controller.js",
+                  "web/morphogenesis/workspace_mesh3d.js",
+                  "web/morphogenesis/workspace_substrate.js",
+                  "web/morphogenesis/workspace.css",
+                  "web/morphogenesis/workspace_host_parity.test.mjs",
+                  "web/morphogenesis/workspace_webgl_fallback.test.mjs",
+                  ".decapod/managed/specs/INTENT.md",
+                  ".decapod/managed/specs/ARCHITECTURE.md",
+                  ".decapod/managed/specs/INTERFACES.md",
+                  "459/459 Node UI tests passed (0 failed, 17/17 shared frontend audit, 0 localStorage); cmd/darkmatter and internal/server Go tests passed; live Chrome CDP audit confirmed 0px horizontal overflow, 0 HUD collisions, 0 sub-44px mobile controls, 0 console/page errors, pure All Workspaces dropdown (hasEditBtn=false), and live Build & Runtime readout across Dark and Light Settings."
+                ],
+                "proof_refs": [
+                  "node_darkmatter_ui_459",
+                  "go_test_cmd_and_server",
+                  "chrome_cdp_visual_1440_768_390_dark_light",
+                  "shared_frontend_audit_17_of_17"
+                ],
+                "scope": [
+                  "frontend"
+                ],
+                "sequence": 7,
+                "validation_findings": []
               }
             ]
           }
@@ -338,7 +398,9 @@
       },
       "declared_commands": [],
       "destination": "pull request",
-      "evidence": [],
+      "evidence": [
+        "459/459 Node UI tests passed (0 failed, 17/17 shared frontend audit, 0 localStorage); cmd/darkmatter and internal/server Go tests passed; live Chrome CDP audit confirmed 0px horizontal overflow, 0 HUD collisions, 0 sub-44px mobile controls, 0 console/page errors, pure All Workspaces dropdown (hasEditBtn=false), and live Build & Runtime readout across Dark and Light Settings."
+      ],
       "inspected_files": [
         "cmd/darkmatter/main.go",
         "tools/export-shared-frontend.mjs",
@@ -356,13 +418,20 @@
         ".decapod/managed/specs/INTENT.md",
         ".decapod/managed/specs/INTERFACES.md",
         "cmd/darkmatter/main.go",
+        "cmd/darkmatter/main_test.go",
+        "internal/server/server.go",
+        "internal/server/server_test.go",
         "web/darkmatter-ui.css",
         "web/darkmatter-ui.test.mjs",
         "web/morphogenesis/superstructure.css",
+        "web/morphogenesis/superstructure_controller.js",
         "web/morphogenesis/workspace.css",
         "web/morphogenesis/workspace_craftsman_ux.test.mjs",
+        "web/morphogenesis/workspace_host_parity.test.mjs",
         "web/morphogenesis/workspace_mesh3d.js",
         "web/morphogenesis/workspace_shell.js",
+        "web/morphogenesis/workspace_substrate.js",
+        "web/morphogenesis/workspace_webgl_fallback.test.mjs",
         "web/standalone.css"
       ],
       "next_transitions": [

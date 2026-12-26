@@ -2978,6 +2978,8 @@ export function mountMesh3DView(containerEl, store, paneId, options = {}) {
   let startTs = performance.now();
   let lastActivityMs = startTs;
   let rafId = 0;
+  let resizeRafId = 0;
+  let pendingResizeOnResume = false;
   let explicitlySuspended = false;
   let renderedFrameCount = 0;
 
@@ -3007,6 +3009,10 @@ export function mountMesh3DView(containerEl, store, paneId, options = {}) {
       window.cancelAnimationFrame(rafId);
       rafId = 0;
     }
+    if (resizeRafId && typeof window !== 'undefined' && typeof window.cancelAnimationFrame === 'function') {
+      window.cancelAnimationFrame(resizeRafId);
+      resizeRafId = 0;
+    }
   }
 
   function wakeRender() {
@@ -3026,6 +3032,10 @@ export function mountMesh3DView(containerEl, store, paneId, options = {}) {
     if (flag) {
       cancelPendingFrame();
     } else if (!destroyed) {
+      if (pendingResizeOnResume && !isRenderBlocked()) {
+        pendingResizeOnResume = false;
+        resize();
+      }
       wakeRender();
     }
   }
@@ -3037,6 +3047,10 @@ export function mountMesh3DView(containerEl, store, paneId, options = {}) {
       return;
     }
     if (!explicitlySuspended) {
+      if (pendingResizeOnResume) {
+        pendingResizeOnResume = false;
+        resize();
+      }
       wakeRender();
     }
   }
@@ -9086,6 +9100,10 @@ export function mountMesh3DView(containerEl, store, paneId, options = {}) {
 
   function resize() {
     if (destroyed) return;
+    if (isRenderBlocked()) {
+      pendingResizeOnResume = true;
+      return;
+    }
     wakeRender();
     const rect = containerEl.getBoundingClientRect();
     cssW = Math.max(1, Math.round(rect.width || containerEl.clientWidth || 640));
@@ -9117,9 +9135,26 @@ export function mountMesh3DView(containerEl, store, paneId, options = {}) {
     }
   }
 
+  function scheduleResize() {
+    if (destroyed) return;
+    if (isRenderBlocked()) {
+      pendingResizeOnResume = true;
+      return;
+    }
+    if (typeof window !== 'undefined' && typeof window.requestAnimationFrame === 'function') {
+      if (resizeRafId) return;
+      resizeRafId = window.requestAnimationFrame(() => {
+        resizeRafId = 0;
+        resize();
+      });
+    } else {
+      resize();
+    }
+  }
+
   let resizeObserver = null;
   if (typeof ResizeObserver !== 'undefined') {
-    resizeObserver = new ResizeObserver(() => resize());
+    resizeObserver = new ResizeObserver(() => scheduleResize());
     resizeObserver.observe(containerEl);
   }
 
@@ -9381,7 +9416,7 @@ export function mountMesh3DView(containerEl, store, paneId, options = {}) {
   function destroy() {
     if (destroyed) return;
     destroyed = true;
-    if (rafId) window.cancelAnimationFrame(rafId);
+    cancelPendingFrame();
     if (typeof document !== 'undefined' && typeof document.removeEventListener === 'function') {
       document.removeEventListener('visibilitychange', onVisibilityChange);
     }

@@ -1890,6 +1890,7 @@ export function mountWorkspace({
   hostMenuActions = null,
   estateSwitchers = null,
   hostIdentity = null,
+  buildInfo = null,
   onLocalTeamSharing = null,
   onAddRepositories = null,
   onReorderRepositories = null,
@@ -2523,6 +2524,9 @@ export function mountWorkspace({
         .then(() => adapter.fetchHealth({ signal: lifecycle.signal }))
         .catch(() => null);
       if (lifecycle.signal.aborted) return false;
+      if (health && typeof health === 'object') {
+        runtimeHealthMeta = health;
+      }
       if (!health || health.status !== 'ok' || health.air_gap_enforced !== false || health.remote_view_enabled) {
         proState.airGapBlocked = true;
         proState.healthChecked = true;
@@ -2868,10 +2872,7 @@ export function mountWorkspace({
 
   const uiState = {
     estateOpen: false,
-    estateEditMode: false,
     estateQuery: '',
-    customRepoOrder: [],
-    hiddenRepoKeys: new Set(),
     galaxyOrgFilter: null,
     sliceOpen: false,
     isolateOpen: false,
@@ -3894,11 +3895,129 @@ export function mountWorkspace({
     syncOverlayVisibility();
   }
 
-  function appendBuild(container) {
-    const build = surface === 'local_desktop' ? win.darkmatterDesktopBuild :
-      doc.querySelector?.('meta[name="decapod-asset-release"]')?.content;
-    if (typeof build === 'string' && /^[a-zA-Z0-9._-]{1,80}$/.test(build)) {
-      container.appendChild(el('small', 'dm-build-label', 'Build ' + build));
+  function sanitizeBuildToken(value) {
+    if (typeof value !== 'string') return '';
+    const trimmed = value.trim();
+    if (!trimmed || trimmed.length > 80) return '';
+    return /^[a-zA-Z0-9._+:/-]+$/.test(trimmed) ? trimmed : '';
+  }
+
+  function normalizeBuildInfo(raw) {
+    if (!raw || typeof raw !== 'object') return null;
+    const version = sanitizeBuildToken(raw.version || raw.appVersion || '');
+    const build = sanitizeBuildToken(raw.build || raw.buildNumber || raw.assetRelease || raw.commit || raw.buildCommit || raw.build_commit || '');
+    const uiCommit = sanitizeBuildToken(raw.uiCommit || raw.ui_commit || raw.sharedUiCommit || '');
+    const buildTime = sanitizeBuildToken(raw.buildTime || raw.build_time || '');
+    const labelRaw = typeof raw.label === 'string' ? raw.label.trim().slice(0, 120) : '';
+    if (!version && !build && !uiCommit && !buildTime && !labelRaw) return null;
+    return { version, build, uiCommit, buildTime, label: labelRaw };
+  }
+
+  let currentBuildInfo = normalizeBuildInfo(buildInfo);
+  let runtimeHealthMeta = null;
+  let buildCopyTimer = null;
+
+  function loadRuntimeHealthMeta() {
+    if (typeof adapter?.fetchHealth !== 'function') return;
+    Promise.resolve()
+      .then(() => adapter.fetchHealth({ signal: lifecycle.signal }))
+      .then((health) => {
+        if (lifecycle.signal.aborted || !health || typeof health !== 'object') return;
+        runtimeHealthMeta = health;
+        if (uiState.settingsOpen) renderSettingsModal();
+        if (uiState.shortcutsOpen) renderShortcutsModal();
+      })
+      .catch(() => {});
+  }
+
+  function resolveBuildDisplay() {
+    const adapterBuild = typeof adapter?.getBuildInfo === 'function' ? normalizeBuildInfo(adapter.getBuildInfo()) : null;
+    const explicit = currentBuildInfo || adapterBuild;
+    const health = (runtimeHealthMeta && typeof runtimeHealthMeta === 'object' ? runtimeHealthMeta : null)
+      || (store.model?.raw?.health && typeof store.model.raw.health === 'object' ? store.model.raw.health : null);
+    const healthVersion = sanitizeBuildToken(health?.version || '');
+    const healthCommit = sanitizeBuildToken(health?.build_commit || health?.buildCommit || '');
+    const healthTime = sanitizeBuildToken(health?.build_time || health?.buildTime || '');
+    const desktopBuild = surface === 'local_desktop' ? sanitizeBuildToken(win?.darkmatterDesktopBuild || '') : '';
+    const metaRelease = sanitizeBuildToken(doc.querySelector?.('meta[name="decapod-asset-release"]')?.content || '');
+
+    const version = explicit ? explicit.version : healthVersion;
+    const build = explicit ? explicit.build : (healthCommit || metaRelease);
+    const uiCommit = explicit?.uiCommit || '';
+    const buildTime = explicit?.buildTime || healthTime;
+
+    if (explicit) {
+      const parts = [
+        version ? `Darkmatter ${version}` : 'Darkmatter',
+        build ? `build ${build}` : '',
+        uiCommit ? `ui ${uiCommit}` : '',
+        desktopBuild && desktopBuild !== build ? `desktop ${desktopBuild}` : '',
+      ].filter(Boolean);
+      const text = explicit.label || parts.join(' · ');
+      return { compactText: text, fullText: text, copyText: text, version, build, uiCommit, buildTime, desktopBuild };
+    }
+
+    if (healthCommit) {
+      const parts = [
+        healthVersion ? `Darkmatter ${healthVersion}` : 'Darkmatter',
+        `build ${healthCommit}`,
+        desktopBuild ? `desktop ${desktopBuild}` : '',
+      ].filter(Boolean);
+      const text = parts.join(' · ');
+      return { compactText: text, fullText: text, copyText: text, version: healthVersion, build: healthCommit, uiCommit: '', buildTime: healthTime, desktopBuild };
+    }
+
+    if (desktopBuild) {
+      const compact = `Build ${desktopBuild}`;
+      const full = healthVersion ? `Darkmatter ${healthVersion} · ${compact}` : `Darkmatter · ${compact}`;
+      return { compactText: compact, fullText: full, copyText: full, version: healthVersion, build: desktopBuild, uiCommit: '', buildTime: healthTime, desktopBuild };
+    }
+
+    if (metaRelease) {
+      const compact = `Build ${metaRelease}`;
+      const full = healthVersion ? `Darkmatter ${healthVersion} · build ${metaRelease}` : `Darkmatter · build ${metaRelease}`;
+      return { compactText: compact, fullText: full, copyText: full, version: healthVersion, build: metaRelease, uiCommit: '', buildTime: healthTime, desktopBuild: '' };
+    }
+
+    if (healthVersion) {
+      const text = `Darkmatter ${healthVersion}`;
+      return { compactText: text, fullText: text, copyText: text, version: healthVersion, build: '', uiCommit: '', buildTime: healthTime, desktopBuild: '' };
+    }
+
+    return { compactText: '', fullText: 'Darkmatter · build dev', copyText: 'Darkmatter · build dev', version: '', build: 'dev', uiCommit: '', buildTime: '', desktopBuild: '' };
+  }
+
+  function triggerBuildCopy(btn, text, idleLabel) {
+    if (!btn || !text) return;
+    copyTextWithFallback(text, { doc, win });
+    btn.textContent = 'Copied';
+    btn.classList.add('is-copied');
+    if (buildCopyTimer) clearTimeout(buildCopyTimer);
+    buildCopyTimer = setTimeout(() => {
+      buildCopyTimer = null;
+      if (!lifecycle.signal.aborted && btn.isConnected) {
+        btn.textContent = idleLabel;
+        btn.classList.remove('is-copied');
+      }
+    }, 1500);
+  }
+
+  function appendBuild(container, { copyable = false } = {}) {
+    const info = resolveBuildDisplay();
+    if (copyable) {
+      const label = info.compactText || info.fullText;
+      const btn = el('button', 'dm-build-label is-copyable', label);
+      btn.type = 'button';
+      btn.setAttribute('data-settings-action', 'copy-build');
+      btn.setAttribute('data-build-value', info.copyText);
+      btn.title = 'Click to copy build identifier';
+      btn.setAttribute('aria-label', `Copy build info: ${info.copyText}`);
+      btn.addEventListener('click', () => triggerBuildCopy(btn, info.copyText, label));
+      container.appendChild(btn);
+      return;
+    }
+    if (info.compactText) {
+      container.appendChild(el('small', 'dm-build-label', info.compactText));
     }
   }
 
@@ -5050,7 +5169,7 @@ export function mountWorkspace({
         estateFallbackEl.appendChild(header);
         const constellationRepos = typeof store.getConstellationRepos === 'function' ? store.getConstellationRepos() : [];
         const rawRepos = constellationRepos.length > 0 ? constellationRepos : (Array.isArray(store.estate) ? store.estate : []);
-        const repos = rawRepos.filter((r) => r && !uiState.hiddenRepoKeys.has(r.repo_key));
+        const repos = rawRepos.filter(Boolean);
         if (repos.length === 0) {
           estateFallbackEl.appendChild(el('p', 'dm-fallback-estate-empty', 'No repositories discovered in this session yet.'));
           return;
@@ -5499,10 +5618,7 @@ export function mountWorkspace({
 
 
     if (store.scaleMode === 'galaxy') {
-      const allConstellationRepos = store.getConstellationRepos();
-      const repos = uiState.hiddenRepoKeys.size > 0
-        ? allConstellationRepos.filter((r) => !uiState.hiddenRepoKeys.has(r.repo_key))
-        : allConstellationRepos;
+      const repos = store.getConstellationRepos();
       const orgs = store.constellation.organizations || [];
       const liveSet = store.constellation.livePulses || new Set();
       if (repos.length === 0 && orgs.length === 0) {
@@ -6861,37 +6977,15 @@ export function mountWorkspace({
     head.appendChild(el('span', 'pop-title', 'Repositories'));
     const close = el('button', 'pop-close', '×');
     close.type = 'button';
+    close.setAttribute('aria-label', 'Close repositories menu');
     close.addEventListener('click', () => {
       uiState.estateOpen = false;
       syncOverlayVisibility();
     });
-    const headActions = el('div', 'vl-head-actions');
     const addRepoHandler = typeof currentOnAddRepositories === 'function'
       ? currentOnAddRepositories
       : (typeof hostMenuActions?.onAddRepositories === 'function' ? hostMenuActions.onAddRepositories : null);
-    if (addRepoHandler) {
-      const addBtn = el('button', 'le-filter-btn', '+ Add repo');
-      addBtn.type = 'button';
-      addBtn.dataset.workspaceAction = 'add_repositories';
-      addBtn.addEventListener('click', () => {
-        uiState.estateOpen = false;
-        uiState.estateEditMode = false;
-        syncOverlayVisibility();
-        addRepoHandler();
-      });
-      headActions.appendChild(addBtn);
-    }
-    const editBtn = el('button', `le-filter-btn${uiState.estateEditMode ? ' is-active' : ''}`, uiState.estateEditMode ? 'Done' : 'Edit');
-    editBtn.type = 'button';
-    editBtn.dataset.workspaceAction = 'toggle_estate_edit';
-    editBtn.setAttribute('aria-pressed', String(uiState.estateEditMode));
-    editBtn.addEventListener('click', () => {
-      uiState.estateEditMode = !uiState.estateEditMode;
-      renderEstatePopover();
-    });
-    headActions.appendChild(editBtn);
-    headActions.appendChild(close);
-    head.appendChild(headActions);
+    head.appendChild(close);
     popoverEstate.appendChild(head);
 
     if (currentEstateSwitchers.length > 0) {
@@ -6942,20 +7036,11 @@ export function mountWorkspace({
       popoverEstate.appendChild(switchSec);
     }
 
-    const rawRepos = store.getConstellationRepos().length > 0
+    const allRepos = store.getConstellationRepos().length > 0
       ? store.getConstellationRepos()
       : (store.estate.length > 0
           ? store.estate
           : [{ repo_key: store.repoKey, repository: store.model?.repository || store.repoKey, head_short: '', posture: 'observed', available: true }]);
-    const orderIndex = new Map(uiState.customRepoOrder.map((k, idx) => [k, idx]));
-    const allRepos = rawRepos
-      .filter((r) => !uiState.hiddenRepoKeys.has(r.repo_key))
-      .slice()
-      .sort((a, b) => {
-        const ia = orderIndex.has(a.repo_key) ? orderIndex.get(a.repo_key) : Number.MAX_SAFE_INTEGER;
-        const ib = orderIndex.has(b.repo_key) ? orderIndex.get(b.repo_key) : Number.MAX_SAFE_INTEGER;
-        return ia - ib;
-      });
 
     const resolveRepoTier = (r) => {
       const explicit = String(r?.access_tier || r?.accessTier || '').trim().toLowerCase();
@@ -6967,29 +7052,6 @@ export function mountWorkspace({
       if (r?.seat_role === 'contributor' || r?.backend_authorized === true) return { label: 'Contributor', tone: 'ok', tip: 'Contributor: shared Cloud read/write and agent execution' };
       if (r?.seat_role === 'overseer' || r?.seat_role === 'observer') return { label: 'Observer', tone: 'warn', tip: 'Observer: shared Cloud read-only access' };
       return { label: 'Free', tone: '', tip: 'Free: GitHub or local repository exploration' };
-    };
-
-    const moveRepoInOrder = (repoKey, delta) => {
-      const keys = allRepos.map((item) => item.repo_key);
-      const idx = keys.indexOf(repoKey);
-      const nextIdx = idx + delta;
-      if (idx < 0 || nextIdx < 0 || nextIdx >= keys.length) return;
-      const copy = keys.slice();
-      const [moved] = copy.splice(idx, 1);
-      copy.splice(nextIdx, 0, moved);
-      uiState.customRepoOrder = copy;
-      if (typeof onReorderRepositories === 'function') onReorderRepositories(copy);
-      renderEstatePopover();
-    };
-
-    const removeRepoFromWorkspace = (r) => {
-      uiState.hiddenRepoKeys.add(r.repo_key);
-      if (typeof onRemoveRepository === 'function') onRemoveRepository(r);
-      for (const entry of mountedPanes.values()) {
-        const p = store.getPane(entry.paneEl?.dataset?.paneId);
-        if (p) renderPaneLensBar(entry.lensBarEl, p, entry.controller);
-      }
-      renderEstatePopover();
     };
 
     if (store.canEnterGalaxyView()) {
@@ -7021,8 +7083,8 @@ export function mountWorkspace({
       for (let rIdx = 0; rIdx < visible.length; rIdx++) {
         const r = visible[rIdx];
         const isCurrent = store.scaleMode !== 'galaxy' && r.repo_key === store.repoKey;
-        const item = el(uiState.estateEditMode ? 'div' : 'button', `estate-item${isCurrent ? ' active' : ''}`);
-        if (!uiState.estateEditMode) item.type = 'button';
+        const item = el('button', `estate-item${isCurrent ? ' active' : ''}`);
+        item.type = 'button';
         const top = el('div', 'item-top');
         top.appendChild(el('span', 'item-name', r.repository || r.repo_key));
         const tier = resolveRepoTier(r);
@@ -7030,31 +7092,9 @@ export function mountWorkspace({
         tierPill.title = tier.tip;
         tierPill.dataset.accessTier = tier.label.toLowerCase();
         top.appendChild(tierPill);
-        if (uiState.estateEditMode) {
-          const editBtns = el('span', 'vl-head-actions');
-          const upBtn = el('button', 'le-filter-btn', '↑');
-          upBtn.type = 'button';
-          upBtn.disabled = rIdx === 0;
-          upBtn.setAttribute('aria-label', `Move ${r.repository || r.repo_key} up`);
-          upBtn.addEventListener('click', (ev) => { ev.stopPropagation(); moveRepoInOrder(r.repo_key, -1); });
-          const downBtn = el('button', 'le-filter-btn', '↓');
-          downBtn.type = 'button';
-          downBtn.disabled = rIdx === visible.length - 1;
-          downBtn.setAttribute('aria-label', `Move ${r.repository || r.repo_key} down`);
-          downBtn.addEventListener('click', (ev) => { ev.stopPropagation(); moveRepoInOrder(r.repo_key, 1); });
-          const rmBtn = el('button', 'le-filter-btn', '×');
-          rmBtn.type = 'button';
-          rmBtn.setAttribute('aria-label', `Remove ${r.repository || r.repo_key}`);
-          rmBtn.addEventListener('click', (ev) => { ev.stopPropagation(); removeRepoFromWorkspace(r); });
-          editBtns.appendChild(upBtn);
-          editBtns.appendChild(downBtn);
-          editBtns.appendChild(rmBtn);
-          top.appendChild(editBtns);
-        } else {
-          const revLabel = estateRevisionLabel(r, store.model);
-          if (revLabel && revLabel !== 'Revision unavailable') {
-            top.appendChild(el('span', 'crumb-rev mono', revLabel));
-          }
+        const revLabel = estateRevisionLabel(r, store.model);
+        if (revLabel && revLabel !== 'Revision unavailable') {
+          top.appendChild(el('span', 'crumb-rev mono', revLabel));
         }
         item.appendChild(top);
 
@@ -7067,13 +7107,11 @@ export function mountWorkspace({
         }
         if (meta.childNodes.length > 0) item.appendChild(meta);
 
-        if (!uiState.estateEditMode) {
-          item.addEventListener('click', async () => {
-            uiState.estateOpen = false;
-            syncOverlayVisibility();
-            await activateRepositorySelection(r.repo_key, r);
-          });
-        }
+        item.addEventListener('click', async () => {
+          uiState.estateOpen = false;
+          syncOverlayVisibility();
+          await activateRepositorySelection(r.repo_key, r);
+        });
         itemsContainer.appendChild(item);
       }
       if (filtered.length > visible.length) {
@@ -7100,6 +7138,20 @@ export function mountWorkspace({
     listWrap.appendChild(itemsContainer);
     renderItems(uiState.estateQuery || '');
     popoverEstate.appendChild(listWrap);
+
+    if (addRepoHandler) {
+      const footer = el('div', 'pop-footer');
+      const addBtn = el('button', 'estate-add-repo-btn', '+ Add repository');
+      addBtn.type = 'button';
+      addBtn.dataset.workspaceAction = 'add_repositories';
+      addBtn.addEventListener('click', () => {
+        uiState.estateOpen = false;
+        syncOverlayVisibility();
+        addRepoHandler();
+      });
+      footer.appendChild(addBtn);
+      popoverEstate.appendChild(footer);
+    }
 
     const estateAccessState = sharedAccessCoordinator.getState();
     if (shouldShowLocalProDiscovery({
@@ -7438,7 +7490,7 @@ export function mountWorkspace({
       if (sec.id === activeTab.id) activeSettingsTabBtn = tabBtn;
     }
     nav.appendChild(navList);
-    appendBuild(nav);
+    appendBuild(nav, { copyable: true });
     settingsModal.appendChild(nav);
     if (typeof win?.requestAnimationFrame === 'function') {
       win.requestAnimationFrame(() => {
@@ -7584,6 +7636,32 @@ export function mountWorkspace({
         orgCard.appendChild(el('p', 'dm-settings-card-copy', 'No external organizations connected in this session. Personal local repositories remain available with no account.'));
       }
       body.appendChild(orgCard);
+
+      const buildInfoView = resolveBuildDisplay();
+      const buildCard = el('div', 'dm-settings-card dm-settings-build-card');
+      buildCard.setAttribute('data-settings-section', 'build');
+      const buildHead = el('div', 'dm-pro-header-row');
+      buildHead.appendChild(el('div', 'dm-settings-card-title', 'Build & Runtime'));
+      const surfaceLabel = surface === 'local_desktop'
+        ? (isNativeDesktopHost ? 'Desktop' : 'Local')
+        : (surface === 'cloud_hosted' || surface === 'hosted_cloud' ? 'Hosted Web' : 'Preview');
+      buildHead.appendChild(el('span', 'dm-pro-status-pill is-neutral', surfaceLabel));
+      buildCard.appendChild(buildHead);
+      const buildRow = el('div', 'dm-settings-build-row');
+      const buildCode = el('code', 'dm-settings-build-value mono', buildInfoView.fullText);
+      buildCode.setAttribute('data-build-readout', 'true');
+      buildRow.appendChild(buildCode);
+      const copyBuildBtn = el('button', 'host-menu-item dm-settings-copy-btn', 'Copy');
+      copyBuildBtn.type = 'button';
+      copyBuildBtn.setAttribute('data-settings-action', 'copy-build-card');
+      copyBuildBtn.setAttribute('aria-label', `Copy build info: ${buildInfoView.copyText}`);
+      copyBuildBtn.addEventListener('click', () => triggerBuildCopy(copyBuildBtn, buildInfoView.copyText, 'Copy'));
+      buildRow.appendChild(copyBuildBtn);
+      buildCard.appendChild(buildRow);
+      if (buildInfoView.buildTime) {
+        buildCard.appendChild(el('p', 'dm-settings-card-copy mono', `Built ${buildInfoView.buildTime.slice(0, 10)}`));
+      }
+      body.appendChild(buildCard);
     } else if (activeTab.id === 'appearance') {
       const themeCard = el('div', 'dm-settings-card');
       const activePref = store.themePreference || store.theme || 'dark';
@@ -17118,6 +17196,11 @@ export function mountWorkspace({
       currentOnAddRepositories = typeof handler === 'function' ? handler : null;
       if (uiState.estateOpen) renderEstatePopover();
     },
+    setBuildInfo: (nextBuildInfo) => {
+      currentBuildInfo = normalizeBuildInfo(nextBuildInfo);
+      if (uiState.settingsOpen) renderSettingsModal();
+      if (uiState.shortcutsOpen) renderShortcutsModal();
+    },
     setTheme: (nextTheme) => store.setTheme(nextTheme),
     setThemePreference: (pref) => applyThemePreference(pref),
     updateConstellation: (payload) => store.updateConstellation(payload),
@@ -17197,6 +17280,7 @@ export function mountWorkspace({
   if (exposeDiagnostics && win) win.__DARKMATTER_WORKSPACE__ = api;
 
   async function boot() {
+    loadRuntimeHealthMeta();
     renderChromePills();
     syncHostMenuTrigger();
     renderTelemetryPulse();
@@ -17251,6 +17335,11 @@ export function mountWorkspace({
     destroy() {
       stopVoice();
       stopSpacetimePlayback();
+      if (buildCopyTimer) { clearTimeout(buildCopyTimer); buildCopyTimer = null; }
+      if (viewGuideHoverTimer) { clearTimeout(viewGuideHoverTimer); viewGuideHoverTimer = null; }
+      if (viewGuideAckTimer) { clearTimeout(viewGuideAckTimer); viewGuideAckTimer = null; }
+      cancelLensHoverClose();
+      store.abortInFlightRequests?.();
       terminalSurface.destroy();
       isolatedBrowser.clearIsolatedData('workspace_destroy');
       glidingPills.destroy();
