@@ -125,6 +125,24 @@
         "web/darkmatter-ui.test.mjs",
         "web/morphogenesis/workstation_shell.test.mjs"
       ]
+    },
+    {
+      "id": "chk:continuity-120-v2",
+      "summary": "Refresh specs and governance checkpoint after stabilizing nested timestamp normalization in cache_event_qual_126_test.go for #120.",
+      "input_digest": "sha256:74da0d7ab22f3631d4951b004093b9e1b51351325d28ccebd3687faaa18387c6",
+      "proof_refs": [
+        "docs/qualification/continuity-120.json",
+        "internal/server/cache_event_qual_126_test.go"
+      ]
+    },
+    {
+      "id": "chk:continuity-120-v3",
+      "summary": "Stabilize nested scene timestamp normalization in cache_event_qual_126_test.go alongside refreshed specs and governance for #120.",
+      "input_digest": "sha256:4c7fe4d81f7a89554bb5ac482bdc0d5329275ecfa7cd3c19e5724298390cfe7a",
+      "proof_refs": [
+        "docs/qualification/continuity-120.json",
+        "internal/server/cache_event_qual_126_test.go"
+      ]
     }
   ],
   "intents": {
@@ -168,33 +186,33 @@
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/ARCHITECTURE.md",
-          "reason": "Updated authored ARCHITECTURE prose for DecapodLabs/darkmatter#120 workspace continuity journal v2, privacy modes, auth/canonical-repo restoration, honest 7-state lifecycle reconciliation, and 10-scenario fault-injection qualification.",
-          "reviewed_code_fingerprint": "e29115c1d67c6ddbc58387f9d399f905f10ff1f1fffb4e290e1c4b2d554c1a2f",
-          "reviewed_diff_fingerprint": "faee409f7c80def9ff7c97a0ae0c25fe91590455297b849c0558ffceb6b0579a",
+          "reason": "Refreshed ARCHITECTURE review bound to cache_event_qual_126_test.go timestamp-normalization fix for deterministic GOMAXPROCS=2 validation.",
+          "reviewed_code_fingerprint": "e59395d08d1da7b1bdc3f0d7b996226aa464e3725123b4152e596fb5cb352e9b",
+          "reviewed_diff_fingerprint": "2183ec423e8d6f7299ff1ce4a2799d138a1d8c7ad0362572c2f9848c04659f18",
           "spec_material_hash": "a9687c3dd3898a6a401447212ff1b7fba3d8577f45bcd6abe652f4bf969208e5"
         },
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/INTERFACES.md",
-          "reason": "Updated authored INTERFACES prose for DecapodLabs/darkmatter#120 workspace continuity journal v2, privacy modes, auth/canonical-repo restoration, honest 7-state lifecycle reconciliation, and 10-scenario fault-injection qualification.",
-          "reviewed_code_fingerprint": "e29115c1d67c6ddbc58387f9d399f905f10ff1f1fffb4e290e1c4b2d554c1a2f",
-          "reviewed_diff_fingerprint": "faee409f7c80def9ff7c97a0ae0c25fe91590455297b849c0558ffceb6b0579a",
+          "reason": "Refreshed INTERFACES review bound to cache_event_qual_126_test.go timestamp-normalization fix for deterministic GOMAXPROCS=2 validation.",
+          "reviewed_code_fingerprint": "e59395d08d1da7b1bdc3f0d7b996226aa464e3725123b4152e596fb5cb352e9b",
+          "reviewed_diff_fingerprint": "2183ec423e8d6f7299ff1ce4a2799d138a1d8c7ad0362572c2f9848c04659f18",
           "spec_material_hash": "2e825db8670e36856763591f56653a44da29fbed5e9fe026a47fe2d31ac43bdc"
         },
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/OPERATIONS.md",
-          "reason": "Updated authored OPERATIONS prose for DecapodLabs/darkmatter#120 workspace continuity journal v2, privacy modes, auth/canonical-repo restoration, honest 7-state lifecycle reconciliation, and 10-scenario fault-injection qualification.",
-          "reviewed_code_fingerprint": "e29115c1d67c6ddbc58387f9d399f905f10ff1f1fffb4e290e1c4b2d554c1a2f",
-          "reviewed_diff_fingerprint": "faee409f7c80def9ff7c97a0ae0c25fe91590455297b849c0558ffceb6b0579a",
+          "reason": "Refreshed OPERATIONS review bound to cache_event_qual_126_test.go timestamp-normalization fix for deterministic GOMAXPROCS=2 validation.",
+          "reviewed_code_fingerprint": "e59395d08d1da7b1bdc3f0d7b996226aa464e3725123b4152e596fb5cb352e9b",
+          "reviewed_diff_fingerprint": "2183ec423e8d6f7299ff1ce4a2799d138a1d8c7ad0362572c2f9848c04659f18",
           "spec_material_hash": "2dcbb744e1c820cfb2ff73b852f240c057f44d25b139b897be0af93da285f2bf"
         },
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/SECURITY.md",
-          "reason": "Updated authored SECURITY prose for DecapodLabs/darkmatter#120 workspace continuity journal v2, privacy modes, auth/canonical-repo restoration, honest 7-state lifecycle reconciliation, and 10-scenario fault-injection qualification.",
-          "reviewed_code_fingerprint": "e29115c1d67c6ddbc58387f9d399f905f10ff1f1fffb4e290e1c4b2d554c1a2f",
-          "reviewed_diff_fingerprint": "faee409f7c80def9ff7c97a0ae0c25fe91590455297b849c0558ffceb6b0579a",
+          "reason": "Refreshed SECURITY review bound to cache_event_qual_126_test.go timestamp-normalization fix for deterministic GOMAXPROCS=2 validation.",
+          "reviewed_code_fingerprint": "e59395d08d1da7b1bdc3f0d7b996226aa464e3725123b4152e596fb5cb352e9b",
+          "reviewed_diff_fingerprint": "2183ec423e8d6f7299ff1ce4a2799d138a1d8c7ad0362572c2f9848c04659f18",
           "spec_material_hash": "bbedafee24cf65b074a16944a8232187badcea4ba5d876d1357c3ddaa0e3f637"
         }
       ],
@@ -206,7 +224,7 @@
       ],
       "unknowns": [],
       "unresolved_contradictions": [],
-      "updated_at": "1798256484Z"
+      "updated_at": "1798257267Z"
     },
     "trajectory": {
       "active_boundaries": [

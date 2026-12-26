@@ -179,13 +179,33 @@ func TestServerResourcesAuthorityInvariantsColdRecomputeAndSSEResync126(t *testi
 	sceneAfterFlush := readSceneBody()
 	normalizeScene := func(raw []byte) []byte {
 		t.Helper()
-		var sc scene.Scene
-		if err := json.Unmarshal(raw, &sc); err != nil {
+		var doc any
+		if err := json.Unmarshal(raw, &doc); err != nil {
 			t.Fatalf("unmarshal scene: %v", err)
 		}
-		sc.GeneratedAt = ""
-		sc.ObservedAt = ""
-		norm, err := json.Marshal(sc)
+		var scrubTimestamps func(any)
+		scrubTimestamps = func(v any) {
+			switch cur := v.(type) {
+			case map[string]any:
+				delete(cur, "generated_at")
+				delete(cur, "observed_at")
+				delete(cur, "snapshot_age_basis")
+				if note, ok := cur["provenance_note"].(string); ok {
+					if idx := strings.Index(note, " observed_at="); idx >= 0 {
+						cur["provenance_note"] = note[:idx]
+					}
+				}
+				for _, child := range cur {
+					scrubTimestamps(child)
+				}
+			case []any:
+				for _, item := range cur {
+					scrubTimestamps(item)
+				}
+			}
+		}
+		scrubTimestamps(doc)
+		norm, err := json.Marshal(doc)
 		if err != nil {
 			t.Fatalf("marshal normalized scene: %v", err)
 		}
