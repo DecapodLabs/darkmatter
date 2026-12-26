@@ -1,5 +1,15 @@
 # Validation
 
+## Bounded In-Process Cache & Ephemeral Event Qualification (#126)
+
+- **Repeatable Go benchmark & adverse-control suite (`internal/workstation/cache_event_qual_126_test.go`, `docs/qualification/cache-and-events-126.{md,json}`):**
+  - `TestCacheAndEventQualificationSuite126` measures real warm-cache latency (`1.25 us` p50 / `1.96 us` p95, `552k ops/s`), eviction/TTL pressure (`2.25 us` p50 / `3.29 us` p95, `1,436` LRU evictions, `32` TTL expirations, `1` oversized reject, `bytes_used <= max_bytes`), real authoritative SQLite WAL cold recompute (`9.79 ms` p50 / `10.64 ms` p95 against `<= 100 ms` budget, `19,580x` warm-vs-cold p50 speedup), and multi-subscriber/multi-repo burst publishing (`0.96 us` p50 / `8.46 us` p95, `482k ops/s`, `0` goroutine leak), paired with Go microbenchmarks (`BenchmarkBoundedCacheGet126`, `BenchmarkBoundedCachePutEvict126`, `BenchmarkEphemeralEventBusPublish126`).
+  - Proves all five adverse controls: (1) dropped/duplicate/out-of-order/forged/wrong-principal transient hints converge monotonically via `TransientHintReconciler` to authoritative SQLite state with zero regressions; (2) cold restart, `Reclaim()` flush, `SetEnabled(false)` outage, and SHA-256-detected payload corruption self-heal from authoritative SQLite identically; (3) NUL-delimiter injection defense, immediate `RevokePrincipal` eviction, in-flight `PutIfGeneration` race rejection, and `EphemeralEventBus.InvalidatePrincipal` subscriber closure isolate principals with zero cross-principal leakage; (4) 16-subscriber / 32-repo burst with slow consumers enforces subscriber caps, bounded queue depth, bounded stream retention ring + `resyncRequired` signaling, zero deadlocks, and zero goroutine leaks; and (5) failing/replaced worker fencing (`#125`) holds intact across cache revocation, flush, and outage.
+  - `TestCacheAndEventQualificationArtifactContract126` validates `docs/qualification/cache-and-events-126.json` schema (`darkmatter.cache_event_qualification.v1`), authority invariants, Valkey disqualification verdict, zero home paths, and zero `U+2014` em-dashes.
+- **End-to-end loopback server LRU, cold-recompute & SSE resync proofs (`internal/server/cache_event_qual_126_test.go`):**
+  - `TestServerCacheLRUWireCapAndOutageFallback126` proves deterministic LRU eviction, wire byte cap enforcement, `SetEnabled(false)` graceful miss degradation, and non-authority telemetry on `sceneObservationCache` and `govTrajectoryObservationCache`.
+  - `TestServerResourcesAuthorityInvariantsColdRecomputeAndSSEResync126` verifies `GET/POST /api/v1/workstation/resources` non-authority invariants and `event_bus_retained_freed`, semantic scene equality after full cache flush + cold recompute, explicit SSE `event: cursor_reset` (`resync_required: true`) on stale `Last-Event-ID`, and 6-subscriber `WatermarkNotifier` burst convergence with zero goroutine leaks.
+
 ## Stable Workload Identity, Lifecycle & Cross-Restart Reconciliation Qualification (#125)
 
 - **Go unit & live OS process-group reconciliation proofs (`internal/workstation/workstation_test.go`, `go test -p=1 -count=1 ./...`):**
@@ -105,7 +115,7 @@ Keep the approved plan, claims and spec reviews in the current governance record
 
 ## Codebase Attestation
 
-- Repository signal fingerprint: `a3a30a624c0c1eb9a2ee38ece0755d4681bf2891fcff0196545b0e32932519b6`
-- Significant implementation surfaces: `.github/` (3 files), `README.md/` (1 files), `cmd/` (6 files), `desktop/` (1 files), `go.mod/` (1 files), `go.sum/` (1 files), `internal/` (311 files), `scripts/` (3 files), `tests/` (2 files), `web/` (94 files)
+- Repository signal fingerprint: `1266c947081e66947a95f2bfbd37c86915a07d7ca2d6f84741f2f9e0c2c61d2f`
+- Significant implementation surfaces: `.github/` (3 files), `README.md/` (1 files), `cmd/` (6 files), `desktop/` (1 files), `go.mod/` (1 files), `go.sum/` (1 files), `internal/` (313 files), `scripts/` (3 files), `tests/` (2 files), `web/` (94 files)
 - Refreshed from the current codebase by `decapod rpc --op specs.refresh`
 <!-- decapod:codebase-attestation:end -->

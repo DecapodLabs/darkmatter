@@ -1,5 +1,11 @@
 # Operations
 
+## Bounded In-Process Cache, Ephemeral Event Operations & Optional Valkey Deferral (#126)
+
+- **Zero external cache daemon in default local operation:** Darkmatter operates without bundling, auto-starting, or requiring Valkey/Redis (`DISQUALIFIED_FOR_DEFAULT_LOCAL_INSTALL`). In-process `BoundedCache`, `EphemeralEventBus`, `sceneObservationCache`, and `govTrajectoryObservationCache` handle transient hot reads and event wakeups while SQLite, Decapod, and Memoria remain sole authoritative stores.
+- **Inspecting, reclaiming & recovering transient caches:** Operators inspect live entry/byte footprints, TTL expirations, corruption counts, bypasses, subscriber counts, retention evictions, and non-authority flags via `GET /api/v1/workstation/resources` and flush all derived RAM caches plus retained transient event hints without terminating running user PTYs via `POST /api/v1/workstation/resources`. Cache outage, flush, corruption, or process restart transparently falls back to cold authoritative SQLite recomputation (`~10 ms` p95 on synthetic baseline) and explicit SSE `cursor_reset` (`resync_required: true`) / `EventsSince` resync signals.
+- **Re-evaluating optional local Valkey:** Re-run `GOMAXPROCS=2 CGO_ENABLED=0 go test -v -count=1 ./internal/workstation -run TestCacheAndEventQualificationSuite126` and inspect `docs/qualification/cache-and-events-126.{md,json}`. Optional local Valkey may only be revisited if empirical multi-process measurements cross all declared thresholds (`>= 4` concurrent independent Darkmatter processes sharing an estate, sustained cold recompute p95 `> 100 ms`, disk projection hit ratio `< 0.75`, and proven cross-process fan-out bottleneck), strictly behind opt-in private `0600` authenticated Unix-socket IPC with zero default TCP listener.
+
 ## Local Workload Lifecycle & Cross-Restart Orphan Reconciliation Operations (#125)
 
 - **Inspecting and reconciling local workloads:** Operators inspect active, interrupted, failed, canceled, and orphaned workspace workloads via `GET /api/v1/workstation/workloads` or trigger explicit reconciliation via `POST /api/v1/workstation/workloads/reconcile` (authenticated with loopback `X-Darkmatter-Workstation-Token`). Local workload observation files are persisted atomically (`0600`) at `<os.UserConfigDir()>/darkmatter/workstation-workloads.json` only in writable local interactive mode (never inside Git repositories, and completely disabled in `--read-only`, `--fixture`, `--snapshot`, and remote-view modes).
@@ -95,8 +101,8 @@ When a comparison looks stale, check the selected repository, commit and tree be
 
 ## Codebase Attestation
 
-- Repository signal fingerprint: `a3a30a624c0c1eb9a2ee38ece0755d4681bf2891fcff0196545b0e32932519b6`
-- Significant implementation surfaces: `.github/` (3 files), `README.md/` (1 files), `cmd/` (6 files), `desktop/` (1 files), `go.mod/` (1 files), `go.sum/` (1 files), `internal/` (311 files), `scripts/` (3 files), `tests/` (2 files), `web/` (94 files)
+- Repository signal fingerprint: `1266c947081e66947a95f2bfbd37c86915a07d7ca2d6f84741f2f9e0c2c61d2f`
+- Significant implementation surfaces: `.github/` (3 files), `README.md/` (1 files), `cmd/` (6 files), `desktop/` (1 files), `go.mod/` (1 files), `go.sum/` (1 files), `internal/` (313 files), `scripts/` (3 files), `tests/` (2 files), `web/` (94 files)
 - Refreshed from the current codebase by `decapod rpc --op specs.refresh`
 <!-- decapod:codebase-attestation:end -->
 
