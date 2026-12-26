@@ -1,6 +1,9 @@
 export const BROWSER_SURFACE_SCHEMA = 'darkmatter.browser_surface.v1';
 
-const BLOCKED_SCHEMES = new Set(['javascript:', 'file:', 'data:', 'blob:', 'vbscript:', 'about:']);
+const BLOCKED_SCHEMES = new Set([
+  'javascript:', 'file:', 'data:', 'blob:', 'vbscript:', 'about:',
+  'ftp:', 'ssh:', 'tel:', 'mailto:', 'ws:', 'wss:', 'chrome:', 'webkit:',
+]);
 const EXTERNAL_HANDOFF_HOSTS = new Set([
   'accounts.google.com',
   'login.microsoftonline.com',
@@ -9,14 +12,78 @@ const EXTERNAL_HANDOFF_HOSTS = new Set([
 ]);
 const METADATA_HOSTS = new Set([
   '169.254.169.254',
+  '169.254.170.2',
   '100.100.100.200',
   'metadata.google.internal',
+  'metadata',
   'fd00:ec2::254',
 ]);
 
+function isObfuscatedBrowserIPv4Host(host) {
+  if (/^(?:0x[0-9a-f]+|\d+)$/i.test(host)) return true;
+  const parts = host.split('.');
+  if (parts.length >= 2 && parts.length <= 4) {
+    const allNum = parts.every((p) => /^(?:0x[0-9a-f]+|\d+)$/i.test(p));
+    if (allNum) {
+      const hasHexOrOctal = parts.some((p) => /^0x/i.test(p) || (p.length > 1 && p.startsWith('0')));
+      if (hasHexOrOctal || parts.length !== 4) return true;
+    }
+  }
+  return false;
+}
+
+function parseBrowserIPv4Octets(host) {
+  const parts = host.split('.');
+  if (parts.length !== 4) return null;
+  const out = [];
+  for (const p of parts) {
+    if (!/^\d+$/.test(p) || (p.length > 1 && p.startsWith('0'))) return null;
+    const n = Number(p);
+    if (!Number.isInteger(n) || n < 0 || n > 255) return null;
+    out.push(n);
+  }
+  return out;
+}
+
+function classifyBrowserIPv4(octets) {
+  if (octets[0] === 127) return 'loopback';
+  if (octets[0] === 0) return 'unspecified';
+  if (octets[0] === 169 && octets[1] === 254) return 'link_local';
+  if (octets[0] === 10) return 'private';
+  if (octets[0] === 172 && octets[1] >= 16 && octets[1] <= 31) return 'private';
+  if (octets[0] === 192 && octets[1] === 168) return 'private';
+  if (octets[0] === 100 && octets[1] >= 64 && octets[1] <= 127) return 'cgnat';
+  if (octets[0] >= 224) return 'multicast';
+  return null;
+}
+
+function classifyBrowserIPv6(host) {
+  const clean = String(host || '').toLowerCase().replace(/^\[|\]$/g, '').split('%')[0];
+  if (!clean.includes(':')) return null;
+  if (clean === '::1' || clean === '0:0:0:0:0:0:0:1') return 'loopback';
+  if (clean === '::' || clean === '0:0:0:0:0:0:0:0') return 'unspecified';
+  if (clean.startsWith('::ffff:')) {
+    const tail = clean.slice('::ffff:'.length);
+    const v4 = parseBrowserIPv4Octets(tail);
+    if (v4) return classifyBrowserIPv4(v4) || 'ipv4_mapped';
+    const hexParts = tail.split(':');
+    if (hexParts.length === 2 && /^[0-9a-f]{1,4}$/.test(hexParts[0]) && /^[0-9a-f]{1,4}$/.test(hexParts[1])) {
+      const hi = parseInt(hexParts[0], 16);
+      const lo = parseInt(hexParts[1], 16);
+      return classifyBrowserIPv4([(hi >> 8) & 0xff, hi & 0xff, (lo >> 8) & 0xff, lo & 0xff]) || 'ipv4_mapped';
+    }
+    return 'private';
+  }
+  if (/^fe[89ab]/.test(clean)) return 'link_local';
+  if (/^f[cd]/.test(clean)) return 'private';
+  if (clean.startsWith('ff')) return 'multicast';
+  return null;
+}
+
 /**
  * Validates and classifies a navigation target for the Native Isolated Browser Surface (#122 / #121).
- * Blocks dangerous schemes, cloud metadata endpoints, and Darkmatter's own loopback origin so
+ * Blocks dangerous schemes, cloud metadata endpoints, RFC 1918/CGNAT/link-local/IPv6 private ranges,
+ * .local/.internal domains, obfuscated IPv4 literals, and Darkmatter's own loopback origin so
  * untrusted web content can never access privileged local transport, PTY, or Decapod endpoints.
  */
 export function classifyBrowserNavigationUrl(rawInput, {
@@ -26,6 +93,9 @@ export function classifyBrowserNavigationUrl(rawInput, {
   const trimmed = String(rawInput || '').trim();
   if (!trimmed) {
     return { allowed: false, action: 'deny', reason: 'empty_url', normalizedUrl: '' };
+  }
+  if (trimmed.length > 2048 || /[\x00-\x1f\x7f\\]/.test(trimmed)) {
+    return { allowed: false, action: 'deny', reason: 'control_or_whitespace_char', normalizedUrl: '' };
   }
 
   let candidate = trimmed;
@@ -55,23 +125,56 @@ export function classifyBrowserNavigationUrl(rawInput, {
     return { allowed: false, action: 'deny', reason: 'embedded_credentials_denied', normalizedUrl: '' };
   }
 
-  const host = parsed.hostname.toLowerCase();
+  const host = parsed.hostname.toLowerCase().replace(/^\[|\]$/g, '');
+  if (!host) {
+    return { allowed: false, action: 'deny', reason: 'missing_host', normalizedUrl: '' };
+  }
   if (METADATA_HOSTS.has(host)) {
     return { allowed: false, action: 'deny', reason: 'metadata_endpoint_blocked', normalizedUrl: '' };
   }
+  // Check raw host authority before URL normalization catches hex/octal/decimal IPv4 obfuscation
+  const authorityMatch = candidate.match(/^[a-zA-Z][a-zA-Z0-9+.-]*:\/\/([^/?#]+)/);
+  const rawAuthHost = authorityMatch
+    ? authorityMatch[1].replace(/^[^@]*@/, '').replace(/:\d+$/, '').toLowerCase()
+    : host;
+  if (isObfuscatedBrowserIPv4Host(rawAuthHost) || isObfuscatedBrowserIPv4Host(host)) {
+    return { allowed: false, action: 'deny', reason: 'obfuscated_ip_blocked', normalizedUrl: '' };
+  }
 
-  const isLoopback = host === '127.0.0.1' || host === 'localhost' || host === '::1' || host === '[::1]';
   const port = parsed.port ? Number(parsed.port) : (scheme === 'https:' ? 443 : 80);
+  const allowedSet = new Set(allowedLocalPreviewPorts.map((p) => Number(p)));
 
-  if (isLoopback) {
+  const v4 = parseBrowserIPv4Octets(host);
+  const v4Class = v4 ? classifyBrowserIPv4(v4) : null;
+  const v6Class = !v4 ? classifyBrowserIPv6(host) : null;
+  const ipClass = v4Class || v6Class;
+
+  if (ipClass === 'loopback' || host === 'localhost') {
     if (darkmatterLoopbackPort && port === Number(darkmatterLoopbackPort)) {
       return { allowed: false, action: 'deny', reason: 'darkmatter_loopback_isolated', normalizedUrl: '' };
     }
-    const allowedSet = new Set(allowedLocalPreviewPorts.map((p) => Number(p)));
-    if (!allowedSet.has(port)) {
-      return { allowed: false, action: 'deny', reason: 'private_localhost_blocked', normalizedUrl: '' };
+    const explicitLocal = host === '127.0.0.1' || host === 'localhost' || host === '::1';
+    if (explicitLocal && allowedSet.has(port)) {
+      return { allowed: true, action: 'embed_isolated', reason: 'allowed_local_preview', normalizedUrl: parsed.href };
     }
-  } else if (scheme === 'http:') {
+    return { allowed: false, action: 'deny', reason: 'private_localhost_blocked', normalizedUrl: '' };
+  }
+  if (ipClass === 'link_local') {
+    return { allowed: false, action: 'deny', reason: 'metadata_endpoint_blocked', normalizedUrl: '' };
+  }
+  if (ipClass) {
+    return { allowed: false, action: 'deny', reason: 'private_network_blocked', normalizedUrl: '' };
+  }
+  if (
+    host.endsWith('.localhost') ||
+    host.endsWith('.local') ||
+    host.endsWith('.internal') ||
+    host.endsWith('.home.arpa') ||
+    host.endsWith('.')
+  ) {
+    return { allowed: false, action: 'deny', reason: 'local_or_internal_domain_blocked', normalizedUrl: '' };
+  }
+  if (scheme === 'http:') {
     return { allowed: false, action: 'deny', reason: 'cleartext_remote_http_denied', normalizedUrl: '' };
   }
 
@@ -84,6 +187,81 @@ export function classifyBrowserNavigationUrl(rawInput, {
   }
 
   return { allowed: true, action: 'embed_isolated', reason: 'ok', normalizedUrl: parsed.href };
+}
+
+/**
+ * Validates a redirect transition from an isolated page to a target URL (#121).
+ */
+export function validateBrowserRedirect(fromUrl, toUrl, opts = {}) {
+  if (fromUrl) {
+    const fromRes = classifyBrowserNavigationUrl(fromUrl, opts);
+    if (!fromRes.allowed) {
+      return { allowed: false, action: 'deny', reason: `redirect_origin_denied:${fromRes.reason}`, normalizedUrl: '' };
+    }
+  }
+  const toRes = classifyBrowserNavigationUrl(toUrl, opts);
+  if (!toRes.allowed) {
+    return { allowed: false, action: 'deny', reason: `redirect_target_denied:${toRes.reason}`, normalizedUrl: '' };
+  }
+  return toRes;
+}
+
+/**
+ * Enforces user-gesture gating and URL policy on isolated browser popups (#121).
+ */
+export function validateBrowserPopup(targetUrl, { userGesture = false, ...opts } = {}) {
+  if (!userGesture) {
+    return { allowed: false, action: 'deny', reason: 'popup_without_user_gesture', normalizedUrl: '' };
+  }
+  const check = classifyBrowserNavigationUrl(targetUrl, opts);
+  if (!check.allowed) return check;
+  return { allowed: true, action: 'external_handoff', reason: 'gesture_approved_external_popup', normalizedUrl: check.normalizedUrl };
+}
+
+/**
+ * Blocks automatic or executable downloads from untrusted isolated browser surfaces (#121).
+ */
+export function validateBrowserDownload(sourceUrl, { contentDisposition = '', mimeType = '', ...opts } = {}) {
+  const check = classifyBrowserNavigationUrl(sourceUrl, opts);
+  if (!check.allowed) return check;
+  const disp = String(contentDisposition || '').toLowerCase();
+  if (disp.includes('attachment')) {
+    return { allowed: false, action: 'deny', reason: 'untrusted_download_denied', normalizedUrl: '' };
+  }
+  const mt = String(mimeType || '').toLowerCase().trim();
+  if (
+    mt.startsWith('application/octet-stream') ||
+    mt.startsWith('application/x-apple-diskimage') ||
+    mt.startsWith('application/x-sh') ||
+    mt.startsWith('application/x-mach-binary') ||
+    mt.startsWith('application/x-msdownload') ||
+    mt.startsWith('application/zip')
+  ) {
+    return { allowed: false, action: 'deny', reason: 'untrusted_download_mime_denied', normalizedUrl: '' };
+  }
+  return check;
+}
+
+/**
+ * Strict fail-closed postMessage origin & envelope verifier preventing spoofed/null/cross-origin
+ * external pages from reaching trusted Darkmatter UI state (#121).
+ */
+export function validatePostMessageEvent(event, expectedOrigin) {
+  const want = String(expectedOrigin || '').trim();
+  if (!want || want === 'null' || !/^https?:\/\/(?:127\.0\.0\.1|localhost|\[::1\])(?::\d+)?$/i.test(want)) {
+    return { allowed: false, reason: 'invalid_expected_origin' };
+  }
+  if (!event || typeof event !== 'object') {
+    return { allowed: false, reason: 'missing_event' };
+  }
+  const actual = String(event.origin || '').trim();
+  if (!actual || actual === 'null' || actual !== want) {
+    return { allowed: false, reason: 'origin_mismatch' };
+  }
+  if (event.data === null || typeof event.data !== 'object' || Array.isArray(event.data)) {
+    return { allowed: false, reason: 'invalid_message_payload' };
+  }
+  return { allowed: true, reason: 'ok' };
 }
 
 /**

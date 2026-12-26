@@ -7,6 +7,7 @@ import (
 	"flag"
 	"fmt"
 	"io"
+	"log"
 	"net"
 	"net/http"
 	"os"
@@ -457,6 +458,7 @@ func runWithIO(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 		DegradedComponents:       degradedComponents,
 		CloudConnector:           cloudConnector,
 		RemoteView:               remoteViewAuth,
+		ReadOnly:                 *readOnly,
 		GroupManifestPath:        strings.TrimSpace(*groupManifestPath),
 		AirGapMode:               *airGapMode,
 		AirGapBundlePath:         strings.TrimSpace(*airGapBundle),
@@ -472,6 +474,7 @@ func runWithIO(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 		Handler:           handler,
 		ReadHeaderTimeout: 5 * time.Second,
 		IdleTimeout:       60 * time.Second,
+		ErrorLog:          log.New(server.NewRedactingWriter(stderr), "darkmatter: http: ", 0),
 	}
 	srv.RegisterOnShutdown(notifyShutdown)
 

@@ -13730,3 +13730,39 @@ test('#123 terminal qualification & hardening: strict OSC 52/8/XTWINOPS/DCS medi
   assert.deepEqual(opened, ['https://decapodlabs.ai/docs/']);
   ctrl.destroy();
 });
+
+test('#121 security isolation UI bridge: browser SSRF/scheme/redirect/popup/download & postMessage origin spoofing denied', async () => {
+  const {
+    classifyBrowserNavigationUrl,
+    validateBrowserRedirect,
+    validateBrowserPopup,
+    validateBrowserDownload,
+    validatePostMessageEvent,
+  } = await import('./morphogenesis/browser_surface.js');
+  const { validateTerminalHyperlink } = await import('./morphogenesis/terminal_surface.js');
+
+  for (const url of [
+    'file:///etc/passwd',
+    'javascript:alert(1)',
+    'data:text/html,<h1>xss</h1>',
+    'blob:https://example.com/1',
+    'http://127.0.0.1:3000/api/v1/terminal/sessions',
+    'http://127.0.0.2:8080/',
+    'http://169.254.169.254/latest/meta-data/',
+    'https://10.0.0.1/',
+    'https://172.16.0.1/',
+    'https://192.168.1.1/',
+    'https://printer.local/',
+    'https://2130706433/',
+  ]) {
+    assert.equal(classifyBrowserNavigationUrl(url, { darkmatterLoopbackPort: 3000 }).allowed, false, `expected denial for ${url}`);
+  }
+  assert.equal(validateBrowserRedirect('https://decapodlabs.ai/docs/', 'http://169.254.169.254/', { darkmatterLoopbackPort: 3000 }).allowed, false);
+  assert.equal(validateBrowserPopup('https://decapodlabs.ai/docs/', { userGesture: false, darkmatterLoopbackPort: 3000 }).allowed, false);
+  assert.equal(validateBrowserDownload('https://decapodlabs.ai/docs/', { contentDisposition: 'attachment; filename=x.dmg' }).allowed, false);
+  assert.equal(validatePostMessageEvent({ origin: 'https://evil.example', data: { action: 'exec' } }, 'http://127.0.0.1:3000').allowed, false);
+  assert.equal(validatePostMessageEvent({ origin: 'null', data: { action: 'exec' } }, 'http://127.0.0.1:3000').allowed, false);
+  assert.equal(validatePostMessageEvent({ origin: 'http://127.0.0.1:3000', data: { action: 'ok' } }, 'http://127.0.0.1:3000').allowed, true);
+  assert.equal(validateTerminalHyperlink('https://10.0.0.1/').allowed, false);
+  assert.equal(validateTerminalHyperlink('https://192.168.1.1/').allowed, false);
+});

@@ -567,6 +567,7 @@ type Options struct {
 	DegradedComponents          []string
 	CloudConnector              *CloudConnector
 	RemoteView                  *RemoteViewAuthorizer
+	ReadOnly                    bool
 	DecapodBinary               string
 	Version                     string
 	SSEPollInterval             time.Duration
@@ -665,7 +666,7 @@ func NewHandler(opts Options) http.Handler {
 		maxSSE:        maxSSE,
 		snapshotSlots: snapshotSlots,
 		maxSnaps:      maxSnaps,
-	})
+	}, secretGate)
 
 	staticFiles := map[string]string{
 		"/":                                           "morphogenesis/index.html",
@@ -818,6 +819,22 @@ func NewHandler(opts Options) http.Handler {
 				return
 			}
 			remotePrincipal = p
+
+			if blockCode, blockMsg, blocked := isRemoteViewWorkstationOrTerminalRoute(r.URL.Path); blocked {
+				opts.RemoteView.RecordAudit(RemoteViewAuditEntry{
+					Principal:  p.Principal,
+					TokenID:    p.TokenID,
+					OrgID:      p.OrgID,
+					Repo:       strings.TrimSpace(r.URL.Query().Get("repo")),
+					Path:       r.URL.Path,
+					Method:     r.Method,
+					StatusCode: http.StatusForbidden,
+					Decision:   "deny",
+					Reason:     blockCode,
+				})
+				writeJSONError(w, http.StatusForbidden, blockCode, blockMsg)
+				return
+			}
 
 			if r.Method != http.MethodGet && r.Method != http.MethodHead {
 				if r.Method == http.MethodPost && isControlPlanePath(r.URL.Path) {
@@ -2386,7 +2403,7 @@ func writeJSONError(w http.ResponseWriter, status int, code, message string) {
 	w.Header().Set("Cache-Control", "no-store")
 	writeJSON(w, status, map[string]any{
 		"error":   code,
-		"message": message,
+		"message": RedactSecretText(message),
 	})
 }
 

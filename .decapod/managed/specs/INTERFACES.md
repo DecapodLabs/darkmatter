@@ -1,5 +1,23 @@
 # Interfaces
 
+## Security Isolation, Session Epoch, URL Policy & Custody Contracts (#121, #130)
+
+- **Workstation Session Epoch & Server-Side URL Policy HTTP Contracts (`internal/server/workstation_handlers.go`, `internal/workstation/url_policy.go`):**
+  - `POST /api/v1/workstation/session`: returns `token`, `session_id`, `session_epoch`, `HttpOnly; SameSite=Strict` `dm_ws_epoch` cookie, and `capabilities` (`surface_class_default: "human_shell"`, `authority_class_default: "local_human_interactive"`, `governed_proof_capable: false`, `grants_governed_proof: false`).
+  - `POST /api/v1/workstation/session/rotate`: requires valid current `X-Darkmatter-Workstation-Token`, rotates epoch, revokes prior token/tickets/WS connections, refreshes `dm_ws_epoch` cookie, and returns `{ ok: true, token, session_id, session_epoch, previous_epoch, previous_epoch_revoked: true }`.
+  - `POST /api/v1/workstation/session/revoke` and `DELETE /api/v1/workstation/session`: revoke active session epoch permanently (`401 workstation_session_revoked` on replay), clear `dm_ws_epoch`, invalidate pending tickets, and sever live WebSocket connections.
+  - `POST /api/v1/workstation/browser/evaluate-url` (loopback + token + `ZeroSecretGate`): evaluates `mode: "navigate" | "redirect" | "popup" | "download"` via `workstation.EvaluateExternalURL`/`EvaluateRedirect`/`EvaluatePopup`/`EvaluateDownload` (`darkmatter.url_isolation_policy.v1`), returning `200` on allow or `403 browser_navigation_denied` on deny.
+  - `POST /api/v1/terminal/sessions/{id}/claim-proof` (and `/mint-proof`): always fails closed `403 human_shell_cannot_mint_governed_proof`.
+- **Terminal Surface Classification & Custody Contracts (`internal/terminal/session.go`):**
+  - `SessionInfo` emits `surface_class` (`"human_shell"` | `"managed_agent_shell"`), `governed_proof_capable` (`false`), `authority_class` (`"local_human_interactive"` | `"decapod_governed_agent"`), `grants_governed_proof` (`false`), `decapod_custody_verified`, and `decapod_admission_ref`.
+  - `CreateRequest` accepts `decapod_session_id`, `decapod_admission_ref`, and rejects proof-claim flags (`claims_governed_proof`, `governed_proof_capable`, `grants_governed_proof`) fail-closed (`403`).
+- **Centralized Redaction, `#130` Invariants & Frontend Bridge Exports (`internal/server/secret_redactor.go`, `internal/server/cross_harness_handlers.go`, `web/morphogenesis/browser_surface.js`):**
+  - `server.RedactSecretText(string) string` and `server.NewRedactingWriter(io.Writer) io.Writer` redact tokens, cookies, API keys, PEM blocks, query `?token=` params, and ANSI escapes across HTTP errors and server logs.
+  - `CrossHarnessInvariants` (`GET /api/v1/sessions/cross-harness`) adds `metadata_only_default: true`, `grants_file_access: false`, `grants_transcript_access: false`, and `local_zero_unexpected_egress: true`.
+  - `web/morphogenesis/browser_surface.js` exports `validateBrowserRedirect`, `validateBrowserPopup`, `validateBrowserDownload`, and `validatePostMessageEvent`.
+- **Qualification Artifact Contract (`docs/qualification/security-isolation-121.{md,json}`, `cmd/darkmatter/security_isolation_121_test.go`):**
+  - Emits `darkmatter.security_isolation_qualification.v1` regenerated via `DARKMATTER_WRITE_QUAL_121=1 DARKMATTER_QUAL_121_SWIFT_PASS=1 GOMAXPROCS=2 CGO_ENABLED=0 go test -v -count=1 ./cmd/darkmatter -run TestLiveBinarySecurityIsolationQualification121`.
+
 ## Automated Release-Please, Release Build/Publish & Release-Only PR Contracts
 
 - **Release-please configuration (`release-please-config.json`, `.release-please-manifest.json`):**
@@ -393,7 +411,7 @@ Inspection frames in `web/morphogenesis/workspace_substrate.js` belong to a repo
 
 ## Codebase Contract Snapshot
 
-- CLI/RPC/protocol surfaces (71): `internal/server/activity_handlers.go`, `internal/server/activity_handlers_test.go`, `internal/server/adapter_evidence_handlers.go`, `internal/server/adapter_evidence_handlers_test.go`, `internal/server/cache_event_qual_126_test.go`, `internal/server/capsules_handler_test.go`, `internal/server/cloud_account_handlers.go`, `internal/server/cloud_account_handlers_test.go`, `internal/server/cloud_connect.go`, `internal/server/cloud_connect_test.go`, `internal/server/cockpit_handlers.go`, `internal/server/cockpit_handlers_test.go`, `internal/server/codebase_handlers.go`, `internal/server/codebase_handlers_test.go`, `internal/server/connectors_delivery_handlers.go`, `internal/server/connectors_delivery_handlers_test.go`, (+55 more)
+- CLI/RPC/protocol surfaces (73): `internal/server/activity_handlers.go`, `internal/server/activity_handlers_test.go`, `internal/server/adapter_evidence_handlers.go`, `internal/server/adapter_evidence_handlers_test.go`, `internal/server/cache_event_qual_126_test.go`, `internal/server/capsules_handler_test.go`, `internal/server/cloud_account_handlers.go`, `internal/server/cloud_account_handlers_test.go`, `internal/server/cloud_connect.go`, `internal/server/cloud_connect_test.go`, `internal/server/cockpit_handlers.go`, `internal/server/cockpit_handlers_test.go`, `internal/server/codebase_handlers.go`, `internal/server/codebase_handlers_test.go`, `internal/server/connectors_delivery_handlers.go`, `internal/server/connectors_delivery_handlers_test.go`, (+57 more)
 - Manifest authority path: `.decapod/managed/.manifest.json`
 <!-- decapod:codebase-contract:end -->
 
@@ -401,8 +419,8 @@ Inspection frames in `web/morphogenesis/workspace_substrate.js` belong to a repo
 
 ## Codebase Attestation
 
-- Repository signal fingerprint: `2f95c2fb797e3d9d6c9b5c14ffc0b6e86c177f547302edac6ab9cc736060ee5f`
-- Significant implementation surfaces: `.github/` (4 files), `README.md/` (1 files), `cmd/` (6 files), `desktop/` (1 files), `go.mod/` (1 files), `go.sum/` (1 files), `internal/` (314 files), `scripts/` (4 files), `tests/` (2 files), `web/` (94 files)
+- Repository signal fingerprint: `89ed53c0683db55952224bd87c1e7c61f4f92949d63ed683fbe800e16c7c1317`
+- Significant implementation surfaces: `.github/` (4 files), `README.md/` (1 files), `cmd/` (7 files), `desktop/` (1 files), `go.mod/` (1 files), `go.sum/` (1 files), `internal/` (319 files), `scripts/` (4 files), `tests/` (2 files), `web/` (94 files)
 - Refreshed from the current codebase by `decapod rpc --op specs.refresh`
 <!-- decapod:codebase-attestation:end -->
 

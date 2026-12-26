@@ -1,7 +1,7 @@
 {
   "schema_version": "1.0.0",
   "baseline": {
-    "accepted_commit": "3f5ca79e47cd1a109c414820b23ce977387f0c3d",
+    "accepted_commit": "969d0e45516fa8107bed08ae4a6a7949f31a4aca",
     "unresolved": {
       "claim:cache-event-qualification-126": {
         "falsifier": "Fails if any test in internal/workstation/cache_event_qual_126_test.go, internal/server/cache_event_qual_126_test.go, go test -p=1 -count=1 ./..., node --test web/darkmatter-ui.test.mjs, or decapod validate fails, or if docs/qualification/cache-and-events-126.{md,json} diverges from measured receipts.",
@@ -90,52 +90,70 @@
     }
   },
   "change": {
-    "id": "change_01MAQAVTYYVR2HBX92S9XNNYNR",
-    "base_commit": "3f5ca79e47cd1a109c414820b23ce977387f0c3d",
+    "id": "change_01MAR068Z62A9G06AG7E1H6S9K",
+    "base_commit": "969d0e45516fa8107bed08ae4a6a7949f31a4aca",
     "target_base": "origin/main"
   },
   "claims": {
-    "release-please-and-cascade-loop": {
-      "statement": "Darkmatter cuts automated release-please PRs and verified darwin/arm64 GitHub Releases via release-please-config.json, .release-please-manifest.json (5.3.0), and .github/workflows/release.yml (reading upstream pins solely from scripts/build-release.sh, verifying SHA-256 checksums, smoke-checking darkmatter --version and components --json, uploading to DecapodLabs/darkmatter and mirroring to DecapodLabs/darkmatter-releases when configured, then publishing so emit-release-cascade.yml notifies DecapodLabs/homebrew-tap cleanly), reconciles upstream dependencies periodically via cascade-upgrade.yml schedule, and classifies verified release-only PRs fail-closed in decapod-validate.yml without weakening normal PR governance.",
-      "falsifier": "Fails if any unit test in scripts/test_cascade_upgrade_deps.py or scripts/test_release_workflow.py, go test -p=1 -count=1 ./..., node --test web/darkmatter-ui.test.mjs, YAML lint, or decapod validate --format json fails.",
-      "status": "open",
+    "claim-121-browser-ssrf": {
+      "statement": "Trusted Darkmatter UI and native bridges are isolated from external content via StrictCSP, nonPersistent WKWebView with zero IPC handlers, strict https-only scheme allowlists, SSRF/private-IP/loopback/link-local/metadata/obfuscated-IP denial, redirect/popup/download guards, and strict postMessage origin checks.",
+      "falsifier": "Any blocked scheme (file/javascript/data/blob), private/loopback/metadata/obfuscated IP, non-gesture popup, untrusted download, or spoofed postMessage origin is admitted.",
+      "status": "supported",
       "proof_refs": [
-        "scripts/test_release_workflow.py,scripts/test_cascade_upgrade_deps.py,internal/bundle/release_parity_test.go"
+        "desktop/macos/test-security.sh",
+        "docs/qualification/security-isolation-121.json",
+        "internal/workstation/url_policy_test.go",
+        "web/darkmatter-ui.test.mjs",
+        "web/morphogenesis/terminal_browser_surface.test.mjs"
+      ]
+    },
+    "claim-121-custody-secrets": {
+      "statement": "Repo/path/symlink boundaries fail closed; ordinary human_shell sessions carry explicit surface_class=human_shell, governed_proof_capable=false, authority_class=local_human_interactive and cannot mint governed proof; managed_agent execution requires verified Decapod custody; and secrets never leak in logs, errors, telemetry, or #130 observations/exports.",
+      "falsifier": "Any symlink escape, human_shell proof escalation, unverified managed_agent launch, or secret/canary/cross-harness leak survives adversarial testing against the built binary.",
+      "status": "supported",
+      "proof_refs": [
+        "cmd/darkmatter/security_isolation_121_test.go",
+        "docs/qualification/security-isolation-121.json",
+        "docs/qualification/security-isolation-121.md",
+        "internal/server/security_isolation_121_test.go"
+      ]
+    },
+    "claim-121-transport-auth": {
+      "statement": "Local loopback transport rejects non-loopback binds, DNS-rebinding Host headers, cross-origin Origin/Referer/Sec-Fetch-Site/no-cors CSRF, cross-origin/missing-origin WebSockets, rotated/revoked workstation session epochs and WS tickets, and enforces server-side 403 for read-only/hosted escalation attempts.",
+      "falsifier": "Any adversarial HTTP/WS request bypassing Host/Origin/Referer/CSRF/epoch revocation or any read-only/hosted client reaching PTY/workloads/resources succeeds with 2xx/101.",
+      "status": "supported",
+      "proof_refs": [
+        "cmd/darkmatter/security_isolation_121_test.go",
+        "docs/qualification/security-isolation-121.json",
+        "internal/loopback/request_test.go",
+        "internal/server/security_isolation_121_test.go"
       ]
     }
   },
   "checkpoints": [
     {
-      "id": "cp-release-loop-1",
-      "summary": "Add release-please automation, release.yml darwin/arm64 packaging/publishing, scheduled cascade-upgrade reconciliation, verified release-only PR classifier in decapod-validate.yml, unit tests, and living specs",
-      "input_digest": "sha256:49289b7ae8bafcb3d3a6211075aee3e4282788ef4e9009e60f926432ac7681a0",
-      "proof_refs": [
-        "scripts/test_cascade_upgrade_deps.py",
-        "scripts/test_release_workflow.py"
-      ]
+      "id": "ckpt-121-security-isolation",
+      "summary": "Harden browser, terminal, local transport, governed execution custody, and #130 cross-harness isolation with live built-binary adversarial suite and qualification artifacts (#121).",
+      "input_digest": "sha256:4dc9a0188bebd5b19edfda66db972ebac3e326db33398af1ca4c5baf84a2dfe9"
     },
     {
-      "id": "cp-release-loop-2",
-      "summary": "Reconcile reviewed_sources_digest and reviewed_commands_digest in .decapod/config.toml and bind canonical spec reviews",
-      "input_digest": "sha256:6360862728fa2f6daa19a1a87af3590cf9e920c477a34b4f4f2c3fe3de814c6b",
-      "proof_refs": [
-        "scripts/test_cascade_upgrade_deps.py",
-        "scripts/test_release_workflow.py"
-      ]
+      "id": "ckpt-121-fastpath-redaction",
+      "summary": "Add exact byte-trigger fast-path to ZeroSecretGate, scrubCrossHarnessText, and RedactSecretText keeping 25k-span cross-harness slicing within scale budget, and refresh #121 qualification artifacts.",
+      "input_digest": "sha256:545934030c543d972dea6ac9c7caa3e6e7a426b843fee0105ebc239974ed9184"
     },
     {
-      "id": "cp-release-loop-3",
-      "summary": "Merge origin/main (969d0e45, PRs #160-#164) into automated release-please and cascade loop branch, refresh living specs, and bind canonical spec reviews",
-      "input_digest": "sha256:f02f64b9e7cc92a353124f23ea33fd7f911cae2cf29f72af039e5d6b97073d42"
+      "id": "cp-121-merge-main-ed555af",
+      "summary": "Reconciled origin/main (ed555af, PR #166 release-please/cascade) with #121 security isolation branch, refreshed living specs, and rebound all 4 canonical spec reviews",
+      "input_digest": "sha256:196f506f2dc40f4a7857e3ce5751a826de7ded8bc6ecd992a9492471cc38ac61"
     },
     {
-      "id": "cp-release-loop-4",
-      "summary": "Bind post-merge canonical living spec reviews against origin/main (969d0e45) for automated release-please and cascade loop",
-      "input_digest": "sha256:8197314cdea0b351fa88a1a959162923c7dc6b447d4e56b64d97415f9043aedd"
+      "id": "cp-121-post-merge-ed555af",
+      "summary": "Bound post-merge canonical living spec reviews against reconciled origin/main (ed555af) diff fingerprint",
+      "input_digest": "sha256:aa5c3f274f155ddbd3d6f652bc19ea9882f9db48040055c7a6eceaa529416076"
     }
   ],
   "intents": {
-    "intent:change_01MAQAVTYYVR2HBX92S9XNNYNR": {
+    "intent:change_01MAR068Z62A9G06AG7E1H6S9K": {
       "acceptance_criteria": [],
       "assumptions": [],
       "boundaries": [
@@ -145,14 +163,14 @@
         "root"
       ],
       "created_sequence": 1,
-      "id": "intent:change_01MAQAVTYYVR2HBX92S9XNNYNR",
+      "id": "intent:change_01MAR068Z62A9G06AG7E1H6S9K",
       "instruction_origin": {
         "source_ref": "caller:unverified"
       },
       "out_of_scope": [],
       "proof_requirements": [],
-      "raw_intent": "Implement automated release cuts and complete release/cascade loop\n\nImplement automated release-please cuts, release.yml darwin arm64 packaging/publishing, scheduled cascade-upgrade reconciliation, and verified release-only PR classification in decapod-validate.yml",
-      "refined_intent": "Implement automated release cuts and complete release/cascade loop\n\nImplement automated release-please cuts, release.yml darwin arm64 packaging/publishing, scheduled cascade-upgrade reconciliation, and verified release-only PR classification in decapod-validate.yml",
+      "raw_intent": "Isolate browser, terminal, local transport and governed execution (#121)\n\nImplement server-side and native-host security isolation boundaries across local transport/auth/CSRF/WS, browser/external content/native bridge, repo/path/symlink and governed execution custody, and secret redaction, with live loopback adversarial tests and qualification artifacts (#121).",
+      "refined_intent": "Isolate browser, terminal, local transport and governed execution (#121)\n\nImplement server-side and native-host security isolation boundaries across local transport/auth/CSRF/WS, browser/external content/native bridge, repo/path/symlink and governed execution custody, and secret redaction, with live loopback adversarial tests and qualification artifacts (#121).",
       "status": "refined",
       "updated_sequence": 3
     }
@@ -165,80 +183,80 @@
       },
       "deferred_questions": [],
       "human_questions": [],
-      "intent": "Implement automated release cuts and complete release/cascade loop\n\nImplement automated release-please cuts, release.yml darwin arm64 packaging/publishing, scheduled cascade-upgrade reconciliation, and verified release-only PR classification in decapod-validate.yml",
+      "intent": "Isolate browser, terminal, local transport and governed execution (#121)\n\nImplement server-side and native-host security isolation boundaries across local transport/auth/CSRF/WS, browser/external content/native bridge, repo/path/symlink and governed execution custody, and secret redaction, with live loopback adversarial tests and qualification artifacts (#121).",
       "phases": [],
       "proof_hooks": [
-        "python3 -m unittest discover -s scripts -p 'test_*.py' -v",
-        "go test -p=1 -count=1 ./...",
-        "node --test web/darkmatter-ui.test.mjs",
-        "ruby -ryaml -e 'Dir[\".github/workflows/*.yml\"].each { |f| YAML.load_file(f) }'",
-        "decapod validate --format json"
+        "decapod validate"
       ],
       "schema_version": "1.1.0",
       "spec_reviews": [
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/ARCHITECTURE.md",
-          "reason": "Bound post-merge ARCHITECTURE.md review against origin/main (969d0e45) preserving automated release-please, release.yml, scheduled cascade, and release-only PR classifier architecture alongside PRs #160-#164.",
-          "reviewed_code_fingerprint": "2f95c2fb797e3d9d6c9b5c14ffc0b6e86c177f547302edac6ab9cc736060ee5f",
-          "reviewed_diff_fingerprint": "285c8aa89d09d148a731fae8590f3258edd062321a080939915557583c9da71f",
-          "spec_material_hash": "518b338dfe5b472d96168863da84c69980a40ab5676be87e58e099fc6e51aa25"
+          "reason": "Post-merge spec review bound to origin/main (ed555af) diff fingerprint for #121/#130 isolation architecture.",
+          "reviewed_code_fingerprint": "89ed53c0683db55952224bd87c1e7c61f4f92949d63ed683fbe800e16c7c1317",
+          "reviewed_diff_fingerprint": "a7efdc8758e289343c43a747f0cd18a5005ff9da4b91aa6de16ef9eb9a07a78b",
+          "spec_material_hash": "bfbf7bf40921ba60c7de9703e49b987f611be87c7905864d76ffb8bab6d02914"
         },
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/INTERFACES.md",
-          "reason": "Bound post-merge INTERFACES.md review against origin/main (969d0e45) preserving release-please, release.yml, cascade-upgrade.yml, decapod-validate.yml, and test_release_workflow.py interface contracts alongside PRs #160-#164.",
-          "reviewed_code_fingerprint": "2f95c2fb797e3d9d6c9b5c14ffc0b6e86c177f547302edac6ab9cc736060ee5f",
-          "reviewed_diff_fingerprint": "285c8aa89d09d148a731fae8590f3258edd062321a080939915557583c9da71f",
-          "spec_material_hash": "be1ae85adfd0e28e7c3871e8e9fae8d6d34f1cb36d80c76683b086811b3d85a2"
+          "reason": "Post-merge spec review bound to origin/main (ed555af) diff fingerprint for #121/#130 HTTP/WS/Swift/JS contracts.",
+          "reviewed_code_fingerprint": "89ed53c0683db55952224bd87c1e7c61f4f92949d63ed683fbe800e16c7c1317",
+          "reviewed_diff_fingerprint": "a7efdc8758e289343c43a747f0cd18a5005ff9da4b91aa6de16ef9eb9a07a78b",
+          "spec_material_hash": "804ab1e79f4f2f42d7967685b963756ff4fa6b0bcb71b80c03f33941a910ca3b"
         },
         {
-          "disposition": "updated",
+          "disposition": "unchanged_with_reason",
           "path": ".decapod/managed/specs/OPERATIONS.md",
-          "reason": "Bound post-merge OPERATIONS.md review against origin/main (969d0e45) preserving automated release lifecycle, scheduled cascade healing, release-only PR CI flow, and config.toml proof coverage alongside PRs #160-#164.",
-          "reviewed_code_fingerprint": "2f95c2fb797e3d9d6c9b5c14ffc0b6e86c177f547302edac6ab9cc736060ee5f",
-          "reviewed_diff_fingerprint": "285c8aa89d09d148a731fae8590f3258edd062321a080939915557583c9da71f",
+          "reason": "Post-merge spec review bound to origin/main (ed555af) diff fingerprint; operations prose retained with refreshed attestation.",
+          "reviewed_code_fingerprint": "89ed53c0683db55952224bd87c1e7c61f4f92949d63ed683fbe800e16c7c1317",
+          "reviewed_diff_fingerprint": "a7efdc8758e289343c43a747f0cd18a5005ff9da4b91aa6de16ef9eb9a07a78b",
           "spec_material_hash": "b1333a5bba47dced07affbc4f6faff46f672978e71b8dc09308685fe553823ee"
         },
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/SECURITY.md",
-          "reason": "Bound post-merge SECURITY.md review against origin/main (969d0e45) preserving upstream SHA-256 verification, release/mirror token isolation, draft-then-publish atomicity, and immutable-diff release-only PR classification alongside PRs #160-#164.",
-          "reviewed_code_fingerprint": "2f95c2fb797e3d9d6c9b5c14ffc0b6e86c177f547302edac6ab9cc736060ee5f",
-          "reviewed_diff_fingerprint": "285c8aa89d09d148a731fae8590f3258edd062321a080939915557583c9da71f",
-          "spec_material_hash": "c6b4b1367b45ab9847c2f6876782cf4c6a6d29649f385681eb7ed4030c18aa63"
+          "reason": "Post-merge spec review bound to origin/main (ed555af) diff fingerprint for #121/#130 security isolation.",
+          "reviewed_code_fingerprint": "89ed53c0683db55952224bd87c1e7c61f4f92949d63ed683fbe800e16c7c1317",
+          "reviewed_diff_fingerprint": "a7efdc8758e289343c43a747f0cd18a5005ff9da4b91aa6de16ef9eb9a07a78b",
+          "spec_material_hash": "bff3471f6d7822af6db75cc92bd6ee8a79d3ee8112761b6404289af6cb6716d4"
         }
       ],
       "state": "APPROVED",
       "stop_conditions": [],
-      "title": "Implement automated release cuts and complete release/cascade loop",
+      "title": "Isolate browser, terminal, local transport and governed execution (#121)",
       "todo_ids": [
-        "feat_01maqagj26ghgxqb"
+        "secu_01mar05462gprhyv"
       ],
       "unknowns": [],
       "unresolved_contradictions": [],
-      "updated_at": "1798250034Z"
+      "updated_at": "1798254095Z"
     },
     "trajectory": {
       "active_boundaries": [
         "Current claimed task and isolated work branch"
       ],
-      "artifact_hash": "sha256:ae4b886fe8b8911bf1ff5ae2a216c13dc0c6ff20661bed74fbd69761867ac731",
+      "artifact_hash": "sha256:24448b30bb46735b6c31870756b88940e79320e0b4e962658da9ffd17c640d6e",
       "checks": [
         {
-          "name": "go-bundle-test",
+          "name": "go-security-isolation-121",
           "status": "passed"
         },
         {
-          "name": "node-ui-test",
+          "name": "live-binary-adversarial-121",
           "status": "passed"
         },
         {
-          "name": "python-unittest",
+          "name": "node-ui-454",
           "status": "passed"
         },
         {
-          "name": "yaml-lint",
+          "name": "swift-security-policy",
+          "status": "passed"
+        },
+        {
+          "name": "swift-typecheck",
           "status": "passed"
         }
       ],
@@ -247,121 +265,88 @@
         "events": [
           {
             "event_id": "event:2",
-            "intent_id": "intent:change_01MAQAVTYYVR2HBX92S9XNNYNR",
+            "intent_id": "intent:change_01MAR068Z62A9G06AG7E1H6S9K",
             "kind": "created",
             "sequence": 2
           },
           {
             "event_id": "event:3",
-            "intent_id": "intent:change_01MAQAVTYYVR2HBX92S9XNNYNR",
+            "intent_id": "intent:change_01MAR068Z62A9G06AG7E1H6S9K",
             "kind": "refined",
             "sequence": 3
           },
           {
-            "detail": "trajectory:branch_01MAQAVV33VB6M9RFVY80Y68WM",
+            "detail": "trajectory:branch_01MAR0692P0D2YAM8S7C99AMV6",
             "event_id": "event:4",
-            "intent_id": "intent:change_01MAQAVTYYVR2HBX92S9XNNYNR",
+            "intent_id": "intent:change_01MAR068Z62A9G06AG7E1H6S9K",
             "kind": "trajectory_step_recorded",
             "sequence": 4
-          },
-          {
-            "detail": "trajectory:branch_01MAQAVV33VB6M9RFVY80Y68WM",
-            "event_id": "event:5",
-            "intent_id": "intent:change_01MAQAVTYYVR2HBX92S9XNNYNR",
-            "kind": "trajectory_step_recorded",
-            "sequence": 5
-          },
-          {
-            "detail": "trajectory:branch_01MAQAVV33VB6M9RFVY80Y68WM",
-            "event_id": "event:6",
-            "intent_id": "intent:change_01MAQAVTYYVR2HBX92S9XNNYNR",
-            "kind": "trajectory_step_recorded",
-            "sequence": 6
           }
         ],
         "knowledge_candidates": [],
-        "next_sequence": 6,
+        "next_sequence": 4,
         "schema_version": "1.1.0",
         "trajectories": {
-          "branch_01MAQAVV33VB6M9RFVY80Y68WM": {
+          "branch_01MAR0692P0D2YAM8S7C99AMV6": {
             "evidence_only": true,
-            "id": "branch_01MAQAVV33VB6M9RFVY80Y68WM",
-            "intent_id": "intent:change_01MAQAVTYYVR2HBX92S9XNNYNR",
+            "id": "branch_01MAR0692P0D2YAM8S7C99AMV6",
+            "intent_id": "intent:change_01MAR068Z62A9G06AG7E1H6S9K",
             "steps": [
               {
                 "action": "trajectory.record",
                 "custody_event_id": "event:4",
                 "observations": [
-                  ".decapod/config.toml",
-                  "scripts/build-release.sh",
-                  "scripts/cascade-upgrade-deps.py",
-                  "scripts/test_cascade_upgrade_deps.py",
-                  "scripts/check-runtime-freshness.sh",
-                  ".github/workflows/cascade-upgrade.yml",
-                  ".github/workflows/decapod-validate.yml",
-                  ".github/workflows/emit-release-cascade.yml",
-                  "internal/bundle/release_parity_test.go"
+                  "internal/loopback/request.go",
+                  "internal/server/workstation_handlers.go",
+                  "internal/server/remote_view.go",
+                  "internal/server/server.go",
+                  "internal/server/zero_secret_gate.go",
+                  "internal/server/cross_harness_handlers.go",
+                  "internal/terminal/session.go",
+                  "internal/terminal/escape_filter.go",
+                  "internal/workstation/journal.go",
+                  "cmd/darkmatter/main.go",
+                  "desktop/macos/DarkmatterApp.swift",
+                  "web/morphogenesis/browser_surface.js",
+                  "web/morphogenesis/terminal_surface.js",
+                  "internal/loopback/request.go",
+                  "internal/loopback/request_test.go",
+                  "internal/workstation/url_policy.go",
+                  "internal/workstation/url_policy_test.go",
+                  "internal/workstation/journal.go",
+                  "internal/terminal/escape_filter.go",
+                  "internal/terminal/session.go",
+                  "internal/server/secret_redactor.go",
+                  "internal/server/zero_secret_gate.go",
+                  "internal/server/remote_view.go",
+                  "internal/server/cross_harness_handlers.go",
+                  "internal/server/workstation_handlers.go",
+                  "internal/server/server.go",
+                  "internal/server/security_isolation_121_test.go",
+                  "cmd/darkmatter/main.go",
+                  "cmd/darkmatter/security_isolation_121_test.go",
+                  "desktop/macos/DarkmatterApp.swift",
+                  "desktop/macos/test-security.sh",
+                  "web/morphogenesis/browser_surface.js",
+                  "web/morphogenesis/terminal_surface.js",
+                  "web/morphogenesis/terminal_browser_surface.test.mjs",
+                  "web/darkmatter-ui.test.mjs",
+                  "docs/qualification/security-isolation-121.json",
+                  "docs/qualification/security-isolation-121.md",
+                  "docs/qualification/security-isolation-121.json",
+                  "docs/qualification/security-isolation-121.md"
                 ],
-                "proof_refs": [],
+                "proof_refs": [
+                  "swift-security-policy",
+                  "swift-typecheck",
+                  "go-security-isolation-121",
+                  "live-binary-adversarial-121",
+                  "node-ui-454"
+                ],
                 "scope": [
                   "root"
                 ],
                 "sequence": 4,
-                "validation_findings": []
-              },
-              {
-                "action": "trajectory.record",
-                "custody_event_id": "event:5",
-                "observations": [
-                  ".release-please-manifest.json",
-                  "release-please-config.json",
-                  ".github/workflows/release.yml",
-                  ".github/workflows/cascade-upgrade.yml",
-                  ".github/workflows/decapod-validate.yml",
-                  "scripts/build-release.sh",
-                  "scripts/cascade-upgrade-deps.py",
-                  "scripts/test_release_workflow.py",
-                  ".decapod/config.toml",
-                  ".decapod/managed/specs/INTENT.md",
-                  ".decapod/managed/specs/ARCHITECTURE.md",
-                  ".decapod/managed/specs/INTERFACES.md",
-                  ".decapod/managed/specs/SECURITY.md",
-                  ".decapod/managed/specs/OPERATIONS.md"
-                ],
-                "proof_refs": [
-                  "yaml-lint",
-                  "python-unittest",
-                  "node-ui-test",
-                  "go-bundle-test"
-                ],
-                "scope": [
-                  "root"
-                ],
-                "sequence": 5,
-                "validation_findings": []
-              },
-              {
-                "action": "trajectory.record",
-                "custody_event_id": "event:6",
-                "observations": [
-                  ".decapod/managed/specs/INTENT.md",
-                  ".decapod/managed/specs/ARCHITECTURE.md",
-                  ".decapod/managed/specs/INTERFACES.md",
-                  ".decapod/managed/specs/OPERATIONS.md",
-                  ".decapod/managed/specs/SECURITY.md",
-                  ".decapod/managed/specs/README.md",
-                  ".decapod/managed/specs/SEMANTICS.md",
-                  ".decapod/managed/specs/VALIDATION.md",
-                  ".decapod/managed/.manifest.json"
-                ],
-                "proof_refs": [
-                  "python-unittest",
-                  "yaml-lint"
-                ],
-                "scope": [
-                  "root"
-                ],
-                "sequence": 6,
                 "validation_findings": []
               }
             ]
@@ -370,38 +355,51 @@
       },
       "declared_commands": [],
       "destination": "pull request",
-      "evidence": [],
-      "inspected_files": [
-        ".decapod/config.toml",
-        ".github/workflows/cascade-upgrade.yml",
-        ".github/workflows/decapod-validate.yml",
-        ".github/workflows/emit-release-cascade.yml",
-        "internal/bundle/release_parity_test.go",
-        "scripts/build-release.sh",
-        "scripts/cascade-upgrade-deps.py",
-        "scripts/check-runtime-freshness.sh",
-        "scripts/test_cascade_upgrade_deps.py"
+      "evidence": [
+        "docs/qualification/security-isolation-121.json",
+        "docs/qualification/security-isolation-121.md"
       ],
-      "intent_id": "intent:change_01MAQAVTYYVR2HBX92S9XNNYNR",
+      "inspected_files": [
+        "cmd/darkmatter/main.go",
+        "desktop/macos/DarkmatterApp.swift",
+        "internal/loopback/request.go",
+        "internal/server/cross_harness_handlers.go",
+        "internal/server/remote_view.go",
+        "internal/server/server.go",
+        "internal/server/workstation_handlers.go",
+        "internal/server/zero_secret_gate.go",
+        "internal/terminal/escape_filter.go",
+        "internal/terminal/session.go",
+        "internal/workstation/journal.go",
+        "web/morphogenesis/browser_surface.js",
+        "web/morphogenesis/terminal_surface.js"
+      ],
+      "intent_id": "intent:change_01MAR068Z62A9G06AG7E1H6S9K",
       "modified_files": [
-        ".decapod/config.toml",
-        ".decapod/managed/.manifest.json",
-        ".decapod/managed/specs/ARCHITECTURE.md",
-        ".decapod/managed/specs/INTENT.md",
-        ".decapod/managed/specs/INTERFACES.md",
-        ".decapod/managed/specs/OPERATIONS.md",
-        ".decapod/managed/specs/README.md",
-        ".decapod/managed/specs/SECURITY.md",
-        ".decapod/managed/specs/SEMANTICS.md",
-        ".decapod/managed/specs/VALIDATION.md",
-        ".github/workflows/cascade-upgrade.yml",
-        ".github/workflows/decapod-validate.yml",
-        ".github/workflows/release.yml",
-        ".release-please-manifest.json",
-        "release-please-config.json",
-        "scripts/build-release.sh",
-        "scripts/cascade-upgrade-deps.py",
-        "scripts/test_release_workflow.py"
+        "cmd/darkmatter/main.go",
+        "cmd/darkmatter/security_isolation_121_test.go",
+        "desktop/macos/DarkmatterApp.swift",
+        "desktop/macos/test-security.sh",
+        "docs/qualification/security-isolation-121.json",
+        "docs/qualification/security-isolation-121.md",
+        "internal/loopback/request.go",
+        "internal/loopback/request_test.go",
+        "internal/server/cross_harness_handlers.go",
+        "internal/server/remote_view.go",
+        "internal/server/secret_redactor.go",
+        "internal/server/security_isolation_121_test.go",
+        "internal/server/server.go",
+        "internal/server/workstation_handlers.go",
+        "internal/server/zero_secret_gate.go",
+        "internal/terminal/escape_filter.go",
+        "internal/terminal/session.go",
+        "internal/workstation/journal.go",
+        "internal/workstation/url_policy.go",
+        "internal/workstation/url_policy_test.go",
+        "web/darkmatter-ui.test.mjs",
+        "web/morphogenesis/browser_surface.js",
+        "web/morphogenesis/terminal_browser_surface.test.mjs",
+        "web/morphogenesis/terminal_surface.js"
       ],
       "next_transitions": [
         "Refine plan and declare falsifiable checks"
@@ -409,10 +407,10 @@
       "repo_scope": [
         "root"
       ],
-      "run_id": "branch_01MAQAVV33VB6M9RFVY80Y68WM",
+      "run_id": "branch_01MAR0692P0D2YAM8S7C99AMV6",
       "schema_version": "1.1.0",
       "shortcut_risk_signals": [],
-      "task_id": "feat_01maqagj26ghgxqb",
+      "task_id": "secu_01mar05462gprhyv",
       "tool_calls": [],
       "unresolved_assumptions": []
     }
