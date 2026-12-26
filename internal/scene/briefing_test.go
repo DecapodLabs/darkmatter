@@ -335,7 +335,7 @@ func TestReturnToWorkBriefingRevokedPrincipalFailClosedZeroLeak139(t *testing.T)
 func TestReturnToWorkBriefingExperientialKnowledgeTiersAndGoverningSurfaceProposals139(t *testing.T) {
 	headSHA := "dddddddddddddddddddddddddddddddddddddddd"
 	fixScene := Scene{
-		Source: SceneSource{
+		Source: ObservationSource{
 			RepositoryName:  "org/repo-alpha",
 			ObservedHeadSHA: headSHA,
 			Coverage:        CoverageObserved,
@@ -379,7 +379,7 @@ func TestReturnToWorkBriefingExperientialKnowledgeTiersAndGoverningSurfacePropos
 		},
 	}
 	fixSnap := snapshot.Snapshot{
-		Source: snapshot.SourceInfo{
+		Source: snapshot.Source{
 			Repository: "org/repo-alpha",
 			HeadSHA:    headSHA,
 		},
@@ -397,7 +397,7 @@ func TestReturnToWorkBriefingExperientialKnowledgeTiersAndGoverningSurfacePropos
 	sup := SupervisoryEnvelope{
 		Availability: "available",
 		Projection: SupervisoryReentryProjection{
-			ActionableHumanDependencies: []SupervisoryHumanDependency{
+			ActionableHumanDependencies: []ActionableHumanDependency{
 				{
 					DependencyID:         "dep-gov-01",
 					AdmissibleDependency: true,

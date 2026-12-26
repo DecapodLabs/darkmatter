@@ -875,20 +875,20 @@ func BuildReturnToWorkBriefing(in BriefingInput) ReturnToWorkBriefing {
 			if kid == "" {
 				continue
 			}
-			approvedBy := fieldString(ent.Fields, "approved_by")
-			actor := fieldString(ent.Fields, "actor")
-			supersedesID := fieldString(ent.Fields, "supersedes_id")
-			rawStatus := fieldString(ent.Fields, "status")
+			approvedBy := briefingFieldString(ent.Fields, "approved_by")
+			actor := briefingFieldString(ent.Fields, "actor")
+			supersedesID := briefingFieldString(ent.Fields, "supersedes_id")
+			rawStatus := briefingFieldString(ent.Fields, "status")
 			tier, selfDemoted := classifySceneKnowledgeTier(ent.EpistemicState, rawStatus, approvedBy, actor)
 			item := BriefingKnowledgeItem{
 				ID:                  kid,
 				Title:               nonEmptyBriefing(ent.Label, kid),
-				Summary:             fieldString(ent.Fields, "content"),
+				Summary:             briefingFieldString(ent.Fields, "content"),
 				EpistemicTier:       tier,
 				Status:              nonEmptyBriefing(rawStatus, ent.EpistemicState),
 				RepoID:              repoID,
 				RevisionSHA:         observedHead,
-				Provenance:          nonEmptyBriefing(fieldString(ent.Fields, "provenance"), ent.Provenance.SourceLocation),
+				Provenance:          nonEmptyBriefing(briefingFieldString(ent.Fields, "provenance"), ent.Provenance.SourceLocation),
 				SourceRef:           "scene:knowledge/" + kid,
 				SupersedesID:        supersedesID,
 				ApprovedBy:          approvedBy,
@@ -1316,7 +1316,7 @@ func classifySceneKnowledgeTier(epistemicState, rawStatus, approvedBy, actor str
 	return KnowledgeTierProvisionalAdvisory, false
 }
 
-func fieldString(fields map[string]any, key string) string {
+func briefingFieldString(fields map[string]any, key string) string {
 	if fields == nil {
 		return ""
 	}

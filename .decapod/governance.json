@@ -75,7 +75,7 @@
     "briefing_experiential_knowledge_and_governing_proposals_separated": {
       "statement": "ReturnToWorkBriefing and AdapterV2.readKnowledge separate independently promoted knowledge from provisional/self-approved/superseded records and separate governing-surface proposals from ordinary tasks without conferring authority or leaking on revoked access.",
       "falsifier": "Self-approved knowledge enters accepted_promoted, experiential knowledge sets grants_authority=true, governing-surface proposals fail to separate into governing_surface_proposals, or revoked principals receive non-empty arrays.",
-      "status": "open",
+      "status": "supported",
       "proof_refs": [
         "internal/scene/briefing_test.go"
       ]
@@ -83,7 +83,7 @@
     "scene_endpoints_zero_secret_gate_gzip_enforced": {
       "statement": "ZeroSecretGate wraps /api/scene/v1, /api/scene/v1/reentry-delta, /api/scene/v1/supervisory, /api/scene/v1/return-to-work-briefing, and /api/scene/v1/intervention-preview and inspects bounded decompressed gzip responses fail-closed.",
       "falsifier": "Any secret canary or forbidden JSON secret field leaks through plain or gzipped responses from those scene endpoints without 500 secret_guard_blocked.",
-      "status": "open",
+      "status": "supported",
       "proof_refs": [
         "internal/server/scene_handlers_test.go"
       ]
@@ -94,6 +94,11 @@
       "id": "cp-dm-139-v1",
       "summary": "Enforce gzip-aware ZeroSecretGate across scene endpoints and project experiential knowledge tiers and governing-surface proposals in briefings (#139)",
       "input_digest": "sha256:4cb3617885e1a59299090d687fc6c1b958a6c5d2c90cd5b0297fc6ee6a468388"
+    },
+    {
+      "id": "cp-dm-139-v2",
+      "summary": "Resolve helper name collision and test struct types for #139 ZeroSecretGate and briefing tests",
+      "input_digest": "sha256:e011e3cb6a30016ca2488952f674d4d4595c574084844534124f8ae8c326db6c"
     }
   ],
   "intents": {
@@ -138,33 +143,33 @@
         {
           "disposition": "unchanged_with_reason",
           "path": ".decapod/managed/specs/ARCHITECTURE.md",
-          "reason": "No architectural boundary change; extends existing read-only scene adapter, briefing projector, and ZeroSecretGate middleware.",
-          "reviewed_code_fingerprint": "d24b0cd29ccaf51b82c6d5092c283253d1ff48e0de352babceb305a334d60a85",
-          "reviewed_diff_fingerprint": "e202d34a934f8f801fa13e996a15f183466dec10bf5e812217069b80b292a7be",
+          "reason": "No architectural boundary change after helper rename and test fix.",
+          "reviewed_code_fingerprint": "0c34abf77fb37d53e418871d20cfb16ff139d82c255cba1f89dc2fecaf64d2c2",
+          "reviewed_diff_fingerprint": "a2ef0c6b01d40a1d3d6f5f90ff0ff46413cbe6639e6391a7ebcde9e5c09e76d2",
           "spec_material_hash": "4f8619716f704f3abad0898afaeffccfcdee81ba831db1b7731e3df2d8f254ee"
         },
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/INTERFACES.md",
-          "reason": "Documented experiential_knowledge, governing_surface_proposals, AdapterV2.readKnowledge promotion classification, and ZeroSecretGate coverage on scene endpoints (#139).",
-          "reviewed_code_fingerprint": "d24b0cd29ccaf51b82c6d5092c283253d1ff48e0de352babceb305a334d60a85",
-          "reviewed_diff_fingerprint": "e202d34a934f8f801fa13e996a15f183466dec10bf5e812217069b80b292a7be",
+          "reason": "Re-bound INTERFACES.md after helper rename and test compilation fix for #139.",
+          "reviewed_code_fingerprint": "0c34abf77fb37d53e418871d20cfb16ff139d82c255cba1f89dc2fecaf64d2c2",
+          "reviewed_diff_fingerprint": "a2ef0c6b01d40a1d3d6f5f90ff0ff46413cbe6639e6391a7ebcde9e5c09e76d2",
           "spec_material_hash": "94cfe4007339eaadfec77af3c31c63a7cc0de01b0dfa2d2f178c928c18d26228"
         },
         {
           "disposition": "unchanged_with_reason",
           "path": ".decapod/managed/specs/OPERATIONS.md",
-          "reason": "No change to operational workflows or CLI/deployment procedures.",
-          "reviewed_code_fingerprint": "d24b0cd29ccaf51b82c6d5092c283253d1ff48e0de352babceb305a334d60a85",
-          "reviewed_diff_fingerprint": "e202d34a934f8f801fa13e996a15f183466dec10bf5e812217069b80b292a7be",
+          "reason": "No operational workflow change after helper rename and test fix.",
+          "reviewed_code_fingerprint": "0c34abf77fb37d53e418871d20cfb16ff139d82c255cba1f89dc2fecaf64d2c2",
+          "reviewed_diff_fingerprint": "a2ef0c6b01d40a1d3d6f5f90ff0ff46413cbe6639e6391a7ebcde9e5c09e76d2",
           "spec_material_hash": "5ea4fd9b8ac9859436811c4f897ac0cb40d86a57b036a1ab0f9843556dd191ea"
         },
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/SECURITY.md",
-          "reason": "Documented gzip-aware ZeroSecretGate enforcement across /api/scene/v1* endpoints, self-approval demotion, governing-surface proposal separation, and revoked-principal zero-leak invariants (#139).",
-          "reviewed_code_fingerprint": "d24b0cd29ccaf51b82c6d5092c283253d1ff48e0de352babceb305a334d60a85",
-          "reviewed_diff_fingerprint": "e202d34a934f8f801fa13e996a15f183466dec10bf5e812217069b80b292a7be",
+          "reason": "Re-bound SECURITY.md after helper rename and test compilation fix for #139.",
+          "reviewed_code_fingerprint": "0c34abf77fb37d53e418871d20cfb16ff139d82c255cba1f89dc2fecaf64d2c2",
+          "reviewed_diff_fingerprint": "a2ef0c6b01d40a1d3d6f5f90ff0ff46413cbe6639e6391a7ebcde9e5c09e76d2",
           "spec_material_hash": "dc6372f7cd83953037e18dfbdfb61b132523c625c4621992c517bc223ba71db7"
         }
       ],
@@ -176,14 +181,23 @@
       ],
       "unknowns": [],
       "unresolved_contradictions": [],
-      "updated_at": "1798243116Z"
+      "updated_at": "1798243501Z"
     },
     "trajectory": {
       "active_boundaries": [
         "Current claimed task and isolated work branch"
       ],
-      "artifact_hash": "sha256:75dcdd9d07a853eb5cf4d69863ff396f0713cf5ea62f4e5a304cb1ccf129bc5d",
-      "checks": [],
+      "artifact_hash": "sha256:59ac83470bc9f61941431e8499e6f867abadab418f65e14114de9ea72b2cf16a",
+      "checks": [
+        {
+          "name": "go_test_internal_scene",
+          "status": "passed"
+        },
+        {
+          "name": "go_test_internal_server",
+          "status": "passed"
+        }
+      ],
       "current_phase": "intent",
       "custody": {
         "events": [
@@ -205,10 +219,17 @@
             "intent_id": "intent:change_01MAQT064KF1ENPWRCGKQ56516",
             "kind": "trajectory_step_recorded",
             "sequence": 4
+          },
+          {
+            "detail": "trajectory:branch_01MAQT06AN74078RX2CFG2JYYE",
+            "event_id": "event:5",
+            "intent_id": "intent:change_01MAQT064KF1ENPWRCGKQ56516",
+            "kind": "trajectory_step_recorded",
+            "sequence": 5
           }
         ],
         "knowledge_candidates": [],
-        "next_sequence": 4,
+        "next_sequence": 5,
         "schema_version": "1.1.0",
         "trajectories": {
           "branch_01MAQT06AN74078RX2CFG2JYYE": {
@@ -238,6 +259,24 @@
                   "root"
                 ],
                 "sequence": 4,
+                "validation_findings": []
+              },
+              {
+                "action": "trajectory.record",
+                "custody_event_id": "event:5",
+                "observations": [
+                  "internal/scene/briefing.go",
+                  "internal/scene/briefing_test.go",
+                  "internal/server/scene_handlers_test.go"
+                ],
+                "proof_refs": [
+                  "go_test_internal_scene",
+                  "go_test_internal_server"
+                ],
+                "scope": [
+                  "root"
+                ],
+                "sequence": 5,
                 "validation_findings": []
               }
             ]

@@ -750,7 +750,7 @@ func TestSceneEndpointsZeroSecretGateAndGzipEnforcement139(t *testing.T) {
 		t.Fatalf("insert canary knowledge: %v", err)
 	}
 	hLive := NewHandler(Options{
-		Provider:           &SQLiteProvider{RepoRoot: rootS, Reader: sqliteadapter.New(rootS)},
+		Provider:           &SQLiteProvider{Reader: sqliteadapter.New(rootS)},
 		SecretGateCanaries: []string{canary},
 	})
 	liveRec := httptest.NewRecorder()
