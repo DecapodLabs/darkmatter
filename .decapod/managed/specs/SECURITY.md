@@ -1,5 +1,10 @@
 # Security
 
+## Local Opt-In Performance Export Privacy & Backpressure Isolation (#118, #121)
+
+- **Zero-leakage, zero-upload local export (`internal/workstation/performance.go`, `internal/server/workstation_handlers.go`):** `/api/v1/workstation/performance` enforces loopback origin/CSRF checks, cryptographic `X-Darkmatter-Workstation-Token` authentication (`401`), explicit `--read-only` denial (`403 read_only_mode`), remote-view denial (`403` via `isRemoteViewWorkstationOrTerminalRoute`), fail-closed opt-in gating on `?export=1` (`403 perf_export_opt_in_required`), and `ZeroSecretGate.ServeGated`. `PerformanceCollector` maps all request routes onto fixed coarse enum buckets so URLs, repo paths, query tokens, logs, source code, and user identifiers never enter in-memory metrics; `SanitizePerformanceExport` enforces `RedactSecretText`, `ZeroSecretGate.ScanResponse`, home-path/email/em-dash scans, and `telemetry_upload: false`.
+- **Proof & privilege invariance under backpressure and sampling:** Load shedding (`503 snapshot_backpressure`), stalled-source degradation, or `#130` active-slice windowing (`limit=60`) never alters `read_only`, `grants_authority`, Decapod proof verification status, or `#121` authentication/isolation boundaries (`proof_status_altered_under_backpressure: false`, `privilege_altered_under_backpressure: false`, `security_isolation_altered_under_backpressure: false`).
+
 ## Workspace Continuity Privacy, Zero-Secret, Principal & Canonical Repo Isolation (#120)
 
 - **Zero-write private/incognito & `#21` temporary isolation (`internal/workstation/journal.go`, `internal/server/workstation_handlers.go`, `web/morphogenesis/workstation_shell.js`):** `privacy_mode` values `"private"` and `"incognito"` refuse journal persistence (`403 private_mode_persistence_disabled`, `disk_bytes_written: 0`, zero files created), return clean empty `private_mode_ephemeral` views without reading prior standard checkpoints, and scrub in-memory caches/context on transition or close. `#21` `temporary_view: true` refuses both save and load (`403 temporary_denied`) without polluting persistent workspace journals.
@@ -145,8 +150,8 @@ Keep credentials, session files, local databases and private proofs outside Git.
 
 ## Codebase Attestation
 
-- Repository signal fingerprint: `07172d24416222db0c628e18c569851ceefcf1e61247d80a3624b5683d269fef`
-- Significant implementation surfaces: `.github/` (4 files), `README.md/` (1 files), `cmd/` (7 files), `desktop/` (1 files), `go.mod/` (1 files), `go.sum/` (1 files), `internal/` (321 files), `scripts/` (4 files), `tests/` (2 files), `web/` (94 files)
+- Repository signal fingerprint: `f42f0f479c715668198e9a2e131583b86c6bccb97d9061a7a2ae495c93424198`
+- Significant implementation surfaces: `.github/` (4 files), `README.md/` (1 files), `cmd/` (7 files), `desktop/` (1 files), `go.mod/` (1 files), `go.sum/` (1 files), `internal/` (324 files), `scripts/` (4 files), `tests/` (2 files), `web/` (94 files)
 - Refreshed from the current codebase by `decapod rpc --op specs.refresh`
 <!-- decapod:codebase-attestation:end -->
 

@@ -17,6 +17,21 @@
   - `renderEstatePopover()` removes `estateEditMode`/`customRepoOrder`/`hiddenRepoKeys` mutations and renders direct navigation buttons with access-tier pills plus a dedicated `.pop-footer` `.estate-add-repo-btn` when `onAddRepositories` is present.
   - Anti-lockup hardening adds `scheduleResize()` / `pendingResizeOnResume` / `resizeRafId` cleanup in `workspace_mesh3d.js`, guards hidden-stage `scheduleResize()`/`requestDraw()` and adds `playTickInFlight` + `doc.hidden` checks in `superstructure_controller.js`, adds `abortInFlightRequests()` (invoked on `setScaleMode('galaxy')` and `destroy()`) plus `_estateAbortController` cancellation in `workspace_substrate.js`, and clears `buildCopyTimer`/`viewGuideHoverTimer`/`viewGuideAckTimer`/`lensHoverCloseTimer` in `workspace_shell.js` `destroy()`.
 
+## Prospective dependency investigation (#165)
+
+Work uses a transient dependency graph from explicitly resolved governance scene links. The summary alone conflates authored and resolved links. Both the mounted view and the programmatic query share the projection. Only assumed completions remove blockers. Components group existing cycles, while the return path for a proposed edge stays separate. The projection introduces no scheduler or durable state.
+
+## Whole-Workstation Performance Instrumentation, Hot-Spot Remediations & Capacity Envelope (#118, #130)
+
+- **Zero-always-on-overhead local performance collector (`internal/workstation/performance.go`, `internal/server/workstation_handlers.go`, `internal/server/server.go`, `cmd/darkmatter/main.go`):**
+  - `workstation.PerformanceCollector` gates all latency recording behind a single `atomic.Bool` (`0 allocs/op` when disabled), uses bounded `256`-sample rings over fixed allowlisted coarse operation categories (`snapshot`, `repositories`, `scene`, `event_page`, `cross_harness`, `terminal`, `workstation`, `codebase`, `navigation`, `input_ack`, `static_ui`, `other` — never storing raw URLs, repo paths, queries, or identifiers), tracks atomic `backpressure_rejects`, `sampled_observations`, `coalesced_events`, `dropped_events`, `late_events`, `deduplicated_spans`, `stalled_source_degradations`, and numeric `disk_delta_bytes`, and reads live self-RSS via `MeasureSelfRSSBytes()` without fabricating zeros.
+  - `SanitizePerformanceExport` refuses export unless `OptInEnabled == true` (`ErrPerformanceOptInRequired`), hard-enforces `local_only: true`, `telemetry_upload: false`, `resident_collector_spawned: false`, `duplicate_cache_created: false`, `proof_status_altered_under_backpressure: false`, `privilege_altered_under_backpressure: false`, and `security_isolation_altered_under_backpressure: false`, and runs `RedactSecretText`, `ZeroSecretGate.ScanResponse`, home-path/email regexes, and `U+2014` checks fail-closed (`ErrPerformanceExportSecretBlocked`).
+  - `workstationRuntime.handlePerformance` serves `GET`/`POST /api/v1/workstation/performance` behind `enforceLocalAuth(w, r, true)` and `ZeroSecretGate.ServeGated`, inherits remote-view `403` refusal from `isRemoteViewWorkstationOrTerminalRoute`, refuses `--read-only` (`403 read_only_mode`), and pairs with `cmd/darkmatter/main.go`'s `--perf-opt-in` (`DARKMATTER_PERF_OPT_IN=1`) startup flag.
+- **Profile-driven backend hot-spot optimizations (preserving all 17 `SHARED_FRONTEND_ALLOWLIST` files untouched):**
+  - `internal/snapshot/capsule_contract.go` (`buildEvolutionCapsuleContracts`): deterministically sorts `componentToOutcomes` and `obligationToOutcomes`, prioritizes `shared_file` and `shared_obligation` overlaps first, and caps broad `shared_component` fan-out at `maxCapsuleOverlapsPerOutcome = 24` per capsule, eliminating quadratic `O(N^2)` heap/JSON blowup when 500 tasks share a component (`207.35 ms -> 25.00 ms`, `211.42 MB -> 16.28 MB`, `1,576,134 -> 143,587 allocs/op`).
+  - `internal/server/cross_harness_handlers.go` (`projectCrossHarnessSession`, `hasLegacyPascalJSONKey`, `readPincherObservationsReadOnly`): replaces 25,000 per-span `&spanAcc` heap structs and four string-keyed maps with flat contiguous slices (`dedup`, `parentIdx`, `depthMemo`, `childFlags`, `spanFlags`), caches consecutive identical RFC3339 timestamps, skips redundant legacy PascalCase `json.Unmarshal` passes via zero-allocation `hasLegacyPascalJSONKey`, and caches parsed read-only Pincher files by `(mtime, size)` (`maxPincherObsCacheEntries = 4`, flushed by `flushPincherObservationCache` on `POST /api/v1/workstation/resources`).
+  - `internal/server/server.go` (`disambiguateDuplicateClones`, `MultiSQLiteProvider.ListRepositoriesWithDiscovery`): defers duplicate `[]int` allocations until collisions occur and adds a bounded watermark-verified non-authoritative quick-summary cache (`maxQuickSummaryCacheEntries = 4096`, `15s` TTL, keyed on SQLite DB/WAL/HEAD/`governance.json` stat + `mutationEpochs`, flushed via `FlushQuickSummaryCache()` on `POST /api/v1/workstation/resources`).
+
 ## Native Workspace Continuity Journal, Auth-Validated Restore & Lifecycle Reconciliation (#120)
 
 - **Versioned atomic checkpoint engine (`internal/workstation/journal.go`):**
@@ -393,8 +408,8 @@ A single `sharedAccessCoordinator` instance feeds the persistent Observer banner
 
 ## Codebase Attestation
 
-- Repository signal fingerprint: `07172d24416222db0c628e18c569851ceefcf1e61247d80a3624b5683d269fef`
-- Significant implementation surfaces: `.github/` (4 files), `README.md/` (1 files), `cmd/` (7 files), `desktop/` (1 files), `go.mod/` (1 files), `go.sum/` (1 files), `internal/` (321 files), `scripts/` (4 files), `tests/` (2 files), `web/` (94 files)
+- Repository signal fingerprint: `f42f0f479c715668198e9a2e131583b86c6bccb97d9061a7a2ae495c93424198`
+- Significant implementation surfaces: `.github/` (4 files), `README.md/` (1 files), `cmd/` (7 files), `desktop/` (1 files), `go.mod/` (1 files), `go.sum/` (1 files), `internal/` (324 files), `scripts/` (4 files), `tests/` (2 files), `web/` (94 files)
 - Refreshed from the current codebase by `decapod rpc --op specs.refresh`
 <!-- decapod:codebase-attestation:end -->
 

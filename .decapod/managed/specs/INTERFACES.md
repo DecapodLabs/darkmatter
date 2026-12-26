@@ -16,6 +16,22 @@
   - Renders copyable build readouts at `[data-settings-action="copy-build"]` (Settings sidebar footer) and `[data-settings-section="build"] [data-build-readout="true"]` + `[data-settings-action="copy-build-card"]` (Settings Account tab) while preserving `<small class="dm-build-label">Build <desktopBuild></small>` in the Shortcuts modal when only `win.darkmatterDesktopBuild` is configured.
   - `#popover-estate` omits `[data-workspace-action="toggle_estate_edit"]` and row reorder/remove buttons, rendering direct repository `<button class="estate-item">` navigation with `[data-access-tier]` pills and an optional `.pop-footer` `[data-workspace-action="add_repositories"]` (`+ Add repository`) button while safely accepting `onReorderRepositories`/`onRemoveRepository` options as no-ops.
 
+## Prospective dependency investigation (#165)
+
+The Work handle exposes observeWorkDependencies() and getWorkDependencies(). The optional fetchGovernanceScene reader returns the selected scene first and any explicitly authorized peers. Local reads use the existing scene endpoint. projectWorkDependencies checks repository, tenant, revision, observation pins and canonical task identities. compareWorkDependencies checks later residual blockers under a fresh grant. Missing coverage, invalid pins, revoked access or incompatible evidence suppress the result.
+
+## Whole-Workstation Opt-In Performance Instrumentation & Export Contracts (#118)
+
+- **CLI Startup Flag (`cmd/darkmatter/main.go`):**
+  - `--perf-opt-in` (boolean, default `false`, env `DARKMATTER_PERF_OPT_IN=1|true`): enables strictly local opt-in operation latency instrumentation and export at `/api/v1/workstation/performance` with zero telemetry upload and zero overhead when disabled.
+- **Loopback HTTP Performance Endpoint (`internal/server/workstation_handlers.go`):**
+  - `GET /api/v1/workstation/performance`: requires loopback origin checks + `X-Darkmatter-Workstation-Token` (`401` missing/invalid, `403` CSRF, `403` in `--read-only` or `--remote-view-config`), wrapped in `ZeroSecretGate.ServeGated`. Returns `darkmatter.workstation_performance_export.v1` JSON (`opt_in_enabled`, `local_only: true`, `telemetry_upload: false`, `resident_collector_spawned: false`, `duplicate_cache_created: false`, coarse-category p50/p95/p99 `latencies`, `resources`, `events_and_backpressure`, `security_and_proof_invariants`, `privacy`, and `targets`).
+  - `GET /api/v1/workstation/performance?export=1`: fails closed (`403 perf_export_opt_in_required`) unless collector opt-in is enabled or `?opt_in=true` is explicitly passed; returns sanitized JSON attachment (`Content-Disposition: attachment; filename="darkmatter-performance-export.json"`, `X-Darkmatter-Secret-Gate: enforced`).
+  - `POST /api/v1/workstation/performance`: toggles local opt-in collection or resets samples (`{"enabled": true|false, "reset": true|false}`) without spawning background services.
+- **Go Collector & Qualification Contracts (`internal/workstation/performance.go`, `tests/engineering/performance-budget-qualify.mjs`, `docs/qualification/performance-budget-118.{md,json}`):**
+  - Exports `PerformanceExportSchemaVersion`, `PerformanceBudgetTargets`, `DefaultPerformanceBudgetTargets`, `PerformanceCollector`, `NewPerformanceCollector`, `MeasureSelfRSSBytes`, `SanitizePerformanceExport`, `ErrPerformanceOptInRequired`, and `ErrPerformanceExportSecretBlocked`.
+  - `node tests/engineering/performance-budget-qualify.mjs [--write-artifacts] [--skip-4000]` compiles the exact `CGO_ENABLED=0` `darkmatter` binary (`GOMAXPROCS=2`) and runs real Headless Chrome CDP + staged `1`/`10`/`550`/`4,000`-repo + `25,000`-event + `#130` disabled-vs-enabled qualification, emitting `darkmatter.performance_budget_qualification.v1`.
+
 ## Native Workspace Continuity Journal & Lifecycle Reconciliation Contracts (#120)
 
 - **Workspace Journal Schema & Go Store Contract (`internal/workstation/journal.go`):**
@@ -444,7 +460,7 @@ Inspection frames in `web/morphogenesis/workspace_substrate.js` belong to a repo
 
 ## Codebase Contract Snapshot
 
-- CLI/RPC/protocol surfaces (74): `internal/server/activity_handlers.go`, `internal/server/activity_handlers_test.go`, `internal/server/adapter_evidence_handlers.go`, `internal/server/adapter_evidence_handlers_test.go`, `internal/server/cache_event_qual_126_test.go`, `internal/server/capsules_handler_test.go`, `internal/server/cloud_account_handlers.go`, `internal/server/cloud_account_handlers_test.go`, `internal/server/cloud_connect.go`, `internal/server/cloud_connect_test.go`, `internal/server/cockpit_handlers.go`, `internal/server/cockpit_handlers_test.go`, `internal/server/codebase_handlers.go`, `internal/server/codebase_handlers_test.go`, `internal/server/connectors_delivery_handlers.go`, `internal/server/connectors_delivery_handlers_test.go`, (+58 more)
+- CLI/RPC/protocol surfaces (75): `internal/server/activity_handlers.go`, `internal/server/activity_handlers_test.go`, `internal/server/adapter_evidence_handlers.go`, `internal/server/adapter_evidence_handlers_test.go`, `internal/server/cache_event_qual_126_test.go`, `internal/server/capsules_handler_test.go`, `internal/server/cloud_account_handlers.go`, `internal/server/cloud_account_handlers_test.go`, `internal/server/cloud_connect.go`, `internal/server/cloud_connect_test.go`, `internal/server/cockpit_handlers.go`, `internal/server/cockpit_handlers_test.go`, `internal/server/codebase_handlers.go`, `internal/server/codebase_handlers_test.go`, `internal/server/connectors_delivery_handlers.go`, `internal/server/connectors_delivery_handlers_test.go`, (+59 more)
 - Manifest authority path: `.decapod/managed/.manifest.json`
 <!-- decapod:codebase-contract:end -->
 
@@ -452,8 +468,8 @@ Inspection frames in `web/morphogenesis/workspace_substrate.js` belong to a repo
 
 ## Codebase Attestation
 
-- Repository signal fingerprint: `07172d24416222db0c628e18c569851ceefcf1e61247d80a3624b5683d269fef`
-- Significant implementation surfaces: `.github/` (4 files), `README.md/` (1 files), `cmd/` (7 files), `desktop/` (1 files), `go.mod/` (1 files), `go.sum/` (1 files), `internal/` (321 files), `scripts/` (4 files), `tests/` (2 files), `web/` (94 files)
+- Repository signal fingerprint: `f42f0f479c715668198e9a2e131583b86c6bccb97d9061a7a2ae495c93424198`
+- Significant implementation surfaces: `.github/` (4 files), `README.md/` (1 files), `cmd/` (7 files), `desktop/` (1 files), `go.mod/` (1 files), `go.sum/` (1 files), `internal/` (324 files), `scripts/` (4 files), `tests/` (2 files), `web/` (94 files)
 - Refreshed from the current codebase by `decapod rpc --op specs.refresh`
 <!-- decapod:codebase-attestation:end -->
 

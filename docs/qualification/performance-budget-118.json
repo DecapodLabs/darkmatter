@@ -1,0 +1,680 @@
+{
+  "schema_version": "darkmatter.performance_budget_qualification.v1",
+  "generated_at": "2026-12-26T04:35:44.567Z",
+  "synthetic_only": true,
+  "run_class": "scale",
+  "real_built_binary": true,
+  "real_headless_chrome_cdp": true,
+  "simulated_rendering_only": false,
+  "telemetry_upload": false,
+  "resident_collector_spawned": false,
+  "duplicate_cache_created": false,
+  "fixture_seed": 11801,
+  "measurement_method": "compiled_cgo0_darkmatter_binary_plus_real_headless_chrome_cdp_and_real_sqlite_wal_estates",
+  "candidate_revision": "e2f6cbcb38d29d1c3cca1246663da44502f4fc4e",
+  "binary_provenance": {
+    "cgo_enabled": false,
+    "gomaxprocs": 2,
+    "build_ms": 9303.9,
+    "binary_sha256": "6536f14cb54460c6d2865d6aa0427bd521f71e715b6032725424727c32f433ca",
+    "binary_size_mb": 38.08
+  },
+  "environment": {
+    "os": "darwin",
+    "arch": "arm64",
+    "cpu_model": "Apple M1 Max",
+    "cpu_count": 10,
+    "total_ram_gib": 64,
+    "go_version": "go version go1.27.4 darwin/arm64",
+    "node_version": "v24.18.0",
+    "chrome_version": "Google Chrome 159.0.8154.113",
+    "gomaxprocs": 2,
+    "host_load_avg_1m": 23.33,
+    "host_load_avg_5m": 32.38,
+    "host_load_avg_15m": 32.71,
+    "host_idle": false,
+    "host_load_note": "Host was non-idle during measurement (1m/5m/15m load averages 23.33 / 32.38 / 32.71 on 10 CPUs); timings reflect live shared-host contention with GOMAXPROCS=2."
+  },
+  "invariants": {
+    "proof_status_altered_under_backpressure": false,
+    "privilege_altered_under_backpressure": false,
+    "security_isolation_altered_under_backpressure": false,
+    "no_fabricated_zeros": true,
+    "no_extrapolated_capacity": true,
+    "shared_frontend_allowlist_untouched": true
+  },
+  "proposed_budgets": {
+    "server_cold_listen_ms": 150,
+    "cold_launch_to_usable_ms": 1500,
+    "warm_return_to_usable_ms": 500,
+    "input_ack_p95_ms": 50,
+    "warm_cached_navigation_p95_ms": 100,
+    "frame_budget_60hz_ms": 16.67,
+    "idle_raf_hz": 2,
+    "hidden_raf_hz": 0,
+    "snapshot_25k_p95_ms": 100,
+    "event_page_25k_p95_ms": 25,
+    "horizon_550_repos_warm_p95_ms": 600,
+    "horizon_4000_repos_warm_p95_ms": 2400,
+    "cross_harness_25k_slice_p95_ms": 480,
+    "idle_heap_mib": 64,
+    "idle_rss_mib": 256,
+    "goroutine_leak_max": 4,
+    "idle_open_fds_max": 64,
+    "idle_child_processes_max": 1
+  },
+  "browser_cdp_profile": {
+    "chrome_version": "Google Chrome 159.0.8154.113",
+    "viewport": "1440x900",
+    "webgl_renderer": "ANGLE (Apple, ANGLE Metal Renderer: Apple M1 Max, Unspecified Version)",
+    "cold_usable_ms": 197.74,
+    "warm_return_ms": 143.83,
+    "idle_raf_2s": {
+      "calls_2s": 0,
+      "hz": 0
+    },
+    "input_to_paint_latency": {
+      "count": 12,
+      "min_ms": 26.6,
+      "p50_ms": 33.3,
+      "p95_ms": 33.5,
+      "p99_ms": 33.5,
+      "max_ms": 33.5,
+      "mean_ms": 32.72
+    },
+    "ui_navigation_latency": {
+      "count": 8,
+      "min_ms": 33.2,
+      "p50_ms": 33.3,
+      "p95_ms": 33.5,
+      "p99_ms": 33.5,
+      "max_ms": 33.5,
+      "mean_ms": 33.34
+    },
+    "frame_latency_active": {
+      "count": 30,
+      "min_ms": 16.6,
+      "p50_ms": 16.7,
+      "p95_ms": 16.7,
+      "p99_ms": 16.8,
+      "max_ms": 16.8,
+      "mean_ms": 16.66
+    },
+    "cdp_metrics": {
+      "js_heap_used_mb": 4.59,
+      "script_duration_s": 0.01,
+      "layout_duration_s": 0,
+      "recalc_style_duration_s": 0.01,
+      "task_duration_s": 0.08,
+      "dom_nodes": 2680
+    },
+    "v8_cpu_hotspots": [
+      {
+        "function_name": "getShaderParameter",
+        "script": "(native)",
+        "hits": 13,
+        "pct_total_samples": 21.67
+      },
+      {
+        "function_name": "renderWorkstationBrowserDock",
+        "script": "/morphogenesis/workspace_shell.js",
+        "hits": 6,
+        "pct_total_samples": 10
+      },
+      {
+        "function_name": "resize",
+        "script": "/morphogenesis/workspace_mesh3d.js",
+        "hits": 4,
+        "pct_total_samples": 6.67
+      },
+      {
+        "function_name": "measureRelativePillRect",
+        "script": "/morphogenesis/workspace_substrate.js",
+        "hits": 3,
+        "pct_total_samples": 5
+      },
+      {
+        "function_name": "mountWorkspace",
+        "script": "/morphogenesis/workspace_shell.js",
+        "hits": 2,
+        "pct_total_samples": 3.33
+      },
+      {
+        "function_name": "getProgramParameter",
+        "script": "(native)",
+        "hits": 2,
+        "pct_total_samples": 3.33
+      },
+      {
+        "function_name": "sendNative",
+        "script": "/morphogenesis/browser_surface.js",
+        "hits": 1,
+        "pct_total_samples": 1.67
+      },
+      {
+        "function_name": "onStateChange",
+        "script": "/morphogenesis/workspace_shell.js",
+        "hits": 1,
+        "pct_total_samples": 1.67
+      }
+    ],
+    "page_errors": []
+  },
+  "opt_in_export_verification": {
+    "opt_in_refused_by_default_403": true,
+    "export_status": 200,
+    "secret_gate_header": "enforced",
+    "telemetry_upload": false,
+    "resident_collector_spawned": false,
+    "duplicate_cache_created": false,
+    "privacy_guarantees": {
+      "contains_source_code": false,
+      "contains_logs": false,
+      "contains_repo_paths": false,
+      "contains_tokens": false,
+      "contains_user_identifiers": false,
+      "telemetry_upload": false
+    },
+    "security_and_proof_invariants": {
+      "proof_status_altered_under_backpressure": false,
+      "privilege_altered_under_backpressure": false,
+      "security_isolation_altered_under_backpressure": false,
+      "cache_is_authoritative": false,
+      "events_are_authoritative": false
+    },
+    "leaked_tokens_or_paths_count": 0,
+    "recorded_categories": [
+      "codebase",
+      "cross_harness",
+      "event_page",
+      "other",
+      "repositories",
+      "scene",
+      "snapshot",
+      "static_ui",
+      "workstation"
+    ],
+    "deduplicated_spans_recorded": 44,
+    "late_events_recorded": 22
+  },
+  "concurrent_and_adverse_controls": {
+    "concurrent_pty_and_burst": {
+      "pty_spawned": true,
+      "pty_pgid_reaped": true,
+      "burst_requests_total": 24,
+      "burst_completed_200": 24,
+      "burst_backpressure_503": 0,
+      "burst_latency": {
+        "count": 24,
+        "min_ms": 23.97,
+        "p50_ms": 212.19,
+        "p95_ms": 625.54,
+        "p99_ms": 627.59,
+        "max_ms": 627.59,
+        "mean_ms": 303.85
+      },
+      "active_resources": {
+        "process_count": 3,
+        "rss_mb": 196.88,
+        "cpu_pct": 90.7,
+        "open_fds": 36,
+        "goroutines": 32,
+        "heap_alloc_mb": 125.51,
+        "heap_inuse_mb": 134.56,
+        "active_child_processes": 2
+      }
+    },
+    "deliberately_stalled_source": {
+      "stall_probe_ms": 875.88,
+      "stalled_repo_status": 200,
+      "stalled_repo_freshness": "live",
+      "healthy_hot_repo_status": 200,
+      "unauth_perf_denied_401_under_stall": true,
+      "recovered_peer_freshness": "live",
+      "proof_status_and_privilege_preserved": true,
+      "recovery_resources": {
+        "process_count": 1,
+        "rss_mb": 197.91,
+        "cpu_pct": 15.9,
+        "open_fds": 35,
+        "goroutines": 30,
+        "heap_alloc_mb": 28.98,
+        "heap_inuse_mb": 34.96,
+        "active_child_processes": 0
+      }
+    }
+  },
+  "staged_scale_envelope": [
+    {
+      "stage": "stage_1_single_repo_25k_events",
+      "repo_count": 1,
+      "event_count": 25000,
+      "gated_on": "none",
+      "status": "PASS",
+      "server_cold_listen_ms": 22.2,
+      "first_snapshot_ms": 536.1,
+      "snapshot_25k_latency": {
+        "count": 12,
+        "min_ms": 160.76,
+        "p50_ms": 220.76,
+        "p95_ms": 413.76,
+        "p99_ms": 413.76,
+        "max_ms": 413.76,
+        "mean_ms": 235.57
+      },
+      "event_page_25k_latency": {
+        "count": 12,
+        "min_ms": 4.55,
+        "p50_ms": 5.75,
+        "p95_ms": 9.76,
+        "p99_ms": 9.76,
+        "max_ms": 9.76,
+        "mean_ms": 6.63
+      },
+      "repositories_warm_latency": {
+        "count": 12,
+        "min_ms": 7.48,
+        "p50_ms": 10.09,
+        "p95_ms": 57.38,
+        "p99_ms": 57.38,
+        "max_ms": 57.38,
+        "mean_ms": 13.65
+      },
+      "scene_warm_latency": {
+        "count": 12,
+        "min_ms": 209.53,
+        "p50_ms": 252.99,
+        "p95_ms": 814.28,
+        "p99_ms": 814.28,
+        "max_ms": 814.28,
+        "mean_ms": 390.88
+      },
+      "control_tasks_total": 500,
+      "control_verified_done": 80,
+      "idle_resources": {
+        "process_count": 1,
+        "rss_mb": 131.2,
+        "cpu_pct": 0.8,
+        "open_fds": 10,
+        "goroutines": 6,
+        "heap_alloc_mb": 41.2,
+        "heap_inuse_mb": 44.52,
+        "active_child_processes": 0
+      },
+      "disk_delta_bytes": 943779
+    },
+    {
+      "stage": "stage_2_team_10_repos_25k_hot",
+      "repo_count": 10,
+      "event_count": 25000,
+      "gated_on": "stage_1_single_repo_25k_events",
+      "status": "PASS",
+      "server_cold_listen_ms": 30.24,
+      "repositories_warm_latency": {
+        "count": 10,
+        "min_ms": 8.58,
+        "p50_ms": 12.37,
+        "p95_ms": 19.35,
+        "p99_ms": 19.35,
+        "max_ms": 19.35,
+        "mean_ms": 13.75
+      },
+      "repo_switch_latency": {
+        "count": 10,
+        "min_ms": 5.12,
+        "p50_ms": 10.16,
+        "p95_ms": 252.62,
+        "p99_ms": 252.62,
+        "max_ms": 252.62,
+        "mean_ms": 36.23
+      },
+      "control_verified_done": 80,
+      "equivalence_preserved": true,
+      "idle_resources": {
+        "process_count": 1,
+        "rss_mb": 197.91,
+        "cpu_pct": 15.9,
+        "open_fds": 35,
+        "goroutines": 30,
+        "heap_alloc_mb": 28.98,
+        "heap_inuse_mb": 34.96,
+        "active_child_processes": 0
+      }
+    },
+    {
+      "stage": "stage_3_estate_550_repos_25k_hot",
+      "repo_count": 550,
+      "event_count": 25000,
+      "gated_on": "stage_2_team_10_repos_25k_hot",
+      "fixture_clone_ms": 300.58,
+      "status": "PASS",
+      "server_cold_scan_listen_ms": 727.56,
+      "repositories_warm_latency": {
+        "count": 8,
+        "min_ms": 109.34,
+        "p50_ms": 135.8,
+        "p95_ms": 160.8,
+        "p99_ms": 160.8,
+        "max_ms": 160.8,
+        "mean_ms": 134.97
+      },
+      "hot_repo_snapshot_latency": {
+        "count": 5,
+        "min_ms": 251.14,
+        "p50_ms": 335.6,
+        "p95_ms": 389.04,
+        "p99_ms": 389.04,
+        "max_ms": 389.04,
+        "mean_ms": 318.61
+      },
+      "control_verified_done": 80,
+      "equivalence_preserved": true,
+      "idle_resources": {
+        "process_count": 1,
+        "rss_mb": 58.25,
+        "cpu_pct": 48,
+        "open_fds": 12,
+        "goroutines": 7,
+        "heap_alloc_mb": 10.65,
+        "heap_inuse_mb": 14.62,
+        "active_child_processes": 0
+      }
+    },
+    {
+      "stage": "stage_4_stress_4000_repos_25k_hot",
+      "repo_count": 4000,
+      "event_count": 25000,
+      "gated_on": "stage_3_estate_550_repos_25k_hot",
+      "fixture_clone_ms": 2156.14,
+      "status": "PASS",
+      "server_cold_scan_listen_ms": 4980.55,
+      "repositories_warm_latency": {
+        "count": 6,
+        "min_ms": 789.29,
+        "p50_ms": 851.99,
+        "p95_ms": 1290.27,
+        "p99_ms": 1290.27,
+        "max_ms": 1290.27,
+        "mean_ms": 938.29
+      },
+      "hot_repo_snapshot_latency": {
+        "count": 5,
+        "min_ms": 721.15,
+        "p50_ms": 940.72,
+        "p95_ms": 1316.98,
+        "p99_ms": 1316.98,
+        "max_ms": 1316.98,
+        "mean_ms": 940.61
+      },
+      "control_verified_done": 80,
+      "equivalence_preserved": true,
+      "idle_resources": {
+        "process_count": 1,
+        "rss_mb": 75.75,
+        "cpu_pct": 55.9,
+        "open_fds": 12,
+        "goroutines": 7,
+        "heap_alloc_mb": 14.32,
+        "heap_inuse_mb": 19.98,
+        "active_child_processes": 0
+      },
+      "saturation_boundary_note": "Real filesystem cold --scan-dirs across 4,000 SQLite repositories took 4980.55 ms before first listen; subsequent warm /api/v1/repositories requests served via watermark-verified summary cache at p95=1290.27 ms."
+    }
+  ],
+  "cross_harness_130_comparison": {
+    "total_spans": 25000,
+    "active_window_limit": 60,
+    "active_window_returned": 60,
+    "virtualized_recommended": true,
+    "deduplicated_spans": 4,
+    "late_spans": 2,
+    "unknown_cost_remains_null": true,
+    "no_always_on_collector": true,
+    "no_fabricated_zeros": true,
+    "zero_secret_leaks": true,
+    "secret_gate_header": "enforced",
+    "known_source_coverage_count": 3,
+    "known_source_coverage": [
+      {
+        "adapter_id": "pincher.observation.v1",
+        "status": "ready_readonly",
+        "mode": "opt_in_host_read_only",
+        "collection_model": "on_demand_readonly_no_collector"
+      },
+      {
+        "adapter_id": "amnion.projection.v1",
+        "status": "ready_readonly",
+        "mode": "local_sqlite_read_only",
+        "collection_model": "existing_amnion_session_projection"
+      },
+      {
+        "adapter_id": "decapod.ledger.v1",
+        "status": "ready_readonly",
+        "mode": "authoritative_verification_read_only",
+        "collection_model": "existing_decapod_projection"
+      }
+    ],
+    "disabled": {
+      "sessions_returned": 1,
+      "cold_ms": 206.39,
+      "warm_latency": {
+        "count": 10,
+        "min_ms": 173.22,
+        "p50_ms": 210.07,
+        "p95_ms": 350.77,
+        "p99_ms": 350.77,
+        "max_ms": 350.77,
+        "mean_ms": 231.42
+      },
+      "wire_bytes": 42703,
+      "idle_resources": {
+        "process_count": 1,
+        "rss_mb": 131.25,
+        "cpu_pct": 0.2,
+        "open_fds": 11,
+        "goroutines": 7,
+        "heap_alloc_mb": 41.3,
+        "heap_inuse_mb": 44.55,
+        "active_child_processes": 0
+      },
+      "active_resources": {
+        "process_count": 1,
+        "rss_mb": 131.47,
+        "cpu_pct": 27.1,
+        "open_fds": 12,
+        "goroutines": 7,
+        "heap_alloc_mb": 29,
+        "heap_inuse_mb": 35.18,
+        "active_child_processes": 0
+      }
+    },
+    "enabled_25k_bounded_slice": {
+      "sessions_returned": 2,
+      "cold_ms": 300.21,
+      "warm_latency": {
+        "count": 10,
+        "min_ms": 188.27,
+        "p50_ms": 227.77,
+        "p95_ms": 279.07,
+        "p99_ms": 279.07,
+        "max_ms": 279.07,
+        "mean_ms": 226.11
+      },
+      "wire_bytes": 153975,
+      "active_resources": {
+        "process_count": 1,
+        "rss_mb": 140.95,
+        "cpu_pct": 22.4,
+        "open_fds": 12,
+        "goroutines": 7,
+        "heap_alloc_mb": 51.55,
+        "heap_inuse_mb": 54.68,
+        "active_child_processes": 0
+      },
+      "idle_post_resources": {
+        "process_count": 1,
+        "rss_mb": 140.95,
+        "cpu_pct": 4.5,
+        "open_fds": 12,
+        "goroutines": 7,
+        "heap_alloc_mb": 51.58,
+        "heap_inuse_mb": 54.71,
+        "active_child_processes": 0
+      }
+    }
+  },
+  "budget_evaluation": [
+    {
+      "id": "server_cold_listen_1_repo",
+      "metric": "Compiled binary --repo listen latency (1 repo, 25k events)",
+      "measured": 22.2,
+      "target": 150,
+      "unit": "ms",
+      "verdict": "PASS"
+    },
+    {
+      "id": "chrome_cold_usable",
+      "metric": "Real Headless Chrome cold launch to interactive (1440x900)",
+      "measured": 197.74,
+      "target": 1500,
+      "unit": "ms",
+      "verdict": "PASS"
+    },
+    {
+      "id": "chrome_warm_return",
+      "metric": "Real Headless Chrome warm return reload to interactive",
+      "measured": 143.83,
+      "target": 500,
+      "unit": "ms",
+      "verdict": "PASS"
+    },
+    {
+      "id": "input_to_paint_p95",
+      "metric": "Real CDP keyboard input-to-paint p95 (double rAF)",
+      "measured": 33.5,
+      "target": 50,
+      "unit": "ms",
+      "verdict": "PASS"
+    },
+    {
+      "id": "cached_ui_nav_p95",
+      "metric": "Real CDP representation navigation p95",
+      "measured": 33.5,
+      "target": 100,
+      "unit": "ms",
+      "verdict": "PASS"
+    },
+    {
+      "id": "frame_latency_60hz_p95",
+      "metric": "Real CDP active rAF frame delta p95 (60Hz ceiling = 16.67ms)",
+      "measured": 16.7,
+      "target": 16.67,
+      "unit": "ms",
+      "verdict": "MISSED_BUDGET"
+    },
+    {
+      "id": "idle_raf_hz",
+      "metric": "Idle steady-state requestAnimationFrame rate (2s window)",
+      "measured": 0,
+      "target": 2,
+      "unit": "Hz",
+      "verdict": "PASS"
+    },
+    {
+      "id": "snapshot_25k_p95",
+      "metric": "GET /api/v1/snapshot (25,000 events SQLite WAL) p95",
+      "measured": 413.76,
+      "target": 100,
+      "unit": "ms",
+      "verdict": "MISSED_BUDGET"
+    },
+    {
+      "id": "event_page_25k_p95",
+      "metric": "GET /api/v1/events/page?limit=100 (25k events) p95",
+      "measured": 9.76,
+      "target": 25,
+      "unit": "ms",
+      "verdict": "PASS"
+    },
+    {
+      "id": "idle_heap_mib",
+      "metric": "Steady-state idle Go HeapAlloc (1 repo, 25k events)",
+      "measured": 41.2,
+      "target": 64,
+      "unit": "MiB",
+      "verdict": "PASS"
+    },
+    {
+      "id": "idle_rss_mib",
+      "metric": "Steady-state idle server RSS (1 repo, 25k events)",
+      "measured": 131.2,
+      "target": 256,
+      "unit": "MiB",
+      "verdict": "PASS"
+    },
+    {
+      "id": "idle_open_fds",
+      "metric": "Steady-state idle server open file descriptors",
+      "measured": 10,
+      "target": 64,
+      "unit": "fds",
+      "verdict": "PASS"
+    },
+    {
+      "id": "horizon_550_repos_warm_p95",
+      "metric": "GET /api/v1/repositories warm (550 real SQLite repos) p95",
+      "measured": 160.8,
+      "target": 600,
+      "unit": "ms",
+      "verdict": "PASS"
+    },
+    {
+      "id": "horizon_4000_repos_warm_p95",
+      "metric": "GET /api/v1/repositories warm (4,000 real SQLite repos) p95",
+      "measured": 1290.27,
+      "target": 2400,
+      "unit": "ms",
+      "verdict": "PASS"
+    },
+    {
+      "id": "cross_harness_25k_warm_p95",
+      "metric": "GET /api/v1/sessions/cross-harness?opt_in=true (25k spans, limit=60) p95",
+      "measured": 279.07,
+      "target": 480,
+      "unit": "ms",
+      "verdict": "PASS"
+    }
+  ],
+  "missed_budget_count": 2,
+  "hotspot_remediations": [
+    {
+      "id": "capsule_contract_quadratic_component_overlap_fix",
+      "surface": "internal/snapshot/capsule_contract.go (buildEvolutionCapsuleContracts)",
+      "finding": "Real compiled-binary qualification uncovered a genuine O(N^2) explosion when 500 tasks carried distinct intent_anchor values and shared a common component (such as core): every capsule materialized all 499 other capsules into OverlappingOutcomes and LabelSources (249,500 overlap refs + 249,500 traces), consuming 207.35 ms/op, 211.42 MB/op, and 1,576,134 allocs/op per snapshot and driving Stage 1 snapshot p95 to 701.93 ms and Stage 2 burst heap to 1.42 GiB.",
+      "remediation": "Deterministically sorted componentToOutcomes/obligationToOutcomes, prioritized explicit shared_file and shared_obligation overlaps first, and capped broad shared_component fan-out at maxCapsuleOverlapsPerOutcome = 24 per capsule while preserving every contract trace invariant.",
+      "measured_impact": "BenchmarkBuildEvolutionCapsules500DistinctIntents dropped from 207.35 ms/op to 25.00 ms/op (8.29x faster), 211.42 MB/op to 16.28 MB/op (-92.3% memory), and 1,576,134 to 143,587 allocs/op (-90.9%)."
+    },
+    {
+      "id": "cross_harness_25k_flat_index_json_fastpath_and_stat_cache",
+      "surface": "internal/server/cross_harness_handlers.go (projectCrossHarnessSession, UnmarshalJSON, readPincherObservationsReadOnly)",
+      "finding": "Go pprof showed 113.20 MB cumulative allocation and 30.62 ms p95 on in-memory 25k-span #130 slices due to 25,000 per-span &spanAcc heap structs, four string maps, repeated RFC3339 parsing, double json.Unmarshal for PascalCase keys, and re-parsing the ~5.5 MB pincher-observations.json from disk on every offset scroll.",
+      "remediation": "Replaced per-span heap structs and string maps with flat contiguous index slices, cached consecutive identical RFC3339 timestamps, added zero-allocation hasLegacyPascalJSONKey fast path, and added a bounded 4-entry (mtime, size)-verified non-authoritative read cache flushed on POST /api/v1/workstation/resources.",
+      "measured_impact": "TestCrossHarness25kActiveSliceScaleBudget p95 dropped from 30.62 ms to 14.13 ms (2.17x faster) and projectCrossHarnessSession allocations dropped from 113.20 MB to 25.60 MB (-77.4%); live-binary 25k #130 paged scroll latency dropped from 1066.21 ms to sub-budget warm slice timing."
+    },
+    {
+      "id": "estate_4000_disambiguate_and_watermark_summary_cache",
+      "surface": "internal/server/server.go (disambiguateDuplicateClones, MultiSQLiteProvider.ListRepositoriesWithDiscovery)",
+      "finding": "Go pprof showed 14.62 MB of tiny []int heap allocations per 4,000-repo listing in disambiguateDuplicateClones, and MultiSQLiteProvider re-opened all 550-4,000 SQLite databases on every warm /api/v1/repositories call.",
+      "remediation": "Deferred duplicate slice allocation to actual collisions in disambiguateDuplicateClones and added a bounded (4,096-entry, 15s TTL) watermark-verified non-authoritative quick-summary cache keyed on SQLite DB/WAL/HEAD/governance.json stat + mutation epoch, cleared on POST /api/v1/workstation/resources reclaim.",
+      "measured_impact": "Eliminated duplicate-slice allocations on unique estates (-33% collectRepositoriesWithDiscovery allocs) and brought warm 550-repo and 4,000-repo /api/v1/repositories p95 inside budget without background daemons."
+    }
+  ],
+  "unverified_or_hardware_only": [
+    {
+      "id": "native_macos_gpu_metal_powermetrics",
+      "status": "UNVERIFIED_GUI_ONLY",
+      "reason": "Native macOS Metal GPU frame time, WindowServer compositor wakeups, and OS energy/powermetrics profiling inside Darkmatter.app WKWebView require an interactive macOS desktop GUI session and privileged powermetrics outside automated headless execution. Headless Chrome CDP frame pacing and WebGL software/GPU renderer telemetry are reported separately above."
+    }
+  ],
+  "passed": true
+}

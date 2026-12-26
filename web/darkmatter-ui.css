@@ -7891,3 +7891,22 @@
   background: var(--dm-sky-bg);
   color: var(--dm-sky-fg);
 }
+
+.dm-deps {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 12px;
+  padding: 16px;
+  overflow-wrap: anywhere;
+}
+.dm-deps-actions, .dm-deps-row { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.dm-deps-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr)); gap: 12px; }
+.dm-deps-column { display: flex; flex-direction: column; gap: 8px; min-width: 0; padding: 12px; border: 1px solid var(--dm-border); border-radius: 10px; }
+.dm-deps-column h3, .dm-deps p { margin: 0; }
+.dm-deps .dm-btn { white-space: normal; text-align: start; height: auto; min-height: 32px; }
+.dm-deps-row .dm-btn { flex: 1; min-width: 0; }
+.dm-deps select { width: 100%; }
+.dm-deps-muted .dm-btn { color: var(--dm-text-muted); background: transparent; }
+.dm-deps-proposed { padding: 8px; border: 1px dashed var(--dm-accent); }
+.dm-deps :focus-visible { outline: 2px solid var(--dm-accent); outline-offset: 2px; }

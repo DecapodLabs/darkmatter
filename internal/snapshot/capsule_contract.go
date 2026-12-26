@@ -1247,6 +1247,12 @@ func buildEvolutionCapsuleContracts(
 			obligationToOutcomes[oid] = append(obligationToOutcomes[oid], g.ID)
 		}
 	}
+	for comp := range componentToOutcomes {
+		sort.Strings(componentToOutcomes[comp])
+	}
+	for oid := range obligationToOutcomes {
+		sort.Strings(obligationToOutcomes[oid])
+	}
 
 	addFileAnchor := func(capsuleID, path, symbol, component, commitSHA, status, sourceRef string, taskIDs []string) {
 		p := strings.TrimSpace(path)
@@ -1751,6 +1757,10 @@ func buildEvolutionCapsuleContracts(
 		sort.Slice(fileLinks, func(i, j int) bool { return fileLinks[i].Path < fileLinks[j].Path })
 		sort.Slice(missingAnchors, func(i, j int) bool { return missingAnchors[i].Path < missingAnchors[j].Path })
 
+		// Bound per-capsule broad component overlaps to avoid O(N^2) heap/JSON
+		// blowup when hundreds of tasks share a common component like "core" (#118).
+		// Explicit shared_file and shared_obligation overlaps are prioritized first.
+		const maxCapsuleOverlapsPerOutcome = 24
 		overlapMap := map[string]*CapsuleOverlapRef{}
 		ensureOverlap := func(otherID string) *CapsuleOverlapRef {
 			if ov, ok := overlapMap[otherID]; ok {
@@ -1777,21 +1787,13 @@ func buildEvolutionCapsuleContracts(
 				if otherID == g.ID {
 					continue
 				}
+				if _, exists := overlapMap[otherID]; !exists && len(overlapMap) >= maxCapsuleOverlapsPerOutcome {
+					continue
+				}
 				ov := ensureOverlap(otherID)
 				ov.OverlapKinds = append(ov.OverlapKinds, "shared_file")
 				ov.SharedFiles = append(ov.SharedFiles, fl.Path)
 				ov.SourceRefs = append(ov.SourceRefs, fl.SourceRef)
-			}
-		}
-		for _, comp := range g.Components {
-			for _, otherID := range componentToOutcomes[comp] {
-				if otherID == g.ID {
-					continue
-				}
-				ov := ensureOverlap(otherID)
-				ov.OverlapKinds = append(ov.OverlapKinds, "shared_component")
-				ov.SharedComponents = append(ov.SharedComponents, comp)
-				ov.SourceRefs = append(ov.SourceRefs, "component:"+comp)
 			}
 		}
 		for _, oid := range g.ObligationIDs {
@@ -1799,10 +1801,27 @@ func buildEvolutionCapsuleContracts(
 				if otherID == g.ID {
 					continue
 				}
+				if _, exists := overlapMap[otherID]; !exists && len(overlapMap) >= maxCapsuleOverlapsPerOutcome {
+					continue
+				}
 				ov := ensureOverlap(otherID)
 				ov.OverlapKinds = append(ov.OverlapKinds, "shared_obligation")
 				ov.SharedObligations = append(ov.SharedObligations, oid)
 				ov.SourceRefs = append(ov.SourceRefs, "knowledge:"+oid)
+			}
+		}
+		for _, comp := range g.Components {
+			for _, otherID := range componentToOutcomes[comp] {
+				if otherID == g.ID {
+					continue
+				}
+				if _, exists := overlapMap[otherID]; !exists && len(overlapMap) >= maxCapsuleOverlapsPerOutcome {
+					break
+				}
+				ov := ensureOverlap(otherID)
+				ov.OverlapKinds = append(ov.OverlapKinds, "shared_component")
+				ov.SharedComponents = append(ov.SharedComponents, comp)
+				ov.SourceRefs = append(ov.SourceRefs, "component:"+comp)
 			}
 		}
 		overlaps := make([]CapsuleOverlapRef, 0, len(overlapMap))

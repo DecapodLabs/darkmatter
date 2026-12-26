@@ -171,6 +171,8 @@ func runWithIO(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 	port := fs.Int("port", 0, "optional loopback port override (binds 127.0.0.1:<port>)")
 	noOpen := fs.Bool("no-open", false, "serve loopback HTTP only without launching the native desktop window or browser")
 	openBrowser := fs.Bool("browser", false, "open the loopback URL in the default browser instead of the native macOS desktop window")
+	perfOptInDefault := strings.EqualFold(strings.TrimSpace(os.Getenv("DARKMATTER_PERF_OPT_IN")), "1") || strings.EqualFold(strings.TrimSpace(os.Getenv("DARKMATTER_PERF_OPT_IN")), "true")
+	perfOptIn := fs.Bool("perf-opt-in", perfOptInDefault, "enable strictly local opt-in performance latency instrumentation and export at /api/v1/workstation/performance (zero telemetry upload, zero overhead when disabled)")
 	exitOnStdinEOF := fs.Bool("exit-on-stdin-eof", false, "exit cleanly when stdin reaches EOF (used by native desktop shell to guarantee zero orphan processes)")
 	exportProjection := fs.Bool("export-projection", false, "compute composable structural projection bundle JSON for accepted HEAD to stdout and exit (strictly read-only, no server)")
 	exportComprehensionEval := fs.Bool("export-comprehension-eval", false, "export deterministic comparative comprehension evaluation JSON (darkmatter.comprehension_eval.v1) to stdout and exit (strictly read-only, no server)")
@@ -511,6 +513,7 @@ func runWithIO(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 		Version:                  Version,
 		BuildCommit:              buildCommit,
 		BuildTime:                buildTime,
+		PerfOptIn:                *perfOptIn,
 		EnableDiskCache:          enableDiskCache,
 		ShutdownCh:               shutdownCh,
 	})

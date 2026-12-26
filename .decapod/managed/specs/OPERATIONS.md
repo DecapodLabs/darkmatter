@@ -1,5 +1,10 @@
 # Operations
 
+## Whole-Workstation Performance Profiling, Opt-In Diagnostics & Capacity Envelope Operations (#118)
+
+- **Local opt-in latency & resource export:** Start Darkmatter with `--perf-opt-in` (or `DARKMATTER_PERF_OPT_IN=1`, or toggle at runtime via authenticated `POST /api/v1/workstation/performance` with `{"enabled":true}`), then download a privacy-safe local snapshot via `GET /api/v1/workstation/performance?export=1` (strictly local, zero telemetry upload, zero background collector). Invoking `POST /api/v1/workstation/resources` flushes derived caches including the bounded `MultiSQLiteProvider` quick-summary cache (`repo_summary_entries_freed`) and parsed Pincher read cache without terminating live user PTYs.
+- **Repeatable capacity envelope & regression gate execution:** Run `GOMAXPROCS=2 node tests/engineering/performance-budget-qualify.mjs --write-artifacts` to build the standalone `CGO_ENABLED=0` binary and execute real Headless Chrome CDP + staged `1`/`10`/`550`/`4,000`-repo + `25k`-event + concurrent `creack/pty` + stalled SQLite source + `#130` 25k disabled-vs-enabled measurements, recording host load averages and honest `MISSED_BUDGET` / `UNVERIFIED_GUI_ONLY` items in `docs/qualification/performance-budget-118.{md,json}`. Keep `GOMAXPROCS=2` when running concurrent builds or validations on shared developer hosts.
+
 ## Workspace Continuity Checkpoints, Interruption Recovery & Explicit Reset (#120)
 
 - **Atomic local-only checkpoints & schema recovery (`internal/workstation/journal.go`):** Local native workspace checkpoints reside strictly outside Git/Decapod/Memoria directories (`<os.UserConfigDir()>/darkmatter/workstation-journal/<sha256-key>.json`, mode `0600`) written atomically (`temp -> fsync -> rename + dirsync`) with SHA-256 integrity digests (`darkmatter.workspace_journal.v2`). Truncated `.journal-*.tmp` crash debris never corrupts the last good checkpoint; tampered checksums (`checksum_mismatch_recovered_clean`), truncated JSON (`corrupted_recovered_clean`), and unknown future schemas (`schema_unsupported_reset`) recover cleanly with explicit diagnostics and zero panics, while legacy `darkmatter.workspace_journal.v1` checkpoints migrate cleanly on load.
@@ -112,8 +117,8 @@ When a comparison looks stale, check the selected repository, commit and tree be
 
 ## Codebase Attestation
 
-- Repository signal fingerprint: `07172d24416222db0c628e18c569851ceefcf1e61247d80a3624b5683d269fef`
-- Significant implementation surfaces: `.github/` (4 files), `README.md/` (1 files), `cmd/` (7 files), `desktop/` (1 files), `go.mod/` (1 files), `go.sum/` (1 files), `internal/` (321 files), `scripts/` (4 files), `tests/` (2 files), `web/` (94 files)
+- Repository signal fingerprint: `f42f0f479c715668198e9a2e131583b86c6bccb97d9061a7a2ae495c93424198`
+- Significant implementation surfaces: `.github/` (4 files), `README.md/` (1 files), `cmd/` (7 files), `desktop/` (1 files), `go.mod/` (1 files), `go.sum/` (1 files), `internal/` (324 files), `scripts/` (4 files), `tests/` (2 files), `web/` (94 files)
 - Refreshed from the current codebase by `decapod rpc --op specs.refresh`
 <!-- decapod:codebase-attestation:end -->
 

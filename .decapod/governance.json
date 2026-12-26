@@ -125,6 +125,11 @@
       "id": "cp-atelier-reviews-final",
       "summary": "Bind canonical living spec reviews against reconciled origin/main (e2f6cbc) ahead of decapod validate",
       "input_digest": "sha256:74f6c07d5d0aec696917d5894948a6f99b0fd1328c6e7dd65a9261d0a3b05787"
+    },
+    {
+      "id": "cp-merge-9aa158c",
+      "summary": "Reconcile origin/main (9aa158c, #171 perf budgets and #172 Work preview) cleanly into Celestial Atelier UI (#159)",
+      "input_digest": "sha256:abd293458cc644bee89ab842ec8a2c67a19385fdf359c80b13f005e3a460a32f"
     }
   ],
   "intents": {

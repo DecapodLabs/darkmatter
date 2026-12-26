@@ -15,9 +15,11 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/DecapodLabs/darkmatter/internal/snapshot"
+	"github.com/DecapodLabs/darkmatter/internal/workstation"
 	_ "modernc.org/sqlite"
 )
 
@@ -89,6 +91,35 @@ type CrossHarnessRawSession struct {
 	ExtraSensitiveMap map[string]any        `json:"extra_sensitive_map,omitempty"`
 }
 
+// hasLegacyPascalJSONKey performs a zero-allocation scan for JSON object keys
+// beginning with an ASCII uppercase letter ("A".."Z" followed by ...":") so
+// canonical snake_case payloads avoid a redundant second json.Unmarshal pass (#118).
+func hasLegacyPascalJSONKey(data []byte) bool {
+	for i := 0; i+3 < len(data); i++ {
+		if data[i] != '"' {
+			continue
+		}
+		c := data[i+1]
+		if c < 'A' || c > 'Z' {
+			continue
+		}
+		j := i + 2
+		for j < len(data) && ((data[j] >= 'a' && data[j] <= 'z') || (data[j] >= 'A' && data[j] <= 'Z') || (data[j] >= '0' && data[j] <= '9') || data[j] == '_') {
+			j++
+		}
+		if j < len(data) && data[j] == '"' {
+			k := j + 1
+			for k < len(data) && (data[k] == ' ' || data[k] == '\t' || data[k] == '\r' || data[k] == '\n') {
+				k++
+			}
+			if k < len(data) && data[k] == ':' {
+				return true
+			}
+		}
+	}
+	return false
+}
+
 // UnmarshalJSON decodes canonical snake_case Pincher/host observation payloads
 // while remaining backwards-compatible with legacy PascalCase JSON keys.
 func (s *CrossHarnessRawSession) UnmarshalJSON(data []byte) error {
@@ -96,6 +127,10 @@ func (s *CrossHarnessRawSession) UnmarshalJSON(data []byte) error {
 	var c canonical
 	if err := json.Unmarshal(data, &c); err != nil {
 		return err
+	}
+	if !hasLegacyPascalJSONKey(data) {
+		*s = CrossHarnessRawSession(c)
+		return nil
 	}
 	var legacy struct {
 		SessionID         string            `json:"SessionID"`
@@ -212,6 +247,10 @@ func (sp *CrossHarnessRawSpan) UnmarshalJSON(data []byte) error {
 	var c canonical
 	if err := json.Unmarshal(data, &c); err != nil {
 		return err
+	}
+	if !hasLegacyPascalJSONKey(data) {
+		*sp = CrossHarnessRawSpan(c)
+		return nil
 	}
 	var legacy struct {
 		SpanID                string   `json:"SpanID"`
@@ -633,6 +672,7 @@ func serveCrossHarnessSessions(
 	observer CrossHarnessObservationSource,
 	remoteViewActive bool,
 	remotePrincipal RemoteViewPrincipal,
+	perfCollector *workstation.PerformanceCollector,
 ) {
 	w.Header().Set("Cache-Control", "no-store")
 	if r.Method != http.MethodGet && r.Method != http.MethodHead {
@@ -923,6 +963,20 @@ func serveCrossHarnessSessions(
 		TotalSessions:         len(sessions),
 		Sessions:              sessions,
 		Notice:                rawObs.Notice,
+	}
+
+	if perfCollector != nil && perfCollector.Enabled() {
+		var dedupTotal, lateTotal uint64
+		for _, sess := range sessions {
+			if sess.DeduplicatedSpans > 0 {
+				dedupTotal += uint64(sess.DeduplicatedSpans)
+			}
+			if sess.LateSpans > 0 {
+				lateTotal += uint64(sess.LateSpans)
+			}
+		}
+		perfCollector.RecordDeduplicatedSpans(dedupTotal)
+		perfCollector.RecordLateEvents(lateTotal)
 	}
 
 	if r.Method == http.MethodHead {
@@ -1287,34 +1341,33 @@ func projectCrossHarnessSession(
 		})
 	}
 
-	// Deduplicate spans by span_id deterministically (prevents duplicate count inflation).
+	// Deduplicate spans by span_id deterministically using a single flat contiguous
+	// index slice (avoiding per-span heap pointer allocations on 25,000+ spans, #118).
 	type spanAcc struct {
-		raw      CrossHarnessRawSpan
+		sid      string
+		rawIdx   int
 		dupCount int
-		orderIdx int
 	}
-	seenSpans := make(map[string]*spanAcc, len(raw.Spans))
-	orderedIDs := make([]string, 0, len(raw.Spans))
+	seenIdx := make(map[string]int, len(raw.Spans))
+	dedup := make([]spanAcc, 0, len(raw.Spans))
 	totalDuplicates := 0
 	dupIDs := []string{}
 
-	for idx, sp := range raw.Spans {
-		sid := strings.TrimSpace(sp.SpanID)
+	for idx := range raw.Spans {
+		sid := strings.TrimSpace(raw.Spans[idx].SpanID)
 		if sid == "" {
 			sid = fmt.Sprintf("span_%06d", idx+1)
 		}
-		if existing, ok := seenSpans[sid]; ok {
-			existing.dupCount++
+		if existingIdx, ok := seenIdx[sid]; ok {
+			dedup[existingIdx].dupCount++
 			totalDuplicates++
 			if len(dupIDs) < maxCrossHarnessGapSpanIDs {
 				dupIDs = append(dupIDs, sid)
 			}
 			continue
 		}
-		cp := sp
-		cp.SpanID = sid
-		seenSpans[sid] = &spanAcc{raw: cp, orderIdx: idx}
-		orderedIDs = append(orderedIDs, sid)
+		seenIdx[sid] = len(dedup)
+		dedup = append(dedup, spanAcc{sid: sid, rawIdx: idx})
 	}
 	if totalDuplicates > 0 {
 		sourceGaps = append(sourceGaps, CrossHarnessGap{
@@ -1481,97 +1534,129 @@ func projectCrossHarnessSession(
 		}
 	}
 
-	// Detect orphaned parents, cycles, and late arrivals across ALL deduplicated spans,
-	// while aggregating non-overlapping usage totals honestly (unknown never becomes zero!).
-	parentMap := make(map[string]string, len(orderedIDs))
-	childHasDur := make(map[string]bool)
-	childHasTok := make(map[string]bool)
-	childHasCost := make(map[string]bool)
-	for _, sid := range orderedIDs {
-		rawSp := seenSpans[sid].raw
+	// Detect orphaned parents, cycles, and late arrivals across ALL deduplicated spans
+	// using dense integer index arrays (zero secondary string maps for 25,000+ spans, #118).
+	const (
+		childFlagDur uint8 = 1 << iota
+		childFlagTok
+		childFlagCost
+	)
+	const (
+		spanFlagCycleBroken uint8 = 1 << iota
+		spanFlagOrphaned
+	)
+	nDedup := len(dedup)
+	parentIdx := make([]int, nDedup)
+	childFlags := make([]uint8, nDedup)
+	spanFlags := make([]uint8, nDedup)
+	for i := range dedup {
+		rawSp := &raw.Spans[dedup[i].rawIdx]
 		p := strings.TrimSpace(rawSp.ParentSpanID)
-		if p != "" {
-			parentMap[sid] = p
-			if rawSp.DurationMs != nil {
-				childHasDur[p] = true
-			}
-			if rawSp.InputTokens != nil || rawSp.OutputTokens != nil || rawSp.CacheReadTokens != nil || rawSp.CacheWriteTokens != nil {
-				childHasTok[p] = true
-			}
-			if rawSp.CostUSD != nil {
-				childHasCost[p] = true
-			}
+		if p == "" {
+			parentIdx[i] = -1
+			continue
+		}
+		pIdx, exists := seenIdx[p]
+		if !exists {
+			parentIdx[i] = -2 // missing/orphaned parent sentinel
+			continue
+		}
+		parentIdx[i] = pIdx
+		if rawSp.DurationMs != nil {
+			childFlags[pIdx] |= childFlagDur
+		}
+		if rawSp.InputTokens != nil || rawSp.OutputTokens != nil || rawSp.CacheReadTokens != nil || rawSp.CacheWriteTokens != nil {
+			childFlags[pIdx] |= childFlagTok
+		}
+		if rawSp.CostUSD != nil {
+			childFlags[pIdx] |= childFlagCost
 		}
 	}
 
-	// Cycle-safe depth resolver (O(N) memoized, safe for 25,000+ spans without recursion stack overflow).
-	depthMemo := make(map[string]int, len(orderedIDs))
-	cycleBrokenMap := make(map[string]bool)
-	orphanMap := make(map[string]bool)
+	// Cycle-safe depth resolver (O(N) dense integer memo, safe for 25,000+ spans without recursion).
+	depthMemo := make([]int, nDedup)
+	for i := range depthMemo {
+		depthMemo[i] = -1
+	}
+	visitStamp := make([]int, nDedup)
+	visitPos := make([]int, nDedup)
+	curStamp := 0
+	var pathBuf []int
+
+	orphanCount := 0
+	cycleCount := 0
 	orphanIDs := []string{}
 	cycleIDs := []string{}
 	lateIDs := []string{}
 
-	resolveDepth := func(startID string) int {
-		if d, ok := depthMemo[startID]; ok {
+	resolveDepth := func(startIdx int) int {
+		if d := depthMemo[startIdx]; d >= 0 {
 			return d
 		}
-		path := []string{}
-		inPath := map[string]int{}
-		cur := startID
+		curStamp++
+		pathBuf = pathBuf[:0]
+		cur := startIdx
 		for {
-			if d, ok := depthMemo[cur]; ok {
-				for i := len(path) - 1; i >= 0; i-- {
+			if d := depthMemo[cur]; d >= 0 {
+				for i := len(pathBuf) - 1; i >= 0; i-- {
 					d++
-					depthMemo[path[i]] = d
+					depthMemo[pathBuf[i]] = d
 				}
-				return depthMemo[startID]
+				return depthMemo[startIdx]
 			}
-			if idx, seen := inPath[cur]; seen {
+			if visitStamp[cur] == curStamp {
 				// Cycle detected! Break cycle cleanly at cur.
-				cycleBrokenMap[cur] = true
-				if len(cycleIDs) < maxCrossHarnessGapSpanIDs {
-					cycleIDs = append(cycleIDs, cur)
+				idx := visitPos[cur]
+				if spanFlags[cur]&spanFlagCycleBroken == 0 {
+					spanFlags[cur] |= spanFlagCycleBroken
+					cycleCount++
+					if len(cycleIDs) < maxCrossHarnessGapSpanIDs {
+						cycleIDs = append(cycleIDs, dedup[cur].sid)
+					}
 				}
-				for j := idx; j < len(path); j++ {
-					depthMemo[path[j]] = j - idx
+				for j := idx; j < len(pathBuf); j++ {
+					depthMemo[pathBuf[j]] = j - idx
 				}
 				base := 0
 				for j := idx - 1; j >= 0; j-- {
 					base++
-					depthMemo[path[j]] = base
+					depthMemo[pathBuf[j]] = base
 				}
-				return depthMemo[startID]
+				return depthMemo[startIdx]
 			}
-			inPath[cur] = len(path)
-			path = append(path, cur)
-			p := parentMap[cur]
-			if p == "" {
+			visitStamp[cur] = curStamp
+			visitPos[cur] = len(pathBuf)
+			pathBuf = append(pathBuf, cur)
+			p := parentIdx[cur]
+			if p == -1 {
 				d := 0
-				for i := len(path) - 1; i >= 0; i-- {
-					depthMemo[path[i]] = d
+				for i := len(pathBuf) - 1; i >= 0; i-- {
+					depthMemo[pathBuf[i]] = d
 					d++
 				}
-				return depthMemo[startID]
+				return depthMemo[startIdx]
 			}
-			if _, exists := seenSpans[p]; !exists {
-				orphanMap[cur] = true
-				if len(orphanIDs) < maxCrossHarnessGapSpanIDs {
-					orphanIDs = append(orphanIDs, cur)
+			if p == -2 {
+				if spanFlags[cur]&spanFlagOrphaned == 0 {
+					spanFlags[cur] |= spanFlagOrphaned
+					orphanCount++
+					if len(orphanIDs) < maxCrossHarnessGapSpanIDs {
+						orphanIDs = append(orphanIDs, dedup[cur].sid)
+					}
 				}
 				d := 0
-				for i := len(path) - 1; i >= 0; i-- {
-					depthMemo[path[i]] = d
+				for i := len(pathBuf) - 1; i >= 0; i-- {
+					depthMemo[pathBuf[i]] = d
 					d++
 				}
-				return depthMemo[startID]
+				return depthMemo[startIdx]
 			}
 			cur = p
 		}
 	}
 
 	// Build normalized span slice (windowed for O(window) formatting/regex work on 25k+ spans).
-	totalSpans := len(orderedIDs)
+	totalSpans := nDedup
 	start := offset
 	if start > totalSpans {
 		start = totalSpans
@@ -1583,6 +1668,9 @@ func projectCrossHarnessSession(
 	windowSpans := make([]CrossHarnessSpan, 0, end-start)
 	sessionBaseRef := buildRedactedStableRef(nonEmptyOr(repoID, defaultRepoID), sessionID, obsRev, "")
 	var maxPrevTS time.Time
+	var lastParsedTSRaw string
+	var lastParsedTS time.Time
+	var lastParsedTSOK bool
 	hasRetries := false
 	hasWaiting := false
 	hasActive := false
@@ -1643,11 +1731,12 @@ func projectCrossHarnessSession(
 	)
 
 	sessionCostBasis := normalizeCostBasis(raw.CostBasis)
-	for spanIdx, sid := range orderedIDs {
+	for spanIdx := range dedup {
 		inWindow := spanIdx >= start && spanIdx < end
-		acc := seenSpans[sid]
-		sp := acc.raw
-		depth := resolveDepth(sid)
+		acc := &dedup[spanIdx]
+		sid := acc.sid
+		sp := &raw.Spans[acc.rawIdx]
+		depth := resolveDepth(spanIdx)
 		kind := normalizeSpanKind(sp.Kind)
 
 		if strings.TrimSpace(sp.RawPrompt) != "" {
@@ -1658,11 +1747,27 @@ func projectCrossHarnessSession(
 		}
 
 		late := sp.LateArrival
-		if t, err := time.Parse(time.RFC3339Nano, strings.TrimSpace(sp.StartedAt)); err == nil {
-			if !maxPrevTS.IsZero() && t.Before(maxPrevTS) {
-				late = true
-			} else if t.After(maxPrevTS) {
-				maxPrevTS = t
+		rawTS := strings.TrimSpace(sp.StartedAt)
+		if rawTS != "" {
+			var t time.Time
+			var okTS bool
+			if rawTS == lastParsedTSRaw {
+				t = lastParsedTS
+				okTS = lastParsedTSOK
+			} else {
+				var pErr error
+				t, pErr = time.Parse(time.RFC3339Nano, rawTS)
+				okTS = pErr == nil
+				lastParsedTSRaw = rawTS
+				lastParsedTS = t
+				lastParsedTSOK = okTS
+			}
+			if okTS {
+				if !maxPrevTS.IsZero() && t.Before(maxPrevTS) {
+					late = true
+				} else if t.After(maxPrevTS) {
+					maxPrevTS = t
+				}
 			}
 		}
 		cleanTitle := ""
@@ -1684,14 +1789,15 @@ func projectCrossHarnessSession(
 				RefID:      sid,
 				Source:     nonEmptyOr(sp.Provenance, adapterID),
 				Summary:    cleanTitle,
-				RecordedAt: strings.TrimSpace(sp.StartedAt),
+				RecordedAt: rawTS,
 				Effect:     "late_span_observed",
 			})
 		}
 
+		cFlags := childFlags[spanIdx]
 		durQual := normalizeMetricQuality(sp.DurationQuality, sp.DurationMs != nil, sessionStale)
 		var durVal *int64
-		countDur := !childHasDur[sid]
+		countDur := cFlags&childFlagDur == 0
 		if sp.DurationMs != nil && durQual != "unknown" {
 			v := *sp.DurationMs
 			if v < 0 {
@@ -1711,7 +1817,7 @@ func projectCrossHarnessSession(
 			durUnknownCnt++
 		}
 
-		countTok := !childHasTok[sid]
+		countTok := cFlags&childFlagTok == 0
 		inQual := normalizeMetricQuality(sp.TokenQuality, sp.InputTokens != nil, sessionStale)
 		var inVal *int64
 		if sp.InputTokens != nil && inQual != "unknown" {
@@ -1765,7 +1871,7 @@ func projectCrossHarnessSession(
 		}
 		costQual := normalizeMetricQuality(sp.CostQuality, sp.CostUSD != nil, sessionStale)
 		var costVal *float64
-		countCost := !childHasCost[sid]
+		countCost := cFlags&childFlagCost == 0
 		if sp.CostUSD != nil && costQual != "unknown" {
 			v := *sp.CostUSD
 			costVal = &v
@@ -1880,7 +1986,7 @@ func projectCrossHarnessSession(
 		}
 
 		parentOut := strings.TrimSpace(sp.ParentSpanID)
-		if cycleBrokenMap[sid] {
+		if spanFlags[spanIdx]&spanFlagCycleBroken != 0 {
 			parentOut = ""
 		}
 
@@ -1943,9 +2049,9 @@ func projectCrossHarnessSession(
 			ToolName:              cleanTool,
 			Attempt:               sp.Attempt,
 			Depth:                 depth,
-			OrphanedParent:        orphanMap[sid],
+			OrphanedParent:        spanFlags[spanIdx]&spanFlagOrphaned != 0,
 			LateArrival:           late,
-			CycleBroken:           cycleBrokenMap[sid],
+			CycleBroken:           spanFlags[spanIdx]&spanFlagCycleBroken != 0,
 			DuplicateCount:        acc.dupCount,
 			IndependentlyVerified: verifiedSpan,
 			ActivityOnly:          !verifiedSpan,
@@ -1958,7 +2064,7 @@ func projectCrossHarnessSession(
 		sourceGaps = append(sourceGaps, CrossHarnessGap{
 			Code:     "lost_or_orphaned_spans",
 			Severity: "warning",
-			Summary:  fmt.Sprintf("%d span(s) reference a missing/lost parent span.", len(orphanMap)),
+			Summary:  fmt.Sprintf("%d span(s) reference a missing/lost parent span.", orphanCount),
 			SpanIDs:  orphanIDs,
 		})
 	}
@@ -1974,7 +2080,7 @@ func projectCrossHarnessSession(
 		sourceGaps = append(sourceGaps, CrossHarnessGap{
 			Code:     "cyclic_span_refs_broken",
 			Severity: "warning",
-			Summary:  fmt.Sprintf("Broke %d cyclic parent_span_id reference(s) to preserve finite causal inspection.", len(cycleBrokenMap)),
+			Summary:  fmt.Sprintf("Broke %d cyclic parent_span_id reference(s) to preserve finite causal inspection.", cycleCount),
 			SpanIDs:  cycleIDs,
 		})
 	}
@@ -2317,9 +2423,9 @@ func projectCrossHarnessSession(
 		SourceGaps:        sourceGaps,
 		SpanTotal:         totalSpans,
 		DeduplicatedSpans: totalDuplicates,
-		OrphanedSpans:     len(orphanMap),
+		OrphanedSpans:     orphanCount,
 		LateSpans:         len(lateIDs),
-		CyclicRefsBroken:  len(cycleBrokenMap),
+		CyclicRefsBroken:  cycleCount,
 		SecretsRedacted:   secretsRedacted,
 		Window: CrossHarnessSpanWindow{
 			Offset:                 start,
@@ -2452,6 +2558,30 @@ func readAmnionSessionsReadOnly(ctx context.Context, dbPath, repoID, headSHA str
 	return out, nil
 }
 
+type cachedPincherObs struct {
+	mtimeNano int64
+	size      int64
+	sessions  []CrossHarnessRawSession
+	gaps      []CrossHarnessGap
+}
+
+var (
+	pincherObsCacheMu sync.RWMutex
+	pincherObsCache   = map[string]cachedPincherObs{}
+)
+
+const maxPincherObsCacheEntries = 4
+
+// flushPincherObservationCache releases parsed host observation cache entries
+// on explicit workstation resource reclaim (#118/#124/#126).
+func flushPincherObservationCache() int {
+	pincherObsCacheMu.Lock()
+	n := len(pincherObsCache)
+	pincherObsCache = map[string]cachedPincherObs{}
+	pincherObsCacheMu.Unlock()
+	return n
+}
+
 func readPincherObservationsReadOnly(path string) ([]CrossHarnessRawSession, []CrossHarnessGap) {
 	info, err := os.Stat(path)
 	if err != nil || !info.Mode().IsRegular() {
@@ -2464,6 +2594,15 @@ func readPincherObservationsReadOnly(path string) ([]CrossHarnessRawSession, []C
 			Summary:  "Local Pincher observation file exceeded the 8 MiB read-only bound.",
 		}}
 	}
+	mtimeNano := info.ModTime().UnixNano()
+	size := info.Size()
+	pincherObsCacheMu.RLock()
+	if cached, ok := pincherObsCache[path]; ok && cached.mtimeNano == mtimeNano && cached.size == size {
+		pincherObsCacheMu.RUnlock()
+		return append([]CrossHarnessRawSession(nil), cached.sessions...), append([]CrossHarnessGap(nil), cached.gaps...)
+	}
+	pincherObsCacheMu.RUnlock()
+
 	f, err := os.Open(path)
 	if err != nil {
 		return nil, nil
@@ -2492,7 +2631,17 @@ func readPincherObservationsReadOnly(path string) ([]CrossHarnessRawSession, []C
 			payload.Sessions[i].AdapterKind = "pincher_observation"
 		}
 	}
-	return payload.Sessions, nil
+	pincherObsCacheMu.Lock()
+	if len(pincherObsCache) >= maxPincherObsCacheEntries {
+		pincherObsCache = map[string]cachedPincherObs{}
+	}
+	pincherObsCache[path] = cachedPincherObs{
+		mtimeNano: mtimeNano,
+		size:      size,
+		sessions:  payload.Sessions,
+	}
+	pincherObsCacheMu.Unlock()
+	return append([]CrossHarnessRawSession(nil), payload.Sessions...), nil
 }
 
 func buildDecapodLedgerSession(repoID string, snap snapshot.Snapshot) CrossHarnessRawSession {
