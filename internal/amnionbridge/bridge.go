@@ -20,6 +20,7 @@ import (
 	"path/filepath"
 	"regexp"
 	"sort"
+	"strconv"
 	"strings"
 	"sync"
 	"syscall"
@@ -89,8 +90,18 @@ type pincherHealthResponse struct {
 	Provider               any    `json:"provider,omitempty"`
 }
 
+type ProcessStatus struct {
+	Running                bool  `json:"running"`
+	PID                    int   `json:"pid"`
+	PGID                   int   `json:"pgid"`
+	ProcessCount           int   `json:"process_count"`
+	TotalRSSKB             int64 `json:"total_rss_kb"`
+	SingleSharedSupervisor bool  `json:"single_shared_supervisor"`
+}
+
 type childRuntime struct {
 	cmd          *exec.Cmd
+	pgid         int
 	baseURL      string
 	bearerToken  string
 	allowedRoots []string
@@ -150,6 +161,39 @@ func (b *Bridge) Close() error {
 		stopChild(child)
 	}
 	return nil
+}
+
+// ProcessStatus returns truthful read-only process-tree telemetry for the
+// shared local Pincher child without starting a dormant process (#124).
+func (b *Bridge) ProcessStatus() ProcessStatus {
+	st := ProcessStatus{SingleSharedSupervisor: true}
+	if b == nil {
+		return st
+	}
+	b.mu.Lock()
+	child := b.child
+	b.mu.Unlock()
+	if child == nil || child.cmd == nil || child.cmd.Process == nil {
+		return st
+	}
+	select {
+	case <-child.done:
+		return st
+	default:
+	}
+	pid := child.cmd.Process.Pid
+	pgid := child.pgid
+	if pgid <= 0 {
+		pgid = pid
+	}
+	st.Running = true
+	st.PID = pid
+	st.PGID = pgid
+	st.ProcessCount, st.TotalRSSKB = sampleChildProcessGroup(pgid)
+	if st.ProcessCount == 0 {
+		st.ProcessCount = 1
+	}
+	return st
 }
 
 func (b *Bridge) ServeHTTP(w http.ResponseWriter, r *http.Request) {
@@ -429,6 +473,11 @@ func (b *Bridge) ensurePincherRunning(ctx context.Context) (*childRuntime, error
 	} else {
 		cmd = exec.Command(pincherPath, args...)
 	}
+	if cmd.SysProcAttr == nil {
+		cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
+	} else {
+		cmd.SysProcAttr.Setpgid = true
+	}
 
 	cmd.Stdin = strings.NewReader(bearerToken + "\n")
 	cmd.Stdout = io.Discard
@@ -455,8 +504,14 @@ func (b *Bridge) ensurePincherRunning(ctx context.Context) (*childRuntime, error
 		return nil, fmt.Errorf("start pincher serve: %w", err)
 	}
 
+	pgid := cmd.Process.Pid
+	if g, pgErr := syscall.Getpgid(cmd.Process.Pid); pgErr == nil && g > 0 {
+		pgid = g
+	}
+
 	child := &childRuntime{
 		cmd:          cmd,
+		pgid:         pgid,
 		baseURL:      "http://" + listenAddr,
 		bearerToken:  bearerToken,
 		allowedRoots: allowedRoots,
@@ -1318,23 +1373,69 @@ func stopChild(child *childRuntime) {
 	if child == nil || child.cmd == nil || child.cmd.Process == nil {
 		return
 	}
+	pgid := child.pgid
+	if pgid <= 0 {
+		pgid = child.cmd.Process.Pid
+	}
+
 	select {
 	case <-child.done:
+		if pgid > 0 {
+			_ = syscall.Kill(-pgid, syscall.SIGKILL)
+		}
 		return
 	default:
 	}
 
+	if pgid > 0 {
+		_ = syscall.Kill(-pgid, syscall.SIGTERM)
+	}
 	_ = child.cmd.Process.Signal(syscall.SIGTERM)
 	select {
 	case <-child.done:
+		// Reap any remaining descendant processes in the isolated process group (#124).
+		if pgid > 0 {
+			_ = syscall.Kill(-pgid, syscall.SIGKILL)
+		}
 		return
 	case <-time.After(2 * time.Second):
+	}
+	if pgid > 0 {
+		_ = syscall.Kill(-pgid, syscall.SIGKILL)
 	}
 	_ = child.cmd.Process.Kill()
 	select {
 	case <-child.done:
 	case <-time.After(1 * time.Second):
 	}
+}
+
+func sampleChildProcessGroup(pgid int) (count int, totalRSSKB int64) {
+	if pgid <= 0 {
+		return 0, 0
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+	defer cancel()
+	out, err := exec.CommandContext(ctx, "/bin/ps", "-axo", "pid=,pgid=,rss=").Output()
+	if err != nil {
+		return 0, 0
+	}
+	for _, line := range strings.Split(string(out), "\n") {
+		fields := strings.Fields(line)
+		if len(fields) < 3 {
+			continue
+		}
+		g, err1 := strconv.Atoi(fields[1])
+		rss, err2 := strconv.ParseInt(fields[2], 10, 64)
+		if err1 != nil || err2 != nil {
+			continue
+		}
+		if g == pgid {
+			count++
+			totalRSSKB += rss
+		}
+	}
+	return count, totalRSSKB
 }
 
 func writeJSON(w http.ResponseWriter, status int, payload any) {

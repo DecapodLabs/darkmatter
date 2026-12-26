@@ -1742,16 +1742,74 @@ export function createLocalHttpAdapter({ baseUrl = '', fetchImpl = null } = {}) 
       },
     },
 
-    subscribeEvents({ repoId, onEvent } = {}) {
-      if (typeof EventSource === 'undefined') return () => {};
-      const es = new EventSource(buildUrl('/api/v1/events', { repo: repoParam(repoId) }));
-      es.addEventListener('snapshot_changed', (ev) => {
-        let parsed = {};
-        try { parsed = JSON.parse(ev.data || '{}'); } catch (_) {}
-        if (typeof onEvent === 'function') onEvent(parsed);
-      });
-      return () => {
+    subscribeEvents({
+      repoId,
+      onEvent,
+      onVisibilityChange = null,
+      doc = typeof document !== 'undefined' ? document : null,
+      EventSourceImpl = typeof EventSource !== 'undefined' ? EventSource : null,
+    } = {}) {
+      if (typeof EventSourceImpl !== 'function') return () => {};
+      const streamUrl = buildUrl('/api/v1/events', { repo: repoParam(repoId) });
+      let es = null;
+      let closed = false;
+      let suspendedByVisibility = false;
+
+      const closeStream = () => {
+        if (!es) return;
         try { es.close(); } catch (_) {}
+        es = null;
+      };
+
+      const openStream = () => {
+        if (closed || es) return;
+        const stream = new EventSourceImpl(streamUrl);
+        stream.addEventListener('snapshot_changed', (ev) => {
+          if (closed || stream !== es) return;
+          let parsed = {};
+          try { parsed = JSON.parse(ev.data || '{}'); } catch (_) {}
+          if (typeof onEvent === 'function') onEvent(parsed);
+        });
+        es = stream;
+      };
+
+      const handleVisibility = () => {
+        if (closed) return;
+        const isHidden = Boolean(doc && doc.hidden === true);
+        if (isHidden) {
+          if (!suspendedByVisibility) {
+            suspendedByVisibility = true;
+            closeStream();
+            if (typeof onVisibilityChange === 'function') {
+              try { onVisibilityChange({ suspended: true, active: false }); } catch (_) {}
+            }
+          }
+          return;
+        }
+        if (suspendedByVisibility) {
+          suspendedByVisibility = false;
+          openStream();
+          if (typeof onVisibilityChange === 'function') {
+            try { onVisibilityChange({ suspended: false, active: Boolean(es) }); } catch (_) {}
+          }
+        }
+      };
+
+      if (doc && doc.hidden === true) {
+        suspendedByVisibility = true;
+      } else {
+        openStream();
+      }
+      if (doc && typeof doc.addEventListener === 'function') {
+        doc.addEventListener('visibilitychange', handleVisibility);
+      }
+
+      return () => {
+        closed = true;
+        closeStream();
+        if (doc && typeof doc.removeEventListener === 'function') {
+          doc.removeEventListener('visibilitychange', handleVisibility);
+        }
       };
     },
 

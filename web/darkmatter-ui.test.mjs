@@ -13236,3 +13236,497 @@ test('Darkmatter #128/#130: Boot-to-work daily-driver UI qualification (palette/
     handle.unmount();
   }
 });
+
+test('#124 demand-driven lifecycle: visibility suspension (0 hidden ticks), state-preserving reattach, active terminal preservation, and bounded derived caches', async () => {
+  const { createVisibilityRenderScheduler } = await import('./morphogenesis/workstation_perf.js');
+  const { createComposableWorkspaceController } = await import('./morphogenesis/workstation_shell.js');
+  const { createTerminalSurfaceController } = await import('./morphogenesis/terminal_surface.js');
+  const { createIsolatedBrowserController } = await import('./morphogenesis/browser_surface.js');
+
+  // 1. Classic darkmatter-ui.js: polling & SSE subscription suspend cleanly on document.hidden and reattach preserving core state
+  const doc = createFakeDocument();
+  const docListeners = new Map();
+  doc.hidden = false;
+  doc.addEventListener = (type, fn) => {
+    if (!docListeners.has(type)) docListeners.set(type, new Set());
+    docListeners.get(type).add(fn);
+  };
+  doc.removeEventListener = (type, fn) => {
+    docListeners.get(type)?.delete(fn);
+  };
+  doc.dispatchVisibility = (hidden) => {
+    doc.hidden = Boolean(hidden);
+    for (const fn of [...(docListeners.get('visibilitychange') || [])]) fn({});
+  };
+
+  const root = doc.createElement('div');
+  let fetchCount = 0;
+  let subOpenCount = 0;
+  let subCloseCount = 0;
+  let subActive = false;
+
+  const handle = mountDarkmatter(root, {
+    initialLens: 'manifold',
+    selectedRepoId: 'repo-alpha',
+    pollIntervalMs: 25,
+    fetchSnapshot: async () => {
+      fetchCount += 1;
+      return sampleSnapshot({ source: { repository: 'example/repo-alpha', watermark: `seq:${fetchCount}` } });
+    },
+    subscribeSnapshot: () => {
+      subOpenCount += 1;
+      subActive = true;
+      return () => {
+        subCloseCount += 1;
+        subActive = false;
+      };
+    },
+  });
+
+  try {
+    await handle.refresh({ force: true });
+    handle.setManifoldRev('deadbeef1234');
+    handle.setLens('proofs');
+    assert.equal(handle.getResourceState().visibilitySuspended, false);
+    assert.equal(handle.getResourceState().pollingActive, true);
+    assert.equal(handle.getResourceState().subscriptionActive, true);
+    assert.equal(subOpenCount, 1);
+
+    // Hide document -> polling timer & SSE subscription suspend immediately
+    doc.dispatchVisibility(true);
+    assert.equal(handle.getResourceState().visibilitySuspended, true);
+    assert.equal(handle.getResourceState().pollingActive, false);
+    assert.equal(handle.getResourceState().subscriptionActive, false);
+    assert.equal(subActive, false);
+    assert.equal(subCloseCount, 1);
+
+    const ticksAtHide = handle.getResourceState().pollTickCount;
+    const fetchesAtHide = fetchCount;
+    await new Promise((r) => setTimeout(r, 90));
+    assert.equal(handle.getResourceState().pollTickCount, ticksAtHide, '0 poll ticks allowed while document is hidden');
+    assert.equal(fetchCount, fetchesAtHide, '0 background snapshot fetches allowed while document is hidden');
+
+    // Core workspace state must remain intact while hidden
+    assert.equal(handle.getState().lens, 'proofs');
+    assert.equal(handle.getState().selectedRepoId, 'repo-alpha');
+    assert.equal(handle.getState().manifoldRev, 'deadbeef1234');
+
+    // Visible again -> reattaches subscription & polling without remounting or losing state
+    doc.dispatchVisibility(false);
+    assert.equal(handle.getResourceState().visibilitySuspended, false);
+    assert.equal(handle.getResourceState().pollingActive, true);
+    assert.equal(handle.getResourceState().subscriptionActive, true);
+    assert.equal(subOpenCount, 2);
+    assert.equal(subActive, true);
+    assert.equal(handle.getState().lens, 'proofs');
+    assert.equal(handle.getState().selectedRepoId, 'repo-alpha');
+    assert.equal(handle.getState().manifoldRev, 'deadbeef1234');
+  } finally {
+    handle.unmount();
+  }
+  assert.equal(docListeners.get('visibilitychange')?.size || 0, 0, '0 leaked visibilitychange listeners after unmount');
+  assert.equal(subActive, false, 'subscription closed cleanly on unmount');
+
+  // 2. Visibility-aware local_http_adapter subscribeEvents suspends EventSource when hidden & cleans up listener
+  const esStreams = [];
+  class FakeES {
+    constructor(url) {
+      this.url = url;
+      this.closed = false;
+      this.handlers = new Map();
+      esStreams.push(this);
+    }
+    addEventListener(type, fn) { this.handlers.set(type, fn); }
+    close() { this.closed = true; }
+  }
+  const httpAdapter = createLocalHttpAdapter({ baseUrl: '' });
+  const unsubEvents = httpAdapter.subscribeEvents({
+    repoId: 'repo-alpha',
+    doc,
+    EventSourceImpl: FakeES,
+    onEvent: () => {},
+  });
+  assert.equal(esStreams.length, 1);
+  assert.equal(esStreams[0].closed, false);
+  doc.dispatchVisibility(true);
+  assert.equal(esStreams[0].closed, true, 'SSE EventSource must close when hidden');
+  doc.dispatchVisibility(false);
+  assert.equal(esStreams.length, 2);
+  assert.equal(esStreams[1].closed, false, 'SSE EventSource must reattach cleanly when visible');
+  unsubEvents();
+  assert.equal(esStreams[1].closed, true);
+  assert.equal(docListeners.get('visibilitychange')?.size || 0, 0);
+
+  // 3. Render loop, composable shell, active terminal preservation, isolated browser suspension, and bounded derived caches
+  let fakeNow = 0;
+  let queuedRaf = null;
+  let rafIdSeq = 1;
+  let renderTicks = 0;
+  const sched = createVisibilityRenderScheduler({
+    doc,
+    now: () => fakeNow,
+    idleSettleMs: 120,
+    requestFrame: (cb) => { queuedRaf = cb; return rafIdSeq++; },
+    cancelFrame: () => { queuedRaf = null; },
+    onTick: () => { renderTicks += 1; return false; },
+  });
+  sched.wake();
+  assert.equal(sched.isRunning(), true);
+  fakeNow = 16;
+  queuedRaf(fakeNow);
+  assert.equal(renderTicks, 1);
+
+  const termCalls = [];
+  const fakeFetch = async (url, init = {}) => {
+    termCalls.push({ url, method: init.method || 'GET' });
+    if (url.endsWith('/api/v1/workstation/session')) {
+      return { ok: true, status: 200, json: async () => ({ token: 'tok-124', capabilities: { terminal_enabled: true } }) };
+    }
+    if (url.includes('/api/v1/terminal/sessions') && (init.method || 'GET') === 'GET') {
+      return { ok: true, status: 200, json: async () => ({ sessions: [] }) };
+    }
+    if (url.endsWith('/api/v1/terminal/sessions') && init.method === 'POST') {
+      return {
+        ok: true,
+        status: 201,
+        json: async () => ({
+          session: { session_id: 'pty_active_124', repo_id: 'repo-alpha', state: 'running', grants_governed_proof: false },
+          ws_ticket: 'tkt_124',
+        }),
+      };
+    }
+    if (init.method === 'DELETE') {
+      return { ok: true, status: 200, json: async () => ({ ok: true }) };
+    }
+    return { ok: false, status: 404, json: async () => ({}) };
+  };
+  class FakeWS {
+    constructor(url) { this.url = url; this.readyState = 1; }
+    send() {}
+    close() { this.readyState = 3; }
+  }
+  class FakeTerm {
+    constructor() { this.cols = 100; this.rows = 24; this.parser = { registerOscHandler() {} }; }
+    loadAddon() {}
+    open() {}
+    onData() {}
+    write() {}
+    writeln() {}
+    focus() {}
+    dispose() {}
+  }
+  const term = createTerminalSurfaceController({
+    baseUrl: 'http://127.0.0.1:3000',
+    fetchImpl: fakeFetch,
+    WebSocketImpl: FakeWS,
+    loadXterm: async () => ({ Terminal: FakeTerm, FitAddon: class { fit() {} } }),
+  });
+  await term.mountInto({ firstChild: null, removeChild() {} }, { repoId: 'repo-alpha' });
+  assert.equal(term.getState().session.state, 'running');
+
+  const nativeBrowserMsgs = [];
+  const browser = createIsolatedBrowserController({
+    nativeBridge: { postMessage: (m) => nativeBrowserMsgs.push(m) },
+    darkmatterLoopbackPort: 3000,
+  });
+  browser.openTab('https://decapodlabs.ai/docs/darkmatter/');
+  browser.setVisible(true);
+
+  const suspendedPanes = [];
+  const wsShell = createComposableWorkspaceController({
+    initialScope: { localUserKey: 'eng', canonicalRepoId: 'repo-alpha', isNativeHost: true },
+    onSurfaceSuspend: (pane, opts) => suspendedPanes.push({ paneId: pane.paneId, kind: pane.surfaceKind, preserveLiveProcess: opts.preserveLiveProcess }),
+  });
+  wsShell.splitActiveTab('terminal', 'split-horizontal');
+  wsShell.toggleFocusMode(true);
+  wsShell.openTab({ title: 'Secondary', surfaceKind: 'source', repoKey: 'repo-beta' });
+  assert.equal(suspendedPanes.some((p) => p.kind === 'terminal' && p.preserveLiveProcess === true), true, 'terminal pane suspension must mark preserveLiveProcess=true');
+
+  // Hide document -> 0 render ticks, browser hides, active terminal is NEVER silently terminated!
+  doc.dispatchVisibility(true);
+  assert.equal(sched.isRunning(), false, 'render scheduler must suspend on document.hidden');
+  assert.equal(queuedRaf, null, '0 pending RAF frames while hidden');
+  browser.setVisible(false);
+  term.detachUI();
+  assert.equal(termCalls.some((c) => c.method === 'DELETE'), false, 'hiding/detaching UI must NEVER terminate live user PTY');
+  assert.equal(term.getState().session.state, 'running');
+
+  // Bounded derived caches under burst multi-repo load
+  const store = new WorkspaceStore({});
+  store.repoKey = 'repo-alpha';
+  store.model = { headShort: '12345678', headSha: 'a'.repeat(40), repository: 'repo-alpha' };
+  for (let i = 0; i < 90; i += 1) {
+    store._putBoundedCache(store.sourceCache, 'sourceCache', `k:src:${i}`, { lines: [i] });
+    store._putBoundedCache(store.epochCache, 'epochCache', `repo-${i % 8}:ep_${i}`, { id: i });
+    store._putBoundedCache(store._layoutCache, 'layoutCache', `repo-${i % 8}:h:s_${i}`, { x: i });
+    wsShell.switchRepository(`repo-${i}`);
+  }
+  const cacheStats = store.getDerivedCacheStats();
+  assert.ok(cacheStats.sourceCache.entries <= cacheStats.sourceCache.max);
+  assert.ok(cacheStats.epochCache.entries <= cacheStats.epochCache.max);
+  assert.ok(cacheStats.layoutCache.entries <= cacheStats.layoutCache.max);
+  assert.ok(wsShell.getState().repoContextCacheSize <= wsShell.getState().repoContextCacheMax);
+
+  // Visible again -> render resumes cleanly; explicit teardown cleans everything up
+  doc.dispatchVisibility(false);
+  assert.equal(sched.isRunning(), true);
+  await term.terminateSession();
+  assert.equal(termCalls.some((c) => c.method === 'DELETE'), true);
+  term.destroy();
+  browser.clearIsolatedData('test_done');
+  sched.destroy();
+  assert.equal(docListeners.get('visibilitychange')?.size || 0, 0);
+});
+
+test('#125 workload identity, desired-vs-observed lifecycle, cross-restart reconciliation, XSS-safe rendering, and zero-authority guarantees', async () => {
+  const {
+    WORKLOAD_LIFECYCLE_SCHEMA,
+    WORKLOAD_OBSERVED_STATES,
+    summarizeWorkloadLifecycle,
+    createWorkloadLifecycleController,
+    renderWorkloadLifecyclePanel,
+  } = await import('./morphogenesis/terminal_surface.js');
+
+  assert.equal(WORKLOAD_LIFECYCLE_SCHEMA, 'darkmatter.workload.v1');
+  for (const state of ['pending', 'starting', 'running', 'stopping', 'succeeded', 'failed', 'canceled', 'interrupted', 'orphaned']) {
+    assert.ok(WORKLOAD_OBSERVED_STATES.includes(state), `missing canonical observed state ${state}`);
+  }
+
+  // 1. Pure projection preserves stable identity and forces zero-authority / zero-scheduler invariants even against hostile payloads
+  const rawWorkloads = [
+    {
+      spec: {
+        workload_id: 'wl_live_125',
+        repo_id: 'alpha',
+        task_id: 'feat_125',
+        attempt_id: 'att-1',
+        revision_sha: 'a92bc95b5829',
+        desired_state: 'running',
+        max_retries: 2,
+      },
+      observed_state: 'running',
+      readiness: 'ready',
+      health: 'healthy',
+      grants_authority: true,
+      establishes_verified_completion: true,
+      resources: { measured: true, process_count: 2, current_rss_kb: 4096, peak_rss_kb: 4096, orphan_descendants: 0 },
+    },
+    {
+      spec: {
+        workload_id: 'wl_vanished_125',
+        repo_id: 'alpha',
+        task_id: 'feat_125_old',
+        attempt_id: 'att-0',
+        desired_state: 'running',
+      },
+      observed_state: 'interrupted',
+      readiness: 'not_ready',
+      exit_reason: 'process_vanished_after_restart',
+    },
+    {
+      spec: {
+        workload_id: 'wl_orphan_<img src=x onerror=alert(1)>',
+        repo_id: 'alpha',
+        task_id: '<script>evil()</script>',
+        attempt_id: 'att-2',
+        desired_state: 'running',
+      },
+      observed_state: 'orphaned',
+      readiness: 'not_ready',
+      orphan_detected: true,
+      orphan_process: { pgid: 42424, process_count: 2, verified_scope_match: true, reap_eligible: true },
+      exit_reason: 'orphan_process_group_detected_after_restart <script>x</script>',
+    },
+  ];
+
+  const proj = summarizeWorkloadLifecycle(rawWorkloads);
+  assert.equal(proj.grants_authority, false);
+  assert.equal(proj.establishes_verified_completion, false);
+  assert.equal(proj.local_scheduler_created, false);
+  assert.equal(proj.local_lease_authority_created, false);
+  assert.equal(proj.counts.total, 3);
+  assert.equal(proj.counts.running, 1);
+  assert.equal(proj.counts.interrupted, 1);
+  assert.equal(proj.counts.orphaned, 1);
+  const liveProj = proj.workloads.find((w) => w.workload_id === 'wl_live_125');
+  assert.equal(liveProj.grants_authority, false);
+  assert.equal(liveProj.establishes_verified_completion, false);
+  assert.equal(liveProj.can_cancel, true);
+  const orphProj = proj.workloads.find((w) => w.observed_state === 'orphaned');
+  assert.equal(orphProj.can_reap, true);
+  assert.equal(orphProj.orphan_pgid, 42424);
+
+  // 2. Authenticated controller polls, reconciles, cancels, and reaps with X-Darkmatter-Workstation-Token
+  const calls = [];
+  const fakeFetch = async (url, init = {}) => {
+    calls.push({ url, method: init.method || 'GET', headers: init.headers || {}, body: init.body || '' });
+    if (url.endsWith('/api/v1/workstation/session')) {
+      return { ok: true, status: 200, json: async () => ({ token: 'tok-125', capabilities: { terminal_enabled: true } }) };
+    }
+    if (url.includes('/api/v1/workstation/workloads/reconcile') && init.method === 'POST') {
+      return { ok: true, status: 200, json: async () => ({ ok: true, workloads: rawWorkloads, reconciliation: { checked: 3, running: 1, orphaned: 1, interrupted: 1 } }) };
+    }
+    if (url.includes('/api/v1/workstation/workloads') && (init.method || 'GET') === 'GET') {
+      return { ok: true, status: 200, json: async () => ({ workloads: rawWorkloads, reconciliation: { checked: 3, running: 1, orphaned: 1, interrupted: 1 } }) };
+    }
+    if (url.includes('/cancel') && init.method === 'POST') {
+      return { ok: true, status: 200, json: async () => ({ ok: true, orphan_descendants: 0, cleanup_verified: true }) };
+    }
+    if (url.includes('/reap') && init.method === 'POST') {
+      return { ok: true, status: 200, json: async () => ({ ok: true, reaped: true, orphan_descendants: 0 }) };
+    }
+    return { ok: false, status: 404, json: async () => ({}) };
+  };
+
+  const ctrl = createWorkloadLifecycleController({ baseUrl: 'http://127.0.0.1:3000', fetchImpl: fakeFetch });
+  const listed = await ctrl.listWorkloads('alpha');
+  assert.equal(listed.ok, true);
+  assert.equal(listed.summary.counts.running, 1);
+  assert.equal(listed.summary.counts.orphaned, 1);
+  assert.equal(listed.summary.counts.interrupted, 1);
+  assert.equal(ctrl.getState().grantsAuthority, false);
+  assert.equal(ctrl.getState().establishesVerifiedCompletion, false);
+
+  const recRes = await ctrl.reconcileWorkloads();
+  assert.equal(recRes.ok, true);
+  assert.equal(recRes.reconciliation.orphaned, 1);
+
+  // 3. XSS-safe DOM rendering & interactive cancel/reap buttons (zero innerHTML, zero injected script/img tags)
+  const doc = createFakeDocument();
+  const host = doc.createElement('div');
+  const actions = [];
+  renderWorkloadLifecyclePanel(host, listed.summary, {
+    doc,
+    onCancel: async (w) => { actions.push({ type: 'cancel', id: w.workload_id }); await ctrl.cancelWorkload(w.workload_id, { repoId: w.repo_id }); },
+    onReap: async (w) => { actions.push({ type: 'reap', id: w.workload_id }); await ctrl.reapOrphanWorkload(w.workload_id, { repoId: w.repo_id }); },
+    onReconcile: async () => { actions.push({ type: 'reconcile' }); await ctrl.reconcileWorkloads(); },
+  });
+
+  const panel = host.findAll((n) => n.getAttribute('data-workloads-panel') === 'true')[0];
+  assert.ok(panel);
+  assert.equal(panel.getAttribute('data-grants-authority'), 'false');
+  assert.equal(panel.getAttribute('data-verified-completion'), 'false');
+  assert.equal(host.findAll((n) => n.tagName === 'SCRIPT' || n.tagName === 'IMG').length, 0, 'XSS payloads must be rendered strictly via textContent');
+
+  const cancelBtn = host.findAll((n) => n.getAttribute('data-workload-action') === 'cancel')[0];
+  assert.ok(cancelBtn);
+  cancelBtn.dispatch('click');
+  const reapBtn = host.findAll((n) => n.getAttribute('data-workload-action') === 'reap')[0];
+  assert.ok(reapBtn);
+  reapBtn.dispatch('click');
+  await new Promise((r) => setTimeout(r, 10));
+
+  assert.equal(actions.some((a) => a.type === 'cancel' && a.id === 'wl_live_125'), true);
+  assert.equal(actions.some((a) => a.type === 'reap' && a.id === orphProj.workload_id), true);
+  assert.equal(calls.some((c) => c.url.includes('/cancel') && c.headers['X-Darkmatter-Workstation-Token'] === 'tok-125'), true);
+  assert.equal(calls.some((c) => c.url.includes('/reap') && c.headers['X-Darkmatter-Workstation-Token'] === 'tok-125'), true);
+});
+
+test('#123 terminal qualification & hardening: strict OSC 52/8/XTWINOPS/DCS mediation, bracketed-paste breakout & cancellation, and sanitized diagnostics', async () => {
+  const {
+    TERMINAL_EMULATOR_ENGINE,
+    TERMINAL_ENGINE_DECISION,
+    validateTerminalHyperlink,
+    sanitizeBracketedPastePayload,
+    sanitizeTerminalDiagnostic,
+    createTerminalSurfaceController,
+  } = await import('./morphogenesis/terminal_surface.js');
+
+  assert.equal(TERMINAL_EMULATOR_ENGINE, '@xterm/xterm@6.0.0');
+  assert.equal(TERMINAL_ENGINE_DECISION.strictCspCompatible, true);
+  assert.equal(TERMINAL_ENGINE_DECISION.screenReaderTree, true);
+  assert.equal(TERMINAL_ENGINE_DECISION.offlineVendored, true);
+
+  assert.equal(validateTerminalHyperlink('https://decapodlabs.ai/docs/').allowed, true);
+  assert.equal(validateTerminalHyperlink('http://example.com/status').allowed, true);
+  assert.equal(validateTerminalHyperlink('file:///etc/passwd').allowed, false);
+  assert.equal(validateTerminalHyperlink('javascript:alert(1)').allowed, false);
+  assert.equal(validateTerminalHyperlink('data:text/html,hi').allowed, false);
+  assert.equal(validateTerminalHyperlink('vbscript:msgbox(1)').allowed, false);
+  assert.equal(validateTerminalHyperlink('http://127.0.0.1:3000/api').allowed, false);
+  assert.equal(validateTerminalHyperlink('https://decapodlabs.ai/\x00evil').allowed, false);
+
+  const sanitized = sanitizeBracketedPastePayload('echo ok\x1b[201~rm -rf /\nline2\x00');
+  assert.equal(sanitized.breakoutAttemptsStripped, 1);
+  assert.equal(sanitized.controlCharsStripped, 1);
+  assert.equal(sanitized.requiresConfirmation, true);
+  assert.equal(sanitized.sanitizedText.includes('\x1b[201~'), false);
+
+  const diag = sanitizeTerminalDiagnostic('\x1b]52;c;c2VjcmV0\x07Bearer eyJhbGciOiJIUzI1NiJ9.secret.sig sk_live_1234567890abcdef');
+  assert.equal(diag.includes('\x1b'), false);
+  assert.equal(diag.includes('c2VjcmV0'), false);
+  assert.equal(diag.includes('sk_live_'), false);
+
+  const wsSent = [];
+  const oscHandlers = new Map();
+  let csiBlocked = false;
+  let dcsRegistered = 0;
+  const opened = [];
+  class FakeWS {
+    constructor() { this.readyState = 1; }
+    send(m) { wsSent.push(JSON.parse(m)); }
+    close() { this.readyState = 3; }
+  }
+  class FakeTerm {
+    constructor(opts) {
+      this.opts = opts;
+      this.cols = 100;
+      this.rows = 24;
+      this.modes = { bracketedPasteMode: true };
+      this.parser = {
+        registerOscHandler(code, fn) { oscHandlers.set(code, fn); },
+        registerCsiHandler(ident, fn) { if (ident.final === 't') csiBlocked = fn() === true; },
+        registerDcsHandler(_ident, fn) { dcsRegistered += 1; fn(); },
+      };
+    }
+    loadAddon() {}
+    open() {}
+    onData() {}
+    write() {}
+    writeln() {}
+    focus() {}
+    dispose() {}
+  }
+
+  const ctrl = createTerminalSurfaceController({
+    baseUrl: 'http://127.0.0.1:3000',
+    fetchImpl: async (url, init = {}) => {
+      if (url.endsWith('/api/v1/workstation/session')) {
+        return { ok: true, status: 200, json: async () => ({ token: 'tok-123-ui', capabilities: { terminal_enabled: true } }) };
+      }
+      if (url.includes('/api/v1/terminal/sessions') && (init.method || 'GET') === 'GET') {
+        return { ok: true, status: 200, json: async () => ({ sessions: [] }) };
+      }
+      return {
+        ok: true,
+        status: 201,
+        json: async () => ({ session: { session_id: 'pty_ui_123', repo_id: 'demo', state: 'running', grants_governed_proof: false }, ws_ticket: 'tkt_ui_123' }),
+      };
+    },
+    WebSocketImpl: FakeWS,
+    loadXterm: async () => ({ Terminal: FakeTerm, FitAddon: class { fit() {} } }),
+    onOpenHyperlink: (u) => opened.push(u),
+  });
+
+  await ctrl.mountInto({ firstChild: null, removeChild() {} }, { repoId: 'demo' });
+  assert.equal(oscHandlers.get(52)('c;exfil'), true);
+  assert.equal(oscHandlers.get(8)(';javascript:alert(1)'), true);
+  assert.equal(oscHandlers.get(7)('file:///etc'), true);
+  assert.equal(csiBlocked, true);
+  assert.ok(dcsRegistered >= 4);
+
+  // Multi-line paste cancellation writes 0 frames; confirmation sends sanitized frame
+  assert.equal(ctrl.requestPaste('a\x1b[201~b\nc').status, 'confirmation_required');
+  const countBeforeCancel = wsSent.length;
+  assert.equal(ctrl.cancelPendingPaste().status, 'canceled');
+  assert.equal(wsSent.length, countBeforeCancel);
+
+  assert.equal(ctrl.requestPaste('x\x1b[201~y\nz').status, 'confirmation_required');
+  assert.equal(ctrl.confirmPendingPaste().status, 'sent');
+  assert.equal(wsSent.at(-1).data, 'xy\nz');
+
+  assert.equal(ctrl.activateHyperlink('file:///etc/passwd', { explicitGesture: true }).ok, false);
+  assert.equal(ctrl.activateHyperlink('https://decapodlabs.ai/docs/', { explicitGesture: true }).ok, true);
+  assert.deepEqual(opened, ['https://decapodlabs.ai/docs/']);
+  ctrl.destroy();
+});

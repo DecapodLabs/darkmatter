@@ -26,7 +26,32 @@ const (
 	BriefingStateChangedMaterialScope      = "changed_material_scope"
 	BriefingStateUnresolvedObligations     = "unresolved_obligations"
 	BriefingStateMissingCoverage           = "missing_coverage"
+	BriefingStateGoverningSurfaceProposal  = "governing_surface_proposal"
+
+	KnowledgeTierAcceptedPromoted    = "accepted_promoted"
+	KnowledgeTierProvisionalAdvisory = "provisional_advisory"
+	KnowledgeTierSuperseded          = "superseded"
 )
+
+// BriefingKnowledgeItem separates durable experiential knowledge tiers without
+// conflating advisory or self-approved records with independently verified authority.
+type BriefingKnowledgeItem struct {
+	ID                  string `json:"id"`
+	Title               string `json:"title"`
+	Summary             string `json:"summary,omitempty"`
+	EpistemicTier       string `json:"epistemic_tier"` // accepted_promoted | provisional_advisory | superseded
+	Status              string `json:"status,omitempty"`
+	RepoID              string `json:"repo_id,omitempty"`
+	RevisionSHA         string `json:"revision_sha,omitempty"`
+	Provenance          string `json:"provenance"`
+	SourceRef           string `json:"source_ref,omitempty"`
+	SupersedesID        string `json:"supersedes_id,omitempty"`
+	ApprovedBy          string `json:"approved_by,omitempty"`
+	Actor               string `json:"actor,omitempty"`
+	GrantsAuthority     bool   `json:"grants_authority"`
+	SelfApprovalDemoted bool   `json:"self_approval_demoted,omitempty"`
+	DrilldownTarget     string `json:"drilldown_target,omitempty"`
+}
 
 type BriefingCursor struct {
 	SinceSeq                *uint64 `json:"since_seq,omitempty"`
@@ -190,20 +215,23 @@ type BriefingDedupSummary struct {
 }
 
 type BriefingCounts struct {
-	WaitingForAuthorityCount       int    `json:"waiting_for_authority_count"`
-	TypedExternalPrerequisiteCount int    `json:"typed_external_prerequisite_count"`
-	ChangedMaterialScopeCount      int    `json:"changed_material_scope_count"`
-	UnresolvedObligationsCount     int    `json:"unresolved_obligations_count"`
-	AttemptedFailedChecksCount     int    `json:"attempted_failed_checks_count"`
-	StaleProofCount                int    `json:"stale_proof_count"`
-	AgentReportedDoneCount         int    `json:"agent_reported_done_count"`
-	IndependentlyQualifiedCount    int    `json:"independently_qualified_count"`
-	PublishedCount                 int    `json:"published_count"`
-	ActiveWorkCount                int    `json:"active_work_count"`
-	MissingCoverageCount           int    `json:"missing_coverage_count"`
-	RequiresActorAttentionCount    int    `json:"requires_actor_attention_count"`
-	HasFalseCompletionSignals      bool   `json:"has_false_completion_signals"`
-	Posture                        string `json:"posture"` // action_required | attention_exceptions | active_unattended | quiet_qualified | incomplete_coverage | revoked
+	WaitingForAuthorityCount              int    `json:"waiting_for_authority_count"`
+	TypedExternalPrerequisiteCount        int    `json:"typed_external_prerequisite_count"`
+	ChangedMaterialScopeCount             int    `json:"changed_material_scope_count"`
+	UnresolvedObligationsCount            int    `json:"unresolved_obligations_count"`
+	AttemptedFailedChecksCount            int    `json:"attempted_failed_checks_count"`
+	StaleProofCount                       int    `json:"stale_proof_count"`
+	AgentReportedDoneCount                int    `json:"agent_reported_done_count"`
+	IndependentlyQualifiedCount           int    `json:"independently_qualified_count"`
+	PublishedCount                        int    `json:"published_count"`
+	ActiveWorkCount                       int    `json:"active_work_count"`
+	MissingCoverageCount                  int    `json:"missing_coverage_count"`
+	ExperientialKnowledgeAcceptedCount    int    `json:"experiential_knowledge_accepted_count"`
+	ExperientialKnowledgeProvisionalCount int    `json:"experiential_knowledge_provisional_count"`
+	GoverningSurfaceProposalsCount        int    `json:"governing_surface_proposals_count"`
+	RequiresActorAttentionCount           int    `json:"requires_actor_attention_count"`
+	HasFalseCompletionSignals             bool   `json:"has_false_completion_signals"`
+	Posture                               string `json:"posture"` // action_required | attention_exceptions | active_unattended | quiet_qualified | incomplete_coverage | revoked
 }
 
 type ReturnToWorkBriefing struct {
@@ -233,6 +261,8 @@ type ReturnToWorkBriefing struct {
 	IndependentlyQualified         []BriefingItem                `json:"independently_qualified"`
 	Published                      []BriefingItem                `json:"published"`
 	ActiveWork                     []BriefingItem                `json:"active_work"`
+	ExperientialKnowledge          []BriefingKnowledgeItem       `json:"experiential_knowledge"`
+	GoverningSurfaceProposals      []BriefingItem                `json:"governing_surface_proposals"`
 	MissingCoverage                []BriefingCoverageGap         `json:"missing_coverage"`
 	Resources                      []BriefingResourceObservation `json:"resources"`
 }
@@ -281,6 +311,8 @@ func BuildReturnToWorkBriefing(in BriefingInput) ReturnToWorkBriefing {
 		IndependentlyQualified:     []BriefingItem{},
 		Published:                  []BriefingItem{},
 		ActiveWork:                 []BriefingItem{},
+		ExperientialKnowledge:      []BriefingKnowledgeItem{},
+		GoverningSurfaceProposals:  []BriefingItem{},
 		MissingCoverage:            []BriefingCoverageGap{},
 		Resources:                  []BriefingResourceObservation{},
 	}
@@ -584,7 +616,8 @@ func BuildReturnToWorkBriefing(in BriefingInput) ReturnToWorkBriefing {
 			}
 		}
 
-		// Open / unresolved obligations from snapshot knowledge
+		// Open / unresolved obligations and experiential knowledge tiers from snapshot knowledge
+		seenKnowledgeIDs := map[string]bool{}
 		for _, k := range snap.Knowledge {
 			if strings.EqualFold(k.Kind, "obligation") {
 				stLow := strings.ToLower(strings.TrimSpace(k.Status))
@@ -603,6 +636,29 @@ func BuildReturnToWorkBriefing(in BriefingInput) ReturnToWorkBriefing {
 						DrilldownTarget:       "obligation:" + k.ID,
 					})
 				}
+				continue
+			}
+			if strings.EqualFold(k.Kind, "knowledge") || strings.EqualFold(k.Kind, "decision") {
+				kid := strings.TrimSpace(k.ID)
+				if kid == "" || seenKnowledgeIDs[kid] {
+					continue
+				}
+				seenKnowledgeIDs[kid] = true
+				tier, selfDemoted := classifySnapshotKnowledgeTier(k.Kind, k.Status)
+				out.ExperientialKnowledge = append(out.ExperientialKnowledge, BriefingKnowledgeItem{
+					ID:                  kid,
+					Title:               nonEmptyBriefing(k.Title, kid),
+					Summary:             strings.TrimSpace(k.Content),
+					EpistemicTier:       tier,
+					Status:              nonEmptyBriefing(k.Status, "active"),
+					RepoID:              repoID,
+					RevisionSHA:         observedHead,
+					Provenance:          nonEmptyBriefing(k.Provenance, "canonical_snapshot"),
+					SourceRef:           fmt.Sprintf("sqlite:%s/%s", strings.ToLower(strings.TrimSpace(k.Kind)), kid),
+					GrantsAuthority:     false,
+					SelfApprovalDemoted: selfDemoted,
+					DrilldownTarget:     strings.ToLower(strings.TrimSpace(k.Kind)) + ":" + kid,
+				})
 			}
 		}
 
@@ -614,18 +670,18 @@ func BuildReturnToWorkBriefing(in BriefingInput) ReturnToWorkBriefing {
 				pubID = "pr:" + nonEmptyBriefing(pub.HeadRef, "published")
 			}
 			addUnique(&out.Published, "pub::"+pubID, BriefingItem{
-				ID:              pubID,
-				State:           BriefingStatePublished,
-				Title:           nonEmptyBriefing(pub.Title, fmt.Sprintf("Published PR %s (%s)", pubID, pub.State)),
-				Summary:         fmt.Sprintf("Observed publication readback %s (%s -> %s) at %s.", pubID, pub.HeadRef, pub.BaseRef, shortBriefingSHA(pub.HeadSHA)),
-				RepoID:          repoID,
-				RevisionSHA:     pub.HeadSHA,
+				ID:               pubID,
+				State:            BriefingStatePublished,
+				Title:            nonEmptyBriefing(pub.Title, fmt.Sprintf("Published PR %s (%s)", pubID, pub.State)),
+				Summary:          fmt.Sprintf("Observed publication readback %s (%s -> %s) at %s.", pubID, pub.HeadRef, pub.BaseRef, shortBriefingSHA(pub.HeadSHA)),
+				RepoID:           repoID,
+				RevisionSHA:      pub.HeadSHA,
 				BaselineRevision: pub.BaseSHA,
-				SourceRef:       "delivery:published_pr/" + pubID,
-				PublishedRef:    nonEmptyBriefing(pub.URL, pubID),
-				Provenance:      "canonical_delivery_readback",
-				Freshness:       pd.Observation.Freshness,
-				DrilldownTarget: "delivery:" + pubID,
+				SourceRef:        "delivery:published_pr/" + pubID,
+				PublishedRef:     nonEmptyBriefing(pub.URL, pubID),
+				Provenance:       "canonical_delivery_readback",
+				Freshness:        pd.Observation.Freshness,
+				DrilldownTarget:  "delivery:" + pubID,
 			})
 		}
 
@@ -683,7 +739,7 @@ func BuildReturnToWorkBriefing(in BriefingInput) ReturnToWorkBriefing {
 				if !dep.AdmissibleDependency {
 					continue
 				}
-				addUnique(&out.WaitingForAuthority, "dep::"+dep.DependencyID, BriefingItem{
+				depItem := BriefingItem{
 					ID:                    dep.DependencyID,
 					State:                 BriefingStateWaitingForAuthority,
 					Title:                 dep.DecisionQuestion,
@@ -697,7 +753,13 @@ func BuildReturnToWorkBriefing(in BriefingInput) ReturnToWorkBriefing {
 					Provenance:            "decapod_supervisory",
 					Freshness:             dep.Freshness,
 					DrilldownTarget:       dep.SubjectKind + ":" + dep.SubjectID,
-				})
+				}
+				addUnique(&out.WaitingForAuthority, "dep::"+dep.DependencyID, depItem)
+				if isGoverningSurfaceReference(dep.Scope, dep.SubjectKind, dep.DecisionQuestion, dep.WhyAgentCannotSettle) {
+					govItem := depItem
+					govItem.State = BriefingStateGoverningSurfaceProposal
+					addUnique(&out.GoverningSurfaceProposals, "gov-dep::"+dep.DependencyID, govItem)
+				}
 			}
 			for _, dec := range proj.MaterialDecisions {
 				if dec.Disposition == DispositionRequiresHuman {
@@ -799,8 +861,49 @@ func BuildReturnToWorkBriefing(in BriefingInput) ReturnToWorkBriefing {
 		}
 	}
 
-	// 5. Principal-filtered Scene coverage / collection truncation disclosures
+	// 5. Principal-filtered Scene coverage / collection truncation disclosures & knowledge entities
 	if primaryAllowed && in.Scene != nil {
+		seenSceneKnowledge := map[string]int{}
+		for i, existing := range out.ExperientialKnowledge {
+			seenSceneKnowledge[existing.ID] = i
+		}
+		for _, ent := range in.Scene.Entities {
+			if !strings.EqualFold(ent.Key.Kind, "knowledge") {
+				continue
+			}
+			kid := strings.TrimSpace(ent.Key.ID)
+			if kid == "" {
+				continue
+			}
+			approvedBy := briefingFieldString(ent.Fields, "approved_by")
+			actor := briefingFieldString(ent.Fields, "actor")
+			supersedesID := briefingFieldString(ent.Fields, "supersedes_id")
+			rawStatus := briefingFieldString(ent.Fields, "status")
+			tier, selfDemoted := classifySceneKnowledgeTier(ent.EpistemicState, rawStatus, approvedBy, actor)
+			item := BriefingKnowledgeItem{
+				ID:                  kid,
+				Title:               nonEmptyBriefing(ent.Label, kid),
+				Summary:             briefingFieldString(ent.Fields, "content"),
+				EpistemicTier:       tier,
+				Status:              nonEmptyBriefing(rawStatus, ent.EpistemicState),
+				RepoID:              repoID,
+				RevisionSHA:         observedHead,
+				Provenance:          nonEmptyBriefing(briefingFieldString(ent.Fields, "provenance"), ent.Provenance.SourceLocation),
+				SourceRef:           "scene:knowledge/" + kid,
+				SupersedesID:        supersedesID,
+				ApprovedBy:          approvedBy,
+				Actor:               actor,
+				GrantsAuthority:     false,
+				SelfApprovalDemoted: selfDemoted,
+				DrilldownTarget:     "knowledge:" + kid,
+			}
+			if idx, ok := seenSceneKnowledge[kid]; ok {
+				out.ExperientialKnowledge[idx] = item
+			} else {
+				seenSceneKnowledge[kid] = len(out.ExperientialKnowledge)
+				out.ExperientialKnowledge = append(out.ExperientialKnowledge, item)
+			}
+		}
 		if in.Scene.Source.Coverage != CoverageObserved && in.Scene.Source.Coverage != "" {
 			out.MissingCoverage = append(out.MissingCoverage, BriefingCoverageGap{
 				Code:      "scene_coverage_" + string(in.Scene.Source.Coverage),
@@ -885,10 +988,19 @@ func BuildReturnToWorkBriefing(in BriefingInput) ReturnToWorkBriefing {
 		}
 
 		switch kindLow {
+		case "governing_surface_proposal", "policy_transition_proposal", "verifier_transition_proposal":
+			item.State = BriefingStateGoverningSurfaceProposal
+			item.RequiresActorDecision = true
+			addUnique(&out.GoverningSurfaceProposals, normKey, item)
 		case "waiting_for_authority", "authority_required", "human_decision":
 			item.State = BriefingStateWaitingForAuthority
 			item.RequiresActorDecision = true
 			addUnique(&out.WaitingForAuthority, normKey, item)
+			if isGoverningSurfaceReference(n.ScopedTarget, n.PrerequisiteKind, n.Title, n.Summary) {
+				govItem := item
+				govItem.State = BriefingStateGoverningSurfaceProposal
+				addUnique(&out.GoverningSurfaceProposals, "gov::"+normKey, govItem)
+			}
 		case "typed_external_prerequisite", "external_prerequisite", "external_blocker":
 			item.State = BriefingStateTypedExternalPrerequisite
 			item.RequiresActorDecision = true
@@ -1002,6 +1114,13 @@ func BuildReturnToWorkBriefing(in BriefingInput) ReturnToWorkBriefing {
 	sortBriefingItems(out.IndependentlyQualified)
 	sortBriefingItems(out.Published)
 	sortBriefingItems(out.ActiveWork)
+	sortBriefingItems(out.GoverningSurfaceProposals)
+	sort.Slice(out.ExperientialKnowledge, func(i, j int) bool {
+		if out.ExperientialKnowledge[i].EpistemicTier != out.ExperientialKnowledge[j].EpistemicTier {
+			return out.ExperientialKnowledge[i].EpistemicTier < out.ExperientialKnowledge[j].EpistemicTier
+		}
+		return out.ExperientialKnowledge[i].ID < out.ExperientialKnowledge[j].ID
+	})
 	sort.Slice(out.MissingCoverage, func(i, j int) bool {
 		if out.MissingCoverage[i].Code != out.MissingCoverage[j].Code {
 			return out.MissingCoverage[i].Code < out.MissingCoverage[j].Code
@@ -1020,21 +1139,34 @@ func BuildReturnToWorkBriefing(in BriefingInput) ReturnToWorkBriefing {
 }
 
 func finalizeBriefingCounts(out *ReturnToWorkBriefing) {
-	c := BriefingCounts{
-		WaitingForAuthorityCount:       len(out.WaitingForAuthority),
-		TypedExternalPrerequisiteCount: len(out.TypedExternalPrerequisites),
-		ChangedMaterialScopeCount:      len(out.ChangedMaterialScope),
-		UnresolvedObligationsCount:     len(out.UnresolvedObligations),
-		AttemptedFailedChecksCount:     len(out.AttemptedFailedChecks),
-		StaleProofCount:                len(out.StaleProof),
-		AgentReportedDoneCount:         len(out.AgentReportedDone),
-		IndependentlyQualifiedCount:    len(out.IndependentlyQualified),
-		PublishedCount:                 len(out.Published),
-		ActiveWorkCount:                len(out.ActiveWork),
-		MissingCoverageCount:           len(out.MissingCoverage),
-		HasFalseCompletionSignals:      len(out.AgentReportedDone) > 0 || len(out.StaleProof) > 0,
+	acceptedKnow := 0
+	provisionalKnow := 0
+	for _, k := range out.ExperientialKnowledge {
+		switch k.EpistemicTier {
+		case KnowledgeTierAcceptedPromoted:
+			acceptedKnow++
+		case KnowledgeTierProvisionalAdvisory:
+			provisionalKnow++
+		}
 	}
-	c.RequiresActorAttentionCount = c.WaitingForAuthorityCount + c.TypedExternalPrerequisiteCount
+	c := BriefingCounts{
+		WaitingForAuthorityCount:              len(out.WaitingForAuthority),
+		TypedExternalPrerequisiteCount:        len(out.TypedExternalPrerequisites),
+		ChangedMaterialScopeCount:             len(out.ChangedMaterialScope),
+		UnresolvedObligationsCount:            len(out.UnresolvedObligations),
+		AttemptedFailedChecksCount:            len(out.AttemptedFailedChecks),
+		StaleProofCount:                       len(out.StaleProof),
+		AgentReportedDoneCount:                len(out.AgentReportedDone),
+		IndependentlyQualifiedCount:           len(out.IndependentlyQualified),
+		PublishedCount:                        len(out.Published),
+		ActiveWorkCount:                       len(out.ActiveWork),
+		ExperientialKnowledgeAcceptedCount:    acceptedKnow,
+		ExperientialKnowledgeProvisionalCount: provisionalKnow,
+		GoverningSurfaceProposalsCount:        len(out.GoverningSurfaceProposals),
+		MissingCoverageCount:                  len(out.MissingCoverage),
+		HasFalseCompletionSignals:             len(out.AgentReportedDone) > 0 || len(out.StaleProof) > 0,
+	}
+	c.RequiresActorAttentionCount = c.WaitingForAuthorityCount + c.TypedExternalPrerequisiteCount + c.GoverningSurfaceProposalsCount
 
 	switch {
 	case out.AccessState == "revoked":
@@ -1147,6 +1279,81 @@ func sortBriefingItems(items []BriefingItem) {
 		}
 		return items[i].ID < items[j].ID
 	})
+}
+
+func classifySnapshotKnowledgeTier(kind, status string) (string, bool) {
+	st := strings.ToLower(strings.TrimSpace(status))
+	switch st {
+	case "superseded", "retracted", "archived", "deprecated":
+		return KnowledgeTierSuperseded, false
+	case "accepted", "promoted", "verified":
+		if strings.EqualFold(strings.TrimSpace(kind), "decision") {
+			return KnowledgeTierAcceptedPromoted, false
+		}
+		return KnowledgeTierProvisionalAdvisory, false
+	default:
+		return KnowledgeTierProvisionalAdvisory, false
+	}
+}
+
+func classifySceneKnowledgeTier(epistemicState, rawStatus, approvedBy, actor string) (string, bool) {
+	st := strings.ToLower(strings.TrimSpace(rawStatus))
+	ep := strings.ToLower(strings.TrimSpace(epistemicState))
+	if ep == "superseded" || st == "superseded" || st == "retracted" || st == "archived" || st == "deprecated" {
+		return KnowledgeTierSuperseded, false
+	}
+	app := strings.TrimSpace(approvedBy)
+	act := strings.TrimSpace(actor)
+	if app != "" && act != "" && strings.EqualFold(app, act) {
+		return KnowledgeTierProvisionalAdvisory, true
+	}
+	if app != "" && (act == "" || !strings.EqualFold(app, act)) {
+		return KnowledgeTierAcceptedPromoted, false
+	}
+	if ep == "promoted" {
+		return KnowledgeTierAcceptedPromoted, false
+	}
+	return KnowledgeTierProvisionalAdvisory, false
+}
+
+func briefingFieldString(fields map[string]any, key string) string {
+	if fields == nil {
+		return ""
+	}
+	if v, ok := fields[key]; ok {
+		if s, ok := v.(string); ok {
+			return strings.TrimSpace(s)
+		}
+	}
+	return ""
+}
+
+func isGoverningSurfaceReference(values ...string) bool {
+	for _, raw := range values {
+		low := strings.ToLower(strings.TrimSpace(raw))
+		if low == "" {
+			continue
+		}
+		for _, marker := range []string{
+			".decapod/config.toml",
+			".decapod/override.md",
+			".github/workflows/",
+			"agents.md",
+			"gemini.md",
+			"claude.md",
+			"codex.md",
+			"policy_transition",
+			"governing_surface",
+			"verifier_rollback",
+			"proof_contract",
+			"repository_contract",
+		} {
+			if strings.Contains(low, marker) {
+				return true
+			}
+		}
+	}
+	return false
 }
 
 func shasMatchPrefix(a, b string) bool {

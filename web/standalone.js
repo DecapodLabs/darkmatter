@@ -3,26 +3,66 @@ import { createAmnionAdapter } from '/amnion-ui.js';
 
 function subscribeSnapshot(repoId, { connected, changed, cursorReset, interrupted }) {
   const query = repoId ? '?repo=' + encodeURIComponent(repoId) : '';
-  const stream = new EventSource('/api/v1/events' + query);
-  const receive = (notify) => (event) => {
-    let notice;
-    try {
-      notice = JSON.parse(event.data);
-    } catch (_) {
-      interrupted();
-      return;
-    }
-    if (typeof notice?.watermark !== 'string' || notice.watermark.length > 512) {
-      interrupted();
-      return;
-    }
-    notify(notice.watermark, notice.cursor_status);
+  const streamUrl = '/api/v1/events' + query;
+  let stream = null;
+  let closed = false;
+
+  const openStream = () => {
+    if (closed || stream) return;
+    const next = new EventSource(streamUrl);
+    const receive = (notify) => (event) => {
+      if (closed || next !== stream) return;
+      let notice;
+      try {
+        notice = JSON.parse(event.data);
+      } catch (_) {
+        interrupted();
+        return;
+      }
+      if (typeof notice?.watermark !== 'string' || notice.watermark.length > 512) {
+        interrupted();
+        return;
+      }
+      notify(notice.watermark, notice.cursor_status);
+    };
+    next.addEventListener('connected', receive(connected));
+    next.addEventListener('cursor_reset', receive(cursorReset || connected));
+    next.addEventListener('snapshot_changed', receive(changed));
+    next.addEventListener('error', () => {
+      if (!closed && next === stream) interrupted();
+    });
+    stream = next;
   };
-  stream.addEventListener('connected', receive(connected));
-  stream.addEventListener('cursor_reset', receive(cursorReset || connected));
-  stream.addEventListener('snapshot_changed', receive(changed));
-  stream.addEventListener('error', interrupted);
-  return () => stream.close();
+
+  const closeStream = () => {
+    if (!stream) return;
+    try { stream.close(); } catch (_) {}
+    stream = null;
+  };
+
+  const onVisibilityChange = () => {
+    if (closed) return;
+    if (typeof document !== 'undefined' && document.hidden === true) {
+      closeStream();
+    } else {
+      openStream();
+    }
+  };
+
+  if (typeof document === 'undefined' || document.hidden !== true) {
+    openStream();
+  }
+  if (typeof document !== 'undefined' && typeof document.addEventListener === 'function') {
+    document.addEventListener('visibilitychange', onVisibilityChange);
+  }
+
+  return () => {
+    closed = true;
+    closeStream();
+    if (typeof document !== 'undefined' && typeof document.removeEventListener === 'function') {
+      document.removeEventListener('visibilitychange', onVisibilityChange);
+    }
+  };
 }
 
 const root = document.getElementById('darkmatter-app');

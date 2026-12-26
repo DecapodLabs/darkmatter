@@ -3,6 +3,21 @@
   "baseline": {
     "accepted_commit": "3f5ca79e47cd1a109c414820b23ce977387f0c3d",
     "unresolved": {
+      "claim:cache-event-qualification-126": {
+        "falsifier": "Fails if any test in internal/workstation/cache_event_qual_126_test.go, internal/server/cache_event_qual_126_test.go, go test -p=1 -count=1 ./..., node --test web/darkmatter-ui.test.mjs, or decapod validate fails, or if docs/qualification/cache-and-events-126.{md,json} diverges from measured receipts.",
+        "proof_refs": [
+          "docs/qualification/cache-and-events-126.json",
+          "docs/qualification/cache-and-events-126.md",
+          "docs/state-cache-qualification.md",
+          "internal/server/cache_event_qual_126_test.go",
+          "internal/server/hardening.go",
+          "internal/server/workstation_handlers.go",
+          "internal/workstation/cache.go",
+          "internal/workstation/cache_event_qual_126_test.go"
+        ],
+        "statement": "Bounded in-process BoundedCache, EphemeralEventBus, TransientHintReconciler, and server LRU caches enforce explicit entry/byte/TTL/subscriber/retention caps, collision-proof principal/repo scoping, revocation generation fencing, SHA-256 corruption detection with cold-start authoritative SQLite fallback, non-blocking drop-oldest burst accounting with zero goroutine leaks, and explicit cache_is_authoritative=false / cache_outage_blocks_correctness=false invariants; repeatable qualification benchmarks and adverse controls prove default local Valkey is unnecessary for single-host workloads and defer optional Valkey behind quantitative multi-process thresholds.",
+        "status": "open"
+      },
       "claim:claim-47-replay": {
         "falsifier": "Fails if any unit/DOM/keyboard test in web/morphogenesis/workspace_trajectory_replay_47.test.mjs, web/morphogenesis/shared_release_conformance.test.mjs, or web/darkmatter-ui.test.mjs fails.",
         "statement": "Decision-by-decision offline trajectory replay highlights affected modules, scrubs to start, distinguishes recorded observations from inferred links, never executes recorded actions, shows review suggested only for explicit dependencies after supporting evidence changes, preserves uncertainty for missing/disputed/partial evidence, restores exact prior selection, emits zero hidden identifiers/counts, and never displays signed observations as authorization.",
@@ -29,6 +44,22 @@
       "claim:transient-links": {
         "falsifier": "A temporary view copies, saves or returns a perspective link.",
         "statement": "Temporary repository workspaces suppress perspective links and bookmarks.",
+        "status": "open"
+      },
+      "claim:workload-identity-lifecycle-reconciliation-125": {
+        "falsifier": "Fails if any Go test in go test -p=1 -count=1 ./..., any UI test in web/darkmatter-ui.test.mjs or web/morphogenesis/shared_release_conformance.test.mjs, or decapod validate fails.",
+        "proof_refs": [
+          "internal/workstation/workload.go,internal/workstation/workstation_test.go,internal/server/workstation_handlers.go,internal/server/workstation_workload_125_test.go,web/morphogenesis/terminal_surface.js,web/darkmatter-ui.test.mjs"
+        ],
+        "statement": "Darkmatter implements stable deterministic workload identity, explicit 9-state desired-vs-observed lifecycle (pending, starting, running, stopping, succeeded, failed, canceled, interrupted, orphaned), opt-in bounded retries, worker replacement fencing, authority expiry/revocation enforcement, measured resource accounting, and cross-restart OS process/PGID reconciliation with verified orphan detection and explicit scoped reaping (never claiming dead processes running, never signaling unrelated/reused host PIDs, and never introducing a second scheduler, lease authority, or completion plane).",
+        "status": "open"
+      },
+      "claim:workstation-resources-lifecycle-124": {
+        "falsifier": "Fails if any Go test in go test -p=1 -count=1 ./..., any UI test in web/darkmatter-ui.test.mjs or web/morphogenesis/{workstation_perf,shared_release_conformance,terminal_browser_surface}.test.mjs, desktop/macos/test-security.sh, or decapod validate fails.",
+        "proof_refs": [
+          "internal/server/workstation_resources_124_test.go,internal/amnionbridge/bridge_test.go,internal/terminal/terminal_test.go,internal/workstation/workstation_test.go,web/darkmatter-ui.test.mjs,web/morphogenesis/workstation_perf.test.mjs"
+        ],
+        "statement": "Hidden/backgrounded UI suspends SSE/polling/playback/3D/browser loops to 0 ticks and reattaches without remounting or losing core state while never silently killing active user terminal sessions; single shared local supervisor enforces Setpgid/PGID reaping across PTY and Pincher children with 0 orphan processes and 0 WS goroutine leaks on detach; backend and frontend derived caches and event queues stay strictly bounded under burst load; and /api/v1/workstation/resources exposes truthful measured process/FD/subscription/cache/queue state with active-work-preserving reclaim.",
         "status": "open"
       },
       "claim:workstation-slice1-118-112-117-119": {
@@ -91,6 +122,11 @@
         "scripts/test_cascade_upgrade_deps.py",
         "scripts/test_release_workflow.py"
       ]
+    },
+    {
+      "id": "cp-release-loop-3",
+      "summary": "Merge origin/main (969d0e45, PRs #160-#164) into automated release-please and cascade loop branch, refresh living specs, and bind canonical spec reviews",
+      "input_digest": "sha256:f02f64b9e7cc92a353124f23ea33fd7f911cae2cf29f72af039e5d6b97073d42"
     }
   ],
   "intents": {
@@ -138,34 +174,34 @@
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/ARCHITECTURE.md",
-          "reason": "Documented single-source-of-truth build-release.sh pin extraction, dual release-please/cascade compatibility, two-stage release.yml draft-upload-mirror-publish architecture, scheduled cascade-upgrade.yml, and fail-closed immutable-diff release_only classifier in decapod-validate.yml.",
-          "reviewed_code_fingerprint": "a4a0147b2f40d938edee44097c440b0ba3010927633320f2c8a78c0e8d96b730",
-          "reviewed_diff_fingerprint": "d051db268a246d126817f5e774e6e2853c555d73ba9f3a7dd019f93da009a502",
-          "spec_material_hash": "5a1fcb260560ebf53d1743a5b6268f83b0acf5276469a65c780aa35560dff2a3"
+          "reason": "Reconciled ARCHITECTURE.md with origin/main (969d0e45, PRs #160-#164) while preserving single-source-of-truth build-release.sh pin extraction, dual release-please/cascade compatibility, two-stage release.yml draft-upload-mirror-publish architecture, scheduled cascade-upgrade.yml, and fail-closed immutable-diff release_only classifier in decapod-validate.yml.",
+          "reviewed_code_fingerprint": "2f95c2fb797e3d9d6c9b5c14ffc0b6e86c177f547302edac6ab9cc736060ee5f",
+          "reviewed_diff_fingerprint": "743e08b8436d18e3a0341f2a14cf10d1a2c3de5f45a759b94965ff8d79ec305f",
+          "spec_material_hash": "518b338dfe5b472d96168863da84c69980a40ab5676be87e58e099fc6e51aa25"
         },
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/INTERFACES.md",
-          "reason": "Documented release-please-config.json, .release-please-manifest.json (5.3.0), x-release-please-version pin line contract, release.yml/cascade-upgrade.yml/decapod-validate.yml interfaces, test_release_workflow.py suite, and aligned DARKMATTER_VERSION pin block to 5.3.0.",
-          "reviewed_code_fingerprint": "a4a0147b2f40d938edee44097c440b0ba3010927633320f2c8a78c0e8d96b730",
-          "reviewed_diff_fingerprint": "d051db268a246d126817f5e774e6e2853c555d73ba9f3a7dd019f93da009a502",
-          "spec_material_hash": "c4808c8e4206b468a2ff59bb4271a9fb34e9feb42079d944fd20021c315b6c22"
+          "reason": "Reconciled INTERFACES.md with origin/main (969d0e45, PRs #160-#164) while preserving release-please-config.json, .release-please-manifest.json (5.3.0), x-release-please-version pin line contract, release.yml/cascade-upgrade.yml/decapod-validate.yml interfaces, test_release_workflow.py suite, and aligned DARKMATTER_VERSION pin block to 5.3.0.",
+          "reviewed_code_fingerprint": "2f95c2fb797e3d9d6c9b5c14ffc0b6e86c177f547302edac6ab9cc736060ee5f",
+          "reviewed_diff_fingerprint": "743e08b8436d18e3a0341f2a14cf10d1a2c3de5f45a759b94965ff8d79ec305f",
+          "spec_material_hash": "be1ae85adfd0e28e7c3871e8e9fae8d6d34f1cb36d80c76683b086811b3d85a2"
         },
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/OPERATIONS.md",
-          "reason": "Documented automated release lifecycle, manual workflow_dispatch/tag recovery, 2-hour scheduled cascade healing, verified release-only PR CI flow, and reconciled ci_only proof coverage and digests in .decapod/config.toml.",
-          "reviewed_code_fingerprint": "a4a0147b2f40d938edee44097c440b0ba3010927633320f2c8a78c0e8d96b730",
-          "reviewed_diff_fingerprint": "d051db268a246d126817f5e774e6e2853c555d73ba9f3a7dd019f93da009a502",
-          "spec_material_hash": "eff6177b2ec9757a182188f6967f25421590af3eba79616f4fa20138dfaf3a87"
+          "reason": "Reconciled OPERATIONS.md with origin/main (969d0e45, PRs #160-#164) while preserving automated release lifecycle, manual workflow_dispatch/tag recovery, 2-hour scheduled cascade healing, verified release-only PR CI flow, and reconciled ci_only proof coverage and digests in .decapod/config.toml.",
+          "reviewed_code_fingerprint": "2f95c2fb797e3d9d6c9b5c14ffc0b6e86c177f547302edac6ab9cc736060ee5f",
+          "reviewed_diff_fingerprint": "743e08b8436d18e3a0341f2a14cf10d1a2c3de5f45a759b94965ff8d79ec305f",
+          "spec_material_hash": "b1333a5bba47dced07affbc4f6faff46f672978e71b8dc09308685fe553823ee"
         },
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/SECURITY.md",
-          "reason": "Documented upstream SHA-256 verification, least-privilege release/mirror token isolation, draft-then-publish race prevention, workflow injection defense, and fail-closed immutable-diff release-only PR classification.",
-          "reviewed_code_fingerprint": "a4a0147b2f40d938edee44097c440b0ba3010927633320f2c8a78c0e8d96b730",
-          "reviewed_diff_fingerprint": "d051db268a246d126817f5e774e6e2853c555d73ba9f3a7dd019f93da009a502",
-          "spec_material_hash": "980b667f4a2601578e46307486b3a4609b552e8e54fa66b717536568947f3ccc"
+          "reason": "Reconciled SECURITY.md with origin/main (969d0e45, PRs #160-#164) while preserving upstream SHA-256 verification, least-privilege release/mirror token isolation, draft-then-publish race prevention, workflow injection defense, and fail-closed immutable-diff release-only PR classification.",
+          "reviewed_code_fingerprint": "2f95c2fb797e3d9d6c9b5c14ffc0b6e86c177f547302edac6ab9cc736060ee5f",
+          "reviewed_diff_fingerprint": "743e08b8436d18e3a0341f2a14cf10d1a2c3de5f45a759b94965ff8d79ec305f",
+          "spec_material_hash": "c6b4b1367b45ab9847c2f6876782cf4c6a6d29649f385681eb7ed4030c18aa63"
         }
       ],
       "state": "APPROVED",
@@ -176,13 +212,13 @@
       ],
       "unknowns": [],
       "unresolved_contradictions": [],
-      "updated_at": "1798228630Z"
+      "updated_at": "1798249956Z"
     },
     "trajectory": {
       "active_boundaries": [
         "Current claimed task and isolated work branch"
       ],
-      "artifact_hash": "sha256:77cc3484dbc86f638d06450aeff07679c722fb1ac6ca91a9cd06987cd0a45618",
+      "artifact_hash": "sha256:ae4b886fe8b8911bf1ff5ae2a216c13dc0c6ff20661bed74fbd69761867ac731",
       "checks": [
         {
           "name": "go-bundle-test",
@@ -229,10 +265,17 @@
             "intent_id": "intent:change_01MAQAVTYYVR2HBX92S9XNNYNR",
             "kind": "trajectory_step_recorded",
             "sequence": 5
+          },
+          {
+            "detail": "trajectory:branch_01MAQAVV33VB6M9RFVY80Y68WM",
+            "event_id": "event:6",
+            "intent_id": "intent:change_01MAQAVTYYVR2HBX92S9XNNYNR",
+            "kind": "trajectory_step_recorded",
+            "sequence": 6
           }
         ],
         "knowledge_candidates": [],
-        "next_sequence": 5,
+        "next_sequence": 6,
         "schema_version": "1.1.0",
         "trajectories": {
           "branch_01MAQAVV33VB6M9RFVY80Y68WM": {
@@ -291,6 +334,30 @@
                 ],
                 "sequence": 5,
                 "validation_findings": []
+              },
+              {
+                "action": "trajectory.record",
+                "custody_event_id": "event:6",
+                "observations": [
+                  ".decapod/managed/specs/INTENT.md",
+                  ".decapod/managed/specs/ARCHITECTURE.md",
+                  ".decapod/managed/specs/INTERFACES.md",
+                  ".decapod/managed/specs/OPERATIONS.md",
+                  ".decapod/managed/specs/SECURITY.md",
+                  ".decapod/managed/specs/README.md",
+                  ".decapod/managed/specs/SEMANTICS.md",
+                  ".decapod/managed/specs/VALIDATION.md",
+                  ".decapod/managed/.manifest.json"
+                ],
+                "proof_refs": [
+                  "python-unittest",
+                  "yaml-lint"
+                ],
+                "scope": [
+                  "root"
+                ],
+                "sequence": 6,
+                "validation_findings": []
               }
             ]
           }
@@ -313,11 +380,15 @@
       "intent_id": "intent:change_01MAQAVTYYVR2HBX92S9XNNYNR",
       "modified_files": [
         ".decapod/config.toml",
+        ".decapod/managed/.manifest.json",
         ".decapod/managed/specs/ARCHITECTURE.md",
         ".decapod/managed/specs/INTENT.md",
         ".decapod/managed/specs/INTERFACES.md",
         ".decapod/managed/specs/OPERATIONS.md",
+        ".decapod/managed/specs/README.md",
         ".decapod/managed/specs/SECURITY.md",
+        ".decapod/managed/specs/SEMANTICS.md",
+        ".decapod/managed/specs/VALIDATION.md",
         ".github/workflows/cascade-upgrade.yml",
         ".github/workflows/decapod-validate.yml",
         ".github/workflows/release.yml",

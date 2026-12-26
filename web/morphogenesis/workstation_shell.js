@@ -24,6 +24,7 @@ const MAX_TABS = 16;
 const MAX_PANES_PER_TAB = 4;
 const MAX_CLOSED_TABS = 12;
 const MAX_FOCUS_RETURN_DEPTH = 24;
+const MAX_REPO_CONTEXT_CACHE = 32;
 
 function clampRatio(value) {
   const n = Number(value);
@@ -100,7 +101,18 @@ export function createComposableWorkspaceController({
   const focusReturnStack = [];
   const closedTabs = [];
   const mountedSurfaces = new Map(); // paneId -> { surfaceKind, mounted, suspended, preserveLiveProcess }
-  const repoContextCache = new Map(); // repoKey -> context snapshot
+  const repoContextCache = new Map(); // repoKey -> context snapshot (bounded LRU)
+
+  function setBoundedRepoContext(repoKey, snapshot) {
+    if (!repoKey) return;
+    if (repoContextCache.has(repoKey)) {
+      repoContextCache.delete(repoKey);
+    } else if (repoContextCache.size >= MAX_REPO_CONTEXT_CACHE) {
+      const oldest = repoContextCache.keys().next().value;
+      if (oldest !== undefined) repoContextCache.delete(oldest);
+    }
+    repoContextCache.set(repoKey, cloneContextSnapshot(snapshot));
+  }
 
   function makePane(surfaceKind = 'mesh', opts = {}) {
     const kind = VALID_SURFACE_SET.has(surfaceKind) ? surfaceKind : 'mesh';
@@ -424,7 +436,7 @@ export function createComposableWorkspaceController({
     if (!pane) return null;
     pane.context = cloneContextSnapshot({ ...pane.context, ...patch });
     if (pane.repoKey) {
-      repoContextCache.set(pane.repoKey, cloneContextSnapshot(pane.context));
+      setBoundedRepoContext(pane.repoKey, pane.context);
     }
     emit('pane_context_updated', { tabId: tab.tabId, paneId: pane.paneId });
     return pane.context;
@@ -438,7 +450,7 @@ export function createComposableWorkspaceController({
     const cleanRepo = String(nextRepoKey || '').trim();
     const curPane = activePane();
     if (curPane.repoKey) {
-      repoContextCache.set(curPane.repoKey, cloneContextSnapshot(curPane.context));
+      setBoundedRepoContext(curPane.repoKey, curPane.context);
     }
     scope = normalizeScope({ ...scope, canonicalRepoId: cleanRepo });
     const tab = activeTab();
@@ -446,6 +458,7 @@ export function createComposableWorkspaceController({
     curPane.repoKey = cleanRepo;
     const restored = repoContextCache.get(cleanRepo);
     if (restored) {
+      setBoundedRepoContext(cleanRepo, restored);
       curPane.context = cloneContextSnapshot({ ...restored, repoKey: cleanRepo });
     } else {
       curPane.context = cloneContextSnapshot({ repoKey: cleanRepo });
@@ -630,6 +643,10 @@ export function createComposableWorkspaceController({
       })),
       focusReturnDepth: focusReturnStack.length,
       closedTabCount: closedTabs.length,
+      repoContextCacheSize: repoContextCache.size,
+      repoContextCacheMax: MAX_REPO_CONTEXT_CACHE,
+      mountedSurfaceCount: [...mountedSurfaces.values()].filter((s) => s.mounted && !s.suspended).length,
+      suspendedSurfaceCount: [...mountedSurfaces.values()].filter((s) => s.mounted && s.suspended).length,
     };
   }
 

@@ -56,20 +56,20 @@ func TestReturnToWorkBriefingRestartDedupUnresolvedObligationAndFalseCompletion1
 				Summary:        "Local green check without canonical receipt",
 			},
 			{
-				ID:             "prf-stale",
-				Kind:           "task_verification",
-				Status:         "verified",
-				CandidateSHA:   priorSHA,
-				TargetRef:      "task-false-done",
-				Summary:        "Stale passing check from prior SHA",
+				ID:           "prf-stale",
+				Kind:         "task_verification",
+				Status:       "verified",
+				CandidateSHA: priorSHA,
+				TargetRef:    "task-false-done",
+				Summary:      "Stale passing check from prior SHA",
 			},
 			{
-				ID:             "prf-failed",
-				Kind:           "proof_event",
-				Status:         "failed",
-				CandidateSHA:   headSHA,
-				TargetRef:      "task-running",
-				Summary:        "Integration test failed on current candidate",
+				ID:           "prf-failed",
+				Kind:         "proof_event",
+				Status:       "failed",
+				CandidateSHA: headSHA,
+				TargetRef:    "task-running",
+				Summary:      "Integration test failed on current candidate",
 			},
 			{
 				ID:             "prf-current-verified",
@@ -326,5 +326,142 @@ func TestReturnToWorkBriefingRevokedPrincipalFailClosedZeroLeak139(t *testing.T)
 	}
 	if len(revoked.MissingCoverage) != 1 || revoked.MissingCoverage[0].Code != "principal_revoked_access_denied" {
 		t.Fatalf("expected principal_revoked_access_denied coverage disclosure, got %+v", revoked.MissingCoverage)
+	}
+	if len(revoked.ExperientialKnowledge) != 0 || len(revoked.GoverningSurfaceProposals) != 0 {
+		t.Fatalf("revoked principal MUST leak zero experiential knowledge or governing-surface proposals: %+v", revoked)
+	}
+}
+
+func TestReturnToWorkBriefingExperientialKnowledgeTiersAndGoverningSurfaceProposals139(t *testing.T) {
+	headSHA := "dddddddddddddddddddddddddddddddddddddddd"
+	fixScene := Scene{
+		Source: ObservationSource{
+			RepositoryName:  "org/repo-alpha",
+			ObservedHeadSHA: headSHA,
+			Coverage:        CoverageObserved,
+		},
+		Entities: []SceneEntity{
+			{
+				Key:            RecordKey{Kind: "knowledge", RepoScope: "org/repo-alpha", ID: "K-promoted"},
+				Label:          "Verified retry backoff invariant",
+				EpistemicState: "promoted",
+				Fields: map[string]any{
+					"content":     "Bounded exponential backoff prevents lease contention.",
+					"provenance":  "proof:run-12",
+					"status":      "promoted",
+					"approved_by": "human-reviewer",
+					"actor":       "agent-alpha",
+				},
+			},
+			{
+				Key:            RecordKey{Kind: "knowledge", RepoScope: "org/repo-alpha", ID: "K-self-approved"},
+				Label:          "Self-approved procedural shortcut",
+				EpistemicState: "promoted",
+				Fields: map[string]any{
+					"content":     "Attempted self-promotion without separate authorization.",
+					"provenance":  "session:alpha",
+					"status":      "promoted",
+					"approved_by": "agent-alpha",
+					"actor":       "agent-alpha",
+				},
+			},
+			{
+				Key:            RecordKey{Kind: "knowledge", RepoScope: "org/repo-alpha", ID: "K-old"},
+				Label:          "Superseded 128-char token limit",
+				EpistemicState: "superseded",
+				Fields: map[string]any{
+					"content":       "Superseded by 64-char limit.",
+					"provenance":    "revision:v1",
+					"status":        "superseded",
+					"supersedes_id": "",
+				},
+			},
+		},
+	}
+	fixSnap := snapshot.Snapshot{
+		Source: snapshot.Source{
+			Repository: "org/repo-alpha",
+			HeadSHA:    headSHA,
+		},
+		Knowledge: []snapshot.KnowledgeItem{
+			{
+				ID:         "K-provisional",
+				Kind:       "knowledge",
+				Title:      "Unverified heuristic note",
+				Content:    "Observed transient latency spike.",
+				Provenance: "agent:beta",
+				Status:     "active",
+			},
+		},
+	}
+	sup := SupervisoryEnvelope{
+		Availability: "available",
+		Projection: SupervisoryReentryProjection{
+			ActionableHumanDependencies: []ActionableHumanDependency{
+				{
+					DependencyID:         "dep-gov-01",
+					AdmissibleDependency: true,
+					SubjectKind:          "policy_transition",
+					SubjectID:            "trans-001",
+					SubjectRevision:      headSHA,
+					Scope:                ".decapod/config.toml",
+					DecisionQuestion:     "Approve proof contract update?",
+					WhyAgentCannotSettle: "Modifying .decapod/config.toml requires independent authority.",
+				},
+			},
+		},
+	}
+
+	b := BuildReturnToWorkBriefing(BriefingInput{
+		RepoID:      "org/repo-alpha",
+		Scene:       &fixScene,
+		Snapshot:    &fixSnap,
+		Supervisory: &sup,
+		Notifications: []AmnionNotificationRecord{
+			{
+				NotificationID: "n-gov-02",
+				CanonicalKey:   "gov|workflows|ci",
+				RepoID:         "org/repo-alpha",
+				TaskID:         "task-ci",
+				RevisionSHA:    headSHA,
+				Kind:           "governing_surface_proposal",
+				ScopedTarget:   ".github/workflows/decapod-validate.yml",
+				Title:          "Workflow verification contract change",
+				Summary:        "Requires independent human approval before admission.",
+			},
+		},
+		Now: time.Date(2026, 12, 25, 12, 0, 0, 0, time.UTC),
+	})
+
+	if b.Summary.ExperientialKnowledgeAcceptedCount != 1 {
+		t.Fatalf("expected exactly 1 accepted_promoted knowledge item, got %+v (%+v)", b.Summary, b.ExperientialKnowledge)
+	}
+	if b.Summary.ExperientialKnowledgeProvisionalCount != 2 {
+		t.Fatalf("expected 2 provisional_advisory items (K-provisional + demoted K-self-approved), got %+v (%+v)", b.Summary, b.ExperientialKnowledge)
+	}
+	byID := map[string]BriefingKnowledgeItem{}
+	for _, item := range b.ExperientialKnowledge {
+		if item.GrantsAuthority {
+			t.Fatalf("experiential knowledge must never grant authority: %+v", item)
+		}
+		byID[item.ID] = item
+	}
+	if byID["K-promoted"].EpistemicTier != KnowledgeTierAcceptedPromoted {
+		t.Fatalf("expected K-promoted accepted_promoted, got %+v", byID["K-promoted"])
+	}
+	if byID["K-self-approved"].EpistemicTier != KnowledgeTierProvisionalAdvisory || !byID["K-self-approved"].SelfApprovalDemoted {
+		t.Fatalf("self-approved knowledge MUST be demoted to provisional_advisory: %+v", byID["K-self-approved"])
+	}
+	if byID["K-provisional"].EpistemicTier != KnowledgeTierProvisionalAdvisory {
+		t.Fatalf("expected K-provisional provisional_advisory, got %+v", byID["K-provisional"])
+	}
+	if byID["K-old"].EpistemicTier != KnowledgeTierSuperseded {
+		t.Fatalf("expected K-old superseded, got %+v", byID["K-old"])
+	}
+	if b.Summary.GoverningSurfaceProposalsCount != 2 || len(b.GoverningSurfaceProposals) != 2 {
+		t.Fatalf("expected 2 separated governing_surface_proposals, got %+v", b.GoverningSurfaceProposals)
+	}
+	if b.Summary.Posture != "action_required" || b.Summary.RequiresActorAttentionCount < 2 {
+		t.Fatalf("governing-surface proposals must drive action_required posture, got %+v", b.Summary)
 	}
 }

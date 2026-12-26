@@ -73,6 +73,12 @@ type EventPageProvider interface {
 	ReadEventPage(ctx context.Context, repoID string, opts sqliteadapter.EventPageOptions) (sqliteadapter.EventPage, bool, error)
 }
 
+// WatermarkNotifier allows providers to wake connected SSE streams immediately
+// on local mutations without shorter polling intervals (#124).
+type WatermarkNotifier interface {
+	WatermarkChanged() <-chan struct{}
+}
+
 type ManifoldRepoResolver interface {
 	ResolveRepoRoot(repoID string) (repoRoot string, found bool)
 	ListRepoRoots() []manifold.AssemblyRepoTarget
@@ -81,14 +87,34 @@ type ManifoldRepoResolver interface {
 type SQLiteProvider struct {
 	Reader        *sqliteadapter.Reader
 	mutationEpoch atomic.Int64
+
+	notifyMu sync.Mutex
+	notifyCh chan struct{}
 }
 
 func (p *SQLiteProvider) Mode() string { return "local_sqlite" }
+func (p *SQLiteProvider) WatermarkChanged() <-chan struct{} {
+	if p == nil {
+		return nil
+	}
+	p.notifyMu.Lock()
+	defer p.notifyMu.Unlock()
+	if p.notifyCh == nil {
+		p.notifyCh = make(chan struct{})
+	}
+	return p.notifyCh
+}
 func (p *SQLiteProvider) BumpWatermark(_ string) {
 	if p == nil {
 		return
 	}
 	p.mutationEpoch.Add(1)
+	p.notifyMu.Lock()
+	if p.notifyCh != nil {
+		close(p.notifyCh)
+		p.notifyCh = make(chan struct{})
+	}
+	p.notifyMu.Unlock()
 }
 func (p *SQLiteProvider) Watermark(ctx context.Context) string {
 	wm := p.Reader.Watermark(ctx)
@@ -129,8 +155,23 @@ type MultiSQLiteProvider struct {
 	mutationMu     sync.RWMutex
 	mutationEpochs map[string]int64
 
+	notifyMu sync.Mutex
+	notifyCh chan struct{}
+
 	initSummarySlots sync.Once
 	summarySlots     chan struct{}
+}
+
+func (p *MultiSQLiteProvider) WatermarkChanged() <-chan struct{} {
+	if p == nil {
+		return nil
+	}
+	p.notifyMu.Lock()
+	defer p.notifyMu.Unlock()
+	if p.notifyCh == nil {
+		p.notifyCh = make(chan struct{})
+	}
+	return p.notifyCh
 }
 
 func (p *MultiSQLiteProvider) BumpWatermark(repoID string) {
@@ -151,6 +192,12 @@ func (p *MultiSQLiteProvider) BumpWatermark(repoID string) {
 	}
 	p.mutationEpochs[key]++
 	p.mutationMu.Unlock()
+	p.notifyMu.Lock()
+	if p.notifyCh != nil {
+		close(p.notifyCh)
+		p.notifyCh = make(chan struct{})
+	}
+	p.notifyMu.Unlock()
 }
 
 func (p *MultiSQLiteProvider) RegisterRepoPath(canonicalPath string) (string, error) {
@@ -611,7 +658,14 @@ func NewHandler(opts Options) http.Handler {
 	sceneCache := newSceneObservationCache(maxSceneCacheEntries, opts.EnableDiskCache)
 	govTrajCache := newGovTrajectoryObservationCache(maxGovTrajectoryCacheEntries)
 	sseGate := newSSELimiter(opts.MaxSSEStreams)
-	wsRuntime := newWorkstationRuntime(opts)
+	wsRuntime := newWorkstationRuntime(opts, serverResourceRefs{
+		sceneCache:    sceneCache,
+		govTrajCache:  govTrajCache,
+		activeSSE:     &activeSSE,
+		maxSSE:        maxSSE,
+		snapshotSlots: snapshotSlots,
+		maxSnaps:      maxSnaps,
+	})
 
 	staticFiles := map[string]string{
 		"/":                                           "morphogenesis/index.html",
@@ -1623,7 +1677,9 @@ func NewHandler(opts Options) http.Handler {
 			return
 
 		case "/api/scene/v1":
-			serveSceneV1(w, r, activeProvider, manifoldEngine, sceneCache)
+			secretGate.ServeGated(w, r, func(gw http.ResponseWriter, gr *http.Request) {
+				serveSceneV1(gw, gr, activeProvider, manifoldEngine, sceneCache)
+			})
 			return
 
 		case "/api/scene/v1/constellation":
@@ -1655,7 +1711,9 @@ func NewHandler(opts Options) http.Handler {
 			return
 
 		case "/api/scene/v1/reentry-delta", "/api/scene/v1/supervisory":
-			serveSceneReentryDelta(w, r, activeProvider, manifoldEngine, opts.DecapodBinary, sceneCache)
+			secretGate.ServeGated(w, r, func(gw http.ResponseWriter, gr *http.Request) {
+				serveSceneReentryDelta(gw, gr, activeProvider, manifoldEngine, opts.DecapodBinary, sceneCache)
+			})
 			return
 
 		case "/api/scene/v1/return-to-work-briefing":
@@ -1665,7 +1723,9 @@ func NewHandler(opts Options) http.Handler {
 			return
 
 		case "/api/scene/v1/intervention-preview":
-			serveSceneInterventionPreview(w, r, activeProvider, manifoldEngine, opts.DecapodBinary, sceneCache)
+			secretGate.ServeGated(w, r, func(gw http.ResponseWriter, gr *http.Request) {
+				serveSceneInterventionPreview(gw, gr, activeProvider, manifoldEngine, opts.DecapodBinary, sceneCache)
+			})
 			return
 
 		case "/api/codebase/v1/history":
@@ -2217,29 +2277,49 @@ func serveSSE(w http.ResponseWriter, r *http.Request, provider SnapshotProvider,
 	ticker := time.NewTicker(interval)
 	defer ticker.Stop()
 
+	notifier, _ := provider.(WatermarkNotifier)
+	var notifyCh <-chan struct{}
+	if notifier != nil {
+		notifyCh = notifier.WatermarkChanged()
+	}
+
+	checkAndEmit := func() bool {
+		if checkActive != nil && !checkActive() {
+			return false
+		}
+		wm, found := getWM()
+		if !found {
+			writeSnapshotNotification(w, "snapshot_changed", "", snapshotNotification{Watermark: "disconnected"})
+			flusher.Flush()
+			return false
+		}
+		if wm != lastWM {
+			lastWM = wm
+			writeSnapshotNotification(w, "snapshot_changed", cursor(wm), snapshotNotification{
+				Watermark:      wm,
+				ActivityCursor: currentActivityResumeCursor(r.Context(), provider, repoID),
+			})
+			flusher.Flush()
+		}
+		return true
+	}
+
 	for {
 		select {
 		case <-r.Context().Done():
 			return
 		case <-shutdownCh:
 			return
+		case <-notifyCh:
+			if notifier != nil {
+				notifyCh = notifier.WatermarkChanged()
+			}
+			if !checkAndEmit() {
+				return
+			}
 		case <-ticker.C:
-			if checkActive != nil && !checkActive() {
+			if !checkAndEmit() {
 				return
-			}
-			wm, found := getWM()
-			if !found {
-				writeSnapshotNotification(w, "snapshot_changed", "", snapshotNotification{Watermark: "disconnected"})
-				flusher.Flush()
-				return
-			}
-			if wm != lastWM {
-				lastWM = wm
-				writeSnapshotNotification(w, "snapshot_changed", cursor(wm), snapshotNotification{
-					Watermark:      wm,
-					ActivityCursor: currentActivityResumeCursor(r.Context(), provider, repoID),
-				})
-				flusher.Flush()
 			}
 		}
 	}

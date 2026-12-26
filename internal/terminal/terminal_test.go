@@ -224,3 +224,71 @@ func TestTerminalSecurityDenialsAndEscapeSanitizer(t *testing.T) {
 		t.Fatalf("unexpected sanitizer stats: %+v", stats)
 	}
 }
+
+func TestTerminalBoundedExitedRetentionAndActivePreservingReclaim124(t *testing.T) {
+	repoDir := t.TempDir()
+	mgr := NewManager(ManagerOptions{
+		Enabled:           true,
+		RepoResolver:      mapResolver{"demo": repoDir},
+		DefaultShell:      "/bin/sh",
+		MaxSessions:       8,
+		MaxExitedSessions: 3,
+	})
+	defer mgr.Close()
+
+	// Keep one live user session running across burst open/close and explicit reclaim.
+	live, err := mgr.Create(CreateRequest{
+		RepoID:  "demo",
+		Command: "/bin/sh",
+		Args:    []string{"-i"},
+	})
+	if err != nil {
+		t.Fatalf("create live session: %v", err)
+	}
+	sub, _ := live.Subscribe()
+	defer live.Unsubscribe(sub)
+
+	// Open and exit 7 short-lived sessions to verify exited retention stays strictly bounded.
+	for i := 0; i < 7; i++ {
+		s, err := mgr.Create(CreateRequest{
+			RepoID:  "demo",
+			Command: "/bin/sh",
+			Args:    []string{"-c", "printf 'burst_output_%04d\\n' " + strings.Repeat("x", 256)},
+		})
+		if err != nil {
+			t.Fatalf("create burst session %d: %v", i, err)
+		}
+		select {
+		case <-s.closedCh:
+		case <-time.After(4 * time.Second):
+			t.Fatalf("burst session %d did not exit in time", i)
+		}
+	}
+	// Give onEnded pruning a moment to settle.
+	time.Sleep(40 * time.Millisecond)
+
+	snap := mgr.ResourceSnapshot(true)
+	if snap.ActiveSessions != 1 {
+		t.Fatalf("expected 1 active session, got %+v", snap)
+	}
+	if snap.ExitedRetainedSessions > 3 {
+		t.Fatalf("expected exited retained sessions <= 3, got %+v", snap)
+	}
+	if snap.ActiveProcessCount < 1 {
+		t.Fatalf("expected truthful active process count >= 1, got %+v", snap)
+	}
+
+	// Explicit reclaim frees exited sessions & scrollback without touching active user session.
+	removed, _ := mgr.ReclaimExited(0)
+	if removed == 0 {
+		t.Fatalf("expected ReclaimExited(0) to remove retained exited sessions, got removed=0")
+	}
+	after := mgr.ResourceSnapshot(true)
+	if after.ActiveSessions != 1 || after.ExitedRetainedSessions != 0 {
+		t.Fatalf("expected 1 active and 0 exited sessions after reclaim, got %+v", after)
+	}
+	if err := live.WriteInput([]byte("printf '%s_%s\\n' STILL ALIVE_124\n")); err != nil {
+		t.Fatalf("active session must remain writable after reclaim: %v", err)
+	}
+	waitForOutput(t, sub, "STILL_ALIVE_124", 4*time.Second)
+}
