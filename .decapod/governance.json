@@ -145,6 +145,11 @@
       "id": "cp-121-merge-main-ed555af",
       "summary": "Reconciled origin/main (ed555af, PR #166 release-please/cascade) with #121 security isolation branch, refreshed living specs, and rebound all 4 canonical spec reviews",
       "input_digest": "sha256:196f506f2dc40f4a7857e3ce5751a826de7ded8bc6ecd992a9492471cc38ac61"
+    },
+    {
+      "id": "cp-121-post-merge-ed555af",
+      "summary": "Bound post-merge canonical living spec reviews against reconciled origin/main (ed555af) diff fingerprint",
+      "input_digest": "sha256:aa5c3f274f155ddbd3d6f652bc19ea9882f9db48040055c7a6eceaa529416076"
     }
   ],
   "intents": {
@@ -188,33 +193,33 @@
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/ARCHITECTURE.md",
-          "reason": "Reconciled #121/#130 isolation architecture updates with origin/main release-please architecture updates and refreshed attestations",
+          "reason": "Post-merge spec review bound to origin/main (ed555af) diff fingerprint for #121/#130 isolation architecture.",
           "reviewed_code_fingerprint": "89ed53c0683db55952224bd87c1e7c61f4f92949d63ed683fbe800e16c7c1317",
-          "reviewed_diff_fingerprint": "819d312ce1388bcb997256b942e188cd3c0088f62cfc84c5c61ff198621e4caa",
+          "reviewed_diff_fingerprint": "a7efdc8758e289343c43a747f0cd18a5005ff9da4b91aa6de16ef9eb9a07a78b",
           "spec_material_hash": "bfbf7bf40921ba60c7de9703e49b987f611be87c7905864d76ffb8bab6d02914"
         },
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/INTERFACES.md",
-          "reason": "Reconciled #121/#130 HTTP/WS/Swift/JS contract updates with origin/main release workflow interfaces and refreshed attestations",
+          "reason": "Post-merge spec review bound to origin/main (ed555af) diff fingerprint for #121/#130 HTTP/WS/Swift/JS contracts.",
           "reviewed_code_fingerprint": "89ed53c0683db55952224bd87c1e7c61f4f92949d63ed683fbe800e16c7c1317",
-          "reviewed_diff_fingerprint": "819d312ce1388bcb997256b942e188cd3c0088f62cfc84c5c61ff198621e4caa",
+          "reviewed_diff_fingerprint": "a7efdc8758e289343c43a747f0cd18a5005ff9da4b91aa6de16ef9eb9a07a78b",
           "spec_material_hash": "804ab1e79f4f2f42d7967685b963756ff4fa6b0bcb71b80c03f33941a910ca3b"
         },
         {
           "disposition": "unchanged_with_reason",
           "path": ".decapod/managed/specs/OPERATIONS.md",
-          "reason": "Retained origin/main operations prose without #121 operational surface drift; refreshed codebase attestation",
+          "reason": "Post-merge spec review bound to origin/main (ed555af) diff fingerprint; operations prose retained with refreshed attestation.",
           "reviewed_code_fingerprint": "89ed53c0683db55952224bd87c1e7c61f4f92949d63ed683fbe800e16c7c1317",
-          "reviewed_diff_fingerprint": "819d312ce1388bcb997256b942e188cd3c0088f62cfc84c5c61ff198621e4caa",
+          "reviewed_diff_fingerprint": "a7efdc8758e289343c43a747f0cd18a5005ff9da4b91aa6de16ef9eb9a07a78b",
           "spec_material_hash": "b1333a5bba47dced07affbc4f6faff46f672978e71b8dc09308685fe553823ee"
         },
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/SECURITY.md",
-          "reason": "Reconciled #121/#130 security isolation updates with origin/main release supply-chain spec updates and refreshed attestations",
+          "reason": "Post-merge spec review bound to origin/main (ed555af) diff fingerprint for #121/#130 security isolation.",
           "reviewed_code_fingerprint": "89ed53c0683db55952224bd87c1e7c61f4f92949d63ed683fbe800e16c7c1317",
-          "reviewed_diff_fingerprint": "819d312ce1388bcb997256b942e188cd3c0088f62cfc84c5c61ff198621e4caa",
+          "reviewed_diff_fingerprint": "a7efdc8758e289343c43a747f0cd18a5005ff9da4b91aa6de16ef9eb9a07a78b",
           "spec_material_hash": "bff3471f6d7822af6db75cc92bd6ee8a79d3ee8112761b6404289af6cb6716d4"
         }
       ],
@@ -226,7 +231,7 @@
       ],
       "unknowns": [],
       "unresolved_contradictions": [],
-      "updated_at": "1798253973Z"
+      "updated_at": "1798254095Z"
     },
     "trajectory": {
       "active_boundaries": [
