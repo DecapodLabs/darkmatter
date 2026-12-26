@@ -1,5 +1,13 @@
 # Intent
 
+## Multi-Surface Security Isolation Across Browser, Terminal, Local Transport & Governed Execution (#121, #130)
+
+- **Server-side & native-host boundary enforcement without UI-only security (`internal/loopback/request.go`, `internal/workstation/url_policy.go`, `internal/terminal/session.go`, `internal/server/workstation_handlers.go`, `internal/server/remote_view.go`, `internal/server/secret_redactor.go`, `internal/server/cross_harness_handlers.go`, `desktop/macos/DarkmatterApp.swift`, `web/morphogenesis/browser_surface.js`):** Hardens and independently qualifies every isolation boundary requested by `DecapodLabs/darkmatter#121` (including its `#130` cross-harness observation isolation controls):
+  - **Loopback transport, CSRF/Host/Origin/Referer & epoch-bound session custody:** Refuses non-loopback binds (`0.0.0.0`, `[::]`, LAN IPs -> exit `2`), rejects DNS-rebinding `Host` headers, cross-origin `Origin`/`Referer`/`Sec-Fetch-Site`/`Sec-Fetch-Mode: no-cors`, and cross-origin/missing-origin WebSockets, adds epoch-based workstation session rotation/revocation (`POST /api/v1/workstation/session/{rotate,revoke}`, `HttpOnly; SameSite=Strict` epoch cookie, permanent revoked-token tracking, and live WebSocket teardown), and enforces server-side `403` against read-only (`--read-only`) and hosted (`--remote-view-config`) privilege escalation across PTY, workloads, journal, runtime-adapters, and resource enumeration.
+  - **Browser, external content & native WKWebView isolation:** Enforces identical fail-closed URL/scheme/SSRF/redirect/popup/download policies across Go (`POST /api/v1/workstation/browser/evaluate-url`), Swift (`IsolatedBrowserPolicy`, `IsolatedBrowserManager`, `DarkmatterAppDelegate`), and JS (`browser_surface.js`, `terminal_surface.js`), blocking `file:`, `javascript:`, `data:`, `blob:`, `vbscript:`, Darkmatter's loopback port, `127/8`, `::1`, `169.254/16`, RFC 1918 (`10/8`, `172.16/12`, `192.168/16`), CGNAT (`100.64/10`), IPv6 link-local/ULA/IPv4-mapped, `.local`/`.internal`, obfuscated IPv4 literals, non-gesture popups, attachment/binary downloads, and spoofed/null `postMessage` origins.
+  - **Canonical path/symlink containment, `human_shell` separation & Decapod custody:** Enforces `filepath.EvalSymlinks` containment and repo/profile session scoping (`403`), explicitly labels ordinary interactive shells (`surface_class: "human_shell"`, `governed_proof_capable: false`, `authority_class: "local_human_interactive"`) while structurally denying governed proof minting or `managed_agent` escalation (`403`), and gates `managed_agent_execution` on verified non-symlinked `.decapod/data/decapod.db` claimed-task custody and non-protected custody branches.
+  - **Secrets out of logs/errors/telemetry & `#130` cross-harness isolation:** Centralizes secret scrubbing (`RedactSecretText`, `NewRedactingWriter`, expanded `ZeroSecretGate` across workstation telemetry and `#130`), fixes cross-repo/cross-account filtering in `serveCrossHarnessSessions`, enforces `opt_in=false` zero-leak consent withdrawal and metadata-only defaults (`grants_file_access: false`, `grants_transcript_access: false`, `local_zero_unexpected_egress: true`), and emits repeatable live built-binary qualification artifacts (`docs/qualification/security-isolation-121.{md,json}`) while transparently recording interactive macOS GUI `WKWebView` checks as `UNVERIFIED_GUI_ONLY`.
+
 ## Automated Release Cuts, Scheduled Cascade Reconciliation & Verified Release-Only PR Validation
 
 - **Automated `release-please` release cuts & darwin/arm64 packaging (`release-please-config.json`, `.release-please-manifest.json`, `.github/workflows/release.yml`, `scripts/build-release.sh`):** Closes Darkmatter's Tier 3 release loop without manual version editing or duplicate version pins in YAML. Anchors `.release-please-manifest.json` at `5.3.0` (matching latest published `v5.3.0` on `DecapodLabs/darkmatter` and `DecapodLabs/darkmatter-releases`), configures `release-please-config.json` (`release-type: "simple"`, `changelog-path: "CHANGELOG.md"`, `include-v-in-tag: true`, `draft: true`, generic `extra-files` updater targeting `scripts/build-release.sh`), and aligns `scripts/build-release.sh` (`VERSION="${DARKMATTER_VERSION:-5.3.0}" # x-release-please-version`) so both `release-please` and `scripts/cascade-upgrade-deps.py` read and update the same version line safely.
@@ -247,7 +255,7 @@ Transitions `web/darkmatter-ui.test.mjs` to admit the unified `Enable Darkmatter
 
 ## Codebase Contract Snapshot
 
-- Tracked significant codebase files: 428 across `.github/` (4), `README.md/` (1), `cmd/` (6), `desktop/` (1), `go.mod/` (1), `go.sum/` (1), `internal/` (314), `scripts/` (4), `tests/` (2), `web/` (94)
+- Tracked significant codebase files: 434 across `.github/` (4), `README.md/` (1), `cmd/` (7), `desktop/` (1), `go.mod/` (1), `go.sum/` (1), `internal/` (319), `scripts/` (4), `tests/` (2), `web/` (94)
 - Core modules: 0 | Workflows: 4 | Integration targets: 0
 <!-- decapod:codebase-contract:end -->
 
@@ -255,8 +263,8 @@ Transitions `web/darkmatter-ui.test.mjs` to admit the unified `Enable Darkmatter
 
 ## Codebase Attestation
 
-- Repository signal fingerprint: `f471f62963443f083226a7d869419e4cd762f7821aac3821ab955b815df14c1d`
-- Significant implementation surfaces: `.github/` (4 files), `README.md/` (1 files), `cmd/` (6 files), `desktop/` (1 files), `go.mod/` (1 files), `go.sum/` (1 files), `internal/` (314 files), `scripts/` (4 files), `tests/` (2 files), `web/` (94 files)
+- Repository signal fingerprint: `b3db779485ba68aaf1e254c75bd579d6666d10c6089b095ef3455d499d001c9c`
+- Significant implementation surfaces: `.github/` (4 files), `README.md/` (1 files), `cmd/` (7 files), `desktop/` (1 files), `go.mod/` (1 files), `go.sum/` (1 files), `internal/` (319 files), `scripts/` (4 files), `tests/` (2 files), `web/` (94 files)
 - Refreshed from the current codebase by `decapod rpc --op specs.refresh`
 <!-- decapod:codebase-attestation:end -->
 

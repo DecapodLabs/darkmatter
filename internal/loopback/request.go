@@ -27,11 +27,42 @@ func RequestRejection(r *http.Request) string {
 			return "Origin does not match the local listener."
 		}
 	}
+	for _, ref := range r.Header.Values("Referer") {
+		trimmed := strings.TrimSpace(ref)
+		if trimmed == "" {
+			continue
+		}
+		u, err := url.Parse(trimmed)
+		if err != nil || u.Scheme != scheme || u.User != nil || u.Host == "" {
+			return "Referer does not match the local listener."
+		}
+		refHost, refPort, ok := parseHost(u.Host, defaultPort)
+		if !ok || host != refHost || port != refPort {
+			return "Referer does not match the local listener."
+		}
+	}
 	for _, site := range r.Header.Values("Sec-Fetch-Site") {
 		switch site {
 		case "same-origin", "none":
 		default:
 			return "Cross-site Sec-Fetch-Site request rejected."
+		}
+	}
+	return ""
+}
+
+// StrictMutationRejection enforces RequestRejection plus blocks cross-origin
+// no-cors fetch/form CSRF probes on state-changing HTTP verbs (#121).
+func StrictMutationRejection(r *http.Request) string {
+	if reason := RequestRejection(r); reason != "" {
+		return reason
+	}
+	switch r.Method {
+	case http.MethodPost, http.MethodPut, http.MethodDelete, http.MethodPatch:
+		for _, mode := range r.Header.Values("Sec-Fetch-Mode") {
+			if strings.EqualFold(strings.TrimSpace(mode), "no-cors") {
+				return "Cross-origin no-cors state-changing request rejected."
+			}
 		}
 	}
 	return ""

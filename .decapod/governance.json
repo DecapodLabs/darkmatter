@@ -127,6 +127,11 @@
       "id": "cp-dm-guide-briefing-postmerge-spec-reviews",
       "summary": "Bind post-merge canonical living spec reviews against origin/main ed555af",
       "input_digest": "sha256:298bcea6f51979a8e30d20fe2f01c7a843a2bffac83cc6ef7f5b1cca41c63ce7"
+    },
+    {
+      "id": "cp-dm-guide-briefing-merge-0e0bf0a",
+      "summary": "Reconcile origin/main 0e0bf0a (#121) into PR #168",
+      "input_digest": "sha256:c9952edb2d27b3cc14dc1d545bea84d62266aab902e8ac8f6ae81c8b33c2b3e0"
     }
   ],
   "intents": {
