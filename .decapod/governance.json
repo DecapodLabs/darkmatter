@@ -130,6 +130,11 @@
       "id": "cp-merge-9aa158c",
       "summary": "Reconcile origin/main (9aa158c, #171 perf budgets and #172 Work preview) cleanly into Celestial Atelier UI (#159)",
       "input_digest": "sha256:abd293458cc644bee89ab842ec8a2c67a19385fdf359c80b13f005e3a460a32f"
+    },
+    {
+      "id": "cp-post-merge-9aa158c-reviews",
+      "summary": "Refresh living spec attestations and bind canonical spec reviews after reconciling origin/main (9aa158c, #171-#172)",
+      "input_digest": "sha256:c5ebb7da366f633e58f78f920c52c50947c6858fb111d0650aed853cabcc7a96"
     }
   ],
   "intents": {
@@ -173,34 +178,34 @@
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/ARCHITECTURE.md",
-          "reason": "Updated Celestial Atelier tokens, Amnion safe-DOM icon architecture, Go and shared-frontend Build Number pipeline, pure All Workspaces navigation, and browser anti-lockup guards.",
-          "reviewed_code_fingerprint": "07172d24416222db0c628e18c569851ceefcf1e61247d80a3624b5683d269fef",
-          "reviewed_diff_fingerprint": "c18092c85e7267c0b9f1d728d948593722f30ce17a4f65bc4c81668e45767e69",
-          "spec_material_hash": "8b9b34c5c27b121240007a6a80234ca9c4a9a7122ecf75d094528fc003c9989f"
+          "reason": "Rebound post-merge ARCHITECTURE.md review against origin/main (9aa158c, #171-#172), preserving Celestial Atelier tokens, Build Number pipeline, anti-lockup guards, and merged #171-#172 specs.",
+          "reviewed_code_fingerprint": "778a46f17f04b153456d4852f67d08241f54fa73cb872572825ebc8179db3335",
+          "reviewed_diff_fingerprint": "90d781cb9ce4dbc4efbf14b074a8f4c7f48cf83dfada8420c1a2d09fb98c98ad",
+          "spec_material_hash": "0ff120074a67070121a2efe35bc42b6bb28042ce94e3c2303b767dc21661b647"
         },
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/INTERFACES.md",
-          "reason": "Updated dual-theme UI token contract, Amnion and mobile DOM hooks, CLI and /api/v1/health build metadata contract, buildInfo host forwarding, and pure All Workspaces popover contract.",
-          "reviewed_code_fingerprint": "07172d24416222db0c628e18c569851ceefcf1e61247d80a3624b5683d269fef",
-          "reviewed_diff_fingerprint": "c18092c85e7267c0b9f1d728d948593722f30ce17a4f65bc4c81668e45767e69",
-          "spec_material_hash": "335f2fd3d9d737dbc3567fb0256fb218bc8d956fa7b09cbc207999c0d5cfacad"
+          "reason": "Rebound post-merge INTERFACES.md review against origin/main (9aa158c, #171-#172), preserving dual-theme UI tokens, CLI/health build metadata, pure All Workspaces popover, and merged #171-#172 contracts.",
+          "reviewed_code_fingerprint": "778a46f17f04b153456d4852f67d08241f54fa73cb872572825ebc8179db3335",
+          "reviewed_diff_fingerprint": "90d781cb9ce4dbc4efbf14b074a8f4c7f48cf83dfada8420c1a2d09fb98c98ad",
+          "spec_material_hash": "fa63c48f2d1233c0e2a22753c0f117056af174fb24b9167829c6ddb0f010f00a"
         },
         {
           "disposition": "unchanged_with_reason",
           "path": ".decapod/managed/specs/OPERATIONS.md",
-          "reason": "Operational deployment, release-please, and daemonless workstation procedures remain unchanged; only generated codebase attestation refreshed.",
-          "reviewed_code_fingerprint": "07172d24416222db0c628e18c569851ceefcf1e61247d80a3624b5683d269fef",
-          "reviewed_diff_fingerprint": "c18092c85e7267c0b9f1d728d948593722f30ce17a4f65bc4c81668e45767e69",
-          "spec_material_hash": "2dcbb744e1c820cfb2ff73b852f240c057f44d25b139b897be0af93da285f2bf"
+          "reason": "Operational procedures unchanged relative to origin/main (9aa158c); only generated codebase attestation refreshed.",
+          "reviewed_code_fingerprint": "778a46f17f04b153456d4852f67d08241f54fa73cb872572825ebc8179db3335",
+          "reviewed_diff_fingerprint": "90d781cb9ce4dbc4efbf14b074a8f4c7f48cf83dfada8420c1a2d09fb98c98ad",
+          "spec_material_hash": "bd9f701322d55b774586d6eea2017d19704d77c47c1695885182fb9c11cecdc1"
         },
         {
           "disposition": "unchanged_with_reason",
           "path": ".decapod/managed/specs/SECURITY.md",
-          "reason": "All security isolation, zero-secret, loopback, and read-only contracts remain strictly enforced; all 17/17 shared-frontend audit invariants preserved with zero localStorage or unsafe DOM sinks.",
-          "reviewed_code_fingerprint": "07172d24416222db0c628e18c569851ceefcf1e61247d80a3624b5683d269fef",
-          "reviewed_diff_fingerprint": "c18092c85e7267c0b9f1d728d948593722f30ce17a4f65bc4c81668e45767e69",
-          "spec_material_hash": "bbedafee24cf65b074a16944a8232187badcea4ba5d876d1357c3ddaa0e3f637"
+          "reason": "Security isolation, zero-secret, and 17/17 shared-frontend audit invariants unchanged relative to origin/main (9aa158c); only generated codebase attestation refreshed.",
+          "reviewed_code_fingerprint": "778a46f17f04b153456d4852f67d08241f54fa73cb872572825ebc8179db3335",
+          "reviewed_diff_fingerprint": "90d781cb9ce4dbc4efbf14b074a8f4c7f48cf83dfada8420c1a2d09fb98c98ad",
+          "spec_material_hash": "7bf88ec0078a18abf350e34aae6a4dabf56bd1cbfb57c17dd89d23fb1e6ea93c"
         }
       ],
       "state": "APPROVED",
@@ -211,13 +216,13 @@
       ],
       "unknowns": [],
       "unresolved_contradictions": [],
-      "updated_at": "1798259705Z"
+      "updated_at": "1798262713Z"
     },
     "trajectory": {
       "active_boundaries": [
         "Current claimed task and isolated work branch"
       ],
-      "artifact_hash": "sha256:0acd172f7ef7dd1aad7c37cb2c6c0dfe7d56c3cc10b514c68dbb47c92be0bfef",
+      "artifact_hash": "sha256:f0680aa7eee2853d98a1960b437b89f89fb8f247c33f30fe3ee43ff7ce1ae322",
       "checks": [
         {
           "name": "chrome_cdp_visual_1440_768_390_dark_light",
@@ -233,6 +238,14 @@
         },
         {
           "name": "node_darkmatter_ui_459",
+          "status": "passed"
+        },
+        {
+          "name": "node_darkmatter_ui_462",
+          "status": "passed"
+        },
+        {
+          "name": "reconcile_origin_main_9aa158c",
           "status": "passed"
         },
         {
@@ -290,10 +303,17 @@
             "intent_id": "intent:change_01MAQBGE7Y2FWWEE7M3RKAM3SF",
             "kind": "trajectory_step_recorded",
             "sequence": 7
+          },
+          {
+            "detail": "trajectory:branch_01MAQBGENN3ET8QYPDP7GA0GC0",
+            "event_id": "event:8",
+            "intent_id": "intent:change_01MAQBGE7Y2FWWEE7M3RKAM3SF",
+            "kind": "trajectory_step_recorded",
+            "sequence": 8
           }
         ],
         "knowledge_candidates": [],
-        "next_sequence": 7,
+        "next_sequence": 8,
         "schema_version": "1.1.0",
         "trajectories": {
           "branch_01MAQBGENN3ET8QYPDP7GA0GC0": {
@@ -401,6 +421,22 @@
                 ],
                 "sequence": 7,
                 "validation_findings": []
+              },
+              {
+                "action": "trajectory.record",
+                "custody_event_id": "event:8",
+                "observations": [
+                  "Merged origin/main 9aa158c (#171 perf budgets and #172 Work preview) cleanly with zero regressions; 462/462 Node UI and shared-frontend tests passed."
+                ],
+                "proof_refs": [
+                  "reconcile_origin_main_9aa158c",
+                  "node_darkmatter_ui_462"
+                ],
+                "scope": [
+                  "frontend"
+                ],
+                "sequence": 8,
+                "validation_findings": []
               }
             ]
           }
@@ -409,7 +445,8 @@
       "declared_commands": [],
       "destination": "pull request",
       "evidence": [
-        "459/459 Node UI tests passed (0 failed, 17/17 shared frontend audit, 0 localStorage); cmd/darkmatter and internal/server Go tests passed; live Chrome CDP audit confirmed 0px horizontal overflow, 0 HUD collisions, 0 sub-44px mobile controls, 0 console/page errors, pure All Workspaces dropdown (hasEditBtn=false), and live Build & Runtime readout across Dark and Light Settings."
+        "459/459 Node UI tests passed (0 failed, 17/17 shared frontend audit, 0 localStorage); cmd/darkmatter and internal/server Go tests passed; live Chrome CDP audit confirmed 0px horizontal overflow, 0 HUD collisions, 0 sub-44px mobile controls, 0 console/page errors, pure All Workspaces dropdown (hasEditBtn=false), and live Build & Runtime readout across Dark and Light Settings.",
+        "Merged origin/main 9aa158c (#171 perf budgets and #172 Work preview) cleanly with zero regressions; 462/462 Node UI and shared-frontend tests passed."
       ],
       "inspected_files": [
         "cmd/darkmatter/main.go",
