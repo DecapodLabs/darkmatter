@@ -1,5 +1,11 @@
 # Intent
 
+## Unified Modal Command System, Target Hints & Cross-Session Focus Arbitration (#119, #49, #50)
+
+- **One discoverable modal command registry & single global keyboard arbitration authority (`web/morphogenesis/workstation_commands.js`, `web/darkmatter-ui.js`, `web/morphogenesis/renderer.js`):** Unifies Darkmatter's keyboard flight, TUI (`internal/tui/screen.go`, `internal/tui/tui.go`), Quick Jump palette, and workstation shortcuts under a single named command registry (`id`, `title`, `category`, `defaultChord`, `aliases`, `contexts`, `enabled(state) -> { enabled, reason }`, and collision-/prefix-/OS-/flight-validated remappable chords) governed by a WeakMap-deduplicated global keyboard authority (`attachGlobalKeyboardAuthority`, guaranteeing `listener_count === 1` with zero duplicate global `keydown` listeners) while preserving all 17 `SHARED_FRONTEND_ALLOWLIST` files untouched.
+- **Modal palette, Vim navigation, 200-overlap authorized target hints & literal input protection:** Delivers fuzzy/substring command palette (`Cmd/Ctrl+K`, `:`) with rendered disabled reasons and keyboard navigation, `/` search, `f` target hints strictly filtered to authorized visible in-scope targets (deterministic prefix-free codes verified via `verifyPrefixFreeHints`, unambiguous repo/module/ordinal duplicate disambiguation, and dense overlap cluster neighbor lists even at 200 overlapping targets), `j/k/h/l`, `gg`/`G`, `gt`/`gT`, validated URL/resource open (`o` via `classifyBrowserNavigationUrl`), compact active-context key guide (`?`), and `Esc` mode/focus return. Enforces strict literal input protection across QWERTY/AZERTY/Dvorak layouts so backtick (`` ` ``) toggles the terminal ONLY from `NORMAL` app navigation context and never steals literal input from terminals, editors, `<input>`/`<textarea>`/`[contenteditable]`, IME/dead-key/AltGr composition (`isComposing`, `keyCode === 229`, `compositionstart`/`compositionend`), modal dialogs, accessibility controls, 3D `WASD`/`QE` flight, or native OS/browser shortcuts. Uses explicit safe host escape (`Ctrl+Shift+Esc`) to leave terminal or isolated browser focus without injecting keyboard-hijacking listeners into untrusted browser pages.
+- **Fail-closed focus safety across agent sessions (`web/morphogenesis/workstation_commands.js`, `web/morphogenesis/terminal_surface.js`, `docs/qualification/keyboard-119.{md,json}`):** Reconciles unambiguous active writer/recipient identity (`activeRecipientSessionId`, `activeSurface`, `modality`, `overlayStack`, `nativeFocusTarget`, `voicePushToTalk`, `pendingHandoff`) before every terminal or agent input dispatch rather than assuming the visually selected pane owns keyboard events. Switching attention, view, model/session, opening/closing popovers, or activating voice push-to-talk fails closed (holding input with an explicit indicator and handoff confirmation control) whenever focus target and active writer diverge, blocking WebSocket delivery in `terminal_surface.js`. Emits repeatable Node + real Headless Chrome CDP + Go qualification receipts (`docs/qualification/keyboard-119.{md,json}`, `darkmatter.keyboard_command_qualification.v1`) while honestly recording physical macOS VoiceOver/braille and non-US physical hardware AT checks as `UNVERIFIED_MANUAL_AT`.
+
 ## Celestial Atelier Aesthetic Elevation, Dual-Theme Amnion Companion, Mobile HUD Clearance & CLI Poise
 
 - **Unmistakable Celestial Atelier material language with Local == Hosted Webapp parity (`web/morphogenesis/workspace.css`, `web/morphogenesis/superstructure.css`, `web/morphogenesis/workspace_mesh3d.js`, `web/darkmatter-ui.css`, `web/standalone.css`):** Graduates Darkmatter from generic cold navy (`#070b13` / `#0d1526` / `#38bdf8`) into an established, ultra-refined architectural observatory harmonized across local desktop and hosted web surfaces (preserving 17/17 `auditSharedFrontendFile()` conformance and zero `localStorage` in `web/morphogenesis/`):
@@ -286,7 +292,7 @@ Transitions `web/darkmatter-ui.test.mjs` to admit the unified `Enable Darkmatter
 
 ## Codebase Contract Snapshot
 
-- Tracked significant codebase files: 439 across `.github/` (4), `README.md/` (1), `cmd/` (7), `desktop/` (1), `go.mod/` (1), `go.sum/` (1), `internal/` (324), `scripts/` (4), `tests/` (2), `web/` (94)
+- Tracked significant codebase files: 440 across `.github/` (4), `README.md/` (1), `cmd/` (7), `desktop/` (1), `go.mod/` (1), `go.sum/` (1), `internal/` (325), `scripts/` (4), `tests/` (2), `web/` (94)
 - Core modules: 0 | Workflows: 4 | Integration targets: 0
 <!-- decapod:codebase-contract:end -->
 
@@ -294,8 +300,8 @@ Transitions `web/darkmatter-ui.test.mjs` to admit the unified `Enable Darkmatter
 
 ## Codebase Attestation
 
-- Repository signal fingerprint: `e20c1a9ceec75773d6a92f8bcec975301e545ebeb6835e9430167b5782194125`
-- Significant implementation surfaces: `.github/` (4 files), `README.md/` (1 files), `cmd/` (7 files), `desktop/` (1 files), `go.mod/` (1 files), `go.sum/` (1 files), `internal/` (324 files), `scripts/` (4 files), `tests/` (2 files), `web/` (94 files)
+- Repository signal fingerprint: `324d1903bd63fdc61ce2d3df2ea9a9b05df151e9061d7b55597d25488496336b`
+- Significant implementation surfaces: `.github/` (4 files), `README.md/` (1 files), `cmd/` (7 files), `desktop/` (1 files), `go.mod/` (1 files), `go.sum/` (1 files), `internal/` (325 files), `scripts/` (4 files), `tests/` (2 files), `web/` (94 files)
 - Refreshed from the current codebase by `decapod rpc --op specs.refresh`
 <!-- decapod:codebase-attestation:end -->
 

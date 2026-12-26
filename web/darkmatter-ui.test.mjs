@@ -13986,6 +13986,98 @@ test('#120 workspace continuity UI client & controls: privacy modes, revocation/
   assert.equal(client.getState().lastStatus, 'session_revoked');
 });
 
+test('Darkmatter #119: unified modal command system, single global listener, IME/ARIA/guide integration, and cross-session focus arbitration', async () => {
+  const {
+    COMMAND_MODES,
+    createModalCommandSystem,
+    registerDefaultWorkstationCommands,
+    verifyPrefixFreeHints,
+    buildDisambiguatedTargetHints,
+    renderFocusRecipientStatusPill,
+  } = await import('./morphogenesis/workstation_commands.js');
+
+  const doc = createFakeDocument();
+  const root = doc.createElement('div');
+  const handle = mountDarkmatter(root, {
+    doc,
+    win: doc.defaultView,
+    mode: 'local',
+    initialLens: 'work',
+  });
+
+  // 1. Single global keydown listener authority invariant (listener_count === 1)
+  assert.equal(handle.getKeyboardListenerCount(), 1, 'mountDarkmatter must register exactly one global keydown listener');
+
+  // 2. IME composition NEVER triggers Quick Jump or key guide
+  doc.defaultView.dispatch('keydown', { key: 'k', metaKey: true, isComposing: true, target: root, preventDefault() {} });
+  doc.defaultView.dispatch('keydown', { key: '?', keyCode: 229, target: root, preventDefault() {} });
+  assert.equal(handle.getState().cmdkOpen, false);
+  assert.equal(handle.getState().keyGuideOpen, false);
+
+  // 3. Compact Context Key Guide (?) opens role="dialog" and closes cleanly on Escape
+  doc.defaultView.dispatch('keydown', { key: '?', shiftKey: true, target: root, preventDefault() {} });
+  assert.equal(handle.getState().keyGuideOpen, true);
+  assert.ok(root.findAll((n) => n.getAttribute('data-context-key-guide') === 'true').length === 1);
+  doc.defaultView.dispatch('keydown', { key: 'Escape', target: root, preventDefault() {} });
+  assert.equal(handle.getState().keyGuideOpen, false);
+
+  // 4. Quick Jump palette exposes ARIA combobox, aria-activedescendant, and aria-live="polite"
+  doc.defaultView.dispatch('keydown', { key: 'k', metaKey: true, target: root, preventDefault() {} });
+  assert.equal(handle.getState().cmdkOpen, true);
+  const combo = root.findAll((n) => n.getAttribute('role') === 'combobox')[0];
+  assert.ok(combo, 'Quick Jump search input must expose role="combobox"');
+  assert.equal(combo.getAttribute('aria-activedescendant'), 'dm-cmdk-opt-0');
+  assert.ok(root.findAll((n) => n.getAttribute('aria-live') === 'polite').length >= 1);
+  doc.defaultView.dispatch('keydown', { key: 'Escape', target: root, preventDefault() {} });
+  assert.equal(handle.getState().cmdkOpen, false);
+
+  // 5. Vim tab cycling chord (gt / gT) switches lenses cleanly
+  const startLens = handle.getState().lens;
+  doc.defaultView.dispatch('keydown', { key: 'g', target: root, preventDefault() {} });
+  doc.defaultView.dispatch('keydown', { key: 't', target: root, preventDefault() {} });
+  assert.notEqual(handle.getState().lens, startLens);
+  doc.defaultView.dispatch('keydown', { key: 'g', target: root, preventDefault() {} });
+  doc.defaultView.dispatch('keydown', { key: 'T', shiftKey: true, target: root, preventDefault() {} });
+  assert.equal(handle.getState().lens, startLens);
+
+  handle.unmount();
+  assert.equal(handle.getKeyboardListenerCount(), 0, 'unmount must clean up global keyboard authority');
+
+  // 6. Cross-session focus safety + 200-overlap prefix-free authorized-only hints
+  const cmd = createModalCommandSystem({ getContext: () => ({ activeSurface: 'mesh', flightActive: true }) });
+  registerDefaultWorkstationCommands(cmd);
+
+  const hints = buildDisambiguatedTargetHints([
+    ...Array.from({ length: 200 }, (_, i) => ({
+      id: `item-${i}`,
+      name: 'handler.go',
+      repo: `org/repo-${i % 4}`,
+      module: `pkg/mod-${i % 10}`,
+      x: 120,
+      y: 220,
+      authorized: true,
+      visible: true,
+    })),
+    { id: 'hidden-secret', name: 'secret.go', repo: 'private/r', authorized: false, visible: true, x: 120, y: 220 },
+  ]);
+  assert.equal(hints.length, 200);
+  assert.equal(verifyPrefixFreeHints(hints.map((h) => h.hint)).ok, true);
+  assert.equal(new Set(hints.map((h) => h.displayLabel)).size, 200);
+
+  cmd.setFocusRecipient({ sessionId: 'agent-term-1', kind: 'terminal', surface: 'terminal' });
+  cmd.switchAttention({ visualSessionId: 'agent-term-2', surface: 'terminal', reason: 'switch_pane' });
+  assert.equal(cmd.authorizeSessionInput({ targetSessionId: 'agent-term-1', payload: 'x' }).allowed, false);
+  assert.equal(cmd.authorizeSessionInput({ targetSessionId: 'agent-term-2', payload: 'x' }).allowed, false);
+
+  const statusHost = doc.createElement('div');
+  const pill = renderFocusRecipientStatusPill(statusHost, cmd, { doc });
+  assert.equal(pill.getAttribute('data-focus-diverged'), 'true');
+  assert.equal(cmd.confirmFocusHandoff('agent-term-2', { kind: 'terminal', surface: 'terminal' }).ok, true);
+  assert.equal(cmd.authorizeSessionInput({ targetSessionId: 'agent-term-2', payload: 'x' }).allowed, true);
+  assert.equal(cmd.authorizeSessionInput({ targetSessionId: 'agent-term-1', payload: 'x' }).allowed, false);
+  assert.equal(cmd.getState().mode, COMMAND_MODES.TERMINAL);
+});
+
 function dependencyScene165(repo = 'r', ids = ['A', 'B', 'canary', 'rollout', 'X', 'Y'], links = [
   ['canary', 'A'], ['canary', 'B'], ['rollout', 'canary'], ['X', 'Y'], ['Y', 'X'],
 ]) {

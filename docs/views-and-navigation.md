@@ -58,19 +58,23 @@ Darkmatter extends the spatial observatory into a daily-driver engineering works
 
 | Action | Control |
 |---|---|
-| Open Command Palette (fuzzy search + enabled/disabled reasons) | `:` or `Cmd + Shift + P` |
-| Toggle active repository's real PTY terminal | `` ` `` (backtick, in app navigation context) |
+| Open Command Palette (fuzzy search + enabled/disabled reasons) | `Cmd/Ctrl + K`, `:`, or `Cmd + Shift + P` |
+| Open compact active-context key guide | `?` |
+| Toggle active repository's real PTY terminal | `` ` `` (backtick, in `NORMAL` app navigation context only) |
 | Exit Terminal or Isolated Browser focus back to workspace navigation | `Ctrl + Shift + Esc` |
 | Toggle Native Isolated Browser surface | `Cmd + Shift + B` |
-| Show keyboard target hints (with duplicate repo/module disambiguation) | `f` (in repository views) |
-| Vim-style target navigation & tab cycling | `j` / `k`, `gg` / `G`, `gt` / `gT` |
+| Show authorized visible target hints (prefix-free, 200-overlap repo/module disambiguation) | `f` (in repository views) |
+| Vim-style target/pane navigation & tab cycling | `j` / `k` / `h` / `l`, `gg` / `G`, `gt` / `gT` |
+| Open validated URL or workspace resource | `o` |
 | Split active workspace horizontally / toggle focus mode | `Cmd + \` / `z` |
 | Open new workspace tab | `Cmd + Shift + T` |
-| Filter cross-harness sessions & spans (`Work -> Execution`) | `/` |
+| Search workspace / filter cross-harness sessions & spans | `/` |
 | Copy redacted cross-harness session reference (`dm-ref:v1:...`) | `c` |
-| Return from cross-harness execution to prior task/evidence selection | `Esc` |
+| Exit overlay/hints/guide and restore exact prior focus | `Esc` |
 
-- **Strict input arbitration:** Backtick and single-key navigation commands only fire in app navigation (`NORMAL`) context. They never steal literal characters from your shell, text inputs, IME composition, or isolated browser pages.
+- **Strict input arbitration & single global listener authority:** One global keyboard authority (`listener_count === 1`) arbitrates shortcuts across QWERTY, AZERTY, and Dvorak layouts. Backtick and single-key navigation commands only fire in `NORMAL` app navigation context and never steal literal characters from terminals, editors, `<input>`/`<textarea>`/`[contenteditable]`, IME/dead-key/AltGr composition, accessibility controls, 3D `WASD`/`QE` flight, native OS/browser shortcuts, or isolated browser pages (with zero keyboard-hijacking script injection into untrusted pages).
+- **Focus safety across agent sessions:** Darkmatter reconciles the unambiguous active writer (`activeRecipientSessionId`, `activeSurface`, `modality`, `overlayStack`, `nativeFocusTarget`, and voice push-to-talk) before every terminal/agent input dispatch. Switching visual attention, views, models/sessions, opening popovers, or engaging voice push-to-talk never silently redirects keystrokes to a different terminal or agent session — divergent input is held fail-closed with an explicit handoff confirmation indicator until confirmed.
+- **Repeatable `#119` keyboard qualification:** Run `node tests/engineering/keyboard-119-qualify.mjs` and `GOMAXPROCS=2 CGO_ENABLED=0 go test -v -count=1 ./internal/workstation -run TestKeyboardCommandQualification119` to reproduce `docs/qualification/keyboard-119.{md,json}` (`darkmatter.keyboard_command_qualification.v1`).
 - **Real repo-scoped PTY:** Backtick launches a persistent shell bound to the active repository's canonical root (`--read-only`, `--fixture`, `--snapshot`, and remote views fail closed). Ordinary local shells are explicitly labeled `Local Human Shell · No Governed Proof` and never mint Decapod verification proof.
 - **Opt-in Cross-Harness Execution (`Work -> Execution`):** Reconciles supported local host observations (`Pincher` opt-in read-only files + `Amnion` read-only SQLite projections + Decapod verification boundaries) with zero always-on collector. Unknown duration, token, and cost metrics always display as `unknown` (never `$0` or `0`), raw conversations and hidden reasoning are omitted, and observed activity never counts as verified completion.
 - **Native isolated browser:** In the packaged macOS `Darkmatter.app`, external web pages run in separate `WKWebView` instances with non-persistent storage, zero Darkmatter IPC handlers, strict denial of Darkmatter's loopback origin and `file:`/`javascript:`/metadata URLs, and automatic system-browser handoff for OAuth and checkout pages.

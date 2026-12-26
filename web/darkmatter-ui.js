@@ -1,4 +1,11 @@
 import {
+  COMMAND_MODES,
+  createModalCommandSystem,
+  attachGlobalKeyboardAuthority,
+  classifyKeyboardEvent,
+  renderContextKeyGuideOverlay,
+} from './morphogenesis/workstation_commands.js';
+import {
   EXPERIENTIAL_MOTION_SCHEMA,
   SPRING_PRESETS,
   prefersReducedMotion,
@@ -5600,6 +5607,7 @@ export function mountDarkmatter(container, options = {}) {
     automationPreviewResult: null,
     inspector: null,
     cmdkOpen: false,
+    keyGuideOpen: false,
     cmdkQuery: '',
 
     amnionAvailable: !remoteViewConfig && Boolean(options.amnion && typeof options.amnion.mountPanel === 'function'),
@@ -7478,8 +7486,82 @@ export function mountDarkmatter(container, options = {}) {
     (replacement || headerRegion.querySelector('[data-action="quick-jump"]'))?.focus({ preventScroll: true });
   }
 
+  const modalCommands = createModalCommandSystem({
+    getContext: () => ({
+      activeSurface: state.lens || 'manifold',
+      lens: state.lens,
+      zoomLevel: state.zoomLevel,
+      reducedMotion: state.reducedMotion,
+      cmdkOpen: state.cmdkOpen,
+      readOnly: state.mode !== 'local',
+    }),
+    onFocusRestore: (target) => {
+      if (target && typeof target.focus === 'function') {
+        try { target.focus({ preventScroll: true }); } catch {}
+      }
+    },
+  });
+  modalCommands.registerCommand({
+    id: 'palette.open',
+    title: 'Open Quick Jump Palette',
+    category: 'Navigation',
+    defaultChord: 'Mod+k',
+    aliases: [':'],
+    allowInInput: true,
+    run: () => {
+      if (state.cmdkOpen) closeQuickJump();
+      else openQuickJump();
+    },
+  });
+  modalCommands.registerCommand({
+    id: 'search.open',
+    title: 'Search Workspace',
+    category: 'Navigation',
+    defaultChord: '/',
+    run: () => openQuickJump(),
+  });
+  modalCommands.registerCommand({
+    id: 'guide.toggle',
+    title: 'Toggle Context Key Guide',
+    category: 'Help',
+    defaultChord: '?',
+    run: () => {
+      state.keyGuideOpen = !state.keyGuideOpen;
+      if (state.keyGuideOpen) {
+        modalCommands.setMode(COMMAND_MODES.GUIDE, { focusTarget: doc.activeElement || null });
+      } else {
+        modalCommands.exitToNormal({ restoreFocus: true });
+      }
+      render();
+    },
+  });
+  modalCommands.registerCommand({
+    id: 'tab.next',
+    title: 'Next Lens',
+    category: 'Navigation',
+    defaultChord: 'gt',
+    run: () => {
+      const idx = Math.max(0, LENSES.findIndex((l) => l.id === state.lens));
+      if (state.zoomLevel === 0) state.zoomLevel = 1;
+      setLens(LENSES[(idx + 1) % LENSES.length].id);
+    },
+  });
+  modalCommands.registerCommand({
+    id: 'tab.prev',
+    title: 'Previous Lens',
+    category: 'Navigation',
+    defaultChord: 'gT',
+    run: () => {
+      const idx = Math.max(0, LENSES.findIndex((l) => l.id === state.lens));
+      if (state.zoomLevel === 0) state.zoomLevel = 1;
+      setLens(LENSES[(idx - 1 + LENSES.length) % LENSES.length].id);
+    },
+  });
+
   function onKeyDown(e) {
     if (state.unmounted || e.defaultPrevented) return;
+    const classified = classifyKeyboardEvent(e);
+    if (classified.isComposingLike || classified.isAltGraph) return;
     const quickJumpKey = (e.metaKey || e.ctrlKey) && String(e.key || '').toLowerCase() === 'k';
     const slashQuickJump = !e.metaKey && !e.ctrlKey && !e.altKey && e.key === '/' && !isEditableTarget(e.target) && !state.cmdkOpen;
     if (state.mode !== 'local' && (state.cmdkOpen || quickJumpKey || slashQuickJump) && e.target?.nodeType === 1 && !root.contains(e.target)) return;
@@ -7500,7 +7582,12 @@ export function mountDarkmatter(container, options = {}) {
       return;
     }
     if (e.key === 'Escape') {
-      if (state.cloudModalOpen) {
+      if (state.keyGuideOpen) {
+        e.preventDefault();
+        state.keyGuideOpen = false;
+        modalCommands.exitToNormal({ restoreFocus: true });
+        render();
+      } else if (state.cloudModalOpen) {
         e.preventDefault();
         closeCloudProModal();
       } else if (state.cmdkOpen) {
@@ -7545,6 +7632,10 @@ export function mountDarkmatter(container, options = {}) {
       return;
     }
     if (!e.metaKey && !e.ctrlKey && !e.altKey && !isEditableTarget(e.target) && !state.cmdkOpen) {
+      if (e.key === '?' || e.key === ':') {
+        const res = modalCommands.handleKeyDown(e, { activeElement: doc.activeElement || e.target });
+        if (res?.handled) return;
+      }
       const keyLow = String(e.key || '').toLowerCase();
       if (state.lens === 'manifold') {
         if (keyLow === 'i' && state.manifoldSelectedComponent) {
@@ -7581,12 +7672,28 @@ export function mountDarkmatter(container, options = {}) {
         const nextIdx = e.key === '[' ? (idx - 1 + LENSES.length) % LENSES.length : (idx + 1) % LENSES.length;
         if (state.zoomLevel === 0) state.zoomLevel = 1;
         setLens(LENSES[nextIdx].id);
+      } else if (keyLow === 'g' || modalCommands.getState().sequenceBuffer) {
+        const res = modalCommands.handleKeyDown(e, { activeElement: doc.activeElement || e.target });
+        if (res?.handled) return;
       }
     }
   }
 
+  let globalKeyboardAuthority = null;
   if (win && typeof win.addEventListener === 'function') {
-    win.addEventListener('keydown', onKeyDown);
+    globalKeyboardAuthority = attachGlobalKeyboardAuthority({
+      target: win,
+      commandSystem: {
+        handleKeyDown: (ev) => {
+          onKeyDown(ev);
+          return { handled: true };
+        },
+        setImeComposing: (active) => modalCommands.setImeComposing(active),
+        syncNativeFocus: (el) => modalCommands.syncNativeFocus(el),
+        _setAttachedGlobalListenerCount: (count) => modalCommands._setAttachedGlobalListenerCount(count),
+      },
+      getActiveElement: (ev) => doc.activeElement || ev?.target || null,
+    });
   }
 
   function matchesSearch(...fields) {
@@ -20632,6 +20739,9 @@ export function mountDarkmatter(container, options = {}) {
     input.placeholder = 'Jump to a lens, repository, capsule, obligation, agent, or filter…';
     input.value = state.cmdkQuery;
     input.setAttribute('aria-label', 'Search for a record, filter, or view');
+    input.setAttribute('role', 'combobox');
+    input.setAttribute('aria-expanded', 'true');
+    input.setAttribute('aria-controls', 'dm-cmdk-results-listbox');
     input.setAttribute('data-quick-jump-focus', 'query');
     toolbar.appendChild(input);
     const close = createEl(doc, 'button', 'dm-btn dm-cmdk-close', '×');
@@ -20642,7 +20752,13 @@ export function mountDarkmatter(container, options = {}) {
     toolbar.appendChild(close);
     modal.appendChild(toolbar);
 
+    const liveRegion = createEl(doc, 'div', 'dm-sr-only');
+    liveRegion.setAttribute('role', 'status');
+    liveRegion.setAttribute('aria-live', 'polite');
+    modal.appendChild(liveRegion);
+
     const resultsNode = createEl(doc, 'div', 'dm-cmdk-results');
+    resultsNode.id = 'dm-cmdk-results-listbox';
     resultsNode.setAttribute('role', 'listbox');
     resultsNode.setAttribute('aria-label', 'Navigation results');
     modal.appendChild(resultsNode);
@@ -20758,10 +20874,12 @@ export function mountDarkmatter(container, options = {}) {
       }
 
       const hits = filterNavigationPaletteEntries(entries, state.cmdkQuery);
-      for (const hit of hits) {
+      hits.forEach((hit, idx) => {
         const btn = createEl(doc, 'button', 'dm-cmdk-item');
         btn.type = 'button';
+        btn.id = `dm-cmdk-opt-${idx}`;
         btn.setAttribute('role', 'option');
+        btn.setAttribute('aria-selected', idx === 0 ? 'true' : 'false');
         btn.setAttribute('data-quick-jump-focus', hit.key);
         btn.setAttribute('data-navigation-only', 'true');
         if (hit.scope) btn.setAttribute('data-evidence-scope', hit.scope);
@@ -20769,8 +20887,13 @@ export function mountDarkmatter(container, options = {}) {
         btn.appendChild(createEl(doc, 'span', 'dm-badge', hit.scope ? PROOF_SCOPE_LABELS[hit.scope] : hit.badge || hit.kind));
         btn.addEventListener('click', hit.action);
         resultsNode.appendChild(btn);
-      }
-      if (hits.length === 0) {
+      });
+      if (hits.length > 0) {
+        input.setAttribute('aria-activedescendant', 'dm-cmdk-opt-0');
+        liveRegion.textContent = `${hits.length} matching records`;
+      } else {
+        if (typeof input.removeAttribute === 'function') input.removeAttribute('aria-activedescendant');
+        liveRegion.textContent = 'No matching records';
         resultsNode.appendChild(createEl(doc, 'div', 'dm-agent-task', 'No matching records.'));
       }
     }
@@ -21356,7 +21479,26 @@ export function mountDarkmatter(container, options = {}) {
 
     const modal = renderCmdKModal();
     const proModal = renderCloudProModal();
-    const activeModal = modal || proModal;
+    let keyGuideEl = null;
+    if (state.keyGuideOpen) {
+      const host = createEl(doc, 'div', 'dm-modal-backdrop');
+      host.addEventListener('click', (e) => {
+        if (e.target === host) {
+          state.keyGuideOpen = false;
+          modalCommands.exitToNormal({ restoreFocus: true });
+          render();
+        }
+      });
+      renderContextKeyGuideOverlay(host, modalCommands, {
+        doc,
+        onClose: () => {
+          state.keyGuideOpen = false;
+          render();
+        },
+      });
+      keyGuideEl = host;
+    }
+    const activeModal = modal || proModal || keyGuideEl;
     headerRegion.inert = Boolean(activeModal);
     (workspaceShell || workspaceRef).inert = Boolean(activeModal);
     if (modal) {
@@ -21378,6 +21520,12 @@ export function mountDarkmatter(container, options = {}) {
       if (briefingDrawer) briefingDrawer.inert = true;
       if (inspector) inspector.inert = true;
       overlayRegion.appendChild(proModal);
+    }
+    if (keyGuideEl) {
+      if (agentsDrawer) agentsDrawer.inert = true;
+      if (briefingDrawer) briefingDrawer.inert = true;
+      if (inspector) inspector.inert = true;
+      overlayRegion.appendChild(keyGuideEl);
     }
     restoreWorkspaceContinuity(continuity);
 
@@ -21540,6 +21688,8 @@ export function mountDarkmatter(container, options = {}) {
     setReducedMotion,
     openQuickJump,
     closeQuickJump,
+    getCommandSystem: () => modalCommands,
+    getKeyboardListenerCount: () => (globalKeyboardAuthority ? globalKeyboardAuthority.getListenerCount() : 0),
     openInspector,
     toggleAmnion,
     toggleBriefing,
@@ -21553,6 +21703,7 @@ export function mountDarkmatter(container, options = {}) {
         density: state.density,
         reducedMotion: state.reducedMotion,
         cmdkOpen: state.cmdkOpen,
+        keyGuideOpen: state.keyGuideOpen,
         briefingOpen: state.briefingOpen,
         selectedRepoId: state.selectedRepoId,
         amnionAvailable: state.amnionAvailable,
@@ -21663,8 +21814,9 @@ export function mountDarkmatter(container, options = {}) {
       if (doc && typeof doc.removeEventListener === 'function') {
         doc.removeEventListener('visibilitychange', onDocumentVisibilityChange);
       }
-      if (win && typeof win.removeEventListener === 'function') {
-        win.removeEventListener('keydown', onKeyDown);
+      if (globalKeyboardAuthority) {
+        globalKeyboardAuthority.dispose();
+        globalKeyboardAuthority = null;
       }
       clearNode(container);
     },

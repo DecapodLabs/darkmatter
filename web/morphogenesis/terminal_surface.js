@@ -219,6 +219,7 @@ export function createTerminalSurfaceController({
   loadXterm = null,
   onOpenHyperlink = null,
   onStateChange = null,
+  focusArbitrator = null,
 } = {}) {
   let workstationToken = '';
   let capabilities = null;
@@ -231,6 +232,8 @@ export function createTerminalSurfaceController({
   let pasteListener = null;
   let destroyed = false;
   let pendingPaste = null;
+  let boundFocusArbitrator = focusArbitrator;
+  let lastFocusBlockReason = '';
   const clientSecurity = {
     osc52Blocked: 0,
     osc8Blocked: 0,
@@ -242,7 +245,33 @@ export function createTerminalSurfaceController({
     pastesCanceled: 0,
     hyperlinksActivated: 0,
     hyperlinksBlocked: 0,
+    focusMismatchBlocked: 0,
   };
+
+  function authorizeWriterInput(inputKind, payload) {
+    if (!boundFocusArbitrator || typeof boundFocusArbitrator.authorizeSessionInput !== 'function') {
+      return { allowed: true, reason: 'no_arbitrator_bound' };
+    }
+    const targetSessionId = activeSession?.session_id || '';
+    const activeEl = mountedContainer?.ownerDocument?.activeElement || null;
+    const verdict = boundFocusArbitrator.authorizeSessionInput({
+      targetSessionId,
+      inputKind,
+      payload,
+      activeElement: activeEl,
+    });
+    if (!verdict || verdict.allowed !== true) {
+      clientSecurity.focusMismatchBlocked += 1;
+      lastFocusBlockReason = String(verdict?.reason || 'focus_mismatch');
+      emit('input_held_focus_mismatch');
+      return verdict || { allowed: false, reason: 'focus_mismatch' };
+    }
+    return verdict;
+  }
+
+  function setFocusArbitrator(nextArbitrator) {
+    boundFocusArbitrator = nextArbitrator || null;
+  }
 
   function emit(reason) {
     if (typeof onStateChange === 'function') {
@@ -371,6 +400,8 @@ export function createTerminalSurfaceController({
   function sendPasteToSocket(sanitizedText, bracketed) {
     if (!sanitizedText) return false;
     if (!activeWS || activeWS.readyState !== 1) return false;
+    const auth = authorizeWriterInput('terminal_paste', sanitizedText);
+    if (!auth.allowed) return false;
     activeWS.send(JSON.stringify({
       type: 'paste',
       data: sanitizedText,
@@ -577,6 +608,8 @@ export function createTerminalSurfaceController({
       try { fit.fit(); } catch {}
       term.onData((data) => {
         if (activeWS && activeWS.readyState === 1) {
+          const auth = authorizeWriterInput('terminal_key', data);
+          if (!auth.allowed) return;
           activeWS.send(JSON.stringify({ type: 'input', data }));
         }
       });
@@ -725,7 +758,7 @@ export function createTerminalSurfaceController({
       session: activeSession,
       connected: Boolean(activeWS && activeWS.readyState === 1),
       clientOscBlocked,
-      clientSecurity: Object.freeze({ ...clientSecurity }),
+      clientSecurity: Object.freeze({ ...clientSecurity, lastFocusBlockReason }),
       pendingPaste: getSafePendingPaste(),
       mounted: Boolean(mountedContainer && activeTerm),
     };
@@ -743,6 +776,7 @@ export function createTerminalSurfaceController({
     confirmPendingPaste,
     cancelPendingPaste,
     activateHyperlink,
+    setFocusArbitrator,
     detachUI,
     destroy,
     getState,

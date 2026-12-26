@@ -1,5 +1,19 @@
 # Interfaces
 
+## Unified Modal Command System, Focus Arbitration & Keyboard Qualification Contracts (#119)
+
+- **Modal Command & Focus Arbitration Module (`web/morphogenesis/workstation_commands.js`):**
+  - Schemas & constants: `COMMAND_SYSTEM_SCHEMA` (`darkmatter.modal_commands.v1`), `KEYBOARD_QUALIFICATION_SCHEMA` (`darkmatter.keyboard_command_qualification.v1`), `COMMAND_MODES` (`normal | palette | search | hints | guide | terminal | browser | input | voice_ptt`), `OS_RESERVED_CHORDS`, `FLIGHT_RESERVED_KEYS`, `FLIGHT_RESERVED_CODES`.
+  - Registry, layout, hint & arbitration APIs: `createModalCommandSystem`, `registerDefaultWorkstationCommands`, `attachGlobalKeyboardAuthority`, `generateTargetHintLabels`, `verifyPrefixFreeHints`, `buildDisambiguatedTargetHints`, `normalizeKeyChord`, `eventToKeyChord`, `classifyKeyboardEvent`, `isEditableElement`, `isAccessibilityInteractiveElement`, `isTerminalOrEditorElement`, `extractElementFocusTarget`.
+  - Cross-session focus arbitration methods on `createModalCommandSystem`: `setFocusRecipient`, `switchAttention`, `confirmFocusHandoff`, `cancelFocusHandoff`, `pushOverlay`, `popOverlay`, `startVoicePushToTalk`, `stopVoicePushToTalk`, `syncNativeFocus`, `authorizeSessionInput`, `getFocusState`, `getOverlapCluster`, `validateBinding`, `exportBindings`, `importBindings`.
+  - Accessible DOM renderers (`createElement` + `textContent` only): `renderCommandPaletteOverlay`, `renderContextKeyGuideOverlay`, `renderTargetHintsOverlay`, `renderFocusRecipientStatusPill`.
+- **Terminal Focus Guard & Darkmatter UI Handle (`web/morphogenesis/terminal_surface.js`, `web/darkmatter-ui.js`):**
+  - `createTerminalSurfaceController({ focusArbitrator })` and `setFocusArbitrator(arb)` gate `term.onData` and `sendPasteToSocket` via `authorizeSessionInput`, reporting `clientSecurity.focusMismatchBlocked` and `clientSecurity.lastFocusBlockReason`.
+  - `mountDarkmatter` exposes `getCommandSystem()` and `getKeyboardListenerCount()` (`=== 1` while mounted, `0` after `unmount()`), adds `?` context key guide (`state.keyGuideOpen`), and exposes `role="combobox"`, `aria-activedescendant`, and `aria-live="polite"` on Quick Jump.
+- **Repeatable Qualification Harness & Artifacts (`tests/engineering/keyboard-119-qualify.mjs`, `internal/workstation/keyboard_119_test.go`, `docs/qualification/keyboard-119.{md,json}`):**
+  - `node tests/engineering/keyboard-119-qualify.mjs` executes Node conformance tests plus zero-dependency Headless Chrome CDP keyboard/IME/ARIA/touch/focus-safety probes, emitting `darkmatter.keyboard_command_qualification.v1` receipts with explicit `UNVERIFIED_MANUAL_AT` residuals.
+  - `TestKeyboardCommandQualification119ArtifactsAndInvariants` (`internal/workstation/keyboard_119_test.go`) validates qualification schema/hygiene, embedded `workstation_commands.js` XSS safety, `IsolatedBrowserManager` zero-JS-injection invariance, and `internal/tui` Vim movement parity (`j/k/h/l`, `g/G`).
+
 ## Celestial Atelier UI Tokens, Amnion Companion DOM & Mobile/CLI Contracts
 
 - **Shared-Frontend Visual & Contrast Contracts (`web/morphogenesis/workspace.css`, `web/morphogenesis/superstructure.css`, `web/darkmatter-ui.css`, `web/standalone.css`, `web/darkmatter-ui.test.mjs`):**
@@ -468,8 +482,8 @@ Inspection frames in `web/morphogenesis/workspace_substrate.js` belong to a repo
 
 ## Codebase Attestation
 
-- Repository signal fingerprint: `e20c1a9ceec75773d6a92f8bcec975301e545ebeb6835e9430167b5782194125`
-- Significant implementation surfaces: `.github/` (4 files), `README.md/` (1 files), `cmd/` (7 files), `desktop/` (1 files), `go.mod/` (1 files), `go.sum/` (1 files), `internal/` (324 files), `scripts/` (4 files), `tests/` (2 files), `web/` (94 files)
+- Repository signal fingerprint: `324d1903bd63fdc61ce2d3df2ea9a9b05df151e9061d7b55597d25488496336b`
+- Significant implementation surfaces: `.github/` (4 files), `README.md/` (1 files), `cmd/` (7 files), `desktop/` (1 files), `go.mod/` (1 files), `go.sum/` (1 files), `internal/` (325 files), `scripts/` (4 files), `tests/` (2 files), `web/` (94 files)
 - Refreshed from the current codebase by `decapod rpc --op specs.refresh`
 <!-- decapod:codebase-attestation:end -->
 

@@ -166,6 +166,11 @@
         ".decapod/config.toml",
         "scripts/test_release_workflow.py"
       ]
+    },
+    {
+      "id": "cp-fix-release-pr-gate-7",
+      "summary": "merge: reconcile origin/main (89edaf6a2eca) managed spec projections and governance journal",
+      "input_digest": "sha256:1ccf7cd0a62b9ffd265dc3575ba37e596bdbcfd7630d29fa704287a966365fe1"
     }
   ],
   "intents": {
