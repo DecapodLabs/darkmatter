@@ -12,6 +12,7 @@ import (
 	"net/http"
 	"net/url"
 	"os"
+	"path/filepath"
 	"regexp"
 	"strconv"
 	"strings"
@@ -41,6 +42,8 @@ const (
 
 	maxSnapshotFileBytes            = 16 * 1024 * 1024
 	maxConcurrentRepoSummaries      = 4
+	maxQuickSummaryCacheEntries     = 4096
+	quickSummaryCacheTTL            = 15 * time.Second
 	maxAssemblyRepositories         = 16
 	defaultMaxConcurrentSnapshots   = 16
 	defaultSnapshotBackpressureWait = 250 * time.Millisecond
@@ -160,6 +163,45 @@ type MultiSQLiteProvider struct {
 
 	initSummarySlots sync.Once
 	summarySlots     chan struct{}
+
+	summaryCacheMu sync.RWMutex
+	summaryCache   map[string]cachedQuickSummary
+}
+
+type cachedQuickSummary struct {
+	watermark string
+	id        string
+	label     string
+	expiresAt time.Time
+	summary   snapshot.RepositorySummary
+}
+
+func (p *MultiSQLiteProvider) FlushQuickSummaryCache() int {
+	if p == nil {
+		return 0
+	}
+	p.summaryCacheMu.Lock()
+	n := len(p.summaryCache)
+	p.summaryCache = nil
+	p.summaryCacheMu.Unlock()
+	return n
+}
+
+func (p *MultiSQLiteProvider) quickSummaryWatermark(ctx context.Context, repo sqliteadapter.DiscoveredRepo) string {
+	wm := repo.Reader.Watermark(ctx)
+	if wm == "" || wm == "disconnected" {
+		return "disconnected"
+	}
+	govMtime := int64(0)
+	govSize := int64(0)
+	if gi, err := os.Stat(filepath.Join(repo.RepoRoot, ".decapod", "governance.json")); err == nil && gi.Mode().IsRegular() {
+		govMtime = gi.ModTime().UnixNano()
+		govSize = gi.Size()
+	}
+	p.mutationMu.RLock()
+	gen := p.mutationEpochs[repo.ID]
+	p.mutationMu.RUnlock()
+	return wm + ":gov:" + strconv.FormatInt(govMtime, 10) + ":" + strconv.FormatInt(govSize, 10) + ":m" + strconv.FormatInt(gen, 10)
 }
 
 func (p *MultiSQLiteProvider) WatermarkChanged() <-chan struct{} {
@@ -345,8 +387,21 @@ func (p *MultiSQLiteProvider) ListRepositoriesWithDiscovery(ctx context.Context)
 	p.initSummarySlots.Do(func() {
 		p.summarySlots = make(chan struct{}, maxConcurrentRepoSummaries)
 	})
+	now := time.Now().UTC()
 	var reads sync.WaitGroup
 	for i, repo := range repos {
+		// Fast path: watermark-verified non-authoritative summary cache avoids
+		// re-opening 550-4,000 SQLite databases on warm estate navigation (#118).
+		wm := p.quickSummaryWatermark(ctx, repo)
+		if wm != "disconnected" {
+			p.summaryCacheMu.RLock()
+			ent, ok := p.summaryCache[repo.RepoRoot]
+			p.summaryCacheMu.RUnlock()
+			if ok && ent.watermark == wm && ent.id == repo.ID && ent.label == repo.Name && now.Before(ent.expiresAt) {
+				out[i] = ent.summary
+				continue
+			}
+		}
 		select {
 		case p.summarySlots <- struct{}{}:
 		case <-ctx.Done():
@@ -355,7 +410,32 @@ func (p *MultiSQLiteProvider) ListRepositoriesWithDiscovery(ctx context.Context)
 		}
 		reads.Go(func() {
 			defer func() { <-p.summarySlots }()
-			out[i] = repo.Reader.ReadQuickSummary(ctx, repo.ID, repo.Name)
+			sum := repo.Reader.ReadQuickSummary(ctx, repo.ID, repo.Name)
+			out[i] = sum
+			if wm != "disconnected" && sum.Freshness == "live" {
+				p.summaryCacheMu.Lock()
+				if p.summaryCache == nil {
+					p.summaryCache = make(map[string]cachedQuickSummary, min(len(repos), maxQuickSummaryCacheEntries))
+				}
+				if len(p.summaryCache) >= maxQuickSummaryCacheEntries {
+					for k, v := range p.summaryCache {
+						if !now.Before(v.expiresAt) {
+							delete(p.summaryCache, k)
+						}
+					}
+					if len(p.summaryCache) >= maxQuickSummaryCacheEntries {
+						p.summaryCache = make(map[string]cachedQuickSummary, min(len(repos), maxQuickSummaryCacheEntries))
+					}
+				}
+				p.summaryCache[repo.RepoRoot] = cachedQuickSummary{
+					watermark: wm,
+					id:        repo.ID,
+					label:     repo.Name,
+					expiresAt: now.Add(quickSummaryCacheTTL),
+					summary:   sum,
+				}
+				p.summaryCacheMu.Unlock()
+			}
 		})
 	}
 	reads.Wait()
@@ -583,6 +663,8 @@ type Options struct {
 	WorkstationJournal          *workstation.JournalStore
 	WorkloadReconciler          *workstation.WorkloadReconciler
 	FrictionLog                 *workstation.FrictionLog
+	PerformanceCollector        *workstation.PerformanceCollector
+	PerfOptIn                   bool
 	EnableDiskCache             bool
 	ShutdownCh                  <-chan struct{}
 }
@@ -666,6 +748,12 @@ func NewHandler(opts Options) http.Handler {
 		maxSSE:        maxSSE,
 		snapshotSlots: snapshotSlots,
 		maxSnaps:      maxSnaps,
+		flushRepoSummary: func() int {
+			if flusher, ok := opts.Provider.(interface{ FlushQuickSummaryCache() int }); ok {
+				return flusher.FlushQuickSummaryCache()
+			}
+			return 0
+		},
 	}, secretGate)
 
 	staticFiles := map[string]string{
@@ -754,6 +842,13 @@ func NewHandler(opts Options) http.Handler {
 	remoteViewActive := opts.RemoteView != nil && opts.RemoteView.Enabled()
 
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if wsRuntime.perfCollector.Enabled() {
+			started := time.Now()
+			cat := perfCategoryForPath(r.URL.Path)
+			defer func() {
+				wsRuntime.perfCollector.RecordOperation(cat, time.Since(started))
+			}()
+		}
 		setSecurityHeaders(w)
 		activeProvider := opts.Provider
 		var remotePrincipal RemoteViewPrincipal
@@ -1351,6 +1446,7 @@ func NewHandler(opts Options) http.Handler {
 			}
 			releaseSlot, acquired := acquireBackpressureSlot(r.Context(), snapshotSlots, snapWait)
 			if !acquired {
+				wsRuntime.perfCollector.RecordBackpressureReject()
 				w.Header().Set("Retry-After", "1")
 				writeJSONError(w, http.StatusServiceUnavailable, "snapshot_backpressure", "Snapshot read concurrency budget exhausted; retry shortly.")
 				return
@@ -1401,6 +1497,7 @@ func NewHandler(opts Options) http.Handler {
 			w.Header().Set("Cache-Control", "no-store")
 			releaseSlot, acquired := acquireBackpressureSlot(r.Context(), snapshotSlots, snapWait)
 			if !acquired {
+				wsRuntime.perfCollector.RecordBackpressureReject()
 				w.Header().Set("Retry-After", "1")
 				writeJSONError(w, http.StatusServiceUnavailable, "snapshot_backpressure", "Event page concurrency budget exhausted; retry shortly.")
 				return
@@ -1508,7 +1605,7 @@ func NewHandler(opts Options) http.Handler {
 
 		case "/api/v1/sessions/cross-harness":
 			secretGate.ServeGated(w, r, func(gw http.ResponseWriter, gr *http.Request) {
-				serveCrossHarnessSessions(gw, gr, activeProvider, opts.CrossHarnessObserver, remoteViewActive, remotePrincipal)
+				serveCrossHarnessSessions(gw, gr, activeProvider, opts.CrossHarnessObserver, remoteViewActive, remotePrincipal, wsRuntime.perfCollector)
 			})
 			return
 
@@ -2531,8 +2628,38 @@ func shortCheckoutTag(id string) string {
 	return trimmed[:12]
 }
 
+func perfCategoryForPath(p string) string {
+	switch {
+	case p == "/api/v1/snapshot":
+		return "snapshot"
+	case p == "/api/v1/repositories" || p == "/api/v1/horizon" || p == "/api/v1/inbox":
+		return "repositories"
+	case p == "/api/scene/v1" || strings.HasPrefix(p, "/api/scene/v1/"):
+		return "scene"
+	case p == "/api/v1/events/page" || p == "/api/v1/events":
+		return "event_page"
+	case p == "/api/v1/sessions/cross-harness":
+		return "cross_harness"
+	case strings.HasPrefix(p, "/api/v1/terminal/"):
+		return "terminal"
+	case strings.HasPrefix(p, "/api/v1/workstation/"):
+		return "workstation"
+	case strings.HasPrefix(p, "/api/codebase/"):
+		return "codebase"
+	case p == "/" || strings.HasPrefix(p, "/morphogenesis") || strings.HasPrefix(p, "/vendor/") || strings.HasPrefix(p, "/assets/"):
+		return "static_ui"
+	default:
+		return "other"
+	}
+}
+
 func disambiguateDuplicateClones(repos []snapshot.RepositorySummary) {
-	cloneGroups := map[string][]int{}
+	n := len(repos)
+	if n == 0 {
+		return
+	}
+	cloneFirst := make(map[string]int, n)
+	var cloneDups map[string][]int
 	for i := range repos {
 		if strings.TrimSpace(repos[i].Label) == "" {
 			if strings.TrimSpace(repos[i].Name) != "" {
@@ -2553,27 +2680,51 @@ func disambiguateDuplicateClones(repos []snapshot.RepositorySummary) {
 		}
 		if repos[i].CanonicalIdentityProven && key != "" {
 			repos[i].CanonicalKey = key
-			cloneGroups[key] = append(cloneGroups[key], i)
+			if first, seen := cloneFirst[key]; !seen {
+				cloneFirst[key] = i
+			} else {
+				if cloneDups == nil {
+					cloneDups = make(map[string][]int)
+				}
+				if len(cloneDups[key]) == 0 {
+					cloneDups[key] = []int{first, i}
+				} else {
+					cloneDups[key] = append(cloneDups[key], i)
+				}
+			}
 		}
 	}
-	for _, idxs := range cloneGroups {
-		if len(idxs) <= 1 {
-			continue
-		}
+	for _, idxs := range cloneDups {
 		for _, idx := range idxs {
 			repos[idx].IsDuplicateClone = true
 			repos[idx].CloneGroupCount = len(idxs)
 		}
 	}
 
-	labelGroups := map[string][]int{}
+	labelFirst := make(map[string]int, n)
+	var labelDups map[string][]int
 	for i := range repos {
 		lk := strings.ToLower(strings.TrimSpace(repos[i].Label))
-		labelGroups[lk] = append(labelGroups[lk], i)
+		if first, seen := labelFirst[lk]; !seen {
+			labelFirst[lk] = i
+		} else {
+			if labelDups == nil {
+				labelDups = make(map[string][]int)
+			}
+			if len(labelDups[lk]) == 0 {
+				labelDups[lk] = []int{first, i}
+			} else {
+				labelDups[lk] = append(labelDups[lk], i)
+			}
+		}
 	}
+	if len(cloneDups) == 0 && len(labelDups) == 0 {
+		return
+	}
+
 	disambiguateGroup := func(idxs []int) {
-		checkoutFreq := map[string]int{}
-		hintFreq := map[string]int{}
+		checkoutFreq := make(map[string]int, len(idxs))
+		hintFreq := make(map[string]int, len(idxs))
 		for _, idx := range idxs {
 			if c := strings.TrimSpace(repos[idx].CheckoutName); c != "" {
 				checkoutFreq[strings.ToLower(c)]++
@@ -2600,19 +2751,17 @@ func disambiguateDuplicateClones(repos []snapshot.RepositorySummary) {
 			}
 		}
 	}
-	handled := map[int]bool{}
-	for _, idxs := range cloneGroups {
-		if len(idxs) > 1 {
+	var handled map[int]bool
+	if len(cloneDups) > 0 {
+		handled = make(map[int]bool)
+		for _, idxs := range cloneDups {
 			disambiguateGroup(idxs)
 			for _, idx := range idxs {
 				handled[idx] = true
 			}
 		}
 	}
-	for _, idxs := range labelGroups {
-		if len(idxs) <= 1 {
-			continue
-		}
+	for _, idxs := range labelDups {
 		var pending []int
 		for _, idx := range idxs {
 			if !handled[idx] {
@@ -2624,15 +2773,24 @@ func disambiguateDuplicateClones(repos []snapshot.RepositorySummary) {
 		}
 	}
 
-	finalFreq := map[string][]int{}
+	finalFirst := make(map[string]int, n)
+	var finalDups map[string][]int
 	for i := range repos {
 		lk := strings.ToLower(strings.TrimSpace(repos[i].Label))
-		finalFreq[lk] = append(finalFreq[lk], i)
-	}
-	for _, idxs := range finalFreq {
-		if len(idxs) <= 1 {
-			continue
+		if first, seen := finalFirst[lk]; !seen {
+			finalFirst[lk] = i
+		} else {
+			if finalDups == nil {
+				finalDups = make(map[string][]int)
+			}
+			if len(finalDups[lk]) == 0 {
+				finalDups[lk] = []int{first, i}
+			} else {
+				finalDups[lk] = append(finalDups[lk], i)
+			}
 		}
+	}
+	for _, idxs := range finalDups {
 		for _, idx := range idxs {
 			if repos[idx].ID != "" {
 				repos[idx].Label = fmt.Sprintf("%s [%s]", repos[idx].Label, repos[idx].ID)

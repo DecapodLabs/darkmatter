@@ -52,12 +52,13 @@ type amnionProcessStatusProvider interface {
 }
 
 type serverResourceRefs struct {
-	sceneCache    *sceneObservationCache
-	govTrajCache  *govTrajectoryObservationCache
-	activeSSE     *atomic.Int64
-	maxSSE        int
-	snapshotSlots chan struct{}
-	maxSnaps      int
+	sceneCache       *sceneObservationCache
+	govTrajCache     *govTrajectoryObservationCache
+	activeSSE        *atomic.Int64
+	maxSSE           int
+	snapshotSlots    chan struct{}
+	maxSnaps         int
+	flushRepoSummary func() int
 }
 
 type workstationRuntime struct {
@@ -82,6 +83,7 @@ type workstationRuntime struct {
 	hotCache         *workstation.BoundedCache
 	eventBus         *workstation.EphemeralEventBus
 	frictionLog      *workstation.FrictionLog
+	perfCollector    *workstation.PerformanceCollector
 	amnionProc       amnionProcessStatusProvider
 	resources        serverResourceRefs
 	readOnly         bool
@@ -121,6 +123,10 @@ func newWorkstationRuntime(opts Options, refs serverResourceRefs, secretGate *Ze
 	if fLog == nil {
 		fLog = workstation.NewFrictionLog("")
 	}
+	perfCol := opts.PerformanceCollector
+	if perfCol == nil {
+		perfCol = workstation.NewPerformanceCollector(opts.PerfOptIn)
+	}
 	amnionProc, _ := opts.AmnionHandler.(amnionProcessStatusProvider)
 	repoRes, _ := opts.Provider.(ManifoldRepoResolver)
 	if secretGate == nil {
@@ -144,6 +150,7 @@ func newWorkstationRuntime(opts Options, refs serverResourceRefs, secretGate *Ze
 		hotCache:         workstation.NewBoundedCache(128, 8*1024*1024, 30*time.Second),
 		eventBus:         workstation.NewEphemeralEventBus(64),
 		frictionLog:      fLog,
+		perfCollector:    perfCol,
 		amnionProc:       amnionProc,
 		resources:        refs,
 		readOnly:         opts.ReadOnly || opts.TerminalManager == nil || !opts.TerminalManager.Enabled(),
@@ -1125,6 +1132,8 @@ func (rt *workstationRuntime) handleWorkstationRoute(w http.ResponseWriter, r *h
 		rt.secretGate.ServeGated(w, r, rt.handleWorkloads)
 	case r.URL.Path == "/api/v1/workstation/resources":
 		rt.secretGate.ServeGated(w, r, rt.handleResources)
+	case r.URL.Path == "/api/v1/workstation/performance":
+		rt.secretGate.ServeGated(w, r, rt.handlePerformance)
 	case r.URL.Path == "/api/v1/workstation/runtime-adapters":
 		rt.secretGate.ServeGated(w, r, rt.handleRuntimeAdapters)
 	case r.URL.Path == "/api/v1/workstation/friction":
@@ -2099,6 +2108,11 @@ func (rt *workstationRuntime) handleResources(w http.ResponseWriter, r *http.Req
 		hotEntries, hotBytes := rt.hotCache.Reclaim()
 		sceneEntries, sceneWireEntries, sceneWireBytes := rt.resources.sceneCache.Flush()
 		govTrajEntries := rt.resources.govTrajCache.Flush()
+		repoSummaryEntries := 0
+		if rt.resources.flushRepoSummary != nil {
+			repoSummaryEntries = rt.resources.flushRepoSummary()
+		}
+		_ = flushPincherObservationCache()
 		eventBusRetained := rt.eventBus.Flush()
 		manifold.ResetCodebaseCaches()
 		manifold.ResetWorkspaceInspectCaches()
@@ -2113,6 +2127,7 @@ func (rt *workstationRuntime) handleResources(w http.ResponseWriter, r *http.Req
 			"scene_wire_entries_freed":       sceneWireEntries,
 			"scene_wire_bytes_freed":         sceneWireBytes,
 			"gov_trajectory_entries_freed":   govTrajEntries,
+			"repo_summary_entries_freed":     repoSummaryEntries,
 			"event_bus_retained_freed":       eventBusRetained,
 			"exited_terminal_sessions_freed": exitedRemoved,
 			"exited_scrollback_bytes_freed":  exitedBytes,
@@ -2189,6 +2204,113 @@ func (rt *workstationRuntime) handleResources(w http.ResponseWriter, r *http.Req
 		payload["reclaim_report"] = reclaimReport
 	}
 	writeJSON(w, http.StatusOK, payload)
+}
+
+func (rt *workstationRuntime) buildPerformanceSnapshot() workstation.PerformanceExport {
+	var m runtime.MemStats
+	runtime.ReadMemStats(&m)
+	termSnap := rt.terminalMgr.ResourceSnapshot(true)
+	var pincherStatus amnionbridge.ProcessStatus
+	if rt.amnionProc != nil {
+		pincherStatus = rt.amnionProc.ProcessStatus()
+	} else {
+		pincherStatus = amnionbridge.ProcessStatus{SingleSharedSupervisor: true}
+	}
+	var sseActive int64
+	if rt.resources.activeSSE != nil {
+		sseActive = rt.resources.activeSSE.Load()
+	}
+	snapInflight := 0
+	if rt.resources.snapshotSlots != nil {
+		snapInflight = len(rt.resources.snapshotSlots)
+	}
+	activeChildProcs := termSnap.ActiveProcessCount
+	if pincherStatus.Running {
+		activeChildProcs += pincherStatus.ProcessCount
+	}
+	sceneStats := rt.resources.sceneCache.Stats()
+	return rt.perfCollector.Snapshot(workstation.ResourceSnapshotInput{
+		RSSBytes:               workstation.MeasureSelfRSSBytes(),
+		HeapAllocBytes:         m.HeapAlloc,
+		HeapInuseBytes:         m.HeapInuse,
+		Goroutines:             runtime.NumGoroutine(),
+		OpenFDs:                countSelfOpenFDs(),
+		ActiveChildProcesses:   activeChildProcs,
+		ActiveTerminalSessions: termSnap.ActiveSessions,
+		HotCache:               rt.hotCache.Stats(),
+		EventBus:               rt.eventBus.Stats(),
+		SceneCacheEntries:      sceneStats.Entries,
+		SSEActiveStreams:       sseActive,
+		SnapshotInflight:       snapInflight,
+	})
+}
+
+func (rt *workstationRuntime) handlePerformance(w http.ResponseWriter, r *http.Request) {
+	if !rt.enforceLocalAuth(w, r, true) {
+		return
+	}
+	if rt.explicitReadOnly {
+		writeJSONError(w, http.StatusForbidden, "read_only_mode", "Local performance instrumentation and export are disabled in --read-only mode.")
+		return
+	}
+	switch r.Method {
+	case http.MethodPost:
+		var req struct {
+			Enabled *bool `json:"enabled,omitempty"`
+			Reset   bool  `json:"reset,omitempty"`
+		}
+		if r.Body != nil {
+			rawBody, _ := io.ReadAll(io.LimitReader(r.Body, 8*1024))
+			if len(bytes.TrimSpace(rawBody)) > 0 {
+				if err := json.Unmarshal(rawBody, &req); err != nil {
+					writeJSONError(w, http.StatusBadRequest, "invalid_performance_body", "Invalid workstation performance settings JSON.")
+					return
+				}
+			}
+		}
+		if req.Reset {
+			rt.perfCollector.Reset()
+		}
+		if req.Enabled != nil {
+			rt.perfCollector.SetEnabled(*req.Enabled)
+		}
+		writeJSON(w, http.StatusOK, rt.buildPerformanceSnapshot())
+		return
+
+	case http.MethodGet:
+		wantExport := strings.EqualFold(strings.TrimSpace(r.URL.Query().Get("export")), "1") ||
+			strings.EqualFold(strings.TrimSpace(r.URL.Query().Get("export")), "true")
+		optInQuery := strings.EqualFold(strings.TrimSpace(r.URL.Query().Get("opt_in")), "1") ||
+			strings.EqualFold(strings.TrimSpace(r.URL.Query().Get("opt_in")), "true")
+
+		snap := rt.buildPerformanceSnapshot()
+		if wantExport {
+			if !snap.OptInEnabled && optInQuery {
+				snap.OptInEnabled = true
+			}
+			sanitized, err := workstation.SanitizePerformanceExport(snap, RedactSecretText, rt.secretGate.ScanResponse)
+			if err != nil {
+				if errors.Is(err, workstation.ErrPerformanceOptInRequired) {
+					writeJSONError(w, http.StatusForbidden, "perf_export_opt_in_required", "Local performance export requires explicit opt-in (--perf-opt-in, POST /api/v1/workstation/performance, or ?opt_in=true).")
+					return
+				}
+				writeJSONError(w, http.StatusInternalServerError, SecretGuardBlockedCode, "Performance export blocked by privacy and zero-secret gate.")
+				return
+			}
+			w.Header().Set("Content-Type", "application/json; charset=utf-8")
+			w.Header().Set("Content-Disposition", `attachment; filename="darkmatter-performance-export.json"`)
+			w.WriteHeader(http.StatusOK)
+			_, _ = w.Write(sanitized)
+			return
+		}
+		writeJSON(w, http.StatusOK, snap)
+		return
+
+	default:
+		w.Header().Set("Allow", "GET, POST")
+		writeJSONError(w, http.StatusMethodNotAllowed, "method_not_allowed", "Use GET or POST.")
+		return
+	}
 }
 
 func (rt *workstationRuntime) handleRuntimeAdapters(w http.ResponseWriter, r *http.Request) {

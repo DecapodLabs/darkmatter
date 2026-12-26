@@ -1,5 +1,15 @@
 # Validation
 
+## Whole-Workstation Startup, Idle, Latency & Scale Budget Qualification (#118, #130)
+
+- **Deterministic Go collector, endpoint, backpressure & `#130` regression gates (`internal/workstation/performance_budget_118_test.go`, `internal/server/performance_budget_118_test.go`):**
+  - `TestPerformanceCollectorZeroOverheadAndPrivacySafeExport118` proves `0 allocs/op` when disabled, fail-closed `ErrPerformanceOptInRequired` before opt-in, bounded 256-sample ring buffers folding unknown categories to `"other"`, accurate p50/p95/p99 + disk delta + dropped/coalesced/late/backpressure counters, and fail-closed `ErrPerformanceExportSecretBlocked` on secret/path/canary triggers.
+  - `TestWorkstationPerformanceEndpointOptInZeroSecretAndSecurityIsolation118`, `TestBackpressureAndStalledSourceNeverAlterProofOrPrivilege118`, `TestCrossHarness25kDisabledVsEnabledAndConcurrentPTY118`, and `TestMultiSQLiteQuickSummaryCacheWatermarkInvalidation118` prove `401` unauth, `403` CSRF/`--read-only`/`--remote-view-config`/non-opt-in export, `ZeroSecretGate` enforcement, `503 snapshot_backpressure` shedding under a deliberately stalled provider with zero alteration of proof status or privilege and clean recovery, real concurrent `creack/pty` + `25,000`-span `#130` disabled vs enabled (`deduplicated_spans=4`, `late_spans>=1`, `unknown` cost null, `0` secret leaks, `0` goroutine leaks), and watermark-cache invalidation + reclaim.
+  - `TestPerformanceBudgetQualificationArtifactContract118` validates `docs/qualification/performance-budget-118.{md,json}` (`darkmatter.performance_budget_qualification.v1`) for real built binary + real Chrome CDP execution, zero host paths/secrets/private strings/em-dashes, all 4 repo tiers (`1`/`10`/`550`/`4,000`), `#130` comparison, and explicit `UNVERIFIED_GUI_ONLY` disclosure for `native_macos_gpu_metal_powermetrics`.
+- **Real compiled binary (`CGO_ENABLED=0`, `GOMAXPROCS=2`) + real Headless Chrome CDP staged capacity envelope (`tests/engineering/performance-budget-qualify.mjs`, `docs/qualification/performance-budget-118.{md,json}`):**
+  - Executed against compiled candidate binary (`38.08 MB`, `darwin/arm64`, Apple M1 Max, 10 CPUs, 64 GiB RAM, host load `23.33 / 32.38 / 32.71`, seed `11801`) + Headless Chrome `159.0.8154.113` (`ANGLE Metal Renderer`, `1440x900`, `0` page errors): Stage 1 (`1` repo, `25k` events) cold listen `22.2 ms`, Chrome cold usable `197.74 ms`, warm return `143.83 ms`, input-to-paint p95 `33.5 ms` (`<= 50 ms`), UI navigation p95 `33.5 ms` (`<= 100 ms`), idle 2s rAF `0 Hz`, event page p95 `9.76 ms`, idle heap `41.2 MiB`, idle RSS `131.2 MiB`, `10` FDs; Stage 2 (`10` repos + concurrent `creack/pty` + 24-req burst + stalled SQLite lock recovery) warm list p95 `19.35 ms`, idle heap `28.98 MiB`, proof & privilege preserved `true`; Stage 3 (`550` real SQLite repos) cold scan+listen `727.56 ms`, warm list p95 `160.8 ms` (`<= 600 ms`), idle heap `10.65 MiB`; Stage 4 (`4,000` real SQLite repos) cold scan+listen `4,980.55 ms`, warm list p95 `1,290.27 ms` (`<= 2,400 ms`), idle heap `14.32 MiB`; `#130` `25,000`-span disabled vs enabled warm p95 `350.77 ms` vs `279.07 ms` (`<= 480 ms`, `60/25000` window, `4` deduped, `2` late, `unknown` cost null, `0` leaks, `1` process).
+  - Honestly reports `MISSED_BUDGET` without relaxing ceilings for `frame_latency_60hz_p95` (`16.70 ms` vs `16.67 ms` due to Chrome `0.1 ms` timer quantization; mean `16.66 ms`) and `snapshot_25k_p95` (`413.76 ms` vs `100 ms` on 500-distinct-intent fixture under heavy shared-host load `23.33`), and marks `native_macos_gpu_metal_powermetrics` as `UNVERIFIED_GUI_ONLY`. Preserves all 17 `SHARED_FRONTEND_ALLOWLIST` files untouched (`13/13` passing in `workstation_perf.test.mjs` + `shared_release_conformance.test.mjs`).
+
 ## Native Workspace Continuity & Post-Interruption Fault-Injection Qualification (#120)
 
 - **Workstation journal unit & OS process fault-injection suite (`internal/workstation/continuity_120_test.go`, `internal/workstation/workstation_test.go`):**
@@ -142,7 +152,7 @@ Keep the approved plan, claims and spec reviews in the current governance record
 
 ## Codebase Attestation
 
-- Repository signal fingerprint: `9c944a95d6a7dbd000ccf7b29ab247fe3a5e780319d020807affbce062612304`
-- Significant implementation surfaces: `.github/` (4 files), `README.md/` (1 files), `cmd/` (7 files), `desktop/` (1 files), `go.mod/` (1 files), `go.sum/` (1 files), `internal/` (321 files), `scripts/` (4 files), `tests/` (2 files), `web/` (94 files)
+- Repository signal fingerprint: `c6e5c720bdbd742e65b5c9b86e100c3206da94e64c2cdd27cef194122295fde1`
+- Significant implementation surfaces: `.github/` (4 files), `README.md/` (1 files), `cmd/` (7 files), `desktop/` (1 files), `go.mod/` (1 files), `go.sum/` (1 files), `internal/` (324 files), `scripts/` (4 files), `tests/` (2 files), `web/` (94 files)
 - Refreshed from the current codebase by `decapod rpc --op specs.refresh`
 <!-- decapod:codebase-attestation:end -->
