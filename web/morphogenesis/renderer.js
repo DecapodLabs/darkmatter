@@ -121,6 +121,7 @@ export function createLocalTeamSharing(doc, hostAdapter) {
     hostContainer.appendChild(dialog);
   }
 
+  let docEscAttached = false;
   const onDocKeydown = event => {
     if (event.key === 'Escape' && dialog.open) {
       event.preventDefault?.();
@@ -128,7 +129,12 @@ export function createLocalTeamSharing(doc, hostAdapter) {
       dialog.close();
     }
   };
-  doc.addEventListener?.('keydown', onDocKeydown);
+  const detachDocEscape = () => {
+    if (docEscAttached) {
+      doc.removeEventListener?.('keydown', onDocKeydown);
+      docEscAttached = false;
+    }
+  };
 
   dialog.addEventListener('keydown', event => {
     event.stopPropagation?.();
@@ -144,6 +150,7 @@ export function createLocalTeamSharing(doc, hostAdapter) {
   });
   dialog.addEventListener('close', () => {
     if (dialog.open) return;
+    detachDocEscape();
     resetOnlineAction();
     opener?.focus?.({ preventScroll: true });
     opener = null;
@@ -173,6 +180,10 @@ export function createLocalTeamSharing(doc, hostAdapter) {
       handedOff = false;
       details.open = false;
       dialog.showModal();
+      if (!docEscAttached && typeof doc.addEventListener === 'function') {
+        doc.addEventListener('keydown', onDocKeydown);
+        docEscAttached = true;
+      }
       title.focus({ preventScroll: true });
       if (online) {
         if (isBrowserOffline()) {
@@ -189,8 +200,8 @@ export function createLocalTeamSharing(doc, hostAdapter) {
       if (dialog.open) dialog.close();
     },
     destroy() {
+      detachDocEscape();
       resetOnlineAction();
-      doc.removeEventListener?.('keydown', onDocKeydown);
       dialog.remove();
     },
   };
