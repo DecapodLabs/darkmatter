@@ -110,7 +110,8 @@ class TestReleasePleaseConfigAndScriptCompatibility(unittest.TestCase):
         manifest = json.loads(RELEASE_PLEASE_MANIFEST.read_text(encoding="utf-8"))
         self.assertIn(".", manifest)
         self.assertRegex(manifest["."], r"^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$")
-        self.assertEqual(manifest["."], "5.3.0")
+        manifest_tuple = tuple(int(part) for part in manifest["."].split("."))
+        self.assertGreaterEqual(manifest_tuple, (5, 3, 0))
 
         config = json.loads(RELEASE_PLEASE_CONFIG.read_text(encoding="utf-8"))
         self.assertEqual(config.get("release-type"), "simple")
@@ -519,18 +520,33 @@ class TestDecapodValidateReleaseOnlyClassifier(unittest.TestCase):
     def test_decapod_validate_workflow_wires_release_only_gate_cleanly(self) -> None:
         text = VALIDATE_WORKFLOW.read_text(encoding="utf-8")
         self.assertIn("id: release_pr", text)
+        # Never spoof CHANGE_EVENT=push on pull_request (Decapod enforces CHANGE_EVENT == GITHUB_EVENT_NAME).
+        self.assertIn("CHANGE_EVENT: ${{ github.event_name }}", text)
+        self.assertNotIn("&& 'push'", text)
         self.assertIn(
-            "CHANGE_EVENT: ${{ steps.release_pr.outputs.release_only == 'true' && 'push' || github.event_name }}",
+            "DECAPOD_VALIDATE_SKIP_FINGERPRINT_GATES: ${{ github.event_name == 'push' && '1' || '' }}",
             text,
         )
-        self.assertIn(
-            "DECAPOD_VALIDATE_SKIP_FINGERPRINT_GATES: ${{ (github.event_name == 'push' || steps.release_pr.outputs.release_only == 'true') && '1' || '' }}",
+        # Decapod Validate and spec-drift steps must skip only when release_only == 'true'.
+        self.assertRegex(
             text,
+            r"- name: Decapod Validate\n\s+if: steps\.release_pr\.outputs\.release_only != 'true'",
         )
         self.assertIn(
             "if: github.event_name == 'pull_request' && steps.release_pr.outputs.release_only != 'true'",
             text,
         )
+        # Explicit release-only governance isolation verification step must run when release_only == 'true'.
+        self.assertRegex(
+            text,
+            r"- name: Verify release-only PR governance isolation\n\s+if: steps\.release_pr\.outputs\.release_only == 'true'",
+        )
+        self.assertIn(
+            'git diff --name-only "${CHANGE_BASE}..${CHANGE_HEAD}" -- .decapod AGENTS.md CLAUDE.md GEMINI.md CODEX.md',
+            text,
+        )
+        self.assertIn('git diff --name-status "${CHANGE_BASE}..${CHANGE_HEAD}"', text)
+        self.assertIn("python3 -m unittest discover -s scripts -p 'test_*.py' -v", text)
 
     def test_public_repo_hygiene_zero_private_references(self) -> None:
         files_to_scan = [

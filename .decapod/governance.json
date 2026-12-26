@@ -106,77 +106,84 @@
     }
   },
   "change": {
-    "id": "change_01MARBRKF848XYRKEKS32RS5JW",
+    "id": "change_01MARBGXX1HKXQACW4Z9ARFZ2H",
     "base_commit": "cc4a2ab2a0897635812d1aca679791cfb317e584",
     "target_base": "origin/main"
   },
   "claims": {
-    "keyboard-modal-command-system-119": {
-      "statement": "Darkmatter enforces one unified modal command registry and single global keyboard arbitration authority (listener_count === 1) with named commands and enabled/disabled reasons, collision- and OS/flight-validated remappable chords, fuzzy command palette, / search, deterministic prefix-free 200-overlap authorized-only target hints (f), Vim j/k/h/l/gg/G/gt/gT navigation, validated URL/resource open, compact context key guide (?), strict literal-input/IME/backtick/WASD-QE/OS-shortcut/isolated-browser protection, fail-closed cross-session focus arbitration across attention/view/model/session switches, popovers, and voice push-to-talk, accessible ARIA/keyboard-only/touch-safe UI controls, repeatable docs/qualification/keyboard-119.{md,json} artifacts with honest UNVERIFIED_MANUAL_AT residuals, and zero modifications to the 17 SHARED_FRONTEND_ALLOWLIST files.",
-      "falsifier": "Fails if any test in web/morphogenesis/workstation_commands.test.mjs, web/morphogenesis/terminal_browser_surface.test.mjs, web/morphogenesis/shared_release_conformance.test.mjs, web/darkmatter-ui.test.mjs, tests/engineering/keyboard-119-qualify.mjs, internal/workstation/keyboard_119_test.go, go test -p=1 -count=1 ./..., or decapod validate fails, or if any of the 17 SHARED_FRONTEND_ALLOWLIST files is modified, or if listener_count !== 1, or if any keystroke reaches the wrong terminal/agent session after switching attention/view/model/session/popover/voice PTT.",
-      "status": "supported",
+    "fix-release-only-pr-gate": {
+      "statement": "decapod-validate.yml always passes exact CHANGE_EVENT=${{ github.event_name }} (eliminating CI_CHANGE_CONTEXT_INVALID from CHANGE_EVENT=push spoofing on pull_request), gates decapod validate --refresh-specs and spec-drift checks on release_only != 'true', and runs explicit Verify release-only PR governance isolation on release_only == 'true' confirming .decapod/ and agent entrypoints remain untouched vs CHANGE_BASE alongside Python release contract tests.",
+      "falsifier": "Fails if any unit test in scripts/test_release_workflow.py or scripts/test_cascade_upgrade_deps.py fails, if YAML lint fails, if CHANGE_EVENT spoofs push on pull_request, or if decapod validate --format json fails.",
+      "status": "open",
       "proof_refs": [
-        "docs/qualification/keyboard-119.json",
-        "docs/qualification/keyboard-119.md",
-        "internal/workstation/keyboard_119_test.go",
-        "tests/engineering/keyboard-119-qualify.mjs",
-        "web/darkmatter-ui.js",
-        "web/darkmatter-ui.test.mjs",
-        "web/morphogenesis/renderer.js",
-        "web/morphogenesis/terminal_surface.js",
-        "web/morphogenesis/workstation_commands.js",
-        "web/morphogenesis/workstation_commands.test.mjs"
+        ".github/workflows/decapod-validate.yml",
+        "scripts/test_release_workflow.py"
       ]
     }
   },
   "checkpoints": [
     {
-      "id": "checkpoint-keyboard-119",
-      "summary": "Delivered #119 unified modal command registry, single global keyboard authority, 200-overlap prefix-free authorized hints, multi-layout/IME/backtick/flight/OS arbitration, fail-closed cross-session focus safety across terminals/popovers/voice PTT, Chrome CDP + Node + Go qualification artifacts, and updated living specs with all 17 SHARED_FRONTEND_ALLOWLIST files untouched.",
-      "input_digest": "sha256:7e05916f59d19113af7a34d1939bc785413199586aa0c1735d7abc6ef06c5415",
+      "id": "cp-fix-release-pr-gate-1",
+      "summary": "Remove CHANGE_EVENT=push spoof in decapod-validate.yml, gate decapod validate --refresh-specs on release_only != 'true', add explicit governance-isolation verification step, and update tests and living specs",
+      "input_digest": "sha256:1c868c16a89d02ddc09ef6d230f6c59ba284b458c064ee26afc98a00849bae63",
       "proof_refs": [
-        "docs/qualification/keyboard-119.json",
-        "docs/qualification/keyboard-119.md",
-        "internal/workstation/keyboard_119_test.go",
-        "web/morphogenesis/workstation_commands.test.mjs"
+        "scripts/test_release_workflow.py"
       ]
     },
     {
-      "id": "checkpoint-keyboard-119-post-merge",
-      "summary": "Reconciled origin/main 9aa158c (#172), moved qualification script to tests/engineering/keyboard-119-qualify.mjs preserving reviewed scripts inventory, refreshed living specs, and bound post-merge canonical spec reviews.",
-      "input_digest": "sha256:15fc735638349520d611e39e282a9b15f093e2d1e895b39a0cb9d692607ffc69",
+      "id": "cp-fix-release-pr-gate-2",
+      "summary": "Reconcile reviewed_sources_digest in .decapod/config.toml after decapod-validate.yml release-only PR gate fix and re-bind canonical spec reviews",
+      "input_digest": "sha256:61b4e52ddab2b911547c5b5828f8367d11848d92a58da81869c87986b7965302",
       "proof_refs": [
-        "docs/qualification/keyboard-119.json",
-        "docs/qualification/keyboard-119.md",
-        "internal/workstation/keyboard_119_test.go",
-        "tests/engineering/keyboard-119-qualify.mjs"
+        ".decapod/config.toml",
+        "scripts/test_release_workflow.py"
       ]
     },
     {
-      "id": "checkpoint-keyboard-119-final",
-      "summary": "Delivered #119 unified modal command registry, single global keyboard authority, 200-overlap prefix-free authorized hints, multi-layout/IME/backtick/flight/OS arbitration, fail-closed cross-session focus safety across terminals/popovers/voice PTT, Chrome CDP + Node + Go qualification artifacts, and living specs with all 17 SHARED_FRONTEND_ALLOWLIST files untouched.",
-      "input_digest": "sha256:3cd2f80e661e988041235cf2803ef0a1031961fab11c4618a4e742487c8463da",
+      "id": "cp-fix-release-pr-gate-3",
+      "summary": "merge: reconcile origin/main (9aa158c7dc64) managed spec projections and governance journal",
+      "input_digest": "sha256:295e36cd4a4091674b49a2221649e4a0fde9b42099a6319cc01c23c7bc562dfb"
+    },
+    {
+      "id": "cp-fix-release-pr-gate-4",
+      "summary": "Bind post-merge canonical living spec reviews against origin/main (9aa158c) for release-only PR gate fix",
+      "input_digest": "sha256:24b2e7c56eac107483790d4676b853190c16be3adf7e28d091d1caa618f9c565",
       "proof_refs": [
-        "docs/qualification/keyboard-119.json",
-        "docs/qualification/keyboard-119.md",
-        "internal/workstation/keyboard_119_test.go",
-        "tests/engineering/keyboard-119-qualify.mjs"
+        ".decapod/config.toml",
+        "scripts/test_release_workflow.py"
       ]
     },
     {
-      "id": "checkpoint-keyboard-119-62ede05",
-      "summary": "Rebased cleanly onto origin/main 62ede05 (#159); delivered #119 unified modal command registry, single global keyboard authority, 200-overlap prefix-free authorized hints, multi-layout/IME/backtick/flight/OS arbitration, fail-closed cross-session focus safety, Chrome CDP + Node + Go qualification artifacts, and updated living specs with all 17 SHARED_FRONTEND_ALLOWLIST files untouched.",
-      "input_digest": "sha256:3c2dc00ad3cb47bd6e82e55431997023d35682ea70c2108ae7c6656dcf2ddee6",
+      "id": "cp-fix-release-pr-gate-5",
+      "summary": "merge: reconcile origin/main (62ede05039c9) managed spec projections and governance journal",
+      "input_digest": "sha256:b7db62885516d0aa9e08e10d79ba7b29c926043dd10ff0531a59245b6e167188"
+    },
+    {
+      "id": "cp-fix-release-pr-gate-6",
+      "summary": "Bind post-merge canonical living spec reviews against origin/main (62ede05) for release-only PR gate fix",
+      "input_digest": "sha256:46896ab0574b3b2341abc38684f7b78b385d0bf2efbcb21948582057bc8f7958",
       "proof_refs": [
-        "docs/qualification/keyboard-119.json",
-        "docs/qualification/keyboard-119.md",
-        "internal/workstation/keyboard_119_test.go",
-        "tests/engineering/keyboard-119-qualify.mjs"
+        ".decapod/config.toml",
+        "scripts/test_release_workflow.py"
+      ]
+    },
+    {
+      "id": "cp-fix-release-pr-gate-7",
+      "summary": "merge: reconcile origin/main (89edaf6a2eca) managed spec projections and governance journal",
+      "input_digest": "sha256:1ccf7cd0a62b9ffd265dc3575ba37e596bdbcfd7630d29fa704287a966365fe1"
+    },
+    {
+      "id": "cp-fix-release-pr-gate-8",
+      "summary": "Bind post-merge canonical living spec reviews against origin/main (89edaf6) for release-only PR gate fix",
+      "input_digest": "sha256:07bcd0255213749e9a9f6b584e036f363bfea76de8985d79cdcf5d0b9a026bf6",
+      "proof_refs": [
+        ".decapod/config.toml",
+        "scripts/test_release_workflow.py"
       ]
     }
   ],
   "intents": {
-    "intent:change_01MARBRKF848XYRKEKS32RS5JW": {
+    "intent:change_01MARBGXX1HKXQACW4Z9ARFZ2H": {
       "acceptance_criteria": [],
       "assumptions": [],
       "boundaries": [
@@ -186,14 +193,14 @@
         "root"
       ],
       "created_sequence": 1,
-      "id": "intent:change_01MARBRKF848XYRKEKS32RS5JW",
+      "id": "intent:change_01MARBGXX1HKXQACW4Z9ARFZ2H",
       "instruction_origin": {
         "source_ref": "caller:unverified"
       },
       "out_of_scope": [],
       "proof_requirements": [],
-      "raw_intent": "Implement DecapodLabs/darkmatter#119 modal command system, palette, target hints, and cross-session focus arbitration",
-      "refined_intent": "Implement DecapodLabs/darkmatter#119 modal command system, palette, target hints, and cross-session focus arbitration",
+      "raw_intent": "Fix release-only PR gating in decapod-validate.yml\n\nRemove CHANGE_EVENT=push spoof on verified release-only PRs in decapod-validate.yml, skip decapod validate --refresh-specs only when release_only==true with explicit .decapod/entrypoint untouched verification, and update tests/specs/digests.",
+      "refined_intent": "Fix release-only PR gating in decapod-validate.yml\n\nRemove CHANGE_EVENT=push spoof on verified release-only PRs in decapod-validate.yml, skip decapod validate --refresh-specs only when release_only==true with explicit .decapod/entrypoint untouched verification, and update tests/specs/digests.",
       "status": "refined",
       "updated_sequence": 3
     }
@@ -206,75 +213,70 @@
       },
       "deferred_questions": [],
       "human_questions": [],
-      "intent": "Extend existing keyboard/command/focus/TUI surfaces under a single global keyboard arbitration authority with named commands and enabled/disabled reasons, remappable collision-validated chords, command palette, / search, deterministic prefix-free 200-overlap authorized target hints (f), Vim j/k/h/l/gg/G/gt/gT navigation, URL/resource open, compact context key guide (?), strict backtick/literal-input/IME/WASD-QE/OS-shortcut protection, fail-closed cross-session focus arbitration across attention/view/model/session switches, popovers, and voice push-to-talk, repeatable Node + Chrome CDP + Go qualification artifacts docs/qualification/keyboard-119.{md,json}, and all 17 SHARED_FRONTEND_ALLOWLIST files untouched.",
+      "intent": "Fix release-only PR gating in decapod-validate.yml\n\nRemove CHANGE_EVENT=push spoof on verified release-only PRs in decapod-validate.yml, skip decapod validate --refresh-specs only when release_only==true with explicit .decapod/entrypoint untouched verification, and update tests/specs/digests.",
       "phases": [],
       "proof_hooks": [
-        "GOMAXPROCS=2 decapod validate --format json",
-        "node --test web/morphogenesis/workstation_commands.test.mjs web/morphogenesis/terminal_browser_surface.test.mjs web/morphogenesis/shared_release_conformance.test.mjs web/darkmatter-ui.test.mjs",
-        "node tests/engineering/keyboard-119-qualify.mjs",
-        "GOMAXPROCS=2 CGO_ENABLED=0 go test -v -count=1 ./internal/workstation -run TestKeyboardCommandQualification119"
+        "python3 -m unittest discover -s scripts -p 'test_*.py' -v",
+        "ruby -ryaml -e 'Dir[\".github/workflows/*.yml\"].each { |f| YAML.safe_load(File.read(f), aliases: true) }'",
+        "decapod validate --format json"
       ],
       "schema_version": "1.1.0",
       "spec_reviews": [
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/ARCHITECTURE.md",
-          "reason": "Verified against origin/main 62ede05: documented #119 modal command architecture, layout classification, single global listener authority, cross-session focus state machine, and terminal_surface writer guard.",
-          "reviewed_code_fingerprint": "2463a3639343b75de27eab1567886e9a970d4b1138902f9eb193231fdb808ed5",
-          "reviewed_diff_fingerprint": "6157b32db6100771c31a8a7c8a6e1a36fb60069cfba918acf0eed774439a5b79",
-          "spec_material_hash": "cf39d4ba52723c893c006a2f33b3c6496dda6f1060203e551df12cce2c713690"
+          "reason": "Bound post-merge ARCHITECTURE.md review against origin/main (89edaf6) preserving exact CHANGE_EVENT, release_only != 'true' gating, and Verify release-only PR governance isolation step.",
+          "reviewed_code_fingerprint": "324d1903bd63fdc61ce2d3df2ea9a9b05df151e9061d7b55597d25488496336b",
+          "reviewed_diff_fingerprint": "2572fe291e8d45c55e493ae578a7b104e2f63f6179b90466f787115bc83cc808",
+          "spec_material_hash": "ac73227b0fa4a01fb20493881ccea3797aa9b0a054adb458bcdd47842bbb0480"
         },
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/INTERFACES.md",
-          "reason": "Verified against origin/main 62ede05: documented #119 workstation_commands.js exports, terminal_surface focusArbitrator, darkmatter-ui.js handle APIs, and tests/engineering/keyboard-119-qualify.mjs contract.",
-          "reviewed_code_fingerprint": "2463a3639343b75de27eab1567886e9a970d4b1138902f9eb193231fdb808ed5",
-          "reviewed_diff_fingerprint": "6157b32db6100771c31a8a7c8a6e1a36fb60069cfba918acf0eed774439a5b79",
-          "spec_material_hash": "78f8ad362fc0565c194a5d46d192c6182054160fec80d2cbc870942c1569e004"
+          "reason": "Bound post-merge INTERFACES.md review against origin/main (89edaf6) preserving exact CHANGE_EVENT contract, Verify release-only PR governance isolation step, and updated test_release_workflow.py assertions.",
+          "reviewed_code_fingerprint": "324d1903bd63fdc61ce2d3df2ea9a9b05df151e9061d7b55597d25488496336b",
+          "reviewed_diff_fingerprint": "2572fe291e8d45c55e493ae578a7b104e2f63f6179b90466f787115bc83cc808",
+          "spec_material_hash": "765d11fea97f6d9445876e172ac7f032c9e0732a692656a1808ed3f492012f33"
         },
         {
-          "disposition": "unchanged_with_reason",
+          "disposition": "updated",
           "path": ".decapod/managed/specs/OPERATIONS.md",
-          "reason": "Verified against origin/main 62ede05: runtime deployment and CLI operations unchanged by client-side modal command and focus arbitration hardening.",
-          "reviewed_code_fingerprint": "2463a3639343b75de27eab1567886e9a970d4b1138902f9eb193231fdb808ed5",
-          "reviewed_diff_fingerprint": "6157b32db6100771c31a8a7c8a6e1a36fb60069cfba918acf0eed774439a5b79",
-          "spec_material_hash": "bd9f701322d55b774586d6eea2017d19704d77c47c1695885182fb9c11cecdc1"
+          "reason": "Bound post-merge OPERATIONS.md review against origin/main (89edaf6) preserving verified release-only PR governance isolation operations.",
+          "reviewed_code_fingerprint": "324d1903bd63fdc61ce2d3df2ea9a9b05df151e9061d7b55597d25488496336b",
+          "reviewed_diff_fingerprint": "2572fe291e8d45c55e493ae578a7b104e2f63f6179b90466f787115bc83cc808",
+          "spec_material_hash": "42e75f1228d841ac27586a0e45940dd1bf7b5892e6b46158617190dd084c0a04"
         },
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/SECURITY.md",
-          "reason": "Verified against origin/main 62ede05: documented #119 fail-closed cross-session writer guard, authorized-only target hints, URL validation, and zero untrusted-page listener injection.",
-          "reviewed_code_fingerprint": "2463a3639343b75de27eab1567886e9a970d4b1138902f9eb193231fdb808ed5",
-          "reviewed_diff_fingerprint": "6157b32db6100771c31a8a7c8a6e1a36fb60069cfba918acf0eed774439a5b79",
-          "spec_material_hash": "405245df1bbce114224dc963cd051ddf2938abfd90853520013e9b8386bcf1a8"
+          "reason": "Bound post-merge SECURITY.md review against origin/main (89edaf6) preserving elimination of CHANGE_EVENT=push spoofing and explicit governance-isolation check.",
+          "reviewed_code_fingerprint": "324d1903bd63fdc61ce2d3df2ea9a9b05df151e9061d7b55597d25488496336b",
+          "reviewed_diff_fingerprint": "2572fe291e8d45c55e493ae578a7b104e2f63f6179b90466f787115bc83cc808",
+          "spec_material_hash": "c72071a68411e5cc449576ba8d7a7f9453aed143edf879335bc0ed5ea0527859"
         }
       ],
       "state": "APPROVED",
       "stop_conditions": [],
-      "title": "Deliver DecapodLabs/darkmatter#119 unified modal command system, palette, target hints, and cross-session focus arbitration",
+      "title": "Fix release-only PR gating in decapod-validate.yml",
       "todo_ids": [
-        "feat_01marbm13qwn6xnq"
+        "bugs_01marbd6dfcrqqvb"
       ],
       "unknowns": [],
       "unresolved_contradictions": [],
-      "updated_at": "1798265329Z"
+      "updated_at": "1798266985Z"
     },
     "trajectory": {
       "active_boundaries": [
         "Current claimed task and isolated work branch"
       ],
-      "artifact_hash": "sha256:0d45122bb24cee99b779425382e32294be454bf2a88a779caf6d438cda30f7e8",
+      "artifact_hash": "sha256:fed18c2d752689022324f85a3106754705fa77346b78544b6372923de5463676",
       "checks": [
         {
-          "name": "chrome_cdp_keyboard_119",
+          "name": "python-unittest",
           "status": "passed"
         },
         {
-          "name": "go_keyboard_119_conformance",
-          "status": "passed"
-        },
-        {
-          "name": "node_keyboard_119_qualify",
+          "name": "yaml-lint",
           "status": "passed"
         }
       ],
@@ -283,27 +285,27 @@
         "events": [
           {
             "event_id": "event:2",
-            "intent_id": "intent:change_01MARBRKF848XYRKEKS32RS5JW",
+            "intent_id": "intent:change_01MARBGXX1HKXQACW4Z9ARFZ2H",
             "kind": "created",
             "sequence": 2
           },
           {
             "event_id": "event:3",
-            "intent_id": "intent:change_01MARBRKF848XYRKEKS32RS5JW",
+            "intent_id": "intent:change_01MARBGXX1HKXQACW4Z9ARFZ2H",
             "kind": "refined",
             "sequence": 3
           },
           {
-            "detail": "trajectory:branch_01MARBRKS0110J2MJXNE9WB2KA",
+            "detail": "trajectory:branch_01MARBGY9RH5E9FG78AH67KXYR",
             "event_id": "event:4",
-            "intent_id": "intent:change_01MARBRKF848XYRKEKS32RS5JW",
+            "intent_id": "intent:change_01MARBGXX1HKXQACW4Z9ARFZ2H",
             "kind": "trajectory_step_recorded",
             "sequence": 4
           },
           {
-            "detail": "trajectory:branch_01MARBRKS0110J2MJXNE9WB2KA",
+            "detail": "trajectory:branch_01MARBGY9RH5E9FG78AH67KXYR",
             "event_id": "event:5",
-            "intent_id": "intent:change_01MARBRKF848XYRKEKS32RS5JW",
+            "intent_id": "intent:change_01MARBGXX1HKXQACW4Z9ARFZ2H",
             "kind": "trajectory_step_recorded",
             "sequence": 5
           }
@@ -312,29 +314,34 @@
         "next_sequence": 5,
         "schema_version": "1.1.0",
         "trajectories": {
-          "branch_01MARBRKS0110J2MJXNE9WB2KA": {
+          "branch_01MARBGY9RH5E9FG78AH67KXYR": {
             "evidence_only": true,
-            "id": "branch_01MARBRKS0110J2MJXNE9WB2KA",
-            "intent_id": "intent:change_01MARBRKF848XYRKEKS32RS5JW",
+            "id": "branch_01MARBGY9RH5E9FG78AH67KXYR",
+            "intent_id": "intent:change_01MARBGXX1HKXQACW4Z9ARFZ2H",
             "steps": [
               {
                 "action": "trajectory.record",
                 "custody_event_id": "event:4",
                 "observations": [
-                  "web/morphogenesis/workstation_commands.js",
-                  "web/morphogenesis/workstation_commands.test.mjs",
-                  "web/morphogenesis/workspace_shell.js",
-                  "web/morphogenesis/workstation_shell.js",
-                  "web/morphogenesis/terminal_surface.js",
-                  "web/morphogenesis/browser_surface.js",
-                  "web/morphogenesis/renderer.js",
-                  "web/darkmatter-ui.js",
-                  "desktop/macos/DarkmatterApp.swift",
-                  "internal/tui/tui.go",
-                  "internal/tui/screen.go",
-                  "tools/export-shared-frontend.mjs"
+                  ".github/workflows/decapod-validate.yml",
+                  "scripts/test_release_workflow.py",
+                  ".decapod/config.toml",
+                  ".github/workflows/decapod-validate.yml",
+                  "scripts/test_release_workflow.py",
+                  ".decapod/managed/specs/INTENT.md",
+                  ".decapod/managed/specs/ARCHITECTURE.md",
+                  ".decapod/managed/specs/INTERFACES.md",
+                  ".decapod/managed/specs/OPERATIONS.md",
+                  ".decapod/managed/specs/SECURITY.md",
+                  ".decapod/managed/specs/README.md",
+                  ".decapod/managed/specs/SEMANTICS.md",
+                  ".decapod/managed/specs/VALIDATION.md",
+                  ".decapod/managed/.manifest.json"
                 ],
-                "proof_refs": [],
+                "proof_refs": [
+                  "python-unittest",
+                  "yaml-lint"
+                ],
                 "scope": [
                   "root"
                 ],
@@ -345,26 +352,11 @@
                 "action": "trajectory.record",
                 "custody_event_id": "event:5",
                 "observations": [
-                  "web/morphogenesis/workstation_commands.js",
-                  "web/morphogenesis/workstation_commands.test.mjs",
-                  "web/morphogenesis/terminal_surface.js",
-                  "web/morphogenesis/renderer.js",
-                  "web/morphogenesis/workspace_shell.css",
-                  "web/darkmatter-ui.js",
-                  "web/darkmatter-ui.test.mjs",
-                  "web/index.html",
-                  "docs/views-and-navigation.md",
-                  "scripts/keyboard-119-qualify.mjs",
-                  "internal/workstation/keyboard_119_test.go",
-                  "docs/qualification/keyboard-119.json",
-                  "docs/qualification/keyboard-119.md",
-                  "docs/qualification/keyboard-119.json",
-                  "docs/qualification/keyboard-119.md"
+                  ".decapod/config.toml"
                 ],
                 "proof_refs": [
-                  "node_keyboard_119_qualify",
-                  "chrome_cdp_keyboard_119",
-                  "go_keyboard_119_conformance"
+                  "python-unittest",
+                  "yaml-lint"
                 ],
                 "scope": [
                   "root"
@@ -378,39 +370,26 @@
       },
       "declared_commands": [],
       "destination": "pull request",
-      "evidence": [
-        "docs/qualification/keyboard-119.json",
-        "docs/qualification/keyboard-119.md"
-      ],
+      "evidence": [],
       "inspected_files": [
-        "desktop/macos/DarkmatterApp.swift",
-        "internal/tui/screen.go",
-        "internal/tui/tui.go",
-        "tools/export-shared-frontend.mjs",
-        "web/darkmatter-ui.js",
-        "web/morphogenesis/browser_surface.js",
-        "web/morphogenesis/renderer.js",
-        "web/morphogenesis/terminal_surface.js",
-        "web/morphogenesis/workspace_shell.js",
-        "web/morphogenesis/workstation_commands.js",
-        "web/morphogenesis/workstation_commands.test.mjs",
-        "web/morphogenesis/workstation_shell.js"
+        ".decapod/config.toml",
+        ".github/workflows/decapod-validate.yml",
+        "scripts/test_release_workflow.py"
       ],
-      "intent_id": "intent:change_01MARBRKF848XYRKEKS32RS5JW",
+      "intent_id": "intent:change_01MARBGXX1HKXQACW4Z9ARFZ2H",
       "modified_files": [
-        "docs/qualification/keyboard-119.json",
-        "docs/qualification/keyboard-119.md",
-        "docs/views-and-navigation.md",
-        "internal/workstation/keyboard_119_test.go",
-        "scripts/keyboard-119-qualify.mjs",
-        "web/darkmatter-ui.js",
-        "web/darkmatter-ui.test.mjs",
-        "web/index.html",
-        "web/morphogenesis/renderer.js",
-        "web/morphogenesis/terminal_surface.js",
-        "web/morphogenesis/workspace_shell.css",
-        "web/morphogenesis/workstation_commands.js",
-        "web/morphogenesis/workstation_commands.test.mjs"
+        ".decapod/config.toml",
+        ".decapod/managed/.manifest.json",
+        ".decapod/managed/specs/ARCHITECTURE.md",
+        ".decapod/managed/specs/INTENT.md",
+        ".decapod/managed/specs/INTERFACES.md",
+        ".decapod/managed/specs/OPERATIONS.md",
+        ".decapod/managed/specs/README.md",
+        ".decapod/managed/specs/SECURITY.md",
+        ".decapod/managed/specs/SEMANTICS.md",
+        ".decapod/managed/specs/VALIDATION.md",
+        ".github/workflows/decapod-validate.yml",
+        "scripts/test_release_workflow.py"
       ],
       "next_transitions": [
         "Refine plan and declare falsifiable checks"
@@ -418,10 +397,10 @@
       "repo_scope": [
         "root"
       ],
-      "run_id": "branch_01MARBRKS0110J2MJXNE9WB2KA",
+      "run_id": "branch_01MARBGY9RH5E9FG78AH67KXYR",
       "schema_version": "1.1.0",
       "shortcut_risk_signals": [],
-      "task_id": "feat_01marbm13qwn6xnq",
+      "task_id": "bugs_01marbd6dfcrqqvb",
       "tool_calls": [],
       "unresolved_assumptions": []
     }
