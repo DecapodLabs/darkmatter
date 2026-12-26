@@ -125,6 +125,14 @@
       "proof_refs": [
         "web/darkmatter-ui.test.mjs"
       ]
+    },
+    {
+      "id": "work-165-current-review",
+      "summary": "Bind spec review and exact candidate evidence to the accepted target",
+      "input_digest": "sha256:805744902369b86d6c5a1394f9b70f9eb0355e81ad84728cb8b58f5f5ed9466e",
+      "proof_refs": [
+        "web/darkmatter-ui.test.mjs"
+      ]
     }
   ],
   "intents": {
@@ -195,11 +203,73 @@
               "web/darkmatter-ui.js",
               "web/darkmatter-ui.test.mjs"
             ]
+          },
+          {
+            "evidence": [],
+            "input_digest": "sha256:6e8ad097ccc9a8d32edd3a79bb6e5b34d49a1bb577bb201a9fba8ee59288d334",
+            "outcome": {
+              "challenge": null,
+              "completion_proven": false,
+              "context_digest": "sha256:e1480bcffae4eaf8a9ca5f738924cc5bc2716489e27df8c3542e265de0748e4a",
+              "disposition": "proceed",
+              "execution_blocked": false,
+              "next_action": "Reflection has no current gap. Check existing plan approval, custody, scope and execution gates; implement and independently validate before claiming completion.",
+              "progress": "stagnant",
+              "reason": "no_outstanding_reflective_gap",
+              "remaining_rounds": 1,
+              "round": 2,
+              "schema_version": "decapod.reflection.v1",
+              "terminal": false,
+              "token": "sha256:1304f1d97f214040e16bf61563db797e88535fe437c6cc1762066860854ee97d"
+            },
+            "pending_ids": [],
+            "progress_digest": "sha256:4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+            "resolved_ids": [],
+            "submission_id": "work-165-current-reviewed",
+            "touched_paths": [
+              "web/darkmatter-ui.css",
+              "web/darkmatter-ui.js",
+              "web/darkmatter-ui.test.mjs"
+            ]
           }
         ],
         "task_id": "test_01marbdnrxc9fs5v"
       },
       "schema_version": "1.1.0",
+      "spec_reviews": [
+        {
+          "disposition": "updated",
+          "path": ".decapod/managed/specs/ARCHITECTURE.md",
+          "reason": "Reviewed the new continuity and briefing changes alongside typed graph traversal. The preview stays transient and is not restored from a terminal session.",
+          "reviewed_code_fingerprint": "f42f0f479c715668198e9a2e131583b86c6bccb97d9061a7a2ae495c93424198",
+          "reviewed_diff_fingerprint": "14ff2dfeaaa5950d918dccb44266dfad7c6239040eb19aa12f4fa2866cd24471",
+          "spec_material_hash": "4a7c06e30dd5dedc35f6e31012c73eeb9bee5c7544e3aa0b30e5304dbcdff5ca"
+        },
+        {
+          "disposition": "updated",
+          "path": ".decapod/managed/specs/INTERFACES.md",
+          "reason": "The observation reader and query retain explicit pins and scope checks with the accepted continuity and briefing surfaces intact.",
+          "reviewed_code_fingerprint": "f42f0f479c715668198e9a2e131583b86c6bccb97d9061a7a2ae495c93424198",
+          "reviewed_diff_fingerprint": "14ff2dfeaaa5950d918dccb44266dfad7c6239040eb19aa12f4fa2866cd24471",
+          "spec_material_hash": "7bbbe9cc0a5788b9898c8e69c9bf20ee3946db0f6dab3906a76bf64eb0c493dc"
+        },
+        {
+          "disposition": "unchanged_with_reason",
+          "path": ".decapod/managed/specs/OPERATIONS.md",
+          "reason": "The current scene transport is retained. The investigation adds no service, deployment workflow or persistent state.",
+          "reviewed_code_fingerprint": "f42f0f479c715668198e9a2e131583b86c6bccb97d9061a7a2ae495c93424198",
+          "reviewed_diff_fingerprint": "14ff2dfeaaa5950d918dccb44266dfad7c6239040eb19aa12f4fa2866cd24471",
+          "spec_material_hash": "bd9f701322d55b774586d6eea2017d19704d77c47c1695885182fb9c11cecdc1"
+        },
+        {
+          "disposition": "unchanged_with_reason",
+          "path": ".decapod/managed/specs/SECURITY.md",
+          "reason": "Existing access isolation still applies. Graph reads require current observations and no new session or dispatch authority is introduced.",
+          "reviewed_code_fingerprint": "f42f0f479c715668198e9a2e131583b86c6bccb97d9061a7a2ae495c93424198",
+          "reviewed_diff_fingerprint": "14ff2dfeaaa5950d918dccb44266dfad7c6239040eb19aa12f4fa2866cd24471",
+          "spec_material_hash": "7bf88ec0078a18abf350e34aae6a4dabf56bd1cbfb57c17dd89d23fb1e6ea93c"
+        }
+      ],
       "state": "APPROVED",
       "stop_conditions": [],
       "title": "Qualify prospective dependency investigation after #169 (#165)",
@@ -208,7 +278,7 @@
       ],
       "unknowns": [],
       "unresolved_contradictions": [],
-      "updated_at": "1798261260Z"
+      "updated_at": "1798261371Z"
     },
     "trajectory": {
       "active_boundaries": [
