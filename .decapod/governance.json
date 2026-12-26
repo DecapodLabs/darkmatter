@@ -1,7 +1,7 @@
 {
   "schema_version": "1.0.0",
   "baseline": {
-    "accepted_commit": "3f5ca79e47cd1a109c414820b23ce977387f0c3d",
+    "accepted_commit": "a92bc95b582925ed536deaf25c3360e960941958",
     "unresolved": {
       "claim:claim-47-replay": {
         "falsifier": "Fails if any unit/DOM/keyboard test in web/morphogenesis/workspace_trajectory_replay_47.test.mjs, web/morphogenesis/shared_release_conformance.test.mjs, or web/darkmatter-ui.test.mjs fails.",
@@ -29,6 +29,14 @@
       "claim:transient-links": {
         "falsifier": "A temporary view copies, saves or returns a perspective link.",
         "statement": "Temporary repository workspaces suppress perspective links and bookmarks.",
+        "status": "open"
+      },
+      "claim:workstation-resources-lifecycle-124": {
+        "falsifier": "Fails if any Go test in go test -p=1 -count=1 ./..., any UI test in web/darkmatter-ui.test.mjs or web/morphogenesis/{workstation_perf,shared_release_conformance,terminal_browser_surface}.test.mjs, desktop/macos/test-security.sh, or decapod validate fails.",
+        "proof_refs": [
+          "internal/server/workstation_resources_124_test.go,internal/amnionbridge/bridge_test.go,internal/terminal/terminal_test.go,internal/workstation/workstation_test.go,web/darkmatter-ui.test.mjs,web/morphogenesis/workstation_perf.test.mjs"
+        ],
+        "statement": "Hidden/backgrounded UI suspends SSE/polling/playback/3D/browser loops to 0 ticks and reattaches without remounting or losing core state while never silently killing active user terminal sessions; single shared local supervisor enforces Setpgid/PGID reaping across PTY and Pincher children with 0 orphan processes and 0 WS goroutine leaks on detach; backend and frontend derived caches and event queues stay strictly bounded under burst load; and /api/v1/workstation/resources exposes truthful measured process/FD/subscription/cache/queue state with active-work-preserving reclaim.",
         "status": "open"
       },
       "claim:workstation-slice1-118-112-117-119": {
@@ -59,37 +67,42 @@
     }
   },
   "change": {
-    "id": "change_01MAQA29AQJPGWP33QVP6V0FPY",
-    "base_commit": "3f5ca79e47cd1a109c414820b23ce977387f0c3d",
+    "id": "change_01MAQT064KF1ENPWRCGKQ56516",
+    "base_commit": "a92bc95b582925ed536deaf25c3360e960941958",
     "target_base": "origin/main"
   },
   "claims": {
-    "workstation-resources-lifecycle-124": {
-      "statement": "Hidden/backgrounded UI suspends SSE/polling/playback/3D/browser loops to 0 ticks and reattaches without remounting or losing core state while never silently killing active user terminal sessions; single shared local supervisor enforces Setpgid/PGID reaping across PTY and Pincher children with 0 orphan processes and 0 WS goroutine leaks on detach; backend and frontend derived caches and event queues stay strictly bounded under burst load; and /api/v1/workstation/resources exposes truthful measured process/FD/subscription/cache/queue state with active-work-preserving reclaim.",
-      "falsifier": "Fails if any Go test in go test -p=1 -count=1 ./..., any UI test in web/darkmatter-ui.test.mjs or web/morphogenesis/{workstation_perf,shared_release_conformance,terminal_browser_surface}.test.mjs, desktop/macos/test-security.sh, or decapod validate fails.",
-      "status": "open",
+    "briefing_experiential_knowledge_and_governing_proposals_separated": {
+      "statement": "ReturnToWorkBriefing and AdapterV2.readKnowledge separate independently promoted knowledge from provisional/self-approved/superseded records and separate governing-surface proposals from ordinary tasks without conferring authority or leaking on revoked access.",
+      "falsifier": "Self-approved knowledge enters accepted_promoted, experiential knowledge sets grants_authority=true, governing-surface proposals fail to separate into governing_surface_proposals, or revoked principals receive non-empty arrays.",
+      "status": "supported",
       "proof_refs": [
-        "internal/server/workstation_resources_124_test.go,internal/amnionbridge/bridge_test.go,internal/terminal/terminal_test.go,internal/workstation/workstation_test.go,web/darkmatter-ui.test.mjs,web/morphogenesis/workstation_perf.test.mjs"
+        "internal/scene/briefing_test.go"
+      ]
+    },
+    "scene_endpoints_zero_secret_gate_gzip_enforced": {
+      "statement": "ZeroSecretGate wraps /api/scene/v1, /api/scene/v1/reentry-delta, /api/scene/v1/supervisory, /api/scene/v1/return-to-work-briefing, and /api/scene/v1/intervention-preview and inspects bounded decompressed gzip responses fail-closed.",
+      "falsifier": "Any secret canary or forbidden JSON secret field leaks through plain or gzipped responses from those scene endpoints without 500 secret_guard_blocked.",
+      "status": "supported",
+      "proof_refs": [
+        "internal/server/scene_handlers_test.go"
       ]
     }
   },
   "checkpoints": [
     {
-      "id": "chk-dm-124-resources",
-      "summary": "Implement #124 visibility-aware UI suspension, Pincher PGID reaping, zero WS goroutine leak on terminal detach, bounded terminal/frontend derived caches, event-driven SSE wakeups, truthful /api/v1/workstation/resources telemetry and non-destructive reclaim, living specs, and regression proofs.",
-      "input_digest": "sha256:d4b14d439f68f913f4fdeda31fc7a278adff8d83270f03f862fb7c8fcb7a168c",
-      "proof_refs": [
-        "internal/amnionbridge/bridge_test.go",
-        "internal/server/workstation_resources_124_test.go",
-        "internal/terminal/terminal_test.go",
-        "internal/workstation/workstation_test.go",
-        "web/darkmatter-ui.test.mjs",
-        "web/morphogenesis/workstation_perf.test.mjs"
-      ]
+      "id": "cp-dm-139-v1",
+      "summary": "Enforce gzip-aware ZeroSecretGate across scene endpoints and project experiential knowledge tiers and governing-surface proposals in briefings (#139)",
+      "input_digest": "sha256:4cb3617885e1a59299090d687fc6c1b958a6c5d2c90cd5b0297fc6ee6a468388"
+    },
+    {
+      "id": "cp-dm-139-v2",
+      "summary": "Resolve helper name collision and test struct types for #139 ZeroSecretGate and briefing tests",
+      "input_digest": "sha256:e011e3cb6a30016ca2488952f674d4d4595c574084844534124f8ae8c326db6c"
     }
   ],
   "intents": {
-    "intent:change_01MAQA29AQJPGWP33QVP6V0FPY": {
+    "intent:change_01MAQT064KF1ENPWRCGKQ56516": {
       "acceptance_criteria": [],
       "assumptions": [],
       "boundaries": [
@@ -99,14 +112,14 @@
         "root"
       ],
       "created_sequence": 1,
-      "id": "intent:change_01MAQA29AQJPGWP33QVP6V0FPY",
+      "id": "intent:change_01MAQT064KF1ENPWRCGKQ56516",
       "instruction_origin": {
         "source_ref": "caller:unverified"
       },
       "out_of_scope": [],
       "proof_requirements": [],
-      "raw_intent": "Reconcile and implement DecapodLabs/darkmatter#124 demand-driven lifecycle, visibility-aware rendering, and bounded process tree",
-      "refined_intent": "Reconcile and implement DecapodLabs/darkmatter#124 demand-driven lifecycle, visibility-aware rendering, and bounded process tree",
+      "raw_intent": "Enforce ZeroSecretGate across scene endpoints and project experiential knowledge tiers and governing-surface proposals in briefings (#139)",
+      "refined_intent": "Enforce ZeroSecretGate across scene endpoints and project experiential knowledge tiers and governing-surface proposals in briefings (#139)",
       "status": "refined",
       "updated_sequence": 3
     }
@@ -119,105 +132,98 @@
       },
       "deferred_questions": [],
       "human_questions": [],
-      "intent": "Reconcile DecapodLabs/darkmatter#124 against origin/main (3f5ca79e4) and implement only demonstrated residual gaps: visibility-aware suspension and state-preserving reattach across SSE/polling/playback/3D/browser without killing active terminals, PGID process-group reaping on Pincher bridge, zero WS writer goroutine leak on terminal detach, bounded exited-session and frontend derived caches, event-driven SSE wakeups, truthful /api/v1/workstation/resources telemetry with active-work-preserving reclaim, and repeatable Go + Node regression proofs.",
+      "intent": "Wrap /api/scene/v1, /api/scene/v1/reentry-delta, /api/scene/v1/supervisory, and /api/scene/v1/intervention-preview in ZeroSecretGate with bounded gzip decompression before scanning, classify SQLite knowledge promotions truthfully in AdapterV2.readKnowledge, and project separated experiential_knowledge tiers and governing_surface_proposals in ReturnToWorkBriefing.",
       "phases": [],
       "proof_hooks": [
-        "go test -p=1 -count=1 ./...",
-        "node --test web/darkmatter-ui.test.mjs",
-        "node --test web/morphogenesis/workstation_perf.test.mjs web/morphogenesis/shared_release_conformance.test.mjs web/morphogenesis/terminal_browser_surface.test.mjs",
-        "bash desktop/macos/test-security.sh",
-        "decapod validate --format json"
+        "internal/scene/briefing_test.go",
+        "internal/server/scene_handlers_test.go"
       ],
       "schema_version": "1.1.0",
       "spec_reviews": [
         {
-          "disposition": "updated",
+          "disposition": "unchanged_with_reason",
           "path": ".decapod/managed/specs/ARCHITECTURE.md",
-          "reason": "Documented #124 Pincher PGID reaping, WS writer goroutine join, bounded terminal exited retention, event-driven SSE wakeups, server cache telemetry/reclaim, frontend visibility suspension, and bounded derived caches.",
-          "reviewed_code_fingerprint": "b5c4737016767afe4a3a06902bd5bb47235f6398cec7b77125aa5c07cf948a42",
-          "reviewed_diff_fingerprint": "944b4bdd033d84afe1ba4d053be7557ef0dfbd4aa6bba0844415e248a0de6f47",
+          "reason": "No architectural boundary change after helper rename and test fix.",
+          "reviewed_code_fingerprint": "0c34abf77fb37d53e418871d20cfb16ff139d82c255cba1f89dc2fecaf64d2c2",
+          "reviewed_diff_fingerprint": "a2ef0c6b01d40a1d3d6f5f90ff0ff46413cbe6639e6391a7ebcde9e5c09e76d2",
           "spec_material_hash": "4f8619716f704f3abad0898afaeffccfcdee81ba831db1b7731e3df2d8f254ee"
         },
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/INTERFACES.md",
-          "reason": "Documented #124 enriched GET/POST /api/v1/workstation/resources telemetry/reclaim fields, Bridge.ProcessStatus, terminal.ManagerResourceSnapshot, EphemeralEventBus.Stats, WatermarkNotifier, and frontend getResourceState/setSuspended/reclaimDerivedCaches APIs.",
-          "reviewed_code_fingerprint": "b5c4737016767afe4a3a06902bd5bb47235f6398cec7b77125aa5c07cf948a42",
-          "reviewed_diff_fingerprint": "944b4bdd033d84afe1ba4d053be7557ef0dfbd4aa6bba0844415e248a0de6f47",
-          "spec_material_hash": "7d104cae0c652c548ace7687113c76a49e90931038074b6fa3a93d3cc813a49f"
+          "reason": "Re-bound INTERFACES.md after helper rename and test compilation fix for #139.",
+          "reviewed_code_fingerprint": "0c34abf77fb37d53e418871d20cfb16ff139d82c255cba1f89dc2fecaf64d2c2",
+          "reviewed_diff_fingerprint": "a2ef0c6b01d40a1d3d6f5f90ff0ff46413cbe6639e6391a7ebcde9e5c09e76d2",
+          "spec_material_hash": "94cfe4007339eaadfec77af3c31c63a7cc0de01b0dfa2d2f178c928c18d26228"
         },
         {
-          "disposition": "updated",
+          "disposition": "unchanged_with_reason",
           "path": ".decapod/managed/specs/OPERATIONS.md",
-          "reason": "Documented #124 resource posture inspection, non-destructive explicit reclaim preserving active user sessions, visibility suspension hygiene, and PGID teardown.",
-          "reviewed_code_fingerprint": "b5c4737016767afe4a3a06902bd5bb47235f6398cec7b77125aa5c07cf948a42",
-          "reviewed_diff_fingerprint": "944b4bdd033d84afe1ba4d053be7557ef0dfbd4aa6bba0844415e248a0de6f47",
+          "reason": "No operational workflow change after helper rename and test fix.",
+          "reviewed_code_fingerprint": "0c34abf77fb37d53e418871d20cfb16ff139d82c255cba1f89dc2fecaf64d2c2",
+          "reviewed_diff_fingerprint": "a2ef0c6b01d40a1d3d6f5f90ff0ff46413cbe6639e6391a7ebcde9e5c09e76d2",
           "spec_material_hash": "5ea4fd9b8ac9859436811c4f897ac0cb40d86a57b036a1ab0f9843556dd191ea"
         },
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/SECURITY.md",
-          "reason": "Documented #124 PGID process-group confinement for PTY and Pincher children, loopback-authenticated non-secret resource telemetry, and preserved 17-file SHARED_FRONTEND_ALLOWLIST and isolated browser boundaries.",
-          "reviewed_code_fingerprint": "b5c4737016767afe4a3a06902bd5bb47235f6398cec7b77125aa5c07cf948a42",
-          "reviewed_diff_fingerprint": "944b4bdd033d84afe1ba4d053be7557ef0dfbd4aa6bba0844415e248a0de6f47",
-          "spec_material_hash": "70dc4662845aac9f3a76450748fd834be735952a168670a98bd9cc05c9e3d909"
+          "reason": "Re-bound SECURITY.md after helper rename and test compilation fix for #139.",
+          "reviewed_code_fingerprint": "0c34abf77fb37d53e418871d20cfb16ff139d82c255cba1f89dc2fecaf64d2c2",
+          "reviewed_diff_fingerprint": "a2ef0c6b01d40a1d3d6f5f90ff0ff46413cbe6639e6391a7ebcde9e5c09e76d2",
+          "spec_material_hash": "dc6372f7cd83953037e18dfbdfb61b132523c625c4621992c517bc223ba71db7"
         }
       ],
       "state": "APPROVED",
       "stop_conditions": [],
-      "title": "Darkmatter #124: demand-driven visibility suspension, bounded process tree, and truthful resource telemetry",
+      "title": "Enforce ZeroSecretGate across scene endpoints and project experiential knowledge tiers and governing-surface proposals in briefings (#139)",
       "todo_ids": [
-        "feat_01maqa0a4cyax3fn"
+        "apis_01maqsyzddktyzk4"
       ],
       "unknowns": [],
       "unresolved_contradictions": [],
-      "updated_at": "1798227052Z"
+      "updated_at": "1798243501Z"
     },
     "trajectory": {
       "active_boundaries": [
         "Current claimed task and isolated work branch"
       ],
-      "artifact_hash": "sha256:878bbf2618fbf42d43428bbf0177eb65340f20d3ccbb6eea5aab6ac44d3533b4",
+      "artifact_hash": "sha256:59ac83470bc9f61941431e8499e6f867abadab418f65e14114de9ea72b2cf16a",
       "checks": [
         {
-          "name": "swift-security-and-updates",
+          "name": "go_test_internal_scene",
           "status": "passed"
         },
         {
-          "name": "targeted-go-124",
-          "status": "passed"
-        },
-        {
-          "name": "workstation-perf-conformance-ui-124",
+          "name": "go_test_internal_server",
           "status": "passed"
         }
       ],
-      "current_phase": "verification",
+      "current_phase": "intent",
       "custody": {
         "events": [
           {
             "event_id": "event:2",
-            "intent_id": "intent:change_01MAQA29AQJPGWP33QVP6V0FPY",
+            "intent_id": "intent:change_01MAQT064KF1ENPWRCGKQ56516",
             "kind": "created",
             "sequence": 2
           },
           {
             "event_id": "event:3",
-            "intent_id": "intent:change_01MAQA29AQJPGWP33QVP6V0FPY",
+            "intent_id": "intent:change_01MAQT064KF1ENPWRCGKQ56516",
             "kind": "refined",
             "sequence": 3
           },
           {
-            "detail": "trajectory:branch_01MAQA29J2MJHXV5H69V7WG0RQ",
+            "detail": "trajectory:branch_01MAQT06AN74078RX2CFG2JYYE",
             "event_id": "event:4",
-            "intent_id": "intent:change_01MAQA29AQJPGWP33QVP6V0FPY",
+            "intent_id": "intent:change_01MAQT064KF1ENPWRCGKQ56516",
             "kind": "trajectory_step_recorded",
             "sequence": 4
           },
           {
-            "detail": "trajectory:branch_01MAQA29J2MJHXV5H69V7WG0RQ",
+            "detail": "trajectory:branch_01MAQT06AN74078RX2CFG2JYYE",
             "event_id": "event:5",
-            "intent_id": "intent:change_01MAQA29AQJPGWP33QVP6V0FPY",
+            "intent_id": "intent:change_01MAQT064KF1ENPWRCGKQ56516",
             "kind": "trajectory_step_recorded",
             "sequence": 5
           }
@@ -226,29 +232,27 @@
         "next_sequence": 5,
         "schema_version": "1.1.0",
         "trajectories": {
-          "branch_01MAQA29J2MJHXV5H69V7WG0RQ": {
+          "branch_01MAQT06AN74078RX2CFG2JYYE": {
             "evidence_only": true,
-            "id": "branch_01MAQA29J2MJHXV5H69V7WG0RQ",
-            "intent_id": "intent:change_01MAQA29AQJPGWP33QVP6V0FPY",
+            "id": "branch_01MAQT06AN74078RX2CFG2JYYE",
+            "intent_id": "intent:change_01MAQT064KF1ENPWRCGKQ56516",
             "steps": [
               {
-                "action": "implementation",
+                "action": "trajectory.record",
                 "custody_event_id": "event:4",
                 "observations": [
-                  "internal/amnionbridge/bridge.go",
-                  "internal/terminal/session.go",
-                  "internal/workstation/cache.go",
-                  "internal/server/hardening.go",
+                  "internal/server/zero_secret_gate.go",
                   "internal/server/server.go",
-                  "internal/server/workstation_handlers.go",
-                  "web/darkmatter-ui.js",
-                  "web/standalone.js",
-                  "web/morphogenesis/local_http_adapter.js",
-                  "web/morphogenesis/workspace_substrate.js",
-                  "web/morphogenesis/workspace_mesh3d.js",
-                  "web/morphogenesis/workspace_shell.js",
-                  "web/morphogenesis/workstation_shell.js",
-                  "desktop/macos/DarkmatterApp.swift"
+                  "internal/scene/adapter.go",
+                  "internal/scene/briefing.go",
+                  "internal/server/zero_secret_gate.go",
+                  "internal/server/server.go",
+                  "internal/server/scene_handlers_test.go",
+                  "internal/scene/adapter.go",
+                  "internal/scene/briefing.go",
+                  "internal/scene/briefing_test.go",
+                  ".decapod/managed/specs/INTERFACES.md",
+                  ".decapod/managed/specs/SECURITY.md"
                 ],
                 "proof_refs": [],
                 "scope": [
@@ -258,41 +262,16 @@
                 "validation_findings": []
               },
               {
-                "action": "verification",
+                "action": "trajectory.record",
                 "custody_event_id": "event:5",
                 "observations": [
-                  "internal/amnionbridge/bridge.go",
-                  "internal/amnionbridge/bridge_test.go",
-                  "internal/terminal/session.go",
-                  "internal/terminal/terminal_test.go",
-                  "internal/workstation/cache.go",
-                  "internal/workstation/workstation_test.go",
-                  "internal/server/hardening.go",
-                  "internal/server/server.go",
-                  "internal/server/workstation_handlers.go",
-                  "internal/server/workstation_resources_124_test.go",
-                  "web/darkmatter-ui.js",
-                  "web/darkmatter-ui.test.mjs",
-                  "web/standalone.js",
-                  "web/morphogenesis/local_http_adapter.js",
-                  "web/morphogenesis/workspace_substrate.js",
-                  "web/morphogenesis/workspace_mesh3d.js",
-                  "web/morphogenesis/workspace_shell.js",
-                  "web/morphogenesis/workstation_shell.js",
-                  "web/morphogenesis/workstation_perf.test.mjs",
-                  "desktop/macos/DarkmatterApp.swift",
-                  ".decapod/managed/specs/INTENT.md",
-                  ".decapod/managed/specs/ARCHITECTURE.md",
-                  ".decapod/managed/specs/INTERFACES.md",
-                  ".decapod/managed/specs/OPERATIONS.md",
-                  ".decapod/managed/specs/SECURITY.md",
-                  ".decapod/managed/specs/VALIDATION.md",
-                  "Targeted Go tests (amnionbridge PGID reap, terminal bounded exited retention + active-preserving reclaim, workstation bounded bus/cache, server WS zero goroutine leak + event-driven SSE + resources telemetry/reclaim), Node UI visibility/cache/conformance tests, and macOS Swift security/update tests passed."
+                  "internal/scene/briefing.go",
+                  "internal/scene/briefing_test.go",
+                  "internal/server/scene_handlers_test.go"
                 ],
                 "proof_refs": [
-                  "targeted-go-124",
-                  "workstation-perf-conformance-ui-124",
-                  "swift-security-and-updates"
+                  "go_test_internal_scene",
+                  "go_test_internal_server"
                 ],
                 "scope": [
                   "root"
@@ -306,66 +285,34 @@
       },
       "declared_commands": [],
       "destination": "pull request",
-      "evidence": [
-        "Targeted Go tests (amnionbridge PGID reap, terminal bounded exited retention + active-preserving reclaim, workstation bounded bus/cache, server WS zero goroutine leak + event-driven SSE + resources telemetry/reclaim), Node UI visibility/cache/conformance tests, and macOS Swift security/update tests passed."
-      ],
+      "evidence": [],
       "inspected_files": [
-        "desktop/macos/DarkmatterApp.swift",
-        "internal/amnionbridge/bridge.go",
-        "internal/server/hardening.go",
+        "internal/scene/adapter.go",
+        "internal/scene/briefing.go",
         "internal/server/server.go",
-        "internal/server/workstation_handlers.go",
-        "internal/terminal/session.go",
-        "internal/workstation/cache.go",
-        "web/darkmatter-ui.js",
-        "web/morphogenesis/local_http_adapter.js",
-        "web/morphogenesis/workspace_mesh3d.js",
-        "web/morphogenesis/workspace_shell.js",
-        "web/morphogenesis/workspace_substrate.js",
-        "web/morphogenesis/workstation_shell.js",
-        "web/standalone.js"
+        "internal/server/zero_secret_gate.go"
       ],
-      "intent_id": "intent:change_01MAQA29AQJPGWP33QVP6V0FPY",
+      "intent_id": "intent:change_01MAQT064KF1ENPWRCGKQ56516",
       "modified_files": [
-        ".decapod/managed/specs/ARCHITECTURE.md",
-        ".decapod/managed/specs/INTENT.md",
         ".decapod/managed/specs/INTERFACES.md",
-        ".decapod/managed/specs/OPERATIONS.md",
         ".decapod/managed/specs/SECURITY.md",
-        ".decapod/managed/specs/VALIDATION.md",
-        "desktop/macos/DarkmatterApp.swift",
-        "internal/amnionbridge/bridge.go",
-        "internal/amnionbridge/bridge_test.go",
-        "internal/server/hardening.go",
+        "internal/scene/adapter.go",
+        "internal/scene/briefing.go",
+        "internal/scene/briefing_test.go",
+        "internal/server/scene_handlers_test.go",
         "internal/server/server.go",
-        "internal/server/workstation_handlers.go",
-        "internal/server/workstation_resources_124_test.go",
-        "internal/terminal/session.go",
-        "internal/terminal/terminal_test.go",
-        "internal/workstation/cache.go",
-        "internal/workstation/workstation_test.go",
-        "web/darkmatter-ui.js",
-        "web/darkmatter-ui.test.mjs",
-        "web/morphogenesis/local_http_adapter.js",
-        "web/morphogenesis/workspace_mesh3d.js",
-        "web/morphogenesis/workspace_shell.js",
-        "web/morphogenesis/workspace_substrate.js",
-        "web/morphogenesis/workstation_perf.test.mjs",
-        "web/morphogenesis/workstation_shell.js",
-        "web/standalone.js"
+        "internal/server/zero_secret_gate.go"
       ],
       "next_transitions": [
-        "Implement backend PGID/goroutine-leak/bounded-cache/event-driven-SSE/resource-telemetry fixes and frontend visibility suspension + bounded derived caches, then prove with Go + Node + Swift tests",
-        "Refine plan and declare falsifiable checks",
-        "Stage authored changes, checkpoint, commit, verify checkpoints, and run plain decapod validate --format json"
+        "Refine plan and declare falsifiable checks"
       ],
       "repo_scope": [
         "root"
       ],
-      "run_id": "branch_01MAQA29J2MJHXV5H69V7WG0RQ",
+      "run_id": "branch_01MAQT06AN74078RX2CFG2JYYE",
       "schema_version": "1.1.0",
       "shortcut_risk_signals": [],
-      "task_id": "feat_01maqa0a4cyax3fn",
+      "task_id": "apis_01maqsyzddktyzk4",
       "tool_calls": [],
       "unresolved_assumptions": []
     }

@@ -2,21 +2,21 @@ package server
 
 import (
 	"bytes"
+	"compress/gzip"
 	"encoding/json"
+	"io"
 	"net/http"
 	"regexp"
 	"strings"
 )
 
 const (
-
 	SecretGuardBlockedCode = "secret_guard_blocked"
 
 	maxZeroSecretGateBodyBytes = 8 * 1024 * 1024
 )
 
 var (
-
 	zeroSecretPatterns = []*regexp.Regexp{
 		regexp.MustCompile(`-----BEGIN [A-Z0-9 ]*PRIVATE KEY-----`),
 		regexp.MustCompile(`\b(?:ghp|gho|ghu|ghs|ghr)_[A-Za-z0-9]{20,}\b`),
@@ -187,7 +187,23 @@ func (g *ZeroSecretGate) ServeGated(w http.ResponseWriter, r *http.Request, fn h
 			}
 		}
 	}
-	if blocked, _ := g.ScanResponse(rec.body.Bytes()); blocked {
+	scanBytes := rec.body.Bytes()
+	if strings.EqualFold(strings.TrimSpace(rec.headers.Get("Content-Encoding")), "gzip") ||
+		(len(scanBytes) >= 2 && scanBytes[0] == 0x1f && scanBytes[1] == 0x8b) {
+		gzr, err := gzip.NewReader(bytes.NewReader(scanBytes))
+		if err != nil {
+			writeSecretGateBlocked(w, r.Method)
+			return
+		}
+		decoded, err := io.ReadAll(io.LimitReader(gzr, int64(maxZeroSecretGateBodyBytes)+1))
+		_ = gzr.Close()
+		if err != nil || len(decoded) > maxZeroSecretGateBodyBytes {
+			writeSecretGateBlocked(w, r.Method)
+			return
+		}
+		scanBytes = decoded
+	}
+	if blocked, _ := g.ScanResponse(scanBytes); blocked {
 		writeSecretGateBlocked(w, r.Method)
 		return
 	}
@@ -271,6 +287,10 @@ func isZeroSecretGatedPath(p string) bool {
 		p == "/api/v1/diligence" || strings.HasPrefix(p, "/api/v1/diligence/") ||
 		p == "/api/v1/formal" || strings.HasPrefix(p, "/api/v1/formal/") ||
 		p == "/api/v1/sessions/cross-harness" || strings.HasPrefix(p, "/api/v1/sessions/cross-harness/") ||
+		p == "/api/scene/v1" ||
+		p == "/api/scene/v1/reentry-delta" ||
+		p == "/api/scene/v1/supervisory" ||
 		p == "/api/scene/v1/return-to-work-briefing" ||
+		p == "/api/scene/v1/intervention-preview" ||
 		p == "/api/v1/control-plane" || strings.HasPrefix(p, "/api/v1/control-plane/")
 }

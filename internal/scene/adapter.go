@@ -459,14 +459,14 @@ type taskSnapshotMeta struct {
 }
 
 type claimProofTracker struct {
-	ClaimID         string
-	LatestTS        string
-	LatestResult    string
-	HasPass         bool
-	HasFail         bool
-	PassEventIDs    []string
-	FailEventIDs    []string
-	Contradictory   bool
+	ClaimID       string
+	LatestTS      string
+	LatestResult  string
+	HasPass       bool
+	HasFail       bool
+	PassEventIDs  []string
+	FailEventIDs  []string
+	Contradictory bool
 }
 
 type governanceSummaryInfo struct {
@@ -1151,13 +1151,13 @@ func (a *AdapterV2) readEventsPerStream(
 
 			if clockSkew {
 				scene.Findings = append(scene.Findings, SceneFinding{
-					FindingID: fmt.Sprintf("finding:%s:clock_skew:%s:%d", repoScope, st, seq),
-					RepoScope: repoScope,
-					Kind:      "clock_skew_detected",
-					Severity:  "warning",
-					Authority: AuthorityImmutableHistory,
-					Title:     fmt.Sprintf("Out-of-order wall clock in stream %s at seq=%d", st, seq),
-					Detail:    fmt.Sprintf("Event %s has seq=%d ordered strictly by stream sequence despite wall-clock timestamp %s < previous timestamp; wall clocks are observational only.", evID, seq, normTS),
+					FindingID:    fmt.Sprintf("finding:%s:clock_skew:%s:%d", repoScope, st, seq),
+					RepoScope:    repoScope,
+					Kind:         "clock_skew_detected",
+					Severity:     "warning",
+					Authority:    AuthorityImmutableHistory,
+					Title:        fmt.Sprintf("Out-of-order wall clock in stream %s at seq=%d", st, seq),
+					Detail:       fmt.Sprintf("Event %s has seq=%d ordered strictly by stream sequence despite wall-clock timestamp %s < previous timestamp; wall clocks are observational only.", evID, seq, normTS),
 					EvidenceRefs: []string{rec.CanonicalID},
 				})
 			}
@@ -2427,11 +2427,11 @@ func (a *AdapterV2) readDecisionSessions(
 				PrimaryKey:     id,
 			},
 			Fields: map[string]any{
-				"tree_id":          treeID,
-				"actor":            actor,
-				"status":           status,
-				"is_workspace":     false,
-				"disjoint_from":    "authoring_bindings and cloud-sessions",
+				"tree_id":       treeID,
+				"actor":         actor,
+				"status":        status,
+				"is_workspace":  false,
+				"disjoint_from": "authoring_bindings and cloud-sessions",
 			},
 		})
 	}
@@ -2945,6 +2945,33 @@ func (a *AdapterV2) readKnowledge(
 	if err != nil {
 		return
 	}
+	type knowledgePromotionMeta struct {
+		approvedBy string
+		actor      string
+	}
+	promotions := map[string]knowledgePromotionMeta{}
+	if promoCols, pErr := tableColumns(ctx, db, "knowledge_promotions"); pErr == nil && len(promoCols) > 0 {
+		pQuery := fmt.Sprintf(`
+			SELECT %s, %s, %s
+			FROM knowledge_promotions
+		`, colOrDefault(promoCols, "source_entry_id", "''"), colOrDefault(promoCols, "approved_by", "''"), colOrDefault(promoCols, "actor", "''"))
+		if pRows, qErr := db.QueryContext(ctx, pQuery); qErr == nil {
+			for pRows.Next() {
+				var srcID, approvedBy, actor string
+				if pRows.Scan(&srcID, &approvedBy, &actor) == nil {
+					srcID = strings.TrimSpace(srcID)
+					if srcID != "" {
+						promotions[srcID] = knowledgePromotionMeta{
+							approvedBy: strings.TrimSpace(approvedBy),
+							actor:      strings.TrimSpace(actor),
+						}
+					}
+				}
+			}
+			_ = pRows.Close()
+		}
+	}
+
 	query := fmt.Sprintf(`
 		SELECT COALESCE(id,''), COALESCE(title,''), COALESCE(content,''), COALESCE(provenance,''), %s, %s, %s, COALESCE(created_at,'')
 		FROM knowledge
@@ -2964,7 +2991,27 @@ func (a *AdapterV2) readKnowledge(
 		}
 		returned++
 		key := RecordKey{Kind: "knowledge", RepoScope: repoScope, ID: id}
+		statusLow := strings.ToLower(strings.TrimSpace(status))
+		promo := promotions[strings.TrimSpace(id)]
+		selfApproved := promo.approvedBy != "" && promo.actor != "" && strings.EqualFold(promo.approvedBy, promo.actor)
+		separateAuth := promo.approvedBy != "" && (promo.actor == "" || !strings.EqualFold(promo.approvedBy, promo.actor))
+
+		epState := "provisional"
 		flags := []string{"advisory_non_authoritative"}
+		switch {
+		case statusLow == "superseded" || statusLow == "retracted" || statusLow == "archived" || statusLow == "deprecated":
+			epState = "superseded"
+			flags = appendUniqueStr(flags, "superseded_knowledge")
+		case selfApproved:
+			epState = "provisional"
+			flags = appendUniqueStr(flags, "self_approval_demoted")
+		case separateAuth:
+			epState = "promoted"
+			flags = appendUniqueStr(flags, "independently_promoted_knowledge")
+		case statusLow == "promoted" || statusLow == "accepted" || statusLow == "verified":
+			epState = "provisional"
+			flags = appendUniqueStr(flags, "promotion_authorization_unverified")
+		}
 		missingProv := strings.TrimSpace(prov) == ""
 		if missingProv {
 			flags = appendUniqueStr(flags, "missing_provenance")
@@ -2972,11 +3019,11 @@ func (a *AdapterV2) readKnowledge(
 		addEntity(SceneEntity{
 			Key:            key,
 			Label:          fallbackStr(title, id),
-			Subtitle:       fmt.Sprintf("knowledge status=%s", status),
+			Subtitle:       fmt.Sprintf("knowledge status=%s tier=%s", status, epState),
 			Stratum:        StratumRoot,
 			Authority:      AuthorityAdvisoryKnowledge,
 			Coverage:       CoverageObserved,
-			EpistemicState: "advisory",
+			EpistemicState: epState,
 			EpistemicFlags: flags,
 			CreatedAt:      normalizeTimestamp(createdAt),
 			Provenance: ProvenanceRef{
@@ -2985,7 +3032,16 @@ func (a *AdapterV2) readKnowledge(
 				PrimaryKey:        id,
 				LegacyMissingProv: missingProv,
 			},
-			Fields: map[string]any{"content": content, "provenance": prov, "claim_id": claimID, "supersedes_id": supersedesID},
+			Fields: map[string]any{
+				"content":               content,
+				"provenance":            prov,
+				"claim_id":              claimID,
+				"status":                status,
+				"supersedes_id":         supersedesID,
+				"approved_by":           promo.approvedBy,
+				"actor":                 promo.actor,
+				"self_approval_demoted": selfApproved,
+			},
 		})
 		if strings.TrimSpace(supersedesID) != "" {
 			tk := RecordKey{Kind: "knowledge", RepoScope: repoScope, ID: strings.TrimSpace(supersedesID)}
@@ -4124,15 +4180,15 @@ func FixtureScene() Scene {
 			{
 				FindingID: "finding:fixture:candidate_mismatch", RepoScope: repo, Kind: "candidate_sha_mismatch",
 				Severity: "critical", Authority: AuthorityArtifactRef,
-				Title: "Task verification T-scene bound to stale candidate 11112222 != HEAD 9999aaaa",
-				Detail: "Fixture demonstration of candidate-bound proof applicability.",
+				Title:            "Task verification T-scene bound to stale candidate 11112222 != HEAD 9999aaaa",
+				Detail:           "Fixture demonstration of candidate-bound proof applicability.",
 				AffectedEntities: []string{kVer.CanonicalID(), kTaskA.CanonicalID()},
 			},
 			{
 				FindingID: "finding:fixture:lease_mismatch", RepoScope: repo, Kind: "lease_fence_mismatch",
 				Severity: "critical", Authority: AuthorityAuthoritativeOperational,
-				Title: "Authoring binding WT-stale-1 lease_generation=1 != task T-scene lease_generation=3",
-				Detail: "Fixture demonstration of stale lease fence detection.",
+				Title:            "Authoring binding WT-stale-1 lease_generation=1 != task T-scene lease_generation=3",
+				Detail:           "Fixture demonstration of stale lease fence detection.",
 				AffectedEntities: []string{kWT.CanonicalID(), kTaskA.CanonicalID()},
 			},
 		},
@@ -4268,15 +4324,15 @@ func extractGovernanceJournalSummary(doc map[string]any) (plan map[string]any, c
 	if sections, ok := doc["sections"].(map[string]any); ok {
 		if p, ok := sections["plan"].(map[string]any); ok {
 			plan = map[string]any{
-				"title":            firstStr(p, "title"),
-				"state":            firstStr(p, "state"),
-				"intent":           firstStr(p, "intent"),
-				"todo_ids":         toStringList(p["todo_ids"], 16),
-				"proof_hooks":      toStringList(p["proof_hooks"], 16),
-				"unknowns":         toStringList(p["unknowns"], 16),
-				"contradictions":   toStringList(p["unresolved_contradictions"], 16),
-				"human_questions":  toStringList(p["human_questions"], 16),
-				"updated_at":       firstStr(p, "updated_at"),
+				"title":           firstStr(p, "title"),
+				"state":           firstStr(p, "state"),
+				"intent":          firstStr(p, "intent"),
+				"todo_ids":        toStringList(p["todo_ids"], 16),
+				"proof_hooks":     toStringList(p["proof_hooks"], 16),
+				"unknowns":        toStringList(p["unknowns"], 16),
+				"contradictions":  toStringList(p["unresolved_contradictions"], 16),
+				"human_questions": toStringList(p["human_questions"], 16),
+				"updated_at":      firstStr(p, "updated_at"),
 			}
 		}
 		if t, ok := sections["trajectory"].(map[string]any); ok {
