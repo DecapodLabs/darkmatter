@@ -179,40 +179,84 @@ func TestServerResourcesAuthorityInvariantsColdRecomputeAndSSEResync126(t *testi
 	sceneAfterFlush := readSceneBody()
 	normalizeScene := func(raw []byte) []byte {
 		t.Helper()
-		var doc any
+		var doc map[string]any
 		if err := json.Unmarshal(raw, &doc); err != nil {
-			t.Fatalf("unmarshal scene: %v", err)
+			t.Fatalf("unmarshal scene map: %v", err)
 		}
-		var scrubTimestamps func(any)
-		scrubTimestamps = func(v any) {
-			switch cur := v.(type) {
+		isRFC3339 := func(s string) bool {
+			if s == "" {
+				return false
+			}
+			_, err := time.Parse(time.RFC3339, s)
+			return err == nil
+		}
+		var stripObservationClock func(v any) any
+		stripObservationClock = func(v any) any {
+			switch x := v.(type) {
 			case map[string]any:
-				delete(cur, "generated_at")
-				delete(cur, "observed_at")
-				delete(cur, "snapshot_age_basis")
-				if note, ok := cur["provenance_note"].(string); ok {
-					if idx := strings.Index(note, " observed_at="); idx >= 0 {
-						cur["provenance_note"] = note[:idx]
+				for k, val := range x {
+					if s, ok := val.(string); ok && (k == "generated_at" || k == "observed_at" || k == "snapshot_age_basis") && isRFC3339(s) {
+						x[k] = ""
+					} else {
+						x[k] = stripObservationClock(val)
 					}
 				}
-				for _, child := range cur {
-					scrubTimestamps(child)
-				}
+				return x
 			case []any:
-				for _, item := range cur {
-					scrubTimestamps(item)
+				for i, item := range x {
+					x[i] = stripObservationClock(item)
 				}
+				return x
+			case string:
+				if idx := strings.Index(x, "observed_at="); idx >= 0 {
+					rest := x[idx+len("observed_at="):]
+					end := strings.IndexAny(rest, " ,;\"'")
+					ts := rest
+					if end >= 0 {
+						ts = rest[:end]
+					}
+					if isRFC3339(ts) {
+						return strings.ReplaceAll(x, "observed_at="+ts, "observed_at=<obs>")
+					}
+				}
+				return x
+			default:
+				return v
 			}
 		}
-		scrubTimestamps(doc)
-		norm, err := json.Marshal(doc)
+		norm, err := json.Marshal(stripObservationClock(doc))
 		if err != nil {
 			t.Fatalf("marshal normalized scene: %v", err)
 		}
 		return norm
 	}
-	if !bytes.Equal(normalizeScene(sceneBeforeFlush), normalizeScene(sceneAfterFlush)) {
-		t.Fatal("cold recompute after full cache flush must equal pre-flush authoritative scene semantically")
+	beforeNorm := normalizeScene(sceneBeforeFlush)
+	afterNorm := normalizeScene(sceneAfterFlush)
+	if !bytes.Equal(beforeNorm, afterNorm) {
+		minLen := len(beforeNorm)
+		if len(afterNorm) < minLen {
+			minLen = len(afterNorm)
+		}
+		diffIdx := minLen
+		for i := 0; i < minLen; i++ {
+			if beforeNorm[i] != afterNorm[i] {
+				diffIdx = i
+				break
+			}
+		}
+		lo := diffIdx - 80
+		if lo < 0 {
+			lo = 0
+		}
+		hiB := diffIdx + 120
+		if hiB > len(beforeNorm) {
+			hiB = len(beforeNorm)
+		}
+		hiA := diffIdx + 120
+		if hiA > len(afterNorm) {
+			hiA = len(afterNorm)
+		}
+		t.Fatalf("cold recompute after full cache flush must equal pre-flush authoritative scene semantically (diff at %d):\nBEFORE: %s\nAFTER:  %s", diffIdx, string(beforeNorm[lo:hiB]), string(afterNorm[lo:hiA]))
 	}
 
 	// 4. SSE superseded cursor (simulating cold restart / lost pubsub events) emits explicit cursor_reset resync_required=true

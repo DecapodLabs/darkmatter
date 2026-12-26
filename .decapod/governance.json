@@ -143,6 +143,11 @@
         "docs/qualification/continuity-120.json",
         "internal/server/cache_event_qual_126_test.go"
       ]
+    },
+    {
+      "id": "chk:continuity-120-merge-b7a265e",
+      "summary": "Reconcile origin/main b7a265e (PR #168) into continuity #120 branch",
+      "input_digest": "sha256:9d6c039cf4a22036ee84c714ed46e1043a6b0b53e1c2e3ea44d894f28baa6f17"
     }
   ],
   "intents": {

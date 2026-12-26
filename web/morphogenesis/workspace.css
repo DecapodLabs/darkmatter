@@ -704,8 +704,8 @@
   z-index: 65;
 }
 
-.pill-top-right .util-btn.util-icon-btn[data-tip]:hover::after,
-.pill-top-right .util-btn.util-icon-btn[data-tip]:focus-visible::after {
+.pill-top-right .util-btn.util-icon-btn[data-tip]:not(.is-open):not([aria-expanded="true"]):hover::after,
+.pill-top-right .util-btn.util-icon-btn[data-tip]:not(.is-open):not([aria-expanded="true"]):focus-visible::after {
   opacity: 1;
   transform: translateY(0);
 }
