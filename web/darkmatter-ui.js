@@ -3483,6 +3483,196 @@ function isProofApplicableAndCurrent(proof, headSha) {
   return true;
 }
 
+// The Work summary folds authored and resolved links together. Use the scene's
+// typed evidence for counterfactuals. Never extrapolate from a visible subset.
+const unknownDependencies = Object.freeze({ status: 'unknown', read_only: true, grants_authority: false });
+
+function workGraph(scenes, auth) {
+  if (auth?.authorized !== true || (auth.authorizedRepos && !Array.isArray(auth.authorizedRepos)) ||
+      (auth.authorizedScopes && !Array.isArray(auth.authorizedScopes)) || auth.revoked || auth.accessRevoked ||
+      !Array.isArray(scenes) || !scenes.length || scenes.length > 8 ||
+      !['local', 'hosted'].includes(auth.mode) ||
+      (auth.mode === 'hosted' && (!auth.tenant || !auth.authorizedRepos || !auth.authorizedScopes))) return null;
+  const pins = [], tasks = new Map(), links = [], repos = new Set();
+  const valid = x => typeof x === 'string' && x.trim() === x && x.length > 0 && x.length <= 192;
+  const key = k => k?.kind === 'task' && valid(k.repo_scope) && valid(k.id) &&
+    !k.repo_scope.includes('::') && !k.id.includes('::') && [k.repo_scope, 'task', k.id].join('::');
+  const operational = 'authoritative_operational';
+  for (const scene of scenes) {
+    const s = scene?.source, repo = s?.repo_scope, tenant = s?.tenant_scope || '';
+    if (scene?.schema_version !== 'darkmatter.scene.v1' || !valid(repo) || repos.has(repo) ||
+        !valid(s.snapshot_id) || !valid(s.observed_head_sha) || !valid(scene.observed_at) || s.read_only !== true ||
+        s.coverage !== 'observed' || !Number.isFinite(Date.parse(scene.observed_at)) ||
+        (auth.tenant && tenant !== auth.tenant) || (pins.length && tenant !== pins[0].tenant) ||
+        (auth.authorizedRepos && !auth.authorizedRepos.includes(repo)) ||
+        (auth.authorizedScopes && !auth.authorizedScopes.includes(tenant)) ||
+        !Array.isArray(scene.collections) || scene.collections.length > 256 ||
+        !Array.isArray(scene.entities) || scene.entities.length > 8192 ||
+        (scene.edges !== null && (!Array.isArray(scene.edges) || scene.edges.length > 16384))) return null;
+    repos.add(repo);
+    pins.push({ repo, tenant, head: s.observed_head_sha, snapshot: s.snapshot_id, observed: scene.observed_at });
+    const complete = (table, count) => {
+      const rows = scene.collections.filter(c => c?.table === table && c.repo_scope === repo);
+      const c = rows[0];
+      return rows.length === 1 && c.coverage === 'observed' && c.offset === 0 && c.truncated === false &&
+        !c.next_cursor && c.returned_rows === count && c.total_rows === count;
+    };
+    const before = tasks.size, start = links.length;
+    for (const e of scene.entities) {
+      if (e?.key?.kind !== 'task') continue;
+      const id = key(e.key), status = e.epistemic_state;
+      if (!id || id !== e.canonical_id || e.key.repo_scope !== repo || tasks.has(id) ||
+          e.coverage !== 'observed' || e.authority !== operational || tasks.size >= 256 ||
+          !Number.isSafeInteger(e.revision) || e.revision < 0 ||
+          e.task_custody?.unresolved_authored_dependencies?.length ||
+          !['open', 'pending', 'in_progress', 'claimed', 'blocked', 'done', 'completed'].includes(status)) return null;
+      tasks.set(id, { id, repo, revision: e.revision, status, done: ['done', 'completed'].includes(status),
+        title: String(e.label || e.key.id).slice(0, 100), requires: new Set(), dependents: new Set() });
+    }
+    for (const e of scene.edges || []) {
+      if (!e?.edge_kind) return null;
+      if (typeof e.edge_kind !== 'string') return null;
+      if (!e.edge_kind.startsWith('depends_on')) continue;
+      if (e.edge_kind !== 'depends_on_resolved' || e.basis !== 'explicit_fk' || e.authority !== operational ||
+          e.resolved !== true || e.from_key?.repo_scope !== repo || !valid(e.edge_id) ||
+          key(e.from_key) !== e.from_canonical_id || key(e.to_key) !== e.to_canonical_id ||
+          links.length >= 1024) return null;
+      links.push({ from: e.from_canonical_id, to: e.to_canonical_id, evidence: e.edge_id });
+    }
+    if (!complete('tasks', tasks.size - before) || !complete('task_dependencies', links.length - start)) return null;
+  }
+  const compare = (a, b) => a < b ? -1 : a > b ? 1 : 0;
+  pins.sort((a, b) => compare(a.repo, b.repo));
+  links.sort((a, b) => compare(a.from, b.from) || compare(a.to, b.to) || compare(a.evidence, b.evidence));
+  const pairs = new Map();
+  for (const edge of links) {
+    const a = tasks.get(edge.from), b = tasks.get(edge.to);
+    if (!a || !b) return null;
+    a.requires.add(b.id);
+    b.dependents.add(a.id);
+    const pair = JSON.stringify([a.repo, b.repo]);
+    if (!pairs.has(pair)) pairs.set(pair, { from: a.repo, to: b.repo, edges: [] });
+    pairs.get(pair).edges.push(edge);
+  }
+  // An independently supplied task projection cannot silently omit an
+  // authored requirement just because the link page looks complete.
+  for (const scene of scenes) for (const e of scene.entities) {
+    if (e?.key?.kind !== 'task') continue;
+    const ids = e.task_custody?.resolved_dependencies;
+    const recorded = tasks.get(e.canonical_id).requires;
+    if (ids && (!Array.isArray(ids) || ids.length > 1024 || ids.some(id =>
+      !recorded.has(e.key.repo_scope + '::task::' + id)))) return null;
+  }
+  const rows = [...tasks.keys()].sort().map(id => {
+    const { requires, dependents, ...row } = tasks.get(id);
+    return { ...row, blockers: [...requires].filter(k => !tasks.get(k).done) };
+  });
+  return { pins, tasks, rows, pairs: [...pairs.values()] };
+}
+
+// Each traversal visits a task once. A frontier beyond the bound invalidates
+// negative results too. The graph cap also bounds the existing path finder.
+function workReach(tasks, roots, direction) {
+  const seen = new Set(roots);
+  let frontier = [...roots];
+  for (let depth = 0; frontier.length; depth++) {
+    if (depth > 32) return null;
+    const next = [];
+    for (const id of frontier) for (const k of tasks.get(id)[direction]) {
+      if (!seen.has(k)) { seen.add(k); next.push(k); }
+    }
+    frontier = next;
+  }
+  return [...seen].filter(k => !roots.has(k)).sort();
+}
+
+function workCycles(tasks, rows) {
+  // Tarjan components over recorded links only. A proposed edge never
+  // changes existing groups, evidence, or the simultaneous simulation.
+  const stack = [], active = new Set(), index = new Map(), low = new Map(), cycles = [];
+  function visit(id) {
+    index.set(id, index.size);
+    low.set(id, index.get(id));
+    stack.push(id);
+    active.add(id);
+    for (const next of tasks.get(id).requires) {
+      if (!index.has(next)) {
+        visit(next);
+        low.set(id, Math.min(low.get(id), low.get(next)));
+      } else if (active.has(next)) low.set(id, Math.min(low.get(id), index.get(next)));
+    }
+    if (index.get(id) !== low.get(id)) return;
+    const members = [];
+    do {
+      members.push(stack.pop());
+      active.delete(members.at(-1));
+    } while (members.at(-1) !== id);
+    if (members.length > 1 || tasks.get(id).requires.has(id)) cycles.push(members.sort());
+  }
+  for (const { id } of rows) if (!index.has(id)) visit(id);
+  return cycles;
+}
+
+export function projectWorkDependencies(scenes, query, auth) {
+  const graph = workGraph(scenes, auth);
+  if (!graph || !Array.isArray(query?.assume) || !query.assume.length || query.assume.length > 256 ||
+      !Array.isArray(query.pins) || query.pins.length !== graph.pins.length ||
+      !graph.pins.every((pin, i) => Object.keys(pin).every(k => pin[k] === query.pins[i]?.[k]))) return unknownDependencies;
+  const { pins, tasks, rows, pairs } = graph;
+  const assumed = new Set(query.assume);
+  for (const id of assumed) if (tasks.get(id)?.done !== false) return unknownDependencies;
+  const upstream = workReach(tasks, assumed, 'requires');
+  const downstream = workReach(tasks, assumed, 'dependents');
+  if (!upstream || !downstream) return unknownDependencies;
+  const immediate = [], conditional = [];
+  const byId = new Map(rows.map(row => [row.id, row]));
+  for (const id of downstream) {
+    const row = byId.get(id);
+    if (row.done) continue;
+    const residual = row.blockers.filter(k => !assumed.has(k));
+    const satisfied = row.blockers.filter(k => assumed.has(k));
+    if (satisfied.length && !residual.length) immediate.push(id);
+    else conditional.push({ id, satisfied, residual });
+  }
+  let proposal = null;
+  if (query.proposal) {
+    const { from, to } = query.proposal;
+    if (!tasks.has(from) || !tasks.has(to) || tasks.get(from).requires.has(to) ||
+        !workReach(tasks, new Set([to]), 'requires')) return unknownDependencies;
+    const bySource = new Map(rows.map(r => [r.id, tasks.get(r.id).requires]));
+    const path = recordedReturnPath({ bySource }, from, to);
+    proposal = { from, to, cycle: path.length ? [from, ...path] : [] };
+  }
+  return { ...unknownDependencies, status: 'preview', pins, rows, pairs, assumed: [...assumed].sort(),
+    upstream, downstream, immediate, conditional, proposal, cycles: workCycles(tasks, rows) };
+}
+
+// Compare dependency observations, never task success. Re-evaluate both
+// observations under the current grant, rejecting drift in identity or links.
+export function compareWorkDependencies(before, query, after, auth) {
+  const prediction = projectWorkDependencies(before, query, auth);
+  const now = workGraph(after, auth);
+  if (prediction.status !== 'preview' || !now || now.pins.length !== prediction.pins.length ||
+      now.rows.length !== prediction.rows.length || JSON.stringify(now.pairs) !== JSON.stringify(prediction.pairs) ||
+      !now.pins.every((p, i) => {
+        const old = prediction.pins[i];
+        return p.repo === old.repo && p.tenant === old.tenant && p.snapshot !== old.snapshot &&
+          Date.parse(p.observed) > Date.parse(old.observed);
+      })) return unknownDependencies;
+  const affected = new Set(prediction.downstream);
+  const outcomes = [];
+  for (const [i, row] of now.rows.entries()) {
+    const old = prediction.rows[i];
+    if (old.id !== row.id || row.revision < old.revision ||
+        (row.status !== old.status && row.revision === old.revision)) return unknownDependencies;
+    if (!affected.has(row.id) || old.done) continue;
+    const expected = old.blockers.filter(k => !prediction.assumed.includes(k));
+    outcomes.push({ id: row.id, expected, observed: row.blockers,
+      matches: JSON.stringify(expected) === JSON.stringify(row.blockers) });
+  }
+  return { ...unknownDependencies, status: 'comparison', before: prediction.pins, after: now.pins, outcomes };
+}
+
 export function projectWorkInspection(snapshot, options = {}) {
   const snap = (snapshot && typeof snapshot === 'object') ? snapshot : {};
   const source = (snap.source && typeof snap.source === 'object') ? snap.source : {};
@@ -5323,7 +5513,7 @@ export function mountDarkmatter(container, options = {}) {
     explorerSelectedOutcome: '',
     explorerEpoch: 0,
     explorerAbortCtrl: null,
-    workView: ['board', 'list', 'execution'].includes(options.initialWorkView) ? options.initialWorkView : 'board',
+    workView: ['board', 'list', 'execution', 'dependencies'].includes(options.initialWorkView) ? options.initialWorkView : 'board',
     crossHarnessOptIn: Boolean(options.crossHarnessOptIn),
     crossHarnessMode: options.initialCrossHarnessMode === 'chronological' ? 'chronological' : 'waterfall',
     crossHarnessSessionId: '',
@@ -13038,6 +13228,211 @@ export function mountDarkmatter(container, options = {}) {
     workspaceNode.appendChild(panel);
   }
 
+  let investigation = null;
+
+  function workAccess() {
+    return options.workInspectionAuth || { mode: options.mode, authorized: options.mode === 'local' };
+  }
+
+  function workObservation() {
+    const s = state.snapshot.source;
+    return JSON.stringify([state.selectedRepoId, s.repository, s.head_commit || s.head_sha, s.watermark,
+      s.checkout_id, state.selectedTaskId, state.snapshot.generated_at, workAccess()]);
+  }
+
+  function clearInvestigation() {
+    investigation?.controller?.abort();
+    investigation = null;
+  }
+
+  function investigationCurrent(view) {
+    return view && investigation === view && !state.unmounted && !state.remoteAuthError &&
+      state.lens === 'work' && state.workView === 'dependencies' && currentSnapshotView() &&
+      view.observation === workObservation();
+  }
+
+  function previewQuery(view) {
+    return { pins: view.pins, assume: [...view.assume], proposal: view.target ?
+      { from: view.focus, to: view.target } : null };
+  }
+
+  function getWorkDependencies() {
+    const v = investigation;
+    if (!investigationCurrent(v) || v.loading) return unknownDependencies;
+    return v.comparison || projectWorkDependencies(v.scenes, previewQuery(v), workAccess());
+  }
+
+  async function observeWorkDependencies(compare = false) {
+    const previous = compare && investigationCurrent(investigation) ? investigation : null;
+    clearInvestigation();
+    const controller = new AbortController();
+    const v = investigation = { observation: workObservation(), controller, loading: true,
+      assume: new Set(), direction: 'both', history: [] };
+    renderWorkspaceOnly();
+    try {
+      const auth = workAccess();
+      if (!investigationCurrent(v) || !auth.authorized || auth.revoked || auth.accessRevoked) return;
+      const repoId = state.selectedRepoId;
+      const read = options.fetchGovernanceScene || (options.mode === 'local' && auth.mode === 'local' &&
+        (await import('./morphogenesis/local_http_adapter.js')).createLocalHttpAdapter().fetchGovernanceScene);
+      if (!read || !investigationCurrent(v)) return;
+      const raw = await read({ repoId, signal: controller.signal });
+      if (!investigationCurrent(v)) return;
+      const scenes = Array.isArray(raw) ? raw : [raw];
+      const graph = workGraph(scenes, workAccess());
+      const source = state.snapshot.source, head = source.head_commit || source.head_sha;
+      const primary = scenes[0]?.source;
+      if (!graph || primary.observed_head_sha !== head ||
+          ![primary.repo_scope, primary.repository_name].includes(source.repository) ||
+          (auth.mode === 'hosted' && primary.repo_scope !== (repoId || source.repository))) return;
+      // A host can reuse mutable response objects. Retain only the evidence
+      // needed to compare these scoped observations.
+      v.scenes = structuredClone(scenes.map(({ schema_version, observed_at, source, collections, entities, edges }) =>
+        ({ schema_version, observed_at, source, collections, entities: entities.filter(e => e?.key?.kind === 'task'),
+          edges: (edges || []).filter(e => e.edge_kind.startsWith('depends_on')) })));
+      v.pins = graph.pins;
+      v.focus = graph.rows.find(r => r.repo === primary.repo_scope &&
+        r.id === primary.repo_scope + '::task::' + state.selectedTaskId)?.id || graph.rows[0]?.id;
+      if (previous) v.comparison = compareWorkDependencies(previous.scenes, previewQuery(previous), scenes, workAccess());
+    } catch {
+      // Never interpolate transport errors, which may include withdrawn IDs.
+      v.scenes = null;
+    } finally {
+      if (investigation === v && !state.unmounted) {
+        v.loading = false;
+        renderWorkspaceOnly();
+      }
+    }
+  }
+
+  function renderWorkDependencies(parent) {
+    const panel = createEl(doc, 'section', 'dm-scroll-view dm-deps');
+    parent.appendChild(panel);
+    const v = investigation;
+    const controls = createEl(doc, 'div', 'dm-deps-actions');
+    panel.appendChild(controls);
+    function button(host, label, action, active = false) {
+      const b = createEl(doc, 'button', 'dm-btn' + (active ? ' dm-btn--active' : ''), label);
+      b.type = 'button';
+      b.addEventListener('click', action);
+      host.appendChild(b);
+      return b;
+    }
+    const status = createEl(doc, 'p', '', 'Read-only preview. Satisfying prerequisites grants no authority to act.');
+    status.setAttribute('role', 'status');
+    panel.appendChild(status);
+    button(controls, v?.loading ? 'Cancel' : 'Read dependencies', () => {
+      if (!v?.loading) return observeWorkDependencies();
+      clearInvestigation();
+      renderWorkspaceOnly();
+    });
+    if (v?.loading) { status.textContent = 'Reading observed dependencies…'; return; }
+    const graph = investigationCurrent(v) && workGraph(v.scenes, workAccess());
+    if (!graph) {
+      if (v || !currentSnapshotView()) status.textContent = 'Unknown. A complete, current observation is required.';
+      return;
+    }
+    const refresh = (action, focus) => {
+      if (investigationCurrent(v) && workGraph(v.scenes, workAccess())) action();
+      else clearInvestigation();
+      renderWorkspaceOnly();
+      if (focus) workspaceRef.querySelector?.('[data-dependency-focus="' + focus + '"]')?.focus();
+    };
+    for (const pin of graph.pins) panel.appendChild(createEl(doc, 'small', '', [pin.repo, pin.head, pin.snapshot, pin.observed].join(' · ')));
+    if (v.comparison) {
+      status.textContent = v.comparison.status === 'comparison' ?
+        'Later observation compared with predicted blockers. No completion credit.' : 'Comparison unknown. Check observation continuity.';
+      for (const item of v.comparison.outcomes || []) panel.appendChild(createEl(doc, 'p', '',
+        item.id + (item.matches ? ' · matched' : ' · differed') + ' · expected ' +
+        (item.expected.join(', ') || 'none') + ' · observed ' + (item.observed.join(', ') || 'none')));
+      return;
+    }
+    const result = getWorkDependencies();
+    const preview = result.status === 'preview';
+    if (v.assume.size && !preview) status.textContent = 'Unknown. Check selection, evidence and traversal limits.';
+    if (preview) button(controls, 'Compare later observation', () => observeWorkDependencies(true));
+    button(controls, 'Clear', () => refresh(() => { v.assume.clear(); v.target = ''; }));
+    for (const direction of ['both', 'upstream', 'downstream']) {
+      button(controls, direction, () => refresh(() => { v.direction = direction; }, direction),
+        direction === v.direction).setAttribute('data-dependency-focus', direction);
+    }
+    const move = id => { v.focus = id; v.target = ''; };
+    if (v.history.length) button(controls, 'Back to selection', () => refresh(() => move(v.history.pop()), 'selected'));
+    const layout = createEl(doc, 'div', 'dm-deps-grid');
+    panel.appendChild(layout);
+    function column(title) {
+      const col = createEl(doc, 'div', 'dm-deps-column');
+      col.appendChild(createEl(doc, 'h3', '', title));
+      layout.appendChild(col);
+      return col;
+    }
+    const left = column('Requires'), center = column('Assume complete'), right = column('Required by');
+    const selected = graph.tasks.get(v.focus);
+    if (!selected) return;
+    function inspect(host, id, label) {
+      const btn = button(host, label || id, () => refresh(() => {
+        if (v.focus !== id) { v.history.push(v.focus); move(id); }
+      }, 'selected'), id === v.focus);
+      if (host.className.includes('dm-deps-row') && id === v.focus) btn.setAttribute('data-dependency-focus', 'selected');
+      return btn;
+    }
+    const roots = v.assume.size && !v.history.length ? v.assume : new Set([v.focus]);
+    const up = workReach(graph.tasks, roots, 'requires'), down = workReach(graph.tasks, roots, 'dependents');
+    if (!up || !down) { status.textContent = 'Unknown. Path exceeds the traversal bound.'; return; }
+    const related = new Set([...roots, ...up, ...down]);
+    for (const [dir, host, ids] of [['upstream', left, up], ['downstream', right, down]]) {
+      if (v.direction !== 'both' && v.direction !== dir) host.className += ' dm-deps-muted';
+      for (const id of ids) {
+        const residual = result.conditional?.find(r => r.id === id);
+        const label = result.immediate?.includes(id) ? ' · loses last blocker' :
+          residual ? ' · conditional · remaining ' + (residual.residual.join(', ') || 'none') : '';
+        inspect(host, id, id + label);
+      }
+    }
+    const target = createEl(doc, 'select', 'dm-input');
+    target.setAttribute('aria-label', 'Propose a new prerequisite for ' + v.focus);
+    target.setAttribute('data-dependency-focus', 'proposal');
+    for (const id of ['', ...graph.rows.map(r => r.id).filter(k => !selected.requires.has(k))]) {
+      const opt = createEl(doc, 'option', '', id || 'Propose requirement…');
+      opt.value = id;
+      target.appendChild(opt);
+    }
+    target.value = v.target || '';
+    target.addEventListener('change', () => refresh(() => { v.target = target.value; }, 'proposal'));
+    center.appendChild(createEl(doc, 'strong', '', v.focus + ' · ' + selected.title));
+    center.appendChild(target);
+    if (result.proposal) {
+      const p = result.proposal;
+      center.appendChild(createEl(doc, 'p', 'dm-deps-proposed', 'Proposed · ' + p.from + ' ⇢ ' + p.to +
+        (p.cycle.length ? ' · cycle ' + p.cycle.join(' → ') : ' · no return path')));
+    }
+    if (!preview && !v.assume.size) center.appendChild(createEl(doc, 'p', '', 'Select open tasks to simulate joint completion.'));
+    for (const [i, row] of graph.rows.entries()) {
+      const wrap = createEl(doc, 'div', 'dm-deps-row' + (related.has(row.id) ? '' : ' dm-deps-muted'));
+      center.appendChild(wrap);
+      if (!row.done) {
+        const box = createEl(doc, 'input');
+        box.type = 'checkbox';
+        box.checked = v.assume.has(row.id);
+        box.setAttribute('aria-label', 'Assume complete ' + row.id);
+        box.setAttribute('data-dependency-focus', String(i));
+        box.addEventListener('change', () => refresh(() => {
+          if (box.checked) v.assume.add(row.id); else v.assume.delete(row.id);
+        }, String(i)));
+        wrap.appendChild(box);
+      }
+      inspect(wrap, row.id, row.id + ' · ' + row.status + ' · r' + row.revision);
+    }
+    function group(label, rows) {
+      const groupButton = button(panel, label, () => refresh(() => { v.open = v.open === label ? '' : label; }));
+      groupButton.setAttribute('aria-expanded', String(v.open === label));
+      if (v.open === label) for (const [id, text] of rows) inspect(panel, id, text);
+    }
+    for (const cycle of result.cycles || []) group('Recorded cycle · ' + cycle[0], cycle.map(id => [id, id]));
+    for (const pair of graph.pairs) group(pair.from + ' → ' + pair.to, pair.edges.map(e =>
+      [e.from, e.from + ' → ' + e.to + ' · ' + e.evidence]));
+  }
+
   function renderWorkLens(workspaceNode) {
     const snap = state.snapshot;
     const inspection = projectWorkInspection(snap, {
@@ -13076,7 +13471,7 @@ export function mountDarkmatter(container, options = {}) {
     sub.appendChild(left);
 
     const right = createEl(doc, 'div', 'dm-subbar-group');
-    for (const v of [{ id: 'board', lbl: 'Board' }, { id: 'list', lbl: 'List' }, { id: 'execution', lbl: 'Execution' }]) {
+    for (const v of [{ id: 'board', lbl: 'Board' }, { id: 'list', lbl: 'List' }, { id: 'execution', lbl: 'Execution' }, { id: 'dependencies', lbl: 'Dependencies' }]) {
       const btn = createEl(doc, 'button', 'dm-btn' + (state.workView === v.id ? ' dm-btn--active' : ''), v.lbl);
       btn.type = 'button';
       btn.setAttribute('data-work-view', v.id);
@@ -13100,6 +13495,11 @@ export function mountDarkmatter(container, options = {}) {
     renderWorkInspectionStrip(workspaceNode, inspection);
 
     if (inspection.access_restricted) {
+      return;
+    }
+
+    if (state.workView === 'dependencies') {
+      renderWorkDependencies(workspaceNode);
       return;
     }
 
@@ -20490,6 +20890,7 @@ export function mountDarkmatter(container, options = {}) {
   }
 
   function renderWorkspaceContent() {
+    if (investigation && !investigationCurrent(investigation)) clearInvestigation();
     workspaceRef.setAttribute('data-observation-view', workspaceViewKey());
     clearNode(workspaceRef);
     if (state.remoteAuthError) {
@@ -21076,8 +21477,10 @@ export function mountDarkmatter(container, options = {}) {
     refreshAssembly,
     refreshAtlas,
     setAtlasScope,
+    observeWorkDependencies,
+    getWorkDependencies,
     setWorkView(view) {
-      if (['board', 'list', 'execution'].includes(view)) {
+      if (['board', 'list', 'execution', 'dependencies'].includes(view)) {
         state.workView = view;
         renderWorkspaceOnly();
       }
@@ -21234,6 +21637,7 @@ export function mountDarkmatter(container, options = {}) {
     },
     unmount() {
       state.unmounted = true;
+      clearInvestigation();
       glidingPills.destroy();
       affectiveSurfaces.destroy();
       manifoldPulse.destroy();
@@ -21285,6 +21689,8 @@ if (typeof globalThis !== 'undefined') {
     WORK_INSPECTION_SCHEMA,
     WORK_INTERVENTION_CATEGORIES,
     projectWorkInspection,
+    projectWorkDependencies,
+    compareWorkDependencies,
     CROSS_HARNESS_INSPECTION_SCHEMA,
     CROSS_HARNESS_SPAN_KINDS,
     CROSS_HARNESS_METRIC_QUALITIES,

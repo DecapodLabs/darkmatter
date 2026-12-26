@@ -13983,3 +13983,137 @@ test('#120 workspace continuity UI client & controls: privacy modes, revocation/
   assert.equal(client.getState().authenticated, false);
   assert.equal(client.getState().lastStatus, 'session_revoked');
 });
+
+function dependencyScene165(repo = 'r', ids = ['A', 'B', 'canary', 'rollout', 'X', 'Y'], links = [
+  ['canary', 'A'], ['canary', 'B'], ['rollout', 'canary'], ['X', 'Y'], ['Y', 'X'],
+]) {
+  const key = (id, scope) => ({ kind: 'task', repo_scope: scope, id });
+  const page = (table, count) => ({ table, repo_scope: repo, coverage: 'observed',
+    offset: 0, truncated: false, returned_rows: count, total_rows: count });
+  return {
+    schema_version: 'darkmatter.scene.v1', observed_at: '2026-01-01T00:00:00Z',
+    source: { repo_scope: repo, tenant_scope: 'tenant', repository_name: repo,
+      snapshot_id: 'first', observed_head_sha: '09125edf', coverage: 'observed', read_only: true },
+    collections: [page('tasks', ids.length), page('task_dependencies', links.length)],
+    entities: ids.map(id => ({ key: key(id, repo), canonical_id: repo + '::task::' + id, revision: 1,
+      authority: 'authoritative_operational', coverage: 'observed', epistemic_state: 'open' })),
+    edges: links.map(([from, to, other = repo], i) => ({ from_key: key(from, repo), to_key: key(to, other),
+      edge_id: 'fk:' + i, from_canonical_id: repo + '::task::' + from, to_canonical_id: other + '::task::' + to,
+      edge_kind: 'depends_on_resolved', authority: 'authoritative_operational', resolved: true, basis: 'explicit_fk' })),
+  };
+}
+
+const pin165 = repo => ({ repo, tenant: 'tenant', head: '09125edf', snapshot: 'first', observed: '2026-01-01T00:00:00Z' });
+const auth165 = { mode: 'hosted', authorized: true, tenant: 'tenant', authorizedScopes: ['tenant'], authorizedRepos: ['r', 's'] };
+const query165 = { pins: [pin165('r')], assume: ['r::task::A', 'r::task::B'] };
+
+test('165 · frozen joint prerequisite oracle, separate proposed cycle and subsequent observation', async () => {
+  const { projectWorkDependencies: project, compareWorkDependencies: compare } = await import('./darkmatter-ui.js');
+  const scene = dependencyScene165();
+  const original = JSON.stringify(scene);
+  const read = (assume, proposal) => project([scene], { ...query165, assume, proposal }, auth165);
+  const [a, b] = query165.assume, c = 'r::task::canary', d = 'r::task::rollout';
+  for (const id of [a, b]) assert.deepEqual(read([id]).immediate, []);
+  const result = read([a, b]);
+  assert.deepEqual(result.immediate, [c]);
+  assert.deepEqual(result.conditional, [{ id: d, satisfied: [], residual: [c] }]);
+  assert.deepEqual(result.downstream, [c, d]);
+  assert.deepEqual(read([d]).upstream, [a, b, c]);
+  assert.deepEqual(read([b, a, a]), result);
+  assert.deepEqual(result.cycles, [['r::task::X', 'r::task::Y']]);
+  assert.deepEqual(read([a], { from: a, to: d }).proposal.cycle, [a, d, c, a]);
+  assert.deepEqual(read([a], { from: a, to: b }).proposal.cycle, []);
+  assert.equal(result.grants_authority, false);
+  assert.equal(JSON.stringify(scene), original);
+  for (const edge_kind of ['citation', 'primary_custody', 'verification', 'source_import']) {
+    scene.edges.push({ ...scene.edges[0], edge_kind });
+  }
+  scene.entities.reverse();
+  scene.edges.reverse();
+  assert.deepEqual(read([a, b]), result);
+  const after = structuredClone(scene);
+  after.source.snapshot_id = 'second';
+  after.observed_at = '2026-01-01T01:00:00Z';
+  for (const row of after.entities) if (query165.assume.includes(row.canonical_id)) {
+    row.epistemic_state = 'done';
+    row.revision++;
+  }
+  assert.deepEqual(compare([scene], query165, [after], auth165).outcomes, [
+    { id: c, expected: [], observed: [], matches: true },
+    { id: d, expected: [c], observed: [c], matches: true },
+  ]);
+  after.entities.find(e => e.canonical_id === b).epistemic_state = 'open';
+  assert.equal(compare([scene], query165, [after], auth165).outcomes[0].matches, false);
+  assert.equal(compare([scene], query165, [scene], auth165).status, 'unknown');
+});
+
+test('165 · missing observations, hidden endpoint, ambiguous scope and exhausted search reveal no graph', async () => {
+  const { projectWorkDependencies: project } = await import('./darkmatter-ui.js');
+  const unknown = { status: 'unknown', read_only: true, grants_authority: false };
+  const r = dependencyScene165('r', ['A', 'B'], [['B', 'A', 's']]);
+  const s = dependencyScene165('s', ['A'], []);
+  const q = { pins: [pin165('r'), pin165('s')], assume: ['s::task::A'] };
+  const result = project([s, r], q, auth165);
+  assert.deepEqual(result.immediate, ['r::task::B']);
+  assert.deepEqual(result.pairs.map(p => [p.from, p.to]), [['r', 's']]);
+  assert.deepEqual(project([r, s], { ...q, assume: ['r::task::A'] }, auth165).immediate, []);
+  for (const auth of [{ revoked: true }, { authorizedRepos: ['r'] }, { authorizedScopes: [] }, { tenant: 'other' }]) {
+    assert.deepEqual(project([r, s], q, { ...auth165, ...auth }), unknown);
+  }
+  for (const assume of [[], ['s::task::A', 'missing']]) assert.deepEqual(project([r, s], { ...q, assume }, auth165), unknown);
+  for (const mutate of [
+    x => x.collections[0].truncated = true, x => x.collections[1].total_rows++,
+    x => x.source.snapshot_id = 'expired', x => x.source.observed_head_sha = 'expired',
+    x => x.edges[0].resolved = false, x => x.entities[0].epistemic_state = 'unknown',
+    x => x.edges[0].edge_kind = 'depends_on_authored_unresolved', x => x.edges[0].to_key.id = 'hidden',
+  ]) {
+    const copy = structuredClone(r);
+    mutate(copy);
+    assert.deepEqual(project([copy, s], q, auth165), unknown);
+  }
+  const ids = Array.from({ length: 35 }, (_, i) => String(i));
+  const chain = dependencyScene165('r', ids, ids.slice(1).map((id, i) => [id, ids[i]]));
+  assert.deepEqual(project([chain], { pins: query165.pins, assume: ['r::task::0'],
+    proposal: { from: 'r::task::0', to: 'r::task::34' } }, auth165), unknown);
+});
+
+test('165 · Work and read-only query agree, revoke on drill-down and discard a late scene after switching', async () => {
+  const doc = createFakeDocument(), container = doc.createElement('div');
+  const auth = structuredClone(auth165), scene = dependencyScene165();
+  const snapshot = sampleSnapshot({ source: { repository: 'r' } });
+  let late, dispatches = 0;
+  const original = JSON.stringify([snapshot, scene]);
+  const handle = mountDarkmatter(container, {
+    document: doc, mode: 'hosted', initialLens: 'work', initialWorkView: 'dependencies',
+    selectedRepoId: 'r', repositories: [{ id: 'r' }, { id: 's' }], workInspectionAuth: auth,
+    fetchSnapshot: async () => snapshot, fetchGovernanceScene: async () => late || scene,
+    onDispatch: () => { dispatches++; },
+  });
+  await handle.refresh({ force: true });
+  await handle.observeWorkDependencies();
+  for (const id of query165.assume) {
+    const box = container.findAll(n => n.getAttribute('aria-label') === 'Assume complete ' + id)[0];
+    assert.ok(box, container.textContent.slice(-440));
+    box.checked = true;
+    box.dispatch('change');
+  }
+  assert.deepEqual(handle.getWorkDependencies().immediate, ['r::task::canary']);
+  assert.ok(container.textContent.includes('r::task::canary · loses last blocker'));
+  assert.ok(container.textContent.includes('r::task::rollout · conditional · remaining r::task::canary'));
+  auth.revoked = true;
+  container.findAll(n => n.textContent === 'r → r')[0].dispatch('click');
+  assert.equal(handle.getWorkDependencies().status, 'unknown');
+  assert.ok(!container.textContent.includes('r::task::canary'));
+  auth.revoked = false;
+  let resolve;
+  late = new Promise(r => { resolve = r; });
+  const pending = handle.observeWorkDependencies();
+  await handle.setRepository('s');
+  resolve(scene);
+  await pending;
+  assert.equal(handle.getWorkDependencies().status, 'unknown');
+  assert.ok(!container.textContent.includes('r::task::canary'));
+  assert.equal(dispatches, 0);
+  assert.equal(JSON.stringify([snapshot, scene]), original);
+  handle.unmount();
+});
