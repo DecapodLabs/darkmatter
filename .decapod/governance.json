@@ -122,6 +122,11 @@
       "id": "cp-dm-guide-briefing-merge-ed555af",
       "summary": "Reconcile origin/main ed555af (PR #166) with #139 View guide (I) hover fix and Morphogenesis Return-to-Work Briefing wiring",
       "input_digest": "sha256:bcbd375c70fe119a48f4e1d7e60dd9e1cb33ea5165bb3592e328e6e6b6aede4c"
+    },
+    {
+      "id": "cp-dm-guide-briefing-postmerge-spec-reviews",
+      "summary": "Bind post-merge canonical living spec reviews against origin/main ed555af",
+      "input_digest": "sha256:298bcea6f51979a8e30d20fe2f01c7a843a2bffac83cc6ef7f5b1cca41c63ce7"
     }
   ],
   "intents": {
@@ -167,33 +172,33 @@
         {
           "disposition": "unchanged_with_reason",
           "path": ".decapod/managed/specs/ARCHITECTURE.md",
-          "reason": "No architectural boundary change after merging origin/main ed555af.",
+          "reason": "Bind post-merge ARCHITECTURE.md review against committed origin/main ed555af merge.",
           "reviewed_code_fingerprint": "f471f62963443f083226a7d869419e4cd762f7821aac3821ab955b815df14c1d",
-          "reviewed_diff_fingerprint": "3a92b90bde0da91cdd7458c86f8831c6fcedbed89077658b0f8296f0d889732e",
+          "reviewed_diff_fingerprint": "36195612e5e7d8224a7ca14e80c513f65520d34551d88b56492e14e44e8bf96c",
           "spec_material_hash": "518b338dfe5b472d96168863da84c69980a40ab5676be87e58e099fc6e51aa25"
         },
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/INTERFACES.md",
-          "reason": "Re-bound INTERFACES.md after merging origin/main ed555af for #139 View guide (I) hover fix and Return-to-Work Briefing wiring.",
+          "reason": "Bind post-merge INTERFACES.md review against committed origin/main ed555af merge for #139 View guide (I) hover removal and Morphogenesis briefing wiring.",
           "reviewed_code_fingerprint": "f471f62963443f083226a7d869419e4cd762f7821aac3821ab955b815df14c1d",
-          "reviewed_diff_fingerprint": "3a92b90bde0da91cdd7458c86f8831c6fcedbed89077658b0f8296f0d889732e",
+          "reviewed_diff_fingerprint": "36195612e5e7d8224a7ca14e80c513f65520d34551d88b56492e14e44e8bf96c",
           "spec_material_hash": "a401e4d015632e4cd40ca6511d8a2b6b10a4eb1ee0cf66d8d05c7b6db0d961d5"
         },
         {
           "disposition": "unchanged_with_reason",
           "path": ".decapod/managed/specs/OPERATIONS.md",
-          "reason": "No operational workflow change authored on this branch after merging origin/main ed555af.",
+          "reason": "Bind post-merge OPERATIONS.md review against committed origin/main ed555af merge.",
           "reviewed_code_fingerprint": "f471f62963443f083226a7d869419e4cd762f7821aac3821ab955b815df14c1d",
-          "reviewed_diff_fingerprint": "3a92b90bde0da91cdd7458c86f8831c6fcedbed89077658b0f8296f0d889732e",
+          "reviewed_diff_fingerprint": "36195612e5e7d8224a7ca14e80c513f65520d34551d88b56492e14e44e8bf96c",
           "spec_material_hash": "b1333a5bba47dced07affbc4f6faff46f672978e71b8dc09308685fe553823ee"
         },
         {
           "disposition": "unchanged_with_reason",
           "path": ".decapod/managed/specs/SECURITY.md",
-          "reason": "No security regression after merging origin/main ed555af.",
+          "reason": "Bind post-merge SECURITY.md review against committed origin/main ed555af merge.",
           "reviewed_code_fingerprint": "f471f62963443f083226a7d869419e4cd762f7821aac3821ab955b815df14c1d",
-          "reviewed_diff_fingerprint": "3a92b90bde0da91cdd7458c86f8831c6fcedbed89077658b0f8296f0d889732e",
+          "reviewed_diff_fingerprint": "36195612e5e7d8224a7ca14e80c513f65520d34551d88b56492e14e44e8bf96c",
           "spec_material_hash": "c6b4b1367b45ab9847c2f6876782cf4c6a6d29649f385681eb7ed4030c18aa63"
         }
       ],
@@ -205,7 +210,7 @@
       ],
       "unknowns": [],
       "unresolved_contradictions": [],
-      "updated_at": "1798254275Z"
+      "updated_at": "1798254413Z"
     },
     "trajectory": {
       "active_boundaries": [
