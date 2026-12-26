@@ -1,9 +1,9 @@
 # Security Isolation Qualification Report (`DecapodLabs/darkmatter#121`)
 
 - **Schema:** `darkmatter.security_isolation_qualification.v1`
-- **Generated At (UTC):** `2026-12-26T02:02:41Z`
+- **Generated At (UTC):** `2026-12-26T02:47:33Z`
 - **Platform / Toolchain:** `darwin/arm64` (`go1.27.4`)
-- **Built Candidate Binary SHA-256 (`CGO_ENABLED=0`):** `d0e1d7f9e733d522f89ee4073040e5cb32b7829d9396b66769a62c062d482d99`
+- **Built Candidate Binary SHA-256 (`CGO_ENABLED=0`):** `a4b17021d506224c3b61d490a0213dbdf2c6ba0a74d7ebc7b1302e5f7dc66e24`
 - **Live Loopback Transport Verified:** `true` (real compiled `darkmatter` subprocesses over TCP/HTTP/WebSocket)
 - **UI-Only Enforcement:** `false` (every boundary enforced server-side / native-host-side)
 - **macOS Swift Policy (`desktop/macos/test-security.sh`):** `PASS` — Verified via `bash desktop/macos/test-security.sh` (all SSRF/private/loopback/metadata/obfuscated IP, blocked scheme, popup gesture, redirect, and download preconditions passed) and `swiftc -typecheck desktop/macos/DarkmatterApp.swift`.

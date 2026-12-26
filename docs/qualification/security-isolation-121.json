@@ -1,9 +1,9 @@
 {
   "schema_version": "darkmatter.security_isolation_qualification.v1",
   "issue": "DecapodLabs/darkmatter#121",
-  "generated_at": "2026-12-26T02:02:41Z",
+  "generated_at": "2026-12-26T02:47:33Z",
   "synthetic_only": true,
-  "built_binary_sha256": "d0e1d7f9e733d522f89ee4073040e5cb32b7829d9396b66769a62c062d482d99",
+  "built_binary_sha256": "a4b17021d506224c3b61d490a0213dbdf2c6ba0a74d7ebc7b1302e5f7dc66e24",
   "platform": "darwin/arm64",
   "go_version": "go1.27.4",
   "live_loopback_verified": true,

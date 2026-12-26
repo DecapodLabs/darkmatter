@@ -135,6 +135,11 @@
       "id": "ckpt-121-security-isolation",
       "summary": "Harden browser, terminal, local transport, governed execution custody, and #130 cross-harness isolation with live built-binary adversarial suite and qualification artifacts (#121).",
       "input_digest": "sha256:4dc9a0188bebd5b19edfda66db972ebac3e326db33398af1ca4c5baf84a2dfe9"
+    },
+    {
+      "id": "ckpt-121-fastpath-redaction",
+      "summary": "Add exact byte-trigger fast-path to ZeroSecretGate, scrubCrossHarnessText, and RedactSecretText keeping 25k-span cross-harness slicing within scale budget, and refresh #121 qualification artifacts.",
+      "input_digest": "sha256:545934030c543d972dea6ac9c7caa3e6e7a426b843fee0105ebc239974ed9184"
     }
   ],
   "intents": {
@@ -178,33 +183,33 @@
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/ARCHITECTURE.md",
-          "reason": "Documented #121/#130 multi-surface security isolation architecture across Go server, Swift macOS WKWebView host, and JS browser/terminal modules.",
-          "reviewed_code_fingerprint": "f19384b03de8bd7f6f0a8ae89edabfd4ae6fdd5c519a06075c2e60978fb6347e",
-          "reviewed_diff_fingerprint": "c51cd1a67218b7ea4123226c33c614a990860f6811891d0b6e8abe7e5fc09066",
+          "reason": "Rebound #121/#130 living spec review after fast-path ZeroSecretGate/RedactSecretText byte-trigger optimization and regenerated live built-binary qualification artifacts.",
+          "reviewed_code_fingerprint": "9dbb9e01784f4c9bef7e275fcb7cbdd6856fc8bad744fbc0fa28a3ea6b578d6d",
+          "reviewed_diff_fingerprint": "a73fbaf67eeda533dff00fdd98bf7ac7f59ce7034d20aff6293c50f826011aba",
           "spec_material_hash": "91d68f1e81b56593cef434b91123fff8f51f1520fec13196e37241d42ec707d9"
         },
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/INTERFACES.md",
-          "reason": "Documented #121/#130 session rotate/revoke, evaluate-url, claim-proof denial, SessionInfo surface/authority classification, RedactSecretText, and qualification artifact schemas.",
-          "reviewed_code_fingerprint": "f19384b03de8bd7f6f0a8ae89edabfd4ae6fdd5c519a06075c2e60978fb6347e",
-          "reviewed_diff_fingerprint": "c51cd1a67218b7ea4123226c33c614a990860f6811891d0b6e8abe7e5fc09066",
+          "reason": "Rebound #121/#130 living spec review after fast-path ZeroSecretGate/RedactSecretText byte-trigger optimization and regenerated live built-binary qualification artifacts.",
+          "reviewed_code_fingerprint": "9dbb9e01784f4c9bef7e275fcb7cbdd6856fc8bad744fbc0fa28a3ea6b578d6d",
+          "reviewed_diff_fingerprint": "a73fbaf67eeda533dff00fdd98bf7ac7f59ce7034d20aff6293c50f826011aba",
           "spec_material_hash": "839bd14ebbe09701349bfc6a4406cfe75a1ad7033e36158d2ccc0a821e1ac3ef"
         },
         {
           "disposition": "unchanged_with_reason",
           "path": ".decapod/managed/specs/OPERATIONS.md",
-          "reason": "CLI flags, loopback defaults, and deployment lifecycle remain unchanged apart from -read-only enforcement and redacted HTTP ErrorLog documented in SECURITY.md and ARCHITECTURE.md.",
-          "reviewed_code_fingerprint": "f19384b03de8bd7f6f0a8ae89edabfd4ae6fdd5c519a06075c2e60978fb6347e",
-          "reviewed_diff_fingerprint": "c51cd1a67218b7ea4123226c33c614a990860f6811891d0b6e8abe7e5fc09066",
+          "reason": "Rebound #121/#130 unchanged spec review after fast-path secret-gate optimization.",
+          "reviewed_code_fingerprint": "9dbb9e01784f4c9bef7e275fcb7cbdd6856fc8bad744fbc0fa28a3ea6b578d6d",
+          "reviewed_diff_fingerprint": "a73fbaf67eeda533dff00fdd98bf7ac7f59ce7034d20aff6293c50f826011aba",
           "spec_material_hash": "7f35f45e8c6cde995649a08df66e8ce8adfc25ebf67654037093bb33bcdebe35"
         },
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/SECURITY.md",
-          "reason": "Documented #121/#130 loopback Host/Origin/Referer/CSRF/WS epoch auth, SSRF/browser/WKWebView isolation, canonical path/symlink containment, human_shell vs Decapod custody, and centralized secret redaction.",
-          "reviewed_code_fingerprint": "f19384b03de8bd7f6f0a8ae89edabfd4ae6fdd5c519a06075c2e60978fb6347e",
-          "reviewed_diff_fingerprint": "c51cd1a67218b7ea4123226c33c614a990860f6811891d0b6e8abe7e5fc09066",
+          "reason": "Rebound #121/#130 living spec review after fast-path ZeroSecretGate/RedactSecretText byte-trigger optimization and regenerated live built-binary qualification artifacts.",
+          "reviewed_code_fingerprint": "9dbb9e01784f4c9bef7e275fcb7cbdd6856fc8bad744fbc0fa28a3ea6b578d6d",
+          "reviewed_diff_fingerprint": "a73fbaf67eeda533dff00fdd98bf7ac7f59ce7034d20aff6293c50f826011aba",
           "spec_material_hash": "4b8b16176dbfe8c7e7ac7a15c58f490dd5a84a60ca8a858f1c2e0997cce948ee"
         }
       ],
@@ -216,7 +221,7 @@
       ],
       "unknowns": [],
       "unresolved_contradictions": [],
-      "updated_at": "1798250682Z"
+      "updated_at": "1798253288Z"
     },
     "trajectory": {
       "active_boundaries": [

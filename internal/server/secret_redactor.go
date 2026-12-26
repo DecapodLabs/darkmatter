@@ -22,14 +22,27 @@ func RedactSecretText(raw string) string {
 	if raw == "" {
 		return ""
 	}
-	s := redactorANSIRe.ReplaceAllString(raw, "")
-	s = redactorPEMBlockRe.ReplaceAllString(s, "[REDACTED_PRIVATE_KEY]")
-	s = redactorHeaderRe.ReplaceAllString(s, "$1: [REDACTED]")
-	s = redactorQueryRe.ReplaceAllString(s, "$1$2=[REDACTED]")
-	s = bearerSecretRe.ReplaceAllString(s, "Bearer [REDACTED]")
-	s = queryTokenSecretRe.ReplaceAllString(s, "[REDACTED]")
-	for _, re := range zeroSecretPatterns {
-		s = re.ReplaceAllString(s, "[REDACTED]")
+	s := raw
+	if strings.IndexByte(s, 0x1b) >= 0 || strings.IndexByte(s, 0xc2) >= 0 || strings.ContainsAny(s, "\x90\x98\x9b\x9d\x9e\x9f") {
+		s = redactorANSIRe.ReplaceAllString(s, "")
+	}
+	if strings.Contains(s, "-----BEGIN ") {
+		s = redactorPEMBlockRe.ReplaceAllString(s, "[REDACTED_PRIVATE_KEY]")
+	}
+	if strings.IndexByte(s, ':') >= 0 {
+		s = redactorHeaderRe.ReplaceAllString(s, "$1: [REDACTED]")
+	}
+	if strings.IndexByte(s, '=') >= 0 {
+		s = redactorQueryRe.ReplaceAllString(s, "$1$2=[REDACTED]")
+		s = queryTokenSecretRe.ReplaceAllString(s, "[REDACTED]")
+	}
+	if bytesContainsFoldASCII([]byte(s), "bearer") {
+		s = bearerSecretRe.ReplaceAllString(s, "Bearer [REDACTED]")
+	}
+	for _, rule := range zeroSecretRules {
+		if rule.mayMatchString(s) {
+			s = rule.re.ReplaceAllString(s, "[REDACTED]")
+		}
 	}
 	return s
 }

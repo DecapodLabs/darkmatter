@@ -16,30 +16,105 @@ const (
 	maxZeroSecretGateBodyBytes = 8 * 1024 * 1024
 )
 
-var (
-	zeroSecretPatterns = []*regexp.Regexp{
-		regexp.MustCompile(`-----BEGIN [A-Z0-9 ]*PRIVATE KEY-----`),
-		regexp.MustCompile(`\b(?:ghp|gho|ghu|ghs|ghr)_[A-Za-z0-9]{20,}\b`),
-		regexp.MustCompile(`\bgithub_pat_[A-Za-z0-9_]{20,}\b`),
-		regexp.MustCompile(`\b(?:AKIA|ASIA|AIDA|AROA)[0-9A-Z]{16}\b`),
-		regexp.MustCompile(`\bsk-ant-[A-Za-z0-9_-]{20,}\b`),
-		regexp.MustCompile(`\bsk-(?:proj-|live-|test-)?[A-Za-z0-9_-]{24,}\b`),
-		regexp.MustCompile(`\b(?:sk|rk)_(?:live|test)_[A-Za-z0-9]{16,}\b`),
-		regexp.MustCompile(`\bwhsec_[A-Za-z0-9]{16,}\b`),
-		regexp.MustCompile(`\bsbp_[A-Za-z0-9]{20,}\b`),
-		regexp.MustCompile(`\bsb_secret_[A-Za-z0-9_-]{16,}\b`),
-		regexp.MustCompile(`\bnvapi-[A-Za-z0-9_-]{16,}\b`),
-		regexp.MustCompile(`\bxox[baprs]-[A-Za-z0-9-]{10,}\b`),
-		regexp.MustCompile(`\bAIza[0-9A-Za-z_-]{35}\b`),
-		regexp.MustCompile(`\bhvs\.[A-Za-z0-9_-]{20,}\b`),
-		regexp.MustCompile(`\beyJ[A-Za-z0-9_-]{10,}\.eyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\b`),
-		regexp.MustCompile(`(?i)\bBearer\s+[A-Za-z0-9._~+/=-]{16,}`),
-		regexp.MustCompile(`(?i)(?:[?&;\s]|^)(?:token|access_token|refresh_token|ticket|api_key|apikey|secret|session_token|workstation_token)=[^\s&;"']{6,}`),
-		regexp.MustCompile(`(?i)\b(?:Set-Cookie|Cookie)\s*:\s*[^\r\n]+`),
-		regexp.MustCompile(`(?i)\b(?:postgres(?:ql)?|mysql|mongodb(?:\+srv)?|redis|rediss|amqp|amqps|mssql|sqlserver)://[^/\s:@]+:[^@\s]+@`),
-		regexp.MustCompile(`(?i)\barn:aws[a-z0-9-]*:kms:[^\s"']+`),
-		regexp.MustCompile(`DARKMATTER_SECRET_CANARY_[A-Za-z0-9_-]+`),
+type secretPatternRule struct {
+	needle     []byte // exact case-sensitive literal that must appear (optional)
+	foldNeedle string // lowercase ASCII literal that must appear case-insensitively (optional)
+	reqByte    byte   // single required byte that must appear (optional)
+	re         *regexp.Regexp
+}
+
+func bytesContainsFoldASCII(b []byte, lowerNeedle string) bool {
+	n := len(lowerNeedle)
+	if n == 0 || len(b) < n {
+		return false
 	}
+	firstLo := lowerNeedle[0]
+	firstHi := firstLo
+	if firstLo >= 'a' && firstLo <= 'z' {
+		firstHi = firstLo - 32
+	}
+	limit := len(b) - n
+	for i := 0; i <= limit; i++ {
+		c := b[i]
+		if c != firstLo && c != firstHi {
+			continue
+		}
+		match := true
+		for j := 1; j < n; j++ {
+			bc := b[i+j]
+			if bc >= 'A' && bc <= 'Z' {
+				bc += 32
+			}
+			if bc != lowerNeedle[j] {
+				match = false
+				break
+			}
+		}
+		if match {
+			return true
+		}
+	}
+	return false
+}
+
+func (r secretPatternRule) mayMatchBytes(b []byte) bool {
+	if r.reqByte != 0 && bytes.IndexByte(b, r.reqByte) < 0 {
+		return false
+	}
+	if len(r.needle) > 0 && !bytes.Contains(b, r.needle) {
+		return false
+	}
+	if r.foldNeedle != "" && !bytesContainsFoldASCII(b, r.foldNeedle) {
+		return false
+	}
+	return true
+}
+
+func (r secretPatternRule) mayMatchString(s string) bool {
+	if r.reqByte != 0 && strings.IndexByte(s, r.reqByte) < 0 {
+		return false
+	}
+	if len(r.needle) > 0 && !strings.Contains(s, string(r.needle)) {
+		return false
+	}
+	if r.foldNeedle != "" && !bytesContainsFoldASCII([]byte(s), r.foldNeedle) {
+		return false
+	}
+	return true
+}
+
+var (
+	zeroSecretRules = []secretPatternRule{
+		{needle: []byte("-----BEGIN "), re: regexp.MustCompile(`-----BEGIN [A-Z0-9 ]*PRIVATE KEY-----`)},
+		{reqByte: '_', needle: []byte("gh"), re: regexp.MustCompile(`\b(?:ghp|gho|ghu|ghs|ghr)_[A-Za-z0-9]{20,}\b`)},
+		{needle: []byte("github_pat_"), re: regexp.MustCompile(`\bgithub_pat_[A-Za-z0-9_]{20,}\b`)},
+		{reqByte: 'A', re: regexp.MustCompile(`\b(?:AKIA|ASIA|AIDA|AROA)[0-9A-Z]{16}\b`)},
+		{needle: []byte("sk-ant-"), re: regexp.MustCompile(`\bsk-ant-[A-Za-z0-9_-]{20,}\b`)},
+		{needle: []byte("sk-"), re: regexp.MustCompile(`\bsk-(?:proj-|live-|test-)?[A-Za-z0-9_-]{24,}\b`)},
+		{reqByte: '_', re: regexp.MustCompile(`\b(?:sk|rk)_(?:live|test)_[A-Za-z0-9]{16,}\b`)},
+		{needle: []byte("whsec_"), re: regexp.MustCompile(`\bwhsec_[A-Za-z0-9]{16,}\b`)},
+		{needle: []byte("sbp_"), re: regexp.MustCompile(`\bsbp_[A-Za-z0-9]{20,}\b`)},
+		{needle: []byte("sb_secret_"), re: regexp.MustCompile(`\bsb_secret_[A-Za-z0-9_-]{16,}\b`)},
+		{needle: []byte("nvapi-"), re: regexp.MustCompile(`\bnvapi-[A-Za-z0-9_-]{16,}\b`)},
+		{needle: []byte("xox"), re: regexp.MustCompile(`\bxox[baprs]-[A-Za-z0-9-]{10,}\b`)},
+		{needle: []byte("AIza"), re: regexp.MustCompile(`\bAIza[0-9A-Za-z_-]{35}\b`)},
+		{needle: []byte("hvs."), re: regexp.MustCompile(`\bhvs\.[A-Za-z0-9_-]{20,}\b`)},
+		{needle: []byte("eyJ"), re: regexp.MustCompile(`\beyJ[A-Za-z0-9_-]{10,}\.eyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\b`)},
+		{foldNeedle: "bearer", re: regexp.MustCompile(`(?i)\bBearer\s+[A-Za-z0-9._~+/=-]{16,}`)},
+		{reqByte: '=', re: regexp.MustCompile(`(?i)(?:[?&;\s]|^)(?:token|access_token|refresh_token|ticket|api_key|apikey|secret|session_token|workstation_token)=[^\s&;"']{6,}`)},
+		{reqByte: ':', foldNeedle: "cookie", re: regexp.MustCompile(`(?i)\b(?:Set-Cookie|Cookie)\s*:\s*[^\r\n]+`)},
+		{reqByte: '@', needle: []byte("://"), re: regexp.MustCompile(`(?i)\b(?:postgres(?:ql)?|mysql|mongodb(?:\+srv)?|redis|rediss|amqp|amqps|mssql|sqlserver)://[^/\s:@]+:[^@\s]+@`)},
+		{reqByte: ':', foldNeedle: "arn:aws", re: regexp.MustCompile(`(?i)\barn:aws[a-z0-9-]*:kms:[^\s"']+`)},
+		{needle: []byte("DARKMATTER_SECRET_CANARY_"), re: regexp.MustCompile(`DARKMATTER_SECRET_CANARY_[A-Za-z0-9_-]+`)},
+	}
+
+	zeroSecretPatterns = func() []*regexp.Regexp {
+		out := make([]*regexp.Regexp, len(zeroSecretRules))
+		for i, r := range zeroSecretRules {
+			out[i] = r.re
+		}
+		return out
+	}()
 
 	forbiddenSecretJSONKeys = map[string]struct{}{
 		"secret":                {},
@@ -100,8 +175,8 @@ func (g *ZeroSecretGate) ScanResponse(body []byte) (bool, string) {
 			}
 		}
 	}
-	for _, re := range zeroSecretPatterns {
-		if re.Match(body) {
+	for _, rule := range zeroSecretRules {
+		if rule.mayMatchBytes(body) && rule.re.Match(body) {
 			return true, "secret_pattern_match"
 		}
 	}

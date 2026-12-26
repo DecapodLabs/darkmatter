@@ -1043,49 +1043,67 @@ func scrubCrossHarnessText(raw string) (string, int) {
 		return "", 0
 	}
 	redacted := 0
-	if stripped := redactorANSIRe.ReplaceAllString(s, ""); stripped != s {
-		s = stripped
-		redacted++
-	}
-	if stripped := redactorPEMBlockRe.ReplaceAllString(s, "[redacted]"); stripped != s {
-		s = stripped
-		redacted++
-	}
-	if stripped := redactorHeaderRe.ReplaceAllString(s, "$1: [redacted]"); stripped != s {
-		s = stripped
-		redacted++
-	}
-	if stripped := redactorQueryRe.ReplaceAllString(s, "$1$2=[redacted]"); stripped != s {
-		s = stripped
-		redacted++
-	}
-	for _, re := range zeroSecretPatterns {
-		if re.MatchString(s) {
-			s = re.ReplaceAllString(s, "[redacted]")
+	if strings.IndexByte(s, 0x1b) >= 0 || strings.IndexByte(s, 0xc2) >= 0 || strings.ContainsAny(s, "\x90\x98\x9b\x9d\x9e\x9f") {
+		if stripped := redactorANSIRe.ReplaceAllString(s, ""); stripped != s {
+			s = stripped
 			redacted++
 		}
 	}
-	if bearerSecretRe.MatchString(s) {
+	if strings.Contains(s, "-----BEGIN ") {
+		if stripped := redactorPEMBlockRe.ReplaceAllString(s, "[redacted]"); stripped != s {
+			s = stripped
+			redacted++
+		}
+	}
+	if strings.IndexByte(s, ':') >= 0 {
+		if stripped := redactorHeaderRe.ReplaceAllString(s, "$1: [redacted]"); stripped != s {
+			s = stripped
+			redacted++
+		}
+	}
+	if strings.IndexByte(s, '=') >= 0 {
+		if stripped := redactorQueryRe.ReplaceAllString(s, "$1$2=[redacted]"); stripped != s {
+			s = stripped
+			redacted++
+		}
+	}
+	for _, rule := range zeroSecretRules {
+		if rule.mayMatchString(s) && rule.re.MatchString(s) {
+			s = rule.re.ReplaceAllString(s, "[redacted]")
+			redacted++
+		}
+	}
+	if bytesContainsFoldASCII([]byte(s), "bearer") && bearerSecretRe.MatchString(s) {
 		s = bearerSecretRe.ReplaceAllString(s, "[redacted]")
 		redacted++
 	}
-	if queryTokenSecretRe.MatchString(s) {
+	if strings.IndexByte(s, '=') >= 0 && queryTokenSecretRe.MatchString(s) {
 		s = queryTokenSecretRe.ReplaceAllString(s, "[redacted]")
 		redacted++
 	}
 	// Strip remaining C0/C1 control characters from hostile tool outputs / error logs (#121/#130)
-	var clean strings.Builder
-	clean.Grow(len(s))
-	for _, r := range s {
-		if r < 0x20 || r == 0x7f || (r >= 0x80 && r <= 0x9f) {
-			if r == '\n' || r == '\r' || r == '\t' {
-				clean.WriteByte(' ')
-			}
-			continue
+	needsControlStrip := false
+	for i := 0; i < len(s); i++ {
+		c := s[i]
+		if c < 0x20 || c >= 0x7f {
+			needsControlStrip = true
+			break
 		}
-		clean.WriteRune(r)
 	}
-	s = strings.TrimSpace(clean.String())
+	if needsControlStrip {
+		var clean strings.Builder
+		clean.Grow(len(s))
+		for _, r := range s {
+			if r < 0x20 || r == 0x7f || (r >= 0x80 && r <= 0x9f) {
+				if r == '\n' || r == '\r' || r == '\t' {
+					clean.WriteByte(' ')
+				}
+				continue
+			}
+			clean.WriteRune(r)
+		}
+		s = strings.TrimSpace(clean.String())
+	}
 	if len(s) > maxCrossHarnessSummaryLen {
 		s = s[:maxCrossHarnessSummaryLen]
 	}
