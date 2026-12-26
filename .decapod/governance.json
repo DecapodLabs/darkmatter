@@ -148,6 +148,11 @@
       "id": "chk:continuity-120-merge-b7a265e",
       "summary": "Reconcile origin/main b7a265e (PR #168) into continuity #120 branch",
       "input_digest": "sha256:9d6c039cf4a22036ee84c714ed46e1043a6b0b53e1c2e3ea44d894f28baa6f17"
+    },
+    {
+      "id": "chk:continuity-120-postmerge-b7a265e",
+      "summary": "Bind post-merge canonical living spec reviews against origin/main b7a265e for #120",
+      "input_digest": "sha256:b684f912c166673199f0d2e43560488f578c463494947d91fe2b988d0f9aaf87"
     }
   ],
   "intents": {
@@ -191,33 +196,33 @@
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/ARCHITECTURE.md",
-          "reason": "Refreshed ARCHITECTURE review bound to cache_event_qual_126_test.go timestamp-normalization fix for deterministic GOMAXPROCS=2 validation.",
-          "reviewed_code_fingerprint": "e59395d08d1da7b1bdc3f0d7b996226aa464e3725123b4152e596fb5cb352e9b",
-          "reviewed_diff_fingerprint": "2183ec423e8d6f7299ff1ce4a2799d138a1d8c7ad0362572c2f9848c04659f18",
+          "reason": "Bind post-merge ARCHITECTURE.md review against origin/main b7a265e for #120 workspace continuity v2, privacy modes, auth/repo validation, and honest reconciliation.",
+          "reviewed_code_fingerprint": "9c944a95d6a7dbd000ccf7b29ab247fe3a5e780319d020807affbce062612304",
+          "reviewed_diff_fingerprint": "12469af2a25650fac9410556326635ee6378a13febf822a2d7e770e0b57ccbbc",
           "spec_material_hash": "a9687c3dd3898a6a401447212ff1b7fba3d8577f45bcd6abe652f4bf969208e5"
         },
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/INTERFACES.md",
-          "reason": "Refreshed INTERFACES review bound to cache_event_qual_126_test.go timestamp-normalization fix for deterministic GOMAXPROCS=2 validation.",
-          "reviewed_code_fingerprint": "e59395d08d1da7b1bdc3f0d7b996226aa464e3725123b4152e596fb5cb352e9b",
-          "reviewed_diff_fingerprint": "2183ec423e8d6f7299ff1ce4a2799d138a1d8c7ad0362572c2f9848c04659f18",
-          "spec_material_hash": "2e825db8670e36856763591f56653a44da29fbed5e9fe026a47fe2d31ac43bdc"
+          "reason": "Bind post-merge INTERFACES.md review against origin/main b7a265e preserving #168 briefing wiring and #120 journal/privacy/reset/reconcile/switch-account contracts.",
+          "reviewed_code_fingerprint": "9c944a95d6a7dbd000ccf7b29ab247fe3a5e780319d020807affbce062612304",
+          "reviewed_diff_fingerprint": "12469af2a25650fac9410556326635ee6378a13febf822a2d7e770e0b57ccbbc",
+          "spec_material_hash": "4ad6234549fa299f8a98a8f35ab9475f2499247a9bcdec80235b54147b0bc053"
         },
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/OPERATIONS.md",
-          "reason": "Refreshed OPERATIONS review bound to cache_event_qual_126_test.go timestamp-normalization fix for deterministic GOMAXPROCS=2 validation.",
-          "reviewed_code_fingerprint": "e59395d08d1da7b1bdc3f0d7b996226aa464e3725123b4152e596fb5cb352e9b",
-          "reviewed_diff_fingerprint": "2183ec423e8d6f7299ff1ce4a2799d138a1d8c7ad0362572c2f9848c04659f18",
+          "reason": "Bind post-merge OPERATIONS.md review against origin/main b7a265e for #120 atomic checkpoint recovery, post-interruption/reboot lifecycle reconciliation, and reset operations.",
+          "reviewed_code_fingerprint": "9c944a95d6a7dbd000ccf7b29ab247fe3a5e780319d020807affbce062612304",
+          "reviewed_diff_fingerprint": "12469af2a25650fac9410556326635ee6378a13febf822a2d7e770e0b57ccbbc",
           "spec_material_hash": "2dcbb744e1c820cfb2ff73b852f240c057f44d25b139b897be0af93da285f2bf"
         },
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/SECURITY.md",
-          "reason": "Refreshed SECURITY review bound to cache_event_qual_126_test.go timestamp-normalization fix for deterministic GOMAXPROCS=2 validation.",
-          "reviewed_code_fingerprint": "e59395d08d1da7b1bdc3f0d7b996226aa464e3725123b4152e596fb5cb352e9b",
-          "reviewed_diff_fingerprint": "2183ec423e8d6f7299ff1ce4a2799d138a1d8c7ad0362572c2f9848c04659f18",
+          "reason": "Bind post-merge SECURITY.md review against origin/main b7a265e for #120 zero-secret journal gating, default-off raw terminal transcript persistence, privacy modes, URL re-validation, and cross-principal/cross-repo isolation.",
+          "reviewed_code_fingerprint": "9c944a95d6a7dbd000ccf7b29ab247fe3a5e780319d020807affbce062612304",
+          "reviewed_diff_fingerprint": "12469af2a25650fac9410556326635ee6378a13febf822a2d7e770e0b57ccbbc",
           "spec_material_hash": "bbedafee24cf65b074a16944a8232187badcea4ba5d876d1357c3ddaa0e3f637"
         }
       ],
@@ -229,7 +234,7 @@
       ],
       "unknowns": [],
       "unresolved_contradictions": [],
-      "updated_at": "1798257267Z"
+      "updated_at": "1798257478Z"
     },
     "trajectory": {
       "active_boundaries": [
