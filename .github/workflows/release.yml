@@ -1,0 +1,595 @@
+name: Release
+
+on:
+  push:
+    branches:
+      - main
+    tags:
+      - 'v*'
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Optional explicit Darkmatter X.Y.Z version to build and publish manually (leave empty to run release-please on main)'
+        required: false
+        default: ''
+        type: string
+
+permissions:
+  contents: write
+  pull-requests: write
+
+jobs:
+  release-please:
+    name: Release Please
+    if: >-
+      github.repository == 'DecapodLabs/darkmatter' &&
+      (
+        (github.event_name == 'push' && github.ref == 'refs/heads/main') ||
+        (github.event_name == 'workflow_dispatch' && inputs.version == '')
+      )
+    runs-on: ubuntu-latest
+    concurrency:
+      group: release-please-main
+      cancel-in-progress: false
+    outputs:
+      release_created: ${{ steps.release.outputs.release_created }}
+      tag_name: ${{ steps.release.outputs.tag_name }}
+      version: ${{ steps.release.outputs.version }}
+    steps:
+      - name: Detect GitHub App credentials
+        id: creds
+        env:
+          HAS_CASCADE_APP_ID: ${{ secrets.CASCADE_APP_ID != '' }}
+          HAS_CASCADE_APP_KEY: ${{ secrets.CASCADE_APP_PRIVATE_KEY != '' }}
+          HAS_GH_APP_ID: ${{ secrets.GH_APP_ID != '' }}
+          HAS_GH_APP_KEY: ${{ secrets.GH_APP_PRIVATE_KEY != '' }}
+        run: |
+          if [ "$HAS_CASCADE_APP_ID" = "true" ] && [ "$HAS_CASCADE_APP_KEY" = "true" ]; then
+            echo "source=cascade_app" >> "$GITHUB_OUTPUT"
+          elif [ "$HAS_GH_APP_ID" = "true" ] && [ "$HAS_GH_APP_KEY" = "true" ]; then
+            echo "source=gh_app" >> "$GITHUB_OUTPUT"
+          else
+            echo "source=github_token" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Mint GitHub App token (CASCADE_APP)
+        id: cascade_app_token
+        if: ${{ steps.creds.outputs.source == 'cascade_app' }}
+        uses: actions/create-github-app-token@v2
+        with:
+          app-id: ${{ secrets.CASCADE_APP_ID }}
+          private-key: ${{ secrets.CASCADE_APP_PRIVATE_KEY }}
+          owner: DecapodLabs
+          repositories: darkmatter
+
+      - name: Mint GitHub App token (GH_APP fallback)
+        id: gh_app_token
+        if: ${{ steps.creds.outputs.source == 'gh_app' }}
+        uses: actions/create-github-app-token@v2
+        with:
+          app-id: ${{ secrets.GH_APP_ID }}
+          private-key: ${{ secrets.GH_APP_PRIVATE_KEY }}
+          owner: DecapodLabs
+          repositories: darkmatter
+
+      - name: Run release-please
+        id: release
+        uses: googleapis/release-please-action@v4
+        with:
+          config-file: release-please-config.json
+          manifest-file: .release-please-manifest.json
+          target-branch: main
+          token: ${{ steps.cascade_app_token.outputs.token || steps.gh_app_token.outputs.token || github.token }}
+
+  build-and-publish:
+    name: Build and Publish (darwin/arm64)
+    needs: [release-please]
+    if: >-
+      always() &&
+      github.repository == 'DecapodLabs/darkmatter' &&
+      (
+        (needs.release-please.result == 'success' && needs.release-please.outputs.release_created == 'true') ||
+        (github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')) ||
+        (github.event_name == 'workflow_dispatch' && inputs.version != '')
+      )
+    runs-on: macos-15
+    concurrency:
+      group: release-build-${{ needs.release-please.outputs.tag_name || inputs.version || github.ref_name }}
+      cancel-in-progress: false
+    steps:
+      - name: Detect release and mirror credentials
+        id: creds
+        env:
+          HAS_CASCADE_APP_ID: ${{ secrets.CASCADE_APP_ID != '' }}
+          HAS_CASCADE_APP_KEY: ${{ secrets.CASCADE_APP_PRIVATE_KEY != '' }}
+          HAS_GH_APP_ID: ${{ secrets.GH_APP_ID != '' }}
+          HAS_GH_APP_KEY: ${{ secrets.GH_APP_PRIVATE_KEY != '' }}
+          HAS_MIRROR_TOKEN: ${{ secrets.DARKMATTER_RELEASES_TOKEN != '' }}
+        run: |
+          if [ "$HAS_CASCADE_APP_ID" = "true" ] && [ "$HAS_CASCADE_APP_KEY" = "true" ]; then
+            echo "source=cascade_app" >> "$GITHUB_OUTPUT"
+          elif [ "$HAS_GH_APP_ID" = "true" ] && [ "$HAS_GH_APP_KEY" = "true" ]; then
+            echo "source=gh_app" >> "$GITHUB_OUTPUT"
+          else
+            echo "source=github_token" >> "$GITHUB_OUTPUT"
+          fi
+          echo "has_mirror_token=${HAS_MIRROR_TOKEN}" >> "$GITHUB_OUTPUT"
+
+      - name: Mint GitHub App token for DecapodLabs/darkmatter (CASCADE_APP)
+        id: cascade_app_token
+        if: ${{ steps.creds.outputs.source == 'cascade_app' }}
+        uses: actions/create-github-app-token@v2
+        with:
+          app-id: ${{ secrets.CASCADE_APP_ID }}
+          private-key: ${{ secrets.CASCADE_APP_PRIVATE_KEY }}
+          owner: DecapodLabs
+          repositories: darkmatter
+
+      - name: Mint GitHub App token for DecapodLabs/darkmatter (GH_APP fallback)
+        id: gh_app_token
+        if: ${{ steps.creds.outputs.source == 'gh_app' }}
+        uses: actions/create-github-app-token@v2
+        with:
+          app-id: ${{ secrets.GH_APP_ID }}
+          private-key: ${{ secrets.GH_APP_PRIVATE_KEY }}
+          owner: DecapodLabs
+          repositories: darkmatter
+
+      - name: Mint GitHub App token for DecapodLabs/darkmatter-releases mirror (CASCADE_APP)
+        id: cascade_mirror_token
+        if: ${{ steps.creds.outputs.has_mirror_token != 'true' && steps.creds.outputs.source == 'cascade_app' }}
+        continue-on-error: true
+        uses: actions/create-github-app-token@v2
+        with:
+          app-id: ${{ secrets.CASCADE_APP_ID }}
+          private-key: ${{ secrets.CASCADE_APP_PRIVATE_KEY }}
+          owner: DecapodLabs
+          repositories: darkmatter-releases
+
+      - name: Mint GitHub App token for DecapodLabs/darkmatter-releases mirror (GH_APP fallback)
+        id: gh_mirror_token
+        if: ${{ steps.creds.outputs.has_mirror_token != 'true' && steps.creds.outputs.source == 'gh_app' }}
+        continue-on-error: true
+        uses: actions/create-github-app-token@v2
+        with:
+          app-id: ${{ secrets.GH_APP_ID }}
+          private-key: ${{ secrets.GH_APP_PRIVATE_KEY }}
+          owner: DecapodLabs
+          repositories: darkmatter-releases
+
+      - name: Resolve target release version and check idempotency
+        id: target
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          REF_NAME: ${{ github.ref_name }}
+          FULL_REF: ${{ github.ref }}
+          RP_VERSION: ${{ needs.release-please.outputs.version }}
+          RP_TAG: ${{ needs.release-please.outputs.tag_name }}
+          INPUT_VERSION: ${{ inputs.version }}
+          GH_TOKEN: ${{ steps.cascade_app_token.outputs.token || steps.gh_app_token.outputs.token || github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          raw_version=""
+          if [ -n "${RP_VERSION}" ]; then
+            raw_version="${RP_VERSION}"
+          elif [ -n "${RP_TAG}" ]; then
+            raw_version="${RP_TAG#v}"
+          elif [ "${EVENT_NAME}" = "workflow_dispatch" ] && [ -n "${INPUT_VERSION}" ]; then
+            raw_version="${INPUT_VERSION#v}"
+          elif [ "${EVENT_NAME}" = "push" ] && [[ "${FULL_REF}" == refs/tags/v* ]]; then
+            raw_version="${REF_NAME#v}"
+          fi
+
+          if [[ ! "${raw_version}" =~ ^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)(-[0-9A-Za-z.-]+)?$ ]]; then
+            echo "::error::Invalid or missing Darkmatter release version: '${raw_version}'"
+            exit 1
+          fi
+
+          version="${raw_version}"
+          tag="v${version}"
+          echo "version=${version}" >> "$GITHUB_OUTPUT"
+          echo "tag=${tag}" >> "$GITHUB_OUTPUT"
+
+          skip_duplicate="false"
+          if [ "${EVENT_NAME}" = "push" ] && [[ "${FULL_REF}" == refs/tags/v* ]]; then
+            release_json="$(gh release view "${tag}" --repo DecapodLabs/darkmatter --json isDraft,assets 2>/dev/null || true)"
+            if [ -n "${release_json}" ]; then
+              if python3 - "${version}" "${release_json}" <<'PY'
+          import json
+          import sys
+
+          ver = sys.argv[1]
+          doc = json.loads(sys.argv[2])
+          if doc.get("isDraft", True):
+              sys.exit(1)
+          names = {str(a.get("name") or "") for a in (doc.get("assets") or [])}
+          required = {
+              f"darkmatter_{ver}_darwin_arm64.tar.gz",
+              "SHA256SUMS",
+              "release-manifest.json",
+          }
+          sys.exit(0 if required.issubset(names) else 1)
+          PY
+              then
+                skip_duplicate="true"
+                echo "::notice::Release ${tag} on DecapodLabs/darkmatter is already published with complete verified darwin/arm64 assets; skipping duplicate tag-push build."
+              fi
+            fi
+          fi
+          echo "skip_duplicate=${skip_duplicate}" >> "$GITHUB_OUTPUT"
+
+      - name: Checkout repository
+        if: ${{ steps.target.outputs.skip_duplicate != 'true' }}
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Setup Go
+        if: ${{ steps.target.outputs.skip_duplicate != 'true' }}
+        uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: true
+
+      - name: Read pinned upstream runtime coordinates from scripts/build-release.sh
+        id: pins
+        if: ${{ steps.target.outputs.skip_duplicate != 'true' }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - scripts/build-release.sh "$GITHUB_OUTPUT" <<'PY'
+          import re
+          import sys
+          from pathlib import Path
+
+          script_path = Path(sys.argv[1])
+          out_path = Path(sys.argv[2])
+          content = script_path.read_text(encoding="utf-8")
+
+          semver_re = re.compile(r"^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$")
+          sha40_re = re.compile(r"^[0-9a-f]{40}$")
+
+          semver_keys = {
+              "PINCHER_VERSION",
+              "PINCHER_EMBEDDED_DECAPOD_VERSION",
+              "AMNION_VERSION",
+              "DECAPOD_VERSION",
+              "MEMORIA_VERSION",
+          }
+          commit_keys = {
+              "PINCHER_COMMIT",
+              "AMNION_COMMIT",
+              "DECAPOD_COMMIT",
+          }
+          ordered_keys = (
+              "PINCHER_VERSION",
+              "PINCHER_COMMIT",
+              "PINCHER_EMBEDDED_DECAPOD_VERSION",
+              "AMNION_VERSION",
+              "AMNION_COMMIT",
+              "DECAPOD_VERSION",
+              "DECAPOD_COMMIT",
+              "MEMORIA_VERSION",
+          )
+
+          resolved = {}
+          for key in ordered_keys:
+              pat = re.compile(
+                  rf'^{re.escape(key)}="\$\{{{re.escape(key)}:-([^}}]*)\}}"(?:[ \t]+#[^\n]*)?$',
+                  re.M,
+              )
+              matches = list(pat.finditer(content))
+              if len(matches) != 1:
+                  raise SystemExit(
+                      f"error: expected exactly 1 default definition for {key} in {script_path}, found {len(matches)}"
+                  )
+              val = matches[0].group(1).strip()
+              if key in semver_keys and not semver_re.fullmatch(val):
+                  raise SystemExit(f"error: invalid semver pin {key}={val!r}")
+              if key in commit_keys and not sha40_re.fullmatch(val):
+                  raise SystemExit(f"error: invalid 40-char commit SHA pin {key}={val!r}")
+              resolved[key] = val
+
+          with out_path.open("a", encoding="utf-8") as handle:
+              for key in ordered_keys:
+                  handle.write(f"{key}={resolved[key]}\n")
+                  print(f"{key}={resolved[key]}")
+          PY
+
+      - name: Download and SHA-256 verify upstream darwin/arm64 binaries
+        if: ${{ steps.target.outputs.skip_duplicate != 'true' }}
+        env:
+          PINCHER_VERSION: ${{ steps.pins.outputs.PINCHER_VERSION }}
+          AMNION_VERSION: ${{ steps.pins.outputs.AMNION_VERSION }}
+          DECAPOD_VERSION: ${{ steps.pins.outputs.DECAPOD_VERSION }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          STAGE_DIR="${RUNNER_TEMP}/upstream-stage"
+          BIN_DIR="${RUNNER_TEMP}/upstream-bins"
+          rm -rf "${STAGE_DIR}" "${BIN_DIR}"
+          mkdir -p "${STAGE_DIR}" "${BIN_DIR}"
+
+          download() {
+            local url="$1"
+            local dst="$2"
+            curl --proto '=https' --tlsv1.2 -fsSL --retry 3 --retry-all-errors "${url}" -o "${dst}"
+          }
+
+          verify_sha256() {
+            local file="$1"
+            local sha_file="$2"
+            local expected actual
+            expected="$(awk 'NR==1 {print $1}' "${sha_file}" | tr 'A-F' 'a-f')"
+            if [[ ! "${expected}" =~ ^[0-9a-f]{64}$ ]]; then
+              echo "::error::Malformed SHA-256 digest in ${sha_file}: '${expected}'"
+              exit 1
+            fi
+            actual="$(shasum -a 256 "${file}" | awk '{print $1}' | tr 'A-F' 'a-f')"
+            if [ "${actual}" != "${expected}" ]; then
+              echo "::error::SHA-256 mismatch for ${file}: expected ${expected}, got ${actual}"
+              exit 1
+            fi
+            echo "Verified SHA-256 for $(basename "${file}"): ${actual}"
+          }
+
+          # 1. Pincher (darwin/arm64)
+          pincher_base="https://github.com/DecapodLabs/pincher/releases/download/v${PINCHER_VERSION}"
+          download "${pincher_base}/pincher" "${STAGE_DIR}/pincher"
+          download "${pincher_base}/pincher-v${PINCHER_VERSION}-darwin-arm64.sha256" "${STAGE_DIR}/pincher.sha256"
+          verify_sha256 "${STAGE_DIR}/pincher" "${STAGE_DIR}/pincher.sha256"
+          install -m 0755 "${STAGE_DIR}/pincher" "${BIN_DIR}/pincher"
+
+          # 2. Amnion (darwin/arm64)
+          amnion_base="https://github.com/DecapodLabs/amnion/releases/download/v${AMNION_VERSION}"
+          download "${amnion_base}/amnion-aarch64-apple-darwin" "${STAGE_DIR}/amnion-aarch64-apple-darwin"
+          download "${amnion_base}/amnion-aarch64-apple-darwin.sha256" "${STAGE_DIR}/amnion-aarch64-apple-darwin.sha256"
+          verify_sha256 "${STAGE_DIR}/amnion-aarch64-apple-darwin" "${STAGE_DIR}/amnion-aarch64-apple-darwin.sha256"
+          install -m 0755 "${STAGE_DIR}/amnion-aarch64-apple-darwin" "${BIN_DIR}/amnion"
+
+          # 3. Decapod (darwin/arm64 tarball)
+          decapod_target="aarch64-apple-darwin"
+          decapod_archive="decapod-${decapod_target}.tar.xz"
+          decapod_base="https://github.com/DecapodLabs/decapod/releases/download/v${DECAPOD_VERSION}"
+          download "${decapod_base}/${decapod_archive}" "${STAGE_DIR}/${decapod_archive}"
+          download "${decapod_base}/${decapod_archive}.sha256" "${STAGE_DIR}/${decapod_archive}.sha256"
+          verify_sha256 "${STAGE_DIR}/${decapod_archive}" "${STAGE_DIR}/${decapod_archive}.sha256"
+          tar -xJf "${STAGE_DIR}/${decapod_archive}" -C "${STAGE_DIR}"
+          install -m 0755 "${STAGE_DIR}/decapod-${decapod_target}/decapod" "${BIN_DIR}/decapod"
+
+      - name: Build darwin/arm64 release archive and manifest
+        if: ${{ steps.target.outputs.skip_duplicate != 'true' }}
+        env:
+          VERSION: ${{ steps.target.outputs.version }}
+          PINCHER_VERSION: ${{ steps.pins.outputs.PINCHER_VERSION }}
+          PINCHER_COMMIT: ${{ steps.pins.outputs.PINCHER_COMMIT }}
+          PINCHER_EMBEDDED_DECAPOD_VERSION: ${{ steps.pins.outputs.PINCHER_EMBEDDED_DECAPOD_VERSION }}
+          AMNION_VERSION: ${{ steps.pins.outputs.AMNION_VERSION }}
+          AMNION_COMMIT: ${{ steps.pins.outputs.AMNION_COMMIT }}
+          DECAPOD_VERSION: ${{ steps.pins.outputs.DECAPOD_VERSION }}
+          DECAPOD_COMMIT: ${{ steps.pins.outputs.DECAPOD_COMMIT }}
+          MEMORIA_VERSION: ${{ steps.pins.outputs.MEMORIA_VERSION }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          BIN_DIR="${RUNNER_TEMP}/upstream-bins"
+          OUT_DIR="${RUNNER_TEMP}/dist"
+          rm -rf "${OUT_DIR}"
+          mkdir -p "${OUT_DIR}"
+
+          ./scripts/build-release.sh \
+            --version "${VERSION}" \
+            --os darwin \
+            --arch arm64 \
+            --pincher-bin "${BIN_DIR}/pincher" \
+            --amnion-bin "${BIN_DIR}/amnion" \
+            --decapod-bin "${BIN_DIR}/decapod" \
+            --pincher-version "${PINCHER_VERSION}" \
+            --pincher-commit "${PINCHER_COMMIT}" \
+            --pincher-embedded-decapod-version "${PINCHER_EMBEDDED_DECAPOD_VERSION}" \
+            --amnion-version "${AMNION_VERSION}" \
+            --amnion-commit "${AMNION_COMMIT}" \
+            --decapod-version "${DECAPOD_VERSION}" \
+            --decapod-commit "${DECAPOD_COMMIT}" \
+            --memoria-version "${MEMORIA_VERSION}" \
+            --out-dir "${OUT_DIR}"
+
+          for artifact in \
+            "${OUT_DIR}/darkmatter_${VERSION}_darwin_arm64.tar.gz" \
+            "${OUT_DIR}/SHA256SUMS" \
+            "${OUT_DIR}/release-manifest.json"; do
+            if [ ! -f "${artifact}" ]; then
+              echo "::error::Expected release artifact missing: ${artifact}"
+              exit 1
+            fi
+          done
+
+      - name: Smoke-verify extracted darwin/arm64 binary and Homebrew parity
+        if: ${{ steps.target.outputs.skip_duplicate != 'true' }}
+        env:
+          VERSION: ${{ steps.target.outputs.version }}
+          PINCHER_VERSION: ${{ steps.pins.outputs.PINCHER_VERSION }}
+          PINCHER_EMBEDDED_DECAPOD_VERSION: ${{ steps.pins.outputs.PINCHER_EMBEDDED_DECAPOD_VERSION }}
+          AMNION_VERSION: ${{ steps.pins.outputs.AMNION_VERSION }}
+          DECAPOD_VERSION: ${{ steps.pins.outputs.DECAPOD_VERSION }}
+          MEMORIA_VERSION: ${{ steps.pins.outputs.MEMORIA_VERSION }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          OUT_DIR="${RUNNER_TEMP}/dist"
+          ARCHIVE="${OUT_DIR}/darkmatter_${VERSION}_darwin_arm64.tar.gz"
+          MANIFEST="${OUT_DIR}/release-manifest.json"
+          SMOKE_DIR="$(mktemp -d)"
+          trap 'rm -rf "${SMOKE_DIR}"' EXIT
+
+          ./scripts/build-release.sh \
+            --verify-archive "${ARCHIVE}" \
+            --manifest "${MANIFEST}" \
+            --os darwin
+
+          tar -xzf "${ARCHIVE}" -C "${SMOKE_DIR}"
+          version_out="$("${SMOKE_DIR}/darkmatter" --version)"
+          echo "darkmatter --version: ${version_out}"
+          if [[ "${version_out}" != *"${VERSION}"* ]]; then
+            echo "::error::Extracted darkmatter --version (${version_out}) does not contain expected version ${VERSION}"
+            exit 1
+          fi
+
+          components_json="$("${SMOKE_DIR}/darkmatter" components --json)"
+          echo "${components_json}"
+          python3 - "${components_json}" "${PINCHER_VERSION}" "${PINCHER_EMBEDDED_DECAPOD_VERSION}" "${AMNION_VERSION}" "${DECAPOD_VERSION}" "${MEMORIA_VERSION}" <<'PY'
+          import json
+          import sys
+
+          doc = json.loads(sys.argv[1])
+          exp_pincher, exp_pincher_decapod, exp_amnion, exp_decapod, exp_memoria = sys.argv[2:7]
+          comps = doc.get("components") or {}
+
+          def assert_eq(label, actual, expected):
+              if actual != expected:
+                  raise SystemExit(f"error: smoke check mismatch for {label}: got {actual!r}, expected {expected!r}")
+
+          if doc.get("bundled") is not True:
+              raise SystemExit(f"error: expected bundled=true in components --json, got {doc.get('bundled')!r}")
+          for name in ("pincher", "amnion", "decapod"):
+              c = comps.get(name) or {}
+              if c.get("verified") is not True or c.get("available") is not True:
+                  raise SystemExit(f"error: bundled component {name} not verified/available: {c!r}")
+
+          assert_eq("pincher.version", (comps.get("pincher") or {}).get("version"), exp_pincher)
+          assert_eq("pincher.embedded_decapod", (comps.get("pincher") or {}).get("embedded_decapod"), exp_pincher_decapod)
+          assert_eq("amnion.version", (comps.get("amnion") or {}).get("version"), exp_amnion)
+          assert_eq("decapod.version", (comps.get("decapod") or {}).get("version"), exp_decapod)
+          assert_eq("decapod.embedded_memoria", (comps.get("decapod") or {}).get("embedded_memoria"), exp_memoria)
+          print("Smoke verification passed for all bundled runtime components.")
+          PY
+
+      - name: Upload verified artifacts to DecapodLabs/darkmatter GitHub Release
+        if: ${{ steps.target.outputs.skip_duplicate != 'true' }}
+        env:
+          VERSION: ${{ steps.target.outputs.version }}
+          TAG: ${{ steps.target.outputs.tag }}
+          TARGET_SHA: ${{ github.sha }}
+          GH_TOKEN: ${{ steps.cascade_app_token.outputs.token || steps.gh_app_token.outputs.token || github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          OUT_DIR="${RUNNER_TEMP}/dist"
+          ARCHIVE="${OUT_DIR}/darkmatter_${VERSION}_darwin_arm64.tar.gz"
+          SUMS="${OUT_DIR}/SHA256SUMS"
+          MANIFEST="${OUT_DIR}/release-manifest.json"
+
+          if ! gh release view "${TAG}" --repo DecapodLabs/darkmatter >/dev/null 2>&1; then
+            gh release create "${TAG}" \
+              --repo DecapodLabs/darkmatter \
+              --target "${TARGET_SHA}" \
+              --title "Darkmatter ${TAG}" \
+              --generate-notes \
+              --draft
+          fi
+
+          gh release upload "${TAG}" \
+            "${ARCHIVE}" \
+            "${SUMS}" \
+            "${MANIFEST}" \
+            --repo DecapodLabs/darkmatter \
+            --clobber
+
+      - name: Mirror verified artifacts to DecapodLabs/darkmatter-releases
+        if: ${{ steps.target.outputs.skip_duplicate != 'true' }}
+        env:
+          VERSION: ${{ steps.target.outputs.version }}
+          TAG: ${{ steps.target.outputs.tag }}
+          SOURCE_GH_TOKEN: ${{ steps.cascade_app_token.outputs.token || steps.gh_app_token.outputs.token || github.token }}
+          MIRROR_TOKEN: ${{ secrets.DARKMATTER_RELEASES_TOKEN || steps.cascade_mirror_token.outputs.token || steps.gh_mirror_token.outputs.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [ -z "${MIRROR_TOKEN:-}" ]; then
+            echo "::notice::DARKMATTER_RELEASES_TOKEN (or App access scoped to DecapodLabs/darkmatter-releases) is not configured; skipping mirror publish to DecapodLabs/darkmatter-releases. Public release on DecapodLabs/darkmatter remains intact."
+            {
+              echo "## Release Mirror (DecapodLabs/darkmatter-releases)"
+              echo ""
+              echo "- **Status:** \`skipped_unconfigured\`"
+              echo "- **Tag:** \`${TAG}\`"
+              echo "- **Diagnostic:** Neither \`DARKMATTER_RELEASES_TOKEN\` nor a GitHub App installation scoped to \`DecapodLabs/darkmatter-releases\` is available; primary public release on \`DecapodLabs/darkmatter\` proceeds cleanly."
+            } >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+
+          OUT_DIR="${RUNNER_TEMP}/dist"
+          ARCHIVE="${OUT_DIR}/darkmatter_${VERSION}_darwin_arm64.tar.gz"
+          SUMS="${OUT_DIR}/SHA256SUMS"
+          MANIFEST="${OUT_DIR}/release-manifest.json"
+          NOTES_FILE="${RUNNER_TEMP}/release-notes.md"
+
+          GH_TOKEN="${SOURCE_GH_TOKEN}" gh release view "${TAG}" \
+            --repo DecapodLabs/darkmatter \
+            --json body \
+            --jq '.body // ""' > "${NOTES_FILE}" || printf 'Darkmatter %s\n' "${TAG}" > "${NOTES_FILE}"
+          if [ ! -s "${NOTES_FILE}" ]; then
+            printf 'Darkmatter %s\n' "${TAG}" > "${NOTES_FILE}"
+          fi
+
+          export GH_TOKEN="${MIRROR_TOKEN}"
+          if gh release view "${TAG}" --repo DecapodLabs/darkmatter-releases >/dev/null 2>&1; then
+            gh release upload "${TAG}" \
+              "${ARCHIVE}" \
+              "${SUMS}" \
+              "${MANIFEST}" \
+              --repo DecapodLabs/darkmatter-releases \
+              --clobber
+            gh release edit "${TAG}" \
+              --repo DecapodLabs/darkmatter-releases \
+              --title "Darkmatter ${TAG}" \
+              --notes-file "${NOTES_FILE}" \
+              --draft=false \
+              --latest
+          else
+            gh release create "${TAG}" \
+              "${ARCHIVE}" \
+              "${SUMS}" \
+              "${MANIFEST}" \
+              --repo DecapodLabs/darkmatter-releases \
+              --title "Darkmatter ${TAG}" \
+              --notes-file "${NOTES_FILE}" \
+              --latest
+          fi
+
+          {
+            echo "## Release Mirror (DecapodLabs/darkmatter-releases)"
+            echo ""
+            echo "- **Status:** \`published\`"
+            echo "- **Tag:** \`${TAG}\`"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Publish DecapodLabs/darkmatter GitHub Release (triggers emit-release-cascade)
+        if: ${{ steps.target.outputs.skip_duplicate != 'true' }}
+        env:
+          TAG: ${{ steps.target.outputs.tag }}
+          CRED_SOURCE: ${{ steps.creds.outputs.source }}
+          GH_TOKEN: ${{ steps.cascade_app_token.outputs.token || steps.gh_app_token.outputs.token || github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          is_draft="$(gh release view "${TAG}" --repo DecapodLabs/darkmatter --json isDraft --jq '.isDraft')"
+          if [ "${is_draft}" = "true" ]; then
+            gh release edit "${TAG}" \
+              --repo DecapodLabs/darkmatter \
+              --draft=false \
+              --latest
+            echo "Published DecapodLabs/darkmatter release ${TAG} using credential source: ${CRED_SOURCE}."
+          else
+            echo "DecapodLabs/darkmatter release ${TAG} is already published; updated assets uploaded with --clobber."
+          fi
+
+          {
+            echo "## Darkmatter Release Published"
+            echo ""
+            echo "- **Repository:** \`DecapodLabs/darkmatter\`"
+            echo "- **Tag:** \`${TAG}\`"
+            echo "- **Credential Source:** \`${CRED_SOURCE}\`"
+            echo "- **Cascade Chaining:** Publishing emits \`release: [published]\` for \`emit-release-cascade.yml\` -> \`DecapodLabs/homebrew-tap\`."
+          } >> "$GITHUB_STEP_SUMMARY"

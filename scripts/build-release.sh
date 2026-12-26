@@ -5,7 +5,7 @@ set -euo pipefail
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 PAYLOAD_DIR="${ROOT_DIR}/internal/bundle/payload"
 
-VERSION="${DARKMATTER_VERSION:-5.2.0}"
+VERSION="${DARKMATTER_VERSION:-5.3.0}" # x-release-please-version
 TARGET_OS="${TARGET_OS:-$(go env GOOS)}"
 TARGET_ARCH="${TARGET_ARCH:-$(go env GOARCH)}"
 OUT_DIR="${OUT_DIR:-${ROOT_DIR}/dist}"

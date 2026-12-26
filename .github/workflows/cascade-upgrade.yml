@@ -3,6 +3,8 @@ name: Cascade dependency upgrade
 on:
   repository_dispatch:
     types: [upstream-release-published]
+  schedule:
+    - cron: '31 */2 * * *'
   workflow_dispatch:
     inputs:
       dry_run:
@@ -217,14 +219,14 @@ jobs:
           if git diff --cached --quiet; then
             echo "Branch ${branch} already carries the exact target runtime pins; no commit needed."
           else
-            git commit -m "chore(deps): cascade runtime pins for v${NEXT_VERSION}"
+            git commit -m "fix(deps): cascade runtime pins for v${NEXT_VERSION}"
             if [ -z "$existing_pr" ] && git ls-remote --exit-code --heads origin "$branch" >/dev/null 2>&1; then
               git push origin --delete "$branch" || true
             fi
             git push -u origin "$branch"
           fi
 
-          pr_title="chore(deps): cascade upstream runtime pins for v${NEXT_VERSION}"
+          pr_title="fix(deps): cascade upstream runtime pins for v${NEXT_VERSION}"
           pr_body="${RUNNER_TEMP}/cascade-pr-body.md"
           python3 - "$RESULT_FILE" "$pr_body" <<'PY'
           import json

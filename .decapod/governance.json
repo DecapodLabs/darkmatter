@@ -1,7 +1,7 @@
 {
   "schema_version": "1.0.0",
   "baseline": {
-    "accepted_commit": "73892fbe2debce251fc53b5a249d82e0e3a8eb39",
+    "accepted_commit": "3f5ca79e47cd1a109c414820b23ce977387f0c3d",
     "unresolved": {
       "claim:cache-event-qualification-126": {
         "falsifier": "Fails if any test in internal/workstation/cache_event_qual_126_test.go, internal/server/cache_event_qual_126_test.go, go test -p=1 -count=1 ./..., node --test web/darkmatter-ui.test.mjs, or decapod validate fails, or if docs/qualification/cache-and-events-126.{md,json} diverges from measured receipts.",
@@ -90,56 +90,52 @@
     }
   },
   "change": {
-    "id": "change_01MAQY9W5K6GZR3Y2M27G3BYFH",
-    "base_commit": "73892fbe2debce251fc53b5a249d82e0e3a8eb39",
+    "id": "change_01MAQAVTYYVR2HBX92S9XNNYNR",
+    "base_commit": "3f5ca79e47cd1a109c414820b23ce977387f0c3d",
     "target_base": "origin/main"
   },
   "claims": {
-    "claim-123-engine-adr": {
-      "statement": "Measured head-to-head Chrome CDP and package inspection selects vendored MIT @xterm/xterm@6.0.0 + addon-fit@0.11.0 over ghostty-web@0.4.0 and defers native libghostty-vt with explicit fallback and re-evaluation criteria.",
-      "falsifier": "ghostty-web@0.4.0 passes StrictCSP script-src 'self', ships screen-reader ARIA tree, exposes client-side OSC/CSI/DCS mediation hooks, and undercuts xterm payload, or measurements are unrepeatable.",
-      "status": "supported",
+    "release-please-and-cascade-loop": {
+      "statement": "Darkmatter cuts automated release-please PRs and verified darwin/arm64 GitHub Releases via release-please-config.json, .release-please-manifest.json (5.3.0), and .github/workflows/release.yml (reading upstream pins solely from scripts/build-release.sh, verifying SHA-256 checksums, smoke-checking darkmatter --version and components --json, uploading to DecapodLabs/darkmatter and mirroring to DecapodLabs/darkmatter-releases when configured, then publishing so emit-release-cascade.yml notifies DecapodLabs/homebrew-tap cleanly), reconciles upstream dependencies periodically via cascade-upgrade.yml schedule, and classifies verified release-only PRs fail-closed in decapod-validate.yml without weakening normal PR governance.",
+      "falsifier": "Fails if any unit test in scripts/test_cascade_upgrade_deps.py or scripts/test_release_workflow.py, go test -p=1 -count=1 ./..., node --test web/darkmatter-ui.test.mjs, YAML lint, or decapod validate --format json fails.",
+      "status": "open",
       "proof_refs": [
-        "docs/qualification/terminal-123.json",
-        "docs/qualification/terminal-123.md",
-        "docs/terminal-qualification.md"
-      ]
-    },
-    "claim-123-escape-and-paste-hardening": {
-      "statement": "Server-side EscapeSanitizer and client-side terminal_surface.js block OSC 52, non-http(s)/loopback/control-char OSC 8, OSC 6/7/50/1337, CSI XTWINOPS, DCS/APC/PM/SOS, neutralize bracketed-paste breakouts, require confirmation for multi-line/unsafe pastes, sanitize diagnostics, and survive malformed escape fuzzing without corrupting UTF-8 or breaking real interactive TUIs.",
-      "falsifier": "Any adverse test leaks OSC 52/unsafe OSC 8/XTWINOPS/DCS/APC/PM, permits bracketed paste breakout, leaks raw escapes or secrets in diagnostics, corrupts UTF-8 graphemes, or fails real creack/pty TUI probes.",
-      "status": "supported",
-      "proof_refs": [
-        "internal/server/workstation_security_test.go",
-        "internal/terminal/qual_123_test.go",
-        "web/darkmatter-ui.test.mjs",
-        "web/morphogenesis/terminal_browser_surface.test.mjs"
-      ]
-    },
-    "claim-123-qualification-artifacts": {
-      "statement": "Repeatable Go and Node qualification suites and regenerated docs/qualification/terminal-123.{md,json} pass with honest NOT_RUN_NO_PROVIDER_SPEND disclosure for paid Codex API sessions and zero private/host leakage.",
-      "falsifier": "Qualification tests fail, artifact schema or hygiene checks fail, or any skipped/unavailable probe is fabricated.",
-      "status": "supported",
-      "proof_refs": [
-        "docs/qualification/terminal-123.json",
-        "internal/terminal/qual_123_test.go"
+        "scripts/test_release_workflow.py,scripts/test_cascade_upgrade_deps.py,internal/bundle/release_parity_test.go"
       ]
     }
   },
   "checkpoints": [
     {
-      "id": "ckpt-123-terminal-qual-hardening",
-      "summary": "Qualified @xterm/xterm@6.0.0 vs ghostty-web@0.4.0 & libghostty-vt, hardened server+client VT escape and bracketed-paste mediation, added repeatable Go/Node/TUI qualification suites, regenerated docs/qualification/terminal-123.{md,json}, and updated living specs.",
-      "input_digest": "sha256:e8bb0fd7b4c190852120a490fddf8702bcc61fc4302d1b5b60370e8fc65bc1af",
+      "id": "cp-release-loop-1",
+      "summary": "Add release-please automation, release.yml darwin/arm64 packaging/publishing, scheduled cascade-upgrade reconciliation, verified release-only PR classifier in decapod-validate.yml, unit tests, and living specs",
+      "input_digest": "sha256:49289b7ae8bafcb3d3a6211075aee3e4282788ef4e9009e60f926432ac7681a0",
       "proof_refs": [
-        "docs/qualification/terminal-123.json",
-        "internal/terminal/qual_123_test.go",
-        "web/darkmatter-ui.test.mjs"
+        "scripts/test_cascade_upgrade_deps.py",
+        "scripts/test_release_workflow.py"
       ]
+    },
+    {
+      "id": "cp-release-loop-2",
+      "summary": "Reconcile reviewed_sources_digest and reviewed_commands_digest in .decapod/config.toml and bind canonical spec reviews",
+      "input_digest": "sha256:6360862728fa2f6daa19a1a87af3590cf9e920c477a34b4f4f2c3fe3de814c6b",
+      "proof_refs": [
+        "scripts/test_cascade_upgrade_deps.py",
+        "scripts/test_release_workflow.py"
+      ]
+    },
+    {
+      "id": "cp-release-loop-3",
+      "summary": "Merge origin/main (969d0e45, PRs #160-#164) into automated release-please and cascade loop branch, refresh living specs, and bind canonical spec reviews",
+      "input_digest": "sha256:f02f64b9e7cc92a353124f23ea33fd7f911cae2cf29f72af039e5d6b97073d42"
+    },
+    {
+      "id": "cp-release-loop-4",
+      "summary": "Bind post-merge canonical living spec reviews against origin/main (969d0e45) for automated release-please and cascade loop",
+      "input_digest": "sha256:8197314cdea0b351fa88a1a959162923c7dc6b447d4e56b64d97415f9043aedd"
     }
   ],
   "intents": {
-    "intent:change_01MAQY9W5K6GZR3Y2M27G3BYFH": {
+    "intent:change_01MAQAVTYYVR2HBX92S9XNNYNR": {
       "acceptance_criteria": [],
       "assumptions": [],
       "boundaries": [
@@ -149,14 +145,14 @@
         "root"
       ],
       "created_sequence": 1,
-      "id": "intent:change_01MAQY9W5K6GZR3Y2M27G3BYFH",
+      "id": "intent:change_01MAQAVTYYVR2HBX92S9XNNYNR",
       "instruction_origin": {
         "source_ref": "caller:unverified"
       },
       "out_of_scope": [],
       "proof_requirements": [],
-      "raw_intent": "Qualify Ghostty/ghostty-web vs xterm.js and harden terminal surface (#123)",
-      "refined_intent": "Qualify Ghostty/ghostty-web vs xterm.js and harden terminal surface (#123)",
+      "raw_intent": "Implement automated release cuts and complete release/cascade loop\n\nImplement automated release-please cuts, release.yml darwin arm64 packaging/publishing, scheduled cascade-upgrade reconciliation, and verified release-only PR classification in decapod-validate.yml",
+      "refined_intent": "Implement automated release cuts and complete release/cascade loop\n\nImplement automated release-please cuts, release.yml darwin arm64 packaging/publishing, scheduled cascade-upgrade reconciliation, and verified release-only PR classification in decapod-validate.yml",
       "status": "refined",
       "updated_sequence": 3
     }
@@ -169,78 +165,80 @@
       },
       "deferred_questions": [],
       "human_questions": [],
-      "intent": "Reproducibly qualify ghostty-web@0.4.0 / libghostty-vt vs vendored @xterm/xterm@6.0.0 + addon-fit@0.11.0 over Go creack/pty, record a measured ADR and fallback criteria, harden server and client privileged escape mediation (OSC 52, OSC 8 allowlist, OSC 6/7/50/1337, CSI XTWINOPS, DCS/APC/PM/SOS, bracketed-paste breakout neutralization, cancellable multi-line paste, diagnostic sanitization, fuzz resilience), and publish repeatable qualification tests and artifacts (docs/qualification/terminal-123.{md,json}) with zero paid LLM API spend.",
+      "intent": "Implement automated release cuts and complete release/cascade loop\n\nImplement automated release-please cuts, release.yml darwin arm64 packaging/publishing, scheduled cascade-upgrade reconciliation, and verified release-only PR classification in decapod-validate.yml",
       "phases": [],
       "proof_hooks": [
-        "decapod validate",
-        "GOMAXPROCS=2 CGO_ENABLED=0 go test -v -count=1 ./internal/terminal ./internal/server",
-        "node --test web/morphogenesis/terminal_browser_surface.test.mjs web/darkmatter-ui.test.mjs web/morphogenesis/shared_release_conformance.test.mjs"
+        "python3 -m unittest discover -s scripts -p 'test_*.py' -v",
+        "go test -p=1 -count=1 ./...",
+        "node --test web/darkmatter-ui.test.mjs",
+        "ruby -ryaml -e 'Dir[\".github/workflows/*.yml\"].each { |f| YAML.load_file(f) }'",
+        "decapod validate --format json"
       ],
       "schema_version": "1.1.0",
       "spec_reviews": [
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/ARCHITECTURE.md",
-          "reason": "Documented UTF-8-aware EscapeSanitizer state machine, CSI XTWINOPS/DCS/APC/PM/SOS mediation, bracketed-paste breakout defense, and client-side terminal_surface.js/workspace_shell.js paste confirmation guard.",
-          "reviewed_code_fingerprint": "3713d434f6004f81515f170fc30ea36a4c5083d34972ceb47748d31d1b0bd154",
-          "reviewed_diff_fingerprint": "5e6e2020fc2e1fb68a0b500094fb2d52bdadf3947099c6fa058f6493278221d0",
-          "spec_material_hash": "1ade93f7ee01a8c9cfc8fd292fa2fe1322ecb796d544ca567f92c2e1bb0a8bde"
+          "reason": "Bound post-merge ARCHITECTURE.md review against origin/main (969d0e45) preserving automated release-please, release.yml, scheduled cascade, and release-only PR classifier architecture alongside PRs #160-#164.",
+          "reviewed_code_fingerprint": "2f95c2fb797e3d9d6c9b5c14ffc0b6e86c177f547302edac6ab9cc736060ee5f",
+          "reviewed_diff_fingerprint": "285c8aa89d09d148a731fae8590f3258edd062321a080939915557583c9da71f",
+          "spec_material_hash": "518b338dfe5b472d96168863da84c69980a40ab5676be87e58e099fc6e51aa25"
         },
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/INTERFACES.md",
-          "reason": "Documented expanded SanitizerStats JSON fields, WritePaste/WS paste frames, client validation/paste/diagnostic helpers, and darkmatter.terminal_qualification.v1 artifact schema.",
-          "reviewed_code_fingerprint": "3713d434f6004f81515f170fc30ea36a4c5083d34972ceb47748d31d1b0bd154",
-          "reviewed_diff_fingerprint": "5e6e2020fc2e1fb68a0b500094fb2d52bdadf3947099c6fa058f6493278221d0",
-          "spec_material_hash": "fa0ae382a4ebf59cc4df22365f09fd80069d12f0555499e3424d2d12402619c4"
+          "reason": "Bound post-merge INTERFACES.md review against origin/main (969d0e45) preserving release-please, release.yml, cascade-upgrade.yml, decapod-validate.yml, and test_release_workflow.py interface contracts alongside PRs #160-#164.",
+          "reviewed_code_fingerprint": "2f95c2fb797e3d9d6c9b5c14ffc0b6e86c177f547302edac6ab9cc736060ee5f",
+          "reviewed_diff_fingerprint": "285c8aa89d09d148a731fae8590f3258edd062321a080939915557583c9da71f",
+          "spec_material_hash": "be1ae85adfd0e28e7c3871e8e9fae8d6d34f1cb36d80c76683b086811b3d85a2"
         },
         {
-          "disposition": "unchanged_with_reason",
+          "disposition": "updated",
           "path": ".decapod/managed/specs/OPERATIONS.md",
-          "reason": "Operational lifecycle and deployment topology unchanged; only generated codebase attestation refreshed.",
-          "reviewed_code_fingerprint": "3713d434f6004f81515f170fc30ea36a4c5083d34972ceb47748d31d1b0bd154",
-          "reviewed_diff_fingerprint": "5e6e2020fc2e1fb68a0b500094fb2d52bdadf3947099c6fa058f6493278221d0",
-          "spec_material_hash": "7f35f45e8c6cde995649a08df66e8ce8adfc25ebf67654037093bb33bcdebe35"
+          "reason": "Bound post-merge OPERATIONS.md review against origin/main (969d0e45) preserving automated release lifecycle, scheduled cascade healing, release-only PR CI flow, and config.toml proof coverage alongside PRs #160-#164.",
+          "reviewed_code_fingerprint": "2f95c2fb797e3d9d6c9b5c14ffc0b6e86c177f547302edac6ab9cc736060ee5f",
+          "reviewed_diff_fingerprint": "285c8aa89d09d148a731fae8590f3258edd062321a080939915557583c9da71f",
+          "spec_material_hash": "b1333a5bba47dced07affbc4f6faff46f672978e71b8dc09308685fe553823ee"
         },
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/SECURITY.md",
-          "reason": "Documented StrictCSP preservation, dual server/client OSC 52/8/6/7/9/21/50/777/1337 + XTWINOPS + DCS/APC/PM/SOS mediation, bracketed-paste breakout neutralization, and diagnostic redaction.",
-          "reviewed_code_fingerprint": "3713d434f6004f81515f170fc30ea36a4c5083d34972ceb47748d31d1b0bd154",
-          "reviewed_diff_fingerprint": "5e6e2020fc2e1fb68a0b500094fb2d52bdadf3947099c6fa058f6493278221d0",
-          "spec_material_hash": "cb988d7a94fcbbb1e5fb58f63e274cf6f6862ab996cfd6e8629282a0569b811d"
+          "reason": "Bound post-merge SECURITY.md review against origin/main (969d0e45) preserving upstream SHA-256 verification, release/mirror token isolation, draft-then-publish atomicity, and immutable-diff release-only PR classification alongside PRs #160-#164.",
+          "reviewed_code_fingerprint": "2f95c2fb797e3d9d6c9b5c14ffc0b6e86c177f547302edac6ab9cc736060ee5f",
+          "reviewed_diff_fingerprint": "285c8aa89d09d148a731fae8590f3258edd062321a080939915557583c9da71f",
+          "spec_material_hash": "c6b4b1367b45ab9847c2f6876782cf4c6a6d29649f385681eb7ed4030c18aa63"
         }
       ],
       "state": "APPROVED",
       "stop_conditions": [],
-      "title": "Qualify Ghostty/ghostty-web vs xterm.js and harden terminal surface (#123)",
+      "title": "Implement automated release cuts and complete release/cascade loop",
       "todo_ids": [
-        "bugs_01maqy8ynab8z4fa"
+        "feat_01maqagj26ghgxqb"
       ],
       "unknowns": [],
       "unresolved_contradictions": [],
-      "updated_at": "1798248354Z"
+      "updated_at": "1798250034Z"
     },
     "trajectory": {
       "active_boundaries": [
         "Current claimed task and isolated work branch"
       ],
-      "artifact_hash": "sha256:77e7a5ec39f9e355f3a534f3acc4ec12092e83d60d25981c8543fd94c880953d",
+      "artifact_hash": "sha256:ae4b886fe8b8911bf1ff5ae2a216c13dc0c6ff20661bed74fbd69761867ac731",
       "checks": [
         {
-          "name": "chrome-cdp-engine-spike-123",
+          "name": "go-bundle-test",
           "status": "passed"
         },
         {
-          "name": "go-test-server-security-123",
+          "name": "node-ui-test",
           "status": "passed"
         },
         {
-          "name": "go-test-terminal-123",
+          "name": "python-unittest",
           "status": "passed"
         },
         {
-          "name": "node-ui-and-conformance-123",
+          "name": "yaml-lint",
           "status": "passed"
         }
       ],
@@ -249,54 +247,60 @@
         "events": [
           {
             "event_id": "event:2",
-            "intent_id": "intent:change_01MAQY9W5K6GZR3Y2M27G3BYFH",
+            "intent_id": "intent:change_01MAQAVTYYVR2HBX92S9XNNYNR",
             "kind": "created",
             "sequence": 2
           },
           {
             "event_id": "event:3",
-            "intent_id": "intent:change_01MAQY9W5K6GZR3Y2M27G3BYFH",
+            "intent_id": "intent:change_01MAQAVTYYVR2HBX92S9XNNYNR",
             "kind": "refined",
             "sequence": 3
           },
           {
-            "detail": "trajectory:branch_01MAQY9W8ZB8TVC7XQA28BH6S0",
+            "detail": "trajectory:branch_01MAQAVV33VB6M9RFVY80Y68WM",
             "event_id": "event:4",
-            "intent_id": "intent:change_01MAQY9W5K6GZR3Y2M27G3BYFH",
+            "intent_id": "intent:change_01MAQAVTYYVR2HBX92S9XNNYNR",
             "kind": "trajectory_step_recorded",
             "sequence": 4
           },
           {
-            "detail": "trajectory:branch_01MAQY9W8ZB8TVC7XQA28BH6S0",
+            "detail": "trajectory:branch_01MAQAVV33VB6M9RFVY80Y68WM",
             "event_id": "event:5",
-            "intent_id": "intent:change_01MAQY9W5K6GZR3Y2M27G3BYFH",
+            "intent_id": "intent:change_01MAQAVTYYVR2HBX92S9XNNYNR",
             "kind": "trajectory_step_recorded",
             "sequence": 5
+          },
+          {
+            "detail": "trajectory:branch_01MAQAVV33VB6M9RFVY80Y68WM",
+            "event_id": "event:6",
+            "intent_id": "intent:change_01MAQAVTYYVR2HBX92S9XNNYNR",
+            "kind": "trajectory_step_recorded",
+            "sequence": 6
           }
         ],
         "knowledge_candidates": [],
-        "next_sequence": 5,
+        "next_sequence": 6,
         "schema_version": "1.1.0",
         "trajectories": {
-          "branch_01MAQY9W8ZB8TVC7XQA28BH6S0": {
+          "branch_01MAQAVV33VB6M9RFVY80Y68WM": {
             "evidence_only": true,
-            "id": "branch_01MAQY9W8ZB8TVC7XQA28BH6S0",
-            "intent_id": "intent:change_01MAQY9W5K6GZR3Y2M27G3BYFH",
+            "id": "branch_01MAQAVV33VB6M9RFVY80Y68WM",
+            "intent_id": "intent:change_01MAQAVTYYVR2HBX92S9XNNYNR",
             "steps": [
               {
                 "action": "trajectory.record",
                 "custody_event_id": "event:4",
                 "observations": [
-                  "internal/terminal/escape_filter.go",
-                  "internal/terminal/session.go",
-                  "internal/terminal/terminal_test.go",
-                  "internal/server/workstation_handlers.go",
-                  "internal/server/workstation_security_test.go",
-                  "web/morphogenesis/terminal_surface.js",
-                  "web/morphogenesis/terminal_browser_surface.test.mjs",
-                  "web/morphogenesis/workspace_shell.js",
-                  "docs/terminal-qualification.md",
-                  "tools/export-shared-frontend.mjs"
+                  ".decapod/config.toml",
+                  "scripts/build-release.sh",
+                  "scripts/cascade-upgrade-deps.py",
+                  "scripts/test_cascade_upgrade_deps.py",
+                  "scripts/check-runtime-freshness.sh",
+                  ".github/workflows/cascade-upgrade.yml",
+                  ".github/workflows/decapod-validate.yml",
+                  ".github/workflows/emit-release-cascade.yml",
+                  "internal/bundle/release_parity_test.go"
                 ],
                 "proof_refs": [],
                 "scope": [
@@ -309,32 +313,55 @@
                 "action": "trajectory.record",
                 "custody_event_id": "event:5",
                 "observations": [
-                  "internal/terminal/escape_filter.go",
-                  "internal/terminal/session.go",
-                  "internal/terminal/qual_123_test.go",
-                  "internal/server/workstation_handlers.go",
-                  "internal/server/workstation_security_test.go",
-                  "web/morphogenesis/terminal_surface.js",
-                  "web/morphogenesis/workspace_shell.js",
-                  "web/morphogenesis/workspace.css",
-                  "web/morphogenesis/terminal_browser_surface.test.mjs",
-                  "web/darkmatter-ui.test.mjs",
-                  "docs/terminal-qualification.md",
-                  "docs/qualification/terminal-123.md",
-                  "docs/qualification/terminal-123.json",
-                  "docs/qualification/terminal-123.json: regenerated from live darwin/arm64 Chrome CDP + creack/pty vim/tmux/codex-cli runs; 5/5 adverse controls passed; live paid Codex session marked NOT_RUN_NO_PROVIDER_SPEND",
-                  "node --test web/darkmatter-ui.test.mjs: 452/452 pass; web/morphogenesis/terminal_browser_surface.test.mjs & shared_release_conformance.test.mjs: 11/11 pass"
+                  ".release-please-manifest.json",
+                  "release-please-config.json",
+                  ".github/workflows/release.yml",
+                  ".github/workflows/cascade-upgrade.yml",
+                  ".github/workflows/decapod-validate.yml",
+                  "scripts/build-release.sh",
+                  "scripts/cascade-upgrade-deps.py",
+                  "scripts/test_release_workflow.py",
+                  ".decapod/config.toml",
+                  ".decapod/managed/specs/INTENT.md",
+                  ".decapod/managed/specs/ARCHITECTURE.md",
+                  ".decapod/managed/specs/INTERFACES.md",
+                  ".decapod/managed/specs/SECURITY.md",
+                  ".decapod/managed/specs/OPERATIONS.md"
                 ],
                 "proof_refs": [
-                  "go-test-terminal-123",
-                  "go-test-server-security-123",
-                  "node-ui-and-conformance-123",
-                  "chrome-cdp-engine-spike-123"
+                  "yaml-lint",
+                  "python-unittest",
+                  "node-ui-test",
+                  "go-bundle-test"
                 ],
                 "scope": [
                   "root"
                 ],
                 "sequence": 5,
+                "validation_findings": []
+              },
+              {
+                "action": "trajectory.record",
+                "custody_event_id": "event:6",
+                "observations": [
+                  ".decapod/managed/specs/INTENT.md",
+                  ".decapod/managed/specs/ARCHITECTURE.md",
+                  ".decapod/managed/specs/INTERFACES.md",
+                  ".decapod/managed/specs/OPERATIONS.md",
+                  ".decapod/managed/specs/SECURITY.md",
+                  ".decapod/managed/specs/README.md",
+                  ".decapod/managed/specs/SEMANTICS.md",
+                  ".decapod/managed/specs/VALIDATION.md",
+                  ".decapod/managed/.manifest.json"
+                ],
+                "proof_refs": [
+                  "python-unittest",
+                  "yaml-lint"
+                ],
+                "scope": [
+                  "root"
+                ],
+                "sequence": 6,
                 "validation_findings": []
               }
             ]
@@ -343,37 +370,38 @@
       },
       "declared_commands": [],
       "destination": "pull request",
-      "evidence": [
-        "docs/qualification/terminal-123.json: regenerated from live darwin/arm64 Chrome CDP + creack/pty vim/tmux/codex-cli runs; 5/5 adverse controls passed; live paid Codex session marked NOT_RUN_NO_PROVIDER_SPEND",
-        "node --test web/darkmatter-ui.test.mjs: 452/452 pass; web/morphogenesis/terminal_browser_surface.test.mjs & shared_release_conformance.test.mjs: 11/11 pass"
-      ],
+      "evidence": [],
       "inspected_files": [
-        "docs/terminal-qualification.md",
-        "internal/server/workstation_handlers.go",
-        "internal/server/workstation_security_test.go",
-        "internal/terminal/escape_filter.go",
-        "internal/terminal/session.go",
-        "internal/terminal/terminal_test.go",
-        "tools/export-shared-frontend.mjs",
-        "web/morphogenesis/terminal_browser_surface.test.mjs",
-        "web/morphogenesis/terminal_surface.js",
-        "web/morphogenesis/workspace_shell.js"
+        ".decapod/config.toml",
+        ".github/workflows/cascade-upgrade.yml",
+        ".github/workflows/decapod-validate.yml",
+        ".github/workflows/emit-release-cascade.yml",
+        "internal/bundle/release_parity_test.go",
+        "scripts/build-release.sh",
+        "scripts/cascade-upgrade-deps.py",
+        "scripts/check-runtime-freshness.sh",
+        "scripts/test_cascade_upgrade_deps.py"
       ],
-      "intent_id": "intent:change_01MAQY9W5K6GZR3Y2M27G3BYFH",
+      "intent_id": "intent:change_01MAQAVTYYVR2HBX92S9XNNYNR",
       "modified_files": [
-        "docs/qualification/terminal-123.json",
-        "docs/qualification/terminal-123.md",
-        "docs/terminal-qualification.md",
-        "internal/server/workstation_handlers.go",
-        "internal/server/workstation_security_test.go",
-        "internal/terminal/escape_filter.go",
-        "internal/terminal/qual_123_test.go",
-        "internal/terminal/session.go",
-        "web/darkmatter-ui.test.mjs",
-        "web/morphogenesis/terminal_browser_surface.test.mjs",
-        "web/morphogenesis/terminal_surface.js",
-        "web/morphogenesis/workspace.css",
-        "web/morphogenesis/workspace_shell.js"
+        ".decapod/config.toml",
+        ".decapod/managed/.manifest.json",
+        ".decapod/managed/specs/ARCHITECTURE.md",
+        ".decapod/managed/specs/INTENT.md",
+        ".decapod/managed/specs/INTERFACES.md",
+        ".decapod/managed/specs/OPERATIONS.md",
+        ".decapod/managed/specs/README.md",
+        ".decapod/managed/specs/SECURITY.md",
+        ".decapod/managed/specs/SEMANTICS.md",
+        ".decapod/managed/specs/VALIDATION.md",
+        ".github/workflows/cascade-upgrade.yml",
+        ".github/workflows/decapod-validate.yml",
+        ".github/workflows/release.yml",
+        ".release-please-manifest.json",
+        "release-please-config.json",
+        "scripts/build-release.sh",
+        "scripts/cascade-upgrade-deps.py",
+        "scripts/test_release_workflow.py"
       ],
       "next_transitions": [
         "Refine plan and declare falsifiable checks"
@@ -381,10 +409,10 @@
       "repo_scope": [
         "root"
       ],
-      "run_id": "branch_01MAQY9W8ZB8TVC7XQA28BH6S0",
+      "run_id": "branch_01MAQAVV33VB6M9RFVY80Y68WM",
       "schema_version": "1.1.0",
       "shortcut_risk_signals": [],
-      "task_id": "bugs_01maqy8ynab8z4fa",
+      "task_id": "feat_01maqagj26ghgxqb",
       "tool_calls": [],
       "unresolved_assumptions": []
     }

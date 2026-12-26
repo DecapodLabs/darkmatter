@@ -1,5 +1,11 @@
 # Intent
 
+## Automated Release Cuts, Scheduled Cascade Reconciliation & Verified Release-Only PR Validation
+
+- **Automated `release-please` release cuts & darwin/arm64 packaging (`release-please-config.json`, `.release-please-manifest.json`, `.github/workflows/release.yml`, `scripts/build-release.sh`):** Closes Darkmatter's Tier 3 release loop without manual version editing or duplicate version pins in YAML. Anchors `.release-please-manifest.json` at `5.3.0` (matching latest published `v5.3.0` on `DecapodLabs/darkmatter` and `DecapodLabs/darkmatter-releases`), configures `release-please-config.json` (`release-type: "simple"`, `changelog-path: "CHANGELOG.md"`, `include-v-in-tag: true`, `draft: true`, generic `extra-files` updater targeting `scripts/build-release.sh`), and aligns `scripts/build-release.sh` (`VERSION="${DARKMATTER_VERSION:-5.3.0}" # x-release-please-version`) so both `release-please` and `scripts/cascade-upgrade-deps.py` read and update the same version line safely.
+- **Asset-complete atomic publication & cascade chaining (`.github/workflows/release.yml`, `.github/workflows/emit-release-cascade.yml`):** On merged release PRs, `v*` tag pushes, or explicit `workflow_dispatch` builds, `release.yml` runs on `macos-15`, reads pinned upstream runtime versions and 40-character commit SHAs exclusively from `scripts/build-release.sh`, downloads and SHA-256 verifies `pincher`, `amnion`, and `decapod` darwin/arm64 artifacts, packages `darkmatter_<ver>_darwin_arm64.tar.gz`, `SHA256SUMS`, and `release-manifest.json`, smoke-verifies `./darkmatter --version`, `./darkmatter components --json`, and Homebrew parity (`--verify-archive`), uploads to the draft `DecapodLabs/darkmatter` GitHub Release, mirrors to `DecapodLabs/darkmatter-releases` when configured (logging a clear notice without corrupting the public release if unconfigured), and only then publishes the draft release (`--draft=false`) so `.github/workflows/emit-release-cascade.yml` notifies `DecapodLabs/homebrew-tap` after every verified asset is live.
+- **Self-healing scheduled cascade reconciliation & fail-closed release-only PR validation (`.github/workflows/cascade-upgrade.yml`, `.github/workflows/decapod-validate.yml`):** Adds `schedule` (`cron: '31 */2 * * *'`) and `fix(deps):` commit/PR titles to `cascade-upgrade.yml` so missed cross-repo dispatches heal automatically and merged pin upgrades trigger `release-please` patch PRs. Extends `decapod-validate.yml` with an immutable `CHANGE_BASE..CHANGE_HEAD` diff classifier that admits `release_only=true` strictly when a PR carries a `release-please--` / `release-plz-` branch prefix (or `release` label) and touches only `{CHANGELOG.md, .release-please-manifest.json, scripts/build-release.sh}` (with `scripts/build-release.sh` changing only the `DARKMATTER_VERSION` line), letting automated release PRs pass CI without weakening governance on normal PRs.
+
 ## Terminal Emulator Qualification, Privileged Escape Mediation & Bracketed Paste Hardening (#123)
 
 - **Measured engine selection ADR & pure-Go PTY continuity (`docs/qualification/terminal-123.{md,json}`, `docs/terminal-qualification.md`, `web/morphogenesis/terminal_surface.js`):** Independently reproduces head-to-head Chrome CDP and package inspection of `ghostty-web@0.4.0` (`libghostty-vt` WASM) and native `libghostty-vt` against Darkmatter's offline-vendored MIT `@xterm/xterm@6.0.0` + `@xterm/addon-fit@0.11.0` over pure-Go `github.com/creack/pty` (`CGO_ENABLED=0`, no Rust rewrite). Selects `@xterm/xterm@6.0.0` + `addon-fit@0.11.0` (`354,049 B` offline bundle vs `1,104,963 B`, zero `StrictCSP` relaxation, live `.xterm-accessibility` / `aria-live` screen-reader tree, full client-side OSC/CSI/DCS/`linkHandler` hooks, `16.6 ms` p50 / `17.8 ms` p95 60 Hz echo latency, `25.45 MiB/s` 2 MiB flood throughput) and defers `ghostty-web@0.4.0` (fails `StrictCSP` `script-src 'self'` on `WebAssembly.compile()`, zero ARIA live tree, zero parser hooks, unallowlisted `OSC8LinkProvider` `window.open()`) and native `libghostty-vt` (packaging/browser-parity split) behind explicit quantitative fallback and re-evaluation triggers.
@@ -241,16 +247,16 @@ Transitions `web/darkmatter-ui.test.mjs` to admit the unified `Enable Darkmatter
 
 ## Codebase Contract Snapshot
 
-- Tracked significant codebase files: 426 across `.github/` (3), `README.md/` (1), `cmd/` (6), `desktop/` (1), `go.mod/` (1), `go.sum/` (1), `internal/` (314), `scripts/` (3), `tests/` (2), `web/` (94)
-- Core modules: 0 | Workflows: 3 | Integration targets: 0
+- Tracked significant codebase files: 428 across `.github/` (4), `README.md/` (1), `cmd/` (6), `desktop/` (1), `go.mod/` (1), `go.sum/` (1), `internal/` (314), `scripts/` (4), `tests/` (2), `web/` (94)
+- Core modules: 0 | Workflows: 4 | Integration targets: 0
 <!-- decapod:codebase-contract:end -->
 
 <!-- decapod:codebase-attestation:start -->
 
 ## Codebase Attestation
 
-- Repository signal fingerprint: `3713d434f6004f81515f170fc30ea36a4c5083d34972ceb47748d31d1b0bd154`
-- Significant implementation surfaces: `.github/` (3 files), `README.md/` (1 files), `cmd/` (6 files), `desktop/` (1 files), `go.mod/` (1 files), `go.sum/` (1 files), `internal/` (314 files), `scripts/` (3 files), `tests/` (2 files), `web/` (94 files)
+- Repository signal fingerprint: `2f95c2fb797e3d9d6c9b5c14ffc0b6e86c177f547302edac6ab9cc736060ee5f`
+- Significant implementation surfaces: `.github/` (4 files), `README.md/` (1 files), `cmd/` (6 files), `desktop/` (1 files), `go.mod/` (1 files), `go.sum/` (1 files), `internal/` (314 files), `scripts/` (4 files), `tests/` (2 files), `web/` (94 files)
 - Refreshed from the current codebase by `decapod rpc --op specs.refresh`
 <!-- decapod:codebase-attestation:end -->
 
