@@ -191,22 +191,41 @@ jobs:
           emit(True, f"verified release-only diff across {sorted(changed_paths)}")
           PY
       - name: Decapod Validate
+        if: steps.release_pr.outputs.release_only != 'true'
         env:
           # Bind validation to the immutable provider range. Never substitute
           # branch names, HEAD^, or a PR merge checkout for the event's head.
-          CHANGE_EVENT: ${{ steps.release_pr.outputs.release_only == 'true' && 'push' || github.event_name }}
+          CHANGE_EVENT: ${{ github.event_name }}
           CHANGE_BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
           CHANGE_HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
           DECAPOD_VALIDATE_REQUIRE_CHANGE_CONTEXT: 1
           DECAPOD_VALIDATE_SKIP_GIT_GATES: 1
-          # Post-merge and verified release-only PRs: tree-local binary fingerprints lag
-          # the last published pin. Normal PRs still enforce release-bound pins + drift.
-          DECAPOD_VALIDATE_SKIP_FINGERPRINT_GATES: ${{ (github.event_name == 'push' || steps.release_pr.outputs.release_only == 'true') && '1' || '' }}
+          # Post-merge: tree-local binary fingerprints lag the last published pin.
+          # PRs still enforce release-bound pins + drift.
+          DECAPOD_VALIDATE_SKIP_FINGERPRINT_GATES: ${{ github.event_name == 'push' && '1' || '' }}
         run: |
           if [ ! -d .decapod ]; then
             decapod init --proof
           fi
           decapod validate --refresh-specs
+      - name: Verify release-only PR governance isolation
+        if: steps.release_pr.outputs.release_only == 'true'
+        env:
+          CHANGE_BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+          CHANGE_HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          changed_gov="$(git diff --name-only "${CHANGE_BASE}..${CHANGE_HEAD}" -- .decapod AGENTS.md CLAUDE.md GEMINI.md CODEX.md)"
+          if [ -n "${changed_gov}" ]; then
+            echo "::error::Verified release-only PR unexpectedly modified governance or entrypoint files:"
+            printf '%s\n' "${changed_gov}"
+            exit 1
+          fi
+          echo "Verified release-only PR leaves .decapod/ and agent entrypoints untouched vs ${CHANGE_BASE}."
+          echo "Verified release-only changed files:"
+          git diff --name-status "${CHANGE_BASE}..${CHANGE_HEAD}"
+          python3 -m unittest discover -s scripts -p 'test_*.py' -v
       - name: Ensure no spec or entrypoint drift
         if: github.event_name == 'pull_request' && steps.release_pr.outputs.release_only != 'true'
         # validate rewrites generated_at every run; that is not semantic drift.

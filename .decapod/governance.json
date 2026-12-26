@@ -1,7 +1,7 @@
 {
   "schema_version": "1.0.0",
   "baseline": {
-    "accepted_commit": "e2f6cbcb38d29d1c3cca1246663da44502f4fc4e",
+    "accepted_commit": "cc4a2ab2a0897635812d1aca679791cfb317e584",
     "unresolved": {
       "claim:cache-event-qualification-126": {
         "falsifier": "Fails if any test in internal/workstation/cache_event_qual_126_test.go, internal/server/cache_event_qual_126_test.go, go test -p=1 -count=1 ./..., node --test web/darkmatter-ui.test.mjs, or decapod validate fails, or if docs/qualification/cache-and-events-126.{md,json} diverges from measured receipts.",
@@ -106,44 +106,33 @@
     }
   },
   "change": {
-    "id": "change_01MAR8KQ0PBW7V33H1J6X4PKWC",
-    "base_commit": "e2f6cbcb38d29d1c3cca1246663da44502f4fc4e",
+    "id": "change_01MARBGXX1HKXQACW4Z9ARFZ2H",
+    "base_commit": "cc4a2ab2a0897635812d1aca679791cfb317e584",
     "target_base": "origin/main"
   },
   "claims": {
-    "perf-budget-envelope-118": {
-      "statement": "Darkmatter exposes zero-always-on-overhead local opt-in performance instrumentation and privacy-safe ZeroSecretGate-enforced export (GET/POST /api/v1/workstation/performance + --perf-opt-in, telemetry_upload=false, zero source/logs/paths/tokens/user identifiers), preserves privilege, security isolation (#121), and proof status identically under sampling and backpressure (proof_status_altered_under_backpressure=false, privilege_altered_under_backpressure=false), remediates profiled hot spots without touching any of the 17 SHARED_FRONTEND_ALLOWLIST files or spawning any resident daemon/collector/duplicate cache, and qualifies whole-workstation startup, idle, latency, #130 disabled-vs-enabled (25k observations), and staged 1/10/550/4000-repo + 25k-event capacity envelopes on the real compiled binary (CGO_ENABLED=0) and real Headless Chrome CDP with honest MISSED_BUDGET and UNVERIFIED_GUI_ONLY reporting.",
-      "falsifier": "Fails if any test in internal/workstation/performance_budget_118_test.go, internal/server/performance_budget_118_test.go, go test -p=1 -count=1 ./..., node --test web/darkmatter-ui.test.mjs, node tests/engineering/performance-budget-qualify.mjs, or decapod validate fails, if any SHARED_FRONTEND_ALLOWLIST file is modified, if opt-in export leaks secrets/paths/PII, or if docs/qualification/performance-budget-118.{md,json} fabricates zeros or relaxes budget ceilings.",
-      "status": "supported",
+    "fix-release-only-pr-gate": {
+      "statement": "decapod-validate.yml always passes exact CHANGE_EVENT=${{ github.event_name }} (eliminating CI_CHANGE_CONTEXT_INVALID from CHANGE_EVENT=push spoofing on pull_request), gates decapod validate --refresh-specs and spec-drift checks on release_only != 'true', and runs explicit Verify release-only PR governance isolation on release_only == 'true' confirming .decapod/ and agent entrypoints remain untouched vs CHANGE_BASE alongside Python release contract tests.",
+      "falsifier": "Fails if any unit test in scripts/test_release_workflow.py or scripts/test_cascade_upgrade_deps.py fails, if YAML lint fails, if CHANGE_EVENT spoofs push on pull_request, or if decapod validate --format json fails.",
+      "status": "open",
       "proof_refs": [
-        "cmd/darkmatter/main.go",
-        "docs/qualification/performance-budget-118.json",
-        "docs/qualification/performance-budget-118.md",
-        "internal/server/cross_harness_handlers.go",
-        "internal/server/performance_budget_118_test.go",
-        "internal/server/server.go",
-        "internal/server/workstation_handlers.go",
-        "internal/snapshot/capsule_contract.go",
-        "internal/workstation/performance.go",
-        "internal/workstation/performance_budget_118_test.go",
-        "tests/engineering/performance-budget-qualify.mjs"
+        ".github/workflows/decapod-validate.yml",
+        "scripts/test_release_workflow.py"
       ]
     }
   },
   "checkpoints": [
     {
-      "id": "chk-perf-118-initial",
-      "summary": "Whole-workstation opt-in performance instrumentation/export, three profiled hot-spot fixes, Go/CDP regression gates, real 1/10/550/4000-repo + 25k-event + #130 qualification receipts, and living spec updates (#118)",
-      "input_digest": "sha256:e56241d39615d92e278b1c812c5d8fb30ab45b5dde4c749f1ba529dfd8cfa95e",
+      "id": "cp-fix-release-pr-gate-1",
+      "summary": "Remove CHANGE_EVENT=push spoof in decapod-validate.yml, gate decapod validate --refresh-specs on release_only != 'true', add explicit governance-isolation verification step, and update tests and living specs",
+      "input_digest": "sha256:1c868c16a89d02ddc09ef6d230f6c59ba284b458c064ee26afc98a00849bae63",
       "proof_refs": [
-        "docs/qualification/performance-budget-118.json",
-        "internal/server/performance_budget_118_test.go",
-        "internal/workstation/performance_budget_118_test.go"
+        "scripts/test_release_workflow.py"
       ]
     }
   ],
   "intents": {
-    "intent:change_01MAR8KQ0PBW7V33H1J6X4PKWC": {
+    "intent:change_01MARBGXX1HKXQACW4Z9ARFZ2H": {
       "acceptance_criteria": [],
       "assumptions": [],
       "boundaries": [
@@ -153,14 +142,14 @@
         "root"
       ],
       "created_sequence": 1,
-      "id": "intent:change_01MAR8KQ0PBW7V33H1J6X4PKWC",
+      "id": "intent:change_01MARBGXX1HKXQACW4Z9ARFZ2H",
       "instruction_origin": {
         "source_ref": "caller:unverified"
       },
       "out_of_scope": [],
       "proof_requirements": [],
-      "raw_intent": "Establish whole-workstation startup, idle, latency, and scale budgets (#118)",
-      "refined_intent": "Establish whole-workstation startup, idle, latency, and scale budgets (#118)",
+      "raw_intent": "Fix release-only PR gating in decapod-validate.yml\n\nRemove CHANGE_EVENT=push spoof on verified release-only PRs in decapod-validate.yml, skip decapod validate --refresh-specs only when release_only==true with explicit .decapod/entrypoint untouched verification, and update tests/specs/digests.",
+      "refined_intent": "Fix release-only PR gating in decapod-validate.yml\n\nRemove CHANGE_EVENT=push spoof on verified release-only PRs in decapod-validate.yml, skip decapod validate --refresh-specs only when release_only==true with explicit .decapod/entrypoint untouched verification, and update tests/specs/digests.",
       "status": "refined",
       "updated_sequence": 3
     }
@@ -173,182 +162,132 @@
       },
       "deferred_questions": [],
       "human_questions": [],
-      "intent": "Implement zero-always-on-overhead local opt-in performance instrumentation and privacy-safe export (/api/v1/workstation/performance + --perf-opt-in), profile and optimize genuine hot spots without modifying the 17-file SHARED_FRONTEND_ALLOWLIST or introducing resident daemons/collectors/duplicate caches, execute a real built-binary (CGO_ENABLED=0) plus real Headless Chrome CDP staged capacity envelope (1/10/550/4000 repos + 25k events + concurrent creack/pty + burst/skew/stalled source + #130 disabled vs enabled at 25k observations), add deterministic Go/Node regression gates, and publish honest measured qualification artifacts (docs/qualification/performance-budget-118.{md,json}) with explicit MISSED_BUDGET and UNVERIFIED_GUI_ONLY reporting.",
+      "intent": "Fix release-only PR gating in decapod-validate.yml\n\nRemove CHANGE_EVENT=push spoof on verified release-only PRs in decapod-validate.yml, skip decapod validate --refresh-specs only when release_only==true with explicit .decapod/entrypoint untouched verification, and update tests/specs/digests.",
       "phases": [],
       "proof_hooks": [
-        "decapod validate",
-        "GOMAXPROCS=2 CGO_ENABLED=0 go test -p=1 -count=1 ./internal/workstation ./internal/server ./internal/eval ./cmd/darkmatter",
-        "node --test web/darkmatter-ui.test.mjs web/morphogenesis/workstation_perf.test.mjs",
-        "node tests/engineering/performance-budget-qualify.mjs"
+        "python3 -m unittest discover -s scripts -p 'test_*.py' -v",
+        "ruby -ryaml -e 'Dir[\".github/workflows/*.yml\"].each { |f| YAML.safe_load(File.read(f), aliases: true) }'",
+        "decapod validate --format json"
       ],
       "schema_version": "1.1.0",
       "spec_reviews": [
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/ARCHITECTURE.md",
-          "reason": "Documented PerformanceCollector, /api/v1/workstation/performance, O(N^2) capsule overlap cap, flat-index #130 projection + stat cache, and watermark-verified MultiSQLiteProvider quick summary cache.",
-          "reviewed_code_fingerprint": "c6e5c720bdbd742e65b5c9b86e100c3206da94e64c2cdd27cef194122295fde1",
-          "reviewed_diff_fingerprint": "adaf2d8f3140152aab340af98fda761e8017e38fe5013206346e289645a30002",
-          "spec_material_hash": "e4c591327ccf486a5983f3c25c139a33e748513008c059bd62f7dbf9601c2122"
+          "reason": "Updated ARCHITECTURE.md to document exact CHANGE_EVENT preservation, release_only != 'true' gating on Decapod Validate and spec-drift checks, and explicit Verify release-only PR governance isolation step.",
+          "reviewed_code_fingerprint": "16cc7a77e943fb09cef98a213625e4c0e370f886aeef4ab6e9daf747fdd18f66",
+          "reviewed_diff_fingerprint": "5801f7467ac4001cb7410d54b7a693096654fcc688d46dcc4bf474c9331b1f3a",
+          "spec_material_hash": "66438adacfcb057bc3e13c38245ac41edbe96a2fcbb07d491d640d1a613118bb"
         },
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/INTERFACES.md",
-          "reason": "Documented --perf-opt-in CLI flag, GET/POST /api/v1/workstation/performance schemas/codes, workstation.PerformanceCollector exports, and performance-budget-qualify.mjs contract.",
-          "reviewed_code_fingerprint": "c6e5c720bdbd742e65b5c9b86e100c3206da94e64c2cdd27cef194122295fde1",
-          "reviewed_diff_fingerprint": "adaf2d8f3140152aab340af98fda761e8017e38fe5013206346e289645a30002",
-          "spec_material_hash": "d1158d8b54a7e7bbc2690fc20ffd41b0186c201bee87c1b586c9407b39a15a6b"
+          "reason": "Updated INTERFACES.md to document exact CHANGE_EVENT contract, release_only step conditions, Verify release-only PR governance isolation step, and updated test_release_workflow.py assertions.",
+          "reviewed_code_fingerprint": "16cc7a77e943fb09cef98a213625e4c0e370f886aeef4ab6e9daf747fdd18f66",
+          "reviewed_diff_fingerprint": "5801f7467ac4001cb7410d54b7a693096654fcc688d46dcc4bf474c9331b1f3a",
+          "spec_material_hash": "ffc8920f9573d4a973764f262c3873b024f0c4ca7dcce9d74d35065d22d89e1e"
         },
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/OPERATIONS.md",
-          "reason": "Documented local opt-in performance diagnostics export, non-destructive cache reclaim, and repeatable GOMAXPROCS=2 capacity envelope qualification.",
-          "reviewed_code_fingerprint": "c6e5c720bdbd742e65b5c9b86e100c3206da94e64c2cdd27cef194122295fde1",
-          "reviewed_diff_fingerprint": "adaf2d8f3140152aab340af98fda761e8017e38fe5013206346e289645a30002",
-          "spec_material_hash": "bd9f701322d55b774586d6eea2017d19704d77c47c1695885182fb9c11cecdc1"
+          "reason": "Updated OPERATIONS.md to document verified release-only PR governance isolation flow without provider-event spoofing while preserving full decapod validate on normal PRs and pushes to main.",
+          "reviewed_code_fingerprint": "16cc7a77e943fb09cef98a213625e4c0e370f886aeef4ab6e9daf747fdd18f66",
+          "reviewed_diff_fingerprint": "5801f7467ac4001cb7410d54b7a693096654fcc688d46dcc4bf474c9331b1f3a",
+          "spec_material_hash": "42e75f1228d841ac27586a0e45940dd1bf7b5892e6b46158617190dd084c0a04"
         },
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/SECURITY.md",
-          "reason": "Documented ZeroSecretGate/RedactSecretText privacy-safe performance export, auth/CSRF/read-only/remote-view enforcement, and proof/privilege invariance under backpressure.",
-          "reviewed_code_fingerprint": "c6e5c720bdbd742e65b5c9b86e100c3206da94e64c2cdd27cef194122295fde1",
-          "reviewed_diff_fingerprint": "adaf2d8f3140152aab340af98fda761e8017e38fe5013206346e289645a30002",
-          "spec_material_hash": "7bf88ec0078a18abf350e34aae6a4dabf56bd1cbfb57c17dd89d23fb1e6ea93c"
+          "reason": "Updated SECURITY.md to document elimination of CHANGE_EVENT provider-event spoofing and explicit verification that .decapod/ and agent entrypoints remain unmodified on release_only == 'true' PRs.",
+          "reviewed_code_fingerprint": "16cc7a77e943fb09cef98a213625e4c0e370f886aeef4ab6e9daf747fdd18f66",
+          "reviewed_diff_fingerprint": "5801f7467ac4001cb7410d54b7a693096654fcc688d46dcc4bf474c9331b1f3a",
+          "spec_material_hash": "d187cd16be0505f5ddf24750a5ba0aaf226f780fc23af1ef5dddc46fcbb51c3c"
         }
       ],
       "state": "APPROVED",
       "stop_conditions": [],
-      "title": "Establish whole-workstation startup, idle, latency, and scale budgets (#118)",
+      "title": "Fix release-only PR gating in decapod-validate.yml",
       "todo_ids": [
-        "bugs_01mar8j69t6qntt1"
+        "bugs_01marbd6dfcrqqvb"
       ],
       "unknowns": [],
       "unresolved_contradictions": [],
-      "updated_at": "1798259900Z"
+      "updated_at": "1798261463Z"
     },
     "trajectory": {
       "active_boundaries": [
-        "Current claimed task and isolated work branch",
-        "Zero mutations to root checkout; zero edits to 17-file SHARED_FRONTEND_ALLOWLIST; zero resident collectors or telemetry uploads; GOMAXPROCS=2 CPU discipline"
+        "Current claimed task and isolated work branch"
       ],
-      "artifact_hash": "sha256:a1926988cc31bddf4c3f2bc9fcd4784475829bb434f31280bd92a066e787c371",
+      "artifact_hash": "sha256:72d1efb52085a012b7d380762241f57845a9437cf25c260cd3b004a7858aaa90",
       "checks": [
         {
-          "name": "real_binary_chrome_cdp_envelope_118",
+          "name": "python-unittest",
           "status": "passed"
         },
         {
-          "name": "server_perf_118_tests",
-          "status": "passed"
-        },
-        {
-          "name": "shared_frontend_conformance_tests",
-          "status": "passed"
-        },
-        {
-          "name": "snapshot_scene_tests",
-          "status": "passed"
-        },
-        {
-          "name": "workstation_perf_118_tests",
+          "name": "yaml-lint",
           "status": "passed"
         }
       ],
-      "current_phase": "validation",
+      "current_phase": "intent",
       "custody": {
         "events": [
           {
             "event_id": "event:2",
-            "intent_id": "intent:change_01MAR8KQ0PBW7V33H1J6X4PKWC",
+            "intent_id": "intent:change_01MARBGXX1HKXQACW4Z9ARFZ2H",
             "kind": "created",
             "sequence": 2
           },
           {
             "event_id": "event:3",
-            "intent_id": "intent:change_01MAR8KQ0PBW7V33H1J6X4PKWC",
+            "intent_id": "intent:change_01MARBGXX1HKXQACW4Z9ARFZ2H",
             "kind": "refined",
             "sequence": 3
           },
           {
-            "detail": "trajectory:branch_01MAR8KQ3RVKHKCZ2NGADWW8ZS",
+            "detail": "trajectory:branch_01MARBGY9RH5E9FG78AH67KXYR",
             "event_id": "event:4",
-            "intent_id": "intent:change_01MAR8KQ0PBW7V33H1J6X4PKWC",
+            "intent_id": "intent:change_01MARBGXX1HKXQACW4Z9ARFZ2H",
             "kind": "trajectory_step_recorded",
             "sequence": 4
-          },
-          {
-            "detail": "trajectory:branch_01MAR8KQ3RVKHKCZ2NGADWW8ZS",
-            "event_id": "event:5",
-            "intent_id": "intent:change_01MAR8KQ0PBW7V33H1J6X4PKWC",
-            "kind": "trajectory_step_recorded",
-            "sequence": 5
           }
         ],
         "knowledge_candidates": [],
-        "next_sequence": 5,
+        "next_sequence": 4,
         "schema_version": "1.1.0",
         "trajectories": {
-          "branch_01MAR8KQ3RVKHKCZ2NGADWW8ZS": {
+          "branch_01MARBGY9RH5E9FG78AH67KXYR": {
             "evidence_only": true,
-            "id": "branch_01MAR8KQ3RVKHKCZ2NGADWW8ZS",
-            "intent_id": "intent:change_01MAR8KQ0PBW7V33H1J6X4PKWC",
+            "id": "branch_01MARBGY9RH5E9FG78AH67KXYR",
+            "intent_id": "intent:change_01MARBGXX1HKXQACW4Z9ARFZ2H",
             "steps": [
               {
-                "action": "profiling_and_design",
+                "action": "trajectory.record",
                 "custody_event_id": "event:4",
                 "observations": [
-                  "internal/server/workstation_handlers.go",
-                  "internal/server/cross_harness_handlers.go",
-                  "internal/server/server.go",
-                  "internal/server/zero_secret_gate.go",
-                  "internal/workstation/cache.go",
-                  "internal/eval/workstation_baseline.go",
-                  "internal/eval/scale_budget.go",
-                  "web/morphogenesis/workstation_perf.js",
-                  "tests/engineering/daily-driver-qualify.mjs",
-                  "tools/export-shared-frontend.mjs"
-                ],
-                "proof_refs": [],
-                "scope": [
-                  "root"
-                ],
-                "sequence": 4,
-                "validation_findings": []
-              },
-              {
-                "action": "validation",
-                "custody_event_id": "event:5",
-                "observations": [
-                  "internal/workstation/performance.go",
-                  "internal/workstation/performance_budget_118_test.go",
-                  "internal/server/workstation_handlers.go",
-                  "internal/server/server.go",
-                  "internal/server/cross_harness_handlers.go",
-                  "internal/server/performance_budget_118_test.go",
-                  "internal/snapshot/capsule_contract.go",
-                  "cmd/darkmatter/main.go",
-                  "tests/engineering/performance-budget-qualify.mjs",
-                  "docs/qualification/performance-budget-118.json",
-                  "docs/qualification/performance-budget-118.md",
+                  ".github/workflows/decapod-validate.yml",
+                  "scripts/test_release_workflow.py",
+                  ".decapod/config.toml",
+                  ".github/workflows/decapod-validate.yml",
+                  "scripts/test_release_workflow.py",
                   ".decapod/managed/specs/INTENT.md",
                   ".decapod/managed/specs/ARCHITECTURE.md",
                   ".decapod/managed/specs/INTERFACES.md",
                   ".decapod/managed/specs/OPERATIONS.md",
                   ".decapod/managed/specs/SECURITY.md",
+                  ".decapod/managed/specs/README.md",
+                  ".decapod/managed/specs/SEMANTICS.md",
                   ".decapod/managed/specs/VALIDATION.md",
-                  "docs/qualification/performance-budget-118.json (darkmatter.performance_budget_qualification.v1): real compiled CGO_ENABLED=0 binary + Chrome 159 CDP staged 1/10/550/4000-repo + 25k-event + #130 disabled-vs-enabled envelope; 3 profiled hot-spot fixes (8.29x capsule speedup/-92.3% mem, 2.17x #130 slice speedup/-77.4% mem, watermark summary cache); 2 honest MISSED_BUDGET items + UNVERIFIED_GUI_ONLY native_macos_gpu_metal_powermetrics."
+                  ".decapod/managed/.manifest.json"
                 ],
                 "proof_refs": [
-                  "workstation_perf_118_tests",
-                  "server_perf_118_tests",
-                  "snapshot_scene_tests",
-                  "shared_frontend_conformance_tests",
-                  "real_binary_chrome_cdp_envelope_118"
+                  "python-unittest",
+                  "yaml-lint"
                 ],
                 "scope": [
                   "root"
                 ],
-                "sequence": 5,
+                "sequence": 4,
                 "validation_findings": []
               }
             ]
@@ -357,53 +296,36 @@
       },
       "declared_commands": [],
       "destination": "pull request",
-      "evidence": [
-        "docs/qualification/performance-budget-118.json (darkmatter.performance_budget_qualification.v1): real compiled CGO_ENABLED=0 binary + Chrome 159 CDP staged 1/10/550/4000-repo + 25k-event + #130 disabled-vs-enabled envelope; 3 profiled hot-spot fixes (8.29x capsule speedup/-92.3% mem, 2.17x #130 slice speedup/-77.4% mem, watermark summary cache); 2 honest MISSED_BUDGET items + UNVERIFIED_GUI_ONLY native_macos_gpu_metal_powermetrics."
-      ],
+      "evidence": [],
       "inspected_files": [
-        "internal/eval/scale_budget.go",
-        "internal/eval/workstation_baseline.go",
-        "internal/server/cross_harness_handlers.go",
-        "internal/server/server.go",
-        "internal/server/workstation_handlers.go",
-        "internal/server/zero_secret_gate.go",
-        "internal/workstation/cache.go",
-        "tests/engineering/daily-driver-qualify.mjs",
-        "tools/export-shared-frontend.mjs",
-        "web/morphogenesis/workstation_perf.js"
+        ".decapod/config.toml",
+        ".github/workflows/decapod-validate.yml",
+        "scripts/test_release_workflow.py"
       ],
-      "intent_id": "intent:change_01MAR8KQ0PBW7V33H1J6X4PKWC",
+      "intent_id": "intent:change_01MARBGXX1HKXQACW4Z9ARFZ2H",
       "modified_files": [
+        ".decapod/managed/.manifest.json",
         ".decapod/managed/specs/ARCHITECTURE.md",
         ".decapod/managed/specs/INTENT.md",
         ".decapod/managed/specs/INTERFACES.md",
         ".decapod/managed/specs/OPERATIONS.md",
+        ".decapod/managed/specs/README.md",
         ".decapod/managed/specs/SECURITY.md",
+        ".decapod/managed/specs/SEMANTICS.md",
         ".decapod/managed/specs/VALIDATION.md",
-        "cmd/darkmatter/main.go",
-        "docs/qualification/performance-budget-118.json",
-        "docs/qualification/performance-budget-118.md",
-        "internal/server/cross_harness_handlers.go",
-        "internal/server/performance_budget_118_test.go",
-        "internal/server/server.go",
-        "internal/server/workstation_handlers.go",
-        "internal/snapshot/capsule_contract.go",
-        "internal/workstation/performance.go",
-        "internal/workstation/performance_budget_118_test.go",
-        "tests/engineering/performance-budget-qualify.mjs"
+        ".github/workflows/decapod-validate.yml",
+        "scripts/test_release_workflow.py"
       ],
       "next_transitions": [
-        "Profile Go backend hot spots, implement local opt-in performance instrumentation + hot-spot fixes, run real binary + Headless Chrome CDP staged capacity envelope",
-        "Refine plan and declare falsifiable checks",
-        "Stage authored work, checkpoint, commit candidate, and run full GOMAXPROCS=2 decapod validate --format json"
+        "Refine plan and declare falsifiable checks"
       ],
       "repo_scope": [
         "root"
       ],
-      "run_id": "branch_01MAR8KQ3RVKHKCZ2NGADWW8ZS",
+      "run_id": "branch_01MARBGY9RH5E9FG78AH67KXYR",
       "schema_version": "1.1.0",
       "shortcut_risk_signals": [],
-      "task_id": "bugs_01mar8j69t6qntt1",
+      "task_id": "bugs_01marbd6dfcrqqvb",
       "tool_calls": [],
       "unresolved_assumptions": []
     }
