@@ -1650,7 +1650,6 @@ function buildWorkspaceSkeleton(doc, rootEl) {
       className: 'util-btn util-icon-btn view-guide-btn',
       type: 'button',
       'aria-label': 'View guide and legend',
-      'data-tip': 'View guide (I)',
       'aria-haspopup': 'dialog',
       'aria-expanded': 'false',
       'aria-controls': 'popover-view-guide',
@@ -1766,6 +1765,7 @@ function buildWorkspaceSkeleton(doc, rootEl) {
   app.appendChild(mk('aside', { id: 'drawer-identity-cockpit', className: 'glass-drawer drawer-right drawer-wave3b hidden', role: 'dialog', 'aria-label': 'Enterprise Identity Cockpit' }));
   app.appendChild(mk('aside', { id: 'drawer-warroom', className: 'glass-drawer drawer-right drawer-wave4a hidden', role: 'dialog', 'aria-label': 'Live Multiplayer War-Room' }));
   app.appendChild(mk('aside', { id: 'drawer-scorecards', className: 'glass-drawer drawer-right drawer-wave4a hidden', role: 'dialog', 'aria-label': 'Maturity Scorecards and Executive Briefings' }));
+  app.appendChild(mk('aside', { id: 'drawer-return-briefing', className: 'glass-drawer drawer-right hidden', role: 'dialog', 'aria-label': 'Return-to-Work Briefing', 'data-drawer': 'return-briefing' }));
   app.appendChild(mk('aside', { id: 'drawer-marketplace', className: 'glass-drawer drawer-right drawer-wave4a hidden', role: 'dialog', 'aria-label': 'Curated Extension Marketplace' }));
   app.appendChild(mk('aside', { id: 'drawer-sandbox', className: 'glass-drawer drawer-right drawer-wave4b hidden', role: 'dialog', 'aria-label': 'Pre-Merge Counterfactual Simulation Sandbox' }));
   app.appendChild(mk('aside', { id: 'drawer-diligence', className: 'glass-drawer drawer-right drawer-wave4b hidden', role: 'dialog', 'aria-label': 'M&A Technical Due Diligence, Sovereign Air-Gap and Partner Views' }));
@@ -2084,6 +2084,7 @@ export function mountWorkspace({
   const drawerIdentityCockpit = $id('drawer-identity-cockpit');
   const drawerWarRoom = $id('drawer-warroom');
   const drawerScorecards = $id('drawer-scorecards');
+  const drawerReturnBriefing = $id('drawer-return-briefing');
   const drawerMarketplace = $id('drawer-marketplace');
   const drawerSandbox = $id('drawer-sandbox');
   const drawerDiligence = $id('drawer-diligence');
@@ -2975,6 +2976,10 @@ export function mountWorkspace({
     shortcutsOpen: false,
     viewGuideOpen: false,
     viewGuidePinned: false,
+    returnBriefingOpen: false,
+    returnBriefingLoading: false,
+    returnBriefingData: null,
+    returnBriefingError: '',
     viewLayersOpen: false,
     cameraPresetsOpen: false,
     lensExplorerOpen: false,
@@ -3445,6 +3450,7 @@ export function mountWorkspace({
     if (except !== 'identityCockpit') uiState.identityCockpitOpen = false;
     if (except !== 'warRoom') uiState.warRoomOpen = false;
     if (except !== 'scorecards') uiState.scorecardsOpen = false;
+    if (except !== 'returnBriefing') uiState.returnBriefingOpen = false;
     if (except !== 'marketplace') uiState.marketplaceOpen = false;
     if (except !== 'sandbox') uiState.sandboxOpen = false;
     if (except !== 'diligence') uiState.diligenceOpen = false;
@@ -3491,6 +3497,7 @@ export function mountWorkspace({
     if (drawerIdentityCockpit) drawerIdentityCockpit.classList.toggle('hidden', !uiState.identityCockpitOpen);
     if (drawerWarRoom) drawerWarRoom.classList.toggle('hidden', !uiState.warRoomOpen);
     if (drawerScorecards) drawerScorecards.classList.toggle('hidden', !uiState.scorecardsOpen);
+    if (drawerReturnBriefing) drawerReturnBriefing.classList.toggle('hidden', !uiState.returnBriefingOpen);
     if (drawerMarketplace) drawerMarketplace.classList.toggle('hidden', !uiState.marketplaceOpen);
     if (drawerSandbox) drawerSandbox.classList.toggle('hidden', !uiState.sandboxOpen);
     if (drawerDiligence) drawerDiligence.classList.toggle('hidden', !uiState.diligenceOpen);
@@ -16828,6 +16835,133 @@ export function mountWorkspace({
     },
   });
 
+  function renderReturnToWorkBriefingDrawer() {
+    if (!drawerReturnBriefing) return;
+    drawerReturnBriefing.replaceChildren();
+    const head = el('div', 'vg-head');
+    const titleWrap = el('div', 'vg-title-wrap');
+    titleWrap.appendChild(el('span', 'vg-title', 'Return-to-Work Briefing'));
+    titleWrap.appendChild(el('span', 'vg-stat mono', 'read-only · grants_authority=false'));
+    head.appendChild(titleWrap);
+    const closeBtn = el('button', 'pop-close', '\u00d7');
+    closeBtn.type = 'button';
+    closeBtn.setAttribute('aria-label', 'Close return-to-work briefing');
+    closeBtn.addEventListener('click', () => openReturnToWorkBriefing(false));
+    head.appendChild(closeBtn);
+    drawerReturnBriefing.appendChild(head);
+
+    if (uiState.returnBriefingLoading) {
+      drawerReturnBriefing.appendChild(el('p', 'vg-summary', 'Loading canonical return-to-work briefing...'));
+      return;
+    }
+    if (uiState.returnBriefingError) {
+      drawerReturnBriefing.appendChild(el('p', 'vg-summary', `Briefing unavailable: ${uiState.returnBriefingError}`));
+      return;
+    }
+    const b = uiState.returnBriefingData;
+    if (!b || typeof b !== 'object') {
+      drawerReturnBriefing.appendChild(el('p', 'vg-summary', 'No canonical briefing loaded yet.'));
+      return;
+    }
+    if (b.access_state === 'revoked') {
+      drawerReturnBriefing.appendChild(el('p', 'vg-summary', 'Principal authorization revoked; briefing withheld fail-closed with zero leaked items or counts.'));
+      return;
+    }
+    const summary = b.summary || {};
+    drawerReturnBriefing.appendChild(el('p', 'vg-summary',
+      `Posture: ${summary.posture || 'unknown'} · Execution: ${b.execution_state || 'unknown'} · Attention required: ${summary.requires_actor_attention_count ?? 0}`));
+
+    const appendBucket = (label, items, attrKey) => {
+      const list = Array.isArray(items) ? items : [];
+      const sec = el('div', 'vg-section');
+      sec.setAttribute('data-briefing-section', attrKey);
+      sec.appendChild(el('div', 'vg-section-title', `${label} (${list.length})`));
+      if (list.length === 0) {
+        sec.appendChild(el('div', 'vg-hint', 'None observed.'));
+      } else {
+        for (const item of list.slice(0, 8)) {
+          const row = el('div', 'vg-update-row');
+          row.appendChild(el('span', 'vg-update-text', `${item.title || item.id || 'item'}${item.summary ? `: ${item.summary}` : ''}`));
+          sec.appendChild(row);
+        }
+      }
+      drawerReturnBriefing.appendChild(sec);
+    };
+
+    appendBucket('Governing-Surface Proposals', b.governing_surface_proposals, 'governing_surface_proposals');
+    appendBucket('Waiting for Authority', b.waiting_for_authority, 'waiting_for_authority');
+    appendBucket('Typed External Prerequisites', b.typed_external_prerequisites, 'typed_external_prerequisites');
+    appendBucket('Unresolved Obligations', b.unresolved_obligations, 'unresolved_obligations');
+    appendBucket('Independently Qualified', b.independently_qualified, 'independently_qualified');
+    appendBucket('Agent-Reported Done (Unqualified)', b.agent_reported_done, 'agent_reported_done');
+
+    const knowledgeList = Array.isArray(b.experiential_knowledge) ? b.experiential_knowledge : [];
+    const kSec = el('div', 'vg-section');
+    kSec.setAttribute('data-briefing-section', 'experiential_knowledge');
+    kSec.appendChild(el('div', 'vg-section-title',
+      `Experiential Knowledge (accepted: ${summary.experiential_knowledge_accepted_count ?? 0}, provisional: ${summary.experiential_knowledge_provisional_count ?? 0})`));
+    if (knowledgeList.length === 0) {
+      kSec.appendChild(el('div', 'vg-hint', 'No knowledge records observed.'));
+    } else {
+      for (const k of knowledgeList.slice(0, 8)) {
+        const row = el('div', 'vg-update-row');
+        const demotedTag = k.self_approval_demoted ? ' [self-approval demoted]' : '';
+        row.appendChild(el('span', 'vg-update-text', `[${k.epistemic_tier || 'provisional_advisory'}] ${k.title || k.id}${demotedTag}`));
+        kSec.appendChild(row);
+      }
+    }
+    drawerReturnBriefing.appendChild(kSec);
+  }
+
+  async function openReturnToWorkBriefing(open = true, opts = {}) {
+    const nextOpen = Boolean(open);
+    if (!nextOpen) {
+      uiState.returnBriefingOpen = false;
+      syncOverlayVisibility();
+      return null;
+    }
+    closeAllPopovers('returnBriefing');
+    uiState.returnBriefingOpen = true;
+    uiState.returnBriefingLoading = true;
+    uiState.returnBriefingError = '';
+    renderReturnToWorkBriefingDrawer();
+    syncOverlayVisibility();
+    if (typeof adapter?.fetchReturnToWorkBriefing !== 'function') {
+      uiState.returnBriefingLoading = false;
+      uiState.returnBriefingData = null;
+      uiState.returnBriefingError = 'Adapter does not expose fetchReturnToWorkBriefing.';
+      renderReturnToWorkBriefingDrawer();
+      return null;
+    }
+    try {
+      const payload = await adapter.fetchReturnToWorkBriefing({
+        repo: opts.repo ?? (store.repoKey && store.repoKey !== 'all' ? store.repoKey : ''),
+        sinceSeq: opts.sinceSeq,
+        sinceRevision: opts.sinceRevision,
+        baselineRef: opts.baselineRef,
+        windowId: opts.windowId,
+      });
+      uiState.returnBriefingData = payload || null;
+      uiState.returnBriefingError = '';
+    } catch (err) {
+      uiState.returnBriefingData = null;
+      uiState.returnBriefingError = err?.message || 'Unable to fetch return-to-work briefing.';
+    } finally {
+      uiState.returnBriefingLoading = false;
+      renderReturnToWorkBriefingDrawer();
+      syncOverlayVisibility();
+    }
+    return uiState.returnBriefingData;
+  }
+
+  workstationCommands.registerCommand({
+    id: 'workspace.return_to_work_briefing',
+    title: 'Open Return-to-Work Briefing',
+    category: 'Governance',
+    defaultChord: 'gb',
+    run: () => openReturnToWorkBriefing(!uiState.returnBriefingOpen),
+  });
+
   workstationShell.subscribe(() => {
     renderWorkstationTabstrip();
     renderWorkstationTerminalDock();
@@ -16874,6 +17008,7 @@ export function mountWorkspace({
     },
     reclaimDerivedCaches: (opts) => store.reclaimDerivedCaches(opts),
     openCommandPalette,
+    openReturnToWorkBriefing,
     openTargetHints,
     closeTargetHints,
     toggleTerminalSurface,

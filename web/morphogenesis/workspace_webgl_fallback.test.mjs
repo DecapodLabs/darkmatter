@@ -1782,6 +1782,8 @@ test('Top-right bar places View Guide (i) next to User Avatar (no cog, no theme 
       const avatarIdx = topRightChildren.indexOf(avatarBtn);
       assert.ok(guideIdx >= 0 && avatarIdx === guideIdx + 1, '#btn-view-guide is immediately to the left of #btn-host-menu');
       assert.equal(avatarIdx, topRightChildren.length - 1, '#btn-host-menu user avatar is rightmost slot of .pill-top-right');
+      assert.equal(guideBtn.getAttribute('data-tip'), null, '#btn-view-guide does not render a colliding View guide (I) hover tooltip pill');
+      assert.ok(String(guideBtn.getAttribute('aria-label') || '').includes('View guide'), '#btn-view-guide keeps accessible aria-label');
 
       // 2. User avatar button shows GitHub avatar image (never cog)
       const avatarImg = avatarBtn.querySelector('.dm-user-avatar-img');
@@ -1951,6 +1953,91 @@ test('workspace_shell (#72): latest ToS-compliant models (zero stale 2025 o3) an
       const modelOptions = (modelSelect?.children || []).map((o) => o.value);
       assert.ok(!modelOptions.includes('o3'), 'never exposes stale 2025 o3 model');
       assert.ok(modelOptions.includes('latest'), 'exposes latest model');
+    } finally {
+      app.destroy();
+    }
+  });
+});
+
+test('workspace_shell (#139): default shell wires fetchReturnToWorkBriefing cleanly with zero View guide (I) tooltip collision and fail-closed revoked posture', async () => {
+  await withMockBrowser({ webgl2Factory: () => createFakeWebGL2Context({ linkOk: true }) }, async ({ doc }) => {
+    const rootEl = doc.createElement('div');
+    doc.body.appendChild(rootEl);
+    let calls = 0;
+    let revokedMode = false;
+    const adapter = {
+      ...createPreviewAdapter(),
+      async fetchReturnToWorkBriefing(params) {
+        calls += 1;
+        if (revokedMode) {
+          return {
+            schema_version: 'darkmatter.return_to_work_briefing.v1',
+            read_only: true,
+            grants_authority: false,
+            access_state: 'revoked',
+            execution_state: 'unknown',
+            summary: { posture: 'revoked', requires_actor_attention_count: 0 },
+            waiting_for_authority: [],
+            governing_surface_proposals: [],
+            experiential_knowledge: [],
+          };
+        }
+        return {
+          schema_version: 'darkmatter.return_to_work_briefing.v1',
+          read_only: true,
+          grants_authority: false,
+          derived_from_conversation_summary: false,
+          access_state: 'authorized',
+          execution_state: 'idle',
+          repository: params?.repo || 'demo-repo',
+          summary: {
+            posture: 'action_required',
+            requires_actor_attention_count: 1,
+            experiential_knowledge_accepted_count: 1,
+            experiential_knowledge_provisional_count: 1,
+            governing_surface_proposals_count: 1,
+          },
+          governing_surface_proposals: [
+            { id: 'gov-1', title: 'Proof contract update', summary: 'Requires independent approval' },
+          ],
+          waiting_for_authority: [],
+          typed_external_prerequisites: [],
+          unresolved_obligations: [],
+          independently_qualified: [],
+          agent_reported_done: [],
+          experiential_knowledge: [
+            { id: 'K-1', title: 'Verified backoff invariant', epistemic_tier: 'accepted_promoted', grants_authority: false },
+            { id: 'K-2', title: 'Self-approved note', epistemic_tier: 'provisional_advisory', self_approval_demoted: true, grants_authority: false },
+          ],
+        };
+      },
+    };
+    const app = await mountWorkspace({ rootEl, adapter, theme: 'dark' });
+    await app.booted;
+    try {
+      const guideBtn = rootEl.querySelector('#btn-view-guide');
+      assert.ok(guideBtn, '#btn-view-guide mounts');
+      assert.equal(guideBtn.getAttribute('data-tip'), null, '#btn-view-guide omits colliding View guide (I) data-tip');
+
+      const cmd = app.getCommandSystem().listCommands('briefing').find((c) => c.id === 'workspace.return_to_work_briefing');
+      assert.ok(cmd, 'workspace.return_to_work_briefing command is registered');
+
+      await app.openReturnToWorkBriefing(true);
+      assert.equal(calls, 1, 'adapter.fetchReturnToWorkBriefing invoked once');
+      const drawer = rootEl.querySelector('#drawer-return-briefing');
+      assert.ok(drawer && !drawer.classList.contains('hidden'), 'Return-to-Work Briefing drawer opens');
+      const textOf = (node) => (!node ? '' : [node.textContent || '', ...(node.children || []).map(textOf)].join(' '));
+      const text = textOf(drawer);
+      assert.match(text, /Proof contract update/, 'renders governing_surface_proposals');
+      assert.match(text, /accepted_promoted.*Verified backoff invariant/, 'renders accepted experiential knowledge tier');
+      assert.match(text, /self-approval demoted/, 'surfaces self-approval demotion cleanly');
+
+      // Revoked principal fails closed with zero leaked items
+      revokedMode = true;
+      await app.openReturnToWorkBriefing(true);
+      const revText = textOf(drawer);
+      assert.match(revText, /revoked/i, 'revoked notice shown');
+      assert.ok(!revText.includes('Proof contract update'), 'revoked briefing leaks zero items');
     } finally {
       app.destroy();
     }
