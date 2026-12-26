@@ -1,5 +1,17 @@
 # Interfaces
 
+## Bounded In-Process Cache, Ephemeral Event Bus & Reconciliation Contracts (#126)
+
+- **Go Cache & Event Qualification Primitives (`internal/workstation/cache.go`):**
+  - `BoundedCache` exports `SetEnabled(bool)`, `Enabled() bool`, `PrincipalGeneration(principalID) uint64`, `IsPrincipalRevoked(principalID) bool`, `PutIfGeneration(principalID, repoID, key, expectedGen, val) bool`, `GetOrCompute(principalID, repoID, key, compute) ([]byte, bool, error)`, `PruneExpired() int`, `InvalidatePrincipal(principalID) int`, `RevokePrincipal(principalID) int`, `RestorePrincipal(principalID)`, `InvalidateRepo(repoID) int`, `Flush()`, `Reclaim() (int, int64)`, and `Stats() CacheStats` (`darkmatter.bounded_cache.v1`, always emitting `cache_is_authoritative: false`, `cache_outage_blocks_correctness: false`, `no_duplicated_governance_store: true`).
+  - `EphemeralEventBus` exports `NewEphemeralEventBusWithLimits(bufSize, maxSubscribers, maxRetained)`, `SetEnabled(bool)`, `Enabled() bool`, `SubscribeScoped(principalID, repoID) (uint64, <-chan EphemeralEvent, bool)`, `PublishScoped(principalID, topic, repoID, payload, version, watermark) uint64`, `PublishEvent(EphemeralEvent) uint64`, `EventsSince(principalID, afterSeq) ([]EphemeralEvent, bool)`, `InvalidatePrincipal(principalID) (int, int)`, `Flush() int`, and `Stats() EventBusStats` (`darkmatter.ephemeral_event_bus.v1`, always emitting `events_are_authoritative: false`, `delivery_guaranteed: false`, `outage_blocks_correctness: false`).
+  - `TransientHintReconciler` exports `NewTransientHintReconciler(principalID, fetchAuthoritative)`, `HandleHint(EphemeralEvent) (HintReconcileOutcome, error)`, `ResyncAuthoritative(repoID, reason) (AuthoritativeStateSnapshot, error)`, `Current(repoID) (AuthoritativeStateSnapshot, bool)`, and `Stats() HintReconcilerStats` (`darkmatter.transient_hint_reconciler.v1`, `hints_are_authoritative: false`, `outage_blocks_correctness: false`).
+- **Server Cache & Resource Telemetry Contract (`internal/server/hardening.go`, `internal/server/workstation_handlers.go`):**
+  - `SceneCacheStats` and `GovTrajectoryCacheStats` expose `enabled`, `eviction_policy: "lru"`, `max_wire_bytes` (16 MiB on `sceneObservationCache`), `hits`, `misses`, `evictions`, `cache_is_authoritative: false`, and `cache_outage_blocks_correctness: false`.
+  - `GET /api/v1/workstation/resources` includes `caches.cache_is_authoritative: false`, `caches.cache_outage_blocks_correctness: false`, and `caches.no_duplicated_governance_store: true`; `POST /api/v1/workstation/resources` includes `reclaim_report.event_bus_retained_freed`.
+- **Repeatable Qualification Artifacts (`docs/qualification/cache-and-events-126.{md,json}`, `docs/state-cache-qualification.md`):**
+  - Machine-readable `darkmatter.cache_event_qualification.v1` JSON schema generated via `DARKMATTER_WRITE_QUAL_126=1 go test -v -count=1 ./internal/workstation -run TestCacheAndEventQualificationSuite126`, capturing platform profile, authority invariants, measured p50/p95/p99 latency & throughput benchmarks, 5 adverse control verdicts, and Valkey disqualification / quantitative re-evaluation triggers.
+
 ## Stable Workload Identity, Lifecycle & Cross-Restart Reconciliation Contracts (#125)
 
 - **Canonical Loopback Workstation Workload HTTP Contract (`internal/server/workstation_handlers.go`):**
@@ -355,7 +367,7 @@ Inspection frames in `web/morphogenesis/workspace_substrate.js` belong to a repo
 
 ## Codebase Contract Snapshot
 
-- CLI/RPC/protocol surfaces (70): `internal/server/activity_handlers.go`, `internal/server/activity_handlers_test.go`, `internal/server/adapter_evidence_handlers.go`, `internal/server/adapter_evidence_handlers_test.go`, `internal/server/capsules_handler_test.go`, `internal/server/cloud_account_handlers.go`, `internal/server/cloud_account_handlers_test.go`, `internal/server/cloud_connect.go`, `internal/server/cloud_connect_test.go`, `internal/server/cockpit_handlers.go`, `internal/server/cockpit_handlers_test.go`, `internal/server/codebase_handlers.go`, `internal/server/codebase_handlers_test.go`, `internal/server/connectors_delivery_handlers.go`, `internal/server/connectors_delivery_handlers_test.go`, `internal/server/controlplane_handlers.go`, (+54 more)
+- CLI/RPC/protocol surfaces (71): `internal/server/activity_handlers.go`, `internal/server/activity_handlers_test.go`, `internal/server/adapter_evidence_handlers.go`, `internal/server/adapter_evidence_handlers_test.go`, `internal/server/cache_event_qual_126_test.go`, `internal/server/capsules_handler_test.go`, `internal/server/cloud_account_handlers.go`, `internal/server/cloud_account_handlers_test.go`, `internal/server/cloud_connect.go`, `internal/server/cloud_connect_test.go`, `internal/server/cockpit_handlers.go`, `internal/server/cockpit_handlers_test.go`, `internal/server/codebase_handlers.go`, `internal/server/codebase_handlers_test.go`, `internal/server/connectors_delivery_handlers.go`, `internal/server/connectors_delivery_handlers_test.go`, (+55 more)
 - Manifest authority path: `.decapod/managed/.manifest.json`
 <!-- decapod:codebase-contract:end -->
 
@@ -363,8 +375,8 @@ Inspection frames in `web/morphogenesis/workspace_substrate.js` belong to a repo
 
 ## Codebase Attestation
 
-- Repository signal fingerprint: `a3a30a624c0c1eb9a2ee38ece0755d4681bf2891fcff0196545b0e32932519b6`
-- Significant implementation surfaces: `.github/` (3 files), `README.md/` (1 files), `cmd/` (6 files), `desktop/` (1 files), `go.mod/` (1 files), `go.sum/` (1 files), `internal/` (311 files), `scripts/` (3 files), `tests/` (2 files), `web/` (94 files)
+- Repository signal fingerprint: `1266c947081e66947a95f2bfbd37c86915a07d7ca2d6f84741f2f9e0c2c61d2f`
+- Significant implementation surfaces: `.github/` (3 files), `README.md/` (1 files), `cmd/` (6 files), `desktop/` (1 files), `go.mod/` (1 files), `go.sum/` (1 files), `internal/` (313 files), `scripts/` (3 files), `tests/` (2 files), `web/` (94 files)
 - Refreshed from the current codebase by `decapod rpc --op specs.refresh`
 <!-- decapod:codebase-attestation:end -->
 

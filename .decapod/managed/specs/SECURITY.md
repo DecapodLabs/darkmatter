@@ -1,5 +1,11 @@
 # Security
 
+## Bounded Cache Principal Isolation, Revocation Fencing & Non-Authoritative Event Boundaries (#126)
+
+- **Cross-principal zero-leakage & delimiter-injection defense (`internal/workstation/cache.go`):** `BoundedCache` scopes every entry using collision-proof length-prefixed encoding of `(principal_id, repo_id, key)`, rejects empty `principal_id` or `key` values so private payloads can never fold into an unscoped global bucket, verifies stored `principalID`/`repoID` metadata and SHA-256 payload digest on every `Get`, returns defensive copies on both `Put` and `Get`, and detects in-memory payload corruption fail-closed (evicting the entry and triggering authoritative fallback).
+- **Synchronous & in-flight revocation fencing (`RevokePrincipal`, `PutIfGeneration`, `EphemeralEventBus.InvalidatePrincipal`):** Revoking a principal immediately evicts all cached entries, increments its monotonic principal generation, blocks subsequent cached hits/writes until explicit `RestorePrincipal`, rejects stale in-flight `GetOrCompute` writes captured before revocation (`stale_generation_rejects`), purges all retained transient events for that principal from `EphemeralEventBus`, and closes every active subscriber channel bound to that principal without affecting other principals. Unscoped bus subscribers never receive principal-scoped events.
+- **Strict non-authority & zero extra default daemon attack surface (`docs/qualification/cache-and-events-126.{md,json}`):** All cache, event-bus, and hint-reconciler telemetry surfaces hard-code `cache_is_authoritative: false`, `cache_outage_blocks_correctness: false`, `events_are_authoritative: false`, `delivery_guaranteed: false`, and `no_duplicated_governance_store: true`. Disqualifying bundled/mandatory Valkey eliminates a local background cache daemon, TCP port surface, and cross-process shared-memory credential risk on developer workstations; any future opt-in Valkey adapter is bound to private `0600` authenticated Unix-socket IPC, zero externally listening default port, explicit `maxmemory` + TTL + `allkeys-lru`, zero cluster requirement, and zero governance authority.
+
 ## Workload Identity Binding, Process-Group Safety & Non-Authority Boundaries (#125)
 
 - **Strict non-authority & no-second-scheduler invariant (`internal/workstation/workload.go`, `internal/server/workstation_handlers.go`, `web/morphogenesis/terminal_surface.js`):** Every workload record, persisted observation file, HTTP response, and UI projection forces `grants_authority: false`, `establishes_verified_completion: false`, `local_scheduler_created: false`, and `local_lease_authority_created: false`. Lifecycle events can never clear `authority_revoked`, extend `authority_expires_at`, resurrect a revoked/canceled workload, or fabricate Decapod proof.
@@ -102,8 +108,8 @@ Keep credentials, session files, local databases and private proofs outside Git.
 
 ## Codebase Attestation
 
-- Repository signal fingerprint: `a3a30a624c0c1eb9a2ee38ece0755d4681bf2891fcff0196545b0e32932519b6`
-- Significant implementation surfaces: `.github/` (3 files), `README.md/` (1 files), `cmd/` (6 files), `desktop/` (1 files), `go.mod/` (1 files), `go.sum/` (1 files), `internal/` (311 files), `scripts/` (3 files), `tests/` (2 files), `web/` (94 files)
+- Repository signal fingerprint: `1266c947081e66947a95f2bfbd37c86915a07d7ca2d6f84741f2f9e0c2c61d2f`
+- Significant implementation surfaces: `.github/` (3 files), `README.md/` (1 files), `cmd/` (6 files), `desktop/` (1 files), `go.mod/` (1 files), `go.sum/` (1 files), `internal/` (313 files), `scripts/` (3 files), `tests/` (2 files), `web/` (94 files)
 - Refreshed from the current codebase by `decapod rpc --op specs.refresh`
 <!-- decapod:codebase-attestation:end -->
 

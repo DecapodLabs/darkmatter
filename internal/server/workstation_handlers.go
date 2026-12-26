@@ -906,6 +906,7 @@ func (rt *workstationRuntime) handleResources(w http.ResponseWriter, r *http.Req
 		hotEntries, hotBytes := rt.hotCache.Reclaim()
 		sceneEntries, sceneWireEntries, sceneWireBytes := rt.resources.sceneCache.Flush()
 		govTrajEntries := rt.resources.govTrajCache.Flush()
+		eventBusRetained := rt.eventBus.Flush()
 		manifold.ResetCodebaseCaches()
 		manifold.ResetWorkspaceInspectCaches()
 		exitedRemoved, exitedBytes := rt.terminalMgr.ReclaimExited(0)
@@ -919,6 +920,7 @@ func (rt *workstationRuntime) handleResources(w http.ResponseWriter, r *http.Req
 			"scene_wire_entries_freed":       sceneWireEntries,
 			"scene_wire_bytes_freed":         sceneWireBytes,
 			"gov_trajectory_entries_freed":   govTrajEntries,
+			"event_bus_retained_freed":       eventBusRetained,
 			"exited_terminal_sessions_freed": exitedRemoved,
 			"exited_scrollback_bytes_freed":  exitedBytes,
 			"expired_ws_tickets_freed":       expiredTickets,
@@ -963,11 +965,14 @@ func (rt *workstationRuntime) handleResources(w http.ResponseWriter, r *http.Req
 		"heap_alloc_bytes":         m.HeapAlloc,
 		"heap_inuse_bytes":         m.HeapInuse,
 		"active_terminal_sessions": termSnap.ActiveSessions,
-		"cache":                    rt.hotCache.Stats(),
+		"cache": rt.hotCache.Stats(),
 		"caches": map[string]any{
-			"hot_cache":            rt.hotCache.Stats(),
-			"scene_cache":          rt.resources.sceneCache.Stats(),
-			"gov_trajectory_cache": rt.resources.govTrajCache.Stats(),
+			"hot_cache":                       rt.hotCache.Stats(),
+			"scene_cache":                     rt.resources.sceneCache.Stats(),
+			"gov_trajectory_cache":            rt.resources.govTrajCache.Stats(),
+			"cache_is_authoritative":          false,
+			"cache_outage_blocks_correctness": false,
+			"no_duplicated_governance_store":  true,
 		},
 		"supervisor": map[string]any{
 			"single_shared_supervisor": true,

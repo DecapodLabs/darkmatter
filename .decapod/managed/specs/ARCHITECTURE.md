@@ -1,5 +1,17 @@
 # Architecture
 
+## Bounded In-Process Cache, Ephemeral Event Bus & Monotonic Hint Reconciliation (#126)
+
+- **Hardened in-process hot cache (`internal/workstation/cache.go`):**
+  - `BoundedCache` enforces explicit `MaxEntries`, `MaxBytes`, and `TTL` ceilings with O(1) amortized TTL-aware deterministic LRU eviction (`putLocked`), collision-proof length-prefixed `scopedCacheKey(principalID, repoID, key)` refusing empty principals/keys, per-entry SHA-256 digest verification detecting in-memory corruption and self-healing via eviction + miss, toggleable outage mode (`SetEnabled(false)`), and per-principal invalidation/revocation generation fencing (`InvalidatePrincipal`, `RevokePrincipal`, `RestorePrincipal`, `PrincipalGeneration`, `PutIfGeneration`, `GetOrCompute`) so in-flight pre-revocation computations can never repopulate cache after revocation.
+  - `CacheStats` always emits `cache_is_authoritative: false`, `cache_outage_blocks_correctness: false`, and `no_duplicated_governance_store: true` alongside truthful `ttl_expirations`, `corruptions`, `oversized_rejects`, `stale_generation_rejects`, `bypasses`, and `revoked_principals` telemetry.
+- **Principal-scoped bounded event bus & monotonic reconciler (`internal/workstation/cache.go`):**
+  - `EphemeralEventBus` enforces per-subscriber bounded channel buffers (non-blocking drop-oldest with exact drop accounting), a hard `maxSubscribers` cap (`SubscribeScoped` failing closed when full), a bounded stream retention ring (`maxRetained`, `retention_evictions`), strict principal isolation (principal-scoped events never reach unscoped or foreign-principal subscribers), immediate `InvalidatePrincipal` purge + subscriber channel closure, outage mode (`SetEnabled(false)`), and explicit `EventsSince(principalID, afterSeq) (events, resyncRequired)` signaling authoritative resync on overflow, flush, cold restart, or bus outage.
+  - `TransientHintReconciler` consumes unreliable transient `EphemeralEvent` notifications without trusting hint payloads directly: bounded per-repo seen-event-ID rings (`defaultMaxSeenEventIDs = 256`) and monotonic version/sequence guards reject duplicates, out-of-order hints, and principal mismatches while triggering authoritative backing-store reads (`ResyncAuthoritative`) on newer versions, sequence gaps, or outages.
+- **Deterministic LRU server projection caches & Valkey deferral boundary (`internal/server/hardening.go`, `internal/server/workstation_handlers.go`, `docs/qualification/cache-and-events-126.{md,json}`):**
+  - Upgrades `sceneObservationCache` and `govTrajectoryObservationCache` from FIFO slices to deterministic `container/list` LRU eviction with an explicit wire byte ceiling (`maxSceneWireCacheBytes = 16 MiB`), `SetEnabled(bool)` outage fallback, hit/miss/eviction counters, and explicit `cache_is_authoritative: false` / `cache_outage_blocks_correctness: false` telemetry on `GET /api/v1/workstation/resources`. `POST /api/v1/workstation/resources` additionally flushes retained `eventBus` hints (`event_bus_retained_freed`).
+  - Records an evidence-backed Architectural Decision Record disqualifying bundled/mandatory local Valkey for default single-process workstation installs while documenting quantitative multi-process re-evaluation triggers (`>= 4` concurrent independent processes sharing an estate, sustained cold recompute p95 `> 100 ms`, disk projection hit ratio `< 0.75`, and proven cross-process event fan-out bottleneck).
+
 ## Stable Workload Identity, Lifecycle & Cross-Restart Orphan Reconciliation (#125)
 
 - **Declarative workload identity, lifecycle state machine & bounded capacity (`internal/workstation/workload.go`, `internal/workstation/workstation_test.go`):**
@@ -314,8 +326,8 @@ A single `sharedAccessCoordinator` instance feeds the persistent Observer banner
 
 ## Codebase Attestation
 
-- Repository signal fingerprint: `a3a30a624c0c1eb9a2ee38ece0755d4681bf2891fcff0196545b0e32932519b6`
-- Significant implementation surfaces: `.github/` (3 files), `README.md/` (1 files), `cmd/` (6 files), `desktop/` (1 files), `go.mod/` (1 files), `go.sum/` (1 files), `internal/` (311 files), `scripts/` (3 files), `tests/` (2 files), `web/` (94 files)
+- Repository signal fingerprint: `1266c947081e66947a95f2bfbd37c86915a07d7ca2d6f84741f2f9e0c2c61d2f`
+- Significant implementation surfaces: `.github/` (3 files), `README.md/` (1 files), `cmd/` (6 files), `desktop/` (1 files), `go.mod/` (1 files), `go.sum/` (1 files), `internal/` (313 files), `scripts/` (3 files), `tests/` (2 files), `web/` (94 files)
 - Refreshed from the current codebase by `decapod rpc --op specs.refresh`
 <!-- decapod:codebase-attestation:end -->
 

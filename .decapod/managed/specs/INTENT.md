@@ -1,5 +1,12 @@
 # Intent
 
+## Bounded In-Process Cache, Ephemeral Event Qualification & Optional Local Valkey Deferral (#126)
+
+- **Measure-first state cache & transient event qualification without premature daemon adoption:** Reconciles `DecapodLabs/darkmatter#126` against existing `BoundedCache`, `EphemeralEventBus`, `WatermarkNotifier`, `sceneObservationCache`, and content-addressed disk projection caches on `main`, establishing repeatable empirical measurements and adverse-control proofs before adopting any external cache/broker dependency:
+  - **Explicit cache-vs-authority separation:** Cached hints and ephemeral notifications NEVER substitute for authoritative SQLite / Decapod / Memoria state (`cache_is_authoritative: false`, `cache_outage_blocks_correctness: false`, `events_are_authoritative: false`, `delivery_guaranteed: false`, `no_duplicated_governance_store: true`). Disabling, flushing, restarting, or corrupting any cache degrades cleanly to authoritative cold recomputation with zero correctness loss.
+  - **Hardened in-process isolation, revocation fencing & bounded fan-out:** Enforces collision-proof length-prefixed `(principal_id, repo_id, key)` scoping, SHA-256 payload corruption detection with self-healing recompute, per-principal revocation generation fencing (`PutIfGeneration` preventing in-flight pre-revocation repopulation), principal-scoped event bus delivery with bounded subscriber ceiling and bounded stream retention ring (`EventsSince` signaling explicit `resyncRequired: true` on overflow/flush/cold restart/outage), monotonic `TransientHintReconciler` rejecting dropped/duplicate/out-of-order/forged hints, and deterministic LRU + wire-byte capping across server caches.
+  - **Evidence-backed Valkey disqualification ADR (`docs/qualification/cache-and-events-126.{md,json}`, `docs/state-cache-qualification.md`):** Disqualifies bundled or mandatory local Valkey/Redis for default single-process workstation installation (`DISQUALIFIED_FOR_DEFAULT_LOCAL_INSTALL`) based on measured sub-2 us warm cache p95 (`552k ops/s`), sub-11 ms cold SQLite recompute p95 (`<= 100 ms` interactive budget), and sub-9 us burst event fan-out (`482k ops/s`, `0` goroutine leaks), deferring optional local Valkey behind quantitative multi-process re-evaluation trigger thresholds and strict private Unix-socket security preconditions.
+
 ## Stable Workload Identity, Lifecycle & Cross-Restart Reconciliation Without a Second Scheduler (#125)
 
 - **Reconciled residual workload lifecycle and restart-recovery gaps without inventing a second scheduler, lease authority, or completion plane:** Reconciles `DecapodLabs/darkmatter#125` against existing `WorkloadReconciler`, `JournalStore`, `ExecutionLayerManager`, and `terminal.Manager` primitives on `main`:
@@ -228,7 +235,7 @@ Transitions `web/darkmatter-ui.test.mjs` to admit the unified `Enable Darkmatter
 
 ## Codebase Contract Snapshot
 
-- Tracked significant codebase files: 423 across `.github/` (3), `README.md/` (1), `cmd/` (6), `desktop/` (1), `go.mod/` (1), `go.sum/` (1), `internal/` (311), `scripts/` (3), `tests/` (2), `web/` (94)
+- Tracked significant codebase files: 425 across `.github/` (3), `README.md/` (1), `cmd/` (6), `desktop/` (1), `go.mod/` (1), `go.sum/` (1), `internal/` (313), `scripts/` (3), `tests/` (2), `web/` (94)
 - Core modules: 0 | Workflows: 3 | Integration targets: 0
 <!-- decapod:codebase-contract:end -->
 
@@ -236,8 +243,8 @@ Transitions `web/darkmatter-ui.test.mjs` to admit the unified `Enable Darkmatter
 
 ## Codebase Attestation
 
-- Repository signal fingerprint: `a3a30a624c0c1eb9a2ee38ece0755d4681bf2891fcff0196545b0e32932519b6`
-- Significant implementation surfaces: `.github/` (3 files), `README.md/` (1 files), `cmd/` (6 files), `desktop/` (1 files), `go.mod/` (1 files), `go.sum/` (1 files), `internal/` (311 files), `scripts/` (3 files), `tests/` (2 files), `web/` (94 files)
+- Repository signal fingerprint: `1266c947081e66947a95f2bfbd37c86915a07d7ca2d6f84741f2f9e0c2c61d2f`
+- Significant implementation surfaces: `.github/` (3 files), `README.md/` (1 files), `cmd/` (6 files), `desktop/` (1 files), `go.mod/` (1 files), `go.sum/` (1 files), `internal/` (313 files), `scripts/` (3 files), `tests/` (2 files), `web/` (94 files)
 - Refreshed from the current codebase by `decapod rpc --op specs.refresh`
 <!-- decapod:codebase-attestation:end -->
 
