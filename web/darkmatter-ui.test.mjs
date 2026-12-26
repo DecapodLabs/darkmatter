@@ -13766,3 +13766,220 @@ test('#121 security isolation UI bridge: browser SSRF/scheme/redirect/popup/down
   assert.equal(validateTerminalHyperlink('https://10.0.0.1/').allowed, false);
   assert.equal(validateTerminalHyperlink('https://192.168.1.1/').allowed, false);
 });
+
+test('#120 workspace continuity UI client & controls: privacy modes, revocation/account switch scrub, sleep/wake reconcile, reset, temporary isolation, and XSS-safe rendering', async () => {
+  const {
+    createComposableWorkspaceController,
+    createWorkspaceContinuityClient,
+    renderWorkspaceContinuityControls,
+    WORKSTATION_TOKEN_HEADER,
+    WORKSTATION_EPOCH_HEADER,
+  } = await import('./morphogenesis/workstation_shell.js');
+
+  const requests = [];
+  let serverEpoch = 1;
+  let serverToken = 'tok_epoch_1';
+  let serverPrincipal = 'principal:alice';
+  let revoked = false;
+  let resetCalls = 0;
+
+  const fakeFetch = async (url, init = {}) => {
+    const u = String(url);
+    const method = init.method || 'GET';
+    const headers = init.headers || {};
+    const body = init.body ? JSON.parse(init.body) : null;
+    requests.push({ method, url: u, headers, body });
+
+    if (u.endsWith('/api/v1/workstation/session')) {
+      revoked = false;
+      serverPrincipal = body?.principal_id || 'principal:alice';
+      return {
+        ok: true,
+        status: 200,
+        json: async () => ({
+          token: serverToken,
+          session_epoch: serverEpoch,
+          local_user_id: body?.user_id || 'alice',
+          account_id: body?.account_id || 'acct-alice',
+          principal_id: serverPrincipal,
+          privacy_mode: body?.privacy_mode || 'standard',
+        }),
+      };
+    }
+
+    if (revoked || headers[WORKSTATION_TOKEN_HEADER] !== serverToken || Number(headers[WORKSTATION_EPOCH_HEADER]) !== serverEpoch) {
+      return {
+        ok: false,
+        status: 401,
+        json: async () => ({ error: 'workstation_session_revoked' }),
+      };
+    }
+
+    if (u.endsWith('/api/v1/workstation/session/switch-account')) {
+      serverEpoch += 1;
+      serverToken = `tok_epoch_${serverEpoch}`;
+      serverPrincipal = body.principal_id;
+      return {
+        ok: true,
+        status: 200,
+        json: async () => ({
+          ok: true,
+          token: serverToken,
+          session_epoch: serverEpoch,
+          previous_principal_scrubbed: true,
+          local_user_id: body.user_id,
+          account_id: body.account_id,
+          principal_id: serverPrincipal,
+          privacy_mode: body.privacy_mode || 'standard',
+        }),
+      };
+    }
+
+    if (u.endsWith('/api/v1/workstation/session/privacy')) {
+      return {
+        ok: true,
+        status: 200,
+        json: async () => ({ ok: true, privacy_mode: body.close_private_session ? 'standard' : body.privacy_mode, memory_scrubbed: true, disk_bytes_written: 0 }),
+      };
+    }
+
+    if (u.endsWith('/api/v1/workstation/journal/reset')) {
+      resetCalls += 1;
+      return {
+        ok: true,
+        status: 200,
+        json: async () => ({ ok: true, status: 'reset', authoritative_stores_untouched: true }),
+      };
+    }
+
+    if (u.endsWith('/api/v1/workstation/journal/reconcile')) {
+      return {
+        ok: true,
+        status: 200,
+        json: async () => ({
+          ok: true,
+          status: 'restored',
+          applied: body?.event ? body.event.seq > 5 : false,
+          event_reason: body?.event && body.event.seq <= 5 ? 'stale_or_out_of_order_seq' : 'applied',
+          journal: {
+            schema_version: 'darkmatter.workspace_journal.v2',
+            privacy_mode: 'standard',
+            clock_jump_detected: body?.trigger === 'sleep_wake',
+            implicit_rerun_blocked: true,
+            restore_status: 'restored',
+            terminals: [
+              { session_id: 'pty_1', title: '<img src=x onerror=alert(1)>Shell', lifecycle_status: 'detached_live' },
+              { session_id: 'pty_2', title: 'Ext', lifecycle_status: 'reattached_live_external' },
+              { session_id: 'pty_3', title: 'Rebooted', lifecycle_status: 'killed_after_reboot' },
+              { session_id: 'pty_4', title: 'Gov', lifecycle_status: 'recoverable_governed_task' },
+              { session_id: 'pty_5', title: 'Spoof', reconciled_state: 'running' },
+            ],
+            browser_tabs: [
+              { tab_id: 'b1', title: 'Docs', url: 'https://decapodlabs.ai/docs/?token=secret999' },
+              { tab_id: 'b2', title: 'SSRF', url: 'http://169.254.169.254/latest/meta-data/' },
+            ],
+          },
+        }),
+      };
+    }
+
+    return { ok: true, status: 200, json: async () => ({ ok: true, status: 'saved', journal: body }) };
+  };
+
+  const shell = createComposableWorkspaceController({
+    initialScope: {
+      localUserKey: 'alice',
+      accountKey: 'acct-alice',
+      principalId: 'principal:alice',
+      canonicalRepoId: 'org-a/app',
+      canonicalRepoRoot: '/tmp/org-a/app',
+      isNativeHost: true,
+    },
+  });
+  const client = createWorkspaceContinuityClient({ fetchImpl: fakeFetch, shellController: shell });
+
+  // 1. Authenticate + save standard checkpoint
+  const authRes = await client.authenticate({ userId: 'alice', accountId: 'acct-alice', principalId: 'principal:alice' });
+  assert.equal(authRes.ok, true);
+  assert.equal(authRes.sessionEpoch, 1);
+
+  // 2. Private & incognito modes perform ZERO PUT /journal disk writes
+  await client.setPrivacyMode('incognito');
+  const blockedPriv = await client.saveCheckpoint({ scope: { canonical_repo_root: '/tmp/org-a/app' }, search_query: 'incognito' });
+  assert.equal(blockedPriv.ok, false);
+  assert.equal(blockedPriv.error, 'private_mode_persistence_disabled');
+  assert.equal(client.getState().diskWritesAttempted, 0);
+  const privRestore = await client.restoreWorkspace({ repoRoot: '/tmp/org-a/app', mode: 'incognito' });
+  assert.equal(privRestore.ok, true);
+  assert.equal(privRestore.journal.restore_status, 'private_mode_ephemeral');
+  await client.setPrivacyMode('incognito', { closePrivateSession: true });
+
+  // 3. #21 temporary view performs ZERO journal saves/loads
+  const tempSave = await client.saveCheckpoint({ scope: { temporary_view: true, canonical_repo_root: '/tmp/org-a/app' } });
+  assert.equal(tempSave.ok, false);
+  assert.equal(tempSave.error, 'temporary_denied');
+  assert.equal(client.getState().diskWritesAttempted, 0);
+  const tempLoad = await client.restoreWorkspace({ repoRoot: '/tmp/org-a/app', temporary: true });
+  assert.equal(tempLoad.ok, false);
+  assert.equal(tempLoad.error, 'temporary_denied');
+
+  // 4. Sleep/wake reconcile + stale event idempotency + XSS-safe DOM controls
+  const rec = await client.reconcileAfterInterruption({
+    scope: { local_user_id: 'alice', account_id: 'acct-alice', principal_id: 'principal:alice', canonical_repo_root: '/tmp/org-a/app' },
+    repoId: 'org-a/app',
+    trigger: 'sleep_wake',
+    clockJumpMs: 14400000,
+    event: { event_id: 'ev-stale', seq: 3, target_kind: 'terminal', target_id: 'pty_1', state: 'running' },
+  });
+  assert.equal(rec.ok, true);
+  assert.equal(rec.applied, false);
+  assert.equal(rec.eventReason, 'stale_or_out_of_order_seq');
+  assert.equal(rec.journal.clock_jump_detected, true);
+  assert.equal(rec.journal.synthetic_running_emitted, false);
+  assert.equal(rec.journal.terminals[4].lifecycle_status, 'unknown');
+  assert.equal(rec.journal.browser_tabs.length, 1);
+  assert.equal(rec.journal.browser_tabs[0].url, 'https://decapodlabs.ai/docs/');
+
+  const doc = createFakeDocument();
+  const host = doc.createElement('div');
+  let selectedMode = '';
+  let resetClicked = false;
+  const panel = renderWorkspaceContinuityControls(host, rec.journal, {
+    doc,
+    onPrivacyModeChange: (m) => { selectedMode = m; },
+    onReset: () => { resetClicked = true; },
+  });
+  assert.ok(panel);
+  assert.equal(panel.getAttribute('data-implicit-rerun-blocked'), 'true');
+  assert.equal(panel.getAttribute('data-transcript-policy'), 'none_default');
+  assert.ok(host.textContent.includes('detached_live'));
+  assert.ok(host.textContent.includes('reattached_live_external'));
+  assert.ok(host.textContent.includes('killed_after_reboot'));
+  assert.ok(host.textContent.includes('recoverable_governed_task'));
+  assert.equal(host.findAll((n) => n.tagName === 'IMG').length, 0, 'XSS img tag must never be parsed into DOM');
+  host.findAll((n) => n.getAttribute('data-continuity-privacy-btn') === 'private')[0].dispatch('click');
+  assert.equal(selectedMode, 'private');
+  host.findAll((n) => n.getAttribute('data-continuity-action') === 'reset')[0].dispatch('click');
+  assert.equal(resetClicked, true);
+
+  // 5. Explicit reset leaves authoritative stores untouched
+  const rst = await client.resetWorkspace({ scope: { canonical_repo_root: '/tmp/org-a/app' }, repoId: 'org-a/app' });
+  assert.equal(rst.ok, true);
+  assert.equal(rst.authoritativeStoresUntouched, true);
+  assert.equal(resetCalls, 1);
+
+  // 6. Account switch rotates epoch & scrubs prior principal; revocation clears auth & private state
+  shell.updatePaneContext(null, { searchQuery: 'alice-secret-search' });
+  const sw = await client.switchAccount({ userId: 'bob', accountId: 'acct-bob', principalId: 'principal:bob' });
+  assert.equal(sw.ok, true);
+  assert.equal(sw.sessionEpoch, 2);
+  assert.equal(sw.previousPrincipalScrubbed, true);
+  assert.equal(shell.getState().activePane.context.searchQuery, '');
+
+  revoked = true;
+  const afterRev = await client.restoreWorkspace({ repoRoot: '/tmp/org-a/app', userId: 'bob', accountId: 'acct-bob' });
+  assert.equal(afterRev.ok, false);
+  assert.equal(afterRev.status, 401);
+  assert.equal(client.getState().authenticated, false);
+  assert.equal(client.getState().lastStatus, 'session_revoked');
+});

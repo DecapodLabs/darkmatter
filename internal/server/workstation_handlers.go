@@ -1,6 +1,7 @@
 package server
 
 import (
+	"bytes"
 	"crypto/hmac"
 	"crypto/rand"
 	"crypto/sha256"
@@ -29,9 +30,10 @@ import (
 )
 
 const (
-	WorkstationTokenHeader = "X-Darkmatter-Workstation-Token"
-	WorkstationCookieName  = "dm_ws_epoch"
-	wsTicketTTL            = 30 * time.Second
+	WorkstationTokenHeader        = "X-Darkmatter-Workstation-Token"
+	WorkstationSessionEpochHeader = "X-Darkmatter-Session-Epoch"
+	WorkstationCookieName         = "dm_ws_epoch"
+	wsTicketTTL                   = 30 * time.Second
 )
 
 type wsTicketEntry struct {
@@ -59,15 +61,20 @@ type serverResourceRefs struct {
 }
 
 type workstationRuntime struct {
-	sessionMu      sync.RWMutex
-	sessionID      string
-	sessionToken   string
-	sessionEpoch   uint64
-	revokedDigests map[[32]byte]struct{}
-	cookieKey      [32]byte
+	sessionMu       sync.RWMutex
+	sessionID       string
+	sessionToken    string
+	sessionEpoch    uint64
+	revokedDigests  map[[32]byte]struct{}
+	cookieKey       [32]byte
+	activeLocalUser string
+	activeAccountID string
+	activePrincipal string
+	activePrivacy   string
 
 	terminalMgr      *terminal.Manager
 	repoResolver     ManifoldRepoResolver
+	cloudConnector   *CloudConnector
 	secretGate       *ZeroSecretGate
 	journalStore     *workstation.JournalStore
 	workloads        *workstation.WorkloadReconciler
@@ -119,14 +126,17 @@ func newWorkstationRuntime(opts Options, refs serverResourceRefs, secretGate *Ze
 	if secretGate == nil {
 		secretGate = NewZeroSecretGate(opts.SecretGateCanaries)
 	}
+	jStore.WithSecretHooks(RedactSecretText, secretGate.ScanResponse)
 	return &workstationRuntime{
 		sessionID:        "wss_" + hex.EncodeToString(sidRaw[:]),
 		sessionToken:     hex.EncodeToString(raw[:]),
 		sessionEpoch:     1,
 		revokedDigests:   make(map[[32]byte]struct{}),
 		cookieKey:        cookieKey,
+		activePrivacy:    workstation.PrivacyModeStandard,
 		terminalMgr:      opts.TerminalManager,
 		repoResolver:     repoRes,
+		cloudConnector:   opts.CloudConnector,
 		secretGate:       secretGate,
 		journalStore:     jStore,
 		workloads:        wl,
@@ -193,9 +203,40 @@ func (rt *workstationRuntime) ensureActiveSession() (token, sid string, epoch ui
 	return rt.sessionToken, rt.sessionID, rt.sessionEpoch
 }
 
+func (rt *workstationRuntime) scrubPrincipalMemory(principals ...string) {
+	seen := make(map[string]struct{}, len(principals))
+	for _, raw := range principals {
+		p := strings.TrimSpace(raw)
+		if p == "" {
+			continue
+		}
+		if _, dup := seen[p]; dup {
+			continue
+		}
+		seen[p] = struct{}{}
+		if rt.hotCache != nil {
+			rt.hotCache.RevokePrincipal(p)
+		}
+		if rt.eventBus != nil {
+			rt.eventBus.InvalidatePrincipal(p)
+		}
+	}
+}
+
+func (rt *workstationRuntime) currentPrincipalState() (userID, accountID, principalID, privacyMode string) {
+	rt.sessionMu.RLock()
+	defer rt.sessionMu.RUnlock()
+	pm := rt.activePrivacy
+	if pm == "" {
+		pm = workstation.PrivacyModeStandard
+	}
+	return rt.activeLocalUser, rt.activeAccountID, rt.activePrincipal, pm
+}
+
 func (rt *workstationRuntime) rotateSession() (newToken, newSID string, prevEpoch, newEpoch uint64) {
 	rt.sessionMu.Lock()
 	prevEpoch = rt.sessionEpoch
+	prevUser, prevAcct, prevPrincipal := rt.activeLocalUser, rt.activeAccountID, rt.activePrincipal
 	if rt.sessionToken != "" {
 		rt.revokedDigests[sha256.Sum256([]byte(rt.sessionToken))] = struct{}{}
 	}
@@ -213,23 +254,69 @@ func (rt *workstationRuntime) rotateSession() (newToken, newSID string, prevEpoc
 
 	rt.invalidateTicketsBeforeEpoch(newEpoch)
 	rt.closeWSConnsBeforeEpoch(newEpoch)
+	rt.scrubPrincipalMemory(prevPrincipal, prevUser, prevAcct)
 	return newToken, newSID, prevEpoch, newEpoch
 }
 
 func (rt *workstationRuntime) revokeSession() (revokedEpoch uint64) {
 	rt.sessionMu.Lock()
 	revokedEpoch = rt.sessionEpoch
+	prevUser, prevAcct, prevPrincipal := rt.activeLocalUser, rt.activeAccountID, rt.activePrincipal
 	if rt.sessionToken != "" {
 		rt.revokedDigests[sha256.Sum256([]byte(rt.sessionToken))] = struct{}{}
 	}
 	rt.sessionToken = ""
+	rt.activeLocalUser = ""
+	rt.activeAccountID = ""
+	rt.activePrincipal = ""
+	rt.activePrivacy = workstation.PrivacyModeStandard
 	rt.sessionEpoch++
 	cutoff := rt.sessionEpoch
 	rt.sessionMu.Unlock()
 
 	rt.invalidateTicketsBeforeEpoch(cutoff)
 	rt.closeWSConnsBeforeEpoch(cutoff)
+	rt.scrubPrincipalMemory(prevPrincipal, prevUser, prevAcct)
 	return revokedEpoch
+}
+
+func (rt *workstationRuntime) switchAccountSession(userID, accountID, principalID, privacyMode string) (newToken, newSID string, prevEpoch, newEpoch uint64) {
+	userID = strings.TrimSpace(userID)
+	accountID = strings.TrimSpace(accountID)
+	principalID = strings.TrimSpace(principalID)
+	if principalID == "" && (userID != "" || accountID != "") {
+		principalID = fmt.Sprintf("local:%s|acct:%s", userID, accountID)
+	}
+	if privacyMode == "" {
+		privacyMode = workstation.PrivacyModeStandard
+	}
+
+	rt.sessionMu.Lock()
+	prevEpoch = rt.sessionEpoch
+	prevUser, prevAcct, prevPrincipal := rt.activeLocalUser, rt.activeAccountID, rt.activePrincipal
+	if rt.sessionToken != "" {
+		rt.revokedDigests[sha256.Sum256([]byte(rt.sessionToken))] = struct{}{}
+	}
+	var raw [32]byte
+	_, _ = rand.Read(raw[:])
+	var sidRaw [12]byte
+	_, _ = rand.Read(sidRaw[:])
+	rt.sessionEpoch++
+	newEpoch = rt.sessionEpoch
+	rt.sessionID = "wss_" + hex.EncodeToString(sidRaw[:])
+	rt.sessionToken = hex.EncodeToString(raw[:])
+	rt.activeLocalUser = userID
+	rt.activeAccountID = accountID
+	rt.activePrincipal = principalID
+	rt.activePrivacy = privacyMode
+	newToken = rt.sessionToken
+	newSID = rt.sessionID
+	rt.sessionMu.Unlock()
+
+	rt.invalidateTicketsBeforeEpoch(newEpoch)
+	rt.closeWSConnsBeforeEpoch(newEpoch)
+	rt.scrubPrincipalMemory(prevPrincipal, prevUser, prevAcct)
+	return newToken, newSID, prevEpoch, newEpoch
 }
 
 func (rt *workstationRuntime) invalidateTicketsBeforeEpoch(minEpoch uint64) {
@@ -423,6 +510,102 @@ func (rt *workstationRuntime) handleWorkstationSession(w http.ResponseWriter, r 
 			"session_revoked": true,
 		})
 		return
+
+	case "/api/v1/workstation/session/switch-account":
+		if !rt.enforceLocalAuth(w, r, true) {
+			return
+		}
+		if r.Method != http.MethodPost {
+			w.Header().Set("Allow", "POST")
+			writeJSONError(w, http.StatusMethodNotAllowed, "method_not_allowed", "Use POST for /api/v1/workstation/session/switch-account.")
+			return
+		}
+		var req struct {
+			UserID      string `json:"user_id"`
+			AccountID   string `json:"account_id"`
+			PrincipalID string `json:"principal_id"`
+			PrivacyMode string `json:"privacy_mode"`
+		}
+		if err := json.NewDecoder(io.LimitReader(r.Body, 8*1024)).Decode(&req); err != nil {
+			writeJSONError(w, http.StatusBadRequest, "invalid_request_body", "Invalid switch-account payload.")
+			return
+		}
+		mode, okMode := workstation.NormalizePrivacyMode(req.PrivacyMode)
+		if !okMode {
+			writeJSONError(w, http.StatusBadRequest, "invalid_privacy_mode", workstation.ErrJournalInvalidPrivacyMode.Error())
+			return
+		}
+		if strings.TrimSpace(req.UserID) == "" && strings.TrimSpace(req.AccountID) == "" && strings.TrimSpace(req.PrincipalID) == "" {
+			writeJSONError(w, http.StatusBadRequest, "principal_required", "Specify user_id, account_id, or principal_id when switching workstation account.")
+			return
+		}
+		newToken, newSID, prevEpoch, newEpoch := rt.switchAccountSession(req.UserID, req.AccountID, req.PrincipalID, mode)
+		userID, acctID, principalID, privacyMode := rt.currentPrincipalState()
+		rt.setSessionCookie(w, newEpoch, newSID)
+		w.Header().Set("Cache-Control", "no-store")
+		writeJSON(w, http.StatusOK, map[string]any{
+			"ok":                          true,
+			"schema_version":              "darkmatter.workstation_session.v1",
+			"token":                       newToken,
+			"session_id":                  newSID,
+			"session_epoch":               newEpoch,
+			"previous_epoch":              prevEpoch,
+			"previous_epoch_revoked":      true,
+			"previous_principal_scrubbed": true,
+			"local_user_id":               userID,
+			"account_id":                  acctID,
+			"principal_id":                principalID,
+			"privacy_mode":                privacyMode,
+		})
+		return
+
+	case "/api/v1/workstation/session/privacy":
+		if !rt.enforceLocalAuth(w, r, true) {
+			return
+		}
+		if r.Method != http.MethodPost {
+			w.Header().Set("Allow", "POST")
+			writeJSONError(w, http.StatusMethodNotAllowed, "method_not_allowed", "Use POST for /api/v1/workstation/session/privacy.")
+			return
+		}
+		var req struct {
+			PrivacyMode         string `json:"privacy_mode"`
+			ClosePrivateSession bool   `json:"close_private_session"`
+		}
+		if err := json.NewDecoder(io.LimitReader(r.Body, 4*1024)).Decode(&req); err != nil {
+			writeJSONError(w, http.StatusBadRequest, "invalid_request_body", "Invalid privacy mode payload.")
+			return
+		}
+		mode, okMode := workstation.NormalizePrivacyMode(req.PrivacyMode)
+		if !okMode {
+			writeJSONError(w, http.StatusBadRequest, "invalid_privacy_mode", workstation.ErrJournalInvalidPrivacyMode.Error())
+			return
+		}
+		rt.sessionMu.Lock()
+		prevMode := rt.activePrivacy
+		if req.ClosePrivateSession {
+			rt.activePrivacy = workstation.PrivacyModeStandard
+			mode = workstation.PrivacyModeStandard
+		} else {
+			rt.activePrivacy = mode
+		}
+		u, a, p := rt.activeLocalUser, rt.activeAccountID, rt.activePrincipal
+		rt.sessionMu.Unlock()
+
+		scrubbed := false
+		if req.ClosePrivateSession || mode != workstation.PrivacyModeStandard || prevMode != workstation.PrivacyModeStandard {
+			rt.scrubPrincipalMemory(p, u, a)
+			scrubbed = true
+		}
+		w.Header().Set("Cache-Control", "no-store")
+		writeJSON(w, http.StatusOK, map[string]any{
+			"ok":                  true,
+			"privacy_mode":        mode,
+			"persistence_enabled": mode == workstation.PrivacyModeStandard,
+			"memory_scrubbed":     scrubbed,
+			"disk_bytes_written":  0,
+		})
+		return
 	}
 
 	if r.Method == http.MethodDelete {
@@ -448,7 +631,75 @@ func (rt *workstationRuntime) handleWorkstationSession(w http.ResponseWriter, r 
 		writeJSONError(w, http.StatusMethodNotAllowed, "method_not_allowed", "Use POST or DELETE for /api/v1/workstation/session.")
 		return
 	}
+	var req struct {
+		UserID      string `json:"user_id,omitempty"`
+		AccountID   string `json:"account_id,omitempty"`
+		PrincipalID string `json:"principal_id,omitempty"`
+		PrivacyMode string `json:"privacy_mode,omitempty"`
+	}
+	if r.Body != nil {
+		rawBody, _ := io.ReadAll(io.LimitReader(r.Body, 8*1024))
+		if len(bytes.TrimSpace(rawBody)) > 0 {
+			if err := json.Unmarshal(rawBody, &req); err != nil {
+				writeJSONError(w, http.StatusBadRequest, "invalid_request_body", "Invalid workstation session payload.")
+				return
+			}
+		}
+	}
+	reqMode, okMode := workstation.NormalizePrivacyMode(req.PrivacyMode)
+	if !okMode {
+		writeJSONError(w, http.StatusBadRequest, "invalid_privacy_mode", workstation.ErrJournalInvalidPrivacyMode.Error())
+		return
+	}
+	reqUser := strings.TrimSpace(req.UserID)
+	reqAcct := strings.TrimSpace(req.AccountID)
+	reqPrincipal := strings.TrimSpace(req.PrincipalID)
+
+	// Cross-check signed-in cloud account if configured.
+	if rt.cloudConnector != nil && rt.cloudConnector.Account != nil {
+		st := rt.cloudConnector.Account.Status(r.Context())
+		if st.SignedIn && st.Profile != nil && strings.TrimSpace(st.Profile.GitHubLogin) != "" {
+			if reqAcct != "" && reqAcct != "local" && reqAcct != st.Profile.GitHubLogin {
+				writeJSONError(w, http.StatusForbidden, "account_mismatch", "Requested workstation account does not match signed-in account.")
+				return
+			}
+			if reqAcct == "" {
+				reqAcct = st.Profile.GitHubLogin
+			}
+		}
+	}
+
 	token, sid, epoch := rt.ensureActiveSession()
+	rt.sessionMu.Lock()
+	if reqUser != "" || reqAcct != "" || reqPrincipal != "" {
+		candPrincipal := reqPrincipal
+		if candPrincipal == "" {
+			candPrincipal = fmt.Sprintf("local:%s|acct:%s", reqUser, reqAcct)
+		}
+		if rt.activePrincipal != "" && rt.activePrincipal != candPrincipal {
+			rt.sessionMu.Unlock()
+			writeJSONError(w, http.StatusForbidden, "account_switch_required", "Active session is bound to a different principal; use /api/v1/workstation/session/switch-account.")
+			return
+		}
+		if rt.activeLocalUser == "" {
+			rt.activeLocalUser = reqUser
+		}
+		if rt.activeAccountID == "" {
+			rt.activeAccountID = reqAcct
+		}
+		if rt.activePrincipal == "" {
+			rt.activePrincipal = candPrincipal
+		}
+	}
+	if strings.TrimSpace(req.PrivacyMode) != "" {
+		rt.activePrivacy = reqMode
+	}
+	curUser, curAcct, curPrincipal, curPrivacy := rt.activeLocalUser, rt.activeAccountID, rt.activePrincipal, rt.activePrivacy
+	rt.sessionMu.Unlock()
+
+	if curPrivacy == "" {
+		curPrivacy = workstation.PrivacyModeStandard
+	}
 	rt.setSessionCookie(w, epoch, sid)
 	w.Header().Set("Cache-Control", "no-store")
 	writeJSON(w, http.StatusOK, map[string]any{
@@ -456,17 +707,25 @@ func (rt *workstationRuntime) handleWorkstationSession(w http.ResponseWriter, r 
 		"token":          token,
 		"session_id":     sid,
 		"session_epoch":  epoch,
+		"local_user_id":  curUser,
+		"account_id":     curAcct,
+		"principal_id":   curPrincipal,
+		"privacy_mode":   curPrivacy,
 		"capabilities": map[string]any{
-			"terminal_enabled":        rt.terminalMgr != nil && rt.terminalMgr.Enabled(),
-			"read_only":               rt.readOnly,
-			"air_gap":                 rt.airGapMode,
-			"remote_view":             rt.remoteView,
-			"surface_class_default":   terminal.SurfaceClassHumanShell,
-			"authority_class_default": terminal.AuthorityClassLocalHumanInteractive,
-			"governed_proof_capable":  false,
-			"grants_governed_proof":   false,
-			"terminal_emulator":       "@xterm/xterm@6.0.0",
-			"escape_mediation_active": true,
+			"terminal_enabled":              rt.terminalMgr != nil && rt.terminalMgr.Enabled(),
+			"read_only":                     rt.readOnly,
+			"air_gap":                       rt.airGapMode,
+			"remote_view":                   rt.remoteView,
+			"surface_class_default":         terminal.SurfaceClassHumanShell,
+			"authority_class_default":       terminal.AuthorityClassLocalHumanInteractive,
+			"governed_proof_capable":        false,
+			"grants_governed_proof":         false,
+			"terminal_emulator":             "@xterm/xterm@6.0.0",
+			"escape_mediation_active":       true,
+			"continuity_journal_schema":     workstation.JournalSchemaVersion,
+			"persist_raw_transcripts":       false,
+			"transcript_retention_policy":   workstation.TranscriptRetentionNoneDefault,
+			"privacy_modes":                 []string{workstation.PrivacyModeStandard, workstation.PrivacyModePrivate, workstation.PrivacyModeIncognito},
 		},
 	})
 }
@@ -854,9 +1113,13 @@ func (rt *workstationRuntime) handleWorkstationRoute(w http.ResponseWriter, r *h
 	switch {
 	case r.URL.Path == "/api/v1/workstation/session" ||
 		r.URL.Path == "/api/v1/workstation/session/rotate" ||
-		r.URL.Path == "/api/v1/workstation/session/revoke":
+		r.URL.Path == "/api/v1/workstation/session/revoke" ||
+		r.URL.Path == "/api/v1/workstation/session/switch-account" ||
+		r.URL.Path == "/api/v1/workstation/session/privacy":
 		rt.handleWorkstationSession(w, r)
-	case r.URL.Path == "/api/v1/workstation/journal":
+	case r.URL.Path == "/api/v1/workstation/journal" ||
+		r.URL.Path == "/api/v1/workstation/journal/reset" ||
+		r.URL.Path == "/api/v1/workstation/journal/reconcile":
 		rt.secretGate.ServeGated(w, r, rt.handleJournal)
 	case r.URL.Path == "/api/v1/workstation/workloads" || strings.HasPrefix(r.URL.Path, "/api/v1/workstation/workloads/"):
 		rt.secretGate.ServeGated(w, r, rt.handleWorkloads)
@@ -929,10 +1192,290 @@ func (rt *workstationRuntime) handleBrowserEvaluateURL(w http.ResponseWriter, r 
 	})
 }
 
+func (rt *workstationRuntime) journalURLPolicyOptions(r *http.Request) workstation.URLPolicyOptions {
+	dmPort := 0
+	if r != nil {
+		if _, portStr, err := net.SplitHostPort(r.Host); err == nil {
+			if p, pErr := strconv.Atoi(portStr); pErr == nil && p > 0 {
+				dmPort = p
+			}
+		}
+	}
+	return workstation.URLPolicyOptions{
+		DarkmatterLoopbackPort: dmPort,
+	}
+}
+
+func (rt *workstationRuntime) resolveAndValidateJournalRepo(rawRoot, repoID string) (string, int, string, string) {
+	cleanedRoot := strings.TrimSpace(rawRoot)
+	cleanedRepo := strings.TrimSpace(repoID)
+	if cleanedRoot == "" && cleanedRepo != "" && rt.repoResolver != nil {
+		resolved, ok := rt.repoResolver.ResolveRepoRoot(cleanedRepo)
+		if !ok || strings.TrimSpace(resolved) == "" {
+			return "", http.StatusForbidden, "repo_root_escape_denied", "Requested repository is not registered."
+		}
+		cleanedRoot = resolved
+	}
+	return rt.validateCanonicalRepoRoot(cleanedRoot, cleanedRepo)
+}
+
+func (rt *workstationRuntime) validateJournalPrincipalAndEpoch(
+	w http.ResponseWriter,
+	r *http.Request,
+	scope *workstation.JournalScope,
+	reqEpoch uint64,
+	topPrivacyMode string,
+) (effectivePrivacy string, activeEpoch uint64, ok bool) {
+	_, _, activeEpoch = rt.currentSessionState()
+
+	if hdrEpoch := strings.TrimSpace(r.Header.Get(WorkstationSessionEpochHeader)); hdrEpoch != "" {
+		parsed, err := strconv.ParseUint(hdrEpoch, 10, 64)
+		if err != nil || parsed != activeEpoch {
+			writeJSONError(w, http.StatusUnauthorized, "workstation_session_epoch_mismatch", "Stale or mismatched workstation session epoch header rejected.")
+			return "", 0, false
+		}
+	}
+	if reqEpoch > 0 && reqEpoch != activeEpoch {
+		writeJSONError(w, http.StatusUnauthorized, "workstation_session_epoch_mismatch", "Stale or mismatched workstation session epoch rejected.")
+		return "", 0, false
+	}
+
+	boundUser, boundAcct, boundPrincipal, sessionPrivacy := rt.currentPrincipalState()
+
+	scopeMode, okS := workstation.NormalizePrivacyMode(scope.PrivacyMode)
+	topMode, okT := workstation.NormalizePrivacyMode(topPrivacyMode)
+	if !okS || !okT {
+		writeJSONError(w, http.StatusBadRequest, "invalid_privacy_mode", workstation.ErrJournalInvalidPrivacyMode.Error())
+		return "", 0, false
+	}
+	effectivePrivacy = workstation.PrivacyModeStandard
+	for _, cand := range []string{sessionPrivacy, scopeMode, topMode} {
+		if cand == workstation.PrivacyModeIncognito {
+			effectivePrivacy = workstation.PrivacyModeIncognito
+			break
+		}
+		if cand == workstation.PrivacyModePrivate {
+			effectivePrivacy = workstation.PrivacyModePrivate
+		}
+	}
+	scope.PrivacyMode = effectivePrivacy
+
+	// Enforce bound authenticated principal/account isolation (zero cross-user leakage).
+	if boundUser != "" {
+		if scope.LocalUserID == "" {
+			scope.LocalUserID = boundUser
+		} else if scope.LocalUserID != boundUser {
+			writeJSONError(w, http.StatusForbidden, "principal_mismatch", "Authenticated workstation user does not match requested workspace journal scope.")
+			return "", 0, false
+		}
+	}
+	if boundAcct != "" {
+		if scope.AccountID == "" {
+			scope.AccountID = boundAcct
+		} else if scope.AccountID != boundAcct {
+			writeJSONError(w, http.StatusForbidden, "principal_mismatch", "Authenticated workstation account does not match requested workspace journal scope.")
+			return "", 0, false
+		}
+	}
+	if boundPrincipal != "" {
+		if scope.PrincipalID == "" {
+			if scope.CanonicalPrincipalID() != "" && scope.CanonicalPrincipalID() != boundPrincipal {
+				writeJSONError(w, http.StatusForbidden, "principal_mismatch", "Authenticated workstation principal does not match requested workspace journal scope.")
+				return "", 0, false
+			}
+			scope.PrincipalID = boundPrincipal
+		} else if scope.PrincipalID != boundPrincipal {
+			writeJSONError(w, http.StatusForbidden, "principal_mismatch", "Authenticated workstation principal does not match requested workspace journal scope.")
+			return "", 0, false
+		}
+	}
+
+	// Cross-check signed-in cloud account if configured.
+	if rt.cloudConnector != nil && rt.cloudConnector.Account != nil {
+		st := rt.cloudConnector.Account.Status(r.Context())
+		if st.SignedIn && st.Profile != nil && strings.TrimSpace(st.Profile.GitHubLogin) != "" {
+			if scope.AccountID != "" && scope.AccountID != "local" && scope.AccountID != st.Profile.GitHubLogin {
+				writeJSONError(w, http.StatusForbidden, "account_mismatch", "Signed-in account does not match requested workspace journal scope.")
+				return "", 0, false
+			}
+		}
+	}
+
+	return effectivePrivacy, activeEpoch, true
+}
+
 func (rt *workstationRuntime) handleJournal(w http.ResponseWriter, r *http.Request) {
 	if !rt.enforceLocalAuth(w, r, true) {
 		return
 	}
+
+	switch r.URL.Path {
+	case "/api/v1/workstation/journal/reset":
+		if r.Method != http.MethodPost {
+			w.Header().Set("Allow", "POST")
+			writeJSONError(w, http.StatusMethodNotAllowed, "method_not_allowed", "Use POST for /api/v1/workstation/journal/reset.")
+			return
+		}
+		if rt.explicitReadOnly {
+			writeJSONError(w, http.StatusForbidden, "read_only_mode", "Workspace journal mutations are disabled in --read-only mode.")
+			return
+		}
+		var req struct {
+			Scope    workstation.JournalScope `json:"scope"`
+			RepoID   string                   `json:"repo_id,omitempty"`
+			ClearAll bool                     `json:"clear_all,omitempty"`
+		}
+		if r.Body != nil {
+			rawBody, _ := io.ReadAll(io.LimitReader(r.Body, 32*1024))
+			if len(bytes.TrimSpace(rawBody)) > 0 {
+				if err := json.Unmarshal(rawBody, &req); err != nil {
+					writeJSONError(w, http.StatusBadRequest, "invalid_journal_reset_body", "Invalid workspace journal reset payload.")
+					return
+				}
+			}
+		}
+		if req.ClearAll {
+			u, a, p, _ := rt.currentPrincipalState()
+			cleared, err := rt.journalStore.ClearAllCount()
+			if err != nil {
+				writeJSONError(w, http.StatusInternalServerError, "journal_reset_failed", err.Error())
+				return
+			}
+			rt.scrubPrincipalMemory(p, u, a)
+			writeJSON(w, http.StatusOK, map[string]any{
+				"ok":                           true,
+				"status":                       "reset",
+				"cleared_scopes":               cleared,
+				"memory_scrubbed":              true,
+				"authoritative_stores_untouched": true,
+			})
+			return
+		}
+		repoID := strings.TrimSpace(req.RepoID)
+		if repoID == "" {
+			repoID = strings.TrimSpace(req.Scope.RepoID)
+		}
+		canonRoot, stCode, eCode, eMsg := rt.resolveAndValidateJournalRepo(req.Scope.CanonicalRepoRoot, repoID)
+		if stCode != http.StatusOK {
+			writeJSONError(w, stCode, eCode, eMsg)
+			return
+		}
+		req.Scope.CanonicalRepoRoot = canonRoot
+		req.Scope.RepoID = repoID
+		if _, _, ok := rt.validateJournalPrincipalAndEpoch(w, r, &req.Scope, 0, req.Scope.PrivacyMode); !ok {
+			return
+		}
+		if err := rt.journalStore.ResetScope(req.Scope); err != nil {
+			writeJSONError(w, http.StatusInternalServerError, "journal_reset_failed", err.Error())
+			return
+		}
+		rt.scrubPrincipalMemory(req.Scope.CanonicalPrincipalID(), req.Scope.LocalUserID, req.Scope.AccountID)
+		writeJSON(w, http.StatusOK, map[string]any{
+			"ok":                             true,
+			"status":                         "reset",
+			"cleared_scopes":                 1,
+			"memory_scrubbed":                true,
+			"authoritative_stores_untouched": true,
+		})
+		return
+
+	case "/api/v1/workstation/journal/reconcile":
+		if r.Method != http.MethodPost {
+			w.Header().Set("Allow", "POST")
+			writeJSONError(w, http.StatusMethodNotAllowed, "method_not_allowed", "Use POST for /api/v1/workstation/journal/reconcile.")
+			return
+		}
+		var req struct {
+			Scope           workstation.JournalScope           `json:"scope"`
+			RepoID          string                             `json:"repo_id,omitempty"`
+			SessionEpoch    uint64                             `json:"session_epoch,omitempty"`
+			Trigger         string                             `json:"trigger,omitempty"`
+			ClockJumpHintMs int64                              `json:"clock_jump_ms,omitempty"`
+			Event           *workstation.JournalLifecycleEvent `json:"event,omitempty"`
+		}
+		if err := json.NewDecoder(io.LimitReader(r.Body, 64*1024)).Decode(&req); err != nil {
+			writeJSONError(w, http.StatusBadRequest, "invalid_reconcile_body", "Invalid workspace reconcile payload.")
+			return
+		}
+		if req.Event != nil && rt.explicitReadOnly {
+			writeJSONError(w, http.StatusForbidden, "read_only_mode", "Workspace journal event mutations are disabled in --read-only mode.")
+			return
+		}
+		repoID := strings.TrimSpace(req.RepoID)
+		if repoID == "" {
+			repoID = strings.TrimSpace(req.Scope.RepoID)
+		}
+		canonRoot, stCode, eCode, eMsg := rt.resolveAndValidateJournalRepo(req.Scope.CanonicalRepoRoot, repoID)
+		if stCode != http.StatusOK {
+			writeJSONError(w, stCode, eCode, eMsg)
+			return
+		}
+		req.Scope.CanonicalRepoRoot = canonRoot
+		req.Scope.RepoID = repoID
+		_, activeEpoch, ok := rt.validateJournalPrincipalAndEpoch(w, r, &req.Scope, req.SessionEpoch, req.Scope.PrivacyMode)
+		if !ok {
+			return
+		}
+		applied := false
+		eventReason := ""
+		if req.Event != nil {
+			evRes, evErr := rt.journalStore.ApplyLifecycleEvent(req.Scope, *req.Event)
+			if evErr != nil {
+				code := http.StatusBadRequest
+				errKey := "journal_event_failed"
+				switch {
+				case errors.Is(evErr, workstation.ErrJournalTemporaryDenied):
+					code = http.StatusForbidden
+					errKey = "temporary_denied"
+				case errors.Is(evErr, workstation.ErrJournalPrivateModeDenied):
+					code = http.StatusForbidden
+					errKey = "private_mode_persistence_disabled"
+				case errors.Is(evErr, workstation.ErrJournalScopeMismatch):
+					code = http.StatusForbidden
+					errKey = "scope_mismatch"
+				}
+				writeJSONError(w, code, errKey, evErr.Error())
+				return
+			}
+			applied = evRes.Applied
+			eventReason = evRes.Reason
+		}
+		if rt.workloads != nil {
+			rt.workloads.Reconcile(rt.terminalMgr)
+		}
+		trigger := strings.TrimSpace(req.Trigger)
+		if trigger == "" {
+			trigger = "manual"
+		}
+		snap, status, err := rt.journalStore.LoadAndReconcileWithOptions(req.Scope, workstation.ReconcileOptions{
+			TerminalManager:    rt.terminalMgr,
+			WorkloadReconciler: rt.workloads,
+			URLPolicy:          rt.journalURLPolicyOptions(r),
+			Trigger:            trigger,
+			ClockJumpHintMs:    req.ClockJumpHintMs,
+		})
+		if err != nil {
+			code := http.StatusBadRequest
+			switch {
+			case errors.Is(err, workstation.ErrJournalTemporaryDenied), errors.Is(err, workstation.ErrJournalScopeMismatch):
+				code = http.StatusForbidden
+			case errors.Is(err, workstation.ErrJournalSecretRejected):
+				code = http.StatusUnprocessableEntity
+			}
+			writeJSONError(w, code, status, err.Error())
+			return
+		}
+		writeJSON(w, http.StatusOK, map[string]any{
+			"ok":            true,
+			"status":        status,
+			"applied":       applied,
+			"event_reason":  eventReason,
+			"session_epoch": activeEpoch,
+			"journal":       snap,
+		})
+		return
+	}
+
 	if rt.explicitReadOnly && r.Method != http.MethodGet {
 		writeJSONError(w, http.StatusForbidden, "read_only_mode", "Workspace journal mutations are disabled in --read-only mode.")
 		return
@@ -940,66 +1483,182 @@ func (rt *workstationRuntime) handleJournal(w http.ResponseWriter, r *http.Reque
 	switch r.Method {
 	case http.MethodGet:
 		rawRoot := strings.TrimSpace(r.URL.Query().Get("repo_root"))
-		canonRoot, stCode, eCode, eMsg := rt.validateCanonicalRepoRoot(rawRoot, "")
+		repoID := strings.TrimSpace(r.URL.Query().Get("repo_id"))
+		if repoID == "" {
+			repoID = strings.TrimSpace(r.URL.Query().Get("repo"))
+		}
+		canonRoot, stCode, eCode, eMsg := rt.resolveAndValidateJournalRepo(rawRoot, repoID)
 		if stCode != http.StatusOK {
 			writeJSONError(w, stCode, eCode, eMsg)
 			return
 		}
 		scope := workstation.JournalScope{
+			WorkspaceID:       strings.TrimSpace(r.URL.Query().Get("workspace_id")),
+			PrincipalID:       strings.TrimSpace(r.URL.Query().Get("principal_id")),
 			LocalUserID:       strings.TrimSpace(r.URL.Query().Get("user_id")),
 			AccountID:         strings.TrimSpace(r.URL.Query().Get("account_id")),
+			RepoID:            repoID,
 			CanonicalRepoRoot: canonRoot,
+			PrivacyMode:       strings.TrimSpace(r.URL.Query().Get("privacy_mode")),
 			TemporaryView:     strings.EqualFold(r.URL.Query().Get("temporary"), "true"),
 		}
-		snap, status, err := rt.journalStore.LoadAndReconcile(scope, rt.terminalMgr)
+		var reqEpoch uint64
+		if rawEpoch := strings.TrimSpace(r.URL.Query().Get("session_epoch")); rawEpoch != "" {
+			if parsed, err := strconv.ParseUint(rawEpoch, 10, 64); err == nil {
+				reqEpoch = parsed
+			} else {
+				writeJSONError(w, http.StatusBadRequest, "invalid_session_epoch", "Invalid session_epoch query parameter.")
+				return
+			}
+		}
+		_, activeEpoch, ok := rt.validateJournalPrincipalAndEpoch(w, r, &scope, reqEpoch, scope.PrivacyMode)
+		if !ok {
+			return
+		}
+		var clockJumpMs int64
+		if rawJump := strings.TrimSpace(r.URL.Query().Get("clock_jump_ms")); rawJump != "" {
+			if parsed, err := strconv.ParseInt(rawJump, 10, 64); err == nil && parsed > 0 {
+				clockJumpMs = parsed
+			}
+		}
+		trigger := strings.TrimSpace(r.URL.Query().Get("trigger"))
+		if trigger == "" {
+			trigger = "relaunch"
+		}
+		if rt.workloads != nil {
+			rt.workloads.Reconcile(rt.terminalMgr)
+		}
+		snap, status, err := rt.journalStore.LoadAndReconcileWithOptions(scope, workstation.ReconcileOptions{
+			TerminalManager:    rt.terminalMgr,
+			WorkloadReconciler: rt.workloads,
+			URLPolicy:          rt.journalURLPolicyOptions(r),
+			Trigger:            trigger,
+			ClockJumpHintMs:    clockJumpMs,
+		})
 		if err != nil {
 			code := http.StatusBadRequest
-			if errors.Is(err, workstation.ErrJournalTemporaryDenied) {
+			switch {
+			case errors.Is(err, workstation.ErrJournalTemporaryDenied), errors.Is(err, workstation.ErrJournalScopeMismatch):
 				code = http.StatusForbidden
+			case errors.Is(err, workstation.ErrJournalSecretRejected):
+				code = http.StatusUnprocessableEntity
 			}
 			writeJSONError(w, code, status, err.Error())
 			return
 		}
-		writeJSON(w, http.StatusOK, map[string]any{"status": status, "journal": snap})
+		writeJSON(w, http.StatusOK, map[string]any{
+			"status":        status,
+			"session_epoch": activeEpoch,
+			"journal":       snap,
+		})
 	case http.MethodPut, http.MethodPost:
 		var snap workstation.WorkspaceJournalSnapshot
 		if err := json.NewDecoder(io.LimitReader(r.Body, 512*1024)).Decode(&snap); err != nil {
 			writeJSONError(w, http.StatusBadRequest, "invalid_journal_body", "Invalid workspace journal JSON.")
 			return
 		}
-		canonRoot, stCode, eCode, eMsg := rt.validateCanonicalRepoRoot(snap.Scope.CanonicalRepoRoot, snap.SelectedRepoID)
+		repoID := strings.TrimSpace(snap.RepoID)
+		if repoID == "" {
+			repoID = strings.TrimSpace(snap.SelectedRepoID)
+		}
+		if repoID == "" {
+			repoID = strings.TrimSpace(snap.Scope.RepoID)
+		}
+		canonRoot, stCode, eCode, eMsg := rt.resolveAndValidateJournalRepo(snap.Scope.CanonicalRepoRoot, repoID)
 		if stCode != http.StatusOK {
 			writeJSONError(w, stCode, eCode, eMsg)
 			return
 		}
 		snap.Scope.CanonicalRepoRoot = canonRoot
+		if snap.Scope.RepoID == "" {
+			snap.Scope.RepoID = repoID
+		}
+		if snap.RepoID == "" {
+			snap.RepoID = repoID
+		}
+		if snap.SelectedRepoID == "" {
+			snap.SelectedRepoID = repoID
+		}
+		effectivePrivacy, activeEpoch, ok := rt.validateJournalPrincipalAndEpoch(w, r, &snap.Scope, snap.SessionEpoch, snap.PrivacyMode)
+		if !ok {
+			return
+		}
+		snap.PrivacyMode = effectivePrivacy
+		snap.SessionEpoch = activeEpoch
+		if effectivePrivacy == workstation.PrivacyModePrivate || effectivePrivacy == workstation.PrivacyModeIncognito {
+			writeJSON(w, http.StatusForbidden, map[string]any{
+				"error":              "private_mode_persistence_disabled",
+				"message":            workstation.ErrJournalPrivateModeDenied.Error(),
+				"privacy_mode":       effectivePrivacy,
+				"persisted":          false,
+				"disk_bytes_written": 0,
+			})
+			return
+		}
+		rt.journalStore.WithURLPolicyOptions(rt.journalURLPolicyOptions(r))
 		saved, err := rt.journalStore.Save(snap)
 		if err != nil {
 			code := http.StatusBadRequest
-			if errors.Is(err, workstation.ErrJournalTemporaryDenied) {
+			errKey := "journal_save_failed"
+			switch {
+			case errors.Is(err, workstation.ErrJournalTemporaryDenied):
 				code = http.StatusForbidden
+				errKey = "temporary_denied"
+			case errors.Is(err, workstation.ErrJournalPrivateModeDenied):
+				code = http.StatusForbidden
+				errKey = "private_mode_persistence_disabled"
+			case errors.Is(err, workstation.ErrJournalTranscriptRetentionDenied):
+				code = http.StatusForbidden
+				errKey = "transcript_retention_denied"
+			case errors.Is(err, workstation.ErrJournalScopeMismatch):
+				code = http.StatusForbidden
+				errKey = "scope_mismatch"
+			case errors.Is(err, workstation.ErrJournalSecretRejected):
+				code = http.StatusBadRequest
+				errKey = "journal_secret_rejected"
 			}
-			writeJSONError(w, code, "journal_save_failed", err.Error())
+			writeJSONError(w, code, errKey, err.Error())
 			return
 		}
-		writeJSON(w, http.StatusOK, map[string]any{"ok": true, "journal": saved})
+		writeJSON(w, http.StatusOK, map[string]any{
+			"ok":            true,
+			"persisted":     true,
+			"session_epoch": activeEpoch,
+			"journal":       saved,
+		})
 	case http.MethodDelete:
 		rawRoot := strings.TrimSpace(r.URL.Query().Get("repo_root"))
-		canonRoot, stCode, eCode, eMsg := rt.validateCanonicalRepoRoot(rawRoot, "")
+		repoID := strings.TrimSpace(r.URL.Query().Get("repo_id"))
+		if repoID == "" {
+			repoID = strings.TrimSpace(r.URL.Query().Get("repo"))
+		}
+		canonRoot, stCode, eCode, eMsg := rt.resolveAndValidateJournalRepo(rawRoot, repoID)
 		if stCode != http.StatusOK {
 			writeJSONError(w, stCode, eCode, eMsg)
 			return
 		}
 		scope := workstation.JournalScope{
+			WorkspaceID:       strings.TrimSpace(r.URL.Query().Get("workspace_id")),
+			PrincipalID:       strings.TrimSpace(r.URL.Query().Get("principal_id")),
 			LocalUserID:       strings.TrimSpace(r.URL.Query().Get("user_id")),
 			AccountID:         strings.TrimSpace(r.URL.Query().Get("account_id")),
+			RepoID:            repoID,
 			CanonicalRepoRoot: canonRoot,
+		}
+		if _, _, ok := rt.validateJournalPrincipalAndEpoch(w, r, &scope, 0, ""); !ok {
+			return
 		}
 		if err := rt.journalStore.ResetScope(scope); err != nil {
 			writeJSONError(w, http.StatusInternalServerError, "journal_reset_failed", err.Error())
 			return
 		}
-		writeJSON(w, http.StatusOK, map[string]any{"ok": true, "status": "reset"})
+		rt.scrubPrincipalMemory(scope.CanonicalPrincipalID(), scope.LocalUserID, scope.AccountID)
+		writeJSON(w, http.StatusOK, map[string]any{
+			"ok":                             true,
+			"status":                         "reset",
+			"memory_scrubbed":                true,
+			"authoritative_stores_untouched": true,
+		})
 	default:
 		w.Header().Set("Allow", "GET, PUT, POST, DELETE")
 		writeJSONError(w, http.StatusMethodNotAllowed, "method_not_allowed", "Use GET, PUT, POST, or DELETE.")
