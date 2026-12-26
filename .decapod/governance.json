@@ -147,6 +147,11 @@
       "id": "cp-dm-guide-briefing-v5",
       "summary": "Bind living spec reviews after cache_event_qual_126_test observation-clock normalization",
       "input_digest": "sha256:296701ccf2b58b85c2eecbdb5757d46d22ba3fd9e01ee5ee2b0f5f8278ff2e74"
+    },
+    {
+      "id": "cp-dm-guide-briefing-v6",
+      "summary": "Commit refreshed spec code fingerprints after cache_event_qual_126_test fix",
+      "input_digest": "sha256:0944fab0de5cd0348210f6013aae2bd4e78515edc4c0324ec968d50534f184a7"
     }
   ],
   "intents": {
