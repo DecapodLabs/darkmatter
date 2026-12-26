@@ -157,6 +157,15 @@
       "id": "cp-fix-release-pr-gate-5",
       "summary": "merge: reconcile origin/main (62ede05039c9) managed spec projections and governance journal",
       "input_digest": "sha256:b7db62885516d0aa9e08e10d79ba7b29c926043dd10ff0531a59245b6e167188"
+    },
+    {
+      "id": "cp-fix-release-pr-gate-6",
+      "summary": "Bind post-merge canonical living spec reviews against origin/main (62ede05) for release-only PR gate fix",
+      "input_digest": "sha256:46896ab0574b3b2341abc38684f7b78b385d0bf2efbcb21948582057bc8f7958",
+      "proof_refs": [
+        ".decapod/config.toml",
+        "scripts/test_release_workflow.py"
+      ]
     }
   ],
   "intents": {
@@ -202,33 +211,33 @@
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/ARCHITECTURE.md",
-          "reason": "Bound post-merge ARCHITECTURE.md review against origin/main (9aa158c) preserving exact CHANGE_EVENT, release_only != 'true' gating, and Verify release-only PR governance isolation step alongside PR #172.",
-          "reviewed_code_fingerprint": "7c0f1005d3f3b24b8b838a3a0611c70c03eb283cf1b83ccea74c2248aab24bab",
-          "reviewed_diff_fingerprint": "2699a0407da162d201012c53bde3618ac75727a681831cc8a16d0f74f3cc1b20",
-          "spec_material_hash": "d681972c28748a150bb75be5626e0a1ebba361e4ecece07b333f947373b84f60"
+          "reason": "Bound post-merge ARCHITECTURE.md review against origin/main (62ede05) preserving exact CHANGE_EVENT, release_only != 'true' gating, and Verify release-only PR governance isolation step alongside PR #159.",
+          "reviewed_code_fingerprint": "e20c1a9ceec75773d6a92f8bcec975301e545ebeb6835e9430167b5782194125",
+          "reviewed_diff_fingerprint": "a8baa6db6f7470ae6cf08cb9ad56e054fe40539ef6b837a5df7a1272b547e67b",
+          "spec_material_hash": "1bbd314c85a29a8b5622a6855596bd6421f775373c3122f7ba6183df9792084b"
         },
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/INTERFACES.md",
-          "reason": "Bound post-merge INTERFACES.md review against origin/main (9aa158c) preserving exact CHANGE_EVENT contract, Verify release-only PR governance isolation step, and updated test_release_workflow.py assertions alongside PR #172.",
-          "reviewed_code_fingerprint": "7c0f1005d3f3b24b8b838a3a0611c70c03eb283cf1b83ccea74c2248aab24bab",
-          "reviewed_diff_fingerprint": "2699a0407da162d201012c53bde3618ac75727a681831cc8a16d0f74f3cc1b20",
-          "spec_material_hash": "f1d310b76f0cfe0abea50f1d48a21e2d21c128be7e4ddd4fa498cf9127fff524"
+          "reason": "Bound post-merge INTERFACES.md review against origin/main (62ede05) preserving exact CHANGE_EVENT contract, Verify release-only PR governance isolation step, and updated test_release_workflow.py assertions alongside PR #159.",
+          "reviewed_code_fingerprint": "e20c1a9ceec75773d6a92f8bcec975301e545ebeb6835e9430167b5782194125",
+          "reviewed_diff_fingerprint": "a8baa6db6f7470ae6cf08cb9ad56e054fe40539ef6b837a5df7a1272b547e67b",
+          "spec_material_hash": "5414c94a8a09d21c91410f12dfc30b533c7a7db50925791b5c6bfc06716559c9"
         },
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/OPERATIONS.md",
-          "reason": "Bound post-merge OPERATIONS.md review against origin/main (9aa158c) preserving verified release-only PR governance isolation operations alongside PR #172.",
-          "reviewed_code_fingerprint": "7c0f1005d3f3b24b8b838a3a0611c70c03eb283cf1b83ccea74c2248aab24bab",
-          "reviewed_diff_fingerprint": "2699a0407da162d201012c53bde3618ac75727a681831cc8a16d0f74f3cc1b20",
+          "reason": "Bound post-merge OPERATIONS.md review against origin/main (62ede05) preserving verified release-only PR governance isolation operations alongside PR #159.",
+          "reviewed_code_fingerprint": "e20c1a9ceec75773d6a92f8bcec975301e545ebeb6835e9430167b5782194125",
+          "reviewed_diff_fingerprint": "a8baa6db6f7470ae6cf08cb9ad56e054fe40539ef6b837a5df7a1272b547e67b",
           "spec_material_hash": "42e75f1228d841ac27586a0e45940dd1bf7b5892e6b46158617190dd084c0a04"
         },
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/SECURITY.md",
-          "reason": "Bound post-merge SECURITY.md review against origin/main (9aa158c) preserving elimination of CHANGE_EVENT=push spoofing and explicit governance-isolation check alongside PR #172.",
-          "reviewed_code_fingerprint": "7c0f1005d3f3b24b8b838a3a0611c70c03eb283cf1b83ccea74c2248aab24bab",
-          "reviewed_diff_fingerprint": "2699a0407da162d201012c53bde3618ac75727a681831cc8a16d0f74f3cc1b20",
+          "reason": "Bound post-merge SECURITY.md review against origin/main (62ede05) preserving elimination of CHANGE_EVENT=push spoofing and explicit governance-isolation check alongside PR #159.",
+          "reviewed_code_fingerprint": "e20c1a9ceec75773d6a92f8bcec975301e545ebeb6835e9430167b5782194125",
+          "reviewed_diff_fingerprint": "a8baa6db6f7470ae6cf08cb9ad56e054fe40539ef6b837a5df7a1272b547e67b",
           "spec_material_hash": "d187cd16be0505f5ddf24750a5ba0aaf226f780fc23af1ef5dddc46fcbb51c3c"
         }
       ],
@@ -240,7 +249,7 @@
       ],
       "unknowns": [],
       "unresolved_contradictions": [],
-      "updated_at": "1798262379Z"
+      "updated_at": "1798265292Z"
     },
     "trajectory": {
       "active_boundaries": [
