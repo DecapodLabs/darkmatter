@@ -1,5 +1,25 @@
 # Interfaces
 
+## Stable Workload Identity, Lifecycle & Cross-Restart Reconciliation Contracts (#125)
+
+- **Canonical Loopback Workstation Workload HTTP Contract (`internal/server/workstation_handlers.go`):**
+  - All routes under `/api/v1/workstation/workloads` require loopback origin validation plus `X-Darkmatter-Workstation-Token` and fail closed in remote view (`403 remote_view_forbidden`). Every response preserves `grants_authority: false`, `establishes_verified_complete: false`, `local_scheduler_created: false`, and `local_lease_authority_created: false`.
+  - `GET /api/v1/workstation/workloads[?repo=<repo_id>]`: reconciles against live PTY sessions, deadlines, authority expiry, and OS process groups, returning deterministically sorted `workloads` (`darkmatter.workload.v1`), `summary` (`WorkloadSummary`), and `reconciliation` (`ReconcileSummary`).
+  - `POST /api/v1/workstation/workloads`: validates fail-closed runtime adapter admission (`403 isolation_boundary_denied`), derives deterministic `workload_id` when omitted, binds live PTY `ProcessIdentity` when `session_id` is active, and maps `ErrWorkloadIdentityConflict` (`409`), `ErrWorkloadCapacityExhausted` (`429`), `ErrWorkloadAuthorityDenied` (`403`), and `ErrWorkloadRulePaused` (`409`).
+  - `POST /api/v1/workstation/workloads/reconcile`: triggers an explicit reconciliation pass returning `reconciliation`, `summary`, and `workloads`.
+  - `GET /api/v1/workstation/workloads/{id}`: returns single reconciled `WorkloadStatus` (`404` if absent).
+  - `DELETE /api/v1/workstation/workloads/{id}` and `POST /api/v1/workstation/workloads/{id}/cancel`: explicit scoped cancellation (`repo_id`, `reason`) transitioning through `stopping` -> `canceled`, reaping PTY/PGID, confirming `orphan_descendants: 0`, and returning `cleanup_verified`.
+  - `POST /api/v1/workstation/workloads/{id}/events`: applies monotonic `LifecycleEvent` guarded by sequence, repository scope (`403 workload_scope_mismatch`), and worker generation/replaced-worker fencing (`applied: false` with structured `reason`).
+  - `POST /api/v1/workstation/workloads/{id}/retry`: executes explicit opt-in bounded retry (`200 OK`) or fails closed (`409 workload_retry_blocked` with `retry_allowed: false` and `retry_blocked_reason`).
+  - `POST /api/v1/workstation/workloads/{id}/replace-worker`: terminates prior worker session/PGID, advances `worker_generation`, fences stale worker events, and binds replacement `worker_id`/`session_id`/`attempt_id`.
+  - `POST /api/v1/workstation/workloads/{id}/revoke`: marks `authority_revoked: true`, halts live session/PGID, blocks retries, and returns `cleanup_verified` + `orphan_descendants`.
+  - `POST /api/v1/workstation/workloads/{id}/reap`: explicit scoped orphan PGID reap (`403 workload_scope_mismatch` on wrong repo; `409 process_identity_unverified` with `reaped: false` without signaling if PID reuse or OS reboot invalidated identity).
+  - `GET /api/v1/workstation/resources` includes read-only `workloads` (`WorkloadSummary`) counts.
+- **Go Workload Reconciler & Process Inspector Contracts (`internal/workstation/workload.go`):**
+  - Exports `WorkloadSchemaVersion`, `WorkloadObservationsSchemaVersion`, `DeriveWorkloadID`, `DefaultWorkloadStatePath`, `ProcessIdentity`, `OrphanProcessInfo`, `WorkloadResourceAccounting`, `ProcessInspector`, `WorkloadReconciler` (`WithNowFunc`, `WithBootIDFunc`, `WithProcessInspector`, `WithLimits`, `WithStatePath`, `LoadPersistedObservations`, `BindSessionProcess`, `Get`, `ApplyEventDetailed`, `CancelScoped`, `RequestRetry`, `ReplaceWorker`, `ReapOrphan`, `ReconcileDetailed`, `ListByRepo`, `Summary`), and `SummarizeWorkloads`.
+- **Frontend Workload Lifecycle Controller & XSS-Safe Renderer (`web/morphogenesis/terminal_surface.js`):**
+  - Exports `WORKLOAD_LIFECYCLE_SCHEMA`, `WORKLOAD_OBSERVED_STATES`, `WORKLOAD_STATE_META`, `summarizeWorkloadLifecycle`, `createWorkloadLifecycleController`, and `renderWorkloadLifecyclePanel` (strictly `createElement`/`textContent`, zero `innerHTML`).
+
 ## Demand-Driven Resource Telemetry, Reclaim & Visibility Suspension Contracts (#124)
 
 - **Workstation Resource Telemetry & Reclaim HTTP Contract (`internal/server/workstation_handlers.go`):**
@@ -335,7 +355,7 @@ Inspection frames in `web/morphogenesis/workspace_substrate.js` belong to a repo
 
 ## Codebase Contract Snapshot
 
-- CLI/RPC/protocol surfaces (69): `internal/server/activity_handlers.go`, `internal/server/activity_handlers_test.go`, `internal/server/adapter_evidence_handlers.go`, `internal/server/adapter_evidence_handlers_test.go`, `internal/server/capsules_handler_test.go`, `internal/server/cloud_account_handlers.go`, `internal/server/cloud_account_handlers_test.go`, `internal/server/cloud_connect.go`, `internal/server/cloud_connect_test.go`, `internal/server/cockpit_handlers.go`, `internal/server/cockpit_handlers_test.go`, `internal/server/codebase_handlers.go`, `internal/server/codebase_handlers_test.go`, `internal/server/connectors_delivery_handlers.go`, `internal/server/connectors_delivery_handlers_test.go`, `internal/server/controlplane_handlers.go`, (+53 more)
+- CLI/RPC/protocol surfaces (70): `internal/server/activity_handlers.go`, `internal/server/activity_handlers_test.go`, `internal/server/adapter_evidence_handlers.go`, `internal/server/adapter_evidence_handlers_test.go`, `internal/server/capsules_handler_test.go`, `internal/server/cloud_account_handlers.go`, `internal/server/cloud_account_handlers_test.go`, `internal/server/cloud_connect.go`, `internal/server/cloud_connect_test.go`, `internal/server/cockpit_handlers.go`, `internal/server/cockpit_handlers_test.go`, `internal/server/codebase_handlers.go`, `internal/server/codebase_handlers_test.go`, `internal/server/connectors_delivery_handlers.go`, `internal/server/connectors_delivery_handlers_test.go`, `internal/server/controlplane_handlers.go`, (+54 more)
 - Manifest authority path: `.decapod/managed/.manifest.json`
 <!-- decapod:codebase-contract:end -->
 
@@ -343,8 +363,8 @@ Inspection frames in `web/morphogenesis/workspace_substrate.js` belong to a repo
 
 ## Codebase Attestation
 
-- Repository signal fingerprint: `0c34abf77fb37d53e418871d20cfb16ff139d82c255cba1f89dc2fecaf64d2c2`
-- Significant implementation surfaces: `.github/` (3 files), `README.md/` (1 files), `cmd/` (6 files), `desktop/` (1 files), `go.mod/` (1 files), `go.sum/` (1 files), `internal/` (310 files), `scripts/` (3 files), `tests/` (2 files), `web/` (94 files)
+- Repository signal fingerprint: `a3a30a624c0c1eb9a2ee38ece0755d4681bf2891fcff0196545b0e32932519b6`
+- Significant implementation surfaces: `.github/` (3 files), `README.md/` (1 files), `cmd/` (6 files), `desktop/` (1 files), `go.mod/` (1 files), `go.sum/` (1 files), `internal/` (311 files), `scripts/` (3 files), `tests/` (2 files), `web/` (94 files)
 - Refreshed from the current codebase by `decapod rpc --op specs.refresh`
 <!-- decapod:codebase-attestation:end -->
 

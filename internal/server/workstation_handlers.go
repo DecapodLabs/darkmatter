@@ -77,6 +77,10 @@ func newWorkstationRuntime(opts Options, refs serverResourceRefs) *workstationRu
 	}
 	lm := workstation.NewExecutionLayerManager("")
 	wl.WithLayerManager(lm)
+	if len(wl.List()) > 0 {
+		// Reconcile previously persisted workload observations immediately on startup (#125).
+		wl.Reconcile(opts.TerminalManager)
+	}
 	fLog := opts.FrictionLog
 	if fLog == nil {
 		fLog = workstation.NewFrictionLog("")
@@ -521,12 +525,25 @@ func (rt *workstationRuntime) handleWorkloads(w http.ResponseWriter, r *http.Req
 	if r.URL.Path == "/api/v1/workstation/workloads" {
 		switch r.Method {
 		case http.MethodGet:
-			list := rt.workloads.Reconcile(rt.terminalMgr)
+			list, recSummary := rt.workloads.ReconcileDetailed(rt.terminalMgr)
+			if repoFilter := strings.TrimSpace(r.URL.Query().Get("repo")); repoFilter != "" {
+				filtered := make([]workstation.WorkloadStatus, 0, len(list))
+				for _, item := range list {
+					if item.Spec.RepoID == repoFilter {
+						filtered = append(filtered, item)
+					}
+				}
+				list = filtered
+			}
 			writeJSON(w, http.StatusOK, map[string]any{
 				"schema_version":                workstation.WorkloadSchemaVersion,
 				"workloads":                     list,
+				"summary":                       workstation.SummarizeWorkloads(list),
+				"reconciliation":                recSummary,
 				"grants_authority":              false,
 				"establishes_verified_complete": false,
+				"local_scheduler_created":       false,
+				"local_lease_authority_created": false,
 			})
 		case http.MethodPost:
 			var spec workstation.WorkloadSpec
@@ -556,37 +573,297 @@ func (rt *workstationRuntime) handleWorkloads(w http.ResponseWriter, r *http.Req
 			}
 			st, err := rt.workloads.RegisterWithAdmission(spec, decision)
 			if err != nil {
-				writeJSONError(w, http.StatusBadRequest, "workload_register_failed", err.Error())
+				status := http.StatusBadRequest
+				code := "workload_register_failed"
+				switch {
+				case errors.Is(err, workstation.ErrWorkloadIdentityConflict):
+					status = http.StatusConflict
+					code = "workload_identity_conflict"
+				case errors.Is(err, workstation.ErrWorkloadCapacityExhausted):
+					status = http.StatusTooManyRequests
+					code = "workload_capacity_exhausted"
+				case errors.Is(err, workstation.ErrWorkloadAuthorityDenied):
+					status = http.StatusForbidden
+					code = "workload_authority_denied"
+				case errors.Is(err, workstation.ErrWorkloadRulePaused):
+					status = http.StatusConflict
+					code = "workload_rule_paused"
+				}
+				writeJSONError(w, status, code, err.Error())
 				return
 			}
-			writeJSON(w, http.StatusCreated, map[string]any{"workload": st, "admission": decision})
+			if st.Spec.SessionID != "" && rt.terminalMgr != nil {
+				if bound, ok := rt.workloads.BindSessionProcess(st.Spec.WorkloadID, rt.terminalMgr); ok {
+					st = bound
+				}
+			}
+			rt.eventBus.Publish("workload_registered", st.Spec.RepoID, st.Spec.WorkloadID)
+			writeJSON(w, http.StatusCreated, map[string]any{
+				"workload":                      st,
+				"admission":                     decision,
+				"grants_authority":              false,
+				"establishes_verified_complete": false,
+			})
 		default:
 			w.Header().Set("Allow", "GET, POST")
 			writeJSONError(w, http.StatusMethodNotAllowed, "method_not_allowed", "Use GET or POST.")
 		}
 		return
 	}
-	wid := strings.TrimPrefix(r.URL.Path, "/api/v1/workstation/workloads/")
-	if strings.HasSuffix(wid, "/revoke") && r.Method == http.MethodPost {
-		targetID := strings.TrimSuffix(wid, "/revoke")
-		if targetID != "" && !strings.ContainsRune(targetID, '/') {
-			st, ok := rt.workloads.RevokeAuthority(targetID, rt.terminalMgr)
+
+	if r.URL.Path == "/api/v1/workstation/workloads/reconcile" {
+		if r.Method != http.MethodPost {
+			w.Header().Set("Allow", "POST")
+			writeJSONError(w, http.StatusMethodNotAllowed, "method_not_allowed", "Use POST for /api/v1/workstation/workloads/reconcile.")
+			return
+		}
+		list, recSummary := rt.workloads.ReconcileDetailed(rt.terminalMgr)
+		writeJSON(w, http.StatusOK, map[string]any{
+			"ok":                            true,
+			"schema_version":                workstation.WorkloadSchemaVersion,
+			"reconciliation":                recSummary,
+			"summary":                       workstation.SummarizeWorkloads(list),
+			"workloads":                     list,
+			"grants_authority":              false,
+			"establishes_verified_complete": false,
+			"local_scheduler_created":       false,
+			"local_lease_authority_created": false,
+		})
+		return
+	}
+
+	rest := strings.TrimPrefix(r.URL.Path, "/api/v1/workstation/workloads/")
+	parts := strings.Split(rest, "/")
+	if len(parts) == 0 || parts[0] == "" {
+		writeJSONError(w, http.StatusNotFound, "not_found", "Unknown workload endpoint.")
+		return
+	}
+	wid := parts[0]
+
+	if len(parts) == 1 {
+		switch r.Method {
+		case http.MethodGet:
+			rt.workloads.Reconcile(rt.terminalMgr)
+			st, ok := rt.workloads.Get(wid)
 			if !ok {
 				writeJSONError(w, http.StatusNotFound, "workload_not_found", "Workload not found.")
 				return
 			}
-			writeJSON(w, http.StatusOK, map[string]any{"ok": true, "cleanup_verified": st.CleanupVerified, "workload": st})
-			return
+			writeJSON(w, http.StatusOK, map[string]any{
+				"workload":                      st,
+				"grants_authority":              false,
+				"establishes_verified_complete": false,
+			})
+		case http.MethodDelete:
+			var body struct {
+				RepoID string `json:"repo_id"`
+				Reason string `json:"reason"`
+			}
+			if r.Body != nil {
+				_ = json.NewDecoder(io.LimitReader(r.Body, 8*1024)).Decode(&body)
+			}
+			if body.RepoID == "" {
+				body.RepoID = strings.TrimSpace(r.URL.Query().Get("repo"))
+			}
+			if body.Reason == "" {
+				body.Reason = "user_canceled"
+			}
+			st, err := rt.workloads.CancelScoped(wid, body.RepoID, body.Reason, rt.terminalMgr)
+			if err != nil {
+				if errors.Is(err, workstation.ErrWorkloadNotFound) {
+					writeJSONError(w, http.StatusNotFound, "workload_not_found", "Workload not found.")
+					return
+				}
+				if errors.Is(err, workstation.ErrWorkloadScopeMismatch) {
+					writeJSONError(w, http.StatusForbidden, "workload_scope_mismatch", err.Error())
+					return
+				}
+				writeJSONError(w, http.StatusBadRequest, "workload_cancel_failed", err.Error())
+				return
+			}
+			rt.eventBus.Publish("workload_canceled", st.Spec.RepoID, st.Spec.WorkloadID)
+			writeJSON(w, http.StatusOK, map[string]any{
+				"ok":                 true,
+				"cleanup_verified":   st.CleanupVerified,
+				"orphan_descendants": st.Resources.OrphanDescendants,
+				"workload":           st,
+			})
+		default:
+			w.Header().Set("Allow", "GET, DELETE")
+			writeJSONError(w, http.StatusMethodNotAllowed, "method_not_allowed", "Use GET or DELETE.")
 		}
-	}
-	if r.Method == http.MethodDelete && wid != "" && !strings.ContainsRune(wid, '/') {
-		st, ok := rt.workloads.RequestCancel(wid, "user_cancelled", rt.terminalMgr)
-		if !ok {
-			writeJSONError(w, http.StatusNotFound, "workload_not_found", "Workload not found.")
-			return
-		}
-		writeJSON(w, http.StatusOK, map[string]any{"ok": true, "cleanup_verified": st.CleanupVerified, "workload": st})
 		return
+	}
+
+	if len(parts) == 2 && r.Method == http.MethodPost {
+		action := parts[1]
+		switch action {
+		case "cancel":
+			var body struct {
+				RepoID string `json:"repo_id"`
+				Reason string `json:"reason"`
+			}
+			if r.Body != nil {
+				_ = json.NewDecoder(io.LimitReader(r.Body, 8*1024)).Decode(&body)
+			}
+			if body.Reason == "" {
+				body.Reason = "user_canceled"
+			}
+			st, err := rt.workloads.CancelScoped(wid, body.RepoID, body.Reason, rt.terminalMgr)
+			if err != nil {
+				if errors.Is(err, workstation.ErrWorkloadNotFound) {
+					writeJSONError(w, http.StatusNotFound, "workload_not_found", "Workload not found.")
+					return
+				}
+				if errors.Is(err, workstation.ErrWorkloadScopeMismatch) {
+					writeJSONError(w, http.StatusForbidden, "workload_scope_mismatch", err.Error())
+					return
+				}
+				writeJSONError(w, http.StatusBadRequest, "workload_cancel_failed", err.Error())
+				return
+			}
+			rt.eventBus.Publish("workload_canceled", st.Spec.RepoID, st.Spec.WorkloadID)
+			writeJSON(w, http.StatusOK, map[string]any{
+				"ok":                 true,
+				"cleanup_verified":   st.CleanupVerified,
+				"orphan_descendants": st.Resources.OrphanDescendants,
+				"workload":           st,
+			})
+			return
+
+		case "revoke":
+			st, ok := rt.workloads.RevokeAuthority(wid, rt.terminalMgr)
+			if !ok {
+				writeJSONError(w, http.StatusNotFound, "workload_not_found", "Workload not found.")
+				return
+			}
+			rt.eventBus.Publish("workload_authority_revoked", st.Spec.RepoID, st.Spec.WorkloadID)
+			writeJSON(w, http.StatusOK, map[string]any{
+				"ok":                 true,
+				"cleanup_verified":   st.CleanupVerified,
+				"orphan_descendants": st.Resources.OrphanDescendants,
+				"workload":           st,
+			})
+			return
+
+		case "events":
+			var ev workstation.LifecycleEvent
+			if err := json.NewDecoder(io.LimitReader(r.Body, 16*1024)).Decode(&ev); err != nil {
+				writeJSONError(w, http.StatusBadRequest, "invalid_event_body", "Invalid lifecycle event JSON.")
+				return
+			}
+			ev.WorkloadID = wid
+			res := rt.workloads.ApplyEventDetailed(ev)
+			if res.Reason == "workload_not_found" {
+				writeJSONError(w, http.StatusNotFound, "workload_not_found", "Workload not found.")
+				return
+			}
+			if res.Reason == "wrong_repository" {
+				writeJSONError(w, http.StatusForbidden, "workload_scope_mismatch", "Lifecycle event repository does not match workload binding.")
+				return
+			}
+			writeJSON(w, http.StatusOK, map[string]any{
+				"applied":  res.Applied,
+				"reason":   res.Reason,
+				"workload": res.Status,
+			})
+			return
+
+		case "retry":
+			var req workstation.RetryRequest
+			if r.Body != nil {
+				_ = json.NewDecoder(io.LimitReader(r.Body, 16*1024)).Decode(&req)
+			}
+			st, err := rt.workloads.RequestRetry(wid, req, rt.terminalMgr)
+			if err != nil {
+				switch {
+				case errors.Is(err, workstation.ErrWorkloadNotFound):
+					writeJSONError(w, http.StatusNotFound, "workload_not_found", "Workload not found.")
+				case errors.Is(err, workstation.ErrWorkloadScopeMismatch):
+					writeJSONError(w, http.StatusForbidden, "workload_scope_mismatch", err.Error())
+				case errors.Is(err, workstation.ErrWorkloadRetryBlocked):
+					writeJSON(w, http.StatusConflict, map[string]any{
+						"error":                "workload_retry_blocked",
+						"message":              err.Error(),
+						"retry_allowed":        false,
+						"retry_blocked_reason": st.RetryBlockedReason,
+						"workload":             st,
+					})
+				default:
+					writeJSONError(w, http.StatusBadRequest, "workload_retry_failed", err.Error())
+				}
+				return
+			}
+			rt.eventBus.Publish("workload_retried", st.Spec.RepoID, st.Spec.WorkloadID)
+			writeJSON(w, http.StatusOK, map[string]any{"ok": true, "workload": st})
+			return
+
+		case "replace-worker":
+			var req workstation.ReplaceWorkerRequest
+			if err := json.NewDecoder(io.LimitReader(r.Body, 16*1024)).Decode(&req); err != nil {
+				writeJSONError(w, http.StatusBadRequest, "invalid_replace_worker_body", "Invalid replace-worker payload.")
+				return
+			}
+			st, err := rt.workloads.ReplaceWorker(wid, req, rt.terminalMgr)
+			if err != nil {
+				switch {
+				case errors.Is(err, workstation.ErrWorkloadNotFound):
+					writeJSONError(w, http.StatusNotFound, "workload_not_found", "Workload not found.")
+				case errors.Is(err, workstation.ErrWorkloadScopeMismatch):
+					writeJSONError(w, http.StatusForbidden, "workload_scope_mismatch", err.Error())
+				case errors.Is(err, workstation.ErrWorkloadAuthorityDenied):
+					writeJSONError(w, http.StatusForbidden, "workload_authority_denied", err.Error())
+				case errors.Is(err, workstation.ErrWorkloadRulePaused):
+					writeJSONError(w, http.StatusConflict, "workload_rule_paused", err.Error())
+				default:
+					writeJSONError(w, http.StatusBadRequest, "replace_worker_failed", err.Error())
+				}
+				return
+			}
+			rt.eventBus.Publish("workload_worker_replaced", st.Spec.RepoID, st.Spec.WorkloadID)
+			writeJSON(w, http.StatusOK, map[string]any{"ok": true, "workload": st})
+			return
+
+		case "reap":
+			var body struct {
+				RepoID string `json:"repo_id"`
+				Reason string `json:"reason"`
+			}
+			if r.Body != nil {
+				_ = json.NewDecoder(io.LimitReader(r.Body, 8*1024)).Decode(&body)
+			}
+			rep, err := rt.workloads.ReapOrphan(wid, body.RepoID, body.Reason)
+			if err != nil {
+				switch {
+				case errors.Is(err, workstation.ErrWorkloadNotFound):
+					writeJSONError(w, http.StatusNotFound, "workload_not_found", "Workload not found.")
+				case errors.Is(err, workstation.ErrWorkloadScopeMismatch):
+					writeJSONError(w, http.StatusForbidden, "workload_scope_mismatch", err.Error())
+				case errors.Is(err, workstation.ErrWorkloadProcessIdentityBad):
+					writeJSON(w, http.StatusConflict, map[string]any{
+						"error":              "process_identity_unverified",
+						"message":            err.Error(),
+						"reaped":             false,
+						"reason":             rep.Reason,
+						"orphan_descendants": rep.OrphanDescendants,
+						"workload":           rep.Status,
+					})
+				default:
+					writeJSONError(w, http.StatusInternalServerError, "orphan_reap_failed", err.Error())
+				}
+				return
+			}
+			rt.eventBus.Publish("workload_orphan_reaped", rep.Status.Spec.RepoID, rep.WorkloadID)
+			writeJSON(w, http.StatusOK, map[string]any{
+				"ok":                 true,
+				"reaped":             rep.Reaped,
+				"reason":             rep.Reason,
+				"orphan_descendants": rep.OrphanDescendants,
+				"cleanup_verified":   rep.CleanupVerified,
+				"workload":           rep.Status,
+			})
+			return
+		}
 	}
 	writeJSONError(w, http.StatusNotFound, "not_found", "Unknown workload endpoint.")
 }
@@ -636,16 +913,16 @@ func (rt *workstationRuntime) handleResources(w http.ResponseWriter, r *http.Req
 		rt.eventBus.Publish("resources_reclaimed", "", "explicit_reclaim")
 		runtime.GC()
 		reclaimReport = map[string]any{
-			"hot_cache_entries_freed":       hotEntries,
-			"hot_cache_bytes_freed":         hotBytes,
-			"scene_cache_entries_freed":     sceneEntries,
-			"scene_wire_entries_freed":      sceneWireEntries,
-			"scene_wire_bytes_freed":        sceneWireBytes,
-			"gov_trajectory_entries_freed":  govTrajEntries,
+			"hot_cache_entries_freed":        hotEntries,
+			"hot_cache_bytes_freed":          hotBytes,
+			"scene_cache_entries_freed":      sceneEntries,
+			"scene_wire_entries_freed":       sceneWireEntries,
+			"scene_wire_bytes_freed":         sceneWireBytes,
+			"gov_trajectory_entries_freed":   govTrajEntries,
 			"exited_terminal_sessions_freed": exitedRemoved,
-			"exited_scrollback_bytes_freed": exitedBytes,
-			"expired_ws_tickets_freed":      expiredTickets,
-			"active_work_preserved":         true,
+			"exited_scrollback_bytes_freed":  exitedBytes,
+			"expired_ws_tickets_freed":       expiredTickets,
+			"active_work_preserved":          true,
 		}
 	} else if r.Method != http.MethodGet {
 		w.Header().Set("Allow", "GET, POST")
@@ -706,6 +983,7 @@ func (rt *workstationRuntime) handleResources(w http.ResponseWriter, r *http.Req
 			"pending_ws_tickets":      pendingTickets,
 			"event_bus":               rt.eventBus.Stats(),
 		},
+		"workloads":             rt.workloads.Summary(),
 		"active_work_preserved": true,
 		"reclaimed":             r.Method == http.MethodPost,
 	}

@@ -1,5 +1,12 @@
 # Intent
 
+## Stable Workload Identity, Lifecycle & Cross-Restart Reconciliation Without a Second Scheduler (#125)
+
+- **Reconciled residual workload lifecycle and restart-recovery gaps without inventing a second scheduler, lease authority, or completion plane:** Reconciles `DecapodLabs/darkmatter#125` against existing `WorkloadReconciler`, `JournalStore`, `ExecutionLayerManager`, and `terminal.Manager` primitives on `main`:
+  - **Deterministic stable workload identity & strict repo/task/attempt binding:** `DeriveWorkloadID` derives stable IDs (`wl_<sha256[:16]>`) across status polls and reconnects, preserves immutable `(repo_id, canonical_repo_root, task_id)` bindings (refusing wrong-repository hijack via `ErrWorkloadIdentityConflict`), tracks logical occurrences (`logical_occurrence_id`), exact `revision_sha`, `attempt_id`, and `worker_id` + `worker_generation` for concurrent agents and safe worker handoff (`ReplaceWorker`).
+  - **Explicit 9-state desired-vs-observed lifecycle, opt-in bounded retries & measured accounting:** Enforces explicit desired (`running`, `stopped`, `canceled`) vs observed (`pending`, `starting`, `running`, `stopping`, `succeeded`, `failed`, `canceled`, `interrupted`, `orphaned`, plus `unknown`/`unsupported`) transitions with separate `readiness` (`ready | not_ready | unknown`), `health` (`healthy | degraded | unhealthy | unknown`), structured exit code/reason/category, bounded deadline expiry (`failed`/`deadline_exceeded`), fail-closed authority expiry/revocation, paused-rule refusal, opt-in bounded retries (`never` default; `on_failure_safe_only` capped at `MaxRetries <= 5` and blocked on ambiguous external effects), bounded active workload capacity (`ErrWorkloadCapacityExhausted`), and measured per-workload resource accounting (`WorkloadResourceAccounting`).
+  - **Cross-restart reconciliation & verified scoped orphan reaping:** Persists local runtime observation snapshots atomically (`0600`, `darkmatter.workload_observations.v1`, strictly an observation index with `grants_authority: false`, `establishes_verified_completion: false`, `local_scheduler_created: false`, `local_lease_authority_created: false`) outside Git repositories (`DefaultWorkloadStatePath`, disabled in `--read-only`, `--fixture`, `--snapshot`, and remote-view modes). On startup/reconcile, vanished processes or OS reboots (`BootID` change) reconcile truthfully to `interrupted` (never `running`), surviving verified child PGIDs reconcile to `orphaned` with exact OS `PID`/`PGID`/`lstart` verification (`osProcessInspector`), PID-reuse mismatches refuse signaling (`ErrWorkloadProcessIdentityBad`), and explicit scoped cancellation/reaping reaps `-pgid` to `0` surviving descendants without touching unrelated host processes.
+
 ## Demand-Driven Lifecycle, Visibility-Aware Rendering & Bounded Process Tree (#124)
 
 - **Reconciled residual lifecycle and resource ceilings across local server, terminal/Pincher supervisors, and embedded UI:** Reconciles `DecapodLabs/darkmatter#124` against existing `0.0 Hz` idle WebGL2 settling, `creack/pty` PGID reaping, bounded server caches, and `BoundedCache`/`EphemeralEventBus` on `main`, closing concrete residual lifecycle gaps without adding any second scheduler or mandatory daemon:
@@ -221,7 +228,7 @@ Transitions `web/darkmatter-ui.test.mjs` to admit the unified `Enable Darkmatter
 
 ## Codebase Contract Snapshot
 
-- Tracked significant codebase files: 422 across `.github/` (3), `README.md/` (1), `cmd/` (6), `desktop/` (1), `go.mod/` (1), `go.sum/` (1), `internal/` (310), `scripts/` (3), `tests/` (2), `web/` (94)
+- Tracked significant codebase files: 423 across `.github/` (3), `README.md/` (1), `cmd/` (6), `desktop/` (1), `go.mod/` (1), `go.sum/` (1), `internal/` (311), `scripts/` (3), `tests/` (2), `web/` (94)
 - Core modules: 0 | Workflows: 3 | Integration targets: 0
 <!-- decapod:codebase-contract:end -->
 
@@ -229,8 +236,8 @@ Transitions `web/darkmatter-ui.test.mjs` to admit the unified `Enable Darkmatter
 
 ## Codebase Attestation
 
-- Repository signal fingerprint: `0c34abf77fb37d53e418871d20cfb16ff139d82c255cba1f89dc2fecaf64d2c2`
-- Significant implementation surfaces: `.github/` (3 files), `README.md/` (1 files), `cmd/` (6 files), `desktop/` (1 files), `go.mod/` (1 files), `go.sum/` (1 files), `internal/` (310 files), `scripts/` (3 files), `tests/` (2 files), `web/` (94 files)
+- Repository signal fingerprint: `a3a30a624c0c1eb9a2ee38ece0755d4681bf2891fcff0196545b0e32932519b6`
+- Significant implementation surfaces: `.github/` (3 files), `README.md/` (1 files), `cmd/` (6 files), `desktop/` (1 files), `go.mod/` (1 files), `go.sum/` (1 files), `internal/` (311 files), `scripts/` (3 files), `tests/` (2 files), `web/` (94 files)
 - Refreshed from the current codebase by `decapod rpc --op specs.refresh`
 <!-- decapod:codebase-attestation:end -->
 

@@ -1,5 +1,17 @@
 # Architecture
 
+## Stable Workload Identity, Lifecycle & Cross-Restart Orphan Reconciliation (#125)
+
+- **Declarative workload identity, lifecycle state machine & bounded capacity (`internal/workstation/workload.go`, `internal/workstation/workstation_test.go`):**
+  - `WorkloadReconciler` tracks stable deterministic workload identities (`DeriveWorkloadID`, immutable `repo_id`/`canonical_repo_root`/`task_id` checks via `ErrWorkloadIdentityConflict`, idempotent re-registration preserving attempt/sequence history) across explicit desired (`running`, `stopped`, `canceled`) and observed (`pending`, `starting`, `running`, `stopping`, `succeeded`, `failed`, `canceled`, `interrupted`, `orphaned`, `unknown`, `unsupported`) states with orthogonal `readiness`, `health`, `exit_code`, `exit_reason`, `exit_category`, and measured `WorkloadResourceAccounting` (`RootPID`, `PGID`, `ProcessCount`, `CurrentRSSKB`, `PeakRSSKB`, `WallDurationMs`, `ScrollbackBytes`, `DroppedChunks`, `ActiveSubscribers`, `OrphanDescendants`).
+  - Enforces bounded active/total capacity (`defaultMaxActiveWorkloads = 64`, `defaultMaxTotalWorkloads = 256`, `WithLimits`), monotonic sequence + repo + worker-generation fencing (`ApplyEventDetailed`, `ReplaceWorker`), opt-in bounded retries (`RequestRetry`, capped at `maxWorkloadRetriesCap = 5`, blocked on `restart_policy_never`, `ambiguous_external_effect_never_auto_retry`, `authority_revoked`, `authority_expired`, `rule_paused`, `deadline_exceeded`, and `max_retries_exhausted`), and hard invariants `grants_authority: false`, `establishes_verified_completion: false`, `local_scheduler_created: false`, `local_lease_authority_created: false`.
+- **Cross-restart observation persistence & verified OS process-group inspection (`internal/workstation/workload.go`, `cmd/darkmatter/main.go`):**
+  - `WorkloadReconciler.WithStatePath` persists atomic `0600` temp+sync+rename `darkmatter.workload_observations.v1` snapshots (wired in `cmd/darkmatter/main.go` to `workstation.DefaultWorkloadStatePath()` under user config dir exclusively in interactive writable local mode, never inside Git repositories and disabled in `--read-only`, `--fixture`, `--snapshot`, and remote-view modes).
+  - `osProcessInspector` (`ProcessInspector`) captures OS `PID`, `PGID`, `lstart`, `comm`, and `BootID` via bounded `/bin/ps` probes (filtering `Z` zombies) and guards `InspectGroup`/`ReapGroup` against `pid/pgid <= 1`, self PID/PGID, rebooted `BootID`, and recycled PIDs (`lstart`/PGID/pre-start mismatch -> `ErrWorkloadProcessIdentityBad` without signaling). Detached surviving verified PGIDs reconcile to `orphaned` and reap deterministically via `ReapOrphan` / `CancelScoped` (`SIGTERM -> SIGKILL` on `-pgid` verified to `0` descendants) while vanished processes reconcile to `interrupted`.
+- **Canonical loopback HTTP routes & XSS-safe workstation UI projection (`internal/server/workstation_handlers.go`, `internal/server/workstation_workload_125_test.go`, `web/morphogenesis/terminal_surface.js`):**
+  - `newWorkstationRuntime` reconciles persisted workload observations immediately on startup whenever prior records exist, wires live `BindSessionProcess` capture on registration, exposes `/api/v1/workstation/workloads` (`GET`, `POST`, `POST /reconcile`, `GET/DELETE /{id}`, `POST /{id}/{cancel,events,retry,replace-worker,revoke,reap}`) behind `enforceLocalAuth(w, r, true)` and fail-closed `EvaluateAdapterAdmission`, and includes read-only `workloads` counts in `GET /api/v1/workstation/resources`.
+  - `web/morphogenesis/terminal_surface.js` exports `WORKLOAD_LIFECYCLE_SCHEMA`, `WORKLOAD_OBSERVED_STATES`, `WORKLOAD_STATE_META`, `summarizeWorkloadLifecycle`, `createWorkloadLifecycleController`, and `renderWorkloadLifecyclePanel` (pure `createElement`/`textContent`, zero `innerHTML`, zero client scheduler/timers, preserving the exact 17-file `SHARED_FRONTEND_ALLOWLIST`).
+
 ## Demand-Driven Resource Lifecycle, Visibility Suspension & Single-Supervisor Process Tree (#124)
 
 - **Process-group isolation & zero-leak child supervision (`internal/amnionbridge/bridge.go`, `internal/terminal/session.go`, `internal/server/workstation_handlers.go`):**
@@ -302,8 +314,8 @@ A single `sharedAccessCoordinator` instance feeds the persistent Observer banner
 
 ## Codebase Attestation
 
-- Repository signal fingerprint: `0c34abf77fb37d53e418871d20cfb16ff139d82c255cba1f89dc2fecaf64d2c2`
-- Significant implementation surfaces: `.github/` (3 files), `README.md/` (1 files), `cmd/` (6 files), `desktop/` (1 files), `go.mod/` (1 files), `go.sum/` (1 files), `internal/` (310 files), `scripts/` (3 files), `tests/` (2 files), `web/` (94 files)
+- Repository signal fingerprint: `a3a30a624c0c1eb9a2ee38ece0755d4681bf2891fcff0196545b0e32932519b6`
+- Significant implementation surfaces: `.github/` (3 files), `README.md/` (1 files), `cmd/` (6 files), `desktop/` (1 files), `go.mod/` (1 files), `go.sum/` (1 files), `internal/` (311 files), `scripts/` (3 files), `tests/` (2 files), `web/` (94 files)
 - Refreshed from the current codebase by `decapod rpc --op specs.refresh`
 <!-- decapod:codebase-attestation:end -->
 

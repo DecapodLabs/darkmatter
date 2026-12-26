@@ -1,5 +1,12 @@
 # Security
 
+## Workload Identity Binding, Process-Group Safety & Non-Authority Boundaries (#125)
+
+- **Strict non-authority & no-second-scheduler invariant (`internal/workstation/workload.go`, `internal/server/workstation_handlers.go`, `web/morphogenesis/terminal_surface.js`):** Every workload record, persisted observation file, HTTP response, and UI projection forces `grants_authority: false`, `establishes_verified_completion: false`, `local_scheduler_created: false`, and `local_lease_authority_created: false`. Lifecycle events can never clear `authority_revoked`, extend `authority_expires_at`, resurrect a revoked/canceled workload, or fabricate Decapod proof.
+- **Repository/task identity pinning & worker fencing:** `WorkloadReconciler.Register` refuses cross-repository or cross-task hijacking of an existing `workload_id` (`409 workload_identity_conflict`), `CancelScoped`/`ReapOrphan`/`RequestRetry`/`ReplaceWorker`/`ApplyEventDetailed` fail closed (`403 workload_scope_mismatch`) on repository mismatches, and `ReplaceWorker` increments `worker_generation` and records replaced worker IDs to reject stale worker events (`stale_worker_generation` / `replaced_worker_fenced`).
+- **PID-reuse and unrelated host-process protection (`osProcessInspector`):** Before classifying a process group as `orphaned` or sending any signal during `ReapGroup`, `osProcessInspector` refuses `pid <= 1`, `pgid <= 1`, self PID/PGID, mismatched `BootID`, mismatched `PGID`, mismatched OS `lstart`, or pre-existing older PGIDs (`ErrWorkloadProcessIdentityBad` -> HTTP `409 process_identity_unverified`, zero signals sent), guaranteeing Darkmatter never kills unrelated host processes after crashes, restarts, or PID wraparound.
+- **Bounded capacity, `0600` observation storage & XSS-safe rendering:** Active workloads are capped (`defaultMaxActiveWorkloads = 64`, `429 workload_capacity_exhausted`), observation files write atomically with `0600` permissions outside Git repositories (disabled in read-only/fixture/snapshot/remote views), and `renderWorkloadLifecyclePanel` renders all workload IDs, task IDs, and exit reasons strictly through `textContent` with zero `innerHTML` while keeping all 17 `SHARED_FRONTEND_ALLOWLIST` files unchanged.
+
 ## Bounded Process-Tree Isolation, Zero-Leak Teardown & Non-Destructive Resource Reclaim (#124)
 
 - **Dedicated process-group confinement across supervised children (`internal/amnionbridge/bridge.go`, `internal/terminal/session.go`):** Both local PTY shells (`Setsid: true, Setctty: true`) and the shared local Pincher child (`Setpgid: true`) run in isolated POSIX process groups so teardown (`stopChild`, `Session.Terminate`, `Bridge.Close`, `Manager.Close`) deterministically reaps the entire process group (`-pgid`) and leaves zero lingering descendant processes or open sockets.
@@ -95,8 +102,8 @@ Keep credentials, session files, local databases and private proofs outside Git.
 
 ## Codebase Attestation
 
-- Repository signal fingerprint: `0c34abf77fb37d53e418871d20cfb16ff139d82c255cba1f89dc2fecaf64d2c2`
-- Significant implementation surfaces: `.github/` (3 files), `README.md/` (1 files), `cmd/` (6 files), `desktop/` (1 files), `go.mod/` (1 files), `go.sum/` (1 files), `internal/` (310 files), `scripts/` (3 files), `tests/` (2 files), `web/` (94 files)
+- Repository signal fingerprint: `a3a30a624c0c1eb9a2ee38ece0755d4681bf2891fcff0196545b0e32932519b6`
+- Significant implementation surfaces: `.github/` (3 files), `README.md/` (1 files), `cmd/` (6 files), `desktop/` (1 files), `go.mod/` (1 files), `go.sum/` (1 files), `internal/` (311 files), `scripts/` (3 files), `tests/` (2 files), `web/` (94 files)
 - Refreshed from the current codebase by `decapod rpc --op specs.refresh`
 <!-- decapod:codebase-attestation:end -->
 
