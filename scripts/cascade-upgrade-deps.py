@@ -242,7 +242,7 @@ def check_required_assets(
 def _build_line_pattern(var_name: str, env_name: Optional[str] = None) -> re.Pattern[str]:
     env_var = env_name or var_name
     return re.compile(
-        rf'^(?P<prefix>{re.escape(var_name)}="\$\{{{re.escape(env_var)}:-)(?P<val>[^}}]*)(?P<suffix>\}}")$',
+        rf'^(?P<prefix>{re.escape(var_name)}="\$\{{{re.escape(env_var)}:-)(?P<val>[^}}]*)(?P<suffix>\}}"(?:[ \t]+#[^\n]*)?)$',
         re.M,
     )
 

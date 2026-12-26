@@ -140,6 +140,11 @@
       "id": "ckpt-121-fastpath-redaction",
       "summary": "Add exact byte-trigger fast-path to ZeroSecretGate, scrubCrossHarnessText, and RedactSecretText keeping 25k-span cross-harness slicing within scale budget, and refresh #121 qualification artifacts.",
       "input_digest": "sha256:545934030c543d972dea6ac9c7caa3e6e7a426b843fee0105ebc239974ed9184"
+    },
+    {
+      "id": "cp-121-merge-main-ed555af",
+      "summary": "Reconciled origin/main (ed555af, PR #166 release-please/cascade) with #121 security isolation branch, refreshed living specs, and rebound all 4 canonical spec reviews",
+      "input_digest": "sha256:196f506f2dc40f4a7857e3ce5751a826de7ded8bc6ecd992a9492471cc38ac61"
     }
   ],
   "intents": {
@@ -183,34 +188,34 @@
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/ARCHITECTURE.md",
-          "reason": "Rebound #121/#130 living spec review after fast-path ZeroSecretGate/RedactSecretText byte-trigger optimization and regenerated live built-binary qualification artifacts.",
-          "reviewed_code_fingerprint": "9dbb9e01784f4c9bef7e275fcb7cbdd6856fc8bad744fbc0fa28a3ea6b578d6d",
-          "reviewed_diff_fingerprint": "a73fbaf67eeda533dff00fdd98bf7ac7f59ce7034d20aff6293c50f826011aba",
-          "spec_material_hash": "91d68f1e81b56593cef434b91123fff8f51f1520fec13196e37241d42ec707d9"
+          "reason": "Reconciled #121/#130 isolation architecture updates with origin/main release-please architecture updates and refreshed attestations",
+          "reviewed_code_fingerprint": "89ed53c0683db55952224bd87c1e7c61f4f92949d63ed683fbe800e16c7c1317",
+          "reviewed_diff_fingerprint": "819d312ce1388bcb997256b942e188cd3c0088f62cfc84c5c61ff198621e4caa",
+          "spec_material_hash": "bfbf7bf40921ba60c7de9703e49b987f611be87c7905864d76ffb8bab6d02914"
         },
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/INTERFACES.md",
-          "reason": "Rebound #121/#130 living spec review after fast-path ZeroSecretGate/RedactSecretText byte-trigger optimization and regenerated live built-binary qualification artifacts.",
-          "reviewed_code_fingerprint": "9dbb9e01784f4c9bef7e275fcb7cbdd6856fc8bad744fbc0fa28a3ea6b578d6d",
-          "reviewed_diff_fingerprint": "a73fbaf67eeda533dff00fdd98bf7ac7f59ce7034d20aff6293c50f826011aba",
-          "spec_material_hash": "839bd14ebbe09701349bfc6a4406cfe75a1ad7033e36158d2ccc0a821e1ac3ef"
+          "reason": "Reconciled #121/#130 HTTP/WS/Swift/JS contract updates with origin/main release workflow interfaces and refreshed attestations",
+          "reviewed_code_fingerprint": "89ed53c0683db55952224bd87c1e7c61f4f92949d63ed683fbe800e16c7c1317",
+          "reviewed_diff_fingerprint": "819d312ce1388bcb997256b942e188cd3c0088f62cfc84c5c61ff198621e4caa",
+          "spec_material_hash": "804ab1e79f4f2f42d7967685b963756ff4fa6b0bcb71b80c03f33941a910ca3b"
         },
         {
           "disposition": "unchanged_with_reason",
           "path": ".decapod/managed/specs/OPERATIONS.md",
-          "reason": "Rebound #121/#130 unchanged spec review after fast-path secret-gate optimization.",
-          "reviewed_code_fingerprint": "9dbb9e01784f4c9bef7e275fcb7cbdd6856fc8bad744fbc0fa28a3ea6b578d6d",
-          "reviewed_diff_fingerprint": "a73fbaf67eeda533dff00fdd98bf7ac7f59ce7034d20aff6293c50f826011aba",
-          "spec_material_hash": "7f35f45e8c6cde995649a08df66e8ce8adfc25ebf67654037093bb33bcdebe35"
+          "reason": "Retained origin/main operations prose without #121 operational surface drift; refreshed codebase attestation",
+          "reviewed_code_fingerprint": "89ed53c0683db55952224bd87c1e7c61f4f92949d63ed683fbe800e16c7c1317",
+          "reviewed_diff_fingerprint": "819d312ce1388bcb997256b942e188cd3c0088f62cfc84c5c61ff198621e4caa",
+          "spec_material_hash": "b1333a5bba47dced07affbc4f6faff46f672978e71b8dc09308685fe553823ee"
         },
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/SECURITY.md",
-          "reason": "Rebound #121/#130 living spec review after fast-path ZeroSecretGate/RedactSecretText byte-trigger optimization and regenerated live built-binary qualification artifacts.",
-          "reviewed_code_fingerprint": "9dbb9e01784f4c9bef7e275fcb7cbdd6856fc8bad744fbc0fa28a3ea6b578d6d",
-          "reviewed_diff_fingerprint": "a73fbaf67eeda533dff00fdd98bf7ac7f59ce7034d20aff6293c50f826011aba",
-          "spec_material_hash": "4b8b16176dbfe8c7e7ac7a15c58f490dd5a84a60ca8a858f1c2e0997cce948ee"
+          "reason": "Reconciled #121/#130 security isolation updates with origin/main release supply-chain spec updates and refreshed attestations",
+          "reviewed_code_fingerprint": "89ed53c0683db55952224bd87c1e7c61f4f92949d63ed683fbe800e16c7c1317",
+          "reviewed_diff_fingerprint": "819d312ce1388bcb997256b942e188cd3c0088f62cfc84c5c61ff198621e4caa",
+          "spec_material_hash": "bff3471f6d7822af6db75cc92bd6ee8a79d3ee8112761b6404289af6cb6716d4"
         }
       ],
       "state": "APPROVED",
@@ -221,7 +226,7 @@
       ],
       "unknowns": [],
       "unresolved_contradictions": [],
-      "updated_at": "1798253288Z"
+      "updated_at": "1798253973Z"
     },
     "trajectory": {
       "active_boundaries": [

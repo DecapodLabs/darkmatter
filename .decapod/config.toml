@@ -75,10 +75,10 @@ provider = "decapod"
 
 [proof.required_profile]
 id = "repo.pr-readiness.v1"
-reviewed_sources_digest = "sha256:ed77a6c15a1804369f1435cfa60a4ae7eec86579fcdc82a47f41b0a2790f2221"
+reviewed_sources_digest = "sha256:7bf4d38ec2fcc5fdb1a68c3f7194853b9a603b19db1f11e5148f8a97a21916e3"
 
 [proof.repository_contract]
-reviewed_commands_digest = "sha256:1afa5d9d30e8e476c89a339183a365d008d3cff98fd834874e84b38d7e063dbe"
+reviewed_commands_digest = "sha256:d480128a8f41cbe74d724f8921acdc3f58f3c6b53f36d4524bbd1aa7e8275866"
 
 [[proof.repository_contract.source_coverage]]
 source = ".github/workflows/decapod-validate.yml"
@@ -87,12 +87,17 @@ commands = ["build", "go-test", "ui-test"]
 [[proof.repository_contract.source_coverage]]
 source = ".github/workflows/cascade-upgrade.yml"
 ci_only = true
-reason = "GitHub Actions repository_dispatch/workflow_dispatch dependency cascade receiver requiring GitHub App credentials and PR APIs; script logic and workflow invariants are unit-tested locally via scripts/test_cascade_upgrade_deps.py"
+reason = "GitHub Actions repository_dispatch/schedule/workflow_dispatch dependency cascade receiver requiring GitHub App credentials and PR APIs; script logic and workflow invariants are unit-tested locally via scripts/test_cascade_upgrade_deps.py and scripts/test_release_workflow.py"
 
 [[proof.repository_contract.source_coverage]]
 source = ".github/workflows/emit-release-cascade.yml"
 ci_only = true
 reason = "GitHub Actions release-published cascade emitter requiring GitHub App cross-repo dispatch credentials targeting DecapodLabs/homebrew-tap"
+
+[[proof.repository_contract.source_coverage]]
+source = ".github/workflows/release.yml"
+ci_only = true
+reason = "GitHub Actions release-please PR/tag cutter and macos-15 darwin/arm64 binary packaging/publishing workflow requiring macOS runner, upstream GitHub Release downloads, and release/mirror tokens; manifest/config schema, script compatibility, and workflow invariants are unit-tested locally via scripts/test_release_workflow.py"
 
 [proof.repository_contract.executions.build]
 directory = "."
