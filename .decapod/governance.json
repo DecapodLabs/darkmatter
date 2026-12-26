@@ -120,6 +120,11 @@
       "id": "cp-atelier-build-nav-lockup",
       "summary": "Remove All Workspaces Edit chrome, add Go and shared-frontend Settings Build Number tracking, harden browser anti-lockup guards, and refresh living specs",
       "input_digest": "sha256:0d4b2d8a8bea9e9dc706fb6254ab94387463efedae4721c084b938c7224911f2"
+    },
+    {
+      "id": "cp-atelier-reviews-final",
+      "summary": "Bind canonical living spec reviews against reconciled origin/main (e2f6cbc) ahead of decapod validate",
+      "input_digest": "sha256:74f6c07d5d0aec696917d5894948a6f99b0fd1328c6e7dd65a9261d0a3b05787"
     }
   ],
   "intents": {
@@ -163,34 +168,34 @@
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/ARCHITECTURE.md",
-          "reason": "Bound post-merge ARCHITECTURE.md review to exact reconciled diff against origin/main (a92bc95, #160), preserving both #160 and #159 architecture.",
-          "reviewed_code_fingerprint": "1b1c7cffb965e4292bb04dd59bac1ae1d388ec8d55d6a938220c524a4d81575e",
-          "reviewed_diff_fingerprint": "8f5560bf13d26ef4fd4cd5080d61275bae3b849924ddba6c99d295bf0e008b23",
-          "spec_material_hash": "a6ee9b158d0589716156967738679dc83c157d9a2a7e33aef8032cb475de0799"
+          "reason": "Updated Celestial Atelier tokens, Amnion safe-DOM icon architecture, Go and shared-frontend Build Number pipeline, pure All Workspaces navigation, and browser anti-lockup guards.",
+          "reviewed_code_fingerprint": "07172d24416222db0c628e18c569851ceefcf1e61247d80a3624b5683d269fef",
+          "reviewed_diff_fingerprint": "c18092c85e7267c0b9f1d728d948593722f30ce17a4f65bc4c81668e45767e69",
+          "spec_material_hash": "8b9b34c5c27b121240007a6a80234ca9c4a9a7122ecf75d094528fc003c9989f"
         },
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/INTERFACES.md",
-          "reason": "Bound post-merge INTERFACES.md review to exact reconciled diff against origin/main (a92bc95, #160), preserving both #160 and #159 interface contracts.",
-          "reviewed_code_fingerprint": "1b1c7cffb965e4292bb04dd59bac1ae1d388ec8d55d6a938220c524a4d81575e",
-          "reviewed_diff_fingerprint": "8f5560bf13d26ef4fd4cd5080d61275bae3b849924ddba6c99d295bf0e008b23",
-          "spec_material_hash": "bdae76640552310322edf55447ec6a6c6baa05d71ce8a1540e2ea1c7d85ff100"
+          "reason": "Updated dual-theme UI token contract, Amnion and mobile DOM hooks, CLI and /api/v1/health build metadata contract, buildInfo host forwarding, and pure All Workspaces popover contract.",
+          "reviewed_code_fingerprint": "07172d24416222db0c628e18c569851ceefcf1e61247d80a3624b5683d269fef",
+          "reviewed_diff_fingerprint": "c18092c85e7267c0b9f1d728d948593722f30ce17a4f65bc4c81668e45767e69",
+          "spec_material_hash": "335f2fd3d9d737dbc3567fb0256fb218bc8d956fa7b09cbc207999c0d5cfacad"
         },
         {
-          "disposition": "updated",
+          "disposition": "unchanged_with_reason",
           "path": ".decapod/managed/specs/OPERATIONS.md",
-          "reason": "Bound post-merge OPERATIONS.md review to exact reconciled diff against origin/main (a92bc95, #160), preserving #160 operational telemetry and #159 CLI contracts.",
-          "reviewed_code_fingerprint": "1b1c7cffb965e4292bb04dd59bac1ae1d388ec8d55d6a938220c524a4d81575e",
-          "reviewed_diff_fingerprint": "8f5560bf13d26ef4fd4cd5080d61275bae3b849924ddba6c99d295bf0e008b23",
-          "spec_material_hash": "5ea4fd9b8ac9859436811c4f897ac0cb40d86a57b036a1ab0f9843556dd191ea"
+          "reason": "Operational deployment, release-please, and daemonless workstation procedures remain unchanged; only generated codebase attestation refreshed.",
+          "reviewed_code_fingerprint": "07172d24416222db0c628e18c569851ceefcf1e61247d80a3624b5683d269fef",
+          "reviewed_diff_fingerprint": "c18092c85e7267c0b9f1d728d948593722f30ce17a4f65bc4c81668e45767e69",
+          "spec_material_hash": "2dcbb744e1c820cfb2ff73b852f240c057f44d25b139b897be0af93da285f2bf"
         },
         {
-          "disposition": "updated",
+          "disposition": "unchanged_with_reason",
           "path": ".decapod/managed/specs/SECURITY.md",
-          "reason": "Bound post-merge SECURITY.md review to exact reconciled diff against origin/main (a92bc95, #160), preserving #160 PGID confinement and 17/17 shared-frontend conformance.",
-          "reviewed_code_fingerprint": "1b1c7cffb965e4292bb04dd59bac1ae1d388ec8d55d6a938220c524a4d81575e",
-          "reviewed_diff_fingerprint": "8f5560bf13d26ef4fd4cd5080d61275bae3b849924ddba6c99d295bf0e008b23",
-          "spec_material_hash": "70dc4662845aac9f3a76450748fd834be735952a168670a98bd9cc05c9e3d909"
+          "reason": "All security isolation, zero-secret, loopback, and read-only contracts remain strictly enforced; all 17/17 shared-frontend audit invariants preserved with zero localStorage or unsafe DOM sinks.",
+          "reviewed_code_fingerprint": "07172d24416222db0c628e18c569851ceefcf1e61247d80a3624b5683d269fef",
+          "reviewed_diff_fingerprint": "c18092c85e7267c0b9f1d728d948593722f30ce17a4f65bc4c81668e45767e69",
+          "spec_material_hash": "bbedafee24cf65b074a16944a8232187badcea4ba5d876d1357c3ddaa0e3f637"
         }
       ],
       "state": "APPROVED",
@@ -201,7 +206,7 @@
       ],
       "unknowns": [],
       "unresolved_contradictions": [],
-      "updated_at": "1798234423Z"
+      "updated_at": "1798259705Z"
     },
     "trajectory": {
       "active_boundaries": [
