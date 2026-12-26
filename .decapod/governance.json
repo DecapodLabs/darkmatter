@@ -90,70 +90,72 @@
     }
   },
   "change": {
-    "id": "change_01MAR068Z62A9G06AG7E1H6S9K",
+    "id": "change_01MAR4601ZSVH1BQ26XTZDXNGV",
     "base_commit": "969d0e45516fa8107bed08ae4a6a7949f31a4aca",
     "target_base": "origin/main"
   },
   "claims": {
-    "claim-121-browser-ssrf": {
-      "statement": "Trusted Darkmatter UI and native bridges are isolated from external content via StrictCSP, nonPersistent WKWebView with zero IPC handlers, strict https-only scheme allowlists, SSRF/private-IP/loopback/link-local/metadata/obfuscated-IP denial, redirect/popup/download guards, and strict postMessage origin checks.",
-      "falsifier": "Any blocked scheme (file/javascript/data/blob), private/loopback/metadata/obfuscated IP, non-gesture popup, untrusted download, or spoofed postMessage origin is admitted.",
+    "default_shell_wires_return_to_work_briefing": {
+      "statement": "Default Morphogenesis shell exposes workspace.return_to_work_briefing and openReturnToWorkBriefing calling adapter.fetchReturnToWorkBriefing with pure textContent rendering and fail-closed revoked-principal withholding.",
+      "falsifier": "openReturnToWorkBriefing omits experiential_knowledge/governing_surface_proposals, leaks items when access_state=revoked, or violates SHARED_FRONTEND_ALLOWLIST checks.",
       "status": "supported",
       "proof_refs": [
-        "desktop/macos/test-security.sh",
-        "docs/qualification/security-isolation-121.json",
-        "internal/workstation/url_policy_test.go",
-        "web/darkmatter-ui.test.mjs",
-        "web/morphogenesis/terminal_browser_surface.test.mjs"
+        "web/morphogenesis/workspace_webgl_fallback.test.mjs"
       ]
     },
-    "claim-121-custody-secrets": {
-      "statement": "Repo/path/symlink boundaries fail closed; ordinary human_shell sessions carry explicit surface_class=human_shell, governed_proof_capable=false, authority_class=local_human_interactive and cannot mint governed proof; managed_agent execution requires verified Decapod custody; and secrets never leak in logs, errors, telemetry, or #130 observations/exports.",
-      "falsifier": "Any symlink escape, human_shell proof escalation, unverified managed_agent launch, or secret/canary/cross-harness leak survives adversarial testing against the built binary.",
+    "view_guide_info_button_no_hover_tooltip_collision": {
+      "statement": "Hovering #btn-view-guide opens the View Guide popover cleanly without rendering a floating View guide (I) data-tip pill, and top-right buttons suppress [data-tip] while open.",
+      "falsifier": "#btn-view-guide carries a data-tip attribute or top-right CSS renders [data-tip]::after on buttons with .is-open or aria-expanded=true.",
       "status": "supported",
       "proof_refs": [
-        "cmd/darkmatter/security_isolation_121_test.go",
-        "docs/qualification/security-isolation-121.json",
-        "docs/qualification/security-isolation-121.md",
-        "internal/server/security_isolation_121_test.go"
-      ]
-    },
-    "claim-121-transport-auth": {
-      "statement": "Local loopback transport rejects non-loopback binds, DNS-rebinding Host headers, cross-origin Origin/Referer/Sec-Fetch-Site/no-cors CSRF, cross-origin/missing-origin WebSockets, rotated/revoked workstation session epochs and WS tickets, and enforces server-side 403 for read-only/hosted escalation attempts.",
-      "falsifier": "Any adversarial HTTP/WS request bypassing Host/Origin/Referer/CSRF/epoch revocation or any read-only/hosted client reaching PTY/workloads/resources succeeds with 2xx/101.",
-      "status": "supported",
-      "proof_refs": [
-        "cmd/darkmatter/security_isolation_121_test.go",
-        "docs/qualification/security-isolation-121.json",
-        "internal/loopback/request_test.go",
-        "internal/server/security_isolation_121_test.go"
+        "web/morphogenesis/workspace_webgl_fallback.test.mjs"
       ]
     }
   },
   "checkpoints": [
     {
-      "id": "ckpt-121-security-isolation",
-      "summary": "Harden browser, terminal, local transport, governed execution custody, and #130 cross-harness isolation with live built-binary adversarial suite and qualification artifacts (#121).",
-      "input_digest": "sha256:4dc9a0188bebd5b19edfda66db972ebac3e326db33398af1ca4c5baf84a2dfe9"
+      "id": "cp-dm-guide-briefing-v1",
+      "summary": "Remove View guide (I) hover tooltip collision on #btn-view-guide and wire Return-to-Work Briefing drawer in default Morphogenesis shell (#139)",
+      "input_digest": "sha256:9202ddd75693ddc16e74f5c438f4498c702b26a7899338fffedef9b72af3bbbc"
     },
     {
-      "id": "ckpt-121-fastpath-redaction",
-      "summary": "Add exact byte-trigger fast-path to ZeroSecretGate, scrubCrossHarnessText, and RedactSecretText keeping 25k-span cross-harness slicing within scale budget, and refresh #121 qualification artifacts.",
-      "input_digest": "sha256:545934030c543d972dea6ac9c7caa3e6e7a426b843fee0105ebc239974ed9184"
+      "id": "cp-dm-guide-briefing-merge-ed555af",
+      "summary": "Reconcile origin/main ed555af (PR #166) with #139 View guide (I) hover fix and Morphogenesis Return-to-Work Briefing wiring",
+      "input_digest": "sha256:bcbd375c70fe119a48f4e1d7e60dd9e1cb33ea5165bb3592e328e6e6b6aede4c"
     },
     {
-      "id": "cp-121-merge-main-ed555af",
-      "summary": "Reconciled origin/main (ed555af, PR #166 release-please/cascade) with #121 security isolation branch, refreshed living specs, and rebound all 4 canonical spec reviews",
-      "input_digest": "sha256:196f506f2dc40f4a7857e3ce5751a826de7ded8bc6ecd992a9492471cc38ac61"
+      "id": "cp-dm-guide-briefing-postmerge-spec-reviews",
+      "summary": "Bind post-merge canonical living spec reviews against origin/main ed555af",
+      "input_digest": "sha256:298bcea6f51979a8e30d20fe2f01c7a843a2bffac83cc6ef7f5b1cca41c63ce7"
     },
     {
-      "id": "cp-121-post-merge-ed555af",
-      "summary": "Bound post-merge canonical living spec reviews against reconciled origin/main (ed555af) diff fingerprint",
-      "input_digest": "sha256:aa5c3f274f155ddbd3d6f652bc19ea9882f9db48040055c7a6eceaa529416076"
+      "id": "cp-dm-guide-briefing-merge-0e0bf0a",
+      "summary": "Reconcile origin/main 0e0bf0a (#121) into PR #168",
+      "input_digest": "sha256:c9952edb2d27b3cc14dc1d545bea84d62266aab902e8ac8f6ae81c8b33c2b3e0"
+    },
+    {
+      "id": "cp-dm-guide-briefing-postmerge-0e0bf0a-specs",
+      "summary": "Bind post-merge living spec reviews against origin/main 0e0bf0a",
+      "input_digest": "sha256:23d94535fbcfcf623148b6ba0e5aa731706f6974eeb2f0cbb7efa1cf869e1c4c"
+    },
+    {
+      "id": "cp-dm-guide-briefing-v4",
+      "summary": "Normalize nested observation wall-clock fields in cache_event_qual_126_test cold-recompute equality check (15/15 pass)",
+      "input_digest": "sha256:c5b26282b5a0245b8b7e6e4687bd1e39e9be6034dfeae400901ad9d69723711a"
+    },
+    {
+      "id": "cp-dm-guide-briefing-v5",
+      "summary": "Bind living spec reviews after cache_event_qual_126_test observation-clock normalization",
+      "input_digest": "sha256:296701ccf2b58b85c2eecbdb5757d46d22ba3fd9e01ee5ee2b0f5f8278ff2e74"
+    },
+    {
+      "id": "cp-dm-guide-briefing-v6",
+      "summary": "Commit refreshed spec code fingerprints after cache_event_qual_126_test fix",
+      "input_digest": "sha256:0944fab0de5cd0348210f6013aae2bd4e78515edc4c0324ec968d50534f184a7"
     }
   ],
   "intents": {
-    "intent:change_01MAR068Z62A9G06AG7E1H6S9K": {
+    "intent:change_01MAR4601ZSVH1BQ26XTZDXNGV": {
       "acceptance_criteria": [],
       "assumptions": [],
       "boundaries": [
@@ -163,14 +165,14 @@
         "root"
       ],
       "created_sequence": 1,
-      "id": "intent:change_01MAR068Z62A9G06AG7E1H6S9K",
+      "id": "intent:change_01MAR4601ZSVH1BQ26XTZDXNGV",
       "instruction_origin": {
         "source_ref": "caller:unverified"
       },
       "out_of_scope": [],
       "proof_requirements": [],
-      "raw_intent": "Isolate browser, terminal, local transport and governed execution (#121)\n\nImplement server-side and native-host security isolation boundaries across local transport/auth/CSRF/WS, browser/external content/native bridge, repo/path/symlink and governed execution custody, and secret redaction, with live loopback adversarial tests and qualification artifacts (#121).",
-      "refined_intent": "Isolate browser, terminal, local transport and governed execution (#121)\n\nImplement server-side and native-host security isolation boundaries across local transport/auth/CSRF/WS, browser/external content/native bridge, repo/path/symlink and governed execution custody, and secret redaction, with live loopback adversarial tests and qualification artifacts (#121).",
+      "raw_intent": "Remove View guide (I) hover tooltip on info icon, guard open popover tooltips, and wire Return-to-Work Briefing into Morphogenesis shell (#139)",
+      "refined_intent": "Remove View guide (I) hover tooltip on info icon, guard open popover tooltips, and wire Return-to-Work Briefing into Morphogenesis shell (#139)",
       "status": "refined",
       "updated_sequence": 3
     }
@@ -183,80 +185,74 @@
       },
       "deferred_questions": [],
       "human_questions": [],
-      "intent": "Isolate browser, terminal, local transport and governed execution (#121)\n\nImplement server-side and native-host security isolation boundaries across local transport/auth/CSRF/WS, browser/external content/native bridge, repo/path/symlink and governed execution custody, and secret redaction, with live loopback adversarial tests and qualification artifacts (#121).",
+      "intent": "Eliminate the odd floating View guide (I) hover tooltip pill colliding over the opened View Guide popover on #btn-view-guide, guard open-popover [data-tip] pills in CSS, and wire adapter.fetchReturnToWorkBriefing into the default Morphogenesis shell via command palette and read-only drawer.",
       "phases": [],
       "proof_hooks": [
-        "decapod validate"
+        "web/morphogenesis/workspace_webgl_fallback.test.mjs",
+        "web/morphogenesis/shared_release_conformance.test.mjs",
+        "web/darkmatter-ui.test.mjs"
       ],
       "schema_version": "1.1.0",
       "spec_reviews": [
         {
-          "disposition": "updated",
+          "disposition": "unchanged_with_reason",
           "path": ".decapod/managed/specs/ARCHITECTURE.md",
-          "reason": "Post-merge spec review bound to origin/main (ed555af) diff fingerprint for #121/#130 isolation architecture.",
-          "reviewed_code_fingerprint": "89ed53c0683db55952224bd87c1e7c61f4f92949d63ed683fbe800e16c7c1317",
-          "reviewed_diff_fingerprint": "a7efdc8758e289343c43a747f0cd18a5005ff9da4b91aa6de16ef9eb9a07a78b",
+          "reason": "Test-only observation-clock normalization in cache_event_qual_126_test does not alter architecture.",
+          "reviewed_code_fingerprint": "2b13737e557c23169809ebe11f30a8a7597d97c77d6a6b77f3cb599cf11522e7",
+          "reviewed_diff_fingerprint": "f4750cfab84908ea6a197a317b1ada803c50e1986d777fd6900f5091418a8a9d",
           "spec_material_hash": "bfbf7bf40921ba60c7de9703e49b987f611be87c7905864d76ffb8bab6d02914"
         },
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/INTERFACES.md",
-          "reason": "Post-merge spec review bound to origin/main (ed555af) diff fingerprint for #121/#130 HTTP/WS/Swift/JS contracts.",
-          "reviewed_code_fingerprint": "89ed53c0683db55952224bd87c1e7c61f4f92949d63ed683fbe800e16c7c1317",
-          "reviewed_diff_fingerprint": "a7efdc8758e289343c43a747f0cd18a5005ff9da4b91aa6de16ef9eb9a07a78b",
-          "spec_material_hash": "804ab1e79f4f2f42d7967685b963756ff4fa6b0bcb71b80c03f33941a910ca3b"
+          "reason": "Re-bind INTERFACES.md review after cache_event_qual_126_test observation-clock normalization fix.",
+          "reviewed_code_fingerprint": "2b13737e557c23169809ebe11f30a8a7597d97c77d6a6b77f3cb599cf11522e7",
+          "reviewed_diff_fingerprint": "f4750cfab84908ea6a197a317b1ada803c50e1986d777fd6900f5091418a8a9d",
+          "spec_material_hash": "df418e3cf4340c767b1c8ade751e9dc55835c9fdcb29634fc07843ee3ee10d90"
         },
         {
           "disposition": "unchanged_with_reason",
           "path": ".decapod/managed/specs/OPERATIONS.md",
-          "reason": "Post-merge spec review bound to origin/main (ed555af) diff fingerprint; operations prose retained with refreshed attestation.",
-          "reviewed_code_fingerprint": "89ed53c0683db55952224bd87c1e7c61f4f92949d63ed683fbe800e16c7c1317",
-          "reviewed_diff_fingerprint": "a7efdc8758e289343c43a747f0cd18a5005ff9da4b91aa6de16ef9eb9a07a78b",
+          "reason": "Test-only observation-clock normalization does not alter operations.",
+          "reviewed_code_fingerprint": "2b13737e557c23169809ebe11f30a8a7597d97c77d6a6b77f3cb599cf11522e7",
+          "reviewed_diff_fingerprint": "f4750cfab84908ea6a197a317b1ada803c50e1986d777fd6900f5091418a8a9d",
           "spec_material_hash": "b1333a5bba47dced07affbc4f6faff46f672978e71b8dc09308685fe553823ee"
         },
         {
-          "disposition": "updated",
+          "disposition": "unchanged_with_reason",
           "path": ".decapod/managed/specs/SECURITY.md",
-          "reason": "Post-merge spec review bound to origin/main (ed555af) diff fingerprint for #121/#130 security isolation.",
-          "reviewed_code_fingerprint": "89ed53c0683db55952224bd87c1e7c61f4f92949d63ed683fbe800e16c7c1317",
-          "reviewed_diff_fingerprint": "a7efdc8758e289343c43a747f0cd18a5005ff9da4b91aa6de16ef9eb9a07a78b",
+          "reason": "Test-only observation-clock normalization does not alter security boundaries.",
+          "reviewed_code_fingerprint": "2b13737e557c23169809ebe11f30a8a7597d97c77d6a6b77f3cb599cf11522e7",
+          "reviewed_diff_fingerprint": "f4750cfab84908ea6a197a317b1ada803c50e1986d777fd6900f5091418a8a9d",
           "spec_material_hash": "bff3471f6d7822af6db75cc92bd6ee8a79d3ee8112761b6404289af6cb6716d4"
         }
       ],
       "state": "APPROVED",
       "stop_conditions": [],
-      "title": "Isolate browser, terminal, local transport and governed execution (#121)",
+      "title": "Remove colliding View guide (I) hover tooltip on info icon and wire Return-to-Work Briefing into default Morphogenesis shell (#139)",
       "todo_ids": [
-        "secu_01mar05462gprhyv"
+        "fend_01mar44xshmf4mfx"
       ],
       "unknowns": [],
       "unresolved_contradictions": [],
-      "updated_at": "1798254095Z"
+      "updated_at": "1798256719Z"
     },
     "trajectory": {
       "active_boundaries": [
         "Current claimed task and isolated work branch"
       ],
-      "artifact_hash": "sha256:24448b30bb46735b6c31870756b88940e79320e0b4e962658da9ffd17c640d6e",
+      "artifact_hash": "sha256:4d0d8b5ba7271b8752cda2a2a4ff6623cfca3989439d1d04d015f922efb2624a",
       "checks": [
         {
-          "name": "go-security-isolation-121",
+          "name": "node_test_darkmatter_ui",
           "status": "passed"
         },
         {
-          "name": "live-binary-adversarial-121",
+          "name": "node_test_shared_release_conformance",
           "status": "passed"
         },
         {
-          "name": "node-ui-454",
-          "status": "passed"
-        },
-        {
-          "name": "swift-security-policy",
-          "status": "passed"
-        },
-        {
-          "name": "swift-typecheck",
+          "name": "node_test_workspace_webgl_fallback",
           "status": "passed"
         }
       ],
@@ -265,20 +261,20 @@
         "events": [
           {
             "event_id": "event:2",
-            "intent_id": "intent:change_01MAR068Z62A9G06AG7E1H6S9K",
+            "intent_id": "intent:change_01MAR4601ZSVH1BQ26XTZDXNGV",
             "kind": "created",
             "sequence": 2
           },
           {
             "event_id": "event:3",
-            "intent_id": "intent:change_01MAR068Z62A9G06AG7E1H6S9K",
+            "intent_id": "intent:change_01MAR4601ZSVH1BQ26XTZDXNGV",
             "kind": "refined",
             "sequence": 3
           },
           {
-            "detail": "trajectory:branch_01MAR0692P0D2YAM8S7C99AMV6",
+            "detail": "trajectory:branch_01MAR4606RFFGFV39X0GMQR4YA",
             "event_id": "event:4",
-            "intent_id": "intent:change_01MAR068Z62A9G06AG7E1H6S9K",
+            "intent_id": "intent:change_01MAR4601ZSVH1BQ26XTZDXNGV",
             "kind": "trajectory_step_recorded",
             "sequence": 4
           }
@@ -287,61 +283,26 @@
         "next_sequence": 4,
         "schema_version": "1.1.0",
         "trajectories": {
-          "branch_01MAR0692P0D2YAM8S7C99AMV6": {
+          "branch_01MAR4606RFFGFV39X0GMQR4YA": {
             "evidence_only": true,
-            "id": "branch_01MAR0692P0D2YAM8S7C99AMV6",
-            "intent_id": "intent:change_01MAR068Z62A9G06AG7E1H6S9K",
+            "id": "branch_01MAR4606RFFGFV39X0GMQR4YA",
+            "intent_id": "intent:change_01MAR4601ZSVH1BQ26XTZDXNGV",
             "steps": [
               {
                 "action": "trajectory.record",
                 "custody_event_id": "event:4",
                 "observations": [
-                  "internal/loopback/request.go",
-                  "internal/server/workstation_handlers.go",
-                  "internal/server/remote_view.go",
-                  "internal/server/server.go",
-                  "internal/server/zero_secret_gate.go",
-                  "internal/server/cross_harness_handlers.go",
-                  "internal/terminal/session.go",
-                  "internal/terminal/escape_filter.go",
-                  "internal/workstation/journal.go",
-                  "cmd/darkmatter/main.go",
-                  "desktop/macos/DarkmatterApp.swift",
-                  "web/morphogenesis/browser_surface.js",
-                  "web/morphogenesis/terminal_surface.js",
-                  "internal/loopback/request.go",
-                  "internal/loopback/request_test.go",
-                  "internal/workstation/url_policy.go",
-                  "internal/workstation/url_policy_test.go",
-                  "internal/workstation/journal.go",
-                  "internal/terminal/escape_filter.go",
-                  "internal/terminal/session.go",
-                  "internal/server/secret_redactor.go",
-                  "internal/server/zero_secret_gate.go",
-                  "internal/server/remote_view.go",
-                  "internal/server/cross_harness_handlers.go",
-                  "internal/server/workstation_handlers.go",
-                  "internal/server/server.go",
-                  "internal/server/security_isolation_121_test.go",
-                  "cmd/darkmatter/main.go",
-                  "cmd/darkmatter/security_isolation_121_test.go",
-                  "desktop/macos/DarkmatterApp.swift",
-                  "desktop/macos/test-security.sh",
-                  "web/morphogenesis/browser_surface.js",
-                  "web/morphogenesis/terminal_surface.js",
-                  "web/morphogenesis/terminal_browser_surface.test.mjs",
-                  "web/darkmatter-ui.test.mjs",
-                  "docs/qualification/security-isolation-121.json",
-                  "docs/qualification/security-isolation-121.md",
-                  "docs/qualification/security-isolation-121.json",
-                  "docs/qualification/security-isolation-121.md"
+                  "web/morphogenesis/workspace_shell.js",
+                  "web/morphogenesis/workspace.css",
+                  "web/morphogenesis/workspace_shell.js",
+                  "web/morphogenesis/workspace.css",
+                  "web/morphogenesis/workspace_webgl_fallback.test.mjs",
+                  ".decapod/managed/specs/INTERFACES.md"
                 ],
                 "proof_refs": [
-                  "swift-security-policy",
-                  "swift-typecheck",
-                  "go-security-isolation-121",
-                  "live-binary-adversarial-121",
-                  "node-ui-454"
+                  "node_test_workspace_webgl_fallback",
+                  "node_test_shared_release_conformance",
+                  "node_test_darkmatter_ui"
                 ],
                 "scope": [
                   "root"
@@ -355,51 +316,17 @@
       },
       "declared_commands": [],
       "destination": "pull request",
-      "evidence": [
-        "docs/qualification/security-isolation-121.json",
-        "docs/qualification/security-isolation-121.md"
-      ],
+      "evidence": [],
       "inspected_files": [
-        "cmd/darkmatter/main.go",
-        "desktop/macos/DarkmatterApp.swift",
-        "internal/loopback/request.go",
-        "internal/server/cross_harness_handlers.go",
-        "internal/server/remote_view.go",
-        "internal/server/server.go",
-        "internal/server/workstation_handlers.go",
-        "internal/server/zero_secret_gate.go",
-        "internal/terminal/escape_filter.go",
-        "internal/terminal/session.go",
-        "internal/workstation/journal.go",
-        "web/morphogenesis/browser_surface.js",
-        "web/morphogenesis/terminal_surface.js"
+        "web/morphogenesis/workspace.css",
+        "web/morphogenesis/workspace_shell.js"
       ],
-      "intent_id": "intent:change_01MAR068Z62A9G06AG7E1H6S9K",
+      "intent_id": "intent:change_01MAR4601ZSVH1BQ26XTZDXNGV",
       "modified_files": [
-        "cmd/darkmatter/main.go",
-        "cmd/darkmatter/security_isolation_121_test.go",
-        "desktop/macos/DarkmatterApp.swift",
-        "desktop/macos/test-security.sh",
-        "docs/qualification/security-isolation-121.json",
-        "docs/qualification/security-isolation-121.md",
-        "internal/loopback/request.go",
-        "internal/loopback/request_test.go",
-        "internal/server/cross_harness_handlers.go",
-        "internal/server/remote_view.go",
-        "internal/server/secret_redactor.go",
-        "internal/server/security_isolation_121_test.go",
-        "internal/server/server.go",
-        "internal/server/workstation_handlers.go",
-        "internal/server/zero_secret_gate.go",
-        "internal/terminal/escape_filter.go",
-        "internal/terminal/session.go",
-        "internal/workstation/journal.go",
-        "internal/workstation/url_policy.go",
-        "internal/workstation/url_policy_test.go",
-        "web/darkmatter-ui.test.mjs",
-        "web/morphogenesis/browser_surface.js",
-        "web/morphogenesis/terminal_browser_surface.test.mjs",
-        "web/morphogenesis/terminal_surface.js"
+        ".decapod/managed/specs/INTERFACES.md",
+        "web/morphogenesis/workspace.css",
+        "web/morphogenesis/workspace_shell.js",
+        "web/morphogenesis/workspace_webgl_fallback.test.mjs"
       ],
       "next_transitions": [
         "Refine plan and declare falsifiable checks"
@@ -407,10 +334,10 @@
       "repo_scope": [
         "root"
       ],
-      "run_id": "branch_01MAR0692P0D2YAM8S7C99AMV6",
+      "run_id": "branch_01MAR4606RFFGFV39X0GMQR4YA",
       "schema_version": "1.1.0",
       "shortcut_risk_signals": [],
-      "task_id": "secu_01mar05462gprhyv",
+      "task_id": "fend_01mar44xshmf4mfx",
       "tool_calls": [],
       "unresolved_assumptions": []
     }

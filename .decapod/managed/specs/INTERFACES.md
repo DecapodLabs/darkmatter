@@ -176,6 +176,7 @@
 - **Automation Control Proxy HTTP & Web Adapter Interfaces (`internal/amnionbridge/automation.go`, `web/morphogenesis/{local_http_adapter,preview_adapter}.js`, `web/darkmatter-ui.js`):**
   - Loopback + `X-Amnion-Token` routes: `GET/POST /api/amnion/v1/automation/rules`, `POST /api/amnion/v1/automation/preview` (dry-run zero dispatch/write/cost), `POST /api/amnion/v1/automation/rules/{ruleId}/{enable|pause|resume|cancel}`, `GET /api/amnion/v1/automation/occurrences`, and `POST /api/amnion/v1/automation/prerequisites/resolve`. Upstream absence fails closed with `501 unsupported` or `503 unavailable` (`local_scheduler_created: false`, `local_task_store_created: false`).
   - `local_http_adapter.js` and allowlist-safe `preview_adapter.js` expose `fetchReturnToWorkBriefing`, `fetchAutomationRules`, `previewAutomationRule`, `controlAutomationRule`, `fetchAutomationOccurrences`, and `resolveScopedPrerequisite`.
+  - Default `/` Morphogenesis shell (`web/morphogenesis/workspace_shell.js`, `web/morphogenesis/workspace.css`) wires `adapter.fetchReturnToWorkBriefing` via `#drawer-return-briefing` (`[data-drawer="return-briefing"]`), command palette entry `workspace.return_to_work_briefing` (`gb`), and `api.openReturnToWorkBriefing` (zero extra top-bar HUD chrome, strict `textContent` rendering, fail-closed revoked-principal withholding), and removes the colliding `'data-tip': 'View guide (I)'` tooltip from `#btn-view-guide` while guarding open-popover `[data-tip]` tooltips in CSS (`:not(.is-open):not([aria-expanded="true"])`).
   - `web/darkmatter-ui.js` exports `RETURN_TO_WORK_BRIEFING_SCHEMA`, `ATTENTION_STATE_META`, `createAttentionStateBadge`, and `projectReturnToWorkBriefingFromSnapshot`, mounting `[data-action="briefing-toggle"]`, `[data-drawer="briefing"]`, `[data-attention-state]`, `[data-briefing-automation="true"]`, and `[data-automation-action="preview|pause|resume|cancel"]`.
 - **Runtime Adapter Admission & Execution Layer Interfaces (`internal/workstation/{runtime_adapters,execution_layers,workload}.go`, `internal/server/workstation_handlers.go`):**
   - `GET /api/v1/workstation/runtime-adapters` returns `darkmatter.runtime_adapters.v1` enriched with live probe fields (`probe_status`, `probe_detail`, `probe_duration_ms`, `rootless`, `daemon_reachable`, `linux_vm_provider`, `linux_vm_accounted`, `supported_capabilities`, `unsupported_reasons`), `layer_diagnostics` (`darkmatter.execution_layer.v1`), `admission_policy: "fail_closed_no_downgrade"`, and `fallback_to_weaker: false`.
@@ -419,7 +420,7 @@ Inspection frames in `web/morphogenesis/workspace_substrate.js` belong to a repo
 
 ## Codebase Attestation
 
-- Repository signal fingerprint: `89ed53c0683db55952224bd87c1e7c61f4f92949d63ed683fbe800e16c7c1317`
+- Repository signal fingerprint: `2b13737e557c23169809ebe11f30a8a7597d97c77d6a6b77f3cb599cf11522e7`
 - Significant implementation surfaces: `.github/` (4 files), `README.md/` (1 files), `cmd/` (7 files), `desktop/` (1 files), `go.mod/` (1 files), `go.sum/` (1 files), `internal/` (319 files), `scripts/` (4 files), `tests/` (2 files), `web/` (94 files)
 - Refreshed from the current codebase by `decapod rpc --op specs.refresh`
 <!-- decapod:codebase-attestation:end -->
