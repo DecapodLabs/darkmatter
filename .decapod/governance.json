@@ -137,6 +137,11 @@
       "id": "cp-dm-guide-briefing-postmerge-0e0bf0a-specs",
       "summary": "Bind post-merge living spec reviews against origin/main 0e0bf0a",
       "input_digest": "sha256:23d94535fbcfcf623148b6ba0e5aa731706f6974eeb2f0cbb7efa1cf869e1c4c"
+    },
+    {
+      "id": "cp-dm-guide-briefing-v4",
+      "summary": "Normalize nested observation wall-clock fields in cache_event_qual_126_test cold-recompute equality check (15/15 pass)",
+      "input_digest": "sha256:c5b26282b5a0245b8b7e6e4687bd1e39e9be6034dfeae400901ad9d69723711a"
     }
   ],
   "intents": {
