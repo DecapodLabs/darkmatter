@@ -235,11 +235,23 @@ func TestWorkloadReconcilerLifecycleOrphanAndNoBlindRetry125(t *testing.T) {
 	}
 }
 
+func makeTestHoldFIFO(t *testing.T, name string) string {
+	t.Helper()
+	p := filepath.Join(t.TempDir(), name+".fifo")
+	if err := syscall.Mkfifo(p, 0o600); err != nil {
+		t.Fatalf("mkfifo %s: %v", p, err)
+	}
+	return p
+}
+
 func TestWorkloadIdentityLifecycleRetriesReplaceWorkerAndCrossRestartOrphan125(t *testing.T) {
 	repoDir := t.TempDir()
 	stateFile := filepath.Join(t.TempDir(), "workloads.json")
 	now := time.Date(2026, 12, 25, 16, 0, 0, 0, time.UTC)
 	boot := "boot-dm-125-a"
+	holdFIFO := makeTestHoldFIFO(t, "hold")
+	holdTwoProcsCmd := `read _child < "$1" & read _parent < "$1"`
+	holdOneProcCmd := `read _parent < "$1"`
 
 	mgr := terminal.NewManager(terminal.ManagerOptions{
 		Enabled:      true,
@@ -264,7 +276,7 @@ func TestWorkloadIdentityLifecycleRetriesReplaceWorkerAndCrossRestartOrphan125(t
 	liveSess, err := mgr.Create(terminal.CreateRequest{
 		RepoID:  "alpha",
 		Command: "/bin/sh",
-		Args:    []string{"-c", "sleep 30 & wait"},
+		Args:    []string{"-c", holdTwoProcsCmd, "_", holdFIFO},
 	})
 	if err != nil {
 		t.Fatalf("create live PTY: %v", err)
@@ -364,7 +376,7 @@ func TestWorkloadIdentityLifecycleRetriesReplaceWorkerAndCrossRestartOrphan125(t
 	if _, err := rec.Register(WorkloadSpec{WorkloadID: "wl-paused", RepoID: "alpha", Kind: "observation_sync", RulePaused: true, DesiredState: DesiredRunning}); !errors.Is(err, ErrWorkloadRulePaused) {
 		t.Fatalf("expected ErrWorkloadRulePaused, got %v", err)
 	}
-	expSess, err := mgr.Create(terminal.CreateRequest{RepoID: "alpha", Command: "/bin/sh", Args: []string{"-c", "sleep 30"}})
+	expSess, err := mgr.Create(terminal.CreateRequest{RepoID: "alpha", Command: "/bin/sh", Args: []string{"-c", holdOneProcCmd, "_", holdFIFO}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -387,11 +399,11 @@ func TestWorkloadIdentityLifecycleRetriesReplaceWorkerAndCrossRestartOrphan125(t
 	}
 
 	// 4. ReplaceWorker terminates old PTY and fences stale worker events
-	w1Sess, err := mgr.Create(terminal.CreateRequest{RepoID: "alpha", Command: "/bin/sh", Args: []string{"-c", "sleep 30"}})
+	w1Sess, err := mgr.Create(terminal.CreateRequest{RepoID: "alpha", Command: "/bin/sh", Args: []string{"-c", holdOneProcCmd, "_", holdFIFO}})
 	if err != nil {
 		t.Fatal(err)
 	}
-	w2Sess, err := mgr.Create(terminal.CreateRequest{RepoID: "alpha", Command: "/bin/sh", Args: []string{"-c", "sleep 30"}})
+	w2Sess, err := mgr.Create(terminal.CreateRequest{RepoID: "alpha", Command: "/bin/sh", Args: []string{"-c", holdOneProcCmd, "_", holdFIFO}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -432,7 +444,7 @@ func TestWorkloadIdentityLifecycleRetriesReplaceWorkerAndCrossRestartOrphan125(t
 	// 5. Cross-restart reconciliation: vanished PID -> interrupted; verified orphan PGID -> orphaned & reapable;
 	//    PID reuse mismatch -> interrupted & NEVER signals unrelated host process!
 	// Spawn real detached orphan child process group (simulating survivor after Darkmatter crash)
-	orphanCmd := exec.Command("/bin/sh", "-c", "sleep 30 & wait")
+	orphanCmd := exec.Command("/bin/sh", "-c", holdTwoProcsCmd, "_", holdFIFO)
 	orphanCmd.SysProcAttr = &syscall.SysProcAttr{Setsid: true}
 	if err := orphanCmd.Start(); err != nil {
 		t.Fatalf("start orphan child: %v", err)
@@ -447,7 +459,7 @@ func TestWorkloadIdentityLifecycleRetriesReplaceWorkerAndCrossRestartOrphan125(t
 	orphanPI := osProcessInspector{}.CaptureProcess(orphanPID, orphanPID, boot)
 
 	// Spawn an UNRELATED host process that MUST NEVER be touched by orphan reaping!
-	unrelatedCmd := exec.Command("/bin/sh", "-c", "sleep 30")
+	unrelatedCmd := exec.Command("/bin/sh", "-c", holdOneProcCmd, "_", holdFIFO)
 	unrelatedCmd.SysProcAttr = &syscall.SysProcAttr{Setsid: true}
 	if err := unrelatedCmd.Start(); err != nil {
 		t.Fatalf("start unrelated child: %v", err)

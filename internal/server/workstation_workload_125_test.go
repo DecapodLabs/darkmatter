@@ -21,6 +21,12 @@ func TestWorkstationWorkloadIdentityLifecycleAndCrossRestartReconciliation125(t 
 	statePath := filepath.Join(t.TempDir(), "workstation-workloads.json")
 	now := time.Date(2026, 12, 25, 17, 0, 0, 0, time.UTC)
 	boot := "boot-http-125"
+	holdFIFO := filepath.Join(t.TempDir(), "hold.fifo")
+	if err := syscall.Mkfifo(holdFIFO, 0o600); err != nil {
+		t.Fatalf("mkfifo: %v", err)
+	}
+	holdTwoProcsCmd := `read _child < "$1" & read _parent < "$1"`
+	holdOneProcCmd := `read _parent < "$1"`
 
 	mgr1 := terminal.NewManager(terminal.ManagerOptions{
 		Enabled:      true,
@@ -95,7 +101,7 @@ func TestWorkstationWorkloadIdentityLifecycleAndCrossRestartReconciliation125(t 
 	stCode, termCreated := doJSON(http.MethodPost, srv1.URL+"/api/v1/terminal/sessions", tok1, map[string]any{
 		"repo_id": "alpha",
 		"command": "/bin/sh",
-		"args":    []string{"-c", "sleep 30 & wait"},
+		"args":    []string{"-c", holdTwoProcsCmd, "_", holdFIFO},
 	})
 	if stCode != http.StatusCreated {
 		t.Fatalf("expected 201 creating terminal, got %d %+v", stCode, termCreated)
@@ -223,7 +229,7 @@ func TestWorkstationWorkloadIdentityLifecycleAndCrossRestartReconciliation125(t 
 	}
 
 	// 4. Cross-restart HTTP reconciliation: vanished PID -> interrupted; surviving detached child PGID -> orphaned -> scoped reap (0 orphans, unrelated host process untouched!)
-	orphanCmd := exec.Command("/bin/sh", "-c", "sleep 30 & wait")
+	orphanCmd := exec.Command("/bin/sh", "-c", holdTwoProcsCmd, "_", holdFIFO)
 	orphanCmd.SysProcAttr = &syscall.SysProcAttr{Setsid: true}
 	if err := orphanCmd.Start(); err != nil {
 		t.Fatalf("start orphan cmd: %v", err)
@@ -236,7 +242,7 @@ func TestWorkstationWorkloadIdentityLifecycleAndCrossRestartReconciliation125(t 
 	}()
 	orphanPID := orphanCmd.Process.Pid
 
-	unrelatedCmd := exec.Command("/bin/sh", "-c", "sleep 30")
+	unrelatedCmd := exec.Command("/bin/sh", "-c", holdOneProcCmd, "_", holdFIFO)
 	unrelatedCmd.SysProcAttr = &syscall.SysProcAttr{Setsid: true}
 	if err := unrelatedCmd.Start(); err != nil {
 		t.Fatalf("start unrelated cmd: %v", err)

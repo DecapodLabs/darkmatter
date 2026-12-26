@@ -86,6 +86,11 @@
       "id": "chk-125-workload-lifecycle",
       "summary": "Implement #125 stable workload identity, 9-state desired-vs-observed lifecycle, opt-in bounded retries, worker replacement fencing, authority expiry/revocation, measured resource accounting, cross-restart observation persistence, verified OS process-group orphan detection/reaping, loopback HTTP API, XSS-safe UI projection, tests, and living specs.",
       "input_digest": "sha256:1086619d1bd3590d07dec8bea850e60ae808d5c05c01a891659a1ee1056aef52"
+    },
+    {
+      "id": "chk-125-fifo-path-fix",
+      "summary": "Replace bare sleep with pure /bin/sh FIFO holds in #125 tests so go-test passes under Decapod restricted PATH.",
+      "input_digest": "sha256:378f633387d8763a7e13c726041197d5145989a68ad153ff22e1fa05132153ff"
     }
   ],
   "intents": {
@@ -129,33 +134,33 @@
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/ARCHITECTURE.md",
-          "reason": "Updated architecture spec with #125 stable workload identity, 9-state desired-vs-observed lifecycle, cross-restart observation persistence, verified osProcessInspector orphan detection, and loopback HTTP/UI wiring.",
-          "reviewed_code_fingerprint": "8360ea063d00f0036651e9abb62dd84718ead47c9c6392db9bef3a6e69a349b5",
-          "reviewed_diff_fingerprint": "2d38a6927ce4d53dbf448ee59cf29e7462cbf857a8165218cac5a815d595fcee",
+          "reason": "Re-verified architecture spec after updating #125 tests to use pure /bin/sh FIFO holds independent of PATH.",
+          "reviewed_code_fingerprint": "a3a30a624c0c1eb9a2ee38ece0755d4681bf2891fcff0196545b0e32932519b6",
+          "reviewed_diff_fingerprint": "0247f60003f843f0ff4590cabb13ae10146d4e8572ee36b58dbda60c93c744e2",
           "spec_material_hash": "47c12e8e360f178349afb15a0c405e727d3b59c88f220addb2075c23044687e9"
         },
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/INTERFACES.md",
-          "reason": "Updated interfaces spec with #125 /api/v1/workstation/workloads endpoints, Go WorkloadReconciler/ProcessInspector contracts, and terminal_surface.js workload lifecycle exports.",
-          "reviewed_code_fingerprint": "8360ea063d00f0036651e9abb62dd84718ead47c9c6392db9bef3a6e69a349b5",
-          "reviewed_diff_fingerprint": "2d38a6927ce4d53dbf448ee59cf29e7462cbf857a8165218cac5a815d595fcee",
+          "reason": "Re-verified interfaces spec after updating #125 tests to use pure /bin/sh FIFO holds independent of PATH.",
+          "reviewed_code_fingerprint": "a3a30a624c0c1eb9a2ee38ece0755d4681bf2891fcff0196545b0e32932519b6",
+          "reviewed_diff_fingerprint": "0247f60003f843f0ff4590cabb13ae10146d4e8572ee36b58dbda60c93c744e2",
           "spec_material_hash": "4af92dcd3abfc6a9b69b13f95aadc347f39f08cc79ed795b15e5b60f745acd66"
         },
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/OPERATIONS.md",
-          "reason": "Updated operations spec with #125 local workload inspection, crash/restart/reboot reconciliation, scoped orphan reaping, and opt-in bounded retry operations.",
-          "reviewed_code_fingerprint": "8360ea063d00f0036651e9abb62dd84718ead47c9c6392db9bef3a6e69a349b5",
-          "reviewed_diff_fingerprint": "2d38a6927ce4d53dbf448ee59cf29e7462cbf857a8165218cac5a815d595fcee",
+          "reason": "Re-verified operations spec after updating #125 tests to use pure /bin/sh FIFO holds independent of PATH.",
+          "reviewed_code_fingerprint": "a3a30a624c0c1eb9a2ee38ece0755d4681bf2891fcff0196545b0e32932519b6",
+          "reviewed_diff_fingerprint": "0247f60003f843f0ff4590cabb13ae10146d4e8572ee36b58dbda60c93c744e2",
           "spec_material_hash": "6e3f24c2489502eaa0bb17c4c2d3d78e79bc43b04544d63e654be8898f5d9255"
         },
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/SECURITY.md",
-          "reason": "Updated security spec with #125 non-authority/no-second-scheduler invariants, repo/task pinning, worker generation fencing, PID-reuse/unrelated-process protection, and XSS-safe rendering.",
-          "reviewed_code_fingerprint": "8360ea063d00f0036651e9abb62dd84718ead47c9c6392db9bef3a6e69a349b5",
-          "reviewed_diff_fingerprint": "2d38a6927ce4d53dbf448ee59cf29e7462cbf857a8165218cac5a815d595fcee",
+          "reason": "Re-verified security spec after updating #125 tests to use pure /bin/sh FIFO holds independent of PATH.",
+          "reviewed_code_fingerprint": "a3a30a624c0c1eb9a2ee38ece0755d4681bf2891fcff0196545b0e32932519b6",
+          "reviewed_diff_fingerprint": "0247f60003f843f0ff4590cabb13ae10146d4e8572ee36b58dbda60c93c744e2",
           "spec_material_hash": "a8c8d33e0253fbaa617f8d4d5fb368ce69df15e51fc70ebb16df915b1c97f882"
         }
       ],
@@ -167,7 +172,7 @@
       ],
       "unknowns": [],
       "unresolved_contradictions": [],
-      "updated_at": "1798244166Z"
+      "updated_at": "1798244684Z"
     },
     "trajectory": {
       "active_boundaries": [
