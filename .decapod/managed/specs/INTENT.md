@@ -1,5 +1,10 @@
 # Intent
 
+## Native Workspace Continuity & Post-Interruption Lifecycle Reconciliation (#120)
+
+- **Versioned local-only atomic workspace journal with privacy modes & explicit reset (`internal/workstation/journal.go`, `internal/server/workstation_handlers.go`, `web/morphogenesis/workstation_shell.js`):** Extends and hardens Darkmatter's existing local continuity journal (`darkmatter.workspace_journal.v2`, deterministically migrating legacy `darkmatter.workspace_journal.v1`) with stable identities (`workspace_id`, `principal_id`, `repo_id`, `canonical_repo_root`, `revision`, `boot_id`, `schema_version`), atomic `0600` `temp -> fsync -> rename + dirsync` checkpoints with SHA-256 integrity validation (`checksum_sha256`), safe privacy modes (`standard | private | incognito`, writing zero bytes to disk and scrubbing memory on close in `private`/`incognito`), `#21` temporary-view isolation (`temporary_view: true` denied fail-closed without polluting persistent journals), explicit reset (`POST /api/v1/workstation/journal/reset` + `DELETE /api/v1/workstation/journal`) that clears local workstation metadata without disturbing authoritative Git, Decapod, or Memoria stores, and default zero raw terminal transcript persistence (`persist_raw_transcripts: false`, `transcript_retention_policy: "none_default"`) plus centralized secret redaction and fail-closed `ZeroSecretGate` blocking on both serialization and restore.
+- **Auth-validated, canonical-identity restoration & honest 7-state post-interruption reconciliation:** Restores panes, selected canonical repository `(repo_id, canonical_repo_root)` (never merely directory basename so distinct repos sharing a name never cross-contaminate), revision, camera/search/filters, terminal tab metadata, governed workload observations, and permissible browser tabs (re-evaluated through `#121` `EvaluateExternalURL` so SSRF/private/loopback/scheme/auth-handoff URLs are dropped on save and restore). Validates authenticated principal/account, monotonic `session_epoch`, and registered canonical repo boundaries before restoring, scrubbing prior principal state on account switch (`POST /api/v1/workstation/session/switch-account`) and session revocation (`401 workstation_session_revoked`). Truthfully distinguishes `reattached_live_external`, `detached_live`, `process_exited`, `unknown`, `interrupted`, `killed_after_reboot`, and `recoverable_governed_task` across app relaunch, UI detach, sleep/wake clock jumps, WebSocket disconnect/reconnect, duplicate/out-of-order events, and OS reboots — never emitting synthetic `"running"`, never implicitly re-executing shell commands or destructive tasks, and never restoring secrets. Emits repeatable qualification artifacts (`docs/qualification/continuity-120.{md,json}`) while transparently recording live WindowServer macOS relaunch / `NSWorkspace.didWakeNotification` delivery as `UNVERIFIED_GUI_ONLY`.
+
 ## Multi-Surface Security Isolation Across Browser, Terminal, Local Transport & Governed Execution (#121, #130)
 
 - **Server-side & native-host boundary enforcement without UI-only security (`internal/loopback/request.go`, `internal/workstation/url_policy.go`, `internal/terminal/session.go`, `internal/server/workstation_handlers.go`, `internal/server/remote_view.go`, `internal/server/secret_redactor.go`, `internal/server/cross_harness_handlers.go`, `desktop/macos/DarkmatterApp.swift`, `web/morphogenesis/browser_surface.js`):** Hardens and independently qualifies every isolation boundary requested by `DecapodLabs/darkmatter#121` (including its `#130` cross-harness observation isolation controls):
@@ -255,7 +260,7 @@ Transitions `web/darkmatter-ui.test.mjs` to admit the unified `Enable Darkmatter
 
 ## Codebase Contract Snapshot
 
-- Tracked significant codebase files: 434 across `.github/` (4), `README.md/` (1), `cmd/` (7), `desktop/` (1), `go.mod/` (1), `go.sum/` (1), `internal/` (319), `scripts/` (4), `tests/` (2), `web/` (94)
+- Tracked significant codebase files: 436 across `.github/` (4), `README.md/` (1), `cmd/` (7), `desktop/` (1), `go.mod/` (1), `go.sum/` (1), `internal/` (321), `scripts/` (4), `tests/` (2), `web/` (94)
 - Core modules: 0 | Workflows: 4 | Integration targets: 0
 <!-- decapod:codebase-contract:end -->
 
@@ -263,8 +268,8 @@ Transitions `web/darkmatter-ui.test.mjs` to admit the unified `Enable Darkmatter
 
 ## Codebase Attestation
 
-- Repository signal fingerprint: `2b13737e557c23169809ebe11f30a8a7597d97c77d6a6b77f3cb599cf11522e7`
-- Significant implementation surfaces: `.github/` (4 files), `README.md/` (1 files), `cmd/` (7 files), `desktop/` (1 files), `go.mod/` (1 files), `go.sum/` (1 files), `internal/` (319 files), `scripts/` (4 files), `tests/` (2 files), `web/` (94 files)
+- Repository signal fingerprint: `9c944a95d6a7dbd000ccf7b29ab247fe3a5e780319d020807affbce062612304`
+- Significant implementation surfaces: `.github/` (4 files), `README.md/` (1 files), `cmd/` (7 files), `desktop/` (1 files), `go.mod/` (1 files), `go.sum/` (1 files), `internal/` (321 files), `scripts/` (4 files), `tests/` (2 files), `web/` (94 files)
 - Refreshed from the current codebase by `decapod rpc --op specs.refresh`
 <!-- decapod:codebase-attestation:end -->
 

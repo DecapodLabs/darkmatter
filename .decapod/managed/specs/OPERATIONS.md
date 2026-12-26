@@ -1,5 +1,10 @@
 # Operations
 
+## Workspace Continuity Checkpoints, Interruption Recovery & Explicit Reset (#120)
+
+- **Atomic local-only checkpoints & schema recovery (`internal/workstation/journal.go`):** Local native workspace checkpoints reside strictly outside Git/Decapod/Memoria directories (`<os.UserConfigDir()>/darkmatter/workstation-journal/<sha256-key>.json`, mode `0600`) written atomically (`temp -> fsync -> rename + dirsync`) with SHA-256 integrity digests (`darkmatter.workspace_journal.v2`). Truncated `.journal-*.tmp` crash debris never corrupts the last good checkpoint; tampered checksums (`checksum_mismatch_recovered_clean`), truncated JSON (`corrupted_recovered_clean`), and unknown future schemas (`schema_unsupported_reset`) recover cleanly with explicit diagnostics and zero panics, while legacy `darkmatter.workspace_journal.v1` checkpoints migrate cleanly on load.
+- **Post-interruption reconciliation & explicit reset (`internal/server/workstation_handlers.go`):** After app relaunch, UI detach, sleep/wake clock jumps, WebSocket disconnects, or OS reboots, call `GET /api/v1/workstation/journal` or `POST /api/v1/workstation/journal/reconcile` to reconcile terminals, governed workloads, and browser tabs truthfully against `DetectOSBootID`, live `terminal.Manager`, `WorkloadReconciler`, `#125` `osProcessInspector`, and `#121` `EvaluateExternalURL` without ever fabricating `"running"` or implicitly re-executing commands. Operators reset persisted workstation state via `POST /api/v1/workstation/journal/reset` (or `DELETE /api/v1/workstation/journal`), leaving `.git`, `.decapod`, and `.decapod/memoria` untouched.
+
 ## Automated Release Cuts, Scheduled Cascade Healing & Release-Only Validation
 
 - **Automated release lifecycle (`.github/workflows/release.yml`, `release-please-config.json`, `.release-please-manifest.json`):** Every merged `feat:`, `fix:` (including `fix(deps):` cascade upgrades), `perf:`, or breaking change on `main` runs `googleapis/release-please-action@v4` to maintain a single `chore(main): release X.Y.Z` PR updating `CHANGELOG.md`, `.release-please-manifest.json`, and `VERSION="${DARKMATTER_VERSION:-X.Y.Z}" # x-release-please-version` in `scripts/build-release.sh`. Merging the release PR creates a draft GitHub Release `vX.Y.Z`, builds and smoke-verifies the `darwin/arm64` tarball (`darkmatter_<ver>_darwin_arm64.tar.gz`), `SHA256SUMS`, and `release-manifest.json` on `macos-15` using exclusively the runtime pins in `scripts/build-release.sh` with SHA-256 verification of upstream `pincher`, `amnion`, and `decapod` downloads, uploads to `DecapodLabs/darkmatter` (`--clobber`), mirrors to `DecapodLabs/darkmatter-releases` when `DARKMATTER_RELEASES_TOKEN` or a scoped App token is configured (emitting a clear `skipped_unconfigured` notice otherwise without affecting the public release), and finally publishes the draft (`--draft=false`) so `.github/workflows/emit-release-cascade.yml` notifies `DecapodLabs/homebrew-tap` only once verified assets are live. Manual recovery builds can also be invoked via `workflow_dispatch` (`version` input) or `refs/tags/v*` tag pushes.
@@ -107,8 +112,8 @@ When a comparison looks stale, check the selected repository, commit and tree be
 
 ## Codebase Attestation
 
-- Repository signal fingerprint: `2b13737e557c23169809ebe11f30a8a7597d97c77d6a6b77f3cb599cf11522e7`
-- Significant implementation surfaces: `.github/` (4 files), `README.md/` (1 files), `cmd/` (7 files), `desktop/` (1 files), `go.mod/` (1 files), `go.sum/` (1 files), `internal/` (319 files), `scripts/` (4 files), `tests/` (2 files), `web/` (94 files)
+- Repository signal fingerprint: `9c944a95d6a7dbd000ccf7b29ab247fe3a5e780319d020807affbce062612304`
+- Significant implementation surfaces: `.github/` (4 files), `README.md/` (1 files), `cmd/` (7 files), `desktop/` (1 files), `go.mod/` (1 files), `go.sum/` (1 files), `internal/` (321 files), `scripts/` (4 files), `tests/` (2 files), `web/` (94 files)
 - Refreshed from the current codebase by `decapod rpc --op specs.refresh`
 <!-- decapod:codebase-attestation:end -->
 

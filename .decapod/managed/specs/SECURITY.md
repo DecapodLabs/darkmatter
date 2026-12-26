@@ -1,5 +1,11 @@
 # Security
 
+## Workspace Continuity Privacy, Zero-Secret, Principal & Canonical Repo Isolation (#120)
+
+- **Zero-write private/incognito & `#21` temporary isolation (`internal/workstation/journal.go`, `internal/server/workstation_handlers.go`, `web/morphogenesis/workstation_shell.js`):** `privacy_mode` values `"private"` and `"incognito"` refuse journal persistence (`403 private_mode_persistence_disabled`, `disk_bytes_written: 0`, zero files created), return clean empty `private_mode_ephemeral` views without reading prior standard checkpoints, and scrub in-memory caches/context on transition or close. `#21` `temporary_view: true` refuses both save and load (`403 temporary_denied`) without polluting persistent workspace journals.
+- **Default zero raw terminal transcript persistence & zero secret persistence/restoration:** Enforces `persist_raw_transcripts: false` (`transcript_retention_policy: "none_default"`), strips any raw PTY transcript/scrollback input fields, and fails closed (`403 transcript_retention_denied`) if a caller requests raw transcript persistence without an explicit store-configured audited bounded opt-in policy. Strips forbidden secret JSON keys (`access_token`, `password`, `cookie`, `api_key`, `credentials`, `private_key`, etc.), applies `RedactSecretText` and `ZeroSecretGate.ScanResponse` before disk serialization AND on restore (including custom canaries and legacy `v1` checkpoints), and re-evaluates every browser tab URL through `#121` `EvaluateExternalURL` (dropping SSRF/private/loopback/non-HTTPS/OAuth-handoff URLs and stripping query/fragment tokens).
+- **Auth, session-epoch, account-switch & canonical-repo boundaries:** Validates active workstation session token, `X-Darkmatter-Session-Epoch`, bound principal/account (`403 principal_mismatch` across user boundaries; `401 workstation_session_revoked` after revoke or account switch), and registered canonical `(repo_id, canonical_repo_root)` (length-prefixed `StorageKey()` + symlink canonicalization so two repositories sharing a directory basename such as `/a/app` and `/b/app` never cross-restore). Refuses journal storage directories inside `.git` or `.decapod/{data,memoria,managed}` and enforces SHA-256 integrity checks (`checksum_sha256`) on all `0600` checkpoints.
+
 ## Browser, Terminal, Local Transport & Governed Execution Isolation (#121, #130)
 
 - **Loopback transport, CSRF/Host/Origin/Referer & epoch-bound session revocation (`internal/loopback/request.go`, `internal/server/workstation_handlers.go`, `cmd/darkmatter/main.go`):**
@@ -139,8 +145,8 @@ Keep credentials, session files, local databases and private proofs outside Git.
 
 ## Codebase Attestation
 
-- Repository signal fingerprint: `2b13737e557c23169809ebe11f30a8a7597d97c77d6a6b77f3cb599cf11522e7`
-- Significant implementation surfaces: `.github/` (4 files), `README.md/` (1 files), `cmd/` (7 files), `desktop/` (1 files), `go.mod/` (1 files), `go.sum/` (1 files), `internal/` (319 files), `scripts/` (4 files), `tests/` (2 files), `web/` (94 files)
+- Repository signal fingerprint: `9c944a95d6a7dbd000ccf7b29ab247fe3a5e780319d020807affbce062612304`
+- Significant implementation surfaces: `.github/` (4 files), `README.md/` (1 files), `cmd/` (7 files), `desktop/` (1 files), `go.mod/` (1 files), `go.sum/` (1 files), `internal/` (321 files), `scripts/` (4 files), `tests/` (2 files), `web/` (94 files)
 - Refreshed from the current codebase by `decapod rpc --op specs.refresh`
 <!-- decapod:codebase-attestation:end -->
 

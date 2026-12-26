@@ -1,5 +1,21 @@
 # Interfaces
 
+## Native Workspace Continuity Journal & Lifecycle Reconciliation Contracts (#120)
+
+- **Workspace Journal Schema & Go Store Contract (`internal/workstation/journal.go`):**
+  - `JournalSchemaVersion = "darkmatter.workspace_journal.v2"` (with migration from `JournalSchemaVersionV1 = "darkmatter.workspace_journal.v1"`), stable fields `workspace_id`, `principal_id`, `repo_id`, `canonical_repo_root`, `revision`, `boot_id`, `session_epoch`, `checkpoint_seq`, `last_lifecycle_seq`, `seen_event_ids`, `privacy_mode` (`standard | private | incognito`), `persist_raw_transcripts` (`false` default), `transcript_retention_policy` (`none_default | opt_in_bounded`), `checksum_sha256`, `panes`, `terminals`, `workloads`, `browser_tabs`, `dropped_browser_tabs`, `rejected_secret_fields`, `clock_jump_detected`, `restored_after_boot`, `implicit_rerun_blocked: true`, and `diagnostics`.
+  - Canonical post-interruption lifecycle states: `reattached_live_external`, `detached_live`, `process_exited`, `unknown`, `interrupted`, `killed_after_reboot`, `recoverable_governed_task` (preserving `reconciled_state: "live_reattachable"` alongside `lifecycle_status: "detached_live"` for live in-process PTYs for `#128` compatibility).
+  - Store methods: `Save`, `LoadAndReconcile`, `LoadAndReconcileWithOptions(scope, ReconcileOptions)`, `ApplyLifecycleEvent(scope, JournalLifecycleEvent)`, `ResetScope`, `ClearAllCount`, `WithBootIDFunc`, `WithNowFunc`, `WithProcessInspector`, `WithURLPolicyOptions`, `WithSecretHooks`, `WithTranscriptRetentionPolicy`, and `WithWriteFailureHook`.
+- **Loopback HTTP Continuity & Account-Boundary Endpoints (`internal/server/workstation_handlers.go`):**
+  - `POST /api/v1/workstation/session`: optionally binds `{ user_id, account_id, principal_id, privacy_mode }` and advertises `continuity_journal_schema`, `persist_raw_transcripts: false`, `transcript_retention_policy: "none_default"`, and `privacy_modes`.
+  - `POST /api/v1/workstation/session/switch-account`: rotates session epoch, revokes old token/tickets/WS connections, scrubs prior principal caches/event bus, and binds the new principal (`previous_principal_scrubbed: true`).
+  - `POST /api/v1/workstation/session/privacy`: switches `standard | private | incognito` or closes a private session (`close_private_session: true`) while scrubbing in-memory buffers (`disk_bytes_written: 0`).
+  - `GET/PUT/POST/DELETE /api/v1/workstation/journal`, `POST /api/v1/workstation/journal/reset` (`authoritative_stores_untouched: true`), and `POST /api/v1/workstation/journal/reconcile` (`trigger`, `clock_jump_ms`, optional idempotent `event`): all require loopback auth, active `X-Darkmatter-Workstation-Token`, optional `X-Darkmatter-Session-Epoch`, matching bound principal/account (`403 principal_mismatch` / `401 workstation_session_revoked`), and registered canonical `(repo_id, canonical_repo_root)` (`403 repo_root_escape_denied`), wrapped in `ZeroSecretGate.ServeGated`.
+- **Frontend Continuity Exports (`web/morphogenesis/workstation_shell.js`):**
+  - Exports `WORKSTATION_JOURNAL_SCHEMA`, `WORKSTATION_PRIVACY_MODES`, `WORKSTATION_LIFECYCLE_STATES`, `WORKSTATION_TOKEN_HEADER`, `WORKSTATION_EPOCH_HEADER`, `sanitizeRestorableBrowserUrl`, `redactContinuityText`, `stripSecretBearingFields`, `reconcileJournalSnapshot`, `createWorkspaceContinuityClient`, and `renderWorkspaceContinuityControls` while keeping all 17 `SHARED_FRONTEND_ALLOWLIST` files untouched.
+- **Qualification Artifact Contract (`docs/qualification/continuity-120.{md,json}`, `internal/server/continuity_120_test.go`):**
+  - Emits `darkmatter.workspace_continuity_qualification.v1` regenerated via `DARKMATTER_WRITE_QUAL_120=1 GOMAXPROCS=2 CGO_ENABLED=0 go test -v -count=1 ./internal/server -run TestContinuityQualificationSuite120`.
+
 ## Security Isolation, Session Epoch, URL Policy & Custody Contracts (#121, #130)
 
 - **Workstation Session Epoch & Server-Side URL Policy HTTP Contracts (`internal/server/workstation_handlers.go`, `internal/workstation/url_policy.go`):**
@@ -412,7 +428,7 @@ Inspection frames in `web/morphogenesis/workspace_substrate.js` belong to a repo
 
 ## Codebase Contract Snapshot
 
-- CLI/RPC/protocol surfaces (73): `internal/server/activity_handlers.go`, `internal/server/activity_handlers_test.go`, `internal/server/adapter_evidence_handlers.go`, `internal/server/adapter_evidence_handlers_test.go`, `internal/server/cache_event_qual_126_test.go`, `internal/server/capsules_handler_test.go`, `internal/server/cloud_account_handlers.go`, `internal/server/cloud_account_handlers_test.go`, `internal/server/cloud_connect.go`, `internal/server/cloud_connect_test.go`, `internal/server/cockpit_handlers.go`, `internal/server/cockpit_handlers_test.go`, `internal/server/codebase_handlers.go`, `internal/server/codebase_handlers_test.go`, `internal/server/connectors_delivery_handlers.go`, `internal/server/connectors_delivery_handlers_test.go`, (+57 more)
+- CLI/RPC/protocol surfaces (74): `internal/server/activity_handlers.go`, `internal/server/activity_handlers_test.go`, `internal/server/adapter_evidence_handlers.go`, `internal/server/adapter_evidence_handlers_test.go`, `internal/server/cache_event_qual_126_test.go`, `internal/server/capsules_handler_test.go`, `internal/server/cloud_account_handlers.go`, `internal/server/cloud_account_handlers_test.go`, `internal/server/cloud_connect.go`, `internal/server/cloud_connect_test.go`, `internal/server/cockpit_handlers.go`, `internal/server/cockpit_handlers_test.go`, `internal/server/codebase_handlers.go`, `internal/server/codebase_handlers_test.go`, `internal/server/connectors_delivery_handlers.go`, `internal/server/connectors_delivery_handlers_test.go`, (+58 more)
 - Manifest authority path: `.decapod/managed/.manifest.json`
 <!-- decapod:codebase-contract:end -->
 
@@ -420,8 +436,8 @@ Inspection frames in `web/morphogenesis/workspace_substrate.js` belong to a repo
 
 ## Codebase Attestation
 
-- Repository signal fingerprint: `2b13737e557c23169809ebe11f30a8a7597d97c77d6a6b77f3cb599cf11522e7`
-- Significant implementation surfaces: `.github/` (4 files), `README.md/` (1 files), `cmd/` (7 files), `desktop/` (1 files), `go.mod/` (1 files), `go.sum/` (1 files), `internal/` (319 files), `scripts/` (4 files), `tests/` (2 files), `web/` (94 files)
+- Repository signal fingerprint: `9c944a95d6a7dbd000ccf7b29ab247fe3a5e780319d020807affbce062612304`
+- Significant implementation surfaces: `.github/` (4 files), `README.md/` (1 files), `cmd/` (7 files), `desktop/` (1 files), `go.mod/` (1 files), `go.sum/` (1 files), `internal/` (321 files), `scripts/` (4 files), `tests/` (2 files), `web/` (94 files)
 - Refreshed from the current codebase by `decapod rpc --op specs.refresh`
 <!-- decapod:codebase-attestation:end -->
 

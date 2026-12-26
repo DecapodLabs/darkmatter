@@ -1,5 +1,14 @@
 # Validation
 
+## Native Workspace Continuity & Post-Interruption Fault-Injection Qualification (#120)
+
+- **Workstation journal unit & OS process fault-injection suite (`internal/workstation/continuity_120_test.go`, `internal/workstation/workstation_test.go`):**
+  - Proves atomic `0600` checkpoint durability across injected mid-save crashes (`WithWriteFailureHook` leaving partial `.journal-*.tmp`), `.git`/`.decapod` storage-dir refusal, corrupted JSON / tampered SHA-256 / future `v99` safe recovery, deterministic `v1 -> v2` migration with secret/URL stripping, real detached PTY vs verified live external `/bin/sh` process group (`reattached_live_external`) vs vanished PID (`interrupted`) vs recycled PID mismatch (`interrupted`, unrelated host child untouched) vs exited (`process_exited`) vs unknown (`unknown`) vs governed task (`recoverable_governed_task`) vs OS reboot (`killed_after_reboot`, zero synthetic `"running"`), 4-hour sleep/wake clock-jump detection, same-basename distinct canonical repos (`/org-a/app` vs `/org-b/app`), duplicate/out-of-order/synthetic-`running` event rejection, `private`/`incognito` zero disk writes, default zero raw terminal transcripts + audited bounded opt-in redaction, and `#21` temporary-view isolation.
+- **End-to-end HTTP + real TCP WebSocket + `ZeroSecretGate` continuity qualification (`internal/server/continuity_120_test.go`, `docs/qualification/continuity-120.{md,json}`):**
+  - Exercises all 10 fault-injection scenarios (`scen_1`..`scen_10`) over air-gapped loopback HTTP and real TCP WebSockets (abrupt WS disconnect preserving live PTY -> `detached_live` -> fresh single-use ticket reconnect with scrollback replay + live output), account switch `alice -> bob` epoch rotation + memory scrub + `403 principal_mismatch` + session revoke `401`, custom `ZeroSecretGate` canary refusal, same-basename repo registration enforcement, and `POST /api/v1/workstation/journal/reset` leaving `.git/HEAD`, `.decapod/governance.json`, and `.decapod/memoria/note.md` byte-for-byte intact. Emits `darkmatter.workspace_continuity_qualification.v1` receipts while transparently marking live macOS WindowServer relaunch / `NSWorkspace.didWakeNotification` delivery as `UNVERIFIED_GUI_ONLY`.
+- **Web UI continuity & shared-frontend conformance proofs (`web/morphogenesis/workstation_shell.test.mjs`, `web/darkmatter-ui.test.mjs`, `web/morphogenesis/shared_release_conformance.test.mjs`):**
+  - Verifies privacy modes (`standard`/`private`/`incognito`, zero `PUT` writes, full memory scrub on close), same-basename `canonical_repo_root_mismatch` and `session_epoch_mismatch` rejection, secret/raw-transcript/SSRF-URL stripping, honest 7-state client reconciliation (`synthetic_running_emitted: false`), sleep/wake reconcile + stale event idempotency, explicit reset, account switch & `401` revocation scrubbing, `#21` temporary refusal, XSS-safe `renderWorkspaceContinuityControls` DOM rendering, and unchanged 17-file `SHARED_FRONTEND_ALLOWLIST` compliance (`467/467` Node tests passing).
+
 ## Security Isolation Adversarial Qualification & Live Built-Binary Proofs (#121, #130)
 
 - **Unit & server-side adversarial negative controls (`internal/loopback/request_test.go`, `internal/workstation/url_policy_test.go`, `internal/server/security_isolation_121_test.go`):**
@@ -133,7 +142,7 @@ Keep the approved plan, claims and spec reviews in the current governance record
 
 ## Codebase Attestation
 
-- Repository signal fingerprint: `2b13737e557c23169809ebe11f30a8a7597d97c77d6a6b77f3cb599cf11522e7`
-- Significant implementation surfaces: `.github/` (4 files), `README.md/` (1 files), `cmd/` (7 files), `desktop/` (1 files), `go.mod/` (1 files), `go.sum/` (1 files), `internal/` (319 files), `scripts/` (4 files), `tests/` (2 files), `web/` (94 files)
+- Repository signal fingerprint: `9c944a95d6a7dbd000ccf7b29ab247fe3a5e780319d020807affbce062612304`
+- Significant implementation surfaces: `.github/` (4 files), `README.md/` (1 files), `cmd/` (7 files), `desktop/` (1 files), `go.mod/` (1 files), `go.sum/` (1 files), `internal/` (321 files), `scripts/` (4 files), `tests/` (2 files), `web/` (94 files)
 - Refreshed from the current codebase by `decapod rpc --op specs.refresh`
 <!-- decapod:codebase-attestation:end -->

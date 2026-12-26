@@ -1,5 +1,17 @@
 # Architecture
 
+## Native Workspace Continuity Journal, Auth-Validated Restore & Lifecycle Reconciliation (#120)
+
+- **Versioned atomic checkpoint engine (`internal/workstation/journal.go`):**
+  - Upgrades `JournalStore` to `JournalSchemaVersion = "darkmatter.workspace_journal.v2"` with collision-proof length-prefixed `StorageKey()` hashing `(principal_id, local_user_id, account_id, canonical_repo_root)`, deterministic `DeriveWorkspaceID`, `computeJournalChecksum` SHA-256 verification, atomic `0600` `CreateTemp -> Chmod -> Write -> Sync -> Close -> Rename -> syncParentDir`, and refusal (`ErrJournalRepoDirStorageDenied`) to store journals inside `.git` or `.decapod/{data,memoria,managed}` directories.
+  - Supports deterministic `darkmatter.workspace_journal.v1` -> `v2` migration, safe zero-panic recovery on truncated JSON (`corrupted_recovered_clean`), tampered checksum (`checksum_mismatch_recovered_clean`), and unknown future schemas (`schema_unsupported_reset`), plus `PrivacyModeStandard | PrivacyModePrivate | PrivacyModeIncognito` (zero disk writes in `private`/`incognito`, ephemeral empty reads without leaking prior standard checkpoints).
+  - Enforces default zero raw terminal transcript persistence (`TranscriptRetentionNoneDefault`, `persist_raw_transcripts: false`, refusing `persist_raw_transcripts: true` via `ErrJournalTranscriptRetentionDenied` unless an explicit bounded audited `TranscriptRetentionConfig` is configured on `JournalStore`) and runs built-in + injected `RedactSecretText` and `ZeroSecretGate.ScanResponse` (`WithSecretHooks`) before disk serialization and on restore, stripping forbidden secret JSON keys (`access_token`, `password`, `cookie`, `api_key`, etc.) and re-evaluating every browser tab/pane URL through `#121` `EvaluateExternalURL`.
+  - Reuses `#125` `ProcessInspector` (`osProcessInspector`) + `DetectOSBootID` + `terminal.Manager` + `WorkloadReconciler` inside `LoadAndReconcileWithOptions` (`reconcileTerminalMeta`, `reconcilePersistedWorkloadMeta`) to classify every terminal tab and governed workload truthfully across `reattached_live_external`, `detached_live`, `process_exited`, `unknown`, `interrupted`, `killed_after_reboot`, and `recoverable_governed_task` (with sleep/wake clock-jump detection and `ApplyLifecycleEvent` monotonic sequence + seen-event-ID idempotency, never emitting synthetic `"running"` or implicitly re-executing commands).
+- **Authenticated loopback continuity handlers & principal isolation (`internal/server/workstation_handlers.go`):**
+  - Wires `JournalStore.WithSecretHooks(RedactSecretText, secretGate.ScanResponse)` in `newWorkstationRuntime`, tracks bound principal/account and active privacy mode under `sessionMu`, adds `POST /api/v1/workstation/session/switch-account` and `POST /api/v1/workstation/session/privacy` with immediate `scrubPrincipalMemory` (`hotCache.RevokePrincipal`, `eventBus.InvalidatePrincipal`), and enforces `validateJournalPrincipalAndEpoch` + `resolveAndValidateJournalRepo` (`filepath.EvalSymlinks` + registered `repo_id` parity) before serving `GET/PUT/POST/DELETE /api/v1/workstation/journal`, `POST /api/v1/workstation/journal/reset`, and `POST /api/v1/workstation/journal/reconcile` behind `ZeroSecretGate.ServeGated`.
+- **Conflict-free UI continuity controls (`web/morphogenesis/workstation_shell.js`):**
+  - Preserves all 17 `SHARED_FRONTEND_ALLOWLIST` files untouched and extends `workstation_shell.js` with `WORKSTATION_PRIVACY_MODES`, `WORKSTATION_LIFECYCLE_STATES`, `sanitizeRestorableBrowserUrl`, `redactContinuityText`, `stripSecretBearingFields`, `reconcileJournalSnapshot`, `setPrivacyMode`, `closePrivateSession`, canonical `(canonicalRepoId, canonicalRepoRoot)` + `sessionEpoch` checks in `createComposableWorkspaceController`, `createWorkspaceContinuityClient`, and XSS-safe `renderWorkspaceContinuityControls` (`createElement` + `textContent` only).
+
 ## Multi-Surface Security Isolation, Epoch Sessions & Custody Boundaries (#121, #130)
 
 - **Loopback transport & epoch-bound workstation session architecture (`internal/loopback/request.go`, `internal/server/workstation_handlers.go`, `internal/server/remote_view.go`, `internal/server/server.go`, `cmd/darkmatter/main.go`):**
@@ -364,8 +376,8 @@ A single `sharedAccessCoordinator` instance feeds the persistent Observer banner
 
 ## Codebase Attestation
 
-- Repository signal fingerprint: `2b13737e557c23169809ebe11f30a8a7597d97c77d6a6b77f3cb599cf11522e7`
-- Significant implementation surfaces: `.github/` (4 files), `README.md/` (1 files), `cmd/` (7 files), `desktop/` (1 files), `go.mod/` (1 files), `go.sum/` (1 files), `internal/` (319 files), `scripts/` (4 files), `tests/` (2 files), `web/` (94 files)
+- Repository signal fingerprint: `9c944a95d6a7dbd000ccf7b29ab247fe3a5e780319d020807affbce062612304`
+- Significant implementation surfaces: `.github/` (4 files), `README.md/` (1 files), `cmd/` (7 files), `desktop/` (1 files), `go.mod/` (1 files), `go.sum/` (1 files), `internal/` (321 files), `scripts/` (4 files), `tests/` (2 files), `web/` (94 files)
 - Refreshed from the current codebase by `decapod rpc --op specs.refresh`
 <!-- decapod:codebase-attestation:end -->
 

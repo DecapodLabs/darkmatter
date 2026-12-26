@@ -1,7 +1,7 @@
 {
   "schema_version": "1.0.0",
   "baseline": {
-    "accepted_commit": "969d0e45516fa8107bed08ae4a6a7949f31a4aca",
+    "accepted_commit": "0e0bf0a32e482b12ffc34ff7da866cf216711171",
     "unresolved": {
       "claim:cache-event-qualification-126": {
         "falsifier": "Fails if any test in internal/workstation/cache_event_qual_126_test.go, internal/server/cache_event_qual_126_test.go, go test -p=1 -count=1 ./..., node --test web/darkmatter-ui.test.mjs, or decapod validate fails, or if docs/qualification/cache-and-events-126.{md,json} diverges from measured receipts.",
@@ -90,72 +90,73 @@
     }
   },
   "change": {
-    "id": "change_01MAR4601ZSVH1BQ26XTZDXNGV",
-    "base_commit": "969d0e45516fa8107bed08ae4a6a7949f31a4aca",
+    "id": "change_01MAR5QPWFCYJ07ED564DPEHAX",
+    "base_commit": "0e0bf0a32e482b12ffc34ff7da866cf216711171",
     "target_base": "origin/main"
   },
   "claims": {
-    "default_shell_wires_return_to_work_briefing": {
-      "statement": "Default Morphogenesis shell exposes workspace.return_to_work_briefing and openReturnToWorkBriefing calling adapter.fetchReturnToWorkBriefing with pure textContent rendering and fail-closed revoked-principal withholding.",
-      "falsifier": "openReturnToWorkBriefing omits experiential_knowledge/governing_surface_proposals, leaks items when access_state=revoked, or violates SHARED_FRONTEND_ALLOWLIST checks.",
-      "status": "supported",
+    "claim:workspace-continuity-reconciliation-120": {
+      "statement": "Darkmatter implements a versioned local-only atomic 0600 SHA-256 workspace continuity journal (darkmatter.workspace_journal.v2 with deterministic v1 migration), standard/private/incognito privacy modes (zero disk writes and memory scrub in private/incognito), #21 temporary-view isolation, explicit reset without disturbing Git/Decapod/Memoria, default zero raw terminal transcript persistence (none_default), RedactSecretText + ZeroSecretGate zero-secret enforcement on save and restore, canonical (repo_id, canonical_repo_root) + authenticated principal/epoch validation, honest 7-state post-interruption reconciliation (reattached_live_external, detached_live, process_exited, unknown, interrupted, killed_after_reboot, recoverable_governed_task) with zero synthetic running and zero implicit command re-execution, repeatable docs/qualification/continuity-120.{md,json} artifacts, and unchanged 17-file SHARED_FRONTEND_ALLOWLIST compliance.",
+      "falsifier": "Fails if any Go test in internal/workstation/continuity_120_test.go, internal/server/continuity_120_test.go, go test -p=1 -count=1 ./..., node --test web/morphogenesis/workstation_shell.test.mjs, web/morphogenesis/shared_release_conformance.test.mjs, web/darkmatter-ui.test.mjs, or decapod validate fails.",
+      "status": "open",
       "proof_refs": [
-        "web/morphogenesis/workspace_webgl_fallback.test.mjs"
-      ]
-    },
-    "view_guide_info_button_no_hover_tooltip_collision": {
-      "statement": "Hovering #btn-view-guide opens the View Guide popover cleanly without rendering a floating View guide (I) data-tip pill, and top-right buttons suppress [data-tip] while open.",
-      "falsifier": "#btn-view-guide carries a data-tip attribute or top-right CSS renders [data-tip]::after on buttons with .is-open or aria-expanded=true.",
-      "status": "supported",
-      "proof_refs": [
-        "web/morphogenesis/workspace_webgl_fallback.test.mjs"
+        "docs/qualification/continuity-120.json",
+        "docs/qualification/continuity-120.md",
+        "internal/server/continuity_120_test.go",
+        "internal/server/workstation_handlers.go",
+        "internal/workstation/continuity_120_test.go",
+        "internal/workstation/journal.go",
+        "web/darkmatter-ui.test.mjs",
+        "web/morphogenesis/workstation_shell.js",
+        "web/morphogenesis/workstation_shell.test.mjs"
       ]
     }
   },
   "checkpoints": [
     {
-      "id": "cp-dm-guide-briefing-v1",
-      "summary": "Remove View guide (I) hover tooltip collision on #btn-view-guide and wire Return-to-Work Briefing drawer in default Morphogenesis shell (#139)",
-      "input_digest": "sha256:9202ddd75693ddc16e74f5c438f4498c702b26a7899338fffedef9b72af3bbbc"
+      "id": "chk:continuity-120",
+      "summary": "Implement DecapodLabs/darkmatter#120 versioned v2 atomic workspace continuity journal, privacy modes, default zero raw transcripts, zero-secret serialization/restore, auth/canonical-repo validation, honest 7-state post-interruption reconciliation, 10-scenario Go+UI fault-injection qualification suite, repeatable docs/qualification/continuity-120.{md,json}, and living spec updates.",
+      "input_digest": "sha256:41b3c22b229323458f42938b78e29cef829ea761d2a1b8f6fb55483ecdaabe12",
+      "proof_refs": [
+        "docs/qualification/continuity-120.json",
+        "docs/qualification/continuity-120.md",
+        "internal/server/continuity_120_test.go",
+        "internal/workstation/continuity_120_test.go",
+        "web/darkmatter-ui.test.mjs",
+        "web/morphogenesis/workstation_shell.test.mjs"
+      ]
     },
     {
-      "id": "cp-dm-guide-briefing-merge-ed555af",
-      "summary": "Reconcile origin/main ed555af (PR #166) with #139 View guide (I) hover fix and Morphogenesis Return-to-Work Briefing wiring",
-      "input_digest": "sha256:bcbd375c70fe119a48f4e1d7e60dd9e1cb33ea5165bb3592e328e6e6b6aede4c"
+      "id": "chk:continuity-120-v2",
+      "summary": "Refresh specs and governance checkpoint after stabilizing nested timestamp normalization in cache_event_qual_126_test.go for #120.",
+      "input_digest": "sha256:74da0d7ab22f3631d4951b004093b9e1b51351325d28ccebd3687faaa18387c6",
+      "proof_refs": [
+        "docs/qualification/continuity-120.json",
+        "internal/server/cache_event_qual_126_test.go"
+      ]
     },
     {
-      "id": "cp-dm-guide-briefing-postmerge-spec-reviews",
-      "summary": "Bind post-merge canonical living spec reviews against origin/main ed555af",
-      "input_digest": "sha256:298bcea6f51979a8e30d20fe2f01c7a843a2bffac83cc6ef7f5b1cca41c63ce7"
+      "id": "chk:continuity-120-v3",
+      "summary": "Stabilize nested scene timestamp normalization in cache_event_qual_126_test.go alongside refreshed specs and governance for #120.",
+      "input_digest": "sha256:4c7fe4d81f7a89554bb5ac482bdc0d5329275ecfa7cd3c19e5724298390cfe7a",
+      "proof_refs": [
+        "docs/qualification/continuity-120.json",
+        "internal/server/cache_event_qual_126_test.go"
+      ]
     },
     {
-      "id": "cp-dm-guide-briefing-merge-0e0bf0a",
-      "summary": "Reconcile origin/main 0e0bf0a (#121) into PR #168",
-      "input_digest": "sha256:c9952edb2d27b3cc14dc1d545bea84d62266aab902e8ac8f6ae81c8b33c2b3e0"
+      "id": "chk:continuity-120-merge-b7a265e",
+      "summary": "Reconcile origin/main b7a265e (PR #168) into continuity #120 branch",
+      "input_digest": "sha256:9d6c039cf4a22036ee84c714ed46e1043a6b0b53e1c2e3ea44d894f28baa6f17"
     },
     {
-      "id": "cp-dm-guide-briefing-postmerge-0e0bf0a-specs",
-      "summary": "Bind post-merge living spec reviews against origin/main 0e0bf0a",
-      "input_digest": "sha256:23d94535fbcfcf623148b6ba0e5aa731706f6974eeb2f0cbb7efa1cf869e1c4c"
-    },
-    {
-      "id": "cp-dm-guide-briefing-v4",
-      "summary": "Normalize nested observation wall-clock fields in cache_event_qual_126_test cold-recompute equality check (15/15 pass)",
-      "input_digest": "sha256:c5b26282b5a0245b8b7e6e4687bd1e39e9be6034dfeae400901ad9d69723711a"
-    },
-    {
-      "id": "cp-dm-guide-briefing-v5",
-      "summary": "Bind living spec reviews after cache_event_qual_126_test observation-clock normalization",
-      "input_digest": "sha256:296701ccf2b58b85c2eecbdb5757d46d22ba3fd9e01ee5ee2b0f5f8278ff2e74"
-    },
-    {
-      "id": "cp-dm-guide-briefing-v6",
-      "summary": "Commit refreshed spec code fingerprints after cache_event_qual_126_test fix",
-      "input_digest": "sha256:0944fab0de5cd0348210f6013aae2bd4e78515edc4c0324ec968d50534f184a7"
+      "id": "chk:continuity-120-postmerge-b7a265e",
+      "summary": "Bind post-merge canonical living spec reviews against origin/main b7a265e for #120",
+      "input_digest": "sha256:b684f912c166673199f0d2e43560488f578c463494947d91fe2b988d0f9aaf87"
     }
   ],
   "intents": {
-    "intent:change_01MAR4601ZSVH1BQ26XTZDXNGV": {
+    "intent:change_01MAR5QPWFCYJ07ED564DPEHAX": {
       "acceptance_criteria": [],
       "assumptions": [],
       "boundaries": [
@@ -165,14 +166,14 @@
         "root"
       ],
       "created_sequence": 1,
-      "id": "intent:change_01MAR4601ZSVH1BQ26XTZDXNGV",
+      "id": "intent:change_01MAR5QPWFCYJ07ED564DPEHAX",
       "instruction_origin": {
         "source_ref": "caller:unverified"
       },
       "out_of_scope": [],
       "proof_requirements": [],
-      "raw_intent": "Remove View guide (I) hover tooltip on info icon, guard open popover tooltips, and wire Return-to-Work Briefing into Morphogenesis shell (#139)",
-      "refined_intent": "Remove View guide (I) hover tooltip on info icon, guard open popover tooltips, and wire Return-to-Work Briefing into Morphogenesis shell (#139)",
+      "raw_intent": "Restore native workspaces and reconcile terminal/agent/browser lifecycle after interruption (#120)\n\nImplement versioned local-only atomic workspace journal with privacy modes, default zero raw transcript persistence, zero secret persistence/restoration, auth/canonical-repo validated restore, honest post-interruption lifecycle reconciliation (zero synthetic running), fault-injection qualification suite, and qualification artifacts for DecapodLabs/darkmatter#120.",
+      "refined_intent": "Restore native workspaces and reconcile terminal/agent/browser lifecycle after interruption (#120)\n\nImplement versioned local-only atomic workspace journal with privacy modes, default zero raw transcript persistence, zero secret persistence/restoration, auth/canonical-repo validated restore, honest post-interruption lifecycle reconciliation (zero synthetic running), fault-injection qualification suite, and qualification artifacts for DecapodLabs/darkmatter#120.",
       "status": "refined",
       "updated_sequence": 3
     }
@@ -185,74 +186,72 @@
       },
       "deferred_questions": [],
       "human_questions": [],
-      "intent": "Eliminate the odd floating View guide (I) hover tooltip pill colliding over the opened View Guide popover on #btn-view-guide, guard open-popover [data-tip] pills in CSS, and wire adapter.fetchReturnToWorkBriefing into the default Morphogenesis shell via command palette and read-only drawer.",
+      "intent": "Restore native workspaces and reconcile terminal/agent/browser lifecycle after interruption (#120)\n\nImplement versioned local-only atomic workspace journal with privacy modes, default zero raw transcript persistence, zero secret persistence/restoration, auth/canonical-repo validated restore, honest post-interruption lifecycle reconciliation (zero synthetic running), fault-injection qualification suite, and qualification artifacts for DecapodLabs/darkmatter#120.",
       "phases": [],
       "proof_hooks": [
-        "web/morphogenesis/workspace_webgl_fallback.test.mjs",
-        "web/morphogenesis/shared_release_conformance.test.mjs",
-        "web/darkmatter-ui.test.mjs"
+        "decapod validate"
       ],
       "schema_version": "1.1.0",
       "spec_reviews": [
         {
-          "disposition": "unchanged_with_reason",
+          "disposition": "updated",
           "path": ".decapod/managed/specs/ARCHITECTURE.md",
-          "reason": "Test-only observation-clock normalization in cache_event_qual_126_test does not alter architecture.",
-          "reviewed_code_fingerprint": "2b13737e557c23169809ebe11f30a8a7597d97c77d6a6b77f3cb599cf11522e7",
-          "reviewed_diff_fingerprint": "f4750cfab84908ea6a197a317b1ada803c50e1986d777fd6900f5091418a8a9d",
-          "spec_material_hash": "bfbf7bf40921ba60c7de9703e49b987f611be87c7905864d76ffb8bab6d02914"
+          "reason": "Bind post-merge ARCHITECTURE.md review against origin/main b7a265e for #120 workspace continuity v2, privacy modes, auth/repo validation, and honest reconciliation.",
+          "reviewed_code_fingerprint": "9c944a95d6a7dbd000ccf7b29ab247fe3a5e780319d020807affbce062612304",
+          "reviewed_diff_fingerprint": "12469af2a25650fac9410556326635ee6378a13febf822a2d7e770e0b57ccbbc",
+          "spec_material_hash": "a9687c3dd3898a6a401447212ff1b7fba3d8577f45bcd6abe652f4bf969208e5"
         },
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/INTERFACES.md",
-          "reason": "Re-bind INTERFACES.md review after cache_event_qual_126_test observation-clock normalization fix.",
-          "reviewed_code_fingerprint": "2b13737e557c23169809ebe11f30a8a7597d97c77d6a6b77f3cb599cf11522e7",
-          "reviewed_diff_fingerprint": "f4750cfab84908ea6a197a317b1ada803c50e1986d777fd6900f5091418a8a9d",
-          "spec_material_hash": "df418e3cf4340c767b1c8ade751e9dc55835c9fdcb29634fc07843ee3ee10d90"
+          "reason": "Bind post-merge INTERFACES.md review against origin/main b7a265e preserving #168 briefing wiring and #120 journal/privacy/reset/reconcile/switch-account contracts.",
+          "reviewed_code_fingerprint": "9c944a95d6a7dbd000ccf7b29ab247fe3a5e780319d020807affbce062612304",
+          "reviewed_diff_fingerprint": "12469af2a25650fac9410556326635ee6378a13febf822a2d7e770e0b57ccbbc",
+          "spec_material_hash": "4ad6234549fa299f8a98a8f35ab9475f2499247a9bcdec80235b54147b0bc053"
         },
         {
-          "disposition": "unchanged_with_reason",
+          "disposition": "updated",
           "path": ".decapod/managed/specs/OPERATIONS.md",
-          "reason": "Test-only observation-clock normalization does not alter operations.",
-          "reviewed_code_fingerprint": "2b13737e557c23169809ebe11f30a8a7597d97c77d6a6b77f3cb599cf11522e7",
-          "reviewed_diff_fingerprint": "f4750cfab84908ea6a197a317b1ada803c50e1986d777fd6900f5091418a8a9d",
-          "spec_material_hash": "b1333a5bba47dced07affbc4f6faff46f672978e71b8dc09308685fe553823ee"
+          "reason": "Bind post-merge OPERATIONS.md review against origin/main b7a265e for #120 atomic checkpoint recovery, post-interruption/reboot lifecycle reconciliation, and reset operations.",
+          "reviewed_code_fingerprint": "9c944a95d6a7dbd000ccf7b29ab247fe3a5e780319d020807affbce062612304",
+          "reviewed_diff_fingerprint": "12469af2a25650fac9410556326635ee6378a13febf822a2d7e770e0b57ccbbc",
+          "spec_material_hash": "2dcbb744e1c820cfb2ff73b852f240c057f44d25b139b897be0af93da285f2bf"
         },
         {
-          "disposition": "unchanged_with_reason",
+          "disposition": "updated",
           "path": ".decapod/managed/specs/SECURITY.md",
-          "reason": "Test-only observation-clock normalization does not alter security boundaries.",
-          "reviewed_code_fingerprint": "2b13737e557c23169809ebe11f30a8a7597d97c77d6a6b77f3cb599cf11522e7",
-          "reviewed_diff_fingerprint": "f4750cfab84908ea6a197a317b1ada803c50e1986d777fd6900f5091418a8a9d",
-          "spec_material_hash": "bff3471f6d7822af6db75cc92bd6ee8a79d3ee8112761b6404289af6cb6716d4"
+          "reason": "Bind post-merge SECURITY.md review against origin/main b7a265e for #120 zero-secret journal gating, default-off raw terminal transcript persistence, privacy modes, URL re-validation, and cross-principal/cross-repo isolation.",
+          "reviewed_code_fingerprint": "9c944a95d6a7dbd000ccf7b29ab247fe3a5e780319d020807affbce062612304",
+          "reviewed_diff_fingerprint": "12469af2a25650fac9410556326635ee6378a13febf822a2d7e770e0b57ccbbc",
+          "spec_material_hash": "bbedafee24cf65b074a16944a8232187badcea4ba5d876d1357c3ddaa0e3f637"
         }
       ],
       "state": "APPROVED",
       "stop_conditions": [],
-      "title": "Remove colliding View guide (I) hover tooltip on info icon and wire Return-to-Work Briefing into default Morphogenesis shell (#139)",
+      "title": "Restore native workspaces and reconcile terminal/agent/browser lifecycle after interruption (#120)",
       "todo_ids": [
-        "fend_01mar44xshmf4mfx"
+        "cicd_01mar5nnefq3nhff"
       ],
       "unknowns": [],
       "unresolved_contradictions": [],
-      "updated_at": "1798256719Z"
+      "updated_at": "1798257478Z"
     },
     "trajectory": {
       "active_boundaries": [
         "Current claimed task and isolated work branch"
       ],
-      "artifact_hash": "sha256:4d0d8b5ba7271b8752cda2a2a4ff6623cfca3989439d1d04d015f922efb2624a",
+      "artifact_hash": "sha256:5883d361f196dec9673621a725d15a1472023c453451b2e605efad661414ad87",
       "checks": [
         {
-          "name": "node_test_darkmatter_ui",
+          "name": "server-continuity-120",
           "status": "passed"
         },
         {
-          "name": "node_test_shared_release_conformance",
+          "name": "ui-continuity-120",
           "status": "passed"
         },
         {
-          "name": "node_test_workspace_webgl_fallback",
+          "name": "workstation-continuity-120",
           "status": "passed"
         }
       ],
@@ -261,20 +260,20 @@
         "events": [
           {
             "event_id": "event:2",
-            "intent_id": "intent:change_01MAR4601ZSVH1BQ26XTZDXNGV",
+            "intent_id": "intent:change_01MAR5QPWFCYJ07ED564DPEHAX",
             "kind": "created",
             "sequence": 2
           },
           {
             "event_id": "event:3",
-            "intent_id": "intent:change_01MAR4601ZSVH1BQ26XTZDXNGV",
+            "intent_id": "intent:change_01MAR5QPWFCYJ07ED564DPEHAX",
             "kind": "refined",
             "sequence": 3
           },
           {
-            "detail": "trajectory:branch_01MAR4606RFFGFV39X0GMQR4YA",
+            "detail": "trajectory:branch_01MAR5QQ181T40WG08KP1MJ01C",
             "event_id": "event:4",
-            "intent_id": "intent:change_01MAR4601ZSVH1BQ26XTZDXNGV",
+            "intent_id": "intent:change_01MAR5QPWFCYJ07ED564DPEHAX",
             "kind": "trajectory_step_recorded",
             "sequence": 4
           }
@@ -283,26 +282,36 @@
         "next_sequence": 4,
         "schema_version": "1.1.0",
         "trajectories": {
-          "branch_01MAR4606RFFGFV39X0GMQR4YA": {
+          "branch_01MAR5QQ181T40WG08KP1MJ01C": {
             "evidence_only": true,
-            "id": "branch_01MAR4606RFFGFV39X0GMQR4YA",
-            "intent_id": "intent:change_01MAR4601ZSVH1BQ26XTZDXNGV",
+            "id": "branch_01MAR5QQ181T40WG08KP1MJ01C",
+            "intent_id": "intent:change_01MAR5QPWFCYJ07ED564DPEHAX",
             "steps": [
               {
                 "action": "trajectory.record",
                 "custody_event_id": "event:4",
                 "observations": [
-                  "web/morphogenesis/workspace_shell.js",
-                  "web/morphogenesis/workspace.css",
-                  "web/morphogenesis/workspace_shell.js",
-                  "web/morphogenesis/workspace.css",
-                  "web/morphogenesis/workspace_webgl_fallback.test.mjs",
-                  ".decapod/managed/specs/INTERFACES.md"
+                  "internal/workstation/journal.go",
+                  "internal/workstation/workload.go",
+                  "internal/workstation/url_policy.go",
+                  "internal/server/workstation_handlers.go",
+                  "internal/server/secret_redactor.go",
+                  "internal/server/zero_secret_gate.go",
+                  "web/morphogenesis/workstation_shell.js",
+                  "internal/workstation/journal.go",
+                  "internal/workstation/continuity_120_test.go",
+                  "internal/server/workstation_handlers.go",
+                  "internal/server/continuity_120_test.go",
+                  "web/morphogenesis/workstation_shell.js",
+                  "web/morphogenesis/workstation_shell.test.mjs",
+                  "web/darkmatter-ui.test.mjs",
+                  "docs/qualification/continuity-120.json",
+                  "docs/qualification/continuity-120.md"
                 ],
                 "proof_refs": [
-                  "node_test_workspace_webgl_fallback",
-                  "node_test_shared_release_conformance",
-                  "node_test_darkmatter_ui"
+                  "workstation-continuity-120",
+                  "server-continuity-120",
+                  "ui-continuity-120"
                 ],
                 "scope": [
                   "root"
@@ -318,15 +327,25 @@
       "destination": "pull request",
       "evidence": [],
       "inspected_files": [
-        "web/morphogenesis/workspace.css",
-        "web/morphogenesis/workspace_shell.js"
+        "internal/server/secret_redactor.go",
+        "internal/server/workstation_handlers.go",
+        "internal/server/zero_secret_gate.go",
+        "internal/workstation/journal.go",
+        "internal/workstation/url_policy.go",
+        "internal/workstation/workload.go",
+        "web/morphogenesis/workstation_shell.js"
       ],
-      "intent_id": "intent:change_01MAR4601ZSVH1BQ26XTZDXNGV",
+      "intent_id": "intent:change_01MAR5QPWFCYJ07ED564DPEHAX",
       "modified_files": [
-        ".decapod/managed/specs/INTERFACES.md",
-        "web/morphogenesis/workspace.css",
-        "web/morphogenesis/workspace_shell.js",
-        "web/morphogenesis/workspace_webgl_fallback.test.mjs"
+        "docs/qualification/continuity-120.json",
+        "docs/qualification/continuity-120.md",
+        "internal/server/continuity_120_test.go",
+        "internal/server/workstation_handlers.go",
+        "internal/workstation/continuity_120_test.go",
+        "internal/workstation/journal.go",
+        "web/darkmatter-ui.test.mjs",
+        "web/morphogenesis/workstation_shell.js",
+        "web/morphogenesis/workstation_shell.test.mjs"
       ],
       "next_transitions": [
         "Refine plan and declare falsifiable checks"
@@ -334,10 +353,10 @@
       "repo_scope": [
         "root"
       ],
-      "run_id": "branch_01MAR4606RFFGFV39X0GMQR4YA",
+      "run_id": "branch_01MAR5QQ181T40WG08KP1MJ01C",
       "schema_version": "1.1.0",
       "shortcut_risk_signals": [],
-      "task_id": "fend_01mar44xshmf4mfx",
+      "task_id": "cicd_01mar5nnefq3nhff",
       "tool_calls": [],
       "unresolved_assumptions": []
     }
