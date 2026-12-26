@@ -1439,3 +1439,33 @@ func TestCLIStartupDistinguishesMissingInaccessibleEmptyAndPartialDiscovery(t *t
 		}
 	})
 }
+
+func TestBuildMetadataResolutionAndVersionOutput(t *testing.T) {
+	prevCommit, prevTime := BuildCommit, BuildTime
+	defer func() {
+		BuildCommit = prevCommit
+		BuildTime = prevTime
+	}()
+
+	BuildCommit = ""
+	BuildTime = ""
+	commit, _ := resolveBuildMetadata()
+	if strings.TrimSpace(commit) == "" {
+		t.Fatalf("resolveBuildMetadata must never return an empty commit")
+	}
+
+	BuildCommit = "deadbeef"
+	BuildTime = "2026-12-26T04:00:00Z"
+	gotCommit, gotTime := resolveBuildMetadata()
+	if gotCommit != "deadbeef" || gotTime != "2026-12-26T04:00:00Z" {
+		t.Fatalf("resolveBuildMetadata override = (%q, %q), want (deadbeef, 2026-12-26T04:00:00Z)", gotCommit, gotTime)
+	}
+
+	var out, errOut bytes.Buffer
+	if code := runWithWriters([]string{"--version"}, &out, &errOut); code != 0 {
+		t.Fatalf("--version exit=%d stderr=%s", code, errOut.String())
+	}
+	if !strings.Contains(out.String(), "darkmatter "+Version) || !strings.Contains(out.String(), "build deadbeef") {
+		t.Fatalf("expected --version to expose version and build commit, got %q", out.String())
+	}
+}

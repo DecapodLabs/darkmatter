@@ -1,5 +1,21 @@
 # Interfaces
 
+## Celestial Atelier UI Tokens, Amnion Companion DOM & Mobile/CLI Contracts
+
+- **Shared-Frontend Visual & Contrast Contracts (`web/morphogenesis/workspace.css`, `web/morphogenesis/superstructure.css`, `web/darkmatter-ui.css`, `web/standalone.css`, `web/darkmatter-ui.test.mjs`):**
+  - Preserves all 17 allowlisted shared-frontend files passing `auditSharedFrontendFile()` (`tools/export-shared-frontend.mjs`, `web/morphogenesis/shared_release_conformance.test.mjs`) with zero `localStorage`, zero `U+2014` em-dashes, zero external URLs, and zero unsafe DOM sinks.
+  - Exposes dual-theme token contract: Dark (`--bg: #06070a`, `--surface-1: #0a0c12`, `--surface: rgba(14, 16, 22, 0.84)`, `--text: #f4f1ea`, `--brand-blue: #6ec1e8`, `--vermilion: #e04a2b`, `--vermilion-bright: #eb5b3a`, `--cta-bg: #f4f1ea`, `--cta-ink: #090b10`) and Light (`--bg: #f8f6f0`, `--surface: rgba(253, 252, 249, 0.90)`, `--text: #12151c`, `--brand-blue: #156485`, `--emerald: #146c43`, `--cta-bg: #12151c`, `--cta-ink: #fdfcf9`), with programmatic WCAG AA (`>= 4.5:1`) verification across all dark and light foreground/background pairs in `web/darkmatter-ui.test.mjs`.
+- **Amnion Companion & Bottom Dock DOM Hooks (`web/morphogenesis/workspace_shell.js`, `web/morphogenesis/workspace.css`, `web/morphogenesis/workspace_craftsman_ux.test.mjs`):**
+  - Preserves all existing DOM IDs (`#btn-amnion`, `#btn-amnion-mic`, `#amnion-mic-label`, `#dm-amnion-thread-pill`, `#dm-amnion-route-btn`, `#dm-amnion-route-panel`, `#dm-route-harness-select`, `#dm-route-model-select`, `#dm-route-apply-btn`, `#dm-route-reset-btn`, `#dm-amnion-expand-btn`, `#dm-amnion-minimize-btn`, `#dm-amnion-inline-mic`, `#local-team-sharing-banner`, `#popover-host-menu`, `#view-guide-dock`), `aria-label` contracts, host-parity hooks (`#155`), and keyboard shortcuts (`C`, `V`, `Cmd+C`, `Cmd+V`, `Escape`, `1-5`, `?`).
+  - Adds `.amnion-head-orb`, `.amnion-head-controls`, `.amnion-head-icon-btn`, `.amnion-close-btn`, `.amnion-run-btn`, `.dm-route-apply-btn`, `.dm-route-reset-btn`, `.dm-amnion-route-actions`, `.dm-amnion-route-chain-label`, `.dm-amnion-route-chain-path`, `.dm-amnion-mic-text`, and `.amnion-mic-icon` (enabling `44x44` mobile Speak trigger beside `Ask Amnion` with zero sub-44px targets and zero camera-dock collisions across `390x844` and `768x1024`).
+- **CLI & Health Build Metadata Contract (`cmd/darkmatter/main.go`, `internal/server/server.go`, `cmd/darkmatter/main_test.go`, `internal/server/server_test.go`):**
+  - Exposes `var BuildCommit` and `var BuildTime` in `cmd/darkmatter/main.go` (overridable via `-ldflags`, defaulting via `runtime/debug.ReadBuildInfo()` `vcs.revision` / `vcs.time` or `"dev"`), passes them through `server.Options{ BuildCommit, BuildTime }`, and emits `"build_commit"` (non-empty) and optional `"build_time"` alongside `"version"` in `GET /api/v1/health`.
+  - Prints `Darkmatter <Version> (build <BuildCommit>) · Decapod Labs` followed by `Mode:`, `Observe:`, `Amnion:`, and `URL:` (or `Desktop:`) lines, adding `Press Ctrl+C to stop.` strictly when `isInteractiveTerminal(stdout)` is true, and includes `(build <BuildCommit>...)` in `--version` while preserving `darkmatter <Version>` and `runtime:` output contracts.
+- **Shared-Frontend Build Info & Pure `All Workspaces` Navigation Contracts (`web/morphogenesis/workspace_shell.js`, `web/morphogenesis/superstructure_controller.js`, `web/morphogenesis/workspace_host_parity.test.mjs`, `web/morphogenesis/workspace_webgl_fallback.test.mjs`):**
+  - Accepts `buildInfo` (`{ version, build, uiCommit, buildTime, label }`) in `mountWorkspace({ buildInfo })`, `mountSuperstructure({ initialOptions: { buildInfo } })`, `adapter.getBuildInfo()`, `setOptions({ buildInfo })`, `updateAdapterData({ buildInfo })`, and direct handle `setBuildInfo(info)`.
+  - Renders copyable build readouts at `[data-settings-action="copy-build"]` (Settings sidebar footer) and `[data-settings-section="build"] [data-build-readout="true"]` + `[data-settings-action="copy-build-card"]` (Settings Account tab) while preserving `<small class="dm-build-label">Build <desktopBuild></small>` in the Shortcuts modal when only `win.darkmatterDesktopBuild` is configured.
+  - `#popover-estate` omits `[data-workspace-action="toggle_estate_edit"]` and row reorder/remove buttons, rendering direct repository `<button class="estate-item">` navigation with `[data-access-tier]` pills and an optional `.pop-footer` `[data-workspace-action="add_repositories"]` (`+ Add repository`) button while safely accepting `onReorderRepositories`/`onRemoveRepository` options as no-ops.
+
 ## Prospective dependency investigation (#165)
 
 The Work handle exposes observeWorkDependencies() and getWorkDependencies(). The optional fetchGovernanceScene reader returns the selected scene first and any explicitly authorized peers. Local reads use the existing scene endpoint. projectWorkDependencies checks repository, tenant, revision, observation pins and canonical task identities. compareWorkDependencies checks later residual blockers under a fresh grant. Missing coverage, invalid pins, revoked access or incompatible evidence suppress the result.
@@ -452,7 +468,7 @@ Inspection frames in `web/morphogenesis/workspace_substrate.js` belong to a repo
 
 ## Codebase Attestation
 
-- Repository signal fingerprint: `7c0f1005d3f3b24b8b838a3a0611c70c03eb283cf1b83ccea74c2248aab24bab`
+- Repository signal fingerprint: `e20c1a9ceec75773d6a92f8bcec975301e545ebeb6835e9430167b5782194125`
 - Significant implementation surfaces: `.github/` (4 files), `README.md/` (1 files), `cmd/` (7 files), `desktop/` (1 files), `go.mod/` (1 files), `go.sum/` (1 files), `internal/` (324 files), `scripts/` (4 files), `tests/` (2 files), `web/` (94 files)
 - Refreshed from the current codebase by `decapod rpc --op specs.refresh`
 <!-- decapod:codebase-attestation:end -->

@@ -622,3 +622,34 @@ test('Craftsman Deep Audit CSS contracts: Compare split-view non-overlap, Source
   const perfSrc = fs.readFileSync(path.join(__dirname, 'workstation_perf.js'), 'utf8');
   assert.doesNotMatch(perfSrc, /\blocalStorage\b/, 'workstation_perf.js must contain zero localStorage references');
 });
+
+test('Celestial Atelier elevation: Amnion orb/mic/route-grid DOM, high-contrast CTA specificity, dual-theme semantic tokens, and <=768px/mobile HUD clearance', async () => {
+  const env = createHarnessEnv(390, 844);
+  const base = createPreviewAdapter();
+  const handle = mountWorkspace({ rootEl: env.rootEl, adapter: base, doc: env.doc, win: env.win, exposeDiagnostics: false });
+  try {
+    await handle.booted;
+    const micTrigger = env.rootEl.querySelector('#btn-amnion-mic');
+    assert.ok(micTrigger && micTrigger.querySelector('.amnion-mic-icon svg'), 'bottom dock #btn-amnion-mic includes inline mic SVG for 1-tap mobile access');
+
+    env.rootEl.querySelector('#btn-amnion').click();
+    assert.ok(env.rootEl.querySelector('.amnion-head-orb'), 'Amnion header renders luminous breathing orb');
+    const threadPill = env.rootEl.querySelector('#dm-amnion-thread-pill');
+    assert.ok(threadPill && !threadPill.textContent.includes('scope:estate'), 'Amnion Thread 0 pill renders human-readable scope instead of raw scope:estate');
+    const inlineMic = env.rootEl.querySelector('#dm-amnion-inline-mic');
+    assert.ok(inlineMic && inlineMic.querySelector('svg') && inlineMic.querySelector('kbd.kbd-hint'), 'Amnion inline mic exposes SVG icon + V keycap hint instead of bare V');
+
+    env.rootEl.querySelector('#dm-amnion-route-btn').click();
+    const routePanel = env.rootEl.querySelector('#dm-amnion-route-panel');
+    assert.ok(routePanel && routePanel.querySelector('.dm-route-apply-btn') && routePanel.querySelector('.dm-amnion-route-actions'), 'Route override panel exposes unified Apply/Reset action group');
+
+    assert.match(workspaceCss, /\.dm-amnion-route-controls\s*\{[\s\S]*display:\s*grid;[\s\S]*grid-template-columns:\s*minmax\(0,\s*1\.35fr\)\s+minmax\(0,\s*0\.85fr\)\s+auto;/, 'desktop route override controls use zero-overflow single-row CSS grid');
+    assert.match(workspaceCss, /\.workspace-app\s+\.dm-route-apply-btn\s*\{[\s\S]*background:\s*var\(--cta-bg\);[\s\S]*color:\s*var\(--cta-ink\);/, 'Route Apply CTA uses .workspace-app specificity so dark/light CTA ink is never overridden');
+    assert.match(workspaceCss, /@media\s*\(max-width:\s*768px\)\s*\{[\s\S]*\.workspace-app\s+\.view-guide-dock\s*\{[\s\S]*bottom:\s*134px;/, 'tablet/mobile <= 768px elevates camera/layers dock clear of bottom stats bar');
+    assert.match(workspaceCss, /@media\s*\(max-width:\s*680px\)[\s\S]*\.workspace-app\s+\.pill-bottom-center\s+\.amnion-mic-trigger\s*\{[\s\S]*display:\s*inline-flex;[\s\S]*min-width:\s*44px;[\s\S]*min-height:\s*44px;/, 'mobile keeps Speak mic trigger visible and >=44px beside Ask Amnion');
+    assert.doesNotMatch(workspaceCss, /rgba\(18,\s*16,\s*26|#ffc5b3|#ffd0c0|#fcd34d/, 'workspace.css contains zero hardcoded dark-only Amnion/stashed colors');
+  } finally {
+    handle.destroy();
+    env.restore();
+  }
+});

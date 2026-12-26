@@ -1353,13 +1353,11 @@ test('a desktop update survives view acknowledgement and never posts from a host
 });
 
 
-test('bottom Orgs hover-focuses orgs, click toggles org filter on Repos count/list, and Workspace dropdown supports Add repo, Edit sort/remove, and access tier pills', async () => {
+test('bottom Orgs hover-focuses orgs, click toggles org filter on Repos count/list, and Workspace dropdown offers pure navigation, access tier pills, and Add repository without Edit mode', async () => {
   await withMockBrowser({ webgl2Factory: () => createFakeWebGL2Context() }, async ({ doc }) => {
     const rootEl = doc.createElement('div');
     doc.body.appendChild(rootEl);
     let addRepoClicks = 0;
-    const reordered = [];
-    const removed = [];
     const baseAdapter = createPreviewAdapter();
     const multiOrgAdapter = {
       ...baseAdapter,
@@ -1387,8 +1385,8 @@ test('bottom Orgs hover-focuses orgs, click toggles org filter on Repos count/li
       rootEl,
       adapter: multiOrgAdapter,
       onAddRepositories: () => { addRepoClicks++; },
-      onReorderRepositories: (order) => reordered.push(order),
-      onRemoveRepository: (repo) => removed.push(repo.repo_key),
+      onReorderRepositories: () => {},
+      onRemoveRepository: () => {},
     });
     try {
       await app.booted;
@@ -1420,26 +1418,21 @@ test('bottom Orgs hover-focuses orgs, click toggles org filter on Repos count/li
       const reposBtnRestored = getBtn('galaxy_repos');
       assert.equal(reposBtnRestored.textContent, '3 repos', 'unclicking org restores full REPOS count');
 
-      // Workspace dropdown: + Add repo, access tier pills, and Edit sort/remove
+      // Workspace dropdown: pure navigation, access tier pills, zero Edit chrome, and quiet + Add repository
       rootEl.querySelector('#btn-estate').click();
-      const addBtn = rootEl.querySelector('[data-workspace-action="add_repositories"]');
-      assert.ok(addBtn, '+ Add repo button lives in Workspace dropdown');
-      const tierPills = [...rootEl.querySelectorAll('[data-access-tier]')];
+      const popEstate = rootEl.querySelector('#popover-estate');
+      assert.equal(popEstate.querySelector('[data-workspace-action="toggle_estate_edit"]'), null, 'pointless Edit toggle is removed from All Workspaces dropdown');
+      const moveBtns = [...popEstate.querySelectorAll('button')].filter((b) => b.textContent === '↑' || b.textContent === '↓');
+      assert.equal(moveBtns.length, 0, 'no ephemeral reorder buttons in All Workspaces dropdown');
+
+      const addBtn = popEstate.querySelector('[data-workspace-action="add_repositories"]');
+      assert.ok(addBtn, '+ Add repository button lives in Workspace dropdown');
+      assert.equal(addBtn.textContent, '+ Add repository');
+      const tierPills = [...popEstate.querySelectorAll('[data-access-tier]')];
       assert.equal(tierPills.length, 3, 'Workspace dropdown displays access tier pills for each repo');
 
-      rootEl.querySelector('[data-workspace-action="toggle_estate_edit"]').click();
-      const moveDownBtns = [...rootEl.querySelectorAll('button')].filter((b) => b.textContent === '↓');
-      assert.ok(moveDownBtns.length > 0, 'Edit mode renders sort buttons');
-      moveDownBtns[0].click();
-      assert.equal(reordered.length, 1, 'reordering invokes onReorderRepositories');
-
-      const removeBtns = [...rootEl.querySelectorAll('button')].filter((b) => b.textContent === '×' && b.className.includes('le-filter-btn'));
-      assert.ok(removeBtns.length > 0, 'Edit mode renders remove buttons');
-      removeBtns[0].click();
-      assert.equal(removed.length, 1, 'removing invokes onRemoveRepository');
-
-      rootEl.querySelector('[data-workspace-action="add_repositories"]').click();
-      assert.equal(addRepoClicks, 1, '+ Add repo triggers onAddRepositories callback');
+      addBtn.click();
+      assert.equal(addRepoClicks, 1, '+ Add repository triggers onAddRepositories callback');
     } finally {
       app.destroy();
     }

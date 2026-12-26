@@ -1952,3 +1952,45 @@ func TestServerDiscoveryDistinguishesAbsentInaccessibleEmptyAndPartialFailure(t 
 		}
 	})
 }
+
+func TestHealthExposesBuildCommitAndTime(t *testing.T) {
+	hExplicit := NewHandler(Options{
+		Provider:    &FixtureProvider{},
+		Version:     "5.2.0",
+		BuildCommit: "a1b2c3d4",
+		BuildTime:   "2026-12-26T04:00:00Z",
+	})
+	rec := httptest.NewRecorder()
+	hExplicit.ServeHTTP(rec, localRequest(http.MethodGet, "/api/v1/health", nil))
+	if rec.Code != http.StatusOK {
+		t.Fatalf("GET /api/v1/health = %d, want 200", rec.Code)
+	}
+	var body map[string]any
+	if err := json.Unmarshal(rec.Body.Bytes(), &body); err != nil {
+		t.Fatalf("unmarshal health: %v", err)
+	}
+	if body["version"] != "5.2.0" {
+		t.Fatalf("version = %v, want 5.2.0", body["version"])
+	}
+	if body["build_commit"] != "a1b2c3d4" {
+		t.Fatalf("build_commit = %v, want a1b2c3d4", body["build_commit"])
+	}
+	if body["build_time"] != "2026-12-26T04:00:00Z" {
+		t.Fatalf("build_time = %v, want 2026-12-26T04:00:00Z", body["build_time"])
+	}
+
+	hDefault := NewHandler(Options{Provider: &FixtureProvider{}})
+	recDef := httptest.NewRecorder()
+	hDefault.ServeHTTP(recDef, localRequest(http.MethodGet, "/api/v1/health", nil))
+	if recDef.Code != http.StatusOK {
+		t.Fatalf("default GET /api/v1/health = %d, want 200", recDef.Code)
+	}
+	var defBody map[string]any
+	if err := json.Unmarshal(recDef.Body.Bytes(), &defBody); err != nil {
+		t.Fatalf("unmarshal default health: %v", err)
+	}
+	commitStr, _ := defBody["build_commit"].(string)
+	if strings.TrimSpace(commitStr) == "" {
+		t.Fatalf("default /api/v1/health must populate build_commit, got %+v", defBody)
+	}
+}

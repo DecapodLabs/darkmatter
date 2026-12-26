@@ -439,6 +439,7 @@ export function mountSuperstructure({ rootEl, adapter, initialOptions = {} } = {
     hostMenuActions: Array.isArray(initialOptions.hostMenuActions) ? initialOptions.hostMenuActions : null,
     estateSwitchers: Array.isArray(initialOptions.estateSwitchers) ? initialOptions.estateSwitchers : null,
     hostIdentity: initialOptions.hostIdentity && typeof initialOptions.hostIdentity === 'object' ? initialOptions.hostIdentity : null,
+    buildInfo: initialOptions.buildInfo && typeof initialOptions.buildInfo === 'object' ? initialOptions.buildInfo : null,
     onAddRepositories: typeof initialOptions.onAddRepositories === 'function' ? initialOptions.onAddRepositories : null,
   };
 
@@ -1457,6 +1458,7 @@ export function mountSuperstructure({ rootEl, adapter, initialOptions = {} } = {
         hostMenuActions: getActiveHostMenuActions(),
         estateSwitchers: getActiveEstateSwitchers(),
         hostIdentity: getActiveHostIdentity(),
+        buildInfo: getActiveBuildInfo(),
         onLocalTeamSharing: typeof initialOptions.onLocalTeamSharing === 'function' ? initialOptions.onLocalTeamSharing : null,
         onAddRepositories: typeof opts.onAddRepositories === 'function' ? opts.onAddRepositories : null,
         onSelectRepo: typeof initialOptions.onSelectRepo === 'function' ? initialOptions.onSelectRepo : null,
@@ -1786,6 +1788,15 @@ export function mountSuperstructure({ rootEl, adapter, initialOptions = {} } = {
     if (activeAdapter && typeof activeAdapter.getHostIdentity === 'function') {
       const identity = activeAdapter.getHostIdentity();
       return identity && typeof identity === 'object' ? identity : null;
+    }
+    return null;
+  }
+
+  function getActiveBuildInfo() {
+    if (opts.buildInfo && typeof opts.buildInfo === 'object') return opts.buildInfo;
+    if (activeAdapter && typeof activeAdapter.getBuildInfo === 'function') {
+      const info = activeAdapter.getBuildInfo();
+      return info && typeof info === 'object' ? info : null;
     }
     return null;
   }
@@ -3435,13 +3446,18 @@ export function mountSuperstructure({ rootEl, adapter, initialOptions = {} } = {
     if (idx >= samples.length - 1) idx = 0;
     syncControlsUI();
     const speed = app.codebasePlaySpeeds[app.codebasePlaySpeedIdx] || app.codebasePlaySpeeds[1];
+    let playTickInFlight = false;
     app.codebasePlayTimer = setInterval(() => {
       if (!app.codebasePlaying || unmounted) { stopPlayback(); return; }
+      if (doc?.hidden === true || playTickInFlight) return;
       idx += 1;
       if (idx >= samples.length) { stopPlayback(); return; }
       cbSlider.value = String(idx);
       updateCommitWhisper(samples[idx]);
-      loadCodebaseMeshAtRev(samples[idx].sha, app.codebaseCompare, { refitCamera: false }).catch(() => stopPlayback());
+      playTickInFlight = true;
+      loadCodebaseMeshAtRev(samples[idx].sha, app.codebaseCompare, { refitCamera: false })
+        .catch(() => stopPlayback())
+        .finally(() => { playTickInFlight = false; });
     }, speed.ms);
   }
 
@@ -5174,11 +5190,12 @@ export function mountSuperstructure({ rootEl, adapter, initialOptions = {} } = {
   }
 
   function scheduleResize() {
-    if (unmounted) return;
+    if (unmounted || stageEl.hidden || doc?.hidden === true) return;
     if (typeof win?.requestAnimationFrame === 'function') {
       if (resizeRafId) return;
       resizeRafId = win.requestAnimationFrame(() => {
         resizeRafId = 0;
+        if (unmounted || stageEl.hidden || doc?.hidden === true) return;
         performResize();
       });
     } else {
@@ -5294,11 +5311,12 @@ export function mountSuperstructure({ rootEl, adapter, initialOptions = {} } = {
   }
 
   function requestDraw() {
-    if (unmounted) return;
+    if (unmounted || stageEl.hidden || doc?.hidden === true) return;
     if (typeof win?.requestAnimationFrame === 'function') {
       if (drawRafId) return;
       drawRafId = win.requestAnimationFrame(() => {
         drawRafId = 0;
+        if (unmounted || stageEl.hidden || doc?.hidden === true) return;
         drawOverlayAndFallback();
       });
     } else {
@@ -5920,6 +5938,9 @@ export function mountSuperstructure({ rootEl, adapter, initialOptions = {} } = {
     if ('hostIdentity' in patch) {
       opts.hostIdentity = patch.hostIdentity && typeof patch.hostIdentity === 'object' ? patch.hostIdentity : null;
     }
+    if ('buildInfo' in patch) {
+      opts.buildInfo = patch.buildInfo && typeof patch.buildInfo === 'object' ? patch.buildInfo : null;
+    }
     if ('onAddRepositories' in patch) {
       opts.onAddRepositories = typeof patch.onAddRepositories === 'function' ? patch.onAddRepositories : null;
     }
@@ -5941,6 +5962,9 @@ export function mountSuperstructure({ rootEl, adapter, initialOptions = {} } = {
     }
     if (workspaceHandle && typeof workspaceHandle.setHostIdentity === 'function') {
       workspaceHandle.setHostIdentity(getActiveHostIdentity());
+    }
+    if (workspaceHandle && typeof workspaceHandle.setBuildInfo === 'function') {
+      workspaceHandle.setBuildInfo(getActiveBuildInfo());
     }
     if (workspaceHandle && 'onAddRepositories' in patch && typeof workspaceHandle.setOnAddRepositories === 'function') {
       workspaceHandle.setOnAddRepositories(opts.onAddRepositories);
@@ -6296,6 +6320,12 @@ export function mountSuperstructure({ rootEl, adapter, initialOptions = {} } = {
         workspaceHandle.setHostIdentity(getActiveHostIdentity());
       }
     }
+    if ('buildInfo' in nextOpts) {
+      opts.buildInfo = nextOpts.buildInfo && typeof nextOpts.buildInfo === 'object' ? nextOpts.buildInfo : null;
+      if (workspaceHandle && typeof workspaceHandle.setBuildInfo === 'function') {
+        workspaceHandle.setBuildInfo(getActiveBuildInfo());
+      }
+    }
     if ('onAddRepositories' in nextOpts) {
       opts.onAddRepositories = typeof nextOpts.onAddRepositories === 'function' ? nextOpts.onAddRepositories : null;
       if (workspaceHandle && typeof workspaceHandle.setOnAddRepositories === 'function') {
@@ -6317,6 +6347,14 @@ export function mountSuperstructure({ rootEl, adapter, initialOptions = {} } = {
     opts.hostIdentity = next && typeof next === 'object' ? next : null;
     if (workspaceHandle && typeof workspaceHandle.setHostIdentity === 'function') {
       workspaceHandle.setHostIdentity(getActiveHostIdentity());
+    }
+  }
+
+  function setBuildInfo(next) {
+    if (unmounted) return;
+    opts.buildInfo = next && typeof next === 'object' ? next : null;
+    if (workspaceHandle && typeof workspaceHandle.setBuildInfo === 'function') {
+      workspaceHandle.setBuildInfo(getActiveBuildInfo());
     }
   }
 
@@ -6567,6 +6605,7 @@ export function mountSuperstructure({ rootEl, adapter, initialOptions = {} } = {
     setOptions,
     setEstateSwitchers,
     setHostIdentity,
+    setBuildInfo,
     clearProtectedState,
     quietRefresh,
     retryObservation,
