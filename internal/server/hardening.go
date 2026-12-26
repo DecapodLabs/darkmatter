@@ -3,6 +3,7 @@ package server
 import (
 	"bytes"
 	"compress/gzip"
+	"container/list"
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
@@ -12,6 +13,7 @@ import (
 	"os"
 	"strings"
 	"sync"
+	"sync/atomic"
 
 	"github.com/DecapodLabs/darkmatter/internal/localgit"
 	"github.com/DecapodLabs/darkmatter/internal/manifold"
@@ -22,6 +24,7 @@ const (
 	defaultMaxSSEStreams         = 64
 	maxSSECursorBytes            = 128
 	maxSceneCacheEntries         = 16
+	maxSceneWireCacheBytes       = 16 * 1024 * 1024
 	maxGovTrajectoryCacheEntries = 32
 	maxSubprocessOutputBytes     = 2 * 1024 * 1024
 	sceneWirePayloadVersion      = "scene_wire.v3"
@@ -139,110 +142,207 @@ type sceneWireBytes struct {
 	gzJSON  []byte
 }
 
+type sceneCacheEntry struct {
+	key   string
+	scene scene.Scene
+}
+
+type sceneWireCacheEntry struct {
+	key   string
+	wire  sceneWireBytes
+	bytes int64
+}
+
 type sceneObservationCache struct {
-	mu        sync.RWMutex
-	maxSize   int
-	diskCache bool
-	order     []string
-	entries   map[string]scene.Scene
-	wireOrder []string
-	wireCache map[string]sceneWireBytes
-	readSF    manifold.SingleflightGroup[sceneReadResult]
-	wireSF    manifold.SingleflightGroup[sceneWireBytes]
+	mu           sync.Mutex
+	maxSize      int
+	maxWireBytes int64
+	diskCache    bool
+	order        *list.List
+	entries      map[string]*list.Element
+	wireOrder    *list.List
+	wireCache    map[string]*list.Element
+	wireBytes    int64
+	readSF       manifold.SingleflightGroup[sceneReadResult]
+	wireSF       manifold.SingleflightGroup[sceneWireBytes]
+
+	enabled       atomic.Bool
+	hits          atomic.Uint64
+	misses        atomic.Uint64
+	evictions     atomic.Uint64
+	wireHits      atomic.Uint64
+	wireMisses    atomic.Uint64
+	wireEvictions atomic.Uint64
 }
 
 func newSceneObservationCache(maxSize int, enableDiskCache bool) *sceneObservationCache {
 	if maxSize <= 0 {
 		maxSize = maxSceneCacheEntries
 	}
-	return &sceneObservationCache{
-		maxSize:   maxSize,
-		diskCache: enableDiskCache,
-		entries:   make(map[string]scene.Scene, maxSize),
-		wireCache: make(map[string]sceneWireBytes, maxSize),
+	c := &sceneObservationCache{
+		maxSize:      maxSize,
+		maxWireBytes: maxSceneWireCacheBytes,
+		diskCache:    enableDiskCache,
+		order:        list.New(),
+		entries:      make(map[string]*list.Element, maxSize),
+		wireOrder:    list.New(),
+		wireCache:    make(map[string]*list.Element, maxSize),
 	}
+	c.enabled.Store(true)
+	return c
+}
+
+func (c *sceneObservationCache) SetEnabled(enabled bool) {
+	if c == nil {
+		return
+	}
+	c.enabled.Store(enabled)
+}
+
+func (c *sceneObservationCache) Enabled() bool {
+	return c != nil && c.enabled.Load()
 }
 
 func (c *sceneObservationCache) get(key string) (scene.Scene, bool) {
-	if c == nil || key == "" {
+	if c == nil || key == "" || !c.enabled.Load() {
+		if c != nil {
+			c.misses.Add(1)
+		}
 		return scene.Scene{}, false
 	}
-	c.mu.RLock()
-	sc, ok := c.entries[key]
-	c.mu.RUnlock()
-	return sc, ok
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	elem, ok := c.entries[key]
+	if !ok {
+		c.misses.Add(1)
+		return scene.Scene{}, false
+	}
+	c.order.MoveToFront(elem)
+	c.hits.Add(1)
+	return elem.Value.(*sceneCacheEntry).scene, true
 }
 
 func (c *sceneObservationCache) put(key string, sc scene.Scene) {
-	if c == nil || key == "" || !isCacheableScene(sc) {
+	if c == nil || key == "" || !c.enabled.Load() || !isCacheableScene(sc) {
 		return
 	}
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	if _, exists := c.entries[key]; !exists {
-		if len(c.order) >= c.maxSize {
-			oldest := c.order[0]
-			c.order = c.order[1:]
-			delete(c.entries, oldest)
-		}
-		c.order = append(c.order, key)
+	if elem, exists := c.entries[key]; exists {
+		elem.Value.(*sceneCacheEntry).scene = sc
+		c.order.MoveToFront(elem)
+		return
 	}
-	c.entries[key] = sc
+	for len(c.entries) >= c.maxSize && c.order.Len() > 0 {
+		back := c.order.Back()
+		c.order.Remove(back)
+		delete(c.entries, back.Value.(*sceneCacheEntry).key)
+		c.evictions.Add(1)
+	}
+	elem := c.order.PushFront(&sceneCacheEntry{key: key, scene: sc})
+	c.entries[key] = elem
 }
 
 func (c *sceneObservationCache) getWire(key string) (sceneWireBytes, bool) {
-	if c == nil || key == "" {
+	if c == nil || key == "" || !c.enabled.Load() {
+		if c != nil {
+			c.wireMisses.Add(1)
+		}
 		return sceneWireBytes{}, false
 	}
-	c.mu.RLock()
-	w, ok := c.wireCache[key]
-	c.mu.RUnlock()
-	return w, ok
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	elem, ok := c.wireCache[key]
+	if !ok {
+		c.wireMisses.Add(1)
+		return sceneWireBytes{}, false
+	}
+	c.wireOrder.MoveToFront(elem)
+	c.wireHits.Add(1)
+	return elem.Value.(*sceneWireCacheEntry).wire, true
 }
 
 func (c *sceneObservationCache) putWire(key string, w sceneWireBytes) {
-	if c == nil || key == "" || len(w.rawJSON) == 0 {
+	if c == nil || key == "" || !c.enabled.Load() || len(w.rawJSON) == 0 {
+		return
+	}
+	entryBytes := int64(len(w.rawJSON) + len(w.gzJSON))
+	if c.maxWireBytes > 0 && entryBytes > c.maxWireBytes {
 		return
 	}
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	if _, exists := c.wireCache[key]; !exists {
-		if len(c.wireOrder) >= c.maxSize {
-			oldest := c.wireOrder[0]
-			c.wireOrder = c.wireOrder[1:]
-			delete(c.wireCache, oldest)
-		}
-		c.wireOrder = append(c.wireOrder, key)
+	if elem, exists := c.wireCache[key]; exists {
+		old := elem.Value.(*sceneWireCacheEntry)
+		c.wireBytes -= old.bytes
+		c.wireOrder.Remove(elem)
+		delete(c.wireCache, key)
 	}
-	c.wireCache[key] = w
+	for (len(c.wireCache) >= c.maxSize || (c.maxWireBytes > 0 && c.wireBytes+entryBytes > c.maxWireBytes)) && c.wireOrder.Len() > 0 {
+		back := c.wireOrder.Back()
+		old := back.Value.(*sceneWireCacheEntry)
+		c.wireOrder.Remove(back)
+		delete(c.wireCache, old.key)
+		c.wireBytes -= old.bytes
+		if c.wireBytes < 0 {
+			c.wireBytes = 0
+		}
+		c.wireEvictions.Add(1)
+	}
+	elem := c.wireOrder.PushFront(&sceneWireCacheEntry{key: key, wire: w, bytes: entryBytes})
+	c.wireCache[key] = elem
+	c.wireBytes += entryBytes
 }
 
 func (c *sceneObservationCache) diskEnabled() bool {
-	return c != nil && c.diskCache && manifold.DiskCacheEnabled()
+	return c != nil && c.enabled.Load() && c.diskCache && manifold.DiskCacheEnabled()
 }
 
 type SceneCacheStats struct {
-	Entries     int   `json:"entries"`
-	MaxEntries  int   `json:"max_entries"`
-	WireEntries int   `json:"wire_entries"`
-	WireBytes   int64 `json:"wire_bytes"`
+	Enabled                      bool   `json:"enabled"`
+	EvictionPolicy               string `json:"eviction_policy"`
+	Entries                      int    `json:"entries"`
+	MaxEntries                   int    `json:"max_entries"`
+	WireEntries                  int    `json:"wire_entries"`
+	WireBytes                    int64  `json:"wire_bytes"`
+	MaxWireBytes                 int64  `json:"max_wire_bytes"`
+	Hits                         uint64 `json:"hits"`
+	Misses                       uint64 `json:"misses"`
+	Evictions                    uint64 `json:"evictions"`
+	WireHits                     uint64 `json:"wire_hits"`
+	WireMisses                   uint64 `json:"wire_misses"`
+	WireEvictions                uint64 `json:"wire_evictions"`
+	CacheIsAuthoritative         bool   `json:"cache_is_authoritative"`
+	CacheOutageBlocksCorrectness bool   `json:"cache_outage_blocks_correctness"`
 }
 
 func (c *sceneObservationCache) Stats() SceneCacheStats {
 	if c == nil {
-		return SceneCacheStats{}
+		return SceneCacheStats{
+			Enabled:                      false,
+			EvictionPolicy:               "lru",
+			CacheIsAuthoritative:         false,
+			CacheOutageBlocksCorrectness: false,
+		}
 	}
-	c.mu.RLock()
-	defer c.mu.RUnlock()
-	var wireBytes int64
-	for _, w := range c.wireCache {
-		wireBytes += int64(len(w.rawJSON) + len(w.gzJSON))
-	}
+	c.mu.Lock()
+	defer c.mu.Unlock()
 	return SceneCacheStats{
-		Entries:     len(c.entries),
-		MaxEntries:  c.maxSize,
-		WireEntries: len(c.wireCache),
-		WireBytes:   wireBytes,
+		Enabled:                      c.enabled.Load(),
+		EvictionPolicy:               "lru",
+		Entries:                      len(c.entries),
+		MaxEntries:                   c.maxSize,
+		WireEntries:                  len(c.wireCache),
+		WireBytes:                    c.wireBytes,
+		MaxWireBytes:                 c.maxWireBytes,
+		Hits:                         c.hits.Load(),
+		Misses:                       c.misses.Load(),
+		Evictions:                    c.evictions.Load(),
+		WireHits:                     c.wireHits.Load(),
+		WireMisses:                   c.wireMisses.Load(),
+		WireEvictions:                c.wireEvictions.Load(),
+		CacheIsAuthoritative:         false,
+		CacheOutageBlocksCorrectness: false,
 	}
 }
 
@@ -254,13 +354,12 @@ func (c *sceneObservationCache) Flush() (entries int, wireEntries int, wireBytes
 	defer c.mu.Unlock()
 	entries = len(c.entries)
 	wireEntries = len(c.wireCache)
-	for _, w := range c.wireCache {
-		wireBytes += int64(len(w.rawJSON) + len(w.gzJSON))
-	}
-	c.order = nil
-	c.entries = make(map[string]scene.Scene, c.maxSize)
-	c.wireOrder = nil
-	c.wireCache = make(map[string]sceneWireBytes, c.maxSize)
+	wireBytes = c.wireBytes
+	c.order.Init()
+	c.entries = make(map[string]*list.Element, c.maxSize)
+	c.wireOrder.Init()
+	c.wireCache = make(map[string]*list.Element, c.maxSize)
+	c.wireBytes = 0
 	return entries, wireEntries, wireBytes
 }
 
@@ -339,64 +438,120 @@ func writeJSONForRequest(w http.ResponseWriter, r *http.Request, status int, pay
 	writePreEncodedJSON(w, r, status, raw, nil)
 }
 
+type govTrajCacheEntry struct {
+	key  string
+	resp scene.GovernanceTrajectoryResponse
+}
+
 type govTrajectoryObservationCache struct {
-	mu      sync.RWMutex
+	mu      sync.Mutex
 	maxSize int
-	order   []string
-	entries map[string]scene.GovernanceTrajectoryResponse
+	order   *list.List
+	entries map[string]*list.Element
+
+	enabled   atomic.Bool
+	hits      atomic.Uint64
+	misses    atomic.Uint64
+	evictions atomic.Uint64
 }
 
 func newGovTrajectoryObservationCache(maxSize int) *govTrajectoryObservationCache {
 	if maxSize <= 0 {
 		maxSize = maxGovTrajectoryCacheEntries
 	}
-	return &govTrajectoryObservationCache{
+	c := &govTrajectoryObservationCache{
 		maxSize: maxSize,
-		entries: make(map[string]scene.GovernanceTrajectoryResponse, maxSize),
+		order:   list.New(),
+		entries: make(map[string]*list.Element, maxSize),
 	}
+	c.enabled.Store(true)
+	return c
+}
+
+func (c *govTrajectoryObservationCache) SetEnabled(enabled bool) {
+	if c == nil {
+		return
+	}
+	c.enabled.Store(enabled)
+}
+
+func (c *govTrajectoryObservationCache) Enabled() bool {
+	return c != nil && c.enabled.Load()
 }
 
 func (c *govTrajectoryObservationCache) get(key string) (scene.GovernanceTrajectoryResponse, bool) {
-	if c == nil || key == "" {
+	if c == nil || key == "" || !c.enabled.Load() {
+		if c != nil {
+			c.misses.Add(1)
+		}
 		return scene.GovernanceTrajectoryResponse{}, false
 	}
-	c.mu.RLock()
-	resp, ok := c.entries[key]
-	c.mu.RUnlock()
-	return resp, ok
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	elem, ok := c.entries[key]
+	if !ok {
+		c.misses.Add(1)
+		return scene.GovernanceTrajectoryResponse{}, false
+	}
+	c.order.MoveToFront(elem)
+	c.hits.Add(1)
+	return elem.Value.(*govTrajCacheEntry).resp, true
 }
 
 func (c *govTrajectoryObservationCache) put(key string, resp scene.GovernanceTrajectoryResponse) {
-	if c == nil || key == "" {
+	if c == nil || key == "" || !c.enabled.Load() {
 		return
 	}
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	if _, exists := c.entries[key]; !exists {
-		if len(c.order) >= c.maxSize {
-			oldest := c.order[0]
-			c.order = c.order[1:]
-			delete(c.entries, oldest)
-		}
-		c.order = append(c.order, key)
+	if elem, exists := c.entries[key]; exists {
+		elem.Value.(*govTrajCacheEntry).resp = resp
+		c.order.MoveToFront(elem)
+		return
 	}
-	c.entries[key] = resp
+	for len(c.entries) >= c.maxSize && c.order.Len() > 0 {
+		back := c.order.Back()
+		c.order.Remove(back)
+		delete(c.entries, back.Value.(*govTrajCacheEntry).key)
+		c.evictions.Add(1)
+	}
+	elem := c.order.PushFront(&govTrajCacheEntry{key: key, resp: resp})
+	c.entries[key] = elem
 }
 
 type GovTrajectoryCacheStats struct {
-	Entries    int `json:"entries"`
-	MaxEntries int `json:"max_entries"`
+	Enabled                      bool   `json:"enabled"`
+	EvictionPolicy               string `json:"eviction_policy"`
+	Entries                      int    `json:"entries"`
+	MaxEntries                   int    `json:"max_entries"`
+	Hits                         uint64 `json:"hits"`
+	Misses                       uint64 `json:"misses"`
+	Evictions                    uint64 `json:"evictions"`
+	CacheIsAuthoritative         bool   `json:"cache_is_authoritative"`
+	CacheOutageBlocksCorrectness bool   `json:"cache_outage_blocks_correctness"`
 }
 
 func (c *govTrajectoryObservationCache) Stats() GovTrajectoryCacheStats {
 	if c == nil {
-		return GovTrajectoryCacheStats{}
+		return GovTrajectoryCacheStats{
+			Enabled:                      false,
+			EvictionPolicy:               "lru",
+			CacheIsAuthoritative:         false,
+			CacheOutageBlocksCorrectness: false,
+		}
 	}
-	c.mu.RLock()
-	defer c.mu.RUnlock()
+	c.mu.Lock()
+	defer c.mu.Unlock()
 	return GovTrajectoryCacheStats{
-		Entries:    len(c.entries),
-		MaxEntries: c.maxSize,
+		Enabled:                      c.enabled.Load(),
+		EvictionPolicy:               "lru",
+		Entries:                      len(c.entries),
+		MaxEntries:                   c.maxSize,
+		Hits:                         c.hits.Load(),
+		Misses:                       c.misses.Load(),
+		Evictions:                    c.evictions.Load(),
+		CacheIsAuthoritative:         false,
+		CacheOutageBlocksCorrectness: false,
 	}
 }
 
@@ -407,8 +562,8 @@ func (c *govTrajectoryObservationCache) Flush() int {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	n := len(c.entries)
-	c.order = nil
-	c.entries = make(map[string]scene.GovernanceTrajectoryResponse, c.maxSize)
+	c.order.Init()
+	c.entries = make(map[string]*list.Element, c.maxSize)
 	return n
 }
 

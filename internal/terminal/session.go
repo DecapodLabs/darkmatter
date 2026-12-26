@@ -3,6 +3,7 @@ package terminal
 import (
 	"context"
 	"crypto/rand"
+	"database/sql"
 	"encoding/hex"
 	"errors"
 	"fmt"
@@ -18,6 +19,7 @@ import (
 	"time"
 
 	"github.com/creack/pty"
+	_ "modernc.org/sqlite"
 )
 
 const (
@@ -25,6 +27,12 @@ const (
 
 	AuthorityTrustedLocalHumanShell = "trusted_local_human_shell"
 	AuthorityManagedAgentExecution  = "managed_agent_execution"
+
+	SurfaceClassHumanShell        = "human_shell"
+	SurfaceClassManagedAgentShell = "managed_agent_shell"
+
+	AuthorityClassLocalHumanInteractive = "local_human_interactive"
+	AuthorityClassDecapodGovernedAgent  = "decapod_governed_agent"
 
 	StateRunning           = "running"
 	StateExited            = "exited"
@@ -42,30 +50,51 @@ const (
 )
 
 var (
-	ErrTerminalDisabled = errors.New("terminal execution is disabled in read-only, fixture, snapshot, or remote-view mode")
-	ErrRepoForbidden    = errors.New("repository is not registered or authorized for local terminal execution")
-	ErrInvalidWorkdir   = errors.New("working directory escapes canonical repository root or is unreadable")
-	ErrSessionLimit     = errors.New("maximum concurrent terminal sessions reached")
-	ErrSessionNotFound  = errors.New("terminal session not found")
-	ErrInvalidAuthority = errors.New("invalid or unauthorized terminal authority profile")
+	ErrTerminalDisabled         = errors.New("terminal execution is disabled in read-only, fixture, snapshot, or remote-view mode")
+	ErrRepoForbidden            = errors.New("repository is not registered or authorized for local terminal execution")
+	ErrInvalidWorkdir           = errors.New("working directory escapes canonical repository root or is unreadable")
+	ErrSessionLimit             = errors.New("maximum concurrent terminal sessions reached")
+	ErrSessionNotFound          = errors.New("terminal session not found")
+	ErrInvalidAuthority         = errors.New("invalid or unauthorized terminal authority profile")
+	ErrCustodyRequired          = errors.New("managed agent execution requires active Decapod session, claimed task, and isolated custody branch")
+	ErrHumanShellProofForbidden = errors.New("ordinary human interactive shell cannot mint governed proof or claim Decapod execution admission")
+	ErrSessionScopeMismatch     = errors.New("terminal session does not match requested repository or user profile")
 )
 
 type RepoResolver interface {
 	ResolveRepoRoot(repoID string) (repoRoot string, found bool)
 }
 
+type CustodyCheckRequest struct {
+	RepoID              string
+	CanonicalRepoRoot   string
+	TaskID              string
+	CustodyBranch       string
+	DecapodSessionID    string
+	DecapodAdmissionRef string
+}
+
+type CustodyVerifier interface {
+	VerifyManagedAgentCustody(req CustodyCheckRequest) error
+}
+
 type CreateRequest struct {
-	RepoID           string   `json:"repo_id"`
-	Cwd              string   `json:"cwd,omitempty"`
-	UserID           string   `json:"user_id,omitempty"`
-	TaskID           string   `json:"task_id,omitempty"`
-	CustodyBranch    string   `json:"custody_branch,omitempty"`
-	AuthorityProfile string   `json:"authority_profile,omitempty"`
-	Command          string   `json:"command,omitempty"`
-	Args             []string `json:"args,omitempty"`
-	Cols             uint16   `json:"cols,omitempty"`
-	Rows             uint16   `json:"rows,omitempty"`
-	Title            string   `json:"title,omitempty"`
+	RepoID               string   `json:"repo_id"`
+	Cwd                  string   `json:"cwd,omitempty"`
+	UserID               string   `json:"user_id,omitempty"`
+	TaskID               string   `json:"task_id,omitempty"`
+	CustodyBranch        string   `json:"custody_branch,omitempty"`
+	AuthorityProfile     string   `json:"authority_profile,omitempty"`
+	DecapodSessionID     string   `json:"decapod_session_id,omitempty"`
+	DecapodAdmissionRef  string   `json:"decapod_admission_ref,omitempty"`
+	ClaimsGovernedProof  bool     `json:"claims_governed_proof,omitempty"`
+	GovernedProofCapable bool     `json:"governed_proof_capable,omitempty"`
+	GrantsGovernedProof  bool     `json:"grants_governed_proof,omitempty"`
+	Command              string   `json:"command,omitempty"`
+	Args                 []string `json:"args,omitempty"`
+	Cols                 uint16   `json:"cols,omitempty"`
+	Rows                 uint16   `json:"rows,omitempty"`
+	Title                string   `json:"title,omitempty"`
 }
 
 type ProcessTreeSample struct {
@@ -76,18 +105,23 @@ type ProcessTreeSample struct {
 }
 
 type SessionInfo struct {
-	SchemaVersion     string             `json:"schema_version"`
-	SessionID         string             `json:"session_id"`
-	Title             string             `json:"title"`
-	RepoID            string             `json:"repo_id"`
-	CanonicalRepoRoot string             `json:"canonical_repo_root"`
-	CanonicalCwd      string             `json:"canonical_cwd"`
-	UserID            string             `json:"user_id"`
-	TaskID            string             `json:"task_id,omitempty"`
-	CustodyBranch     string             `json:"custody_branch,omitempty"`
-	AuthorityProfile  string             `json:"authority_profile"`
-	GrantsProof       bool               `json:"grants_governed_proof"`
-	State             string             `json:"state"`
+	SchemaVersion          string             `json:"schema_version"`
+	SessionID              string             `json:"session_id"`
+	Title                  string             `json:"title"`
+	RepoID                 string             `json:"repo_id"`
+	CanonicalRepoRoot      string             `json:"canonical_repo_root"`
+	CanonicalCwd           string             `json:"canonical_cwd"`
+	UserID                 string             `json:"user_id"`
+	TaskID                 string             `json:"task_id,omitempty"`
+	CustodyBranch          string             `json:"custody_branch,omitempty"`
+	AuthorityProfile       string             `json:"authority_profile"`
+	SurfaceClass           string             `json:"surface_class"`
+	GovernedProofCapable   bool               `json:"governed_proof_capable"`
+	AuthorityClass         string             `json:"authority_class"`
+	GrantsProof            bool               `json:"grants_governed_proof"`
+	DecapodCustodyVerified bool               `json:"decapod_custody_verified"`
+	DecapodAdmissionRef    string             `json:"decapod_admission_ref,omitempty"`
+	State                  string             `json:"state"`
 	ExitCode          *int               `json:"exit_code,omitempty"`
 	ExitReason        string             `json:"exit_reason,omitempty"`
 	Cols              uint16             `json:"cols"`
@@ -154,10 +188,14 @@ type Session struct {
 	canonicalRepoRoot string
 	canonicalCwd      string
 	userID            string
-	taskID            string
-	custodyBranch     string
-	authorityProfile  string
-	state             string
+	taskID                 string
+	custodyBranch          string
+	authorityProfile       string
+	surfaceClass           string
+	authorityClass         string
+	decapodCustodyVerified bool
+	decapodAdmissionRef    string
+	state                  string
 	exitCode          *int
 	exitReason        string
 	cols              uint16
@@ -196,11 +234,16 @@ func (s *Session) Info(includeProcessTree bool) SessionInfo {
 		CanonicalRepoRoot: s.canonicalRepoRoot,
 		CanonicalCwd:      s.canonicalCwd,
 		UserID:            s.userID,
-		TaskID:            s.taskID,
-		CustodyBranch:     s.custodyBranch,
-		AuthorityProfile:  s.authorityProfile,
-		GrantsProof:       false, // Terminal sessions NEVER independently mint governed proof (#115/#116/#121)
-		State:             s.state,
+		TaskID:                 s.taskID,
+		CustodyBranch:          s.custodyBranch,
+		AuthorityProfile:       s.authorityProfile,
+		SurfaceClass:           s.surfaceClass,
+		GovernedProofCapable:   false, // Raw terminal PTY sessions can NEVER mint governed proof (#121)
+		AuthorityClass:         s.authorityClass,
+		GrantsProof:            false, // Terminal sessions NEVER independently mint governed proof (#115/#116/#121)
+		DecapodCustodyVerified: s.decapodCustodyVerified,
+		DecapodAdmissionRef:    s.decapodAdmissionRef,
+		State:                  s.state,
 		ExitCode:          exitCopy,
 		ExitReason:        s.exitReason,
 		Cols:              s.cols,
@@ -248,6 +291,12 @@ func (s *Session) WriteInput(data []byte) error {
 	if len(data) == 0 {
 		return nil
 	}
+	if s.sanitizer != nil {
+		data, _ = s.sanitizer.SanitizeBracketedPasteInput(data)
+		if len(data) == 0 {
+			return nil
+		}
+	}
 	s.mu.Lock()
 	ptmx := s.ptmx
 	running := s.state == StateRunning
@@ -260,6 +309,34 @@ func (s *Session) WriteInput(data []byte) error {
 	}
 	_, err := ptmx.Write(data)
 	return err
+}
+
+func (s *Session) WritePaste(raw string, bracketed bool) (int, error) {
+	if raw == "" {
+		return 0, nil
+	}
+	var payload []byte
+	var stripped int
+	if s.sanitizer != nil {
+		payload, stripped = s.sanitizer.WrapSanitizedPaste(raw, bracketed)
+	} else {
+		payload = []byte(raw)
+	}
+	if len(payload) == 0 {
+		return stripped, nil
+	}
+	s.mu.Lock()
+	ptmx := s.ptmx
+	running := s.state == StateRunning
+	if running {
+		s.lastActivityAt = time.Now().UTC()
+	}
+	s.mu.Unlock()
+	if !running || ptmx == nil {
+		return stripped, errors.New("terminal session is not running")
+	}
+	_, err := ptmx.Write(payload)
+	return stripped, err
 }
 
 func (s *Session) Resize(cols, rows uint16) error {
@@ -288,7 +365,7 @@ func (s *Session) Terminate(reason string) error {
 		if reason == "" {
 			reason = "user_terminated"
 		}
-		s.exitReason = reason
+		s.exitReason = SanitizeDiagnosticText(reason, 96)
 	}
 	s.mu.Unlock()
 
@@ -427,6 +504,7 @@ type ManagerResourceSnapshot struct {
 type ManagerOptions struct {
 	Enabled           bool
 	RepoResolver      RepoResolver
+	CustodyVerifier   CustodyVerifier
 	MaxSessions       int
 	MaxExitedSessions int
 	ScrollbackSize    int
@@ -437,6 +515,7 @@ type Manager struct {
 	mu                sync.RWMutex
 	enabled           bool
 	resolver          RepoResolver
+	custodyVerifier   CustodyVerifier
 	maxSessions       int
 	maxExitedSessions int
 	scrollbackSize    int
@@ -465,6 +544,7 @@ func NewManager(opts ManagerOptions) *Manager {
 	return &Manager{
 		enabled:           opts.Enabled,
 		resolver:          opts.RepoResolver,
+		custodyVerifier:   opts.CustodyVerifier,
 		maxSessions:       maxS,
 		maxExitedSessions: maxExited,
 		scrollbackSize:    scroll,
@@ -513,8 +593,43 @@ func (m *Manager) Create(req CreateRequest) (*Session, error) {
 	if profile != AuthorityTrustedLocalHumanShell && profile != AuthorityManagedAgentExecution {
 		return nil, ErrInvalidAuthority
 	}
-	if profile == AuthorityManagedAgentExecution && strings.TrimSpace(req.TaskID) == "" {
-		return nil, fmt.Errorf("%w: managed_agent_execution requires an explicit Decapod task_id", ErrInvalidAuthority)
+
+	surfaceClass := SurfaceClassHumanShell
+	authorityClass := AuthorityClassLocalHumanInteractive
+	decapodCustodyVerified := false
+	admissionRef := strings.TrimSpace(req.DecapodAdmissionRef)
+
+	if profile == AuthorityTrustedLocalHumanShell {
+		if req.ClaimsGovernedProof || req.GovernedProofCapable || req.GrantsGovernedProof || admissionRef != "" {
+			return nil, ErrHumanShellProofForbidden
+		}
+	} else {
+		surfaceClass = SurfaceClassManagedAgentShell
+		authorityClass = AuthorityClassDecapodGovernedAgent
+		if req.ClaimsGovernedProof || req.GovernedProofCapable || req.GrantsGovernedProof {
+			return nil, fmt.Errorf("%w: interactive PTY cannot independently mint governed proof", ErrInvalidAuthority)
+		}
+		if strings.TrimSpace(req.TaskID) == "" {
+			return nil, fmt.Errorf("%w: managed_agent_execution requires an explicit Decapod task_id", ErrInvalidAuthority)
+		}
+		checkReq := CustodyCheckRequest{
+			RepoID:              repoID,
+			CanonicalRepoRoot:   canonRoot,
+			TaskID:              strings.TrimSpace(req.TaskID),
+			CustodyBranch:       strings.TrimSpace(req.CustodyBranch),
+			DecapodSessionID:    strings.TrimSpace(req.DecapodSessionID),
+			DecapodAdmissionRef: admissionRef,
+		}
+		if m.custodyVerifier != nil {
+			if err := m.custodyVerifier.VerifyManagedAgentCustody(checkReq); err != nil {
+				return nil, fmt.Errorf("%w: %v", ErrCustodyRequired, err)
+			}
+		} else {
+			if err := verifyLocalDecapodCustody(checkReq); err != nil {
+				return nil, fmt.Errorf("%w: %v", ErrCustodyRequired, err)
+			}
+		}
+		decapodCustodyVerified = true
 	}
 
 	m.mu.Lock()
@@ -558,7 +673,7 @@ func (m *Manager) Create(req CreateRequest) (*Session, error) {
 
 	cmd := exec.Command(resolvedBin, args...)
 	cmd.Dir = canonCwd
-	cmd.Env = buildSanitizedTerminalEnv(repoID, canonRoot, profile, req.TaskID)
+	cmd.Env = buildSanitizedTerminalEnv(repoID, canonRoot, profile, surfaceClass, authorityClass, req.TaskID)
 
 	ptmx, err := pty.StartWithAttrs(cmd, &pty.Winsize{Cols: cols, Rows: rows}, &syscall.SysProcAttr{
 		Setsid:  true,
@@ -576,9 +691,9 @@ func (m *Manager) Create(req CreateRequest) (*Session, error) {
 
 	now := time.Now().UTC()
 	sid := newSessionID()
-	title := strings.TrimSpace(req.Title)
+	title := SanitizeDiagnosticText(req.Title, 128)
 	if title == "" {
-		title = filepath.Base(canonRoot) + " · " + filepath.Base(resolvedBin)
+		title = SanitizeDiagnosticText(filepath.Base(canonRoot)+" · "+filepath.Base(resolvedBin), 128)
 	}
 	userID := strings.TrimSpace(req.UserID)
 	if userID == "" {
@@ -586,16 +701,20 @@ func (m *Manager) Create(req CreateRequest) (*Session, error) {
 	}
 
 	sess := &Session{
-		id:                sid,
-		title:             title,
-		repoID:            repoID,
-		canonicalRepoRoot: canonRoot,
-		canonicalCwd:      canonCwd,
-		userID:            userID,
-		taskID:            strings.TrimSpace(req.TaskID),
-		custodyBranch:     strings.TrimSpace(req.CustodyBranch),
-		authorityProfile:  profile,
-		state:             StateRunning,
+		id:                     sid,
+		title:                  title,
+		repoID:                 repoID,
+		canonicalRepoRoot:      canonRoot,
+		canonicalCwd:           canonCwd,
+		userID:                 userID,
+		taskID:                 strings.TrimSpace(req.TaskID),
+		custodyBranch:          strings.TrimSpace(req.CustodyBranch),
+		authorityProfile:       profile,
+		surfaceClass:           surfaceClass,
+		authorityClass:         authorityClass,
+		decapodCustodyVerified: decapodCustodyVerified,
+		decapodAdmissionRef:    SanitizeDiagnosticText(admissionRef, 128),
+		state:                  StateRunning,
 		cols:              cols,
 		rows:              rows,
 		pid:               pid,
@@ -857,7 +976,7 @@ func resolveScopedWorkdir(canonRoot, requested string) (string, error) {
 	return canonCand, nil
 }
 
-func buildSanitizedTerminalEnv(repoID, canonRoot, profile, taskID string) []string {
+func buildSanitizedTerminalEnv(repoID, canonRoot, profile, surfaceClass, authorityClass, taskID string) []string {
 	var env []string
 	hasLocale := false
 	for _, kv := range os.Environ() {
@@ -866,10 +985,12 @@ func buildSanitizedTerminalEnv(repoID, canonRoot, profile, taskID string) []stri
 			continue
 		}
 		k := strings.ToUpper(kv[:idx])
-		// Strip sensitive Darkmatter internal session/bridge tokens from child shell env (#121)
+		// Strip sensitive Darkmatter/Decapod internal session/bridge tokens from child shell env (#121)
 		if strings.HasPrefix(k, "DARKMATTER_SESSION") ||
 			strings.HasPrefix(k, "DARKMATTER_WORKSTATION_TOKEN") ||
-			strings.HasPrefix(k, "DARKMATTER_AMNION_TOKEN") {
+			strings.HasPrefix(k, "DARKMATTER_AMNION_TOKEN") ||
+			strings.HasPrefix(k, "DARKMATTER_REMOTE_VIEW_") ||
+			k == "DECAPOD_SESSION_PASSWORD" {
 			continue
 		}
 		if k == "LANG" || k == "LC_ALL" || k == "LC_CTYPE" {
@@ -890,12 +1011,79 @@ func buildSanitizedTerminalEnv(repoID, canonRoot, profile, taskID string) []stri
 		"DARKMATTER_REPO_ID="+repoID,
 		"DARKMATTER_REPO_ROOT="+canonRoot,
 		"DARKMATTER_AUTHORITY_PROFILE="+profile,
+		"DARKMATTER_SURFACE_CLASS="+surfaceClass,
+		"DARKMATTER_AUTHORITY_CLASS="+authorityClass,
+		"DARKMATTER_GOVERNED_PROOF_CAPABLE=0",
 		"DARKMATTER_GRANTS_GOVERNED_PROOF=0",
 	)
 	if taskID != "" {
 		env = append(env, "DARKMATTER_TASK_ID="+taskID)
 	}
 	return env
+}
+
+func verifyLocalDecapodCustody(req CustodyCheckRequest) error {
+	if strings.TrimSpace(req.TaskID) == "" {
+		return errors.New("missing Decapod task_id")
+	}
+	if strings.TrimSpace(req.DecapodSessionID) == "" {
+		return errors.New("missing active Decapod session_id")
+	}
+	if strings.TrimSpace(req.DecapodAdmissionRef) == "" {
+		return errors.New("missing Decapod admission_ref")
+	}
+	branch := strings.TrimSpace(req.CustodyBranch)
+	if branch == "" {
+		return errors.New("missing isolated custody_branch")
+	}
+	lowBranch := strings.ToLower(branch)
+	if lowBranch == "main" || lowBranch == "master" || lowBranch == "head" ||
+		lowBranch == "refs/heads/main" || lowBranch == "refs/heads/master" {
+		return errors.New("managed agent execution forbidden on protected branch")
+	}
+
+	// Verify .decapod/data/decapod.db exists inside the canonical repo root (no symlink escape)
+	decapodDir := filepath.Join(req.CanonicalRepoRoot, ".decapod")
+	dataDir := filepath.Join(decapodDir, "data")
+	dbPath := filepath.Join(dataDir, "decapod.db")
+	for _, p := range []string{decapodDir, dataDir, dbPath} {
+		fi, err := os.Lstat(p)
+		if err != nil {
+			return fmt.Errorf("Decapod custody store unavailable (%s)", filepath.Base(p))
+		}
+		if fi.Mode()&os.ModeSymlink != 0 {
+			return errors.New("refusing symlinked Decapod custody store")
+		}
+	}
+	canonDB, err := filepath.EvalSymlinks(dbPath)
+	if err != nil {
+		return errors.New("cannot resolve Decapod custody database")
+	}
+	rel, err := filepath.Rel(req.CanonicalRepoRoot, canonDB)
+	if err != nil || rel == ".." || strings.HasPrefix(rel, ".."+string(filepath.Separator)) {
+		return errors.New("Decapod custody database escapes canonical repository root")
+	}
+
+	db, err := sql.Open("sqlite", "file:"+canonDB+"?mode=ro&_pragma=busy_timeout(1500)")
+	if err != nil {
+		return errors.New("unable to open Decapod custody store read-only")
+	}
+	defer db.Close()
+
+	var status, assignedTo, owner string
+	rowErr := db.QueryRow(`SELECT COALESCE(status,''), COALESCE(assigned_to,''), COALESCE(owner,'') FROM tasks WHERE id = ?`, req.TaskID).
+		Scan(&status, &assignedTo, &owner)
+	if rowErr != nil {
+		return errors.New("Decapod task not found in repository custody store")
+	}
+	lowStatus := strings.ToLower(strings.TrimSpace(status))
+	if lowStatus == "done" || lowStatus == "closed" || lowStatus == "canceled" || lowStatus == "cancelled" {
+		return errors.New("Decapod task is not active")
+	}
+	if strings.TrimSpace(assignedTo) == "" && strings.TrimSpace(owner) == "" {
+		return errors.New("Decapod task has no active custody claim")
+	}
+	return nil
 }
 
 func clampUint16(v, lo, hi uint16) uint16 {

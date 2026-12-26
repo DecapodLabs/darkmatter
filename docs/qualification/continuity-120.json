@@ -1,0 +1,93 @@
+{
+  "schema_version": "darkmatter.workspace_continuity_qualification.v1",
+  "issue": "DecapodLabs/darkmatter#120",
+  "generated_at": "2026-12-26T03:37:44Z",
+  "synthetic_only": true,
+  "platform": "darwin/arm64",
+  "go_version": "go1.27.4",
+  "journal_schema_version": "darkmatter.workspace_journal.v2",
+  "default_transcript_policy": "none_default",
+  "default_persist_raw_transcripts": false,
+  "synthetic_running_emitted": false,
+  "implicit_rerun_blocked": true,
+  "all_scenarios_passed": true,
+  "scenarios": [
+    {
+      "id": "scen_1_atomic_checkpoint_crash",
+      "category": "durability",
+      "status": "PASS",
+      "enforcement": "internal/workstation/journal.go:Save (0600 temp-\u003efsync-\u003erename+dirsync+SHA-256)",
+      "measured_proof": "Simulated mid-save crash with truncated .journal-*.tmp preserved prior 0600 SHA-256 checkpoint (rev_atomic_good_1) intact with zero corruption."
+    },
+    {
+      "id": "scen_2_corruption_checksum_schema_migration",
+      "category": "integrity_and_schema",
+      "status": "PASS",
+      "enforcement": "internal/workstation/journal.go:LoadAndReconcileWithOptions",
+      "measured_proof": "Tampered SHA-256 -\u003e checksum_mismatch_recovered_clean; truncated JSON -\u003e corrupted_recovered_clean; future v99 -\u003e schema_unsupported_reset; legacy v1 migrated cleanly to v2 while rejecting secret fields and stripping SSRF/loopback/query-token URLs with zero panics."
+    },
+    {
+      "id": "scen_3_offline_restart_detach_reattach_and_reboot",
+      "category": "lifecycle_reconciliation",
+      "status": "PASS",
+      "enforcement": "internal/workstation/journal.go:reconcileTerminalMeta/reconcilePersistedWorkloadMeta, internal/workstation/workload.go:osProcessInspector",
+      "measured_proof": "Air-gapped loopback server honestly distinguished detached_live, reattached_live_external (verified PID/PGID/lstart), process_exited, interrupted, unknown, recoverable_governed_task, and post-reboot killed_after_reboot with zero synthetic running states and implicit_rerun_blocked=true."
+    },
+    {
+      "id": "scen_4_sleep_wake_and_ws_disconnect_reconnect",
+      "category": "sleep_wake_and_transport",
+      "status": "PASS",
+      "enforcement": "internal/server/workstation_handlers.go:handleJournal/handleTerminalWS, internal/workstation/journal.go:LoadAndReconcileWithOptions",
+      "measured_proof": "4-hour sleep/wake jump detected clock_jump_detected=true (14400s); real TCP WebSocket abrupt disconnect preserved backend PTY, reconciled as detached_live, and reconnected with fresh single-use ticket replaying BEFORE_DISCONNECT scrollback + live AFTER_RECONNECT output."
+    },
+    {
+      "id": "scen_5_revocation_and_account_switch_isolation",
+      "category": "auth_and_user_isolation",
+      "status": "PASS",
+      "enforcement": "internal/server/workstation_handlers.go:switchAccountSession/revokeSession/validateJournalPrincipalAndEpoch",
+      "measured_proof": "Account switch alice-\u003ebob rotated epoch, scrubbed alice caches, revoked alice token (401), blocked bob-\u003ealice read (403 principal_mismatch), returned clean empty scope for bob, rejected stale epoch header (401), and enforced session revoke (401)."
+    },
+    {
+      "id": "scen_6_same_basename_repo_isolation",
+      "category": "canonical_identity",
+      "status": "PASS",
+      "enforcement": "internal/server/workstation_handlers.go:resolveAndValidateJournalRepo/validateCanonicalRepoRoot, internal/workstation/journal.go:StorageKey",
+      "measured_proof": "Distinct canonical repos sharing basename 'app' (org-a/app vs org-b/app) stayed isolated (org-b/app returned empty), mismatched (repo_id, repo_root) returned 403, and unregistered rogue/app returned 403."
+    },
+    {
+      "id": "scen_7_duplicate_out_of_order_events",
+      "category": "idempotency",
+      "status": "PASS",
+      "enforcement": "internal/workstation/journal.go:ApplyLifecycleEvent, internal/server/workstation_handlers.go:handleJournal(/reconcile)",
+      "measured_proof": "Monotonic seq=5 applied; duplicate event_id rejected (duplicate_event_id), out-of-order seq=3 rejected (stale_or_out_of_order_seq), and synthetic running events rejected fail-closed."
+    },
+    {
+      "id": "scen_8_private_and_incognito_zero_disk_writes",
+      "category": "privacy_modes",
+      "status": "PASS",
+      "enforcement": "internal/workstation/journal.go:Save/LoadAndReconcileWithOptions, internal/server/workstation_handlers.go:handleWorkstationSession(/privacy)/handleJournal",
+      "measured_proof": "Incognito/private mode refused PUT with 403 (disk_bytes_written=0, 0 files created in journal dir), returned empty private_mode_ephemeral on GET without leaking standard journals, and scrubbed in-memory caches on close."
+    },
+    {
+      "id": "scen_9_zero_transcripts_secrets_and_url_policy",
+      "category": "privacy_and_zero_secret",
+      "status": "PASS",
+      "enforcement": "internal/workstation/journal.go, internal/server/secret_redactor.go:RedactSecretText, internal/server/zero_secret_gate.go:ZeroSecretGate, internal/workstation/url_policy.go",
+      "measured_proof": "persist_raw_transcripts=true denied (403); custom canary blocked fail-closed (400); raw_transcript stripped (transcript_retention_policy=none_default); secrets/cookies/tokens scrubbed from disk \u0026 response; file/private-IP/loopback/query-token URLs dropped."
+    },
+    {
+      "id": "scen_10_temporary_web_path_and_explicit_reset",
+      "category": "ephemeral_and_reset",
+      "status": "PASS",
+      "enforcement": "internal/workstation/journal.go:ResetScope, internal/server/workstation_handlers.go:handleJournal(/reset)",
+      "measured_proof": "#21 temporary_view returned 403 on PUT \u0026 GET with zero journal pollution; POST /api/v1/workstation/journal/reset cleared local journal to empty while .git/HEAD, .decapod/governance.json, and .decapod/memoria/note.md remained byte-for-byte untouched."
+    }
+  ],
+  "honest_residual_unverified": [
+    {
+      "detail": "Interactive macOS WindowServer relaunch and OS NSWorkspace.didWakeNotification delivery inside Darkmatter.app require a live GUI desktop session outside headless CI; all backend atomic checkpointing, boot_id reboot detection, sleep/wake clock-jump reconciliation, PID/PGID/lstart verification, TCP WebSocket reconnect, privacy mode zero-write, auth/repo isolation, and ES-module UI controls are verified automatically in Go and Node tests.",
+      "id": "macos_gui_app_relaunch_and_native_sleep_wake_notification",
+      "status": "UNVERIFIED_GUI_ONLY"
+    }
+  ]
+}

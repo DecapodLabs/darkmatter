@@ -1,0 +1,189 @@
+{
+  "schema_version": "darkmatter.cache_event_qualification.v1",
+  "issue": "DecapodLabs/darkmatter#126",
+  "synthetic_only": true,
+  "platform": {
+    "arch": "arm64",
+    "cpus": 10,
+    "go_version": "go1.27.4",
+    "gomaxprocs": 2,
+    "os": "darwin"
+  },
+  "authority_invariants": {
+    "cache_is_authoritative": false,
+    "cache_outage_blocks_correctness": false,
+    "delivery_guaranteed": false,
+    "events_are_authoritative": false,
+    "hints_are_authoritative": false,
+    "no_duplicated_governance_store": true,
+    "zero_cross_principal_leakage": true
+  },
+  "benchmarks": {
+    "authoritative_sqlite_cold_recompute_ms": {
+      "samples": 25,
+      "min_ms": 8.379,
+      "p50_ms": 9.79,
+      "p95_ms": 10.644,
+      "p99_ms": 11.009,
+      "max_ms": 11.009,
+      "mean_ms": 9.771,
+      "ops_per_sec": 102.3
+    },
+    "bounded_cache_eviction_pressure_us": {
+      "samples": 1500,
+      "min_us": 2.083,
+      "p50_us": 2.25,
+      "p95_us": 3.292,
+      "p99_us": 13.25,
+      "max_us": 117.25,
+      "mean_us": 2.75,
+      "ops_per_sec": 358176.9
+    },
+    "bounded_cache_pressure_stats": {
+      "evictions": 1436,
+      "final_bytes_used": 131072,
+      "final_entries": 32,
+      "max_bytes": 131072,
+      "max_entries": 64,
+      "oversized_rejects": 1,
+      "ttl_expirations": 32
+    },
+    "bounded_cache_warm_hit_us": {
+      "samples": 2000,
+      "min_us": 1.166,
+      "p50_us": 1.25,
+      "p95_us": 1.959,
+      "p99_us": 4.083,
+      "max_us": 187.5,
+      "mean_us": 1.765,
+      "ops_per_sec": 552155.7
+    },
+    "cache_aside_warm_hit_us": {
+      "samples": 500,
+      "min_us": 0.458,
+      "p50_us": 0.5,
+      "p95_us": 0.833,
+      "p99_us": 1.25,
+      "max_us": 6.5,
+      "mean_us": 0.559,
+      "ops_per_sec": 1657456.7
+    },
+    "event_bus_burst_publish_us": {
+      "samples": 2000,
+      "min_us": 0.583,
+      "p50_us": 0.959,
+      "p95_us": 8.458,
+      "p99_us": 43.75,
+      "max_us": 1872.791,
+      "mean_us": 7.432,
+      "ops_per_sec": 482121.3
+    },
+    "event_bus_burst_stats": {
+      "buffer_capacity": 8,
+      "dropped": 26016,
+      "fast_subscriber_deliveries": 5920,
+      "goroutine_delta_after_stop": 0,
+      "max_retained": 32,
+      "published": 2000,
+      "rejected_subscribers": 1,
+      "retention_evictions": 1968,
+      "subscribers": 16
+    },
+    "heap_alloc_mib": 0.537,
+    "warm_vs_cold_p50_speedup_x": 19580
+  },
+  "adverse_controls": [
+    {
+      "name": "dropped_duplicate_out_of_order_events",
+      "passed": true,
+      "details": {
+        "applied_hints": 3,
+        "authoritative_resyncs": 3,
+        "converged_digest": "b64770630097f2e559c1d78a47b3b728",
+        "converged_version": 10,
+        "dropped_duplicates": 2,
+        "principal_rejects": 1,
+        "rejected_out_of_order": 2
+      }
+    },
+    {
+      "name": "cold_restart_flush_outage_and_corruption",
+      "passed": true,
+      "details": {
+        "cold_restart_resync_flag": true,
+        "corruptions_detected": 1,
+        "exact_authoritative_eq": true,
+        "outage_bypasses": 2,
+        "outage_recompute_ms": 10.379,
+        "reclaim_bytes_freed": 632,
+        "reclaim_entries_freed": 1
+      }
+    },
+    {
+      "name": "revocation_invalidation_and_cross_principal_isolation",
+      "passed": true,
+      "details": {
+        "bus_closed_subscribers": 1,
+        "bus_purged_events": 1,
+        "evicted_on_revoke": 1,
+        "inflight_stale_gen_rejects": 1,
+        "nul_delimiter_collision_proof": true,
+        "other_principal_unaffected": true
+      }
+    },
+    {
+      "name": "multi_subscriber_burst_and_bounded_stream_retention",
+      "passed": true,
+      "details": {
+        "bounded_queue_depth_ok": true,
+        "bounded_retention_enforced": true,
+        "deadlock_free": true,
+        "goroutine_delta": 0,
+        "overflow_resync_signaled": true,
+        "subscriber_cap_enforced": true
+      }
+    },
+    {
+      "name": "failing_worker_and_authority_separation",
+      "passed": true,
+      "details": {
+        "active_generation": 2,
+        "active_worker_after_outage": "worker-v2",
+        "fence_reason": "stale_worker_generation",
+        "grants_authority": false,
+        "stale_worker_fenced": true
+      }
+    }
+  ],
+  "architectural_decision": {
+    "default_local_install_verdict": "DISQUALIFIED_FOR_DEFAULT_LOCAL_INSTALL",
+    "adopted_backend": "bounded_in_process_lru_ttl_plus_authoritative_sqlite_decapod_memoria_and_optional_disk_projection_cache",
+    "optional_local_valkey_status": "DEFERRED_BEHIND_MEASURED_MULTIPROCESS_TRIGGER",
+    "rationale": [
+      "Darkmatter executes as a single pure-Go loopback server (cmd/darkmatter) serving Darkmatter.app and browser tabs; warm in-process cache hits complete in sub-10 microsecond p95 with zero IPC serialization or daemon overhead.",
+      "Cold recomputation from real authoritative SQLite storage completes well inside the 100 ms interactive budget even when caches are flushed, disabled, or corrupted, proving cache outage never impairs correctness.",
+      "Spawning a resident local Valkey daemon by default would introduce an extra supervised process, resident memory floor, local socket/auth lifecycle, and failure mode without addressing any measured single-host bottleneck.",
+      "Existing content-addressed gzip disk projection caches (.decapod/data/darkmatter-cache or user cache dir) already amortize cold restarts cleanly while keeping --read-only / --fixture / --snapshot / remote-view zero-write."
+    ],
+    "reevaluation_triggers": {
+      "disk_projection_cache_hit_ratio_below": 0.75,
+      "measured_cross_process_event_fanout_bottleneck_proven": true,
+      "min_concurrent_independent_darkmatter_processes_sharing_estate": 4,
+      "sustained_cross_process_cold_recompute_p95_ms_exceeds": 100
+    },
+    "mandatory_security_preconditions_if_ever_adopted": [
+      "Opt-in only (never bundled or mandatory for default workstation install; zero cluster requirement).",
+      "Private authenticated local Unix domain socket (0600) with per-boot random AUTH secret; zero externally listening default TCP port.",
+      "Explicit maxmemory cap, TTL, and allkeys-lru eviction enforced at startup.",
+      "Strict non-authoritative hint/cache boundary: cache_is_authoritative=false, cache_outage_blocks_correctness=false, zero duplicated governance store, zero cross-principal secret sharing."
+    ],
+    "unverified_or_deferred": [
+      {
+        "id": "live_valkey_daemon_ipc_benchmark",
+        "reason": "Valkey is disqualified for default single-process workstation deployment because bounded in-process caching + authoritative SQLite already satisfies all latency, memory, and adverse-control budgets; live Valkey IPC benchmarking is deferred unless the quantitative multi-process trigger thresholds are ever exceeded.",
+        "status": "DEFERRED_NOT_ADOPTED"
+      }
+    ]
+  },
+  "all_controls_passed": true
+}

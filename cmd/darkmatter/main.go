@@ -7,6 +7,7 @@ import (
 	"flag"
 	"fmt"
 	"io"
+	"log"
 	"net"
 	"net/http"
 	"os"
@@ -36,6 +37,7 @@ import (
 	"github.com/DecapodLabs/darkmatter/internal/terminal"
 	"github.com/DecapodLabs/darkmatter/internal/tui"
 	"github.com/DecapodLabs/darkmatter/internal/vaultbridge"
+	"github.com/DecapodLabs/darkmatter/internal/workstation"
 )
 
 var Version = "5.2.0"
@@ -429,6 +431,7 @@ func runWithIO(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 	})
 
 	var termMgr *terminal.Manager
+	var workloadRec *workstation.WorkloadReconciler
 	if allowAmnion {
 		if resolver, ok := provider.(server.ManifoldRepoResolver); ok {
 			termMgr = terminal.NewManager(terminal.ManagerOptions{
@@ -437,6 +440,7 @@ func runWithIO(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 			})
 			defer termMgr.Close()
 		}
+		workloadRec = workstation.NewWorkloadReconciler().WithStatePath(workstation.DefaultWorkloadStatePath())
 	}
 
 	handler := server.NewHandler(server.Options{
@@ -447,12 +451,14 @@ func runWithIO(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 		VaultBridge:              vBridge,
 		AmnionHandler:            amnionHandler,
 		TerminalManager:          termMgr,
+		WorkloadReconciler:       workloadRec,
 		AmnionStartupUnavailable: allowAmnion && amnionHandler == nil,
 		ComponentsMode:           componentsMode,
 		InteractionDegraded:      interactionDegraded,
 		DegradedComponents:       degradedComponents,
 		CloudConnector:           cloudConnector,
 		RemoteView:               remoteViewAuth,
+		ReadOnly:                 *readOnly,
 		GroupManifestPath:        strings.TrimSpace(*groupManifestPath),
 		AirGapMode:               *airGapMode,
 		AirGapBundlePath:         strings.TrimSpace(*airGapBundle),
@@ -468,6 +474,7 @@ func runWithIO(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 		Handler:           handler,
 		ReadHeaderTimeout: 5 * time.Second,
 		IdleTimeout:       60 * time.Second,
+		ErrorLog:          log.New(server.NewRedactingWriter(stderr), "darkmatter: http: ", 0),
 	}
 	srv.RegisterOnShutdown(notifyShutdown)
 

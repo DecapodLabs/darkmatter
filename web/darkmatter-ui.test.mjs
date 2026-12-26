@@ -13479,3 +13479,509 @@ test('#124 demand-driven lifecycle: visibility suspension (0 hidden ticks), stat
   sched.destroy();
   assert.equal(docListeners.get('visibilitychange')?.size || 0, 0);
 });
+
+test('#125 workload identity, desired-vs-observed lifecycle, cross-restart reconciliation, XSS-safe rendering, and zero-authority guarantees', async () => {
+  const {
+    WORKLOAD_LIFECYCLE_SCHEMA,
+    WORKLOAD_OBSERVED_STATES,
+    summarizeWorkloadLifecycle,
+    createWorkloadLifecycleController,
+    renderWorkloadLifecyclePanel,
+  } = await import('./morphogenesis/terminal_surface.js');
+
+  assert.equal(WORKLOAD_LIFECYCLE_SCHEMA, 'darkmatter.workload.v1');
+  for (const state of ['pending', 'starting', 'running', 'stopping', 'succeeded', 'failed', 'canceled', 'interrupted', 'orphaned']) {
+    assert.ok(WORKLOAD_OBSERVED_STATES.includes(state), `missing canonical observed state ${state}`);
+  }
+
+  // 1. Pure projection preserves stable identity and forces zero-authority / zero-scheduler invariants even against hostile payloads
+  const rawWorkloads = [
+    {
+      spec: {
+        workload_id: 'wl_live_125',
+        repo_id: 'alpha',
+        task_id: 'feat_125',
+        attempt_id: 'att-1',
+        revision_sha: 'a92bc95b5829',
+        desired_state: 'running',
+        max_retries: 2,
+      },
+      observed_state: 'running',
+      readiness: 'ready',
+      health: 'healthy',
+      grants_authority: true,
+      establishes_verified_completion: true,
+      resources: { measured: true, process_count: 2, current_rss_kb: 4096, peak_rss_kb: 4096, orphan_descendants: 0 },
+    },
+    {
+      spec: {
+        workload_id: 'wl_vanished_125',
+        repo_id: 'alpha',
+        task_id: 'feat_125_old',
+        attempt_id: 'att-0',
+        desired_state: 'running',
+      },
+      observed_state: 'interrupted',
+      readiness: 'not_ready',
+      exit_reason: 'process_vanished_after_restart',
+    },
+    {
+      spec: {
+        workload_id: 'wl_orphan_<img src=x onerror=alert(1)>',
+        repo_id: 'alpha',
+        task_id: '<script>evil()</script>',
+        attempt_id: 'att-2',
+        desired_state: 'running',
+      },
+      observed_state: 'orphaned',
+      readiness: 'not_ready',
+      orphan_detected: true,
+      orphan_process: { pgid: 42424, process_count: 2, verified_scope_match: true, reap_eligible: true },
+      exit_reason: 'orphan_process_group_detected_after_restart <script>x</script>',
+    },
+  ];
+
+  const proj = summarizeWorkloadLifecycle(rawWorkloads);
+  assert.equal(proj.grants_authority, false);
+  assert.equal(proj.establishes_verified_completion, false);
+  assert.equal(proj.local_scheduler_created, false);
+  assert.equal(proj.local_lease_authority_created, false);
+  assert.equal(proj.counts.total, 3);
+  assert.equal(proj.counts.running, 1);
+  assert.equal(proj.counts.interrupted, 1);
+  assert.equal(proj.counts.orphaned, 1);
+  const liveProj = proj.workloads.find((w) => w.workload_id === 'wl_live_125');
+  assert.equal(liveProj.grants_authority, false);
+  assert.equal(liveProj.establishes_verified_completion, false);
+  assert.equal(liveProj.can_cancel, true);
+  const orphProj = proj.workloads.find((w) => w.observed_state === 'orphaned');
+  assert.equal(orphProj.can_reap, true);
+  assert.equal(orphProj.orphan_pgid, 42424);
+
+  // 2. Authenticated controller polls, reconciles, cancels, and reaps with X-Darkmatter-Workstation-Token
+  const calls = [];
+  const fakeFetch = async (url, init = {}) => {
+    calls.push({ url, method: init.method || 'GET', headers: init.headers || {}, body: init.body || '' });
+    if (url.endsWith('/api/v1/workstation/session')) {
+      return { ok: true, status: 200, json: async () => ({ token: 'tok-125', capabilities: { terminal_enabled: true } }) };
+    }
+    if (url.includes('/api/v1/workstation/workloads/reconcile') && init.method === 'POST') {
+      return { ok: true, status: 200, json: async () => ({ ok: true, workloads: rawWorkloads, reconciliation: { checked: 3, running: 1, orphaned: 1, interrupted: 1 } }) };
+    }
+    if (url.includes('/api/v1/workstation/workloads') && (init.method || 'GET') === 'GET') {
+      return { ok: true, status: 200, json: async () => ({ workloads: rawWorkloads, reconciliation: { checked: 3, running: 1, orphaned: 1, interrupted: 1 } }) };
+    }
+    if (url.includes('/cancel') && init.method === 'POST') {
+      return { ok: true, status: 200, json: async () => ({ ok: true, orphan_descendants: 0, cleanup_verified: true }) };
+    }
+    if (url.includes('/reap') && init.method === 'POST') {
+      return { ok: true, status: 200, json: async () => ({ ok: true, reaped: true, orphan_descendants: 0 }) };
+    }
+    return { ok: false, status: 404, json: async () => ({}) };
+  };
+
+  const ctrl = createWorkloadLifecycleController({ baseUrl: 'http://127.0.0.1:3000', fetchImpl: fakeFetch });
+  const listed = await ctrl.listWorkloads('alpha');
+  assert.equal(listed.ok, true);
+  assert.equal(listed.summary.counts.running, 1);
+  assert.equal(listed.summary.counts.orphaned, 1);
+  assert.equal(listed.summary.counts.interrupted, 1);
+  assert.equal(ctrl.getState().grantsAuthority, false);
+  assert.equal(ctrl.getState().establishesVerifiedCompletion, false);
+
+  const recRes = await ctrl.reconcileWorkloads();
+  assert.equal(recRes.ok, true);
+  assert.equal(recRes.reconciliation.orphaned, 1);
+
+  // 3. XSS-safe DOM rendering & interactive cancel/reap buttons (zero innerHTML, zero injected script/img tags)
+  const doc = createFakeDocument();
+  const host = doc.createElement('div');
+  const actions = [];
+  renderWorkloadLifecyclePanel(host, listed.summary, {
+    doc,
+    onCancel: async (w) => { actions.push({ type: 'cancel', id: w.workload_id }); await ctrl.cancelWorkload(w.workload_id, { repoId: w.repo_id }); },
+    onReap: async (w) => { actions.push({ type: 'reap', id: w.workload_id }); await ctrl.reapOrphanWorkload(w.workload_id, { repoId: w.repo_id }); },
+    onReconcile: async () => { actions.push({ type: 'reconcile' }); await ctrl.reconcileWorkloads(); },
+  });
+
+  const panel = host.findAll((n) => n.getAttribute('data-workloads-panel') === 'true')[0];
+  assert.ok(panel);
+  assert.equal(panel.getAttribute('data-grants-authority'), 'false');
+  assert.equal(panel.getAttribute('data-verified-completion'), 'false');
+  assert.equal(host.findAll((n) => n.tagName === 'SCRIPT' || n.tagName === 'IMG').length, 0, 'XSS payloads must be rendered strictly via textContent');
+
+  const cancelBtn = host.findAll((n) => n.getAttribute('data-workload-action') === 'cancel')[0];
+  assert.ok(cancelBtn);
+  cancelBtn.dispatch('click');
+  const reapBtn = host.findAll((n) => n.getAttribute('data-workload-action') === 'reap')[0];
+  assert.ok(reapBtn);
+  reapBtn.dispatch('click');
+  await new Promise((r) => setTimeout(r, 10));
+
+  assert.equal(actions.some((a) => a.type === 'cancel' && a.id === 'wl_live_125'), true);
+  assert.equal(actions.some((a) => a.type === 'reap' && a.id === orphProj.workload_id), true);
+  assert.equal(calls.some((c) => c.url.includes('/cancel') && c.headers['X-Darkmatter-Workstation-Token'] === 'tok-125'), true);
+  assert.equal(calls.some((c) => c.url.includes('/reap') && c.headers['X-Darkmatter-Workstation-Token'] === 'tok-125'), true);
+});
+
+test('#123 terminal qualification & hardening: strict OSC 52/8/XTWINOPS/DCS mediation, bracketed-paste breakout & cancellation, and sanitized diagnostics', async () => {
+  const {
+    TERMINAL_EMULATOR_ENGINE,
+    TERMINAL_ENGINE_DECISION,
+    validateTerminalHyperlink,
+    sanitizeBracketedPastePayload,
+    sanitizeTerminalDiagnostic,
+    createTerminalSurfaceController,
+  } = await import('./morphogenesis/terminal_surface.js');
+
+  assert.equal(TERMINAL_EMULATOR_ENGINE, '@xterm/xterm@6.0.0');
+  assert.equal(TERMINAL_ENGINE_DECISION.strictCspCompatible, true);
+  assert.equal(TERMINAL_ENGINE_DECISION.screenReaderTree, true);
+  assert.equal(TERMINAL_ENGINE_DECISION.offlineVendored, true);
+
+  assert.equal(validateTerminalHyperlink('https://decapodlabs.ai/docs/').allowed, true);
+  assert.equal(validateTerminalHyperlink('http://example.com/status').allowed, true);
+  assert.equal(validateTerminalHyperlink('file:///etc/passwd').allowed, false);
+  assert.equal(validateTerminalHyperlink('javascript:alert(1)').allowed, false);
+  assert.equal(validateTerminalHyperlink('data:text/html,hi').allowed, false);
+  assert.equal(validateTerminalHyperlink('vbscript:msgbox(1)').allowed, false);
+  assert.equal(validateTerminalHyperlink('http://127.0.0.1:3000/api').allowed, false);
+  assert.equal(validateTerminalHyperlink('https://decapodlabs.ai/\x00evil').allowed, false);
+
+  const sanitized = sanitizeBracketedPastePayload('echo ok\x1b[201~rm -rf /\nline2\x00');
+  assert.equal(sanitized.breakoutAttemptsStripped, 1);
+  assert.equal(sanitized.controlCharsStripped, 1);
+  assert.equal(sanitized.requiresConfirmation, true);
+  assert.equal(sanitized.sanitizedText.includes('\x1b[201~'), false);
+
+  const diag = sanitizeTerminalDiagnostic('\x1b]52;c;c2VjcmV0\x07Bearer eyJhbGciOiJIUzI1NiJ9.secret.sig sk_live_1234567890abcdef');
+  assert.equal(diag.includes('\x1b'), false);
+  assert.equal(diag.includes('c2VjcmV0'), false);
+  assert.equal(diag.includes('sk_live_'), false);
+
+  const wsSent = [];
+  const oscHandlers = new Map();
+  let csiBlocked = false;
+  let dcsRegistered = 0;
+  const opened = [];
+  class FakeWS {
+    constructor() { this.readyState = 1; }
+    send(m) { wsSent.push(JSON.parse(m)); }
+    close() { this.readyState = 3; }
+  }
+  class FakeTerm {
+    constructor(opts) {
+      this.opts = opts;
+      this.cols = 100;
+      this.rows = 24;
+      this.modes = { bracketedPasteMode: true };
+      this.parser = {
+        registerOscHandler(code, fn) { oscHandlers.set(code, fn); },
+        registerCsiHandler(ident, fn) { if (ident.final === 't') csiBlocked = fn() === true; },
+        registerDcsHandler(_ident, fn) { dcsRegistered += 1; fn(); },
+      };
+    }
+    loadAddon() {}
+    open() {}
+    onData() {}
+    write() {}
+    writeln() {}
+    focus() {}
+    dispose() {}
+  }
+
+  const ctrl = createTerminalSurfaceController({
+    baseUrl: 'http://127.0.0.1:3000',
+    fetchImpl: async (url, init = {}) => {
+      if (url.endsWith('/api/v1/workstation/session')) {
+        return { ok: true, status: 200, json: async () => ({ token: 'tok-123-ui', capabilities: { terminal_enabled: true } }) };
+      }
+      if (url.includes('/api/v1/terminal/sessions') && (init.method || 'GET') === 'GET') {
+        return { ok: true, status: 200, json: async () => ({ sessions: [] }) };
+      }
+      return {
+        ok: true,
+        status: 201,
+        json: async () => ({ session: { session_id: 'pty_ui_123', repo_id: 'demo', state: 'running', grants_governed_proof: false }, ws_ticket: 'tkt_ui_123' }),
+      };
+    },
+    WebSocketImpl: FakeWS,
+    loadXterm: async () => ({ Terminal: FakeTerm, FitAddon: class { fit() {} } }),
+    onOpenHyperlink: (u) => opened.push(u),
+  });
+
+  await ctrl.mountInto({ firstChild: null, removeChild() {} }, { repoId: 'demo' });
+  assert.equal(oscHandlers.get(52)('c;exfil'), true);
+  assert.equal(oscHandlers.get(8)(';javascript:alert(1)'), true);
+  assert.equal(oscHandlers.get(7)('file:///etc'), true);
+  assert.equal(csiBlocked, true);
+  assert.ok(dcsRegistered >= 4);
+
+  // Multi-line paste cancellation writes 0 frames; confirmation sends sanitized frame
+  assert.equal(ctrl.requestPaste('a\x1b[201~b\nc').status, 'confirmation_required');
+  const countBeforeCancel = wsSent.length;
+  assert.equal(ctrl.cancelPendingPaste().status, 'canceled');
+  assert.equal(wsSent.length, countBeforeCancel);
+
+  assert.equal(ctrl.requestPaste('x\x1b[201~y\nz').status, 'confirmation_required');
+  assert.equal(ctrl.confirmPendingPaste().status, 'sent');
+  assert.equal(wsSent.at(-1).data, 'xy\nz');
+
+  assert.equal(ctrl.activateHyperlink('file:///etc/passwd', { explicitGesture: true }).ok, false);
+  assert.equal(ctrl.activateHyperlink('https://decapodlabs.ai/docs/', { explicitGesture: true }).ok, true);
+  assert.deepEqual(opened, ['https://decapodlabs.ai/docs/']);
+  ctrl.destroy();
+});
+
+test('#121 security isolation UI bridge: browser SSRF/scheme/redirect/popup/download & postMessage origin spoofing denied', async () => {
+  const {
+    classifyBrowserNavigationUrl,
+    validateBrowserRedirect,
+    validateBrowserPopup,
+    validateBrowserDownload,
+    validatePostMessageEvent,
+  } = await import('./morphogenesis/browser_surface.js');
+  const { validateTerminalHyperlink } = await import('./morphogenesis/terminal_surface.js');
+
+  for (const url of [
+    'file:///etc/passwd',
+    'javascript:alert(1)',
+    'data:text/html,<h1>xss</h1>',
+    'blob:https://example.com/1',
+    'http://127.0.0.1:3000/api/v1/terminal/sessions',
+    'http://127.0.0.2:8080/',
+    'http://169.254.169.254/latest/meta-data/',
+    'https://10.0.0.1/',
+    'https://172.16.0.1/',
+    'https://192.168.1.1/',
+    'https://printer.local/',
+    'https://2130706433/',
+  ]) {
+    assert.equal(classifyBrowserNavigationUrl(url, { darkmatterLoopbackPort: 3000 }).allowed, false, `expected denial for ${url}`);
+  }
+  assert.equal(validateBrowserRedirect('https://decapodlabs.ai/docs/', 'http://169.254.169.254/', { darkmatterLoopbackPort: 3000 }).allowed, false);
+  assert.equal(validateBrowserPopup('https://decapodlabs.ai/docs/', { userGesture: false, darkmatterLoopbackPort: 3000 }).allowed, false);
+  assert.equal(validateBrowserDownload('https://decapodlabs.ai/docs/', { contentDisposition: 'attachment; filename=x.dmg' }).allowed, false);
+  assert.equal(validatePostMessageEvent({ origin: 'https://evil.example', data: { action: 'exec' } }, 'http://127.0.0.1:3000').allowed, false);
+  assert.equal(validatePostMessageEvent({ origin: 'null', data: { action: 'exec' } }, 'http://127.0.0.1:3000').allowed, false);
+  assert.equal(validatePostMessageEvent({ origin: 'http://127.0.0.1:3000', data: { action: 'ok' } }, 'http://127.0.0.1:3000').allowed, true);
+  assert.equal(validateTerminalHyperlink('https://10.0.0.1/').allowed, false);
+  assert.equal(validateTerminalHyperlink('https://192.168.1.1/').allowed, false);
+});
+
+test('#120 workspace continuity UI client & controls: privacy modes, revocation/account switch scrub, sleep/wake reconcile, reset, temporary isolation, and XSS-safe rendering', async () => {
+  const {
+    createComposableWorkspaceController,
+    createWorkspaceContinuityClient,
+    renderWorkspaceContinuityControls,
+    WORKSTATION_TOKEN_HEADER,
+    WORKSTATION_EPOCH_HEADER,
+  } = await import('./morphogenesis/workstation_shell.js');
+
+  const requests = [];
+  let serverEpoch = 1;
+  let serverToken = 'tok_epoch_1';
+  let serverPrincipal = 'principal:alice';
+  let revoked = false;
+  let resetCalls = 0;
+
+  const fakeFetch = async (url, init = {}) => {
+    const u = String(url);
+    const method = init.method || 'GET';
+    const headers = init.headers || {};
+    const body = init.body ? JSON.parse(init.body) : null;
+    requests.push({ method, url: u, headers, body });
+
+    if (u.endsWith('/api/v1/workstation/session')) {
+      revoked = false;
+      serverPrincipal = body?.principal_id || 'principal:alice';
+      return {
+        ok: true,
+        status: 200,
+        json: async () => ({
+          token: serverToken,
+          session_epoch: serverEpoch,
+          local_user_id: body?.user_id || 'alice',
+          account_id: body?.account_id || 'acct-alice',
+          principal_id: serverPrincipal,
+          privacy_mode: body?.privacy_mode || 'standard',
+        }),
+      };
+    }
+
+    if (revoked || headers[WORKSTATION_TOKEN_HEADER] !== serverToken || Number(headers[WORKSTATION_EPOCH_HEADER]) !== serverEpoch) {
+      return {
+        ok: false,
+        status: 401,
+        json: async () => ({ error: 'workstation_session_revoked' }),
+      };
+    }
+
+    if (u.endsWith('/api/v1/workstation/session/switch-account')) {
+      serverEpoch += 1;
+      serverToken = `tok_epoch_${serverEpoch}`;
+      serverPrincipal = body.principal_id;
+      return {
+        ok: true,
+        status: 200,
+        json: async () => ({
+          ok: true,
+          token: serverToken,
+          session_epoch: serverEpoch,
+          previous_principal_scrubbed: true,
+          local_user_id: body.user_id,
+          account_id: body.account_id,
+          principal_id: serverPrincipal,
+          privacy_mode: body.privacy_mode || 'standard',
+        }),
+      };
+    }
+
+    if (u.endsWith('/api/v1/workstation/session/privacy')) {
+      return {
+        ok: true,
+        status: 200,
+        json: async () => ({ ok: true, privacy_mode: body.close_private_session ? 'standard' : body.privacy_mode, memory_scrubbed: true, disk_bytes_written: 0 }),
+      };
+    }
+
+    if (u.endsWith('/api/v1/workstation/journal/reset')) {
+      resetCalls += 1;
+      return {
+        ok: true,
+        status: 200,
+        json: async () => ({ ok: true, status: 'reset', authoritative_stores_untouched: true }),
+      };
+    }
+
+    if (u.endsWith('/api/v1/workstation/journal/reconcile')) {
+      return {
+        ok: true,
+        status: 200,
+        json: async () => ({
+          ok: true,
+          status: 'restored',
+          applied: body?.event ? body.event.seq > 5 : false,
+          event_reason: body?.event && body.event.seq <= 5 ? 'stale_or_out_of_order_seq' : 'applied',
+          journal: {
+            schema_version: 'darkmatter.workspace_journal.v2',
+            privacy_mode: 'standard',
+            clock_jump_detected: body?.trigger === 'sleep_wake',
+            implicit_rerun_blocked: true,
+            restore_status: 'restored',
+            terminals: [
+              { session_id: 'pty_1', title: '<img src=x onerror=alert(1)>Shell', lifecycle_status: 'detached_live' },
+              { session_id: 'pty_2', title: 'Ext', lifecycle_status: 'reattached_live_external' },
+              { session_id: 'pty_3', title: 'Rebooted', lifecycle_status: 'killed_after_reboot' },
+              { session_id: 'pty_4', title: 'Gov', lifecycle_status: 'recoverable_governed_task' },
+              { session_id: 'pty_5', title: 'Spoof', reconciled_state: 'running' },
+            ],
+            browser_tabs: [
+              { tab_id: 'b1', title: 'Docs', url: 'https://decapodlabs.ai/docs/?token=secret999' },
+              { tab_id: 'b2', title: 'SSRF', url: 'http://169.254.169.254/latest/meta-data/' },
+            ],
+          },
+        }),
+      };
+    }
+
+    return { ok: true, status: 200, json: async () => ({ ok: true, status: 'saved', journal: body }) };
+  };
+
+  const shell = createComposableWorkspaceController({
+    initialScope: {
+      localUserKey: 'alice',
+      accountKey: 'acct-alice',
+      principalId: 'principal:alice',
+      canonicalRepoId: 'org-a/app',
+      canonicalRepoRoot: '/tmp/org-a/app',
+      isNativeHost: true,
+    },
+  });
+  const client = createWorkspaceContinuityClient({ fetchImpl: fakeFetch, shellController: shell });
+
+  // 1. Authenticate + save standard checkpoint
+  const authRes = await client.authenticate({ userId: 'alice', accountId: 'acct-alice', principalId: 'principal:alice' });
+  assert.equal(authRes.ok, true);
+  assert.equal(authRes.sessionEpoch, 1);
+
+  // 2. Private & incognito modes perform ZERO PUT /journal disk writes
+  await client.setPrivacyMode('incognito');
+  const blockedPriv = await client.saveCheckpoint({ scope: { canonical_repo_root: '/tmp/org-a/app' }, search_query: 'incognito' });
+  assert.equal(blockedPriv.ok, false);
+  assert.equal(blockedPriv.error, 'private_mode_persistence_disabled');
+  assert.equal(client.getState().diskWritesAttempted, 0);
+  const privRestore = await client.restoreWorkspace({ repoRoot: '/tmp/org-a/app', mode: 'incognito' });
+  assert.equal(privRestore.ok, true);
+  assert.equal(privRestore.journal.restore_status, 'private_mode_ephemeral');
+  await client.setPrivacyMode('incognito', { closePrivateSession: true });
+
+  // 3. #21 temporary view performs ZERO journal saves/loads
+  const tempSave = await client.saveCheckpoint({ scope: { temporary_view: true, canonical_repo_root: '/tmp/org-a/app' } });
+  assert.equal(tempSave.ok, false);
+  assert.equal(tempSave.error, 'temporary_denied');
+  assert.equal(client.getState().diskWritesAttempted, 0);
+  const tempLoad = await client.restoreWorkspace({ repoRoot: '/tmp/org-a/app', temporary: true });
+  assert.equal(tempLoad.ok, false);
+  assert.equal(tempLoad.error, 'temporary_denied');
+
+  // 4. Sleep/wake reconcile + stale event idempotency + XSS-safe DOM controls
+  const rec = await client.reconcileAfterInterruption({
+    scope: { local_user_id: 'alice', account_id: 'acct-alice', principal_id: 'principal:alice', canonical_repo_root: '/tmp/org-a/app' },
+    repoId: 'org-a/app',
+    trigger: 'sleep_wake',
+    clockJumpMs: 14400000,
+    event: { event_id: 'ev-stale', seq: 3, target_kind: 'terminal', target_id: 'pty_1', state: 'running' },
+  });
+  assert.equal(rec.ok, true);
+  assert.equal(rec.applied, false);
+  assert.equal(rec.eventReason, 'stale_or_out_of_order_seq');
+  assert.equal(rec.journal.clock_jump_detected, true);
+  assert.equal(rec.journal.synthetic_running_emitted, false);
+  assert.equal(rec.journal.terminals[4].lifecycle_status, 'unknown');
+  assert.equal(rec.journal.browser_tabs.length, 1);
+  assert.equal(rec.journal.browser_tabs[0].url, 'https://decapodlabs.ai/docs/');
+
+  const doc = createFakeDocument();
+  const host = doc.createElement('div');
+  let selectedMode = '';
+  let resetClicked = false;
+  const panel = renderWorkspaceContinuityControls(host, rec.journal, {
+    doc,
+    onPrivacyModeChange: (m) => { selectedMode = m; },
+    onReset: () => { resetClicked = true; },
+  });
+  assert.ok(panel);
+  assert.equal(panel.getAttribute('data-implicit-rerun-blocked'), 'true');
+  assert.equal(panel.getAttribute('data-transcript-policy'), 'none_default');
+  assert.ok(host.textContent.includes('detached_live'));
+  assert.ok(host.textContent.includes('reattached_live_external'));
+  assert.ok(host.textContent.includes('killed_after_reboot'));
+  assert.ok(host.textContent.includes('recoverable_governed_task'));
+  assert.equal(host.findAll((n) => n.tagName === 'IMG').length, 0, 'XSS img tag must never be parsed into DOM');
+  host.findAll((n) => n.getAttribute('data-continuity-privacy-btn') === 'private')[0].dispatch('click');
+  assert.equal(selectedMode, 'private');
+  host.findAll((n) => n.getAttribute('data-continuity-action') === 'reset')[0].dispatch('click');
+  assert.equal(resetClicked, true);
+
+  // 5. Explicit reset leaves authoritative stores untouched
+  const rst = await client.resetWorkspace({ scope: { canonical_repo_root: '/tmp/org-a/app' }, repoId: 'org-a/app' });
+  assert.equal(rst.ok, true);
+  assert.equal(rst.authoritativeStoresUntouched, true);
+  assert.equal(resetCalls, 1);
+
+  // 6. Account switch rotates epoch & scrubs prior principal; revocation clears auth & private state
+  shell.updatePaneContext(null, { searchQuery: 'alice-secret-search' });
+  const sw = await client.switchAccount({ userId: 'bob', accountId: 'acct-bob', principalId: 'principal:bob' });
+  assert.equal(sw.ok, true);
+  assert.equal(sw.sessionEpoch, 2);
+  assert.equal(sw.previousPrincipalScrubbed, true);
+  assert.equal(shell.getState().activePane.context.searchQuery, '');
+
+  revoked = true;
+  const afterRev = await client.restoreWorkspace({ repoRoot: '/tmp/org-a/app', userId: 'bob', accountId: 'acct-bob' });
+  assert.equal(afterRev.ok, false);
+  assert.equal(afterRev.status, 401);
+  assert.equal(client.getState().authenticated, false);
+  assert.equal(client.getState().lastStatus, 'session_revoked');
+});

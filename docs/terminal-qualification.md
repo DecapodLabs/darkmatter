@@ -2,35 +2,40 @@
 
 ## Decision
 
-Darkmatter selects **`@xterm/xterm@6.0.0`** (`xterm.mjs` + `xterm.css`) paired with **`@xterm/addon-fit@0.11.0`** (`addon-fit.mjs`) as its default embedded terminal emulator, fronted by a pluggable `TerminalEmulatorAdapter` (`web/morphogenesis/terminal_surface.js`) and a server-side VT escape mediator (`internal/terminal/escape_filter.go`) over Go `github.com/creack/pty`.
+Darkmatter selects vendored MIT **`@xterm/xterm@6.0.0`** (`web/vendor/xterm/xterm.mjs` + `xterm.css`) paired with **`@xterm/addon-fit@0.11.0`** (`web/vendor/xterm/addon-fit.mjs`) as its default embedded offline terminal emulator, fronted by the pluggable `createTerminalSurfaceController` boundary (`web/morphogenesis/terminal_surface.js`) and a UTF-8-aware server-side VT escape & paste mediator (`internal/terminal/escape_filter.go`) over pure-Go `github.com/creack/pty` (`CGO_ENABLED=0`).
 
-`ghostty-web@0.4.0` (`libghostty-vt` compiled to WASM) was benchmarked head-to-head and **deferred** as the default embedded engine until it supports strict CSP without `'wasm-unsafe-eval'`, a screen-reader accessibility tree, and client-side OSC mediation hooks (or until a native macOS `libghostty` C/Metal framework is qualified for `DarkmatterApp.swift`).
+`ghostty-web@0.4.0` (`libghostty-vt` compiled to WASM) and native `libghostty-vt` were evaluated head-to-head and **deferred** until strict CSP compatibility without `'wasm-unsafe-eval'`, a screen-reader ARIA accessibility tree, and client-side OSC/CSI/DCS/hyperlink mediation hooks exist (or a versioned signed native `libghostty` C/XCFramework ABI can be integrated without breaking pure-Go browser parity).
 
-## Measured Comparison (Apple M1 Max, macOS, Headless Chrome CDP + Real Go `creack/pty`)
+Complete measured ADR, fallback triggers, adverse-control matrix, and repeatable command ledger:
+- [`docs/qualification/terminal-123.md`](qualification/terminal-123.md)
+- [`docs/qualification/terminal-123.json`](qualification/terminal-123.json)
+
+## Measured Comparison (`darwin/arm64`, Isolated Headless Chrome CDP + Real Go `creack/pty`)
 
 | Criterion | `ghostty-web@0.4.0` (MIT) | `@xterm/xterm@6.0.0` + `addon-fit@0.11.0` (MIT) |
-|---|---|---|
-| Runtime payload size | `1,079 KB` (`666 KB` ESM + `413 KB` WASM) | `354 KB` (`345 KB` ESM + `2 KB` fit + `7 KB` CSS) |
-| Strict CSP (`script-src 'self'`) | **FAIL** (`CompileError`: requires `'wasm-unsafe-eval'`) | **PASS** (zero CSP relaxation) |
-| Cold init latency | `25.5 ms` | `20.9 ms` |
-| Unicode / TrueColor / Alt-screen / Bracketed paste | `3.5 ms` | `3.3 ms` |
-| 2 MB output flood throughput | `49.7 ms` | `135.3 ms` |
-| JS Heap after 2 MB flood | `6.07 MB` | `20.07 MB` |
-| 20x SIGWINCH resize burst | `72.0 ms` | `72.0 ms` |
-| Key-to-paint p95 latency (60 Hz) | `16.8 ms` | `17.2 ms` |
-| Screen-reader accessibility tree | **No** (canvas-only, zero ARIA live tree) | **Yes** (`screenReaderMode`, `.xterm-accessibility`) |
-| Client-side OSC 52 / OSC 8 handler API | **No** (`parser.registerOscHandler` unavailable) | **Yes** (`parser.registerOscHandler(52/8)` verified) |
-| Zero `innerHTML` / `localStorage` / `eval` hygiene | Pass | Pass |
+| --- | --- | --- |
+| Offline runtime payload | `1,104,963 B` (`681,918 B` ESM + `423,045 B` WASM) | `354,049 B` (`344,970 B` ESM + `1,967 B` fit + `7,112 B` CSS) (`3.12x` smaller) |
+| Strict CSP (`script-src 'self'`) | **FAIL** (`WebAssembly.compile()` requires `'wasm-unsafe-eval'`) | **PASS** (zero CSP relaxation) |
+| Cold init latency | `33.0 ms` (relaxed CSP only) | `26.3 ms` (`StrictCSP`) |
+| Feature probe (alt-screen, bracketed paste, SGR mouse, TrueColor, CJK/ZWJ/emoji, OSC 8) | `5.8 ms` | `3.4 ms` |
+| 2 MiB output flood throughput | `60.8 ms` (`32.90 MiB/s`) | `78.6 ms` (`25.45 MiB/s`) |
+| JS Heap after 2 MiB flood | `7.05 MiB` (plus WASM memory) | `9.55 MiB` (bounded at `5,032` lines) |
+| 20x resize burst | `102.6 ms` | `106.0 ms` |
+| Key-to-frame / echo latency (60 Hz rAF) | `33.3 ms` p50 / `34.9 ms` p95 | `16.6 ms` p50 / `17.8 ms` p95 |
+| Screen-reader accessibility tree | **No** (canvas-only, `2` DOM nodes, zero ARIA live tree) | **Yes** (`screenReaderMode: true`, `.xterm-accessibility`, `aria-live`, `89` DOM nodes) |
+| Client-side VT/OSC/CSI/DCS mediation hooks | **No** (no parser hooks; `OSC8LinkProvider` calls `window.open()` unallowlisted) | **Yes** (`registerOscHandler`, `registerCsiHandler`, `registerDcsHandler`, `linkHandler`) |
+| Malformed escape fuzz resilience | Pass | Pass |
 
 ## Real PTY Conformance Probes (`github.com/creack/pty`)
 
-Verified against live macOS PTY sessions with `TERM=xterm-256color` and `COLORTERM=truecolor`:
-- `darkmatter tui --fixture`: alternate screen (`CSI ?1049h`), SGR TrueColor, clean `q` exit (`366.7 ms`, exit `0`).
-- `codex --help`: CSI color/formatting output (`31.7 ms`, exit `0`, zero live provider spend).
-- `vim -Nu NONE -c q`: alternate screen entry/exit (`36.2 ms`, exit `0`).
-- `/bin/sh` + `git rev-parse` + `stty size` + `SIGINT` + Unicode/CJK/emoji + 3,000-line output backpressure + PGID orphan reaping (`internal/terminal/terminal_test.go`).
+Verified against live macOS `creack/pty` sessions (`TERM=xterm-256color`, `COLORTERM=truecolor`, `GOMAXPROCS=2`, `internal/terminal/qual_123_test.go`):
+- Real PTY echo round-trip (25 samples): `0.15 ms` p50 / `0.17 ms` p95; 10x `SIGWINCH` kernel `pty.Getsize` burst: `0.15 ms`; `720 KB` output flood bounded cleanly at `256 KiB` scrollback cap.
+- `vim 9.1` (`-Nu NONE -n -c redraw! -c qa!`): alternate screen observed, `21.26 ms`, exit `0`.
+- `tmux 3.8` (ephemeral isolated `-L` socket + verified `kill-server` cleanup): alternate screen observed, `49.36 ms`, exit `0`, zero orphan server.
+- `codex-cli 0.180.0` (`--version`, `--help`): `15.95 ms`, exit `0`, zero provider spend. Live paid Codex API sessions are explicitly marked `NOT_RUN_NO_PROVIDER_SPEND`.
+- Synthetic interactive TUI stress + `/bin/sh` + `git rev-parse` + `SIGINT` + CJK/ZWJ/emoji (`日本語_café_👨‍👩‍👧‍👦_🚀`) + 500-case malformed escape fuzz + PGID orphan reaping (`internal/terminal/terminal_test.go`, `internal/terminal/qual_123_test.go`).
 
 ## Security Mediation (Defense in Depth)
 
-- **Server-side (`internal/terminal/escape_filter.go`)**: strips OSC 52 clipboard read/write escapes, strips OSC 8 hyperlinks with non-`https` or loopback/local targets (`javascript:`, `file:`, `data:`, `127.0.0.1`, `localhost`), strips OSC 7/1337 host side effects, and bounds malformed/unterminated escape sequences at `4096` bytes.
-- **Client-side (`web/morphogenesis/terminal_surface.js`)**: registers fail-closed `parser.registerOscHandler(52)` and `parser.registerOscHandler(8)` handlers on `@xterm/xterm` and disables untrusted hyperlink auto-activation.
+- **Server-side (`internal/terminal/escape_filter.go`, `internal/terminal/session.go`, `internal/server/workstation_handlers.go`)**: blocks OSC 52 across 7-bit/8-bit/UTF-8 C1 forms, enforces strict public `http:`/`https:` OSC 8 allowlist (blocking `file:`, `javascript:`, `data:`, `vbscript:`, control chars, credentials, loopback/local/metadata/obfuscated IPs), blocks OSC 6/7/9/21/50/777/1337 and title queries, blocks CSI XTWINOPS (`\x1b[...t`), blocks DCS/APC/PM/SOS (including `DCS tmux;` OSC 52 smuggling), bounds malformed floods cleanly without corrupting UTF-8, neutralizes bracketed-paste `\x1b[201~` breakouts on both `WriteInput` and WS `type: "paste"`, and sanitizes diagnostics (`SanitizeDiagnosticText`).
+- **Client-side (`web/morphogenesis/terminal_surface.js`, `web/morphogenesis/workspace_shell.js`)**: enforces `screenReaderMode: true`, `allowProposedApi: false`, `linkHandler.allowNonHttpProtocols: false` with explicit gesture-gated `activateHyperlink`, registers fail-closed `registerOscHandler` (`52`, `8`, `6`, `7`, `9`, `21`, `50`, `777`, `1337`), `registerCsiHandler({ final: 't' })`, and `registerDcsHandler`, intercepts and sanitizes multi-line/breakout clipboard pastes with cancellable confirmation (`[data-terminal-paste-guard="true"]`, `0` PTY bytes written on cancel), and redacts terminal diagnostics (`sanitizeTerminalDiagnostic`).

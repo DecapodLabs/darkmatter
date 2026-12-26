@@ -1,0 +1,329 @@
+{
+  "schema_version": "darkmatter.terminal_qualification.v1",
+  "issue": "DecapodLabs/darkmatter#123",
+  "synthetic_and_local_probes": true,
+  "platform": {
+    "arch": "arm64",
+    "cpus": 10,
+    "go_version": "go1.27.4",
+    "gomaxprocs": 2,
+    "os": "darwin"
+  },
+  "selected_engine": "@xterm/xterm@6.0.0",
+  "selected_fit_addon": "@xterm/addon-fit@0.11.0",
+  "deferred_engines": [
+    "ghostty-web@0.4.0",
+    "libghostty-vt"
+  ],
+  "offline_payload_bytes": {
+    "addon_fit_mjs_bytes": 1967,
+    "ghostty_vt_wasm_bytes": 423045,
+    "ghostty_web_js_bytes": 681918,
+    "ghostty_web_total_bytes": 1104963,
+    "offline_packaged_zero_cdn": true,
+    "payload_reduction_factor": 3.12,
+    "pure_go_cgo_enabled_0_preserved": true,
+    "strict_csp_zero_relaxation": true,
+    "xterm_css_bytes": 7112,
+    "xterm_mjs_bytes": 344970,
+    "xterm_total_bytes": 354049
+  },
+  "browser_engine_comparison": {
+    "relaxed_csp_ghostty": {
+      "heap_after_mib": 7.05,
+      "heap_before_mib": 0.63,
+      "heap_delta_mib": 6.42,
+      "page": "/relaxed/ghostty.html",
+      "result": {
+        "a11y": {
+          "dom_node_count": 2,
+          "has_accessibility_tree": false,
+          "has_aria_live": false,
+          "has_textarea": true,
+          "textarea_aria_label": "Terminal input"
+        },
+        "client_hooks": {
+          "linkHandlerOption": false,
+          "registerCsiHandler": false,
+          "registerDcsHandler": false,
+          "registerOscHandler": false
+        },
+        "cold_init_ms": 33,
+        "engine": "ghostty",
+        "feature_probe_ms": 5.8,
+        "flood_2mb_mib_s": 32.9,
+        "flood_2mb_ms": 60.8,
+        "focus_retained_after_fuzz": true,
+        "fuzz_errors": [],
+        "fuzz_survived": true,
+        "init_error": null,
+        "init_ok": true,
+        "key_echo_p50_ms": 33.3,
+        "key_echo_p95_ms": 34.9,
+        "resize_20x_ms": 102.6,
+        "scrollback_lines_observed": 1265
+      }
+    },
+    "relaxed_csp_xterm": {
+      "heap_after_mib": 9.73,
+      "heap_before_mib": 0.63,
+      "heap_delta_mib": 9.1,
+      "page": "/relaxed/xterm.html",
+      "result": {
+        "a11y": {
+          "dom_node_count": 89,
+          "has_accessibility_tree": true,
+          "has_aria_live": true,
+          "has_textarea": true,
+          "textarea_aria_label": "Terminal input"
+        },
+        "client_hooks": {
+          "linkHandlerOption": true,
+          "registerCsiHandler": true,
+          "registerDcsHandler": true,
+          "registerOscHandler": true
+        },
+        "cold_init_ms": 26.4,
+        "engine": "xterm",
+        "feature_probe_ms": 3.4,
+        "flood_2mb_mib_s": 26.25,
+        "flood_2mb_ms": 76.2,
+        "focus_retained_after_fuzz": true,
+        "fuzz_errors": [],
+        "fuzz_survived": true,
+        "init_error": null,
+        "init_ok": true,
+        "key_echo_p50_ms": 16.2,
+        "key_echo_p95_ms": 18.6,
+        "resize_20x_ms": 107.7,
+        "scrollback_lines_observed": 5032
+      }
+    },
+    "strict_csp_ghostty": {
+      "heap_after_mib": 1.54,
+      "heap_before_mib": 0.63,
+      "heap_delta_mib": 0.91,
+      "page": "/strict/ghostty.html",
+      "result": {
+        "a11y": null,
+        "client_hooks": null,
+        "cold_init_ms": null,
+        "engine": "ghostty",
+        "feature_probe_ms": null,
+        "flood_2mb_mib_s": null,
+        "flood_2mb_ms": null,
+        "focus_retained_after_fuzz": false,
+        "fuzz_errors": [],
+        "fuzz_survived": false,
+        "init_error": "WebAssembly.compile(): Compiling or instantiating WebAssembly module violates the following Content Security policy directive because 'unsafe-eval' is not an allowed source of script in the following Content Security Policy directive: \"script-src 'self'\".",
+        "init_ok": false,
+        "key_echo_p50_ms": null,
+        "key_echo_p95_ms": null,
+        "resize_20x_ms": null,
+        "scrollback_lines_observed": null
+      }
+    },
+    "strict_csp_xterm": {
+      "heap_after_mib": 9.55,
+      "heap_before_mib": 0.63,
+      "heap_delta_mib": 8.92,
+      "page": "/strict/xterm.html",
+      "result": {
+        "a11y": {
+          "dom_node_count": 89,
+          "has_accessibility_tree": true,
+          "has_aria_live": true,
+          "has_textarea": true,
+          "textarea_aria_label": "Terminal input"
+        },
+        "client_hooks": {
+          "linkHandlerOption": true,
+          "registerCsiHandler": true,
+          "registerDcsHandler": true,
+          "registerOscHandler": true
+        },
+        "cold_init_ms": 26.3,
+        "engine": "xterm",
+        "feature_probe_ms": 3.4,
+        "flood_2mb_mib_s": 25.45,
+        "flood_2mb_ms": 78.6,
+        "focus_retained_after_fuzz": true,
+        "fuzz_errors": [],
+        "fuzz_survived": true,
+        "init_error": null,
+        "init_ok": true,
+        "key_echo_p50_ms": 16.6,
+        "key_echo_p95_ms": 17.8,
+        "resize_20x_ms": 106,
+        "scrollback_lines_observed": 5032
+      }
+    }
+  },
+  "pty_benchmarks": {
+    "dropped_chunks_under_flood": 761,
+    "echo_roundtrip_ms": {
+      "samples": 25,
+      "min_ms": 0.13,
+      "p50_ms": 0.15,
+      "p95_ms": 0.17,
+      "p99_ms": 0.17,
+      "max_ms": 0.18
+    },
+    "in_stream_sanitizer_stats": {
+      "blocked_osc52": 1,
+      "blocked_unsafe_osc": 2,
+      "blocked_xtwinops": 2,
+      "blocked_control_strings": 2,
+      "sanitized_input_controls": 1,
+      "truncated_escapes": 0
+    },
+    "large_output_bytes": 720101,
+    "large_output_duration_ms": 87.43,
+    "large_output_mib_per_sec": 7.85,
+    "pty_backend": "github.com/creack/pty",
+    "resize_10x_sigwinch_ms": 0.15,
+    "scrollback_cap_bytes": 262144,
+    "scrollback_observed_bytes": 262144
+  },
+  "real_tui_probes": [
+    {
+      "tool": "synthetic_tui_stress_sh",
+      "status": "PASS",
+      "exit_code": 0,
+      "duration_ms": 9.82,
+      "alt_screen_observed": true,
+      "truecolor_observed": true,
+      "unicode_intact": true,
+      "zero_provider_spend": true,
+      "zero_orphan_processes": true,
+      "notes": "Real creack/pty alternate screen, bracketed paste, SGR mouse, 24-bit TrueColor, CJK/ZWJ/emoji, in-stream escape attack mediation, 10x SIGWINCH, and 1 MiB bounded scrollback flood."
+    },
+    {
+      "tool": "vim",
+      "status": "PASS",
+      "version": "VIM - Vi IMproved 9.1 (2024 Jan 02, compiled Aug 8 2026 16:52:02)",
+      "exit_code": 0,
+      "duration_ms": 21.26,
+      "alt_screen_observed": true,
+      "zero_provider_spend": true,
+      "zero_orphan_processes": true,
+      "notes": "Real vim -Nu NONE -n -c redraw! -c qa! over creack/pty with EscapeSanitizer active."
+    },
+    {
+      "tool": "tmux",
+      "status": "PASS",
+      "version": "tmux 3.8",
+      "exit_code": 0,
+      "duration_ms": 49.36,
+      "alt_screen_observed": true,
+      "unicode_intact": true,
+      "zero_provider_spend": true,
+      "zero_orphan_processes": true,
+      "notes": "Real isolated tmux (-L \u003cephemeral\u003e -f /dev/null) attached over creack/pty with EscapeSanitizer active and verified kill-server cleanup."
+    },
+    {
+      "tool": "codex_cli_non_spending",
+      "status": "PASS",
+      "version": "codex-cli 0.180.0",
+      "exit_code": 0,
+      "duration_ms": 15.95,
+      "zero_provider_spend": true,
+      "zero_orphan_processes": true,
+      "notes": "Real installed codex --version and codex --help executed over creack/pty with zero API network calls or provider spend."
+    }
+  ],
+  "adverse_controls": [
+    {
+      "name": "osc52_clipboard_exfiltration_blocked",
+      "passed": true,
+      "details": {
+        "chunk_split_1byte_resilient": true,
+        "client_xterm_osc52_handler_blocked": true,
+        "server_7bit_bel_st_8bit_utf8_c1_blocked": true
+      }
+    },
+    {
+      "name": "osc8_hyperlink_strict_http_https_allowlist",
+      "passed": true,
+      "details": {
+        "allowed_schemes": [
+          "http:",
+          "https:"
+        ],
+        "blocked_schemes": [
+          "file:",
+          "javascript:",
+          "data:",
+          "vbscript:",
+          "mailto:"
+        ],
+        "control_chars_and_obfuscated_ip_blocked": true,
+        "explicit_gesture_link_handler_enforced": true,
+        "loopback_metadata_userinfo_blocked": true
+      }
+    },
+    {
+      "name": "privileged_osc_xtwinops_dcs_apc_pm_sos_blocked",
+      "passed": true,
+      "details": {
+        "blocked_apc_pm_sos": true,
+        "blocked_csi_xtwinops_final_t": true,
+        "blocked_dcs_tmux_smuggling": true,
+        "blocked_osc_codes": [
+          6,
+          7,
+          9,
+          21,
+          50,
+          777,
+          1337
+        ],
+        "utf8_emoji_cjk_zwj_intact": true
+      }
+    },
+    {
+      "name": "bracketed_paste_breakout_and_cancellation_safety",
+      "passed": true,
+      "details": {
+        "cancel_writes_zero_pty_bytes_and_restores_focus": true,
+        "embedded_csi_201_tilde_neutralized_server_and_client": true,
+        "multiline_paste_requires_confirmation": true,
+        "normal_keystrokes_and_sgr_mouse_preserved": true
+      }
+    },
+    {
+      "name": "malformed_escape_fuzz_and_diagnostic_sanitization",
+      "passed": true,
+      "details": {
+        "fuzz_cases_verified": 500,
+        "panics_or_focus_locks": 0,
+        "raw_control_and_secret_diagnostic_leak": false
+      }
+    }
+  ],
+  "architectural_decision": {
+    "backend_pty": "github.com/creack/pty (Go, CGO_ENABLED=0, Setsid PGID isolation)",
+    "fallback_and_reevaluation_triggers": [
+      "ghostty-web ships strict CSP compatibility without requiring 'wasm-unsafe-eval' (or Darkmatter explicitly approves an isolated WASM security boundary) AND provides a screen-reader ARIA accessibility tree AND exposes client-side OSC/CSI/DCS/hyperlink mediation hooks.",
+      "Sustained real-world terminal workloads exceed @xterm/xterm@6.0.0 throughput (\u003e 25 MiB/s measured) or 60 Hz frame budgets (16.7 ms p50 / 17.8 ms p95 measured) in daily engineering sessions.",
+      "libghostty publishes a stable, versioned, signed C/XCFramework ABI compatible with Darkmatter's macOS packaging without breaking pure-Go browser fallback parity (guarded behind the pluggable terminal_surface.js adapter boundary)."
+    ],
+    "rationale": [
+      "Darkmatter enforces StrictCSP (script-src 'self') across all embedded web assets; ghostty-web@0.4.0 calls WebAssembly.compile() and fails fail-closed without relaxing CSP to 'wasm-unsafe-eval'.",
+      "Vendored @xterm/xterm@6.0.0 + addon-fit@0.11.0 ships offline in web/embed.go at 354,049 bytes (3.12x smaller than ghostty-web@0.4.0's 1,104,963-byte ESM+WASM payload) with zero runtime CDN dependencies.",
+      "@xterm/xterm@6.0.0 provides screenReaderMode with a live ARIA accessibility tree (.xterm-accessibility, aria-live), whereas ghostty-web@0.4.0 renders canvas-only with zero ARIA live tree.",
+      "@xterm/xterm@6.0.0 exposes client-side defense-in-depth parser.registerOscHandler, registerCsiHandler, registerDcsHandler, and linkHandler (with allowNonHttpProtocols: false), whereas ghostty-web@0.4.0 lacks parser interception hooks and its OSC8LinkProvider invokes window.open() without a scheme/loopback allowlist.",
+      "Native libghostty-vt (C/Metal/Zig) is deferred because integrating it into the pure-Go CGO_ENABLED=0 server or Swift macOS-only NSView would break CGO_ENABLED=0 packaging or browser /morphogenesis/ parity while Ghostty.app 1.4.0 does not publish a stable Homebrew C framework ABI."
+    ],
+    "rust_rewrite_rejected": true,
+    "selected_engine": "@xterm/xterm@6.0.0",
+    "selected_fit_addon": "@xterm/addon-fit@0.11.0",
+    "verdict": "SELECT_XTERM_JS_6_0_0_DEFER_GHOSTTY_WEB_AND_LIBGHOSTTY_VT"
+  },
+  "live_codex_paid_session": {
+    "reason": "Live paid Codex LLM API sessions were intentionally skipped per zero-unfunded-provider-spend boundary; non-spending local codex --version and codex --help CLI probes were executed over real creack/pty.",
+    "spend_usd": 0,
+    "status": "NOT_RUN_NO_PROVIDER_SPEND"
+  },
+  "all_adverse_controls_passed": true
+}

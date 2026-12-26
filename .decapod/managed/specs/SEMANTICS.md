@@ -12,6 +12,8 @@ A hypothetical severance is evaluated against the exact graph revision in the so
 
 A selection starts a new observation. While it loads, a prior result may describe only its original revision. On completion, apply it only to the matching repository and revision. A denied, partial or missing read retains its limit through export and replay.
 
+Post-interruption workspace continuity reconciliation (`internal/workstation/journal.go`, `web/morphogenesis/workstation_shell.js`) strictly separates verified live execution (`reattached_live_external`, `detached_live`) from ended (`process_exited`), unverified (`unknown`), disrupted (`interrupted`, `killed_after_reboot`), and manual-verification-required Decapod work (`recoverable_governed_task`). Unverified or post-reboot records never emit synthetic `"running"` status and never trigger implicit command re-execution.
+
 ## Invariants
 
 A zero dependency count requires examined code and a complete observation. Compare emitted relationships with recorded relationships and preserve byte and file bounds through `internal/manifold/export.go`. A simulation changes the inspected graph in memory and leaves the checkout untouched.
@@ -27,7 +29,7 @@ A zero dependency count requires examined code and a complete observation. Compa
 
 ## Codebase Attestation
 
-- Repository signal fingerprint: `1b1c7cffb965e4292bb04dd59bac1ae1d388ec8d55d6a938220c524a4d81575e`
-- Significant implementation surfaces: `.github/` (3 files), `README.md/` (1 files), `cmd/` (6 files), `desktop/` (1 files), `go.mod/` (1 files), `go.sum/` (1 files), `internal/` (310 files), `scripts/` (3 files), `tests/` (2 files), `web/` (94 files)
+- Repository signal fingerprint: `9c944a95d6a7dbd000ccf7b29ab247fe3a5e780319d020807affbce062612304`
+- Significant implementation surfaces: `.github/` (4 files), `README.md/` (1 files), `cmd/` (7 files), `desktop/` (1 files), `go.mod/` (1 files), `go.sum/` (1 files), `internal/` (321 files), `scripts/` (4 files), `tests/` (2 files), `web/` (94 files)
 - Refreshed from the current codebase by `decapod rpc --op specs.refresh`
 <!-- decapod:codebase-attestation:end -->

@@ -313,8 +313,14 @@ struct IsolatedBrowserPolicy {
         case deny(String)
     }
 
-    static let blockedSchemes: Set<String> = ["javascript", "file", "data", "blob", "vbscript", "about"]
-    static let metadataHosts: Set<String> = ["169.254.169.254", "100.100.100.200", "metadata.google.internal", "fd00:ec2::254"]
+    static let blockedSchemes: Set<String> = [
+        "javascript", "file", "data", "blob", "vbscript", "about",
+        "ftp", "ssh", "tel", "mailto", "ws", "wss", "chrome", "webkit"
+    ]
+    static let metadataHosts: Set<String> = [
+        "169.254.169.254", "169.254.170.2", "100.100.100.200",
+        "metadata.google.internal", "metadata", "fd00:ec2::254"
+    ]
     static let externalHandoffHosts: Set<String> = [
         "accounts.google.com",
         "login.microsoftonline.com",
@@ -322,7 +328,83 @@ struct IsolatedBrowserPolicy {
         "billing.stripe.com"
     ]
 
+    private static func isObfuscatedIPv4Host(_ host: String) -> Bool {
+        if UInt64(host) != nil { return true }
+        if host.hasPrefix("0x") || host.hasPrefix("0X"), UInt64(host.dropFirst(2), radix: 16) != nil { return true }
+        let parts = host.split(separator: ".", omittingEmptySubsequences: false)
+        if parts.count >= 2 && parts.count <= 4 {
+            var allNumeric = true
+            var hasObfuscated = false
+            for p in parts {
+                if p.isEmpty { return true }
+                if p.hasPrefix("0x") || p.hasPrefix("0X") {
+                    hasObfuscated = true
+                    if UInt64(p.dropFirst(2), radix: 16) == nil { allNumeric = false; break }
+                    continue
+                }
+                if p.count > 1 && p.hasPrefix("0") { hasObfuscated = true }
+                if !p.allSatisfy({ $0 >= "0" && $0 <= "9" }) { allNumeric = false; break }
+            }
+            if allNumeric && (hasObfuscated || parts.count != 4) { return true }
+        }
+        return false
+    }
+
+    private static func parseIPv4Octets(_ host: String) -> [UInt8]? {
+        let parts = host.split(separator: ".", omittingEmptySubsequences: false)
+        guard parts.count == 4 else { return nil }
+        var octets: [UInt8] = []
+        for p in parts {
+            guard !p.isEmpty, p.allSatisfy({ $0 >= "0" && $0 <= "9" }),
+                  !(p.count > 1 && p.hasPrefix("0")),
+                  let v = UInt8(p) else { return nil }
+            octets.append(v)
+        }
+        return octets
+    }
+
+    private static func classifyIPv4(_ o: [UInt8]) -> String? {
+        if o[0] == 127 { return "loopback" }
+        if o[0] == 0 { return "unspecified" }
+        if o[0] == 169 && o[1] == 254 { return "link_local" }
+        if o[0] == 10 { return "private" }
+        if o[0] == 172 && o[1] >= 16 && o[1] <= 31 { return "private" }
+        if o[0] == 192 && o[1] == 168 { return "private" }
+        if o[0] == 100 && o[1] >= 64 && o[1] <= 127 { return "cgnat" }
+        if o[0] >= 224 { return "multicast" }
+        return nil
+    }
+
+    private static func classifyIPv6(_ host: String) -> String? {
+        var h = host.lowercased()
+        if h.hasPrefix("[") && h.hasSuffix("]") { h = String(h.dropFirst().dropLast()) }
+        if let pct = h.firstIndex(of: "%") { h = String(h[..<pct]) }
+        guard h.contains(":") else { return nil }
+        if h == "::1" || h == "0:0:0:0:0:0:0:1" { return "loopback" }
+        if h == "::" || h == "0:0:0:0:0:0:0:0" { return "unspecified" }
+        if h.hasPrefix("::ffff:") {
+            let tail = String(h.dropFirst("::ffff:".count))
+            if let v4 = parseIPv4Octets(tail) { return classifyIPv4(v4) ?? "ipv4_mapped" }
+            let hexParts = tail.split(separator: ":")
+            if hexParts.count == 2,
+               let hi = UInt16(hexParts[0], radix: 16),
+               let lo = UInt16(hexParts[1], radix: 16) {
+                let v4: [UInt8] = [UInt8(hi >> 8), UInt8(hi & 0xff), UInt8(lo >> 8), UInt8(lo & 0xff)]
+                return classifyIPv4(v4) ?? "ipv4_mapped"
+            }
+            return "private"
+        }
+        if h.hasPrefix("fe8") || h.hasPrefix("fe9") || h.hasPrefix("fea") || h.hasPrefix("feb") { return "link_local" }
+        if h.hasPrefix("fc") || h.hasPrefix("fd") { return "private" }
+        if h.hasPrefix("ff") { return "multicast" }
+        return nil
+    }
+
     static func evaluate(url: URL, darkmatterPort: Int?, allowedLocalPreviewPorts: Set<Int> = []) -> Decision {
+        let rawStr = url.absoluteString
+        if rawStr.count > 2048 || rawStr.contains("\\") || rawStr.unicodeScalars.contains(where: { $0.value <= 0x20 || $0.value == 0x7f }) {
+            return .deny("control_or_whitespace_char")
+        }
         guard let scheme = url.scheme?.lowercased(), !scheme.isEmpty else {
             return .deny("missing_scheme")
         }
@@ -338,23 +420,90 @@ struct IsolatedBrowserPolicy {
         guard let rawHost = url.host?.lowercased(), !rawHost.isEmpty else {
             return .deny("missing_host")
         }
-        if metadataHosts.contains(rawHost) {
+        let cleanHost = rawHost.hasPrefix("[") && rawHost.hasSuffix("]")
+            ? String(rawHost.dropFirst().dropLast()) : rawHost
+        if metadataHosts.contains(cleanHost) {
             return .deny("metadata_endpoint_blocked")
         }
-        let isLoopback = rawHost == "127.0.0.1" || rawHost == "localhost" || rawHost == "::1" || rawHost == "[::1]"
+        if isObfuscatedIPv4Host(cleanHost) {
+            return .deny("obfuscated_ip_blocked")
+        }
         let effectivePort = url.port ?? (scheme == "https" ? 443 : 80)
-        if isLoopback {
+
+        if let v4 = parseIPv4Octets(cleanHost), let cls = classifyIPv4(v4) {
+            if cls == "loopback" {
+                if let dmPort = darkmatterPort, effectivePort == dmPort {
+                    return .deny("darkmatter_loopback_isolated")
+                }
+                if cleanHost == "127.0.0.1" && allowedLocalPreviewPorts.contains(effectivePort) {
+                    return .allowEmbedded
+                }
+                return .deny("private_localhost_blocked")
+            }
+            if cls == "link_local" {
+                return .deny("metadata_endpoint_blocked")
+            }
+            return .deny("private_network_blocked")
+        }
+        if let cls6 = classifyIPv6(cleanHost) {
+            if cls6 == "loopback" {
+                if let dmPort = darkmatterPort, effectivePort == dmPort {
+                    return .deny("darkmatter_loopback_isolated")
+                }
+                if cleanHost == "::1" && allowedLocalPreviewPorts.contains(effectivePort) {
+                    return .allowEmbedded
+                }
+                return .deny("private_localhost_blocked")
+            }
+            if cls6 == "link_local" {
+                return .deny("metadata_endpoint_blocked")
+            }
+            return .deny("private_network_blocked")
+        }
+
+        if cleanHost == "localhost" {
             if let dmPort = darkmatterPort, effectivePort == dmPort {
                 return .deny("darkmatter_loopback_isolated")
             }
-            if !allowedLocalPreviewPorts.contains(effectivePort) {
-                return .deny("private_localhost_blocked")
+            if allowedLocalPreviewPorts.contains(effectivePort) {
+                return .allowEmbedded
             }
-        } else if scheme == "http" {
+            return .deny("private_localhost_blocked")
+        }
+        if cleanHost.hasSuffix(".localhost") || cleanHost.hasSuffix(".local") ||
+           cleanHost.hasSuffix(".internal") || cleanHost.hasSuffix(".home.arpa") || cleanHost.hasSuffix(".") {
+            return .deny("local_or_internal_domain_blocked")
+        }
+        if scheme == "http" {
             return .deny("cleartext_remote_http_denied")
         }
-        if externalHandoffHosts.contains(rawHost) || (rawHost == "github.com" && url.path.hasPrefix("/login")) {
+        if externalHandoffHosts.contains(cleanHost) || (cleanHost == "github.com" && url.path.hasPrefix("/login")) {
             return .openExternal
+        }
+        return .allowEmbedded
+    }
+
+    static func evaluatePopup(url: URL, userInitiated: Bool, darkmatterPort: Int?, allowedLocalPreviewPorts: Set<Int> = []) -> Decision {
+        guard userInitiated else {
+            return .deny("popup_without_user_gesture")
+        }
+        switch evaluate(url: url, darkmatterPort: darkmatterPort, allowedLocalPreviewPorts: allowedLocalPreviewPorts) {
+        case .deny(let reason):
+            return .deny(reason)
+        case .allowEmbedded, .openExternal:
+            return .openExternal
+        }
+    }
+
+    static func evaluateResponse(url: URL, canShowMIMEType: Bool, contentDisposition: String?, darkmatterPort: Int?, allowedLocalPreviewPorts: Set<Int> = []) -> Decision {
+        if case .deny(let reason) = evaluate(url: url, darkmatterPort: darkmatterPort, allowedLocalPreviewPorts: allowedLocalPreviewPorts) {
+            return .deny("redirect_target_denied:" + reason)
+        }
+        if let disp = contentDisposition?.lowercased(), disp.contains("attachment") {
+            return .deny("untrusted_download_denied")
+        }
+        if !canShowMIMEType {
+            return .deny("untrusted_download_denied")
         }
         return .allowEmbedded
     }
@@ -506,11 +655,17 @@ final class IsolatedBrowserManager: NSObject, WKNavigationDelegate, WKUIDelegate
 
     func webView(_ webView: WKWebView, decidePolicyFor navigationAction: WKNavigationAction,
                  decisionHandler: @escaping (WKNavigationActionPolicy) -> Void) {
+        if #available(macOS 11.3, *) {
+            if navigationAction.shouldPerformDownload {
+                decisionHandler(.cancel)
+                return
+            }
+        }
         guard let url = navigationAction.request.url else {
             decisionHandler(.cancel)
             return
         }
-        if url.absoluteString == "about:blank" {
+        if url.absoluteString == "about:blank" && navigationAction.navigationType == .other {
             decisionHandler(.allow)
             return
         }
@@ -518,9 +673,32 @@ final class IsolatedBrowserManager: NSObject, WKNavigationDelegate, WKUIDelegate
         case .allowEmbedded:
             decisionHandler(.allow)
         case .openExternal:
-            NSWorkspace.shared.open(url)
+            if navigationAction.navigationType == .linkActivated {
+                NSWorkspace.shared.open(url)
+            }
             decisionHandler(.cancel)
         case .deny:
+            decisionHandler(.cancel)
+        }
+    }
+
+    func webView(_ webView: WKWebView, decidePolicyFor navigationResponse: WKNavigationResponse,
+                 decisionHandler: @escaping (WKNavigationResponsePolicy) -> Void) {
+        guard let url = navigationResponse.response.url else {
+            decisionHandler(.cancel)
+            return
+        }
+        let httpResp = navigationResponse.response as? HTTPURLResponse
+        let disp = httpResp?.value(forHTTPHeaderField: "Content-Disposition")
+        switch IsolatedBrowserPolicy.evaluateResponse(
+            url: url,
+            canShowMIMEType: navigationResponse.canShowMIMEType,
+            contentDisposition: disp,
+            darkmatterPort: darkmatterPortProvider()
+        ) {
+        case .allowEmbedded:
+            decisionHandler(.allow)
+        case .openExternal, .deny:
             decisionHandler(.cancel)
         }
     }
@@ -528,10 +706,14 @@ final class IsolatedBrowserManager: NSObject, WKNavigationDelegate, WKUIDelegate
     func webView(_ webView: WKWebView, createWebViewWith configuration: WKWebViewConfiguration,
                  for navigationAction: WKNavigationAction, windowFeatures: WKWindowFeatures) -> WKWebView? {
         if let url = navigationAction.request.url {
-            if case .deny = IsolatedBrowserPolicy.evaluate(url: url, darkmatterPort: darkmatterPortProvider()) {
-                return nil
+            let userInitiated = navigationAction.navigationType == .linkActivated
+            if case .openExternal = IsolatedBrowserPolicy.evaluatePopup(
+                url: url,
+                userInitiated: userInitiated,
+                darkmatterPort: darkmatterPortProvider()
+            ) {
+                NSWorkspace.shared.open(url)
             }
-            NSWorkspace.shared.open(url)
         }
         return nil
     }
@@ -1202,7 +1384,13 @@ final class DarkmatterAppDelegate: NSObject, NSApplicationDelegate, WKNavigation
             return
         }
         if url.scheme?.lowercased() == "https", let host = url.host, !host.isEmpty {
-            NSWorkspace.shared.open(url)
+            if case .deny = IsolatedBrowserPolicy.evaluate(url: url, darkmatterPort: loopbackOriginURL?.port) {
+                decisionHandler(.cancel)
+                return
+            }
+            if navigationAction.navigationType == .linkActivated {
+                NSWorkspace.shared.open(url)
+            }
             decisionHandler(.cancel)
             return
         }
@@ -1215,8 +1403,15 @@ final class DarkmatterAppDelegate: NSObject, NSApplicationDelegate, WKNavigation
         for navigationAction: WKNavigationAction,
         windowFeatures: WKWindowFeatures
     ) -> WKWebView? {
-        if let url = navigationAction.request.url, url.scheme?.lowercased() == "https", let host = url.host, !host.isEmpty {
-            NSWorkspace.shared.open(url)
+        if let url = navigationAction.request.url {
+            let userInitiated = navigationAction.navigationType == .linkActivated
+            if case .openExternal = IsolatedBrowserPolicy.evaluatePopup(
+                url: url,
+                userInitiated: userInitiated,
+                darkmatterPort: loopbackOriginURL?.port
+            ) {
+                NSWorkspace.shared.open(url)
+            }
         }
         return nil
     }

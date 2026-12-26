@@ -110,6 +110,11 @@
         "web/morphogenesis/workspace_craftsman_ux.test.mjs",
         "web/morphogenesis/workstation_perf.test.mjs"
       ]
+    },
+    {
+      "id": "cp-merge-e2f6cbc",
+      "summary": "Reconcile origin/main (e2f6cbc, #161-#169) cleanly into Celestial Atelier UI (#159)",
+      "input_digest": "sha256:40d69e8e3b600d38e3428396e3d2c66f2a3f646e923f17281fdf76a824defe79"
     }
   ],
   "intents": {

@@ -404,3 +404,105 @@ func readServerWSFrame(t *testing.T, conn net.Conn) []byte {
 	}
 	return buf
 }
+
+func TestWorkstationTerminalEscapeAndPasteHardening123(t *testing.T) {
+	repoDir := t.TempDir()
+	mgr := terminal.NewManager(terminal.ManagerOptions{
+		Enabled:      true,
+		RepoResolver: testTermResolver{"alpha": repoDir},
+		DefaultShell: "/bin/sh",
+	})
+	defer mgr.Close()
+
+	srv := httptest.NewServer(NewHandler(Options{
+		Provider:        &FixtureProvider{},
+		TerminalManager: mgr,
+		Version:         "5.3.0-123-test",
+	}))
+	defer srv.Close()
+
+	sessResp, err := http.Post(srv.URL+"/api/v1/workstation/session", "application/json", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var sessBody struct {
+		Token string `json:"token"`
+	}
+	_ = json.NewDecoder(sessResp.Body).Decode(&sessBody)
+	sessResp.Body.Close()
+
+	// Create session with hostile title containing OSC 52 and secret token; response MUST sanitize diagnostics
+	createBody := `{"repo_id":"alpha","command":"/bin/sh","args":["-i"],"title":"shell\u001b]52;c;c2VjcmV0\u0007 Bearer sk_live_1234567890abcdef"}`
+	createReq, _ := http.NewRequest(http.MethodPost, srv.URL+"/api/v1/terminal/sessions", bytes.NewBufferString(createBody))
+	createReq.Header.Set(WorkstationTokenHeader, sessBody.Token)
+	createResp, err := http.DefaultClient.Do(createReq)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var created struct {
+		Session  terminal.SessionInfo `json:"session"`
+		WSTicket string               `json:"ws_ticket"`
+	}
+	_ = json.NewDecoder(createResp.Body).Decode(&created)
+	createResp.Body.Close()
+	if createResp.StatusCode != http.StatusCreated {
+		t.Fatalf("expected 201 created, got %d", createResp.StatusCode)
+	}
+	if strings.Contains(created.Session.Title, "\x1b") || strings.Contains(created.Session.Title, "sk_live_") || strings.Contains(created.Session.Title, "c2VjcmV0") {
+		t.Fatalf("unsanitized diagnostic title leaked in HTTP JSON: %q", created.Session.Title)
+	}
+
+	addr := strings.TrimPrefix(srv.URL, "http://")
+	conn, err := net.DialTimeout("tcp", addr, 2*time.Second)
+	if err != nil {
+		t.Fatalf("dial ws: %v", err)
+	}
+	defer conn.Close()
+	_ = conn.SetDeadline(time.Now().Add(5 * time.Second))
+
+	wsKey := base64.StdEncoding.EncodeToString([]byte("abcdef0123456789"))
+	handshake := "GET /api/v1/terminal/sessions/" + created.Session.SessionID + "/ws?ticket=" + created.WSTicket + " HTTP/1.1\r\n" +
+		"Host: " + addr + "\r\n" +
+		"Origin: " + srv.URL + "\r\n" +
+		"Upgrade: websocket\r\n" +
+		"Connection: Upgrade\r\n" +
+		"Sec-WebSocket-Version: 13\r\n" +
+		"Sec-WebSocket-Key: " + wsKey + "\r\n\r\n"
+	if _, err := conn.Write([]byte(handshake)); err != nil {
+		t.Fatal(err)
+	}
+	respBuf := make([]byte, 1024)
+	n, err := conn.Read(respBuf)
+	if err != nil || !strings.Contains(string(respBuf[:n]), "101 Switching Protocols") {
+		t.Fatalf("expected 101 Switching Protocols, got %q err=%v", string(respBuf[:n]), err)
+	}
+
+	// Send explicit WS paste frame containing embedded \x1b[201~ breakout attempt + NUL.
+	// Split printf args keep interactive shell input echo free of assembled attack payloads.
+	pasteFrame := `{"type":"paste","bracketed":false,"data":"printf '\\033]52;c;%s%s\\007\\033]8;;%s%s\\007bad\\033]8;;\\007\\033]8;;https://decapodlabs.ai/docs/\\033\\\\ok\\033]8;;\\033\\\\\\033[21t\\033Ptmux;\\033\\033]52;c;%s%s\\007\\033\\\\\\033_%s%s\\033\\\\日本語_🚀_%s_%s\\n' cHdu ZWQ= vbscript: 'msgbox(1)' c211 Z2dsZQ== Ga=T ';AAAA' WS123 PASS\u001b[201~\u0000\n"}`
+	writeMaskedClientWS(t, conn, 0x1, []byte(pasteFrame))
+
+	var received bytes.Buffer
+	for !strings.Contains(received.String(), "WS123_PASS") {
+		frame := readServerWSFrame(t, conn)
+		received.Write(frame)
+	}
+	got := received.String()
+	for _, bad := range []string{"\x1b]52;", "cHduZWQ=", "vbscript:msgbox(1)", "\x1b[21t", "c211Z2dsZQ==", "Ga=T;AAAA"} {
+		if strings.Contains(got, bad) {
+			t.Fatalf("blocked sequence %q leaked over WebSocket: %q", bad, got)
+		}
+	}
+	if !strings.Contains(got, "https://decapodlabs.ai/docs/") || !strings.Contains(got, "日本語_🚀_WS123_PASS") {
+		t.Fatalf("safe link or UTF-8 grapheme missing over WebSocket: %q", got)
+	}
+
+	sessRef, ok := mgr.Get(created.Session.SessionID)
+	if !ok {
+		t.Fatal("session disappeared unexpectedly")
+	}
+	stats := sessRef.Info(false).Sanitizer
+	if stats.BlockedOSC52 < 1 || stats.BlockedUnsafeOSC < 1 || stats.BlockedXTWINOPS < 1 || stats.BlockedControlStrings < 2 || stats.SanitizedInputControls < 2 {
+		t.Fatalf("expected all WS escape & paste sanitizer counters > 0, got %+v", stats)
+	}
+}
