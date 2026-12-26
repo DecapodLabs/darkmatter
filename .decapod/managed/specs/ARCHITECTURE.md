@@ -1,5 +1,9 @@
 # Architecture
 
+## Prospective dependency investigation (#165)
+
+Work uses a transient dependency graph from explicitly resolved governance scene links. The summary alone conflates authored and resolved links. Both the mounted view and the programmatic query share the projection. Only assumed completions remove blockers. Components group existing cycles, while the return path for a proposed edge stays separate. The projection introduces no scheduler or durable state.
+
 ## Whole-Workstation Performance Instrumentation, Hot-Spot Remediations & Capacity Envelope (#118, #130)
 
 - **Zero-always-on-overhead local performance collector (`internal/workstation/performance.go`, `internal/server/workstation_handlers.go`, `internal/server/server.go`, `cmd/darkmatter/main.go`):**
@@ -387,7 +391,7 @@ A single `sharedAccessCoordinator` instance feeds the persistent Observer banner
 
 ## Codebase Attestation
 
-- Repository signal fingerprint: `16cc7a77e943fb09cef98a213625e4c0e370f886aeef4ab6e9daf747fdd18f66`
+- Repository signal fingerprint: `7c0f1005d3f3b24b8b838a3a0611c70c03eb283cf1b83ccea74c2248aab24bab`
 - Significant implementation surfaces: `.github/` (4 files), `README.md/` (1 files), `cmd/` (7 files), `desktop/` (1 files), `go.mod/` (1 files), `go.sum/` (1 files), `internal/` (324 files), `scripts/` (4 files), `tests/` (2 files), `web/` (94 files)
 - Refreshed from the current codebase by `decapod rpc --op specs.refresh`
 <!-- decapod:codebase-attestation:end -->

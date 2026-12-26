@@ -1,5 +1,9 @@
 # Validation
 
+## Prospective dependency investigation (#165)
+
+The Work tests use a frozen joint-prerequisite oracle, cycle witnesses, cross-repository identities, a delayed response after a switch and changed later outcomes. Limit each graph to eight repositories, 256 tasks and 1,024 dependency records. A path beyond 32 hops is unknown. Measure synchronous projection separately from browser layout and check keyboard focus with reduced motion.
+
 ## Whole-Workstation Startup, Idle, Latency & Scale Budget Qualification (#118, #130)
 
 - **Deterministic Go collector, endpoint, backpressure & `#130` regression gates (`internal/workstation/performance_budget_118_test.go`, `internal/server/performance_budget_118_test.go`):**
@@ -152,7 +156,7 @@ Keep the approved plan, claims and spec reviews in the current governance record
 
 ## Codebase Attestation
 
-- Repository signal fingerprint: `16cc7a77e943fb09cef98a213625e4c0e370f886aeef4ab6e9daf747fdd18f66`
+- Repository signal fingerprint: `7c0f1005d3f3b24b8b838a3a0611c70c03eb283cf1b83ccea74c2248aab24bab`
 - Significant implementation surfaces: `.github/` (4 files), `README.md/` (1 files), `cmd/` (7 files), `desktop/` (1 files), `go.mod/` (1 files), `go.sum/` (1 files), `internal/` (324 files), `scripts/` (4 files), `tests/` (2 files), `web/` (94 files)
 - Refreshed from the current codebase by `decapod rpc --op specs.refresh`
 <!-- decapod:codebase-attestation:end -->

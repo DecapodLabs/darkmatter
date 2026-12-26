@@ -1,5 +1,9 @@
 # Interfaces
 
+## Prospective dependency investigation (#165)
+
+The Work handle exposes observeWorkDependencies() and getWorkDependencies(). The optional fetchGovernanceScene reader returns the selected scene first and any explicitly authorized peers. Local reads use the existing scene endpoint. projectWorkDependencies checks repository, tenant, revision, observation pins and canonical task identities. compareWorkDependencies checks later residual blockers under a fresh grant. Missing coverage, invalid pins, revoked access or incompatible evidence suppress the result.
+
 ## Whole-Workstation Opt-In Performance Instrumentation & Export Contracts (#118)
 
 - **CLI Startup Flag (`cmd/darkmatter/main.go`):**
@@ -448,7 +452,7 @@ Inspection frames in `web/morphogenesis/workspace_substrate.js` belong to a repo
 
 ## Codebase Attestation
 
-- Repository signal fingerprint: `16cc7a77e943fb09cef98a213625e4c0e370f886aeef4ab6e9daf747fdd18f66`
+- Repository signal fingerprint: `7c0f1005d3f3b24b8b838a3a0611c70c03eb283cf1b83ccea74c2248aab24bab`
 - Significant implementation surfaces: `.github/` (4 files), `README.md/` (1 files), `cmd/` (7 files), `desktop/` (1 files), `go.mod/` (1 files), `go.sum/` (1 files), `internal/` (324 files), `scripts/` (4 files), `tests/` (2 files), `web/` (94 files)
 - Refreshed from the current codebase by `decapod rpc --op specs.refresh`
 <!-- decapod:codebase-attestation:end -->
