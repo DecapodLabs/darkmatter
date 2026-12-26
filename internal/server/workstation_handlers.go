@@ -242,7 +242,7 @@ func (rt *workstationRuntime) handleTerminalRoute(w http.ResponseWriter, r *http
 					status = http.StatusBadRequest
 					code = "invalid_workdir"
 				}
-				writeJSONError(w, status, code, err.Error())
+				writeJSONError(w, status, code, terminal.SanitizeDiagnosticText(err.Error(), 160))
 				return
 			}
 			info := sess.Info(true)
@@ -422,12 +422,14 @@ func (rt *workstationRuntime) handleTerminalWS(w http.ResponseWriter, r *http.Re
 			return
 		}
 		if op == 0x1 {
-			// JSON control message: { "type": "resize", "cols": N, "rows": M } or { "type": "input", "data": "..." }
+			// JSON control message: { "type": "resize", "cols": N, "rows": M },
+			// { "type": "input", "data": "..." }, or { "type": "paste", "data": "...", "bracketed": true }
 			var msg struct {
-				Type string `json:"type"`
-				Data string `json:"data"`
-				Cols uint16 `json:"cols"`
-				Rows uint16 `json:"rows"`
+				Type      string `json:"type"`
+				Data      string `json:"data"`
+				Bracketed bool   `json:"bracketed"`
+				Cols      uint16 `json:"cols"`
+				Rows      uint16 `json:"rows"`
 			}
 			if json.Unmarshal(payload, &msg) == nil && msg.Type != "" {
 				switch msg.Type {
@@ -435,6 +437,8 @@ func (rt *workstationRuntime) handleTerminalWS(w http.ResponseWriter, r *http.Re
 					_ = sess.Resize(msg.Cols, msg.Rows)
 				case "input":
 					_ = sess.WriteInput([]byte(msg.Data))
+				case "paste":
+					_, _ = sess.WritePaste(msg.Data, msg.Bracketed)
 				}
 				continue
 			}
@@ -589,7 +593,7 @@ func (rt *workstationRuntime) handleWorkloads(w http.ResponseWriter, r *http.Req
 					status = http.StatusConflict
 					code = "workload_rule_paused"
 				}
-				writeJSONError(w, status, code, err.Error())
+				writeJSONError(w, status, code, terminal.SanitizeDiagnosticText(err.Error(), 160))
 				return
 			}
 			if st.Spec.SessionID != "" && rt.terminalMgr != nil {

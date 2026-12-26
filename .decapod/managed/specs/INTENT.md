@@ -1,5 +1,11 @@
 # Intent
 
+## Terminal Emulator Qualification, Privileged Escape Mediation & Bracketed Paste Hardening (#123)
+
+- **Measured engine selection ADR & pure-Go PTY continuity (`docs/qualification/terminal-123.{md,json}`, `docs/terminal-qualification.md`, `web/morphogenesis/terminal_surface.js`):** Independently reproduces head-to-head Chrome CDP and package inspection of `ghostty-web@0.4.0` (`libghostty-vt` WASM) and native `libghostty-vt` against Darkmatter's offline-vendored MIT `@xterm/xterm@6.0.0` + `@xterm/addon-fit@0.11.0` over pure-Go `github.com/creack/pty` (`CGO_ENABLED=0`, no Rust rewrite). Selects `@xterm/xterm@6.0.0` + `addon-fit@0.11.0` (`354,049 B` offline bundle vs `1,104,963 B`, zero `StrictCSP` relaxation, live `.xterm-accessibility` / `aria-live` screen-reader tree, full client-side OSC/CSI/DCS/`linkHandler` hooks, `16.6 ms` p50 / `17.8 ms` p95 60 Hz echo latency, `25.45 MiB/s` 2 MiB flood throughput) and defers `ghostty-web@0.4.0` (fails `StrictCSP` `script-src 'self'` on `WebAssembly.compile()`, zero ARIA live tree, zero parser hooks, unallowlisted `OSC8LinkProvider` `window.open()`) and native `libghostty-vt` (packaging/browser-parity split) behind explicit quantitative fallback and re-evaluation triggers.
+- **Defense-in-depth privileged escape & paste safety (`internal/terminal/escape_filter.go`, `internal/terminal/session.go`, `internal/server/workstation_handlers.go`, `web/morphogenesis/terminal_surface.js`, `web/morphogenesis/workspace_shell.js`):** Hardens both the Go PTY/WebSocket boundary and embedded web terminal surface so OSC 52 clipboard read/write (7-bit BEL/ST, 8-bit C1, UTF-8 C1), non-public/unsafe OSC 8 hyperlinks (`file:`, `javascript:`, `data:`, `vbscript:`, control chars, credentials, loopback/local/metadata/obfuscated IPs), privileged OSC `6/7/9/21/50/777/1337` + title queries, CSI XTWINOPS (`\x1b[...t` window manipulation / title reporting), and DCS/APC/PM/SOS control strings (including `DCS tmux;` OSC 52 passthrough smuggling) are stripped without corrupting multi-byte UTF-8 graphemes (`日本語`, `🚀`, `👨‍👩‍👧‍👦`, `·`, `©`). Neutralizes bracketed-paste `\x1b[201~` breakouts on server and client, gates multi-line/breakout/control-bearing clipboard pastes behind cancellable XSS-safe confirmation (`0` PTY bytes written on cancel, terminal focus restored), and redacts raw escapes and credentials from diagnostics.
+- **Honest real-PTY TUI qualification with zero unfunded spend (`internal/terminal/qual_123_test.go`):** Qualifies real Go `creack/pty` sessions across synthetic interactive TUI stress workloads plus locally installed `vim 9.1`, isolated-socket `tmux 3.8`, and non-spending `codex-cli 0.180.0` (`--version`, `--help`) while explicitly marking live paid Codex API sessions `NOT_RUN_NO_PROVIDER_SPEND` (`$0` spend).
+
 ## Bounded In-Process Cache, Ephemeral Event Qualification & Optional Local Valkey Deferral (#126)
 
 - **Measure-first state cache & transient event qualification without premature daemon adoption:** Reconciles `DecapodLabs/darkmatter#126` against existing `BoundedCache`, `EphemeralEventBus`, `WatermarkNotifier`, `sceneObservationCache`, and content-addressed disk projection caches on `main`, establishing repeatable empirical measurements and adverse-control proofs before adopting any external cache/broker dependency:
@@ -235,7 +241,7 @@ Transitions `web/darkmatter-ui.test.mjs` to admit the unified `Enable Darkmatter
 
 ## Codebase Contract Snapshot
 
-- Tracked significant codebase files: 425 across `.github/` (3), `README.md/` (1), `cmd/` (6), `desktop/` (1), `go.mod/` (1), `go.sum/` (1), `internal/` (313), `scripts/` (3), `tests/` (2), `web/` (94)
+- Tracked significant codebase files: 426 across `.github/` (3), `README.md/` (1), `cmd/` (6), `desktop/` (1), `go.mod/` (1), `go.sum/` (1), `internal/` (314), `scripts/` (3), `tests/` (2), `web/` (94)
 - Core modules: 0 | Workflows: 3 | Integration targets: 0
 <!-- decapod:codebase-contract:end -->
 
@@ -243,8 +249,8 @@ Transitions `web/darkmatter-ui.test.mjs` to admit the unified `Enable Darkmatter
 
 ## Codebase Attestation
 
-- Repository signal fingerprint: `1266c947081e66947a95f2bfbd37c86915a07d7ca2d6f84741f2f9e0c2c61d2f`
-- Significant implementation surfaces: `.github/` (3 files), `README.md/` (1 files), `cmd/` (6 files), `desktop/` (1 files), `go.mod/` (1 files), `go.sum/` (1 files), `internal/` (313 files), `scripts/` (3 files), `tests/` (2 files), `web/` (94 files)
+- Repository signal fingerprint: `3713d434f6004f81515f170fc30ea36a4c5083d34972ceb47748d31d1b0bd154`
+- Significant implementation surfaces: `.github/` (3 files), `README.md/` (1 files), `cmd/` (6 files), `desktop/` (1 files), `go.mod/` (1 files), `go.sum/` (1 files), `internal/` (314 files), `scripts/` (3 files), `tests/` (2 files), `web/` (94 files)
 - Refreshed from the current codebase by `decapod rpc --op specs.refresh`
 <!-- decapod:codebase-attestation:end -->
 

@@ -1,5 +1,15 @@
 # Architecture
 
+## Hardened Terminal VT Escape Mediator, Bracketed Paste Safety & Engine ADR (#123)
+
+- **UTF-8-aware server-side VT escape & input mediator (`internal/terminal/escape_filter.go`, `internal/terminal/session.go`, `internal/server/workstation_handlers.go`):**
+  - `EscapeSanitizer` extends its streaming byte state machine (`escStateNormal`, `escStateAfterESC`, `escStateAfterUTF8C2`, `escStateCSI`, `escStateOSC`, `escStateOSCSawESC`, `escStateControlString`, `escStateControlStringSawESC`, `escStateDiscardOSC`, `escStateDiscardOSCSawESC`) with UTF-8 multi-byte continuation tracking (`utf8Remaining`) so standalone 8-bit/UTF-8 C1 controls (`0x90`, `0x98`, `0x9B`, `0x9D`, `0x9E`, `0x9F`) are intercepted without ever misparsing valid UTF-8 continuation bytes inside emoji (`🚀`) or CJK/ZWJ graphemes.
+  - Mediates OSC `52` (`blocked_osc52`), strict public `http:`/`https:` OSC `8` hyperlinks (`IsSafeTerminalHyperlink`, rejecting `file:`, `javascript:`, `data:`, `vbscript:`, control chars, credentials, loopback/link-local/metadata/obfuscated IPs), privileged OSC `6/7/9/21/50/777/1337` and `?` title queries (`blocked_unsafe_osc`), CSI XTWINOPS (`\x1b[...t`, `blocked_xtwinops`), and DCS/APC/PM/SOS control strings including `DCS tmux;` doubled-ESC passthrough (`blocked_control_strings`), while bounding malformed/oversized sequences at `4096` bytes (`256` bytes for CSI) and recovering cleanly on broken terminators or line breaks.
+  - `SanitizeBracketedPasteInput` / `SanitizeBracketedPasteBytes` / `WrapSanitizedPaste` neutralize embedded `\x1b[201~`/`\x1b[200~`/`\x9b201~` breakout attempts and dangerous C0/C1 controls inside `Session.WriteInput`, `Session.WritePaste`, and WebSocket `{"type":"paste","data":"...","bracketed":true}` frames while leaving normal keystrokes (`Ctrl+C`, `ESC`, arrows, SGR mouse) unaltered. `SanitizeDiagnosticText` scrubs raw escapes and credential patterns from `Session.title`, `Session.exitReason`, and terminal HTTP errors.
+- **Client-side defense-in-depth terminal surface & cancellable paste guard (`web/morphogenesis/terminal_surface.js`, `web/morphogenesis/workspace_shell.js`, `web/morphogenesis/workspace.css`):**
+  - Retains offline-vendored `@xterm/xterm@6.0.0` + `@xterm/addon-fit@0.11.0` (`web/embed.go`, `StrictCSP` compatible without `'wasm-unsafe-eval'`), configuring `screenReaderMode: true`, `allowProposedApi: false`, and `linkHandler: { allowNonHttpProtocols: false, activate }` wired to gesture-gated `activateHyperlink` (`validateTerminalHyperlink`).
+  - Registers fail-closed client-side parser handlers for OSC `52`, `8`, `6`, `7`, `9`, `21`, `50`, `777`, `1337`, CSI `{ final: 't' }` (XTWINOPS), and DCS (`$q`, `+q`, `q`, `p`), tracks structured `clientSecurity` counters alongside backwards-compatible `clientOscBlocked`, intercepts capture-phase DOM `paste` events via `sanitizeBracketedPastePayload`, and renders an XSS-safe confirmation bar (`[data-terminal-paste-guard="true"]`, `Paste Sanitized` / `Cancel Paste`) inside `renderWorkstationTerminalDock` while keeping all 17 `SHARED_FRONTEND_ALLOWLIST` files audit-clean.
+
 ## Bounded In-Process Cache, Ephemeral Event Bus & Monotonic Hint Reconciliation (#126)
 
 - **Hardened in-process hot cache (`internal/workstation/cache.go`):**
@@ -326,8 +336,8 @@ A single `sharedAccessCoordinator` instance feeds the persistent Observer banner
 
 ## Codebase Attestation
 
-- Repository signal fingerprint: `1266c947081e66947a95f2bfbd37c86915a07d7ca2d6f84741f2f9e0c2c61d2f`
-- Significant implementation surfaces: `.github/` (3 files), `README.md/` (1 files), `cmd/` (6 files), `desktop/` (1 files), `go.mod/` (1 files), `go.sum/` (1 files), `internal/` (313 files), `scripts/` (3 files), `tests/` (2 files), `web/` (94 files)
+- Repository signal fingerprint: `3713d434f6004f81515f170fc30ea36a4c5083d34972ceb47748d31d1b0bd154`
+- Significant implementation surfaces: `.github/` (3 files), `README.md/` (1 files), `cmd/` (6 files), `desktop/` (1 files), `go.mod/` (1 files), `go.sum/` (1 files), `internal/` (314 files), `scripts/` (3 files), `tests/` (2 files), `web/` (94 files)
 - Refreshed from the current codebase by `decapod rpc --op specs.refresh`
 <!-- decapod:codebase-attestation:end -->
 
