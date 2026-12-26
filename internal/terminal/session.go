@@ -248,6 +248,12 @@ func (s *Session) WriteInput(data []byte) error {
 	if len(data) == 0 {
 		return nil
 	}
+	if s.sanitizer != nil {
+		data, _ = s.sanitizer.SanitizeBracketedPasteInput(data)
+		if len(data) == 0 {
+			return nil
+		}
+	}
 	s.mu.Lock()
 	ptmx := s.ptmx
 	running := s.state == StateRunning
@@ -260,6 +266,34 @@ func (s *Session) WriteInput(data []byte) error {
 	}
 	_, err := ptmx.Write(data)
 	return err
+}
+
+func (s *Session) WritePaste(raw string, bracketed bool) (int, error) {
+	if raw == "" {
+		return 0, nil
+	}
+	var payload []byte
+	var stripped int
+	if s.sanitizer != nil {
+		payload, stripped = s.sanitizer.WrapSanitizedPaste(raw, bracketed)
+	} else {
+		payload = []byte(raw)
+	}
+	if len(payload) == 0 {
+		return stripped, nil
+	}
+	s.mu.Lock()
+	ptmx := s.ptmx
+	running := s.state == StateRunning
+	if running {
+		s.lastActivityAt = time.Now().UTC()
+	}
+	s.mu.Unlock()
+	if !running || ptmx == nil {
+		return stripped, errors.New("terminal session is not running")
+	}
+	_, err := ptmx.Write(payload)
+	return stripped, err
 }
 
 func (s *Session) Resize(cols, rows uint16) error {
@@ -288,7 +322,7 @@ func (s *Session) Terminate(reason string) error {
 		if reason == "" {
 			reason = "user_terminated"
 		}
-		s.exitReason = reason
+		s.exitReason = SanitizeDiagnosticText(reason, 96)
 	}
 	s.mu.Unlock()
 
@@ -576,9 +610,9 @@ func (m *Manager) Create(req CreateRequest) (*Session, error) {
 
 	now := time.Now().UTC()
 	sid := newSessionID()
-	title := strings.TrimSpace(req.Title)
+	title := SanitizeDiagnosticText(req.Title, 128)
 	if title == "" {
-		title = filepath.Base(canonRoot) + " · " + filepath.Base(resolvedBin)
+		title = SanitizeDiagnosticText(filepath.Base(canonRoot)+" · "+filepath.Base(resolvedBin), 128)
 	}
 	userID := strings.TrimSpace(req.UserID)
 	if userID == "" {

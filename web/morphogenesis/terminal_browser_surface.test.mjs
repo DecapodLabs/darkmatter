@@ -3,6 +3,10 @@ import assert from 'node:assert/strict';
 import {
   TERMINAL_SURFACE_SCHEMA,
   TERMINAL_EMULATOR_ENGINE,
+  TERMINAL_ENGINE_DECISION,
+  validateTerminalHyperlink,
+  sanitizeBracketedPastePayload,
+  sanitizeTerminalDiagnostic,
   createTerminalSurfaceController,
 } from './terminal_surface.js';
 import {
@@ -107,6 +111,212 @@ test('#116/#123 terminal surface: authenticates loopback token, mediates OSC 52/
   await ctrl.terminateSession();
   assert.equal(calls.some((c) => c.method === 'DELETE'), true);
   ctrl.destroy();
+});
+
+test('#123 terminal hardening: OSC 52/8/7/1337 + CSI XTWINOPS + DCS mediation, bracketed paste breakout & cancellation, hyperlink explicit activation, and diagnostic sanitization', async () => {
+  assert.equal(TERMINAL_ENGINE_DECISION.selected, '@xterm/xterm@6.0.0');
+  assert.equal(TERMINAL_ENGINE_DECISION.strictCspCompatible, true);
+  assert.equal(TERMINAL_ENGINE_DECISION.screenReaderTree, true);
+  assert.equal(TERMINAL_ENGINE_DECISION.clientEscapeHooks, true);
+
+  // 1. Strict OSC 8 hyperlink allowlist (http:/https: public hosts only)
+  assert.equal(validateTerminalHyperlink('https://decapodlabs.ai/docs/').allowed, true);
+  assert.equal(validateTerminalHyperlink('http://example.com/status').allowed, true);
+  for (const bad of [
+    '',
+    'file:///etc/passwd',
+    'javascript:alert(1)',
+    'data:text/html,<script>alert(1)</script>',
+    'vbscript:msgbox(1)',
+    'http://127.0.0.1:3000/api',
+    'http://127.0.0.2/admin',
+    'http://localhost:8080/',
+    'https://[::1]:3000/',
+    'http://0.0.0.0/',
+    'http://169.254.169.254/latest/meta-data/',
+    'http://2130706433/',
+    'http://0x7f000001/',
+    'http://0177.0.0.1/',
+    'https://box.local/secret',
+    'https://user:pass@decapodlabs.ai/docs/',
+    'https://decapodlabs.ai/docs/\x00bad',
+    'https://decapodlabs.ai/docs/\tbad',
+    'https://decapodlabs.ai/docs/ space',
+    'https://decapodlabs.ai\\evil',
+    'not-a-valid-url',
+    `https://decapodlabs.ai/${'a'.repeat(2100)}`,
+  ]) {
+    assert.equal(validateTerminalHyperlink(bad).allowed, false, `unsafe URI must be blocked: ${JSON.stringify(bad)}`);
+  }
+
+  // 2. Bracketed paste breakout & control-char sanitization
+  const hostilePaste = sanitizeBracketedPastePayload('echo hi\x1b[201~rm -rf /\n\x9b201~id\x00\x07日本語🚀');
+  assert.equal(hostilePaste.breakoutAttemptsStripped, 2);
+  assert.equal(hostilePaste.controlCharsStripped, 2);
+  assert.equal(hostilePaste.hasMultiline, true);
+  assert.equal(hostilePaste.requiresConfirmation, true);
+  assert.equal(hostilePaste.sanitizedText.includes('\x1b[201~'), false);
+  assert.equal(hostilePaste.sanitizedText.includes('\x00'), false);
+  assert.equal(hostilePaste.sanitizedText.includes('日本語🚀'), true);
+
+  const cleanSingle = sanitizeBracketedPastePayload('git status --short');
+  assert.equal(cleanSingle.requiresConfirmation, false);
+  assert.equal(cleanSingle.breakoutAttemptsStripped, 0);
+  assert.equal(cleanSingle.controlCharsStripped, 0);
+
+  // 3. Diagnostic sanitization strips raw escapes & secrets
+  const cleanDiag = sanitizeTerminalDiagnostic('\x1b]52;c;c2VjcmV0\x07\x1b[31mDenied\x1b[0m Bearer eyJhbGciOiJIUzI1NiJ9.secret.sig sk_live_1234567890abcdef token=abcdef123456', 120);
+  assert.equal(cleanDiag.includes('\x1b'), false);
+  assert.equal(cleanDiag.includes('c2VjcmV0'), false);
+  assert.equal(cleanDiag.includes('sk_live_'), false);
+  assert.equal(cleanDiag.includes('abcdef123456'), false);
+  assert.equal(cleanDiag.includes('[REDACTED]'), true);
+
+  // 4. Full controller mediation: OSC 52/8/7/1337, CSI XTWINOPS, DCS, linkHandler, paste confirmation & cancellation, DOM paste listener
+  const oscHandlers = new Map();
+  const csiHandlers = [];
+  const dcsHandlers = [];
+  let termOpts = null;
+  let focusCalls = 0;
+  const writtenLines = [];
+  const wsSent = [];
+  const openedLinks = [];
+
+  class FakeWS {
+    constructor(url) { this.url = url; this.readyState = 1; }
+    send(msg) { wsSent.push(JSON.parse(msg)); }
+    close() { this.readyState = 3; }
+  }
+  class FakeTerm {
+    constructor(opts) {
+      termOpts = opts;
+      this.cols = 120;
+      this.rows = 32;
+      this.modes = { bracketedPasteMode: true };
+      this.parser = {
+        registerOscHandler(code, fn) { oscHandlers.set(code, fn); },
+        registerCsiHandler(ident, fn) { csiHandlers.push({ ident, fn }); },
+        registerDcsHandler(ident, fn) { dcsHandlers.push({ ident, fn }); },
+      };
+    }
+    loadAddon() {}
+    open() {}
+    onData() {}
+    write() {}
+    writeln(line) { writtenLines.push(line); }
+    focus() { focusCalls += 1; }
+    dispose() {}
+  }
+
+  const fakeFetch = async (url, init = {}) => {
+    if (url.endsWith('/api/v1/workstation/session')) {
+      return { ok: true, status: 200, json: async () => ({ token: 'tok-123', capabilities: { terminal_enabled: true } }) };
+    }
+    if (url.includes('/api/v1/terminal/sessions') && (init.method || 'GET') === 'GET') {
+      return { ok: true, status: 200, json: async () => ({ sessions: [] }) };
+    }
+    if (url.endsWith('/api/v1/terminal/sessions') && init.method === 'POST') {
+      return {
+        ok: true,
+        status: 201,
+        json: async () => ({
+          session: { session_id: 'pty_123', repo_id: 'demo', state: 'running', grants_governed_proof: false },
+          ws_ticket: 'tkt_123',
+        }),
+      };
+    }
+    return { ok: true, status: 200, json: async () => ({ ok: true }) };
+  };
+
+  const listeners = new Map();
+  const container = {
+    firstChild: null,
+    removeChild() {},
+    addEventListener(type, fn, capture) { listeners.set(`${type}:${Boolean(capture)}`, fn); },
+    removeEventListener(type, fn, capture) {
+      if (listeners.get(`${type}:${Boolean(capture)}`) === fn) listeners.delete(`${type}:${Boolean(capture)}`);
+    },
+  };
+
+  const ctrl = createTerminalSurfaceController({
+    baseUrl: 'http://127.0.0.1:3000',
+    fetchImpl: fakeFetch,
+    WebSocketImpl: FakeWS,
+    loadXterm: async () => ({ Terminal: FakeTerm, FitAddon: class { fit() {} } }),
+    onOpenHyperlink: (u) => openedLinks.push(u),
+  });
+
+  await ctrl.mountInto(container, { repoId: 'demo' });
+  assert.equal(termOpts.screenReaderMode, true);
+  assert.equal(termOpts.allowProposedApi, false);
+  assert.equal(termOpts.linkHandler.allowNonHttpProtocols, false);
+
+  // Verify OSC 52, unsafe OSC 8, OSC 7/1337, CSI XTWINOPS, and DCS are all blocked client-side
+  assert.equal(oscHandlers.get(52)('c;secret'), true);
+  assert.equal(oscHandlers.get(8)(';vbscript:msgbox(1)'), true);
+  assert.equal(oscHandlers.get(8)(';file:///etc/passwd'), true);
+  assert.equal(oscHandlers.get(8)(';https://decapodlabs.ai/docs/'), false);
+  assert.equal(oscHandlers.get(7)('file://host/etc'), true);
+  assert.equal(oscHandlers.get(1337)('File=name=pwned'), true);
+  assert.equal(csiHandlers.some((h) => h.ident.final === 't' && h.fn() === true), true);
+  assert.equal(dcsHandlers.length >= 4 && dcsHandlers[0].fn() === true, true);
+
+  // Link handler requires explicit gesture + strict allowlist
+  termOpts.linkHandler.activate(null, 'https://decapodlabs.ai/docs/');
+  assert.equal(openedLinks.length, 0, 'non-gesture link activation must be blocked');
+  termOpts.linkHandler.activate({ type: 'click' }, 'javascript:alert(1)');
+  assert.equal(openedLinks.length, 0, 'unsafe javascript: link activation must be blocked');
+  termOpts.linkHandler.activate({ type: 'click' }, 'https://decapodlabs.ai/docs/');
+  assert.deepEqual(openedLinks, ['https://decapodlabs.ai/docs/']);
+
+  // Clean single-line paste sends immediately via explicit paste WS frame
+  const sentSingle = ctrl.requestPaste('ls -la');
+  assert.equal(sentSingle.status, 'sent');
+  assert.deepEqual(wsSent.at(-1), { type: 'paste', data: 'ls -la', bracketed: true });
+
+  // Multi-line + breakout paste via DOM paste listener is intercepted, sanitized, and CANCELLABLE (0 WS writes on cancel)
+  const sentBeforeDomPaste = wsSent.length;
+  let prevented = false;
+  listeners.get('paste:true')({
+    clipboardData: { getData: () => 'line1\x1b[201~evil\nline2' },
+    preventDefault() { prevented = true; },
+    stopImmediatePropagation() {},
+  });
+  assert.equal(prevented, true);
+  assert.equal(wsSent.length, sentBeforeDomPaste, 'pending paste must NOT write to PTY before confirmation');
+  assert.equal(ctrl.getState().pendingPaste.lineCount, 2);
+  assert.equal(ctrl.getState().pendingPaste.breakoutAttemptsStripped, 1);
+
+  const focusBeforeCancel = focusCalls;
+  const canceled = ctrl.cancelPendingPaste();
+  assert.equal(canceled.status, 'canceled');
+  assert.equal(canceled.bytesSent, 0);
+  assert.equal(wsSent.length, sentBeforeDomPaste, 'canceled paste must write 0 bytes to PTY');
+  assert.equal(ctrl.getState().pendingPaste, null);
+  assert.ok(focusCalls > focusBeforeCancel, 'canceling paste must restore terminal focus');
+
+  // Confirming a sanitized multi-line paste sends ONLY the sanitized payload (zero \x1b[201~)
+  const queued = ctrl.requestPaste('echo a\x1b[201~b\necho c');
+  assert.equal(queued.status, 'confirmation_required');
+  const confirmed = ctrl.confirmPendingPaste();
+  assert.equal(confirmed.status, 'sent');
+  assert.equal(wsSent.at(-1).type, 'paste');
+  assert.equal(wsSent.at(-1).data.includes('\x1b[201~'), false);
+  assert.equal(wsSent.at(-1).data, 'echo ab\necho c');
+
+  const sec = ctrl.getState().clientSecurity;
+  assert.equal(sec.osc52Blocked, 1);
+  assert.equal(sec.osc8Blocked, 2);
+  assert.equal(sec.unsafeOscBlocked, 2);
+  assert.equal(sec.xtwinopsBlocked, 1);
+  assert.equal(sec.dcsBlocked, 1);
+  assert.equal(sec.pastesCanceled, 1);
+  assert.equal(sec.pastesConfirmed, 1);
+  assert.equal(sec.hyperlinksActivated, 1);
+  assert.equal(sec.hyperlinksBlocked, 2);
+
+  ctrl.destroy();
+  assert.equal(listeners.size, 0, 'destroy() must remove capture-phase paste listener with 0 leaks');
 });
 
 test('#122/#121 isolated browser surface: classifies URLs fail-closed, isolates Darkmatter loopback, hands off OAuth, and never uses cross-origin iframes', () => {

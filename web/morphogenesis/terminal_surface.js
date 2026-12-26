@@ -2,10 +2,202 @@ export const TERMINAL_SURFACE_SCHEMA = 'darkmatter.terminal_surface.v1';
 export const TERMINAL_EMULATOR_ENGINE = '@xterm/xterm@6.0.0';
 export const WORKSTATION_TOKEN_HEADER = 'X-Darkmatter-Workstation-Token';
 
+export const TERMINAL_ENGINE_DECISION = Object.freeze({
+  selected: '@xterm/xterm@6.0.0',
+  fitAddon: '@xterm/addon-fit@0.11.0',
+  deferred: Object.freeze(['ghostty-web@0.4.0', 'libghostty-vt']),
+  strictCspCompatible: true,
+  screenReaderTree: true,
+  clientEscapeHooks: true,
+  offlineVendored: true,
+});
+
+const TERMINAL_MAX_HYPERLINK_LEN = 2048;
+const TERMINAL_DEFAULT_DIAG_MAX_LEN = 160;
+const TERMINAL_PASTE_CONFIRM_BYTE_LIMIT = 4096;
+const BLOCKED_PRIVILEGED_OSC_CODES = Object.freeze([6, 7, 9, 21, 50, 777, 1337]);
+
+const DIAG_ANSI_STRIP_RE = /(?:\x1b(?:\][^\x07\x1b\r\n]*(?:\x07|\x1b\\)?|\[[0-?]*[ -/]*[@-~]?|[P_^X][^\x1b\r\n]*(?:\x1b\\)?|[@-Z\\-_])|(?:\u009d)[^\x07\u009c\r\n]*(?:\u009c|\x07)?|(?:\u009b)[0-?]*[ -/]*[@-~]?|[\u0090\u0098\u009e\u009f][^\u009c\r\n]*(?:\u009c)?)/g;
+const DIAG_SECRET_REDACT_RE = /\b(?:bearer\s+[A-Za-z0-9._~+/=-]{8,}|(?:sk|nvapi|ghp|gho|ghu|ghs|ghr|xoxb|xoxp)[_-][A-Za-z0-9_-]{8,}|(?:token|ticket|api[_-]?key|secret|password)\s*[=:]\s*[^\s,;'"&]{6,})/gi;
+const PASTE_BREAKOUT_RE = /(?:\x1b\[20[01]~|\u009b20[01]~)/g;
+
+function hasTerminalControlChar(text) {
+  const s = String(text ?? '');
+  for (let i = 0; i < s.length; i += 1) {
+    const code = s.charCodeAt(i);
+    if (code < 0x20 || code === 0x7f || (code >= 0x80 && code <= 0x9f)) {
+      return true;
+    }
+  }
+  return false;
+}
+
+function isObfuscatedHostLiteral(host) {
+  if (/^(?:0x[0-9a-f]+|\d+)$/i.test(host)) return true;
+  const parts = host.split('.');
+  if (parts.length >= 2 && parts.length <= 4) {
+    const allNum = parts.every((p) => /^(?:0x[0-9a-f]+|\d+)$/i.test(p));
+    if (allNum) {
+      const hasHexOrOctal = parts.some((p) => /^0x/i.test(p) || (p.length > 1 && p.startsWith('0')));
+      if (hasHexOrOctal || parts.length !== 4) return true;
+    }
+  }
+  return false;
+}
+
+/**
+ * Strict fail-closed validator for OSC 8 terminal hyperlinks (#121/#123).
+ * Allows only http:/https: public destinations with zero control characters,
+ * zero embedded credentials, and zero loopback/local/metadata targets.
+ */
+export function validateTerminalHyperlink(rawUrl) {
+  const raw = String(rawUrl ?? '');
+  if (!raw) {
+    return Object.freeze({ allowed: false, url: '', reason: 'empty_uri' });
+  }
+  if (raw.length > TERMINAL_MAX_HYPERLINK_LEN) {
+    return Object.freeze({ allowed: false, url: '', reason: 'uri_too_long' });
+  }
+  if (hasTerminalControlChar(raw) || /\s/.test(raw) || raw.includes('\\')) {
+    return Object.freeze({ allowed: false, url: '', reason: 'control_or_whitespace_char' });
+  }
+  let parsed;
+  try {
+    parsed = new URL(raw);
+  } catch {
+    return Object.freeze({ allowed: false, url: '', reason: 'malformed_uri' });
+  }
+  const proto = String(parsed.protocol || '').toLowerCase();
+  if (proto !== 'https:' && proto !== 'http:') {
+    return Object.freeze({ allowed: false, url: '', reason: 'disallowed_scheme' });
+  }
+  if (parsed.username || parsed.password) {
+    return Object.freeze({ allowed: false, url: '', reason: 'userinfo_forbidden' });
+  }
+  const rawHost = String(parsed.hostname || '').toLowerCase().replace(/^\[|\]$/g, '');
+  if (!rawHost) {
+    return Object.freeze({ allowed: false, url: '', reason: 'missing_host' });
+  }
+  if (
+    rawHost === 'localhost' ||
+    rawHost.endsWith('.localhost') ||
+    rawHost.endsWith('.local') ||
+    rawHost.endsWith('.internal') ||
+    rawHost === '0.0.0.0' ||
+    rawHost === '::' ||
+    rawHost === '::1' ||
+    rawHost === '0:0:0:0:0:0:0:1' ||
+    rawHost.startsWith('127.') ||
+    rawHost.startsWith('169.254.') ||
+    rawHost.startsWith('::ffff:127.') ||
+    rawHost.startsWith('::ffff:7f') ||
+    rawHost.startsWith('fe80:') ||
+    isObfuscatedHostLiteral(rawHost)
+  ) {
+    return Object.freeze({ allowed: false, url: '', reason: 'loopback_or_local_blocked' });
+  }
+  return Object.freeze({ allowed: true, url: parsed.href, reason: 'ok' });
+}
+
+/**
+ * Strips raw ANSI/OSC/CSI/DCS/APC/PM control sequences and redacts secrets/tokens
+ * before rendering terminal diagnostics or error banners (#123).
+ */
+export function sanitizeTerminalDiagnostic(rawText, maxLen = TERMINAL_DEFAULT_DIAG_MAX_LEN) {
+  const limit = Number.isFinite(Number(maxLen)) && Number(maxLen) > 0 ? Number(maxLen) : TERMINAL_DEFAULT_DIAG_MAX_LEN;
+  let cleaned = String(rawText ?? '').replace(DIAG_ANSI_STRIP_RE, '');
+  cleaned = cleaned.replace(DIAG_SECRET_REDACT_RE, '[REDACTED]');
+  let out = '';
+  let prevSpace = false;
+  for (let i = 0; i < cleaned.length; i += 1) {
+    const ch = cleaned[i];
+    const code = cleaned.charCodeAt(i);
+    if (ch === '\r' || ch === '\n' || ch === '\t' || ch === ' ') {
+      if (out.length > 0 && !prevSpace) {
+        out += ' ';
+        prevSpace = true;
+      }
+      continue;
+    }
+    if (code < 0x20 || code === 0x7f || (code >= 0x80 && code <= 0x9f)) {
+      continue;
+    }
+    out += ch;
+    prevSpace = false;
+  }
+  out = out.trim();
+  if (out.length <= limit) return out;
+  if (limit <= 3) return out.slice(0, limit);
+  return `${out.slice(0, limit - 3)}...`;
+}
+
+/**
+ * Sanitizes clipboard paste payloads for safe bracketed paste delivery (#123):
+ * - Neutralizes embedded bracketed paste breakout markers (\x1b[201~, \x1b[200~, \x9b201~)
+ * - Strips dangerous C0/C1/ESC control bytes while preserving tabs, newlines, and UTF-8 graphemes
+ * - Flags multi-line, breakout-bearing, control-bearing, or oversized pastes for explicit confirmation/cancellation
+ */
+export function sanitizeBracketedPastePayload(rawText, {
+  stripControlChars = true,
+  maxSafeInlineBytes = TERMINAL_PASTE_CONFIRM_BYTE_LIMIT,
+} = {}) {
+  const original = String(rawText ?? '');
+  let breakoutAttemptsStripped = 0;
+  const withoutBreakouts = original.replace(PASTE_BREAKOUT_RE, () => {
+    breakoutAttemptsStripped += 1;
+    return '';
+  });
+
+  let controlCharsStripped = 0;
+  let sanitizedText = '';
+  if (stripControlChars) {
+    for (let i = 0; i < withoutBreakouts.length; i += 1) {
+      const ch = withoutBreakouts[i];
+      const code = withoutBreakouts.charCodeAt(i);
+      if (ch === '\t' || ch === '\n' || ch === '\r' || (code >= 0x20 && code !== 0x7f && !(code >= 0x80 && code <= 0x9f))) {
+        sanitizedText += ch;
+      } else {
+        controlCharsStripped += 1;
+      }
+    }
+  } else {
+    sanitizedText = withoutBreakouts;
+  }
+
+  const normalizedLines = sanitizedText.replace(/\r\n/g, '\n').replace(/\r/g, '\n');
+  const lineCount = normalizedLines.length === 0 ? 0 : normalizedLines.split('\n').length;
+  const hasMultiline = lineCount > 1 || /[\r\n]/.test(sanitizedText);
+  const byteLength = new TextEncoder().encode(sanitizedText).length;
+  const oversized = byteLength > maxSafeInlineBytes;
+  const warnings = [];
+  if (breakoutAttemptsStripped > 0) warnings.push('bracketed_paste_breakout_stripped');
+  if (controlCharsStripped > 0) warnings.push('control_characters_stripped');
+  if (hasMultiline) warnings.push('multiline_paste_confirmation');
+  if (oversized) warnings.push('large_paste_confirmation');
+  const requiresConfirmation = warnings.length > 0;
+
+  return Object.freeze({
+    sanitizedText,
+    originalLength: original.length,
+    sanitizedLength: sanitizedText.length,
+    byteLength,
+    lineCount,
+    hasMultiline,
+    breakoutAttemptsStripped,
+    controlCharsStripped,
+    oversized,
+    requiresConfirmation,
+    warnings: Object.freeze(warnings),
+    sanitizedPreview: sanitizeTerminalDiagnostic(sanitizedText, 120),
+  });
+}
+
 /**
  * Pluggable terminal emulator surface (#116 / #123 / #121).
  * Defaults to vendored @xterm/xterm@6.0.0 + FitAddon with screenReaderMode,
- * client-side OSC 52 / OSC 8 mediation, live authenticated loopback WebSocket,
+ * client-side OSC 52 / OSC 8 / OSC 6/7/9/21/50/777/1337 / CSI XTWINOPS / DCS mediation,
+ * explicit safe hyperlink activation, bracketed-paste breakout neutralization &
+ * cancellable multi-line paste safety, live authenticated loopback WebSocket,
  * SIGWINCH resize sync, disconnect/reconnect scrollback preservation, and
  * honest lifecycle banners (never faking a running process).
  */
@@ -14,6 +206,7 @@ export function createTerminalSurfaceController({
   fetchImpl = typeof fetch === 'function' ? fetch.bind(globalThis) : null,
   WebSocketImpl = typeof WebSocket === 'function' ? WebSocket : null,
   loadXterm = null,
+  onOpenHyperlink = null,
   onStateChange = null,
 } = {}) {
   let workstationToken = '';
@@ -24,8 +217,21 @@ export function createTerminalSurfaceController({
   let activeFit = null;
   let resizeObserver = null;
   let mountedContainer = null;
+  let pasteListener = null;
   let destroyed = false;
-  let clientOscBlocked = 0;
+  let pendingPaste = null;
+  const clientSecurity = {
+    osc52Blocked: 0,
+    osc8Blocked: 0,
+    unsafeOscBlocked: 0,
+    xtwinopsBlocked: 0,
+    dcsBlocked: 0,
+    pasteBreakoutsNeutralized: 0,
+    pastesConfirmed: 0,
+    pastesCanceled: 0,
+    hyperlinksActivated: 0,
+    hyperlinksBlocked: 0,
+  };
 
   function emit(reason) {
     if (typeof onStateChange === 'function') {
@@ -136,6 +342,114 @@ export function createTerminalSurfaceController({
     return { ok: resp.ok };
   }
 
+  function getSafePendingPaste() {
+    if (!pendingPaste) return null;
+    return Object.freeze({
+      lineCount: pendingPaste.lineCount,
+      byteLength: pendingPaste.byteLength,
+      hasMultiline: pendingPaste.hasMultiline,
+      breakoutAttemptsStripped: pendingPaste.breakoutAttemptsStripped,
+      controlCharsStripped: pendingPaste.controlCharsStripped,
+      oversized: pendingPaste.oversized,
+      warnings: pendingPaste.warnings,
+      sanitizedPreview: pendingPaste.sanitizedPreview,
+      bracketed: pendingPaste.bracketed,
+    });
+  }
+
+  function sendPasteToSocket(sanitizedText, bracketed) {
+    if (!sanitizedText) return false;
+    if (!activeWS || activeWS.readyState !== 1) return false;
+    activeWS.send(JSON.stringify({
+      type: 'paste',
+      data: sanitizedText,
+      bracketed: Boolean(bracketed),
+    }));
+    return true;
+  }
+
+  function activateHyperlink(rawUrl, { explicitGesture = true } = {}) {
+    const verdict = validateTerminalHyperlink(rawUrl);
+    if (!verdict.allowed || !explicitGesture) {
+      clientSecurity.hyperlinksBlocked += 1;
+      emit('hyperlink_blocked');
+      return Object.freeze({
+        ok: false,
+        url: '',
+        reason: verdict.allowed ? 'explicit_gesture_required' : verdict.reason,
+      });
+    }
+    clientSecurity.hyperlinksActivated += 1;
+    if (typeof onOpenHyperlink === 'function') {
+      try { onOpenHyperlink(verdict.url); } catch {}
+    }
+    emit('hyperlink_activated');
+    return Object.freeze({ ok: true, url: verdict.url, reason: 'ok' });
+  }
+
+  function requestPaste(rawText, { bracketedPasteMode = null, forceConfirm = false } = {}) {
+    const prepared = sanitizeBracketedPastePayload(rawText);
+    clientSecurity.pasteBreakoutsNeutralized += prepared.breakoutAttemptsStripped;
+    const bracketed = bracketedPasteMode !== null
+      ? Boolean(bracketedPasteMode)
+      : Boolean(activeTerm?.modes?.bracketedPasteMode);
+    if (!prepared.sanitizedText) {
+      emit('paste_empty_after_sanitize');
+      return Object.freeze({
+        ok: false,
+        status: 'empty_after_sanitize',
+        breakoutAttemptsStripped: prepared.breakoutAttemptsStripped,
+        controlCharsStripped: prepared.controlCharsStripped,
+      });
+    }
+    if (prepared.requiresConfirmation || forceConfirm) {
+      pendingPaste = { ...prepared, bracketed };
+      emit('paste_confirmation_required');
+      return Object.freeze({
+        ok: true,
+        status: 'confirmation_required',
+        pendingPaste: getSafePendingPaste(),
+      });
+    }
+    const sent = sendPasteToSocket(prepared.sanitizedText, bracketed);
+    emit(sent ? 'paste_sent' : 'paste_not_connected');
+    return Object.freeze({
+      ok: sent,
+      status: sent ? 'sent' : 'not_connected',
+      bytesSent: sent ? prepared.byteLength : 0,
+      bracketed,
+    });
+  }
+
+  function confirmPendingPaste() {
+    if (!pendingPaste) {
+      return Object.freeze({ ok: false, status: 'no_pending_paste' });
+    }
+    const current = pendingPaste;
+    pendingPaste = null;
+    const sent = sendPasteToSocket(current.sanitizedText, current.bracketed);
+    clientSecurity.pastesConfirmed += 1;
+    emit('paste_confirmed');
+    focus();
+    return Object.freeze({
+      ok: sent,
+      status: sent ? 'sent' : 'not_connected',
+      bytesSent: sent ? current.byteLength : 0,
+      bracketed: current.bracketed,
+    });
+  }
+
+  function cancelPendingPaste() {
+    if (!pendingPaste) {
+      return Object.freeze({ ok: false, status: 'no_pending_paste' });
+    }
+    pendingPaste = null;
+    clientSecurity.pastesCanceled += 1;
+    emit('paste_canceled');
+    focus();
+    return Object.freeze({ ok: true, status: 'canceled', bytesSent: 0 });
+  }
+
   function closeSocketOnly() {
     if (activeWS) {
       try { activeWS.close(); } catch {}
@@ -143,8 +457,18 @@ export function createTerminalSurfaceController({
     }
   }
 
+  function detachPasteListener() {
+    if (mountedContainer && pasteListener && typeof mountedContainer.removeEventListener === 'function') {
+      try { mountedContainer.removeEventListener('paste', pasteListener, true); } catch {}
+    }
+    pasteListener = null;
+  }
+
   async function mountInto(containerEl, { repoId = 'default', cwd = '', theme = 'dark' } = {}) {
     if (!containerEl || destroyed) return { ok: false, reason: 'no_container' };
+    if (mountedContainer && mountedContainer !== containerEl) {
+      detachPasteListener();
+    }
     mountedContainer = containerEl;
 
     const loader = loadXterm || (async () => {
@@ -165,23 +489,74 @@ export function createTerminalSurfaceController({
         fontFamily: 'ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace',
         cursorBlink: true,
         screenReaderMode: true,
+        allowProposedApi: false,
+        linkHandler: {
+          allowNonHttpProtocols: false,
+          activate: (event, uri) => {
+            activateHyperlink(uri, { explicitGesture: Boolean(event) });
+          },
+        },
         theme: theme === 'light'
           ? { background: '#f8fafc', foreground: '#0f172a', cursor: '#0f172a' }
           : { background: '#09090b', foreground: '#eef1f7', cursor: '#60a5fa' },
       });
 
-      // Defense in depth (#121/#123): block privileged OSC 52 clipboard & unsafe OSC 8 links client-side too
+      // Defense in depth (#121/#123): mediate privileged OSC 52/8/6/7/9/21/50/777/1337,
+      // CSI XTWINOPS (\x1b[...t), and DCS control strings client-side in addition to server-side EscapeSanitizer.
       if (term.parser && typeof term.parser.registerOscHandler === 'function') {
-        term.parser.registerOscHandler(52, () => { clientOscBlocked += 1; return true; });
+        term.parser.registerOscHandler(52, () => {
+          clientSecurity.osc52Blocked += 1;
+          return true;
+        });
         term.parser.registerOscHandler(8, (data) => {
-          const parts = String(data || '').split(';');
-          const uri = (parts[1] || '').trim();
-          if (uri && !/^https:\/\/(?!localhost\b|127\.0\.0\.1\b|\[::1\]\b)/i.test(uri)) {
-            clientOscBlocked += 1;
+          const raw = String(data ?? '');
+          const semi = raw.indexOf(';');
+          if (semi < 0) {
+            clientSecurity.osc8Blocked += 1;
+            return true;
+          }
+          const params = raw.slice(0, semi);
+          const rawUri = raw.slice(semi + 1);
+          if (hasTerminalControlChar(params) || hasTerminalControlChar(rawUri)) {
+            clientSecurity.osc8Blocked += 1;
+            return true;
+          }
+          const uri = rawUri.trim();
+          if (!uri) return false; // Closing OSC 8 hyperlink tag is safe
+          const verdict = validateTerminalHyperlink(uri);
+          if (!verdict.allowed) {
+            clientSecurity.osc8Blocked += 1;
             return true;
           }
           return false;
         });
+        for (const oscCode of BLOCKED_PRIVILEGED_OSC_CODES) {
+          term.parser.registerOscHandler(oscCode, () => {
+            clientSecurity.unsafeOscBlocked += 1;
+            return true;
+          });
+        }
+      }
+      if (term.parser && typeof term.parser.registerCsiHandler === 'function') {
+        term.parser.registerCsiHandler({ final: 't' }, () => {
+          clientSecurity.xtwinopsBlocked += 1;
+          return true;
+        });
+      }
+      if (term.parser && typeof term.parser.registerDcsHandler === 'function') {
+        for (const ident of [
+          { intermediates: '$', final: 'q' },
+          { intermediates: '+', final: 'q' },
+          { final: 'q' },
+          { final: 'p' },
+        ]) {
+          try {
+            term.parser.registerDcsHandler(ident, () => {
+              clientSecurity.dcsBlocked += 1;
+              return true;
+            });
+          } catch {}
+        }
       }
 
       const fit = new FitAddon();
@@ -196,6 +571,20 @@ export function createTerminalSurfaceController({
       });
       activeTerm = term;
       activeFit = fit;
+
+      if (typeof containerEl.addEventListener === 'function') {
+        pasteListener = (ev) => {
+          const text = ev?.clipboardData?.getData?.('text/plain');
+          if (typeof text !== 'string' || text.length === 0) return;
+          const prepared = sanitizeBracketedPastePayload(text);
+          if (prepared.requiresConfirmation || prepared.breakoutAttemptsStripped > 0 || prepared.controlCharsStripped > 0) {
+            ev.preventDefault?.();
+            ev.stopImmediatePropagation?.();
+            requestPaste(text);
+          }
+        };
+        containerEl.addEventListener('paste', pasteListener, true);
+      }
 
       if (typeof ResizeObserver === 'function') {
         resizeObserver = new ResizeObserver(() => {
@@ -225,7 +614,8 @@ export function createTerminalSurfaceController({
           rows: activeTerm.rows || 24,
         });
         if (!created.ok) {
-          activeTerm.writeln(`\r\n[Darkmatter Terminal] ${created.message || created.reason}`);
+          const safeBanner = sanitizeTerminalDiagnostic(created.message || created.reason || 'Terminal unavailable', 140);
+          activeTerm.writeln(`\r\n[Darkmatter Terminal] ${safeBanner}`);
           return created;
         }
         wsTicket = created.wsTicket;
@@ -254,7 +644,9 @@ export function createTerminalSurfaceController({
           const msg = JSON.parse(ev.data);
           if (msg.type === 'session_closed' && msg.session) {
             activeSession = msg.session;
-            activeTerm.writeln(`\r\n[Session ${msg.session.state}: ${msg.session.exit_reason || 'ended'}]`);
+            const safeState = sanitizeTerminalDiagnostic(msg.session.state || 'closed', 32);
+            const safeReason = sanitizeTerminalDiagnostic(msg.session.exit_reason || 'ended', 96);
+            activeTerm.writeln(`\r\n[Session ${safeState}: ${safeReason}]`);
             emit('session_closed');
             return;
           }
@@ -289,12 +681,15 @@ export function createTerminalSurfaceController({
 
   function detachUI() {
     // Detaches UI socket cleanly WITHOUT killing the persistent backend PTY session (#116/#117)
+    pendingPaste = null;
     closeSocketOnly();
     emit('ui_detached');
   }
 
   function destroy() {
     destroyed = true;
+    pendingPaste = null;
+    detachPasteListener();
     closeSocketOnly();
     if (resizeObserver) {
       try { resizeObserver.disconnect(); } catch {}
@@ -309,14 +704,18 @@ export function createTerminalSurfaceController({
   }
 
   function getState() {
+    const clientOscBlocked = clientSecurity.osc52Blocked + clientSecurity.osc8Blocked + clientSecurity.unsafeOscBlocked;
     return {
       schemaVersion: TERMINAL_SURFACE_SCHEMA,
       emulator: TERMINAL_EMULATOR_ENGINE,
+      engineDecision: TERMINAL_ENGINE_DECISION,
       authenticated: Boolean(workstationToken),
       capabilities,
       session: activeSession,
       connected: Boolean(activeWS && activeWS.readyState === 1),
       clientOscBlocked,
+      clientSecurity: Object.freeze({ ...clientSecurity }),
+      pendingPaste: getSafePendingPaste(),
       mounted: Boolean(mountedContainer && activeTerm),
     };
   }
@@ -329,6 +728,10 @@ export function createTerminalSurfaceController({
     mountInto,
     syncResize,
     focus,
+    requestPaste,
+    confirmPendingPaste,
+    cancelPendingPaste,
+    activateHyperlink,
     detachUI,
     destroy,
     getState,

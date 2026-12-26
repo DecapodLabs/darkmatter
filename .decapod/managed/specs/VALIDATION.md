@@ -1,5 +1,14 @@
 # Validation
 
+## Terminal Emulator Qualification, Escape Mediation & Real PTY TUI Proofs (#123)
+
+- **Head-to-head Chrome CDP & package spike (`docs/qualification/terminal-123.{md,json}`, `docs/terminal-qualification.md`):** Isolated Headless Chrome CDP runs on `darwin/arm64` proved `@xterm/xterm@6.0.0` + `@xterm/addon-fit@0.11.0` (`354,049 B` offline vs `1,104,963 B` for `ghostty-web@0.4.0`, `3.12x` smaller) passes `StrictCSP` (`script-src 'self'`) with `26.3 ms` cold init, `3.4 ms` feature probe, `78.6 ms` (`25.45 MiB/s`) 2 MiB output flood, `106.0 ms` 20x resize burst, `16.6 ms` p50 / `17.8 ms` p95 60 Hz echo latency, `9.55 MiB` post-flood heap (`5,032` bounded lines), `.xterm-accessibility` + `aria-live` (`89` DOM nodes), and all 4 client parser/link hooks, while `ghostty-web@0.4.0` failed `StrictCSP` (`WebAssembly.compile()`), rendered canvas-only (`2` DOM nodes, zero ARIA live tree), and lacked client parser mediation hooks.
+- **Go adverse security, 500-case fuzzing & real `creack/pty` TUI suite (`internal/terminal/qual_123_test.go`, `internal/server/workstation_security_test.go`):**
+  - `TestTerminalAdverseEscapeAndPasteControls123` proves OSC 52 blocking (7-bit BEL/ST, 8-bit/UTF-8 C1, 1-byte chunk splits), strict `http:`/`https:` OSC 8 allowlist across 23 blocked vectors, privileged OSC `6/7/9/21/50/777/1337` + title-query stripping, CSI XTWINOPS (`\x1b[...t`) stripping, DCS/APC/PM/SOS stripping (including `DCS tmux;` OSC 52 smuggling), byte-exact UTF-8 grapheme preservation (`日本語 · © café e\u0301 👨‍👩‍👧‍👦 🚀`), bracketed-paste `\x1b[201~` breakout neutralization with normal keystroke preservation, diagnostic escape/secret redaction, and `500` deterministic malformed-escape fuzz cases with `0` panics and `0` leaks.
+  - `TestTerminalRealPTYQualificationSuite123` executes real `creack/pty` echo latency (`0.15 ms` p50 / `0.17 ms` p95), 10x kernel `SIGWINCH` `pty.Getsize` burst (`0.15 ms`), `720 KB` bounded scrollback (`262,144 B` cap), synthetic interactive TUI stress (`9.82 ms`, exit `0`), real `vim 9.1` (`21.26 ms`, exit `0`, alt-screen observed), isolated-socket `tmux 3.8` (`49.36 ms`, exit `0`, alt-screen observed, verified `kill-server` cleanup), and non-spending `codex-cli 0.180.0` (`--version`, `--help`, `15.95 ms`, exit `0`, `$0` spend), marking live paid Codex API sessions explicitly `NOT_RUN_NO_PROVIDER_SPEND`.
+  - `TestTerminalQualificationArtifactContract123` and `TestWorkstationTerminalEscapeAndPasteHardening123` verify artifact schema/hygiene (zero host paths, private tokens, or em-dashes) and live authenticated WebSocket `type: "paste"` + escape mediation + sanitized session titles.
+- **Node/Web UI hardening & shared-frontend conformance (`web/morphogenesis/terminal_browser_surface.test.mjs`, `web/darkmatter-ui.test.mjs`, `web/morphogenesis/shared_release_conformance.test.mjs`):** Verifies `validateTerminalHyperlink`, `sanitizeBracketedPastePayload`, `sanitizeTerminalDiagnostic`, client-side OSC `52/8/7/1337` + CSI XTWINOPS + DCS handlers, gesture-gated `linkHandler`, capture-phase DOM paste interception, cancellable multi-line paste (`0` PTY bytes written on cancel, focus restored, `0` leaked listeners on `destroy()`), and exact 17-file `SHARED_FRONTEND_ALLOWLIST` compliance (`452/452` tests passing in `web/darkmatter-ui.test.mjs`).
+
 ## Bounded In-Process Cache & Ephemeral Event Qualification (#126)
 
 - **Repeatable Go benchmark & adverse-control suite (`internal/workstation/cache_event_qual_126_test.go`, `docs/qualification/cache-and-events-126.{md,json}`):**
@@ -115,7 +124,7 @@ Keep the approved plan, claims and spec reviews in the current governance record
 
 ## Codebase Attestation
 
-- Repository signal fingerprint: `1266c947081e66947a95f2bfbd37c86915a07d7ca2d6f84741f2f9e0c2c61d2f`
-- Significant implementation surfaces: `.github/` (3 files), `README.md/` (1 files), `cmd/` (6 files), `desktop/` (1 files), `go.mod/` (1 files), `go.sum/` (1 files), `internal/` (313 files), `scripts/` (3 files), `tests/` (2 files), `web/` (94 files)
+- Repository signal fingerprint: `3713d434f6004f81515f170fc30ea36a4c5083d34972ceb47748d31d1b0bd154`
+- Significant implementation surfaces: `.github/` (3 files), `README.md/` (1 files), `cmd/` (6 files), `desktop/` (1 files), `go.mod/` (1 files), `go.sum/` (1 files), `internal/` (314 files), `scripts/` (3 files), `tests/` (2 files), `web/` (94 files)
 - Refreshed from the current codebase by `decapod rpc --op specs.refresh`
 <!-- decapod:codebase-attestation:end -->

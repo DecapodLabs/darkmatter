@@ -1,5 +1,18 @@
 # Interfaces
 
+## Terminal Qualification, Escape Mediation & Bracketed Paste Contracts (#123)
+
+- **Go Terminal Sanitizer & Session Contracts (`internal/terminal/escape_filter.go`, `internal/terminal/session.go`, `internal/server/workstation_handlers.go`):**
+  - `SanitizerStats` extends JSON telemetry (`blocked_osc52`, `blocked_unsafe_osc`, `truncated_escapes`) with `blocked_xtwinops`, `blocked_control_strings`, and `sanitized_input_controls`.
+  - Exports `IsSafeTerminalHyperlink(raw string) bool`, `SanitizeBracketedPasteBytes(in []byte) ([]byte, int)`, `(*EscapeSanitizer).SanitizeBracketedPasteInput(in []byte) ([]byte, int)`, `(*EscapeSanitizer).WrapSanitizedPaste(raw string, bracketed bool) ([]byte, int)`, `SanitizeDiagnosticText(raw string, maxLen int) string`, and `(*Session).WritePaste(raw string, bracketed bool) (int, error)`.
+  - Loopback terminal WebSocket (`/api/v1/terminal/sessions/{id}/ws`) accepts explicit `{"type":"paste","data":"...","bracketed":true|false}` text JSON frames routed through `Session.WritePaste`, alongside existing `input` and `resize` frames.
+- **Client Terminal Surface Contracts (`web/morphogenesis/terminal_surface.js`, `web/morphogenesis/workspace_shell.js`):**
+  - Exports `TERMINAL_ENGINE_DECISION`, `validateTerminalHyperlink(rawUrl)`, `sanitizeBracketedPastePayload(rawText, opts)`, and `sanitizeTerminalDiagnostic(rawText, maxLen)`.
+  - `createTerminalSurfaceController` accepts optional `onOpenHyperlink`, exposes `requestPaste(rawText, opts)`, `confirmPendingPaste()`, `cancelPendingPaste()`, and `activateHyperlink(rawUrl, opts)`, and reports `engineDecision`, `clientSecurity`, and `pendingPaste` on `getState()` while preserving `clientOscBlocked`.
+  - Terminal dock (`renderWorkstationTerminalDock`) exposes XSS-safe `[data-terminal-paste-guard="true"]` with `[data-terminal-paste-action="confirm"]` and `[data-terminal-paste-action="cancel"]` controls.
+- **Repeatable Qualification Artifacts (`docs/qualification/terminal-123.{md,json}`, `docs/terminal-qualification.md`, `internal/terminal/qual_123_test.go`):**
+  - Machine-readable `darkmatter.terminal_qualification.v1` JSON schema regenerated via `DARKMATTER_WRITE_QUAL_123=1 GOMAXPROCS=2 CGO_ENABLED=0 go test -v -count=1 ./internal/terminal -run TestTerminalRealPTYQualificationSuite123` (with optional `DARKMATTER_QUAL_123_CDP_JSON` browser comparison merge), recording offline bundle bytes, isolated Headless Chrome CDP head-to-head comparison, real `creack/pty` latency/throughput/resize/TUI probes, 5 adverse-control verdicts, ADR + fallback triggers, and explicit `live_codex_paid_session.status: "NOT_RUN_NO_PROVIDER_SPEND"`.
+
 ## Bounded In-Process Cache, Ephemeral Event Bus & Reconciliation Contracts (#126)
 
 - **Go Cache & Event Qualification Primitives (`internal/workstation/cache.go`):**
@@ -375,8 +388,8 @@ Inspection frames in `web/morphogenesis/workspace_substrate.js` belong to a repo
 
 ## Codebase Attestation
 
-- Repository signal fingerprint: `1266c947081e66947a95f2bfbd37c86915a07d7ca2d6f84741f2f9e0c2c61d2f`
-- Significant implementation surfaces: `.github/` (3 files), `README.md/` (1 files), `cmd/` (6 files), `desktop/` (1 files), `go.mod/` (1 files), `go.sum/` (1 files), `internal/` (313 files), `scripts/` (3 files), `tests/` (2 files), `web/` (94 files)
+- Repository signal fingerprint: `3713d434f6004f81515f170fc30ea36a4c5083d34972ceb47748d31d1b0bd154`
+- Significant implementation surfaces: `.github/` (3 files), `README.md/` (1 files), `cmd/` (6 files), `desktop/` (1 files), `go.mod/` (1 files), `go.sum/` (1 files), `internal/` (314 files), `scripts/` (3 files), `tests/` (2 files), `web/` (94 files)
 - Refreshed from the current codebase by `decapod rpc --op specs.refresh`
 <!-- decapod:codebase-attestation:end -->
 

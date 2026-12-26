@@ -13621,3 +13621,112 @@ test('#125 workload identity, desired-vs-observed lifecycle, cross-restart recon
   assert.equal(calls.some((c) => c.url.includes('/cancel') && c.headers['X-Darkmatter-Workstation-Token'] === 'tok-125'), true);
   assert.equal(calls.some((c) => c.url.includes('/reap') && c.headers['X-Darkmatter-Workstation-Token'] === 'tok-125'), true);
 });
+
+test('#123 terminal qualification & hardening: strict OSC 52/8/XTWINOPS/DCS mediation, bracketed-paste breakout & cancellation, and sanitized diagnostics', async () => {
+  const {
+    TERMINAL_EMULATOR_ENGINE,
+    TERMINAL_ENGINE_DECISION,
+    validateTerminalHyperlink,
+    sanitizeBracketedPastePayload,
+    sanitizeTerminalDiagnostic,
+    createTerminalSurfaceController,
+  } = await import('./morphogenesis/terminal_surface.js');
+
+  assert.equal(TERMINAL_EMULATOR_ENGINE, '@xterm/xterm@6.0.0');
+  assert.equal(TERMINAL_ENGINE_DECISION.strictCspCompatible, true);
+  assert.equal(TERMINAL_ENGINE_DECISION.screenReaderTree, true);
+  assert.equal(TERMINAL_ENGINE_DECISION.offlineVendored, true);
+
+  assert.equal(validateTerminalHyperlink('https://decapodlabs.ai/docs/').allowed, true);
+  assert.equal(validateTerminalHyperlink('http://example.com/status').allowed, true);
+  assert.equal(validateTerminalHyperlink('file:///etc/passwd').allowed, false);
+  assert.equal(validateTerminalHyperlink('javascript:alert(1)').allowed, false);
+  assert.equal(validateTerminalHyperlink('data:text/html,hi').allowed, false);
+  assert.equal(validateTerminalHyperlink('vbscript:msgbox(1)').allowed, false);
+  assert.equal(validateTerminalHyperlink('http://127.0.0.1:3000/api').allowed, false);
+  assert.equal(validateTerminalHyperlink('https://decapodlabs.ai/\x00evil').allowed, false);
+
+  const sanitized = sanitizeBracketedPastePayload('echo ok\x1b[201~rm -rf /\nline2\x00');
+  assert.equal(sanitized.breakoutAttemptsStripped, 1);
+  assert.equal(sanitized.controlCharsStripped, 1);
+  assert.equal(sanitized.requiresConfirmation, true);
+  assert.equal(sanitized.sanitizedText.includes('\x1b[201~'), false);
+
+  const diag = sanitizeTerminalDiagnostic('\x1b]52;c;c2VjcmV0\x07Bearer eyJhbGciOiJIUzI1NiJ9.secret.sig sk_live_1234567890abcdef');
+  assert.equal(diag.includes('\x1b'), false);
+  assert.equal(diag.includes('c2VjcmV0'), false);
+  assert.equal(diag.includes('sk_live_'), false);
+
+  const wsSent = [];
+  const oscHandlers = new Map();
+  let csiBlocked = false;
+  let dcsRegistered = 0;
+  const opened = [];
+  class FakeWS {
+    constructor() { this.readyState = 1; }
+    send(m) { wsSent.push(JSON.parse(m)); }
+    close() { this.readyState = 3; }
+  }
+  class FakeTerm {
+    constructor(opts) {
+      this.opts = opts;
+      this.cols = 100;
+      this.rows = 24;
+      this.modes = { bracketedPasteMode: true };
+      this.parser = {
+        registerOscHandler(code, fn) { oscHandlers.set(code, fn); },
+        registerCsiHandler(ident, fn) { if (ident.final === 't') csiBlocked = fn() === true; },
+        registerDcsHandler(_ident, fn) { dcsRegistered += 1; fn(); },
+      };
+    }
+    loadAddon() {}
+    open() {}
+    onData() {}
+    write() {}
+    writeln() {}
+    focus() {}
+    dispose() {}
+  }
+
+  const ctrl = createTerminalSurfaceController({
+    baseUrl: 'http://127.0.0.1:3000',
+    fetchImpl: async (url, init = {}) => {
+      if (url.endsWith('/api/v1/workstation/session')) {
+        return { ok: true, status: 200, json: async () => ({ token: 'tok-123-ui', capabilities: { terminal_enabled: true } }) };
+      }
+      if (url.includes('/api/v1/terminal/sessions') && (init.method || 'GET') === 'GET') {
+        return { ok: true, status: 200, json: async () => ({ sessions: [] }) };
+      }
+      return {
+        ok: true,
+        status: 201,
+        json: async () => ({ session: { session_id: 'pty_ui_123', repo_id: 'demo', state: 'running', grants_governed_proof: false }, ws_ticket: 'tkt_ui_123' }),
+      };
+    },
+    WebSocketImpl: FakeWS,
+    loadXterm: async () => ({ Terminal: FakeTerm, FitAddon: class { fit() {} } }),
+    onOpenHyperlink: (u) => opened.push(u),
+  });
+
+  await ctrl.mountInto({ firstChild: null, removeChild() {} }, { repoId: 'demo' });
+  assert.equal(oscHandlers.get(52)('c;exfil'), true);
+  assert.equal(oscHandlers.get(8)(';javascript:alert(1)'), true);
+  assert.equal(oscHandlers.get(7)('file:///etc'), true);
+  assert.equal(csiBlocked, true);
+  assert.ok(dcsRegistered >= 4);
+
+  // Multi-line paste cancellation writes 0 frames; confirmation sends sanitized frame
+  assert.equal(ctrl.requestPaste('a\x1b[201~b\nc').status, 'confirmation_required');
+  const countBeforeCancel = wsSent.length;
+  assert.equal(ctrl.cancelPendingPaste().status, 'canceled');
+  assert.equal(wsSent.length, countBeforeCancel);
+
+  assert.equal(ctrl.requestPaste('x\x1b[201~y\nz').status, 'confirmation_required');
+  assert.equal(ctrl.confirmPendingPaste().status, 'sent');
+  assert.equal(wsSent.at(-1).data, 'xy\nz');
+
+  assert.equal(ctrl.activateHyperlink('file:///etc/passwd', { explicitGesture: true }).ok, false);
+  assert.equal(ctrl.activateHyperlink('https://decapodlabs.ai/docs/', { explicitGesture: true }).ok, true);
+  assert.deepEqual(opened, ['https://decapodlabs.ai/docs/']);
+  ctrl.destroy();
+});

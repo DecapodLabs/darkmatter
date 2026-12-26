@@ -16269,6 +16269,11 @@ export function mountWorkspace({
   let wsBrowserOpen = false;
 
   const terminalSurface = createTerminalSurfaceController({
+    onOpenHyperlink: (safeUrl) => {
+      if (win && typeof win.open === 'function') {
+        win.open(safeUrl, '_blank', 'noopener,noreferrer');
+      }
+    },
     onStateChange: () => renderWorkstationTerminalDock(),
   });
   const isolatedBrowser = createIsolatedBrowserController({
@@ -16399,6 +16404,39 @@ export function mountWorkspace({
       }
       const auth = wsTerminalDockEl.querySelector('.dm-ws-term-authority');
       if (auth) auth.textContent = authorityText;
+    }
+
+    const existingGuard = wsTerminalDockEl.querySelector('[data-terminal-paste-guard="true"]');
+    if (ts.pendingPaste) {
+      const guard = existingGuard || el('div', 'dm-ws-terminal-paste-guard');
+      guard.setAttribute('data-terminal-paste-guard', 'true');
+      guard.setAttribute('role', 'alert');
+      while (guard.firstChild) guard.removeChild(guard.firstChild);
+      const summary = el(
+        'span',
+        'dm-ws-terminal-paste-msg',
+        `Confirm paste (${ts.pendingPaste.lineCount} lines, ${ts.pendingPaste.byteLength} bytes${ts.pendingPaste.breakoutAttemptsStripped > 0 ? `, ${ts.pendingPaste.breakoutAttemptsStripped} breakout stripped` : ''}${ts.pendingPaste.controlCharsStripped > 0 ? `, ${ts.pendingPaste.controlCharsStripped} controls stripped` : ''}): ${ts.pendingPaste.sanitizedPreview}`,
+      );
+      guard.appendChild(summary);
+      const btns = el('div', 'dm-ws-terminal-actions');
+      const confirmBtn = el('button', 'dm-ws-terminal-close', 'Paste Sanitized');
+      confirmBtn.type = 'button';
+      confirmBtn.setAttribute('data-terminal-paste-action', 'confirm');
+      confirmBtn.addEventListener('click', () => { terminalSurface.confirmPendingPaste(); });
+      const cancelBtn = el('button', 'dm-ws-terminal-close', 'Cancel Paste');
+      cancelBtn.type = 'button';
+      cancelBtn.setAttribute('data-terminal-paste-action', 'cancel');
+      cancelBtn.addEventListener('click', () => { terminalSurface.cancelPendingPaste(); });
+      btns.appendChild(confirmBtn);
+      btns.appendChild(cancelBtn);
+      guard.appendChild(btns);
+      if (!existingGuard) {
+        const bodySlot = wsTerminalDockEl.querySelector('[data-terminal-slot="true"]');
+        if (bodySlot) wsTerminalDockEl.insertBefore(guard, bodySlot);
+        else wsTerminalDockEl.appendChild(guard);
+      }
+    } else if (existingGuard) {
+      existingGuard.remove();
     }
   }
 
