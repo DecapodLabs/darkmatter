@@ -1,5 +1,11 @@
 # Security
 
+## Automated Release Supply-Chain & Fail-Closed Release-Only PR Boundaries
+
+- **Upstream artifact SHA-256 verification & single-source pins (`.github/workflows/release.yml`, `scripts/build-release.sh`):** `release.yml` guards execution to `github.repository == 'DecapodLabs/darkmatter'`, reads pinned upstream runtime versions and 40-character commit SHAs exclusively from `scripts/build-release.sh` (zero duplicated pins in workflow YAML), verifies SHA-256 digests of every downloaded `pincher`, `amnion`, and `decapod` darwin/arm64 artifact before extraction or bundling, enforces `scripts/build-release.sh`'s diamond freshness check and Homebrew parity check (`--verify-archive`), and smoke-verifies `./darkmatter --version` and `./darkmatter components --json` (`bundled == true`, all three components `verified == true`) before uploading or publishing.
+- **Least-privilege release/mirror token isolation & atomic draft publication (`.github/workflows/release.yml`, `.github/workflows/emit-release-cascade.yml`):** Mints separate repository-scoped GitHub App tokens for `DecapodLabs/darkmatter` and (optionally, `continue-on-error: true`) `DecapodLabs/darkmatter-releases` so an unconfigured or narrower mirror credential never fails or corrupts the public release. Holds `release-please` releases in `draft: true` until verified assets are uploaded and optionally mirrored, preventing premature `release: [published]` cascade dispatches to `DecapodLabs/homebrew-tap`. Routes every `inputs.*`, `github.event.*`, `github.head_ref`, and `github.ref_name` expression strictly through `env:` bindings rather than inline shell interpolation.
+- **Fail-closed immutable-diff release-only PR classifier (`.github/workflows/decapod-validate.yml`, `scripts/test_release_workflow.py`):** Evaluates `git diff --raw --no-renames -z "${CHANGE_BASE}..${CHANGE_HEAD}"` and `--unified=0` on `scripts/build-release.sh` before admitting `release_only=true`. Rejects non-`pull_request` events, non-release branch/label refs, any file outside `{CHANGELOG.md, .release-please-manifest.json, scripts/build-release.sh}`, file deletions/mode changes, multi-line edits in `scripts/build-release.sh`, runtime pin edits, or shell injection appended to `DARKMATTER_VERSION` — keeping full PR governance and drift enforcement active against spoofed release branches.
+
 ## Terminal Privileged Escape Mediation, Bracketed Paste & StrictCSP Isolation (#123)
 
 - **StrictCSP preservation & engine security selection (`docs/qualification/terminal-123.{md,json}`, `web/morphogenesis/terminal_surface.js`):** Retains offline-vendored `@xterm/xterm@6.0.0` + `@xterm/addon-fit@0.11.0` so Darkmatter never relaxes `StrictCSP` (`script-src 'self'`) to `'wasm-unsafe-eval'` for `ghostty-web@0.4.0` WASM compilation and never exposes `ghostty-web@0.4.0`'s unallowlisted `OSC8LinkProvider` `window.open()` path.
@@ -114,8 +120,8 @@ Keep credentials, session files, local databases and private proofs outside Git.
 
 ## Codebase Attestation
 
-- Repository signal fingerprint: `67dc7c31dc1e3446e6d57b26a1d574692cda580356a48c31507c22121ff96a94`
-- Significant implementation surfaces: `.github/` (3 files), `README.md/` (1 files), `cmd/` (6 files), `desktop/` (1 files), `go.mod/` (1 files), `go.sum/` (1 files), `internal/` (314 files), `scripts/` (3 files), `tests/` (2 files), `web/` (94 files)
+- Repository signal fingerprint: `f471f62963443f083226a7d869419e4cd762f7821aac3821ab955b815df14c1d`
+- Significant implementation surfaces: `.github/` (4 files), `README.md/` (1 files), `cmd/` (6 files), `desktop/` (1 files), `go.mod/` (1 files), `go.sum/` (1 files), `internal/` (314 files), `scripts/` (4 files), `tests/` (2 files), `web/` (94 files)
 - Refreshed from the current codebase by `decapod rpc --op specs.refresh`
 <!-- decapod:codebase-attestation:end -->
 
