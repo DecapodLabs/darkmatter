@@ -1,7 +1,7 @@
 {
   "schema_version": "1.0.0",
   "baseline": {
-    "accepted_commit": "e2f6cbcb38d29d1c3cca1246663da44502f4fc4e",
+    "accepted_commit": "cc4a2ab2a0897635812d1aca679791cfb317e584",
     "unresolved": {
       "claim:cache-event-qualification-126": {
         "falsifier": "Fails if any test in internal/workstation/cache_event_qual_126_test.go, internal/server/cache_event_qual_126_test.go, go test -p=1 -count=1 ./..., node --test web/darkmatter-ui.test.mjs, or decapod validate fails, or if docs/qualification/cache-and-events-126.{md,json} diverges from measured receipts.",
@@ -106,61 +106,48 @@
     }
   },
   "change": {
-    "id": "change_01MAR8KQ0PBW7V33H1J6X4PKWC",
-    "base_commit": "e2f6cbcb38d29d1c3cca1246663da44502f4fc4e",
+    "id": "change_01MARBH0X9F28SEW4YTR9RGNJQ",
+    "base_commit": "cc4a2ab2a0897635812d1aca679791cfb317e584",
     "target_base": "origin/main"
   },
   "claims": {
-    "perf-budget-envelope-118": {
-      "statement": "Darkmatter exposes zero-always-on-overhead local opt-in performance instrumentation and privacy-safe ZeroSecretGate-enforced export (GET/POST /api/v1/workstation/performance + --perf-opt-in, telemetry_upload=false, zero source/logs/paths/tokens/user identifiers), preserves privilege, security isolation (#121), and proof status identically under sampling and backpressure (proof_status_altered_under_backpressure=false, privilege_altered_under_backpressure=false), remediates profiled hot spots without touching any of the 17 SHARED_FRONTEND_ALLOWLIST files or spawning any resident daemon/collector/duplicate cache, and qualifies whole-workstation startup, idle, latency, #130 disabled-vs-enabled (25k observations), and staged 1/10/550/4000-repo + 25k-event capacity envelopes on the real compiled binary (CGO_ENABLED=0) and real Headless Chrome CDP with honest MISSED_BUDGET and UNVERIFIED_GUI_ONLY reporting.",
-      "falsifier": "Fails if any test in internal/workstation/performance_budget_118_test.go, internal/server/performance_budget_118_test.go, go test -p=1 -count=1 ./..., node --test web/darkmatter-ui.test.mjs, node tests/engineering/performance-budget-qualify.mjs, or decapod validate fails, if any SHARED_FRONTEND_ALLOWLIST file is modified, if opt-in export leaks secrets/paths/PII, or if docs/qualification/performance-budget-118.{md,json} fabricates zeros or relaxes budget ceilings.",
-      "status": "supported",
-      "proof_refs": [
-        "cmd/darkmatter/main.go",
-        "docs/qualification/performance-budget-118.json",
-        "docs/qualification/performance-budget-118.md",
-        "internal/server/cross_harness_handlers.go",
-        "internal/server/performance_budget_118_test.go",
-        "internal/server/server.go",
-        "internal/server/workstation_handlers.go",
-        "internal/snapshot/capsule_contract.go",
-        "internal/workstation/performance.go",
-        "internal/workstation/performance_budget_118_test.go",
-        "tests/engineering/performance-budget-qualify.mjs"
-      ]
+    "work-165": {
+      "statement": "Prospective Work investigations compute only explicit pinned dependencies and never dispatch.",
+      "falsifier": "A partial view returns a verdict, joint completion propagates, a cycle witness is wrong or a revoked scope survives.",
+      "status": "open"
     }
   },
   "checkpoints": [
     {
-      "id": "chk-perf-118-initial",
-      "summary": "Whole-workstation opt-in performance instrumentation/export, three profiled hot-spot fixes, Go/CDP regression gates, real 1/10/550/4000-repo + 25k-event + #130 qualification receipts, and living spec updates (#118)",
-      "input_digest": "sha256:e56241d39615d92e278b1c812c5d8fb30ab45b5dde4c749f1ba529dfd8cfa95e",
+      "id": "work-165-current",
+      "summary": "Qualify the focused change and bind current accepted specifications and independent negative controls",
+      "input_digest": "sha256:ee28e01aeb73532dac3e5192a090219236799efa18880e1cc7c9c52d6882de0e",
       "proof_refs": [
-        "docs/qualification/performance-budget-118.json",
-        "internal/server/performance_budget_118_test.go",
-        "internal/workstation/performance_budget_118_test.go"
+        "web/darkmatter-ui.test.mjs"
       ]
     }
   ],
   "intents": {
-    "intent:change_01MAR8KQ0PBW7V33H1J6X4PKWC": {
+    "intent:change_01MARBH0X9F28SEW4YTR9RGNJQ": {
       "acceptance_criteria": [],
       "assumptions": [],
       "boundaries": [
         "Current claimed task and isolated work branch"
       ],
       "constraints": [
-        "root"
+        "web/darkmatter-ui.js",
+        "web/darkmatter-ui.css",
+        "web/darkmatter-ui.test.mjs"
       ],
       "created_sequence": 1,
-      "id": "intent:change_01MAR8KQ0PBW7V33H1J6X4PKWC",
+      "id": "intent:change_01MARBH0X9F28SEW4YTR9RGNJQ",
       "instruction_origin": {
         "source_ref": "caller:unverified"
       },
       "out_of_scope": [],
       "proof_requirements": [],
-      "raw_intent": "Establish whole-workstation startup, idle, latency, and scale budgets (#118)",
-      "refined_intent": "Establish whole-workstation startup, idle, latency, and scale budgets (#118)",
+      "raw_intent": "Qualify prospective dependency investigation after #169 (#165)\n\nIndependently requalify authored changes from 607c2d484fc069d221da92dda2e37c8930a27d40 after accepted main advanced and the previous reflection reached its terminal limit. Preserve concurrent work.",
+      "refined_intent": "Qualify prospective dependency investigation after #169 (#165)\n\nIndependently requalify authored changes from 607c2d484fc069d221da92dda2e37c8930a27d40 after accepted main advanced and the previous reflection reached its terminal limit. Preserve concurrent work.",
       "status": "refined",
       "updated_sequence": 3
     }
@@ -173,113 +160,93 @@
       },
       "deferred_questions": [],
       "human_questions": [],
-      "intent": "Implement zero-always-on-overhead local opt-in performance instrumentation and privacy-safe export (/api/v1/workstation/performance + --perf-opt-in), profile and optimize genuine hot spots without modifying the 17-file SHARED_FRONTEND_ALLOWLIST or introducing resident daemons/collectors/duplicate caches, execute a real built-binary (CGO_ENABLED=0) plus real Headless Chrome CDP staged capacity envelope (1/10/550/4000 repos + 25k events + concurrent creack/pty + burst/skew/stalled source + #130 disabled vs enabled at 25k observations), add deterministic Go/Node regression gates, and publish honest measured qualification artifacts (docs/qualification/performance-budget-118.{md,json}) with explicit MISSED_BUDGET and UNVERIFIED_GUI_ONLY reporting.",
+      "intent": "Qualify prospective dependency investigation after #169 (#165)\n\nIndependently requalify authored changes from 607c2d484fc069d221da92dda2e37c8930a27d40 after accepted main advanced and the previous reflection reached its terminal limit. Preserve concurrent work.",
       "phases": [],
       "proof_hooks": [
-        "decapod validate",
-        "GOMAXPROCS=2 CGO_ENABLED=0 go test -p=1 -count=1 ./internal/workstation ./internal/server ./internal/eval ./cmd/darkmatter",
-        "node --test web/darkmatter-ui.test.mjs web/morphogenesis/workstation_perf.test.mjs",
-        "node tests/engineering/performance-budget-qualify.mjs"
+        "decapod validate"
       ],
+      "reflection": {
+        "custody_digest": "sha256:4f2671dcb5a26bd2f0ccb2db297c0dea2f6a3fecc716fa4fd3bf5239502fa4cb",
+        "receipts": [
+          {
+            "evidence": [],
+            "input_digest": "sha256:5a6c86b8120104a0bc4d9e175ae0597cc778fd3a6fe2b6eb13a321b9726b0559",
+            "outcome": {
+              "challenge": null,
+              "completion_proven": false,
+              "context_digest": "sha256:fabfb1d2e54486eeff749a15bf25c7720fecb96889bbdfa93cfe6b8256015034",
+              "disposition": "proceed",
+              "execution_blocked": false,
+              "next_action": "Reflection has no current gap. Check existing plan approval, custody, scope and execution gates; implement and independently validate before claiming completion.",
+              "progress": "initial",
+              "reason": "no_outstanding_reflective_gap",
+              "remaining_rounds": 2,
+              "round": 1,
+              "schema_version": "decapod.reflection.v1",
+              "terminal": false,
+              "token": "sha256:994692280f3bc2a51d01b65e9819a3281a959c99b89fe3910e98398e27ca41e2"
+            },
+            "pending_ids": [],
+            "progress_digest": "sha256:4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+            "resolved_ids": [],
+            "submission_id": "work-165-current",
+            "touched_paths": [
+              "web/darkmatter-ui.css",
+              "web/darkmatter-ui.js",
+              "web/darkmatter-ui.test.mjs"
+            ]
+          }
+        ],
+        "task_id": "test_01marbdnrxc9fs5v"
+      },
       "schema_version": "1.1.0",
-      "spec_reviews": [
-        {
-          "disposition": "updated",
-          "path": ".decapod/managed/specs/ARCHITECTURE.md",
-          "reason": "Documented PerformanceCollector, /api/v1/workstation/performance, O(N^2) capsule overlap cap, flat-index #130 projection + stat cache, and watermark-verified MultiSQLiteProvider quick summary cache.",
-          "reviewed_code_fingerprint": "c6e5c720bdbd742e65b5c9b86e100c3206da94e64c2cdd27cef194122295fde1",
-          "reviewed_diff_fingerprint": "adaf2d8f3140152aab340af98fda761e8017e38fe5013206346e289645a30002",
-          "spec_material_hash": "e4c591327ccf486a5983f3c25c139a33e748513008c059bd62f7dbf9601c2122"
-        },
-        {
-          "disposition": "updated",
-          "path": ".decapod/managed/specs/INTERFACES.md",
-          "reason": "Documented --perf-opt-in CLI flag, GET/POST /api/v1/workstation/performance schemas/codes, workstation.PerformanceCollector exports, and performance-budget-qualify.mjs contract.",
-          "reviewed_code_fingerprint": "c6e5c720bdbd742e65b5c9b86e100c3206da94e64c2cdd27cef194122295fde1",
-          "reviewed_diff_fingerprint": "adaf2d8f3140152aab340af98fda761e8017e38fe5013206346e289645a30002",
-          "spec_material_hash": "d1158d8b54a7e7bbc2690fc20ffd41b0186c201bee87c1b586c9407b39a15a6b"
-        },
-        {
-          "disposition": "updated",
-          "path": ".decapod/managed/specs/OPERATIONS.md",
-          "reason": "Documented local opt-in performance diagnostics export, non-destructive cache reclaim, and repeatable GOMAXPROCS=2 capacity envelope qualification.",
-          "reviewed_code_fingerprint": "c6e5c720bdbd742e65b5c9b86e100c3206da94e64c2cdd27cef194122295fde1",
-          "reviewed_diff_fingerprint": "adaf2d8f3140152aab340af98fda761e8017e38fe5013206346e289645a30002",
-          "spec_material_hash": "bd9f701322d55b774586d6eea2017d19704d77c47c1695885182fb9c11cecdc1"
-        },
-        {
-          "disposition": "updated",
-          "path": ".decapod/managed/specs/SECURITY.md",
-          "reason": "Documented ZeroSecretGate/RedactSecretText privacy-safe performance export, auth/CSRF/read-only/remote-view enforcement, and proof/privilege invariance under backpressure.",
-          "reviewed_code_fingerprint": "c6e5c720bdbd742e65b5c9b86e100c3206da94e64c2cdd27cef194122295fde1",
-          "reviewed_diff_fingerprint": "adaf2d8f3140152aab340af98fda761e8017e38fe5013206346e289645a30002",
-          "spec_material_hash": "7bf88ec0078a18abf350e34aae6a4dabf56bd1cbfb57c17dd89d23fb1e6ea93c"
-        }
-      ],
       "state": "APPROVED",
       "stop_conditions": [],
-      "title": "Establish whole-workstation startup, idle, latency, and scale budgets (#118)",
+      "title": "Qualify prospective dependency investigation after #169 (#165)",
       "todo_ids": [
-        "bugs_01mar8j69t6qntt1"
+        "test_01marbdnrxc9fs5v"
       ],
       "unknowns": [],
       "unresolved_contradictions": [],
-      "updated_at": "1798259900Z"
+      "updated_at": "1798261260Z"
     },
     "trajectory": {
       "active_boundaries": [
-        "Current claimed task and isolated work branch",
-        "Zero mutations to root checkout; zero edits to 17-file SHARED_FRONTEND_ALLOWLIST; zero resident collectors or telemetry uploads; GOMAXPROCS=2 CPU discipline"
+        "Current claimed task and isolated work branch"
       ],
-      "artifact_hash": "sha256:a1926988cc31bddf4c3f2bc9fcd4784475829bb434f31280bd92a066e787c371",
+      "artifact_hash": "sha256:9e186bdc2ec713cb312eca6debca663c0817211c9c3959e8a574fb5ca2dc4ffe",
       "checks": [
         {
-          "name": "real_binary_chrome_cdp_envelope_118",
-          "status": "passed"
-        },
-        {
-          "name": "server_perf_118_tests",
-          "status": "passed"
-        },
-        {
-          "name": "shared_frontend_conformance_tests",
-          "status": "passed"
-        },
-        {
-          "name": "snapshot_scene_tests",
-          "status": "passed"
-        },
-        {
-          "name": "workstation_perf_118_tests",
+          "name": "focused",
           "status": "passed"
         }
       ],
-      "current_phase": "validation",
+      "current_phase": "implementation",
       "custody": {
         "events": [
           {
             "event_id": "event:2",
-            "intent_id": "intent:change_01MAR8KQ0PBW7V33H1J6X4PKWC",
+            "intent_id": "intent:change_01MARBH0X9F28SEW4YTR9RGNJQ",
             "kind": "created",
             "sequence": 2
           },
           {
             "event_id": "event:3",
-            "intent_id": "intent:change_01MAR8KQ0PBW7V33H1J6X4PKWC",
+            "intent_id": "intent:change_01MARBH0X9F28SEW4YTR9RGNJQ",
             "kind": "refined",
             "sequence": 3
           },
           {
-            "detail": "trajectory:branch_01MAR8KQ3RVKHKCZ2NGADWW8ZS",
+            "detail": "trajectory:branch_01MARBH13SHHFM55PAE737J8GH",
             "event_id": "event:4",
-            "intent_id": "intent:change_01MAR8KQ0PBW7V33H1J6X4PKWC",
+            "intent_id": "intent:change_01MARBH0X9F28SEW4YTR9RGNJQ",
             "kind": "trajectory_step_recorded",
             "sequence": 4
           },
           {
-            "detail": "trajectory:branch_01MAR8KQ3RVKHKCZ2NGADWW8ZS",
+            "detail": "trajectory:branch_01MARBH13SHHFM55PAE737J8GH",
             "event_id": "event:5",
-            "intent_id": "intent:change_01MAR8KQ0PBW7V33H1J6X4PKWC",
+            "intent_id": "intent:change_01MARBH0X9F28SEW4YTR9RGNJQ",
             "kind": "trajectory_step_recorded",
             "sequence": 5
           }
@@ -288,65 +255,43 @@
         "next_sequence": 5,
         "schema_version": "1.1.0",
         "trajectories": {
-          "branch_01MAR8KQ3RVKHKCZ2NGADWW8ZS": {
+          "branch_01MARBH13SHHFM55PAE737J8GH": {
             "evidence_only": true,
-            "id": "branch_01MAR8KQ3RVKHKCZ2NGADWW8ZS",
-            "intent_id": "intent:change_01MAR8KQ0PBW7V33H1J6X4PKWC",
+            "id": "branch_01MARBH13SHHFM55PAE737J8GH",
+            "intent_id": "intent:change_01MARBH0X9F28SEW4YTR9RGNJQ",
             "steps": [
               {
-                "action": "profiling_and_design",
+                "action": "implementation",
                 "custody_event_id": "event:4",
                 "observations": [
-                  "internal/server/workstation_handlers.go",
-                  "internal/server/cross_harness_handlers.go",
-                  "internal/server/server.go",
-                  "internal/server/zero_secret_gate.go",
-                  "internal/workstation/cache.go",
-                  "internal/eval/workstation_baseline.go",
-                  "internal/eval/scale_budget.go",
-                  "web/morphogenesis/workstation_perf.js",
-                  "tests/engineering/daily-driver-qualify.mjs",
-                  "tools/export-shared-frontend.mjs"
+                  "web/darkmatter-ui.js",
+                  "web/darkmatter-ui.css"
                 ],
                 "proof_refs": [],
                 "scope": [
-                  "root"
+                  "web/darkmatter-ui.css",
+                  "web/darkmatter-ui.js",
+                  "web/darkmatter-ui.test.mjs"
                 ],
                 "sequence": 4,
                 "validation_findings": []
               },
               {
-                "action": "validation",
+                "action": "trajectory.record",
                 "custody_event_id": "event:5",
                 "observations": [
-                  "internal/workstation/performance.go",
-                  "internal/workstation/performance_budget_118_test.go",
-                  "internal/server/workstation_handlers.go",
-                  "internal/server/server.go",
-                  "internal/server/cross_harness_handlers.go",
-                  "internal/server/performance_budget_118_test.go",
-                  "internal/snapshot/capsule_contract.go",
-                  "cmd/darkmatter/main.go",
-                  "tests/engineering/performance-budget-qualify.mjs",
-                  "docs/qualification/performance-budget-118.json",
-                  "docs/qualification/performance-budget-118.md",
-                  ".decapod/managed/specs/INTENT.md",
-                  ".decapod/managed/specs/ARCHITECTURE.md",
-                  ".decapod/managed/specs/INTERFACES.md",
-                  ".decapod/managed/specs/OPERATIONS.md",
-                  ".decapod/managed/specs/SECURITY.md",
-                  ".decapod/managed/specs/VALIDATION.md",
-                  "docs/qualification/performance-budget-118.json (darkmatter.performance_budget_qualification.v1): real compiled CGO_ENABLED=0 binary + Chrome 159 CDP staged 1/10/550/4000-repo + 25k-event + #130 disabled-vs-enabled envelope; 3 profiled hot-spot fixes (8.29x capsule speedup/-92.3% mem, 2.17x #130 slice speedup/-77.4% mem, watermark summary cache); 2 honest MISSED_BUDGET items + UNVERIFIED_GUI_ONLY native_macos_gpu_metal_powermetrics."
+                  "web/darkmatter-ui.js",
+                  "web/darkmatter-ui.css",
+                  "web/darkmatter-ui.test.mjs",
+                  "Frozen joint oracle, separate cycle and late response tests passed on integrated Work source."
                 ],
                 "proof_refs": [
-                  "workstation_perf_118_tests",
-                  "server_perf_118_tests",
-                  "snapshot_scene_tests",
-                  "shared_frontend_conformance_tests",
-                  "real_binary_chrome_cdp_envelope_118"
+                  "focused"
                 ],
                 "scope": [
-                  "root"
+                  "web/darkmatter-ui.css",
+                  "web/darkmatter-ui.js",
+                  "web/darkmatter-ui.test.mjs"
                 ],
                 "sequence": 5,
                 "validation_findings": []
@@ -358,52 +303,30 @@
       "declared_commands": [],
       "destination": "pull request",
       "evidence": [
-        "docs/qualification/performance-budget-118.json (darkmatter.performance_budget_qualification.v1): real compiled CGO_ENABLED=0 binary + Chrome 159 CDP staged 1/10/550/4000-repo + 25k-event + #130 disabled-vs-enabled envelope; 3 profiled hot-spot fixes (8.29x capsule speedup/-92.3% mem, 2.17x #130 slice speedup/-77.4% mem, watermark summary cache); 2 honest MISSED_BUDGET items + UNVERIFIED_GUI_ONLY native_macos_gpu_metal_powermetrics."
+        "Frozen joint oracle, separate cycle and late response tests passed on integrated Work source."
       ],
       "inspected_files": [
-        "internal/eval/scale_budget.go",
-        "internal/eval/workstation_baseline.go",
-        "internal/server/cross_harness_handlers.go",
-        "internal/server/server.go",
-        "internal/server/workstation_handlers.go",
-        "internal/server/zero_secret_gate.go",
-        "internal/workstation/cache.go",
-        "tests/engineering/daily-driver-qualify.mjs",
-        "tools/export-shared-frontend.mjs",
-        "web/morphogenesis/workstation_perf.js"
+        "web/darkmatter-ui.css",
+        "web/darkmatter-ui.js"
       ],
-      "intent_id": "intent:change_01MAR8KQ0PBW7V33H1J6X4PKWC",
+      "intent_id": "intent:change_01MARBH0X9F28SEW4YTR9RGNJQ",
       "modified_files": [
-        ".decapod/managed/specs/ARCHITECTURE.md",
-        ".decapod/managed/specs/INTENT.md",
-        ".decapod/managed/specs/INTERFACES.md",
-        ".decapod/managed/specs/OPERATIONS.md",
-        ".decapod/managed/specs/SECURITY.md",
-        ".decapod/managed/specs/VALIDATION.md",
-        "cmd/darkmatter/main.go",
-        "docs/qualification/performance-budget-118.json",
-        "docs/qualification/performance-budget-118.md",
-        "internal/server/cross_harness_handlers.go",
-        "internal/server/performance_budget_118_test.go",
-        "internal/server/server.go",
-        "internal/server/workstation_handlers.go",
-        "internal/snapshot/capsule_contract.go",
-        "internal/workstation/performance.go",
-        "internal/workstation/performance_budget_118_test.go",
-        "tests/engineering/performance-budget-qualify.mjs"
+        "web/darkmatter-ui.css",
+        "web/darkmatter-ui.js",
+        "web/darkmatter-ui.test.mjs"
       ],
       "next_transitions": [
-        "Profile Go backend hot spots, implement local opt-in performance instrumentation + hot-spot fixes, run real binary + Headless Chrome CDP staged capacity envelope",
-        "Refine plan and declare falsifiable checks",
-        "Stage authored work, checkpoint, commit candidate, and run full GOMAXPROCS=2 decapod validate --format json"
+        "Refine plan and declare falsifiable checks"
       ],
       "repo_scope": [
-        "root"
+        "web/darkmatter-ui.css",
+        "web/darkmatter-ui.js",
+        "web/darkmatter-ui.test.mjs"
       ],
-      "run_id": "branch_01MAR8KQ3RVKHKCZ2NGADWW8ZS",
+      "run_id": "branch_01MARBH13SHHFM55PAE737J8GH",
       "schema_version": "1.1.0",
       "shortcut_risk_signals": [],
-      "task_id": "bugs_01mar8j69t6qntt1",
+      "task_id": "test_01marbdnrxc9fs5v",
       "tool_calls": [],
       "unresolved_assumptions": []
     }

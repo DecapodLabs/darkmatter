@@ -1,5 +1,9 @@
 # Intent
 
+## Prospective dependency investigation (#165)
+
+Use Work → Dependencies to see which blockers a joint change would remove before an agent acts. Investigate the evidence behind a path and check the prediction against a later observation. The simulation grants no custody or permission.
+
 ## Whole-Workstation Startup, Idle, Latency & Scale Budgets (#118, #130)
 
 - **Zero-always-on-overhead local opt-in performance instrumentation & privacy-safe export (`internal/workstation/performance.go`, `internal/server/workstation_handlers.go`, `internal/server/server.go`, `cmd/darkmatter/main.go`):** Establishes whole-workstation startup, idle, latency, and staged scale budgets (`DecapodLabs/darkmatter#118`) without introducing any resident daemon, background collector, duplicate governance cache, telemetry upload, or mutation to any file in the 17-file `SHARED_FRONTEND_ALLOWLIST`. Exposes strictly local opt-in latency/resource/backpressure instrumentation via `--perf-opt-in` (`DARKMATTER_PERF_OPT_IN=1`) and authenticated `GET`/`POST /api/v1/workstation/performance` (`darkmatter.workstation_performance_export.v1`, `telemetry_upload: false`, zero source/logs/paths/tokens/user identifiers via `RedactSecretText` + `ZeroSecretGate`, failing closed `403` on export without explicit opt-in and `403` in `--read-only` and `--remote-view-config` modes).
@@ -274,7 +278,7 @@ Transitions `web/darkmatter-ui.test.mjs` to admit the unified `Enable Darkmatter
 
 ## Codebase Attestation
 
-- Repository signal fingerprint: `c6e5c720bdbd742e65b5c9b86e100c3206da94e64c2cdd27cef194122295fde1`
+- Repository signal fingerprint: `f42f0f479c715668198e9a2e131583b86c6bccb97d9061a7a2ae495c93424198`
 - Significant implementation surfaces: `.github/` (4 files), `README.md/` (1 files), `cmd/` (7 files), `desktop/` (1 files), `go.mod/` (1 files), `go.sum/` (1 files), `internal/` (324 files), `scripts/` (4 files), `tests/` (2 files), `web/` (94 files)
 - Refreshed from the current codebase by `decapod rpc --op specs.refresh`
 <!-- decapod:codebase-attestation:end -->
