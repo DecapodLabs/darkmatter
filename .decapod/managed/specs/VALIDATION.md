@@ -1,5 +1,14 @@
 # Validation
 
+## Stable Workload Identity, Lifecycle & Cross-Restart Reconciliation Qualification (#125)
+
+- **Go unit & live OS process-group reconciliation proofs (`internal/workstation/workstation_test.go`, `go test -p=1 -count=1 ./...`):**
+  - `TestWorkloadReconcilerLifecycleOrphanAndNoBlindRetry125` and `TestWorkloadIdentityLifecycleRetriesReplaceWorkerAndCrossRestartOrphan125` prove deterministic `DeriveWorkloadID`, wrong-repo identity conflict refusal, live PTY `running`/`ready` measured resource accounting, scoped cancel -> `canceled` with `0` orphan descendants (`syscall.Kill(-pgid, 0) == ESRCH`), exit code `0` -> `succeeded`, deadline expiry -> `failed`/`deadline_exceeded`, bounded restart cap (`MaxRetries = 2` halts on 3rd attempt with `max_retries_exhausted`), paused-rule and authority-expiry fail-closed handling, `ReplaceWorker` old-PGID reaping + stale-worker event fencing, cross-restart vanished PID -> `interrupted` (never `running`), real detached child PGID detected as `orphaned` and cleanly reaped under explicit repo scope while keeping a simultaneous unrelated child process alive, adversarial PID-reuse mismatch (`StartTime` mismatch -> `interrupted`, `ReapOrphan` refuses `ErrWorkloadProcessIdentityBad` without signaling), and simulated OS reboot (`killed_after_reboot`, zero signals sent).
+- **HTTP integration & cross-restart server proofs (`internal/server/workstation_workload_125_test.go`, `internal/server/workstation_security_test.go`):**
+  - `TestWorkstationWorkloadIdentityLifecycleAndCrossRestartReconciliation125` exercises two sequential HTTP servers sharing a persisted `0600` workload observation state path: verifies stable identity across repeated polls, `POST /cancel` -> `0` orphan descendants (`ESRCH`), `POST /retry` budget exhaustion (`409 max_retries_exhausted`), deadline expiry on `POST /reconcile` (`failed`/`deadline_exceeded`), capacity exhaustion (`429 workload_capacity_exhausted`), startup cross-restart reconciliation (`interrupted` for vanished PID, `orphaned` for verified surviving child PGID), `GET /api/v1/workstation/resources` workload summary parity, wrong-repo `POST /reap` `403`, PID-reuse `POST /reap` `409` without signaling, and verified scoped `POST /reap` `200` reaping `-pgid` to `ESRCH` while leaving an unrelated host child alive.
+- **Frontend workload lifecycle & XSS-safety proofs (`web/darkmatter-ui.test.mjs`, `web/morphogenesis/shared_release_conformance.test.mjs`):**
+  - Verifies `WORKLOAD_LIFECYCLE_SCHEMA`, all 9 canonical observed states, hostile-payload zero-authority clamping (`grants_authority: false`, `establishes_verified_completion: false`, `local_scheduler_created: false`), authenticated `createWorkloadLifecycleController` (`listWorkloads`, `reconcileWorkloads`, `cancelWorkload`, `reapOrphanWorkload`), XSS-safe `renderWorkloadLifecyclePanel` rendering (`0` injected `<script>`/`<img>` tags), and unchanged 17-file `SHARED_FRONTEND_ALLOWLIST` conformance.
+
 ## Demand-Driven Lifecycle, Visibility Suspension & Bounded Process Tree Qualification (#124)
 
 - **Go supervisor, PGID reaping, WS goroutine leak, event-driven SSE & resource telemetry proofs (`go test -p=1 -count=1 ./...`):**
@@ -96,7 +105,7 @@ Keep the approved plan, claims and spec reviews in the current governance record
 
 ## Codebase Attestation
 
-- Repository signal fingerprint: `0c34abf77fb37d53e418871d20cfb16ff139d82c255cba1f89dc2fecaf64d2c2`
-- Significant implementation surfaces: `.github/` (3 files), `README.md/` (1 files), `cmd/` (6 files), `desktop/` (1 files), `go.mod/` (1 files), `go.sum/` (1 files), `internal/` (310 files), `scripts/` (3 files), `tests/` (2 files), `web/` (94 files)
+- Repository signal fingerprint: `8360ea063d00f0036651e9abb62dd84718ead47c9c6392db9bef3a6e69a349b5`
+- Significant implementation surfaces: `.github/` (3 files), `README.md/` (1 files), `cmd/` (6 files), `desktop/` (1 files), `go.mod/` (1 files), `go.sum/` (1 files), `internal/` (311 files), `scripts/` (3 files), `tests/` (2 files), `web/` (94 files)
 - Refreshed from the current codebase by `decapod rpc --op specs.refresh`
 <!-- decapod:codebase-attestation:end -->

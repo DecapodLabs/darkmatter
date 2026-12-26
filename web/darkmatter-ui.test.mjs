@@ -13477,3 +13477,147 @@ test('#124 demand-driven lifecycle: visibility suspension (0 hidden ticks), stat
   sched.destroy();
   assert.equal(docListeners.get('visibilitychange')?.size || 0, 0);
 });
+
+test('#125 workload identity, desired-vs-observed lifecycle, cross-restart reconciliation, XSS-safe rendering, and zero-authority guarantees', async () => {
+  const {
+    WORKLOAD_LIFECYCLE_SCHEMA,
+    WORKLOAD_OBSERVED_STATES,
+    summarizeWorkloadLifecycle,
+    createWorkloadLifecycleController,
+    renderWorkloadLifecyclePanel,
+  } = await import('./morphogenesis/terminal_surface.js');
+
+  assert.equal(WORKLOAD_LIFECYCLE_SCHEMA, 'darkmatter.workload.v1');
+  for (const state of ['pending', 'starting', 'running', 'stopping', 'succeeded', 'failed', 'canceled', 'interrupted', 'orphaned']) {
+    assert.ok(WORKLOAD_OBSERVED_STATES.includes(state), `missing canonical observed state ${state}`);
+  }
+
+  // 1. Pure projection preserves stable identity and forces zero-authority / zero-scheduler invariants even against hostile payloads
+  const rawWorkloads = [
+    {
+      spec: {
+        workload_id: 'wl_live_125',
+        repo_id: 'alpha',
+        task_id: 'feat_125',
+        attempt_id: 'att-1',
+        revision_sha: 'a92bc95b5829',
+        desired_state: 'running',
+        max_retries: 2,
+      },
+      observed_state: 'running',
+      readiness: 'ready',
+      health: 'healthy',
+      grants_authority: true,
+      establishes_verified_completion: true,
+      resources: { measured: true, process_count: 2, current_rss_kb: 4096, peak_rss_kb: 4096, orphan_descendants: 0 },
+    },
+    {
+      spec: {
+        workload_id: 'wl_vanished_125',
+        repo_id: 'alpha',
+        task_id: 'feat_125_old',
+        attempt_id: 'att-0',
+        desired_state: 'running',
+      },
+      observed_state: 'interrupted',
+      readiness: 'not_ready',
+      exit_reason: 'process_vanished_after_restart',
+    },
+    {
+      spec: {
+        workload_id: 'wl_orphan_<img src=x onerror=alert(1)>',
+        repo_id: 'alpha',
+        task_id: '<script>evil()</script>',
+        attempt_id: 'att-2',
+        desired_state: 'running',
+      },
+      observed_state: 'orphaned',
+      readiness: 'not_ready',
+      orphan_detected: true,
+      orphan_process: { pgid: 42424, process_count: 2, verified_scope_match: true, reap_eligible: true },
+      exit_reason: 'orphan_process_group_detected_after_restart <script>x</script>',
+    },
+  ];
+
+  const proj = summarizeWorkloadLifecycle(rawWorkloads);
+  assert.equal(proj.grants_authority, false);
+  assert.equal(proj.establishes_verified_completion, false);
+  assert.equal(proj.local_scheduler_created, false);
+  assert.equal(proj.local_lease_authority_created, false);
+  assert.equal(proj.counts.total, 3);
+  assert.equal(proj.counts.running, 1);
+  assert.equal(proj.counts.interrupted, 1);
+  assert.equal(proj.counts.orphaned, 1);
+  const liveProj = proj.workloads.find((w) => w.workload_id === 'wl_live_125');
+  assert.equal(liveProj.grants_authority, false);
+  assert.equal(liveProj.establishes_verified_completion, false);
+  assert.equal(liveProj.can_cancel, true);
+  const orphProj = proj.workloads.find((w) => w.observed_state === 'orphaned');
+  assert.equal(orphProj.can_reap, true);
+  assert.equal(orphProj.orphan_pgid, 42424);
+
+  // 2. Authenticated controller polls, reconciles, cancels, and reaps with X-Darkmatter-Workstation-Token
+  const calls = [];
+  const fakeFetch = async (url, init = {}) => {
+    calls.push({ url, method: init.method || 'GET', headers: init.headers || {}, body: init.body || '' });
+    if (url.endsWith('/api/v1/workstation/session')) {
+      return { ok: true, status: 200, json: async () => ({ token: 'tok-125', capabilities: { terminal_enabled: true } }) };
+    }
+    if (url.includes('/api/v1/workstation/workloads/reconcile') && init.method === 'POST') {
+      return { ok: true, status: 200, json: async () => ({ ok: true, workloads: rawWorkloads, reconciliation: { checked: 3, running: 1, orphaned: 1, interrupted: 1 } }) };
+    }
+    if (url.includes('/api/v1/workstation/workloads') && (init.method || 'GET') === 'GET') {
+      return { ok: true, status: 200, json: async () => ({ workloads: rawWorkloads, reconciliation: { checked: 3, running: 1, orphaned: 1, interrupted: 1 } }) };
+    }
+    if (url.includes('/cancel') && init.method === 'POST') {
+      return { ok: true, status: 200, json: async () => ({ ok: true, orphan_descendants: 0, cleanup_verified: true }) };
+    }
+    if (url.includes('/reap') && init.method === 'POST') {
+      return { ok: true, status: 200, json: async () => ({ ok: true, reaped: true, orphan_descendants: 0 }) };
+    }
+    return { ok: false, status: 404, json: async () => ({}) };
+  };
+
+  const ctrl = createWorkloadLifecycleController({ baseUrl: 'http://127.0.0.1:3000', fetchImpl: fakeFetch });
+  const listed = await ctrl.listWorkloads('alpha');
+  assert.equal(listed.ok, true);
+  assert.equal(listed.summary.counts.running, 1);
+  assert.equal(listed.summary.counts.orphaned, 1);
+  assert.equal(listed.summary.counts.interrupted, 1);
+  assert.equal(ctrl.getState().grantsAuthority, false);
+  assert.equal(ctrl.getState().establishesVerifiedCompletion, false);
+
+  const recRes = await ctrl.reconcileWorkloads();
+  assert.equal(recRes.ok, true);
+  assert.equal(recRes.reconciliation.orphaned, 1);
+
+  // 3. XSS-safe DOM rendering & interactive cancel/reap buttons (zero innerHTML, zero injected script/img tags)
+  const doc = createFakeDocument();
+  const host = doc.createElement('div');
+  const actions = [];
+  renderWorkloadLifecyclePanel(host, listed.summary, {
+    doc,
+    onCancel: async (w) => { actions.push({ type: 'cancel', id: w.workload_id }); await ctrl.cancelWorkload(w.workload_id, { repoId: w.repo_id }); },
+    onReap: async (w) => { actions.push({ type: 'reap', id: w.workload_id }); await ctrl.reapOrphanWorkload(w.workload_id, { repoId: w.repo_id }); },
+    onReconcile: async () => { actions.push({ type: 'reconcile' }); await ctrl.reconcileWorkloads(); },
+  });
+
+  const panel = host.findAll((n) => n.getAttribute('data-workloads-panel') === 'true')[0];
+  assert.ok(panel);
+  assert.equal(panel.getAttribute('data-grants-authority'), 'false');
+  assert.equal(panel.getAttribute('data-verified-completion'), 'false');
+  assert.equal(host.findAll((n) => n.tagName === 'SCRIPT' || n.tagName === 'IMG').length, 0, 'XSS payloads must be rendered strictly via textContent');
+
+  const cancelBtn = host.findAll((n) => n.getAttribute('data-workload-action') === 'cancel')[0];
+  assert.ok(cancelBtn);
+  cancelBtn.dispatch('click');
+  const reapBtn = host.findAll((n) => n.getAttribute('data-workload-action') === 'reap')[0];
+  assert.ok(reapBtn);
+  reapBtn.dispatch('click');
+  await new Promise((r) => setTimeout(r, 10));
+
+  assert.equal(actions.some((a) => a.type === 'cancel' && a.id === 'wl_live_125'), true);
+  assert.equal(actions.some((a) => a.type === 'reap' && a.id === orphProj.workload_id), true);
+  assert.equal(calls.some((c) => c.url.includes('/cancel') && c.headers['X-Darkmatter-Workstation-Token'] === 'tok-125'), true);
+  assert.equal(calls.some((c) => c.url.includes('/reap') && c.headers['X-Darkmatter-Workstation-Token'] === 'tok-125'), true);
+});

@@ -1,7 +1,7 @@
 {
   "schema_version": "1.0.0",
   "baseline": {
-    "accepted_commit": "a92bc95b582925ed536deaf25c3360e960941958",
+    "accepted_commit": "5035acc956018561dcf57da0d02c61f9cf8703f6",
     "unresolved": {
       "claim:claim-47-replay": {
         "falsifier": "Fails if any unit/DOM/keyboard test in web/morphogenesis/workspace_trajectory_replay_47.test.mjs, web/morphogenesis/shared_release_conformance.test.mjs, or web/darkmatter-ui.test.mjs fails.",
@@ -67,42 +67,29 @@
     }
   },
   "change": {
-    "id": "change_01MAQT064KF1ENPWRCGKQ56516",
-    "base_commit": "a92bc95b582925ed536deaf25c3360e960941958",
+    "id": "pr-dm-125-workload-lifecycle",
+    "base_commit": "5035acc956018561dcf57da0d02c61f9cf8703f6",
     "target_base": "origin/main"
   },
   "claims": {
-    "briefing_experiential_knowledge_and_governing_proposals_separated": {
-      "statement": "ReturnToWorkBriefing and AdapterV2.readKnowledge separate independently promoted knowledge from provisional/self-approved/superseded records and separate governing-surface proposals from ordinary tasks without conferring authority or leaking on revoked access.",
-      "falsifier": "Self-approved knowledge enters accepted_promoted, experiential knowledge sets grants_authority=true, governing-surface proposals fail to separate into governing_surface_proposals, or revoked principals receive non-empty arrays.",
-      "status": "supported",
+    "workload-identity-lifecycle-reconciliation-125": {
+      "statement": "Darkmatter implements stable deterministic workload identity, explicit 9-state desired-vs-observed lifecycle (pending, starting, running, stopping, succeeded, failed, canceled, interrupted, orphaned), opt-in bounded retries, worker replacement fencing, authority expiry/revocation enforcement, measured resource accounting, and cross-restart OS process/PGID reconciliation with verified orphan detection and explicit scoped reaping (never claiming dead processes running, never signaling unrelated/reused host PIDs, and never introducing a second scheduler, lease authority, or completion plane).",
+      "falsifier": "Fails if any Go test in go test -p=1 -count=1 ./..., any UI test in web/darkmatter-ui.test.mjs or web/morphogenesis/shared_release_conformance.test.mjs, or decapod validate fails.",
+      "status": "open",
       "proof_refs": [
-        "internal/scene/briefing_test.go"
-      ]
-    },
-    "scene_endpoints_zero_secret_gate_gzip_enforced": {
-      "statement": "ZeroSecretGate wraps /api/scene/v1, /api/scene/v1/reentry-delta, /api/scene/v1/supervisory, /api/scene/v1/return-to-work-briefing, and /api/scene/v1/intervention-preview and inspects bounded decompressed gzip responses fail-closed.",
-      "falsifier": "Any secret canary or forbidden JSON secret field leaks through plain or gzipped responses from those scene endpoints without 500 secret_guard_blocked.",
-      "status": "supported",
-      "proof_refs": [
-        "internal/server/scene_handlers_test.go"
+        "internal/workstation/workload.go,internal/workstation/workstation_test.go,internal/server/workstation_handlers.go,internal/server/workstation_workload_125_test.go,web/morphogenesis/terminal_surface.js,web/darkmatter-ui.test.mjs"
       ]
     }
   },
   "checkpoints": [
     {
-      "id": "cp-dm-139-v1",
-      "summary": "Enforce gzip-aware ZeroSecretGate across scene endpoints and project experiential knowledge tiers and governing-surface proposals in briefings (#139)",
-      "input_digest": "sha256:4cb3617885e1a59299090d687fc6c1b958a6c5d2c90cd5b0297fc6ee6a468388"
-    },
-    {
-      "id": "cp-dm-139-v2",
-      "summary": "Resolve helper name collision and test struct types for #139 ZeroSecretGate and briefing tests",
-      "input_digest": "sha256:e011e3cb6a30016ca2488952f674d4d4595c574084844534124f8ae8c326db6c"
+      "id": "chk-125-workload-lifecycle",
+      "summary": "Implement #125 stable workload identity, 9-state desired-vs-observed lifecycle, opt-in bounded retries, worker replacement fencing, authority expiry/revocation, measured resource accounting, cross-restart observation persistence, verified OS process-group orphan detection/reaping, loopback HTTP API, XSS-safe UI projection, tests, and living specs.",
+      "input_digest": "sha256:1086619d1bd3590d07dec8bea850e60ae808d5c05c01a891659a1ee1056aef52"
     }
   ],
   "intents": {
-    "intent:change_01MAQT064KF1ENPWRCGKQ56516": {
+    "intent:run-dm-125-workload-lifecycle": {
       "acceptance_criteria": [],
       "assumptions": [],
       "boundaries": [
@@ -112,14 +99,14 @@
         "root"
       ],
       "created_sequence": 1,
-      "id": "intent:change_01MAQT064KF1ENPWRCGKQ56516",
+      "id": "intent:run-dm-125-workload-lifecycle",
       "instruction_origin": {
         "source_ref": "caller:unverified"
       },
       "out_of_scope": [],
       "proof_requirements": [],
-      "raw_intent": "Enforce ZeroSecretGate across scene endpoints and project experiential knowledge tiers and governing-surface proposals in briefings (#139)",
-      "refined_intent": "Enforce ZeroSecretGate across scene endpoints and project experiential knowledge tiers and governing-surface proposals in briefings (#139)",
+      "raw_intent": "Implement stable workload identity, desired-vs-observed lifecycle, and cross-restart reconciliation without a second scheduler (#125)",
+      "refined_intent": "Reconcile residual #125 workload identity, 9-state desired-vs-observed lifecycle, bounded retries, worker replacement fencing, measured resource accounting, and cross-restart verified orphan PGID detection/reaping without a second scheduler.",
       "status": "refined",
       "updated_sequence": 3
     }
@@ -132,151 +119,126 @@
       },
       "deferred_questions": [],
       "human_questions": [],
-      "intent": "Wrap /api/scene/v1, /api/scene/v1/reentry-delta, /api/scene/v1/supervisory, and /api/scene/v1/intervention-preview in ZeroSecretGate with bounded gzip decompression before scanning, classify SQLite knowledge promotions truthfully in AdapterV2.readKnowledge, and project separated experiential_knowledge tiers and governing_surface_proposals in ReturnToWorkBriefing.",
+      "intent": "Implement stable workload identity, desired-vs-observed lifecycle, and cross-restart reconciliation without a second scheduler (#125)",
       "phases": [],
       "proof_hooks": [
-        "internal/scene/briefing_test.go",
-        "internal/server/scene_handlers_test.go"
+        "decapod validate"
       ],
       "schema_version": "1.1.0",
       "spec_reviews": [
         {
-          "disposition": "unchanged_with_reason",
+          "disposition": "updated",
           "path": ".decapod/managed/specs/ARCHITECTURE.md",
-          "reason": "No architectural boundary change after helper rename and test fix.",
-          "reviewed_code_fingerprint": "0c34abf77fb37d53e418871d20cfb16ff139d82c255cba1f89dc2fecaf64d2c2",
-          "reviewed_diff_fingerprint": "a2ef0c6b01d40a1d3d6f5f90ff0ff46413cbe6639e6391a7ebcde9e5c09e76d2",
-          "spec_material_hash": "4f8619716f704f3abad0898afaeffccfcdee81ba831db1b7731e3df2d8f254ee"
+          "reason": "Updated architecture spec with #125 stable workload identity, 9-state desired-vs-observed lifecycle, cross-restart observation persistence, verified osProcessInspector orphan detection, and loopback HTTP/UI wiring.",
+          "reviewed_code_fingerprint": "8360ea063d00f0036651e9abb62dd84718ead47c9c6392db9bef3a6e69a349b5",
+          "reviewed_diff_fingerprint": "2d38a6927ce4d53dbf448ee59cf29e7462cbf857a8165218cac5a815d595fcee",
+          "spec_material_hash": "47c12e8e360f178349afb15a0c405e727d3b59c88f220addb2075c23044687e9"
         },
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/INTERFACES.md",
-          "reason": "Re-bound INTERFACES.md after helper rename and test compilation fix for #139.",
-          "reviewed_code_fingerprint": "0c34abf77fb37d53e418871d20cfb16ff139d82c255cba1f89dc2fecaf64d2c2",
-          "reviewed_diff_fingerprint": "a2ef0c6b01d40a1d3d6f5f90ff0ff46413cbe6639e6391a7ebcde9e5c09e76d2",
-          "spec_material_hash": "94cfe4007339eaadfec77af3c31c63a7cc0de01b0dfa2d2f178c928c18d26228"
+          "reason": "Updated interfaces spec with #125 /api/v1/workstation/workloads endpoints, Go WorkloadReconciler/ProcessInspector contracts, and terminal_surface.js workload lifecycle exports.",
+          "reviewed_code_fingerprint": "8360ea063d00f0036651e9abb62dd84718ead47c9c6392db9bef3a6e69a349b5",
+          "reviewed_diff_fingerprint": "2d38a6927ce4d53dbf448ee59cf29e7462cbf857a8165218cac5a815d595fcee",
+          "spec_material_hash": "4af92dcd3abfc6a9b69b13f95aadc347f39f08cc79ed795b15e5b60f745acd66"
         },
         {
-          "disposition": "unchanged_with_reason",
+          "disposition": "updated",
           "path": ".decapod/managed/specs/OPERATIONS.md",
-          "reason": "No operational workflow change after helper rename and test fix.",
-          "reviewed_code_fingerprint": "0c34abf77fb37d53e418871d20cfb16ff139d82c255cba1f89dc2fecaf64d2c2",
-          "reviewed_diff_fingerprint": "a2ef0c6b01d40a1d3d6f5f90ff0ff46413cbe6639e6391a7ebcde9e5c09e76d2",
-          "spec_material_hash": "5ea4fd9b8ac9859436811c4f897ac0cb40d86a57b036a1ab0f9843556dd191ea"
+          "reason": "Updated operations spec with #125 local workload inspection, crash/restart/reboot reconciliation, scoped orphan reaping, and opt-in bounded retry operations.",
+          "reviewed_code_fingerprint": "8360ea063d00f0036651e9abb62dd84718ead47c9c6392db9bef3a6e69a349b5",
+          "reviewed_diff_fingerprint": "2d38a6927ce4d53dbf448ee59cf29e7462cbf857a8165218cac5a815d595fcee",
+          "spec_material_hash": "6e3f24c2489502eaa0bb17c4c2d3d78e79bc43b04544d63e654be8898f5d9255"
         },
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/SECURITY.md",
-          "reason": "Re-bound SECURITY.md after helper rename and test compilation fix for #139.",
-          "reviewed_code_fingerprint": "0c34abf77fb37d53e418871d20cfb16ff139d82c255cba1f89dc2fecaf64d2c2",
-          "reviewed_diff_fingerprint": "a2ef0c6b01d40a1d3d6f5f90ff0ff46413cbe6639e6391a7ebcde9e5c09e76d2",
-          "spec_material_hash": "dc6372f7cd83953037e18dfbdfb61b132523c625c4621992c517bc223ba71db7"
+          "reason": "Updated security spec with #125 non-authority/no-second-scheduler invariants, repo/task pinning, worker generation fencing, PID-reuse/unrelated-process protection, and XSS-safe rendering.",
+          "reviewed_code_fingerprint": "8360ea063d00f0036651e9abb62dd84718ead47c9c6392db9bef3a6e69a349b5",
+          "reviewed_diff_fingerprint": "2d38a6927ce4d53dbf448ee59cf29e7462cbf857a8165218cac5a815d595fcee",
+          "spec_material_hash": "a8c8d33e0253fbaa617f8d4d5fb368ce69df15e51fc70ebb16df915b1c97f882"
         }
       ],
       "state": "APPROVED",
       "stop_conditions": [],
-      "title": "Enforce ZeroSecretGate across scene endpoints and project experiential knowledge tiers and governing-surface proposals in briefings (#139)",
+      "title": "Implement stable workload identity, desired-vs-observed lifecycle, and cross-restart reconciliation without a second scheduler (#125)",
       "todo_ids": [
-        "apis_01maqsyzddktyzk4"
+        "feat_01maqt751pdebbhm"
       ],
       "unknowns": [],
       "unresolved_contradictions": [],
-      "updated_at": "1798243501Z"
+      "updated_at": "1798244166Z"
     },
     "trajectory": {
       "active_boundaries": [
         "Current claimed task and isolated work branch"
       ],
-      "artifact_hash": "sha256:59ac83470bc9f61941431e8499e6f867abadab418f65e14114de9ea72b2cf16a",
-      "checks": [
-        {
-          "name": "go_test_internal_scene",
-          "status": "passed"
-        },
-        {
-          "name": "go_test_internal_server",
-          "status": "passed"
-        }
-      ],
-      "current_phase": "intent",
+      "artifact_hash": "sha256:e67d2a05b0ac9ba7b78a54015a1f23cfad42da2466ce2089ae9c4ced3d789008",
+      "checks": [],
+      "current_phase": "verification",
       "custody": {
         "events": [
           {
             "event_id": "event:2",
-            "intent_id": "intent:change_01MAQT064KF1ENPWRCGKQ56516",
+            "intent_id": "intent:run-dm-125-workload-lifecycle",
             "kind": "created",
             "sequence": 2
           },
           {
             "event_id": "event:3",
-            "intent_id": "intent:change_01MAQT064KF1ENPWRCGKQ56516",
+            "intent_id": "intent:run-dm-125-workload-lifecycle",
             "kind": "refined",
             "sequence": 3
           },
           {
-            "detail": "trajectory:branch_01MAQT06AN74078RX2CFG2JYYE",
+            "detail": "trajectory:run-dm-125-workload-lifecycle",
             "event_id": "event:4",
-            "intent_id": "intent:change_01MAQT064KF1ENPWRCGKQ56516",
+            "intent_id": "intent:run-dm-125-workload-lifecycle",
             "kind": "trajectory_step_recorded",
             "sequence": 4
-          },
-          {
-            "detail": "trajectory:branch_01MAQT06AN74078RX2CFG2JYYE",
-            "event_id": "event:5",
-            "intent_id": "intent:change_01MAQT064KF1ENPWRCGKQ56516",
-            "kind": "trajectory_step_recorded",
-            "sequence": 5
           }
         ],
         "knowledge_candidates": [],
-        "next_sequence": 5,
+        "next_sequence": 4,
         "schema_version": "1.1.0",
         "trajectories": {
-          "branch_01MAQT06AN74078RX2CFG2JYYE": {
+          "run-dm-125-workload-lifecycle": {
             "evidence_only": true,
-            "id": "branch_01MAQT06AN74078RX2CFG2JYYE",
-            "intent_id": "intent:change_01MAQT064KF1ENPWRCGKQ56516",
+            "id": "run-dm-125-workload-lifecycle",
+            "intent_id": "intent:run-dm-125-workload-lifecycle",
             "steps": [
               {
                 "action": "trajectory.record",
                 "custody_event_id": "event:4",
                 "observations": [
-                  "internal/server/zero_secret_gate.go",
-                  "internal/server/server.go",
-                  "internal/scene/adapter.go",
-                  "internal/scene/briefing.go",
-                  "internal/server/zero_secret_gate.go",
-                  "internal/server/server.go",
-                  "internal/server/scene_handlers_test.go",
-                  "internal/scene/adapter.go",
-                  "internal/scene/briefing.go",
-                  "internal/scene/briefing_test.go",
+                  "internal/workstation/workload.go",
+                  "internal/workstation/journal.go",
+                  "internal/workstation/execution_layers.go",
+                  "internal/workstation/runtime_adapters.go",
+                  "internal/server/workstation_handlers.go",
+                  "internal/terminal/session.go",
+                  "cmd/darkmatter/main.go",
+                  "web/morphogenesis/terminal_surface.js",
+                  "web/darkmatter-ui.js",
+                  "cmd/darkmatter/main.go",
+                  "internal/workstation/workload.go",
+                  "internal/workstation/workstation_test.go",
+                  "internal/server/workstation_handlers.go",
+                  "internal/server/workstation_workload_125_test.go",
+                  "web/morphogenesis/terminal_surface.js",
+                  "web/darkmatter-ui.test.mjs",
+                  ".decapod/managed/specs/INTENT.md",
+                  ".decapod/managed/specs/ARCHITECTURE.md",
                   ".decapod/managed/specs/INTERFACES.md",
-                  ".decapod/managed/specs/SECURITY.md"
+                  ".decapod/managed/specs/OPERATIONS.md",
+                  ".decapod/managed/specs/SECURITY.md",
+                  ".decapod/managed/specs/VALIDATION.md"
                 ],
                 "proof_refs": [],
                 "scope": [
                   "root"
                 ],
                 "sequence": 4,
-                "validation_findings": []
-              },
-              {
-                "action": "trajectory.record",
-                "custody_event_id": "event:5",
-                "observations": [
-                  "internal/scene/briefing.go",
-                  "internal/scene/briefing_test.go",
-                  "internal/server/scene_handlers_test.go"
-                ],
-                "proof_refs": [
-                  "go_test_internal_scene",
-                  "go_test_internal_server"
-                ],
-                "scope": [
-                  "root"
-                ],
-                "sequence": 5,
                 "validation_findings": []
               }
             ]
@@ -287,32 +249,39 @@
       "destination": "pull request",
       "evidence": [],
       "inspected_files": [
-        "internal/scene/adapter.go",
-        "internal/scene/briefing.go",
-        "internal/server/server.go",
-        "internal/server/zero_secret_gate.go"
+        "cmd/darkmatter/main.go",
+        "internal/server/workstation_handlers.go",
+        "internal/terminal/session.go",
+        "internal/workstation/execution_layers.go",
+        "internal/workstation/journal.go",
+        "internal/workstation/runtime_adapters.go",
+        "internal/workstation/workload.go",
+        "web/darkmatter-ui.js",
+        "web/morphogenesis/terminal_surface.js"
       ],
-      "intent_id": "intent:change_01MAQT064KF1ENPWRCGKQ56516",
+      "intent_id": "intent:run-dm-125-workload-lifecycle",
       "modified_files": [
+        ".decapod/managed/specs/ARCHITECTURE.md",
+        ".decapod/managed/specs/INTENT.md",
         ".decapod/managed/specs/INTERFACES.md",
+        ".decapod/managed/specs/OPERATIONS.md",
         ".decapod/managed/specs/SECURITY.md",
-        "internal/scene/adapter.go",
-        "internal/scene/briefing.go",
-        "internal/scene/briefing_test.go",
-        "internal/server/scene_handlers_test.go",
-        "internal/server/server.go",
-        "internal/server/zero_secret_gate.go"
-      ],
-      "next_transitions": [
-        "Refine plan and declare falsifiable checks"
+        ".decapod/managed/specs/VALIDATION.md",
+        "cmd/darkmatter/main.go",
+        "internal/server/workstation_handlers.go",
+        "internal/server/workstation_workload_125_test.go",
+        "internal/workstation/workload.go",
+        "internal/workstation/workstation_test.go",
+        "web/darkmatter-ui.test.mjs",
+        "web/morphogenesis/terminal_surface.js"
       ],
       "repo_scope": [
         "root"
       ],
-      "run_id": "branch_01MAQT06AN74078RX2CFG2JYYE",
+      "run_id": "run-dm-125-workload-lifecycle",
       "schema_version": "1.1.0",
       "shortcut_risk_signals": [],
-      "task_id": "apis_01maqsyzddktyzk4",
+      "task_id": "feat_01maqt751pdebbhm",
       "tool_calls": [],
       "unresolved_assumptions": []
     }

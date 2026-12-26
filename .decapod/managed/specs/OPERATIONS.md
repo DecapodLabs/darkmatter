@@ -1,5 +1,11 @@
 # Operations
 
+## Local Workload Lifecycle & Cross-Restart Orphan Reconciliation Operations (#125)
+
+- **Inspecting and reconciling local workloads:** Operators inspect active, interrupted, failed, canceled, and orphaned workspace workloads via `GET /api/v1/workstation/workloads` or trigger explicit reconciliation via `POST /api/v1/workstation/workloads/reconcile` (authenticated with loopback `X-Darkmatter-Workstation-Token`). Local workload observation files are persisted atomically (`0600`) at `<os.UserConfigDir()>/darkmatter/workstation-workloads.json` only in writable local interactive mode (never inside Git repositories, and completely disabled in `--read-only`, `--fixture`, `--snapshot`, and remote-view modes).
+- **Crash, restart, and reboot recovery:** On Darkmatter restart, `newWorkstationRuntime` reconciles persisted observations immediately against the current OS boot ID (`DetectOSBootID`) and live OS process groups (`osProcessInspector`). After an OS reboot or vanished process, records reconcile truthfully to `interrupted` (`killed_after_reboot` / `process_vanished_after_restart`) and are never implicitly re-executed. Surviving verified child process groups from a prior process crash surface as `orphaned` with verified PID/PGID/RSS telemetry and can be explicitly cleaned up via `POST /api/v1/workstation/workloads/{id}/reap` or `/cancel` with matching repository scope.
+- **Bounded retries & authority boundaries:** Retries are opt-in (`restart_policy: "never"` by default; `on_failure_safe_only` capped at `MaxRetries <= 5`), never auto-retry ambiguous external effects, and halt immediately on deadline expiry (`failed`/`deadline_exceeded`), paused rule, or authority revocation/expiry. Darkmatter never runs a local scheduler or lease authority; Decapod custody and Pincher/Amnion execution remain authoritative.
+
 ## Demand-Driven Resource Governance, Visibility Suspension & Reclaim Operations (#124)
 
 - **Inspecting live workstation resource posture:** Operators and automated checks inspect truthful measured runtime state via `GET /api/v1/workstation/resources` (with loopback `X-Darkmatter-Workstation-Token`), exposing process PID, goroutine count, OS open file descriptors, Go heap allocation, single-supervisor child process tree counts (active PTY sessions + shared Pincher child), active SSE stream count, in-flight snapshot count, bounded event-bus queue depth/drops, and server derived cache footprints without starting dormant subsystems or fabricating metrics.
@@ -89,8 +95,8 @@ When a comparison looks stale, check the selected repository, commit and tree be
 
 ## Codebase Attestation
 
-- Repository signal fingerprint: `0c34abf77fb37d53e418871d20cfb16ff139d82c255cba1f89dc2fecaf64d2c2`
-- Significant implementation surfaces: `.github/` (3 files), `README.md/` (1 files), `cmd/` (6 files), `desktop/` (1 files), `go.mod/` (1 files), `go.sum/` (1 files), `internal/` (310 files), `scripts/` (3 files), `tests/` (2 files), `web/` (94 files)
+- Repository signal fingerprint: `8360ea063d00f0036651e9abb62dd84718ead47c9c6392db9bef3a6e69a349b5`
+- Significant implementation surfaces: `.github/` (3 files), `README.md/` (1 files), `cmd/` (6 files), `desktop/` (1 files), `go.mod/` (1 files), `go.sum/` (1 files), `internal/` (311 files), `scripts/` (3 files), `tests/` (2 files), `web/` (94 files)
 - Refreshed from the current codebase by `decapod rpc --op specs.refresh`
 <!-- decapod:codebase-attestation:end -->
 
